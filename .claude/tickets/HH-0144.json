@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:42Z",
-  "updated": "2026-11-26T15:42:42Z",
+  "updated": "2026-11-26T15:44:24Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,5 @@
       "HH-0142"
     ]
   },
-  "body": "`world_model` from today's gamedata.db and mapinfo.db tables (incl. formulas, scaling_profiles per d-044); seed migration 0001 generated from `sources/database/{gamedata,mapinfo}`; game config and map info stores read through the facade.\n\n**Done when:** the server loads identical content from world.db as from the old files (compared).\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+  "body": "`world_model` from today's gamedata.db and mapinfo.db tables (incl. formulas, scaling_profiles per d-044); seed migration 0001 generated from `sources/database/{gamedata,mapinfo}`; game config and map info stores read through the facade.\n\n**Done when:** the server loads identical content from world.db as from the old files (compared).\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Open, 2026-11-26:** user on d-044's formulas -> world: \"formulas may warrant their own database or external file system\". Not settled; formulas (and scaling_profiles) stay out of the world model until the user picks own database vs external files.\n\n**Settled, 2026-11-26:** user: \"External files for formulas\" (d-044 amendment). Formulas move to external files under staged/server/formulas/ loaded by the server (with reload; a bad file is refused and the old formula kept); not part of the world model. scaling_profiles stays in world.\n"
 }

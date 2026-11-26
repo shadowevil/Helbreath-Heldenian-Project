@@ -19,6 +19,7 @@
   4. Server configuration is a tracked, commented JSON template plus an untracked local override, replacing d-006's generated file.
   5. `formulas` and `scaling_profiles` go to `world` (content the tools edit); `event_schedule` joins `raid_schedule` in the JSON config; notice texts stay files in `staged/`, copied only when missing; `logistics` gets chat plus the audit channels (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security), while server, xsocket, events and pvp stay text logs.
   6. `sql_release` is bumped when `player.db` cuts over.
+- Amendment, 2026-11-26: "formulas may warrant their own database or external file system", then "External files for formulas". Formulas leave the databases: they live as external files (under `staged/server/formulas/`, loaded by the server). `scaling_profiles` stays in `world` as item 5 says.
 - Recorded in: HH-0142; `.claude/design/plans/database-schemata-sqlite.md`.
 
 ## d-040 Action/reaction overhaul: keep today's feel, take SDL's structure
