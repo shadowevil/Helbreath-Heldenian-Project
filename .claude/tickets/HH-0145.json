@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T15:42:43Z",
+  "updated": "2026-11-26T17:04:37Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0142"
     ]
   },
-  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n"
 }
