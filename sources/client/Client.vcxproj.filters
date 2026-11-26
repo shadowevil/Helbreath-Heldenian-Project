@@ -19,6 +19,9 @@
     <Filter Include="Entities\Action">
       <UniqueIdentifier>{3f6a1c2e-9d4b-4e7a-8c15-0b2d6e9f1a47}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Entities\Animation">
+      <UniqueIdentifier>{7c2e5a91-4b3d-4f86-a0e2-5d9b1c6f3e28}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Input">
       <UniqueIdentifier>{d4e5f6a7-b8c9-0123-defa-345678901234}</UniqueIdentifier>
     </Filter>
@@ -80,9 +83,6 @@
   <ItemGroup>
     <ClInclude Include="action_id_client.h">
       <Filter>Core</Filter>
-    </ClInclude>
-    <ClInclude Include="animation_state.h">
-      <Filter>Entities</Filter>
     </ClInclude>
     <ClInclude Include="audio_manager.h">
       <Filter>Managers</Filter>
@@ -467,6 +467,12 @@
     <ClInclude Include="action\action_controller.h">
       <Filter>Entities\Action</Filter>
     </ClInclude>
+    <ClInclude Include="animation\animation_data.h">
+      <Filter>Entities\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="animation\animator.h">
+      <Filter>Entities\Animation</Filter>
+    </ClInclude>
     <ClInclude Include="player_renderer.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -748,9 +754,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="animation_state.cpp">
-      <Filter>Entities</Filter>
-    </ClCompile>
     <ClCompile Include="audio_manager.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
@@ -1150,6 +1153,15 @@
     </ClCompile>
     <ClCompile Include="action\action_controller.cpp">
       <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="animation\animation_data.cpp">
+      <Filter>Entities\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="animation\legacy_frame_table.cpp">
+      <Filter>Entities\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="animation\animator.cpp">
+      <Filter>Entities\Animation</Filter>
     </ClCompile>
     <ClCompile Include="player_renderer.cpp">
       <Filter>Rendering</Filter>

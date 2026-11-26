@@ -9,7 +9,7 @@
 #include "common_types.h"
 #include "benchmark.h"
 #include "entity_motion.h"
-#include "game/action/action_timing.h"
+#include "animation/animation_data.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
 
@@ -47,6 +47,53 @@ namespace
 		g_dwLastFullDataRequestTime[object_id] = now;
 		return true;
 	}
+
+	// The slide an entity was in when it left its old tile.
+	struct carried_slide
+	{
+		bool moving = false;
+		int8_t dir = 0;
+		float offset_x = 0.0f;
+		float offset_y = 0.0f;
+	};
+
+	// The tile slide of a moving action, as set_owner started it before HH-0140 (G3 replaces it with motion clocks).
+	void start_tile_slide(EntityMotion& motion, int action, direction dir, uint32_t time,
+		const hb::shared::entity::PlayerStatus& status, const carried_slide& old)
+	{
+		if (action != Type::Move && action != Type::Run && action != Type::DamageMove && action != Type::AttackMove)
+		{
+			return;
+		}
+		const uint32_t duration = EntityMotion::get_duration_for_action(action, status.haste, status.frozen);
+		if (motion.is_moving())
+		{
+			// Entity still interpolating previous tile: queue this move
+			motion.queue_move(dir, duration);
+			return;
+		}
+		if (!old.moving)
+		{
+			// No previous motion: use standard start offset
+			motion.start_move(dir, time, duration);
+			return;
+		}
+
+		// Seamless tile transition. Cardinal directions (N/S/E/W) only move ONE axis: when changing from diagonal to
+		// cardinal, the unused axis has a residual offset that would cause unwanted lateral movement, so only the axes
+		// the new direction uses keep their offset. This may cause a small instant jump (1-3 pixels) but prevents the
+		// sliding effect during cardinal movement.
+		int16_t std_start_x, std_start_y;
+		EntityMotion::get_direction_start_offset(dir, std_start_x, std_start_y);
+		const bool same_dir = (old.dir == dir);
+		const bool uses_x = (std_start_x != 0);
+		const bool uses_y = (std_start_y != 0);
+		const float new_offset_x = (same_dir || uses_x) ? (old.offset_x + static_cast<float>(std_start_x))
+			: static_cast<float>(std_start_x);
+		const float new_offset_y = (same_dir || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
+			: static_cast<float>(std_start_y);
+		motion.start_move_with_offset(dir, time, duration, new_offset_x, new_offset_y);
+	}
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -55,7 +102,6 @@ namespace
 
 CMapData::CMapData(class CGame* game)
 {
-	int i;
 	m_game = game;
 	m_map_size_x = 0;
 	m_map_size_y = 0;
@@ -69,774 +115,8 @@ CMapData::CMapData(class CGame* game)
 	std::fill(std::begin(m_object_id_cache_loc_y), std::end(m_object_id_cache_loc_y), 0);
 	m_dynamic_object_frame_time = m_frame_time = GameClock::get_time_ms();
 
-	for (i = 0; i < TotalCharacters; i++)
-	{
-		m_stFrame[i][Type::Move].m_sMaxFrame = 7;
-	}
-	for (i = 1; i <= 6; i++)
-	{
-		// Original Helbreath 3.82 timing values
-		m_stFrame[i][Type::stop].m_sMaxFrame = 14;
-		m_stFrame[i][Type::stop].m_sFrameTime = 60;
-		m_stFrame[i][Type::Move].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Move].m_sFrameTime = 70;
-		m_stFrame[i][Type::DamageMove].m_sMaxFrame = 3;
-		m_stFrame[i][Type::DamageMove].m_sFrameTime = 50;
-		m_stFrame[i][Type::Run].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Run].m_sFrameTime = 39;
-		m_stFrame[i][Type::Attack].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Attack].m_sFrameTime = 78;
-		m_stFrame[i][Type::AttackMove].m_sMaxFrame = 12;
-		m_stFrame[i][Type::AttackMove].m_sFrameTime = 78;
-		m_stFrame[i][Type::Magic].m_sMaxFrame = 15;
-		m_stFrame[i][Type::Magic].m_sFrameTime = 88;
-		m_stFrame[i][Type::GetItem].m_sMaxFrame = 3;
-		m_stFrame[i][Type::GetItem].m_sFrameTime = 150;
-		m_stFrame[i][Type::Damage].m_sMaxFrame = 7;
-		m_stFrame[i][Type::Damage].m_sFrameTime = 70;
-		m_stFrame[i][Type::Dying].m_sMaxFrame = 12;
-		m_stFrame[i][Type::Dying].m_sFrameTime = 80;
-	}
-
-	m_stFrame[hb::shared::owner::Slime][Type::stop].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Slime][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Slime][Type::Move].m_sFrameTime = 63;
-	m_stFrame[hb::shared::owner::Slime][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Slime][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Slime][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Slime][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Slime][Type::Dying].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Slime][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Skeleton][Type::stop].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Skeleton][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Skeleton][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::stop].m_sFrameTime = 210;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::StoneGolem][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cyclops][Type::stop].m_sFrameTime = 210;
-	m_stFrame[hb::shared::owner::Cyclops][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Cyclops][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::OrcMage][Type::stop].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::OrcMage][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::OrcMage][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::stop].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Damage].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ShopKeeper][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::stop].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::GiantAnt][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Scorpion][Type::stop].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Scorpion][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Move].m_sFrameTime = 40;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Scorpion][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Zombie][Type::stop].m_sFrameTime = 210;
-	m_stFrame[hb::shared::owner::Zombie][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Zombie][Type::Move].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Zombie][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Zombie][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Zombie][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Zombie][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Zombie][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Zombie][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gandalf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gandalf][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Damage].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Gandalf][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Howard][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Howard][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Howard][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Howard][Type::Attack].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Howard][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Howard][Type::Damage].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Howard][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Howard][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Howard][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Guard][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Guard][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Guard][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Guard][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Guard][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Guard][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Guard][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Guard][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Guard][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Amphis][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Amphis][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Amphis][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Amphis][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Amphis][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Amphis][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Amphis][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Amphis][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Amphis][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ClayGolem][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tom][Type::stop].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Tom][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::William][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::William][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Kennedy][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Kennedy][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Hellhound][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Hellhound][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Move].m_sFrameTime = 50;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Hellhound][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Troll][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Troll][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Troll][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Troll][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Troll][Type::Attack].m_sMaxFrame = 5;
-	m_stFrame[hb::shared::owner::Troll][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Troll][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Troll][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Troll][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Ogre][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Ogre][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Ogre][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Ogre][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Ogre][Type::Attack].m_sMaxFrame = 5;
-	m_stFrame[hb::shared::owner::Ogre][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Ogre][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ogre][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Ogre][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Liche][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Liche][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Liche][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Liche][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Liche][Type::Attack].m_sMaxFrame = 5;
-	m_stFrame[hb::shared::owner::Liche][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Liche][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Liche][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Liche][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Demon][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Demon][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Demon][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Demon][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Demon][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Demon][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Demon][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Demon][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Demon][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Unicorn][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Unicorn][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Unicorn][Type::Dying].m_sMaxFrame = 11;
-	m_stFrame[hb::shared::owner::WereWolf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::WereWolf][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::WereWolf][Type::Dying].m_sMaxFrame = 11;
-	m_stFrame[hb::shared::owner::Dummy][Type::stop].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Dummy][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Dummy][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Dummy][Type::Attack].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Dummy][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Dummy][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Dummy][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dummy][Type::Dying].m_sFrameTime = 240;
-	m_stFrame[hb::shared::owner::Dummy][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::stop].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::stop].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Move].m_sFrameTime = 20;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Damage].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Dying].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::EnergySphere][Type::Dying].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::ArrowGuardTower][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::CannonGuardTower][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::ManaCollector][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::Detector][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Detector][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Detector][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Detector][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Detector][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Detector][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Detector][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Detector][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Detector][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Detector][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::EnergyShield][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::GrandMagicGenerator][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::ManaStone][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ManaStone][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Move].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::ManaStone][Type::Dying].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::LightWarBeetle][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GodsHandKnight][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GodsHandKnightCK][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::TempleKnight][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::BattleGolem][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Stalker][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Stalker][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Stalker][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Stalker][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Stalker][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Stalker][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Stalker][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Stalker][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Stalker][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::HellClaw][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::HellClaw][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::HellClaw][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Damage].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::TigerWorm][Type::Dying].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Catapult][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Catapult][Type::stop].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Catapult][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Catapult][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Catapult][Type::Attack].m_sMaxFrame = 4;
-	m_stFrame[hb::shared::owner::Catapult][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Catapult][Type::Damage].m_sMaxFrame = 0;
-	m_stFrame[hb::shared::owner::Catapult][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Catapult][Type::Dying].m_sMaxFrame = 6;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Attack].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Attack].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Gargoyle][Type::Dying].m_sMaxFrame = 11 + 3;
-	m_stFrame[hb::shared::owner::Beholder][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Beholder][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Beholder][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Beholder][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Beholder][Type::Attack].m_sMaxFrame = 12;
-	m_stFrame[hb::shared::owner::Beholder][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Beholder][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Beholder][Type::Dying].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Beholder][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::DarkElf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::DarkElf][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Attack].m_sMaxFrame = 9;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::DarkElf][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Bunny][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Bunny][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Bunny][Type::Move].m_sFrameTime = 30;
-	m_stFrame[hb::shared::owner::Bunny][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Bunny][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Bunny][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Bunny][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Bunny][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Bunny][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Cat][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Cat][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cat][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Cat][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Cat][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cat][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Cat][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Cat][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Cat][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::stop].m_sFrameTime = 300;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Move].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiantFrog][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::MountainGiant][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Ettin][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Ettin][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ettin][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Ettin][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Ettin][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ettin][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Ettin][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Ettin][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Ettin][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::CannibalPlant][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Rudolph][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Rudolph][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Rudolph][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::DireBoar][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::DireBoar][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Attack].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::DireBoar][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Frost][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Frost][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Frost][Type::Move].m_sFrameTime = 55;
-	m_stFrame[hb::shared::owner::Frost][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Frost][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Frost][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Frost][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Frost][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Frost][Type::Dying].m_sMaxFrame = 5 + 3;
-	m_stFrame[hb::shared::owner::Crops][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::stop].m_sMaxFrame = 40;
-	m_stFrame[hb::shared::owner::Crops][Type::Move].m_sFrameTime = 160;
-	m_stFrame[hb::shared::owner::Crops][Type::Attack].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Crops][Type::Damage].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Crops][Type::Dying].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Crops][Type::Dying].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::IceGolem][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::IceGolem][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Move].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Attack].m_sFrameTime = 105;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::IceGolem][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Wyvern][Type::stop].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Wyvern][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Move].m_sFrameTime = 90;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::Wyvern][Type::Dying].m_sMaxFrame = 15 + 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::McGaffin][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::McGaffin][Type::Dying].m_sMaxFrame = 3 + 3;
-	m_stFrame[hb::shared::owner::Perry][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Perry][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Perry][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Perry][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Perry][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::Perry][Type::Dying].m_sMaxFrame = 3 + 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::stop].m_sFrameTime = 200;
-	m_stFrame[hb::shared::owner::Devlin][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Perry][Type::Move].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::Devlin][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::Devlin][Type::Damage].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::Devlin][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::Devlin][Type::Dying].m_sMaxFrame = 3 + 3;
-	m_stFrame[hb::shared::owner::Dragon][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Dragon][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dragon][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Dragon][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Dragon][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dragon][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Dragon][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Dragon][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Dragon][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Centaur][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Centaur][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Centaur][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Centaur][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Centaur][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Centaur][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Centaur][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Centaur][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Centaur][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::stop].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Attack].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Damage].m_sFrameTime = 60;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Dying].m_sFrameTime = 65;
-	m_stFrame[hb::shared::owner::ClawTurtle][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::FireWyvern][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiantCrayfish][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiLizard][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GiLizard][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiLizard][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::GiTree][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::GiTree][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiTree][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::GiTree][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiTree][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiTree][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::GiTree][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::GiTree][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::GiTree][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::MasterOrc][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Minaus][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Minaus][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Minaus][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Minaus][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Minaus][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Minaus][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Minaus][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Minaus][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Minaus][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Nizie][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Nizie][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Nizie][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Nizie][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Nizie][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Nizie][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Nizie][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Nizie][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Nizie][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Tentocle][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Tentocle][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Dying].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::Tentocle][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Abaddon][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Abaddon][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Abaddon][Type::Dying].m_sMaxFrame = 15 + 3;
-	m_stFrame[hb::shared::owner::Sorceress][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Sorceress][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Sorceress][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::ATK][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::ATK][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ATK][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::ATK][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::ATK][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ATK][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::ATK][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::ATK][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::ATK][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::MasterElf][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::MasterElf][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::MasterElf][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::DSK][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::DSK][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DSK][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::DSK][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::DSK][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DSK][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::DSK][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::DSK][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::DSK][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::HBT][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::HBT][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HBT][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::HBT][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::HBT][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HBT][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::HBT][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::HBT][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::HBT][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::CT][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::CT][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CT][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::CT][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CT][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CT][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::CT][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::CT][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::CT][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Barbarian][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Barbarian][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Barbarian][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::AGC][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::AGC][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AGC][Type::Move].m_sFrameTime = 70;
-	m_stFrame[hb::shared::owner::AGC][Type::Attack].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::AGC][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AGC][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::AGC][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AGC][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::AGC][Type::Dying].m_sMaxFrame = 10;
-	m_stFrame[hb::shared::owner::Gail][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gail][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gate][Type::stop].m_sFrameTime = 250;
-	m_stFrame[hb::shared::owner::Gate][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gate][Type::Damage].m_sFrameTime = 100;
-	m_stFrame[hb::shared::owner::Gate][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::Gate][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::Gate][Type::Dying].m_sMaxFrame = 10;
-
-	m_stFrame[99][Type::stop].m_sFrameTime = 250;
-	m_stFrame[99][Type::stop].m_sMaxFrame = 3;
-	m_stFrame[99][Type::Move].m_sFrameTime = 80;
-	m_stFrame[99][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[99][Type::Attack].m_sMaxFrame = 7;
-	m_stFrame[99][Type::Damage].m_sFrameTime = 120;
-	m_stFrame[99][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[99][Type::Dying].m_sFrameTime = 100;
-	m_stFrame[99][Type::Dying].m_sMaxFrame = 9;
-
-	m_stFrame[hb::shared::owner::AirElemental][Type::stop].m_sFrameTime = 40;
-	m_stFrame[hb::shared::owner::AirElemental][Type::stop].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Move].m_sFrameTime = 80;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Attack].m_sFrameTime = 120;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Attack].m_sMaxFrame = 3;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Damage].m_sFrameTime = 150;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Damage].m_sMaxFrame = 7;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Dying].m_sFrameTime = 180;
-	m_stFrame[hb::shared::owner::AirElemental][Type::Dying].m_sMaxFrame = 7;
-
+	// Animation clips for players and NPCs (HH-0140): the NPC frame table and PlayerAnim live in this data now.
+	hb::client::animation::library::get().load("contents/animations.json");
 }
 
 void CMapData::init()
@@ -1078,10 +358,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	hb::shared::entity::PlayerAppearance localAppearance = appearance;
 	short localNpcConfigId = npcConfigId;
 	// Track old motion offset for seamless tile transitions during continuous movement
-	float old_motion_offset_x = 0.0f;
-	float old_motion_offset_y = 0.0f;
-	int8_t old_motion_dir = 0;
-	bool had_old_motion = false;
+	carried_slide old_slide;
 
 	if ((m_pivot_x == -1) || (m_pivot_y == -1)) return false;
 	tmp_name.clear();
@@ -1213,12 +490,10 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 
 				// Capture old motion offset and direction for seamless continuous movement
 				if (m_data[iX][iY].m_motion.m_is_moving) {
-					old_motion_offset_x = m_data[iX][iY].m_motion.m_current_offset_x;
-					old_motion_offset_y = m_data[iX][iY].m_motion.m_current_offset_y;
-					old_motion_dir = m_data[iX][iY].m_motion.m_direction;
-					had_old_motion = true;
+					old_slide = { true, static_cast<int8_t>(m_data[iX][iY].m_motion.m_direction),
+						m_data[iX][iY].m_motion.m_current_offset_x, m_data[iX][iY].m_motion.m_current_offset_y };
 				}
-				// The slide is carried in old_motion_*: a vacated tile keeps none, so its next occupant
+				// The slide is carried in old_slide: a vacated tile keeps none, so its next occupant
 				// does not inherit it through queue_move (HH-0141). Landing back on the same tile keeps it.
 				if (iX != dX || iY != dY)
 					m_data[iX][iY].m_motion.reset();
@@ -1615,7 +890,6 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		m_data[dX][dY].m_object_id = object_id;
 		m_data[dX][dY].m_owner_type = type;
 		m_data[dX][dY].m_npc_config_id = localNpcConfigId;
-		m_data[dX][dY].m_animation.m_dir = dir;
 		m_data[dX][dY].m_appearance = localAppearance;
 		m_data[dX][dY].m_status = localStatus;
 		m_data[dX][dY].m_v1 = v1;
@@ -1626,98 +900,14 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		m_data[dX][dY].m_effect_total_frame = effect_total_frame;
 		m_data[dX][dY].m_owner_name.clear();
 		m_data[dX][dY].m_owner_name = tmp_name;
-		if ((action != Type::NullAction) && (action != MsgType::Confirm) && (action != MsgType::Reject))
+		// Placement is done; the animator decides what plays (HH-0140). A server action restarts the animation;
+		// NullAction, Confirm and Reject start stop only on a tile that never had a clip.
+		const bool server_action = (action != Type::NullAction) && (action != MsgType::Confirm) && (action != MsgType::Reject);
+		m_data[dX][dY].m_animation.play(static_cast<short>(type), action, dir, static_cast<int8_t>(frame),
+			server_action ? hb::client::animation::interrupt::always : hb::client::animation::interrupt::if_idle);
+		if (server_action)
 		{
-			// Look up animation definition: players use PlayerAnim, NPCs use m_stFrame
-			int16_t maxFrame, frameTime;
-			bool loop;
-			if (hb::shared::owner::is_player(type)) {
-				const AnimDef& def = PlayerAnim::from_action(static_cast<int8_t>(action));
-				maxFrame = def.m_max_frame;
-				frameTime = def.m_frame_time;
-				loop = def.m_loop;
-			} else {
-				maxFrame = m_stFrame[type][action].m_sMaxFrame;
-				frameTime = m_stFrame[type][action].m_sFrameTime;
-				loop = false; // All actions are one-shot; overflow triggers STOP transition + command unlock
-			}
-			m_data[dX][dY].m_animation.set_action(static_cast<int8_t>(action), dir,
-				maxFrame, frameTime, loop, static_cast<int8_t>(frame));
-
-			// initialize smooth movement interpolation for movement actions
-			if (action == Type::Move || action == Type::Run ||
-				action == Type::DamageMove || action == Type::AttackMove)
-			{
-				bool hasHaste = localStatus.haste;
-				bool frozen = localStatus.frozen;
-				uint32_t duration = EntityMotion::get_duration_for_action(action, hasHaste, frozen);
-
-				if (m_data[dX][dY].m_motion.is_moving())
-				{
-					// Entity still interpolating previous tile — queue this move
-					m_data[dX][dY].m_motion.queue_move(dir, duration);
-				}
-				else if (had_old_motion)
-				{
-					// Seamless tile transition with direction-aware offset handling
-					//
-					// Key insight: Cardinal directions (N/S/E/W) only move ONE axis.
-					// When changing from diagonal to cardinal, the "unused" axis has
-					// a residual offset that would cause unwanted lateral movement.
-					//
-					// Solution: Only preserve offset in axes the NEW direction uses.
-					// This may cause a small instant jump (1-3 pixels) but prevents
-					// the "sliding" effect during cardinal movement.
-					//
-					int16_t stdStartX, stdStartY;
-					EntityMotion::get_direction_start_offset(dir, stdStartX, stdStartY);
-
-					float newOffsetX, newOffsetY;
-
-					// Determine which axes the new direction uses
-					bool usesX = (stdStartX != 0);  // E/W/NE/SE/SW/NW use X
-					bool usesY = (stdStartY != 0);  // N/S/NE/SE/SW/NW use Y
-
-					if (old_motion_dir == dir)
-					{
-						// Same direction: full blending for smooth continuous movement
-						newOffsetX = old_motion_offset_x + static_cast<float>(stdStartX);
-						newOffsetY = old_motion_offset_y + static_cast<float>(stdStartY);
-					}
-					else
-					{
-						// Direction changed: only blend axes the new direction uses
-						newOffsetX = usesX ? (old_motion_offset_x + static_cast<float>(stdStartX))
-						                   : static_cast<float>(stdStartX);
-						newOffsetY = usesY ? (old_motion_offset_y + static_cast<float>(stdStartY))
-						                   : static_cast<float>(stdStartY);
-					}
-
-					m_data[dX][dY].m_motion.start_move_with_offset(dir, time, duration, newOffsetX, newOffsetY);
-				}
-				else
-				{
-					// No previous motion - use standard start offset
-					m_data[dX][dY].m_motion.start_move(dir, time, duration);
-				}
-			}
-		}
-		else
-		{
-			// NULLACTION/CONFIRM/REJECT: initialize with STOP animation if not already set
-			if (m_data[dX][dY].m_animation.m_max_frame == 0)
-			{
-				int16_t maxFrame, frameTime;
-				if (hb::shared::owner::is_player(type)) {
-					maxFrame = PlayerAnim::stop.m_max_frame;
-					frameTime = PlayerAnim::stop.m_frame_time;
-				} else {
-					maxFrame = m_stFrame[type][Type::stop].m_sMaxFrame;
-					frameTime = m_stFrame[type][Type::stop].m_sFrameTime;
-				}
-				m_data[dX][dY].m_animation.set_action(Type::stop, dir,
-					maxFrame, frameTime, false);
-			}
+			start_tile_slide(m_data[dX][dY].m_motion, action, dir, time, localStatus, old_slide);
 		}
 		m_data[dX][dY].m_chat_msg = chat_index;
 		if (localAppearance.effect_type != 0)
@@ -2005,26 +1195,13 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 			// Alive thing 00496FD8
 			if (m_data[dX][dY].m_owner_type != 0)
 			{
-				// get base frame time from source (not the already-modified frame_time)
-				int16_t baseFrameTime;
-				short ownerType = m_data[dX][dY].m_owner_type;
-				int8_t ownerAction = m_data[dX][dY].m_animation.m_action;
-				if (hb::shared::owner::is_player(ownerType)) {
-					baseFrameTime = PlayerAnim::from_action(ownerAction).m_frame_time;
-				} else {
-					baseFrameTime = m_stFrame[ownerType][ownerAction].m_sFrameTime;
-				}
+				// The animator advances by elapsed ms at the clip's frame time through the shared status rule (HH-0140).
+				const hb::client::animation::play_modifiers modifiers{ m_data[dX][dY].m_status.attack_delay,
+					m_data[dX][dY].m_status.frozen, m_data[dX][dY].m_status.haste, m_game->m_player->m_skill_mastery[4] == 100 };
+				const bool frame_changed = m_data[dX][dY].m_animation.update(time, modifiers);
+				frame_time = static_cast<uint32_t>(m_data[dX][dY].m_animation.frame_ms());
 
-				// Compute effective frame time with status modifiers (formula B in action_timing.h)
-				int16_t run_frame_time = hb::shared::owner::is_player(ownerType)
-					? PlayerAnim::Run.m_frame_time
-					: m_stFrame[ownerType][Type::Run].m_sFrameTime;
-				frame_time = hb::shared::action::animation_frame_time_ms(ownerAction, baseFrameTime, run_frame_time,
-					m_data[dX][dY].m_status.attack_delay, m_game->m_player->m_skill_mastery[4] == 100,
-					m_data[dX][dY].m_status.frozen, m_data[dX][dY].m_status.haste);
-				m_data[dX][dY].m_animation.m_frame_time = static_cast<int16_t>(frame_time);
-
-				if (m_data[dX][dY].m_animation.update(time))
+				if (frame_changed)
 				{
 					if (ret == 0)
 					{
@@ -2066,22 +1243,7 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 							}
 							else
 							{
-								// Transition to STOP: use player or NPC anim defs
-								int16_t stopMaxFrame, stopFrameTime;
-								bool stopLoop;
-								if (hb::shared::owner::is_player(m_data[dX][dY].m_owner_type)) {
-									const AnimDef& def = PlayerAnim::from_action(Type::stop);
-									stopMaxFrame = def.m_max_frame;
-									stopFrameTime = def.m_frame_time;
-									stopLoop = def.m_loop;
-								} else {
-									stopMaxFrame = m_stFrame[m_data[dX][dY].m_owner_type][Type::stop].m_sMaxFrame;
-									stopFrameTime = m_stFrame[m_data[dX][dY].m_owner_type][Type::stop].m_sFrameTime;
-									stopLoop = false;
-								}
-								m_data[dX][dY].m_animation.set_action(Type::stop,
-									m_data[dX][dY].m_animation.m_dir,
-									stopMaxFrame, stopFrameTime, stopLoop);
+								m_data[dX][dY].m_animation.play_idle();
 							}
 							if (m_data[dX][dY].m_owner_name == player_name)
 							{

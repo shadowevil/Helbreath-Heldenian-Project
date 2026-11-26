@@ -9,7 +9,6 @@
 #include "appearance.h"
 #include "player_status_data.h"
 #include "action_id.h"
-#include "game/action/action_def.h"
 #include "direction_helpers.h"
 
 class CItem;
@@ -22,57 +21,6 @@ constexpr int PlayerNameLength = 12;
 constexpr int PlayerMaxMagicType = 100;
 constexpr int PlayerMaxSkillType = 60;
 } // namespace hb::client::config
-
-//=============================================================================
-// Player Animation Definitions
-// Client presentation mapping: all player types (1-6) share these sprite timings, read from the
-// shared gameplay table (game/action/action_def.h), which holds the literals this table used to.
-// map_data.cpp:76-98 still fills an unused m_stFrame[1..6] copy (GetItem 150 ms there, 75 here).
-// HH-0140 may replace this side with data.
-//=============================================================================
-struct AnimDef
-{
-	int16_t m_max_frame;
-	int16_t m_frame_time;  // Base ms per frame (before status modifiers)
-	bool    m_loop;
-};
-
-namespace PlayerAnim {
-	// Compile time only; an action with no row fails to compile.
-	consteval AnimDef from_def(int action)
-	{
-		const hb::shared::action::action_def& row = *hb::shared::action::find_def(action);
-		return { row.max_frame, row.frame_time_ms, row.loops };
-	}
-
-	static constexpr AnimDef stop       = from_def(hb::shared::action::Type::stop);
-	static constexpr AnimDef Move       = from_def(hb::shared::action::Type::Move);
-	static constexpr AnimDef Run        = from_def(hb::shared::action::Type::Run);
-	static constexpr AnimDef Attack     = from_def(hb::shared::action::Type::Attack);
-	static constexpr AnimDef AttackMove = from_def(hb::shared::action::Type::AttackMove);
-	static constexpr AnimDef Magic      = from_def(hb::shared::action::Type::Magic);
-	static constexpr AnimDef GetItem    = from_def(hb::shared::action::Type::GetItem);
-	static constexpr AnimDef Damage     = from_def(hb::shared::action::Type::Damage);
-	static constexpr AnimDef DamageMove = from_def(hb::shared::action::Type::DamageMove);
-	static constexpr AnimDef Dying      = from_def(hb::shared::action::Type::Dying);
-
-	inline const AnimDef& from_action(int8_t action)
-	{
-		switch (action) {
-		case hb::shared::action::Type::stop:       return stop;
-		case hb::shared::action::Type::Move:       return Move;
-		case hb::shared::action::Type::Run:        return Run;
-		case hb::shared::action::Type::Attack:     return Attack;
-		case hb::shared::action::Type::AttackMove: return AttackMove;
-		case hb::shared::action::Type::Magic:      return Magic;
-		case hb::shared::action::Type::GetItem:    return GetItem;
-		case hb::shared::action::Type::Damage:     return Damage;
-		case hb::shared::action::Type::DamageMove: return DamageMove;
-		case hb::shared::action::Type::Dying:      return Dying;
-		default:                   return stop;
-		}
-	}
-}
 
 class CPlayer
 {

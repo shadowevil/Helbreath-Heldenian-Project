@@ -27,7 +27,7 @@ constexpr uint32_t quick_chain_percent = 95;
 // Frame-time change for Magic when the local player has 100 magic mastery.
 constexpr int magic_mastery_frame_delay_ms = -17;
 
-// Per-frame animation time. Every input is a parameter because NPCs pass their own m_stFrame times and the
+// Per-frame animation time. Every input is a parameter because NPCs pass their own clip times and the
 // Magic mastery check uses the local player's mastery for every entity (an original-game quirk, kept).
 constexpr int animation_frame_time_ms(int action, int base_frame_time, int run_frame_time, int attack_delay,
 	bool magic_mastered, bool frozen, bool haste)

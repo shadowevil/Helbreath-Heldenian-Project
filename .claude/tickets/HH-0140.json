@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-26T20:57:35Z",
+  "updated": "2026-11-26T21:41:41Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,12 +20,12 @@
       "HH-0130"
     ]
   },
-  "body": "Rebuild player and entity animation as a structured, smooth, tweakable system (d-042): one animation data schema for players and NPCs (frames, frame time, loop, frame events) loaded from data so it can be tuned without code changes; a time-based animator per entity with one modifier formula and interrupt rules; SDL-style motion clocks (logical tile vs render slide, glide corrections, render interpolation); frame events replace the sound/effect switches in `object_frame_counter`; `set_owner` keeps only placement; a Debug tuning view (slow/scrub, live reload).\n\nToday: `PlayerAnim` (client/player.h), NPC `m_stFrame[type][action]`, animation started in `CMapData::set_owner` (map_data.cpp:1066, ~700 lines), advanced in `object_frame_counter` (map_data.cpp:1765), `EntityMotion` with its own durations and one queued move (as of 2026-11-26).\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md` (Animation system).\n\n**Done when:** players and NPCs animate from the data, frame events drive sounds/effects, motion is smooth at any frame rate with no snaps under normal latency, timings are tweakable from data, and feel matches 3.82 at default values.\n\nSource: user, 2026-11-26.\n",
+  "body": "Rebuild player and entity animation as a structured, smooth, tweakable system (d-042): one animation data schema for players and NPCs (frames, frame time, loop, frame events) loaded from data so it can be tuned without code changes; a time-based animator per entity with one modifier formula and interrupt rules; SDL-style motion clocks (logical tile vs render slide, glide corrections, render interpolation); frame events replace the sound/effect switches in `object_frame_counter`; `set_owner` keeps only placement; a Debug tuning view (slow/scrub, live reload).\n\nToday: `PlayerAnim` (client/player.h), NPC `m_stFrame[type][action]`, animation started in `CMapData::set_owner` (map_data.cpp:1066, ~700 lines), advanced in `object_frame_counter` (map_data.cpp:1765), `EntityMotion` with its own durations and one queued move (as of 2026-11-26).\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md` (Animation system).\n\n**Done when:** players and NPCs animate from the data, frame events drive sounds/effects, motion is smooth at any frame rate with no snaps under normal latency, timings are tweakable from data, and feel matches 3.82 at default values.\n\nSource: user, 2026-11-26.\n\n**Live check, 2026-11-26:** verified - client log `animations: 1800 of 1800 cells equal the 3.82 tables`; generator `--check` 0 of 1800 mismatches (now `.claude/tools/scripts/hh0140_gen_animations.py`, pinned to ed38569e). Slimes and orcs animate and attack, damage numbers show, the player dies to a corpse, Restart respawns and the player walks and runs afterwards; no client warnings or errors. Unverified: remote players walking continuously (possible idle frame between steps with the new carry-over timing), an NPC dying and its corpse fading. Timing decision (PM, user away): keep the nominal carry-over timing, which is frame-rate independent and matches the slide and the action lock; revisit in G3 if an idle frame shows between steps. `animation_state.{h,cpp}` removed with git rm.\n\n**Review, 2026-11-26:** Opus review passed with fixes - a possible stand-pose flash between walk steps (adding a one-frame grace), NPCs frozen when animations.json is missing (built-in fallback in all configs), player built-ins dropped when the JSON has no player kind, empty player cells now fall back to stop, stale comments, LF endings. Skipped-frame effects stay for G4 frame events. Fix round sent to the editor.\n\n**Round 1 landed, 2026-11-26:** Opus re-review of the fix round passed. Live: client rebuilt and deployed, log still `1800 of 1800`; with animations.json removed the client logs the error and keeps the built-in tables, players walk normally. Unverified: a stand frame between remote walk steps (screenshot capture takes about 490 ms, too slow to show a single frame; needs an eye or G3 frame trace). Note: commit b1f0571e (HH-0145) accidentally included the staged deletion of animation_state.{h,cpp}; the client vcxproj only matches again with this commit. Round 2 carry-overs from the re-review: per-action fallback to the built-in cell for out-of-range JSON values (NPC dying with frames 0 never corpses); reject player frame_ms 0 with frames > 1; refresh the `_about` text in animations.json via the generator; animator.h heading lists the new grace under 3.82 rules; grace keyed on the clip that plays, not the requested action.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Animation data schema",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -37,44 +37,44 @@
         {
           "id": "S2",
           "title": "Load it from data; migrate PlayerAnim and NPC frame tables",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-26T20:57:35Z",
-          "done": null
+          "done": "2026-11-26T21:04:37Z"
         },
         {
           "id": "S3",
           "title": "Defaults reproduce 3.82 timings",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:04:37Z",
+          "done": "2026-11-26T21:17:35Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Time-based animator",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Animator per entity with one modifier formula",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-26T20:57:35Z",
-          "done": null
+          "done": "2026-11-26T21:04:38Z"
         },
         {
           "id": "S2",
           "title": "Interrupt rules; set_owner keeps only placement",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:04:38Z",
+          "done": "2026-11-26T21:04:38Z"
         },
         {
           "id": "S3",
           "title": "Animation starts out of CMapData::set_owner",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:04:38Z",
+          "done": "2026-11-26T21:04:38Z"
         }
       ]
     },
@@ -124,6 +124,97 @@
           "status": "pending",
           "started": null,
           "done": null
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Round 1 review and landing",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Opus review of round 1",
+          "status": "done",
+          "started": "2026-11-26T21:14:45Z",
+          "done": "2026-11-26T21:19:45Z"
+        },
+        {
+          "id": "S2",
+          "title": "Live check: log line, walking, combat, dying",
+          "status": "done",
+          "started": "2026-11-26T21:14:45Z",
+          "done": "2026-11-26T21:17:35Z"
+        },
+        {
+          "id": "S3",
+          "title": "Commit round 1",
+          "status": "done",
+          "started": "2026-11-26T21:41:41Z",
+          "done": "2026-11-26T21:41:41Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "Review fix round 1",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Hold the last move frame up to one frame time before stop",
+          "status": "done",
+          "started": "2026-11-26T21:22:11Z",
+          "done": "2026-11-26T21:23:43Z"
+        },
+        {
+          "id": "S2",
+          "title": "Built-in NPC table fallback for a missing or malformed animations.json",
+          "status": "done",
+          "started": "2026-11-26T21:20:48Z",
+          "done": "2026-11-26T21:22:10Z"
+        },
+        {
+          "id": "S3",
+          "title": "Seed player clips before the JSON kinds",
+          "status": "done",
+          "started": "2026-11-26T21:22:10Z",
+          "done": "2026-11-26T21:22:10Z"
+        },
+        {
+          "id": "S4",
+          "title": "Empty player action cell falls back to stop",
+          "status": "done",
+          "started": "2026-11-26T21:22:11Z",
+          "done": "2026-11-26T21:22:11Z"
+        },
+        {
+          "id": "S5",
+          "title": "Out-of-range action warning says it will not play",
+          "status": "done",
+          "started": "2026-11-26T21:22:11Z",
+          "done": "2026-11-26T21:22:11Z"
+        },
+        {
+          "id": "S6",
+          "title": "Stale PlayerAnim and m_stFrame comments",
+          "status": "done",
+          "started": "2026-11-26T21:23:43Z",
+          "done": "2026-11-26T21:23:43Z"
+        },
+        {
+          "id": "S7",
+          "title": "Drop the unused play() time parameter",
+          "status": "done",
+          "started": "2026-11-26T21:23:43Z",
+          "done": "2026-11-26T21:23:43Z"
+        },
+        {
+          "id": "S8",
+          "title": "Restore CRLF on map_data.cpp, map_data.h, player.h, tile.h",
+          "status": "done",
+          "started": "2026-11-26T21:23:43Z",
+          "done": "2026-11-26T21:23:44Z"
         }
       ]
     }

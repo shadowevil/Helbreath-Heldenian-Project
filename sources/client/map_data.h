@@ -55,10 +55,6 @@ public:
 	class CTileSpr m_tile[752][752];
 	class CGame * m_game;
 
-	struct {
-		short m_sMaxFrame;
-		short m_sFrameTime;
-	} m_stFrame[hb::client::config::TotalCharacters][hb::client::config::TotalAction];
 	uint32_t m_frame_time;
 	uint32_t m_dynamic_object_frame_time;
 	uint32_t m_frame_check_time;

@@ -82,7 +82,7 @@ set(SHARED_SOURCES
 # ---------------------------------------------------------------------------
 # Client sources (all .cpp in sources/client/)
 # ---------------------------------------------------------------------------
-file(GLOB CLIENT_SOURCES CONFIGURE_DEPENDS "*.cpp" "action/*.cpp") # re-globbed each build, so a new .cpp is picked up
+file(GLOB CLIENT_SOURCES CONFIGURE_DEPENDS "*.cpp" "action/*.cpp" "animation/*.cpp") # re-globbed each build, so a new .cpp is picked up
 
 # ---------------------------------------------------------------------------
 # Executable

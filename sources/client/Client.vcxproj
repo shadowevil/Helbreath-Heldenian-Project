@@ -291,7 +291,6 @@
     <ClInclude Include="dialog_box_command_hall_menu.h" />
     <ClInclude Include="dialog_box_sell_or_repair.h" />
     <ClInclude Include="dialog_box_manufacture.h" />
-    <ClInclude Include="animation_state.h" />
     <ClInclude Include="effect_manager.h" />
     <ClInclude Include="entity_motion.h" />
     <ClInclude Include="net_link.h" />
@@ -356,6 +355,8 @@
     <ClInclude Include="player_controller.h" />
     <ClInclude Include="action\intent_resolver.h" />
     <ClInclude Include="action\action_controller.h" />
+    <ClInclude Include="animation\animation_data.h" />
+    <ClInclude Include="animation\animator.h" />
     <ClInclude Include="entity_render_state.h" />
     <ClInclude Include="equipment_indices.h" />
     <ClInclude Include="render_helpers.h" />
@@ -544,7 +545,6 @@
     <ClCompile Include="overlay_connection_lost.cpp" />
     <ClCompile Include="overlay_msg.cpp" />
     <ClCompile Include="overlay_wait_init_data.cpp" />
-    <ClCompile Include="animation_state.cpp" />
     <ClCompile Include="effect_manager.cpp" />
     <ClCompile Include="entity_motion.cpp" />
     <ClCompile Include="effect_add.cpp" />
@@ -614,6 +614,9 @@
     <ClCompile Include="player_controller.cpp" />
     <ClCompile Include="action\intent_resolver.cpp" />
     <ClCompile Include="action\action_controller.cpp" />
+    <ClCompile Include="animation\animation_data.cpp" />
+    <ClCompile Include="animation\legacy_frame_table.cpp" />
+    <ClCompile Include="animation\animator.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp" />
     <ClCompile Include="..\dependencies\shared\render\event.cpp" />

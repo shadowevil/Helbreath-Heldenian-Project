@@ -1,11 +1,12 @@
 // action_def.h: one row of gameplay timing per action (HH-0131, P0 of the action-system overhaul).
 //
 // This table is GAMEPLAY timing: the durations the client and server agree on. Client sprite
-// presentation (PlayerAnim in client/player.h) is a separate client-side mapping that reads from
-// these rows, so it can later be replaced by data (HH-0140) without touching this table.
+// presentation is separate: the client's animation clips (client/animation/, loaded from
+// contents/animations.json, HH-0140) start out equal to these rows and use them as the built-in
+// player clips, but tuning the clips never touches this table.
 //
 // Rows are plain aggregates with no logic so they can later be loaded from data.
-// NPC frame tables (client m_stFrame) are not covered here.
+// NPC animation timing (the client's animation clips) is not covered here.
 
 #pragma once
 
@@ -43,9 +44,9 @@ struct action_def
 // client slower.
 constexpr uint16_t post_action_move_hold_ms = 100;
 
-// Player action timings (all player types share them). Values are the client PlayerAnim literals they replaced
-// (2026-11-26). The client also fills an unused copy in m_stFrame[1..6] (map_data.cpp:76-98) that disagrees on
-// GetItem (150 ms there, 75 here); players never read it.
+// Player action timings (all player types share them). Values are the client literals they replaced (2026-11-26).
+// The old client NPC table also held an unused player copy that disagreed on GetItem (150 ms there, 75 here); it was
+// never read and is gone (HH-0140).
 // Ids are sparse (Dying = 10, NullAction = 100): look rows up with find_def(), never index by id.
 inline constexpr std::array<action_def, 11> action_defs = {{
 	//  id                 max  ms   loops  moves  hit                   interrupt blocking hold
@@ -60,7 +61,7 @@ inline constexpr std::array<action_def, 11> action_defs = {{
 	{ Type::AttackMove,    12,  78,  false, true,  hit_timing::instant,  false,    true,    post_action_move_hold_ms },
 	{ Type::Dying,         12,  80,  false, false, hit_timing::instant,  false,    false,   0 },
 	// NullAction carries no animation of its own: 0 frames, 0 ms. Consumers must not use this row as stop's
-	// timing; the client maps NullAction to stop's row explicitly (PlayerAnim::from_action).
+	// timing; the client plays stop for a player action with no clip (hb::client::animation::library::find).
 	{ Type::NullAction,     0,   0,  false, false, hit_timing::instant,  false,    false,   0 },
 }};
 
@@ -90,7 +91,7 @@ consteval uint32_t duration_ms(int id)
 }
 
 // ----------------------------------------------------------------------------
-// Regression checks: each row must equal the literal it replaced (client PlayerAnim, 2026-11-26).
+// Regression checks: each row must equal the client literal it replaced (2026-11-26).
 // ----------------------------------------------------------------------------
 namespace action_def_checks
 {

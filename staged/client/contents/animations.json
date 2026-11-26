@@ -1,0 +1,940 @@
+{
+	"_about": "Animation clips per entity kind (HH-0140, d-042). Generated from the tables it replaced: players from shared action_defs, NPCs from the CMapData m_stFrame constructor. frames = frame count (last index + 1); frame_ms = base ms per frame before haste/frozen/attack delay; loop defaults to false (every action is one-shot today); events (round 2) is a list of {frame, name, value}. An action a kind does not list has 0 frames and 0 ms and never advances. Owner types no kind lists use the kind named default.",
+	"schema_version": 1,
+	"kinds": [
+		{
+			"name": "player",
+			"owner_types": [1, 2, 3, 4, 5, 6],
+			"actions": {
+				"stop": {"frames": 15, "frame_ms": 60},
+				"move": {"frames": 8, "frame_ms": 70},
+				"run": {"frames": 8, "frame_ms": 39},
+				"attack": {"frames": 8, "frame_ms": 78},
+				"magic": {"frames": 16, "frame_ms": 88},
+				"get_item": {"frames": 4, "frame_ms": 75},
+				"damage": {"frames": 8, "frame_ms": 70},
+				"damage_move": {"frames": 4, "frame_ms": 50},
+				"attack_move": {"frames": 13, "frame_ms": 78},
+				"dying": {"frames": 13, "frame_ms": 80}
+			}
+		},
+		{
+			"name": "default",
+			"owner_types": [],
+			"actions": {
+				"move": {"frames": 8, "frame_ms": 0}
+			}
+		},
+		{
+			"name": "slime",
+			"owner_types": [10],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 240},
+				"move": {"frames": 8, "frame_ms": 63},
+				"attack": {"frames": 4, "frame_ms": 90},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 240}
+			}
+		},
+		{
+			"name": "skeleton",
+			"owner_types": [11],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 150},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 4, "frame_ms": 90},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "stone_golem",
+			"owner_types": [12],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 210},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "cyclops",
+			"owner_types": [13],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 210},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 90},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "orc_mage",
+			"owner_types": [14],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 180},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "shop_keeper",
+			"owner_types": [15],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 180},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 150},
+				"damage": {"frames": 4, "frame_ms": 180},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "giant_ant",
+			"owner_types": [16],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 120},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "scorpion",
+			"owner_types": [17],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 120},
+				"move": {"frames": 8, "frame_ms": 40},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "zombie",
+			"owner_types": [18],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 210},
+				"move": {"frames": 8, "frame_ms": 90},
+				"attack": {"frames": 4, "frame_ms": 150},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "gandalf",
+			"owner_types": [19],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 150},
+				"damage": {"frames": 4, "frame_ms": 180},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "howard",
+			"owner_types": [20],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 150},
+				"damage": {"frames": 4, "frame_ms": 180},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "guard",
+			"owner_types": [21],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "amphis",
+			"owner_types": [22],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "clay_golem",
+			"owner_types": [23],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "tom",
+			"owner_types": [24],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 150},
+				"move": {"frames": 8, "frame_ms": 0}
+			}
+		},
+		{
+			"name": "william",
+			"owner_types": [25],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 0}
+			}
+		},
+		{
+			"name": "kennedy",
+			"owner_types": [26],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 0}
+			}
+		},
+		{
+			"name": "hellhound",
+			"owner_types": [27],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 50},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "troll",
+			"owner_types": [28],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 6, "frame_ms": 60},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "ogre",
+			"owner_types": [29],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 6, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "liche",
+			"owner_types": [30],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 6, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "demon",
+			"owner_types": [31],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "unicorn",
+			"owner_types": [32],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 12, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "were_wolf",
+			"owner_types": [33],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 80},
+				"attack": {"frames": 8, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 12, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "dummy",
+			"owner_types": [34],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 240},
+				"move": {"frames": 8, "frame_ms": 80},
+				"attack": {"frames": 4, "frame_ms": 90},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 240}
+			}
+		},
+		{
+			"name": "energy_sphere",
+			"owner_types": [35],
+			"actions": {
+				"stop": {"frames": 10, "frame_ms": 80},
+				"move": {"frames": 4, "frame_ms": 20},
+				"attack": {"frames": 4, "frame_ms": 80},
+				"damage": {"frames": 8, "frame_ms": 80},
+				"dying": {"frames": 8, "frame_ms": 80}
+			}
+		},
+		{
+			"name": "arrow_guard_tower",
+			"owner_types": [36],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 7, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "cannon_guard_tower",
+			"owner_types": [37],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 7, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "mana_collector",
+			"owner_types": [38],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 7, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "detector",
+			"owner_types": [39],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 7, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "energy_shield",
+			"owner_types": [40],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 7, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "grand_magic_generator",
+			"owner_types": [41],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 7, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "mana_stone",
+			"owner_types": [42],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 1, "frame_ms": 60},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 1, "frame_ms": 150},
+				"dying": {"frames": 1, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "light_war_beetle",
+			"owner_types": [43],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "gods_hand_knight",
+			"owner_types": [44],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "gods_hand_knight_ck",
+			"owner_types": [45],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "temple_knight",
+			"owner_types": [46],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "battle_golem",
+			"owner_types": [47],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "stalker",
+			"owner_types": [48],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "hell_claw",
+			"owner_types": [49],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "tiger_worm",
+			"owner_types": [50],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 11, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "catapult",
+			"owner_types": [51],
+			"actions": {
+				"stop": {"frames": 1, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 5, "frame_ms": 60},
+				"damage": {"frames": 1, "frame_ms": 120},
+				"dying": {"frames": 7, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "gargoyle",
+			"owner_types": [52],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 10, "frame_ms": 70},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 15, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "beholder",
+			"owner_types": [53],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 13, "frame_ms": 60},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 11, "frame_ms": 70}
+			}
+		},
+		{
+			"name": "dark_elf",
+			"owner_types": [54],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 10, "frame_ms": 60},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 11, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "bunny",
+			"owner_types": [55],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 30},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "cat",
+			"owner_types": [56],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "giant_frog",
+			"owner_types": [57],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 300},
+				"move": {"frames": 8, "frame_ms": 60},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "mountain_giant",
+			"owner_types": [58],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "ettin",
+			"owner_types": [59],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "cannibal_plant",
+			"owner_types": [60],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 80},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "rudolph",
+			"owner_types": [61],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 60},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "dire_boar",
+			"owner_types": [62],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 8, "frame_ms": 60},
+				"damage": {"frames": 8, "frame_ms": 60},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "frost",
+			"owner_types": [63],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 55},
+				"attack": {"frames": 8, "frame_ms": 80},
+				"damage": {"frames": 8, "frame_ms": 60},
+				"dying": {"frames": 9, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "crops",
+			"owner_types": [64],
+			"actions": {
+				"stop": {"frames": 41, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 160},
+				"attack": {"frames": 4, "frame_ms": 200},
+				"damage": {"frames": 4, "frame_ms": 200},
+				"dying": {"frames": 4, "frame_ms": 200}
+			}
+		},
+		{
+			"name": "ice_golem",
+			"owner_types": [65],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 100},
+				"attack": {"frames": 8, "frame_ms": 105},
+				"damage": {"frames": 8, "frame_ms": 60},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "wyvern",
+			"owner_types": [66],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 100},
+				"move": {"frames": 8, "frame_ms": 90},
+				"attack": {"frames": 8, "frame_ms": 80},
+				"damage": {"frames": 8, "frame_ms": 60},
+				"dying": {"frames": 19, "frame_ms": 65}
+			}
+		},
+		{
+			"name": "mc_gaffin",
+			"owner_types": [67],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 80},
+				"attack": {"frames": 4, "frame_ms": 80},
+				"damage": {"frames": 4, "frame_ms": 60},
+				"dying": {"frames": 7, "frame_ms": 65}
+			}
+		},
+		{
+			"name": "perry",
+			"owner_types": [68],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 200},
+				"move": {"frames": 4, "frame_ms": 70},
+				"attack": {"frames": 4, "frame_ms": 80},
+				"damage": {"frames": 4, "frame_ms": 60},
+				"dying": {"frames": 7, "frame_ms": 65}
+			}
+		},
+		{
+			"name": "devlin",
+			"owner_types": [69],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 200},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 4, "frame_ms": 80},
+				"damage": {"frames": 4, "frame_ms": 60},
+				"dying": {"frames": 7, "frame_ms": 65}
+			}
+		},
+		{
+			"name": "dragon",
+			"owner_types": [70],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "centaur",
+			"owner_types": [71],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "claw_turtle",
+			"owner_types": [72],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 100},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 80},
+				"damage": {"frames": 8, "frame_ms": 60},
+				"dying": {"frames": 11, "frame_ms": 65}
+			}
+		},
+		{
+			"name": "fire_wyvern",
+			"owner_types": [73],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "giant_crayfish",
+			"owner_types": [74],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "gi_lizard",
+			"owner_types": [75],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "gi_tree",
+			"owner_types": [76],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "master_orc",
+			"owner_types": [77],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "minaus",
+			"owner_types": [78],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "nizie",
+			"owner_types": [79],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "tentocle",
+			"owner_types": [80],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 150}
+			}
+		},
+		{
+			"name": "abaddon",
+			"owner_types": [81],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 19, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "sorceress",
+			"owner_types": [82],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "atk",
+			"owner_types": [83],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "master_elf",
+			"owner_types": [84],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "dsk",
+			"owner_types": [85],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "hbt",
+			"owner_types": [86],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "ct",
+			"owner_types": [87],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "barbarian",
+			"owner_types": [88],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "agc",
+			"owner_types": [89],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 70},
+				"attack": {"frames": 8, "frame_ms": 100},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "gail",
+			"owner_types": [90],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 0}
+			}
+		},
+		{
+			"name": "gate",
+			"owner_types": [91],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 0},
+				"damage": {"frames": 8, "frame_ms": 100},
+				"dying": {"frames": 11, "frame_ms": 180}
+			}
+		},
+		{
+			"name": "type_99",
+			"owner_types": [99],
+			"actions": {
+				"stop": {"frames": 4, "frame_ms": 250},
+				"move": {"frames": 8, "frame_ms": 80},
+				"attack": {"frames": 8, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 120},
+				"dying": {"frames": 10, "frame_ms": 100}
+			}
+		},
+		{
+			"name": "air_elemental",
+			"owner_types": [110],
+			"actions": {
+				"stop": {"frames": 8, "frame_ms": 40},
+				"move": {"frames": 8, "frame_ms": 80},
+				"attack": {"frames": 4, "frame_ms": 120},
+				"damage": {"frames": 8, "frame_ms": 150},
+				"dying": {"frames": 8, "frame_ms": 180}
+			}
+		}
+	]
+}
