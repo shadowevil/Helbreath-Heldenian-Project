@@ -365,8 +365,8 @@ DocProject/Help/html
 !**/README.md
 !/CLAUDE.md
 !/CHANGELOG.md
-# Vendored Schemata keeps its own docs and the pin record (HH-0143)
-!/sources/dependencies/server/schemata/*.md
+# Schemata is external; its pin and build note is tracked (HH-0143)
+!/sources/dependencies/server/schemata-external.md
 # Claude docs: same tracked set as before the move to .claude/docs/ (ccontrols-reference stays untracked)
 !/.claude/docs/architecture.md
 !/.claude/docs/agents.md
