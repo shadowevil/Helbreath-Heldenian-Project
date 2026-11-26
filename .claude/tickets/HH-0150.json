@@ -1,0 +1,24 @@
+{
+  "id": "HH-0150",
+  "summary": "Client: move network packet processing off the main thread",
+  "status": "in_progress",
+  "severity": "high",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-26T16:18:54Z",
+  "updated": "2026-11-26T16:24:17Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0141"
+    ]
+  },
+  "body": "Network packets are processed on the main (render) thread, so a reply waits for the next frame: the ping shows 15-16 ms on a local connection at the 60 fps cap (measured in game 2026-11-26: 15 ms with the System Menu open; one later reading 2 ms - unexplained). The user wants packet processing moved off the main thread.\n\n**Done when:** socket reads and packet decoding run on a network thread, the game thread consumes a thread-safe queue of decoded messages each update, ping on a local connection reflects the real round trip (low single-digit ms, measured), nothing that touches game state runs off the main thread, and both platforms build.\n\nRelated: HH-0141 (frame pacing), HH-0137 (time sync uses the same receive stamp).\n\nSource: user, 2026-11-26 (\"We also need to move the packet processing out of the main thread - that is the reason we are getting 15-16ms on a local connection\").\n\n**Investigation, 2026-11-26** (code read; 'derived' = worked out from code):\n- Client reads both sockets once per main-loop iteration (IOServicePool(0) manual poll, game.cpp:198, :672-673); framing + XOR decrypt on the main thread (asio_socket.cpp:689-754); m_last_net_recv_time is stamped at DISPATCH time (game.cpp:917), so RTT rounds up to the loop period. Sends are immediate (write_some), TCP_NODELAY is on at both ends, the server answers ping/time on its I/O thread - none of those are the cause.\n- Loop period, two candidates (derived): vsync on -> loop runs once per refresh (~16.7 ms); vsync off + cap 60 -> 1 ms sleeps that become 15.6 ms if Windows ignores timeBeginPeriod(1). frame_trace updates-per-frame tells them apart.\n- Time sync's offset is biased by ~half that delay (same stamp).\n- Latent bug: m_is_write_enabled goes false on would_block (asio_socket.cpp:454,528) and is only re-enabled on connect/accept, so after one blocked send all later sends queue until QueueFull -> ConnectionLost.\nPlan: Phase A (small, no thread): fix the write-enable bug, measure with frame_trace. Phase B (~480 lines): client net thread owning the io_context with the async read chain, per-packet receive stamps travel with each packet (ping + time sync use them), connect/close/errors as events drained on the main thread, posted close + generation id against use-after-free on socket reset (~17 files reset sockets), bounded queue that stops reading instead of dropping, direct send_msg sites routed through one wrapper. Handlers stay on the main thread. Starts after the HH-0141 editor's changes are committed (shared files: game.cpp).\n"
+}

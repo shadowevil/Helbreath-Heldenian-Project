@@ -1,7 +1,7 @@
 {
   "id": "HH-0137",
   "summary": "Time sync: server time message and client clock",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:35Z",
-  "updated": "2026-11-26T15:46:33Z",
+  "updated": "2026-11-26T16:19:14Z",
   "links": {
     "commits": [
       "710900db"
@@ -22,5 +22,5 @@
       "HH-0136"
     ]
   },
-  "body": "A request/response carrying the server's wall-clock time; the client estimates offset (half round trip), counts on its own and re-syncs every so often. Needs a protocol_version bump.\n\n**Done when:** client server-time stays within a second of the server, measured.\n\nPart of HH-0136.\n\nSource: user, 2026-11-26.\n\n**Design, 2026-11-26** (research: SDL `server_time_request/response` 0x00B0/0x00B1, SDL protocol.h:1274-1293, client every 3 s, no RTT correction; ours has no server wall clock on the wire, ping = `CommandCheckConnection` every 1 s):\n- New request/response pair (net_messages.h id + packet struct): request {header, u32 token}, response {header, u32 token, u64 server_unix_ms}. Server fills it on the I/O fast path (server game.cpp near :716) from system_clock.\n- Client `server_clock` (client/server_clock.h/.cpp): base_server_ms + steady_clock, offset with RTT/2, min-RTT of the last N samples, reject RTT > max(2x best, 500 ms), small-step smoothing; 1 s cadence for the first samples then 30 s; reset on disconnect.\n- Display (HH-0138): General tab Date / Time gains seconds (dialog_box_sys_menu.cpp date_time_text), new Server Time row in UTC HH:MM:SS, '-' until synced.\n- protocol_version bump (version.h:54, 1 -> 2): the client needs code to use it (release-versioning rule).\n\n**Committed 2026-11-26:** 710900db. Review PASS (Sonnet, twice). Windows Debug builds; live check pending (needs the running server restarted for protocol_version 2).\n"
+  "body": "A request/response carrying the server's wall-clock time; the client estimates offset (half round trip), counts on its own and re-syncs every so often. Needs a protocol_version bump.\n\n**Done when:** client server-time stays within a second of the server, measured.\n\nPart of HH-0136.\n\nSource: user, 2026-11-26.\n\n**Design, 2026-11-26** (research: SDL `server_time_request/response` 0x00B0/0x00B1, SDL protocol.h:1274-1293, client every 3 s, no RTT correction; ours has no server wall clock on the wire, ping = `CommandCheckConnection` every 1 s):\n- New request/response pair (net_messages.h id + packet struct): request {header, u32 token}, response {header, u32 token, u64 server_unix_ms}. Server fills it on the I/O fast path (server game.cpp near :716) from system_clock.\n- Client `server_clock` (client/server_clock.h/.cpp): base_server_ms + steady_clock, offset with RTT/2, min-RTT of the last N samples, reject RTT > max(2x best, 500 ms), small-step smoothing; 1 s cadence for the first samples then 30 s; reset on disconnect.\n- Display (HH-0138): General tab Date / Time gains seconds (dialog_box_sys_menu.cpp date_time_text), new Server Time row in UTC HH:MM:SS, '-' until synced.\n- protocol_version bump (version.h:54, 1 -> 2): the client needs code to use it (release-versioning rule).\n\n**Committed 2026-11-26:** 710900db. Review PASS (Sonnet, twice). Windows Debug builds; live check pending (needs the running server restarted for protocol_version 2).\n\n**Live check, 2026-11-26:** deployed Debug build, new server (protocol 2) and client logged in. General tab: Date / Time 11/26/2026 10:17:55 AM, Server Time 16:17:55 UTC; 3+ s later 10:18:04 / 16:18:04 - both tick and agree to the second (server on the same machine). Screenshots build/screenshots/hh0137/.\n"
 }

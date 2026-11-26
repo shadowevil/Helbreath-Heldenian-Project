@@ -1,0 +1,21 @@
+{
+  "id": "HH-0151",
+  "summary": "Dialog text: higher contrast and one unified set of text styles",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-26T16:27:02Z",
+  "updated": "2026-11-26T16:27:02Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Dialog body text is low contrast (System Menu General tab: dark brown labels and values on the stone inset, no shadow - user screenshot 2026-11-26) and text styles differ between dialogs. The user wants higher contrast and one consistent set of text styles across all dialogs.\n\n**Done when:** a small set of named dialog text styles (e.g. heading, label, value, emphasis, disabled, link/selected) with colours and shadow rules (d-034: black +1 px drop shadow) is defined once, every dialog uses them instead of ad-hoc colours, the user approves a preview, and screenshots show the result.\n\nSource: user, 2026-11-26 (\"Can we also increase the contrast of the dialog text? We need to unify all of the text throughout the dialogs so they are consistent.\").\n"
+}
