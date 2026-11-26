@@ -28,6 +28,20 @@
 - Decided: every recessed panel (inset) in a recreated dialog is the panel kit's standard inset with its standard background (`stone_field`, the kit default, as in the character dialog). The item-upgrade slot's `leather` (HH-0093) sits inside the dialog's inset, so it is the nested case, and the user approved it before this ruling. Old art's own shade is not matched per dialog. Only an inset drawn inside another inset is a case for a different shade, and that is raised with the user first.
 - Recorded in: HH-0093 (item-upgrade slot).
 
+## d-046 Unified dialog text styles: light text with the drop shadow
+
+- Date: 2026-11-26.
+- Quote: "Can we also increase the contrast of the dialog text? We need to unify all of the text throughout the dialogs so they are consistent." then, on the preview, "Proposed is approved".
+- Decided: every dialog draws text through one shared set of named styles. On stone: labels cream (244,232,200), values and body white, selected yellow (250,250,0), disabled tan (170,156,128), warning salmon (255,120,100), positive light green (140,230,140), all with the black +1 px drop shadow (d-034); headings and titles stay red with their shadow (HH-0124). The standard inset is not darkened.
+- Recorded in: HH-0151; preview `build/screenshots/hh0151/text_styles_preview.png`.
+
+## d-047 VSync on by default
+
+- Date: 2026-11-26.
+- Quote: "Turn vsync on by default".
+- Decided: the client's default display setting has vsync on; the software frame cap remains the fallback when vsync is off or ineffective.
+- Recorded in: HH-0141.
+
 ## d-039 No bitmap fonts; every font is a TrueType font
 
 - Date: 2026-11-26.

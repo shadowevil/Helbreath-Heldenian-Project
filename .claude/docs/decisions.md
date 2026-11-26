@@ -61,6 +61,8 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-036 No fallbacks to old versions; fallbacks only at the user's discretion. Read before keeping an old path or asset beside its replacement.
 - d-037 Every inset uses the standard kit inset; only a nested inset may get another shade, asked first. Read before drawing a recessed panel in a dialog.
 - d-039 No bitmap fonts: every font is a TTF; AvQest is cleared to ship. Read before adding or keeping any text drawn from a sprite sheet.
+- d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Read before colouring or styling any dialog text.
+- d-047 VSync on by default; the frame cap is the fallback. Read before changing display defaults.
 
 ## Action system and time (`decisions/action-system.md`)
 - d-040 Action/reaction overhaul keeps today's feel and frame timings, takes SDL's structure, adopts the 100 ms post-action hold. Read before changing actions, combat timing or the action plan.
