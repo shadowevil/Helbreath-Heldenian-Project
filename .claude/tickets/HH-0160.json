@@ -1,0 +1,21 @@
+{
+  "id": "HH-0160",
+  "summary": "Character that died while logged out logs in at 0 HP and Restart does nothing",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T23:12:49Z",
+  "updated": "2026-11-26T23:12:49Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "A character that died while its client was gone logs back in dead and cannot restart. Seen 2026-11-26 17:11 on the local Debug server (P4 work deployed, uncommitted): Tz4423 (htest8489) idled in elvfarm from 15:26, its client was killed at 15:37 (it had most likely been killed by monsters meanwhile), and on the next login it entered `default` at the respawn tile (134,37) with hp=0, drawn standing, with the Restart status button offered. Clicking Restart closed the overlay, no countdown appeared and hp stayed 0 after 15 s (measured with hb_get_state). Earlier the same day a normal in-session death + Restart worked (respawn with hp 108).\n\nUnknown: whether this predates today (P1/P2 action work, HH-0145 config, P4), what the server saved on the offline death, and what the restart request does when the server thinks the player is alive or dead.\n\n**Done when:** a character that dies while logged out either logs in alive at the respawn point or can Restart normally (3.82 behaviour checked against the Original-Helbreath source), tested live.\n\nSource: PM live test of HH-0135, 2026-11-26, .claude/scratch/pm/hh-0135/dead_login.jpg.\n"
+}

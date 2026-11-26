@@ -1,5 +1,6 @@
 #include "action_pipeline.h"
 #include "broadcast.h"
+#include "health.h"
 #include "reactions.h"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 // The server folder is not on the Visual Studio include path: its headers are reached relative to this file.
 #include "../game.h"
 #include "../combat_manager.h"
+#include "../entity_manager.h"
 #include "../item_manager.h"
 #include "../magic_manager.h"
 #include "../refusal_log.h"
@@ -326,7 +328,7 @@ namespace
 			break;
 		}
 
-		broadcast_motion(game, client_h, request.action, build_motion_payload(*client, request));
+		broadcast_motion(game, health::player(client_h), request.action, build_motion_payload(*client, request));
 
 		switch (request.action)
 		{
@@ -441,12 +443,12 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 			client->m_action_state.begin(request.action, now, cost_ms);
 			// Listeners run before the broadcast; emit_accepted re-reads the slot.
 			reaction_bus& bus = reactions();
-			bus.on_action_started.emit({game, client_h, request.action, now});
+			bus.on_action_started.emit({game, health::player(client_h), request.action, now});
 			client = game.m_client_list[client_h];
 			if (client != nullptr && (client->m_x != from_x || client->m_y != from_y || client->m_map_index != from_map))
 			{
-				bus.on_moved.emit({game, client_h, request.action, from_map, from_x, from_y, client->m_map_index, client->m_x,
-					client->m_y});
+				bus.on_moved.emit({game, health::player(client_h), request.action, from_map, from_x, from_y, client->m_map_index,
+					client->m_x, client->m_y});
 			}
 			emit_accepted(game, client_h, request);
 		}
@@ -461,6 +463,50 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		}
 	}
 	after_resolve(game, client_h, *route, request);
+}
+
+void npc_move(CGame& game, int npc_h, hb::shared::direction::direction dir)
+{
+	CNpc& npc = *game.m_npc_list[npc_h];
+	const short from_x = npc.m_x;
+	const short from_y = npc.m_y;
+	short to_x = from_x;
+	short to_y = from_y;
+	hb::shared::direction::ApplyOffset(dir, to_x, to_y);
+
+	CMap& map = *game.m_map_list[npc.m_map_index];
+	map.clear_owner(0, static_cast<short>(npc_h), hb::shared::owner_class::Npc, from_x, from_y);
+	map.set_owner(static_cast<short>(npc_h), hb::shared::owner_class::Npc, to_x, to_y);
+	npc.m_x = to_x;
+	npc.m_y = to_y;
+	npc.m_dir = dir;
+
+	// Listeners run before the broadcast, as for players.
+	const entity_ref actor = health::npc(npc_h);
+	reaction_bus& bus = reactions();
+	bus.on_action_started.emit({game, actor, Type::Move, GameClock::GetTimeMS()});
+	bus.on_moved.emit({game, actor, Type::Move, npc.m_map_index, from_x, from_y, npc.m_map_index, to_x, to_y});
+	broadcast_motion(game, actor, Type::Move, {});
+}
+
+void npc_attack(CGame& game, int npc_h, const npc_attack_request& request)
+{
+	const entity_ref actor = health::npc(npc_h);
+	reactions().on_action_started.emit({game, actor, Type::Attack, GameClock::GetTimeMS()});
+	broadcast_motion(game, actor, Type::Attack, {request.shown_x, request.shown_y, request.attack_type});
+
+	switch (request.resolve)
+	{
+	case npc_resolve::attack_effect:
+		game.m_combat_manager->calculate_attack_effect(request.target_h, request.target_type, static_cast<short>(npc_h),
+			hb::shared::owner_class::Npc, request.target_x, request.target_y, request.attack_type);
+		break;
+	case npc_resolve::magic:
+		game.m_entity_manager->npc_magic_handler(npc_h, request.target_x, request.target_y, request.magic_type);
+		break;
+	case npc_resolve::none:
+		break;
+	}
 }
 
 } // namespace hb::server::action

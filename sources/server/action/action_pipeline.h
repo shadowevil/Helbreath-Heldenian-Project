@@ -12,7 +12,13 @@
 //             motion broadcast (broadcast.h) with what ran around it in 3.82, then the post-steps (killed check,
 //             clock records).
 //
-// Players only. The wire is unchanged: no new replies, the client sees the same 3.82 messages.
+// NPCs come in through npc_move and npc_attack (HH-0135, P4): begin -> emit -> resolve, never refused. When an NPC
+// acts stays with its AI tick (CEntityManager::process_entities: m_action_time from the NPC config table, its dice
+// spread and the Ice slow-down, unchanged); the AI decides what it does and asks here. Each call emits
+// action_started (and moved), sends the one motion broadcast, then resolves in the 3.82 order: an NPC's swing is
+// broadcast before its damage lands.
+//
+// The wire is unchanged: no new replies, the clients see the same 3.82 messages.
 
 #pragma once
 
@@ -43,5 +49,53 @@ constexpr int move_blocked = 3;
 // Runs one request for client_h, which must exist, be initialised and be alive. client_h may be disconnected on
 // return (socket error, gross abuse).
 void handle_motion(CGame& game, int client_h, motion_request request);
+
+// What an NPC attack does after its broadcast.
+namespace npc_resolve
+{
+	enum type : uint8_t
+	{
+		none,          // shown only: the effect already ran (mana collector, detector) or the caller runs it after
+		attack_effect, // calculate_attack_effect on the target, attack_mode = attack_type
+		magic,         // npc_magic_handler at the target tile with magic_type
+	};
+}
+
+// An Attack motion the NPC AI decided on.
+struct npc_attack_request
+{
+	short shown_x, shown_y;   // the tile the broadcast shows: the target or the tile the NPC faces
+	short attack_type;        // 1 melee or a cast, 2 arrow, 20 ranged special: shown, and the attack mode
+	npc_resolve::type resolve;
+	short target_h = 0;       // attack_effect: the target
+	char target_type = 0;
+	short target_x = 0, target_y = 0; // attack_effect and magic: the target tile
+	short magic_type = -1;    // magic: the spell
+};
+
+// A swing or shot: calculate_attack_effect on the target at (target_x, target_y), shown at (shown_x, shown_y).
+constexpr npc_attack_request npc_swing(short shown_x, short shown_y, short attack_type, short target_h, char target_type,
+	short target_x, short target_y)
+{
+	return {shown_x, shown_y, attack_type, npc_resolve::attack_effect, target_h, target_type, target_x, target_y};
+}
+
+// A cast: shown as an Attack of type 1 at (shown_x, shown_y), then the spell at (target_x, target_y).
+constexpr npc_attack_request npc_cast(short shown_x, short shown_y, short target_x, short target_y, short magic_type)
+{
+	return {shown_x, shown_y, 1, npc_resolve::magic, 0, 0, target_x, target_y, magic_type};
+}
+
+// Shown only.
+constexpr npc_attack_request npc_show(short shown_x, short shown_y, short attack_type)
+{
+	return {shown_x, shown_y, attack_type, npc_resolve::none};
+}
+
+// Steps npc_h one tile toward dir; the AI has picked a free tile (get_next_move_dir). npc_h must exist.
+void npc_move(CGame& game, int npc_h, hb::shared::direction::direction dir);
+
+// Shows the NPC's attack, then resolves it. npc_h must exist.
+void npc_attack(CGame& game, int npc_h, const npc_attack_request& request);
 
 } // namespace hb::server::action

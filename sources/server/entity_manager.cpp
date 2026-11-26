@@ -14,6 +14,8 @@
 #include "log.h"
 #include "string_compat.h"
 #include "time_utils.h"
+#include "action/action_pipeline.h"
+#include "action/health.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -23,6 +25,9 @@ using namespace hb::server::net;
 using namespace hb::shared::direction;
 namespace smap = hb::server::map;
 namespace sdelay = hb::server::delay_event;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
+namespace saction = hb::server::action; // the NPC front door: npc_move, npc_attack
 
 using namespace hb::shared::item;
 
@@ -727,8 +732,8 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 
 			if (!out_skip_ranged) {
 				direction dir = m_npc_list[npc_h]->m_dir;
-				m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir], m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 1);
-				npc_magic_handler(npc_h, dX, dY, magic_type);
+				saction::npc_attack(*m_game, npc_h, saction::npc_cast(m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir],
+					m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], dX, dY, magic_type));
 				m_npc_list[npc_h]->m_time = GameClock::GetTimeMS() + 2000;
 				return true;
 			}
@@ -748,8 +753,8 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 
 		if (magic_type != -1) {
 			direction dir = m_npc_list[npc_h]->m_dir;
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir], m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 1);
-			npc_magic_handler(npc_h, dX, dY, magic_type);
+			saction::npc_attack(*m_game, npc_h, saction::npc_cast(m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir],
+				m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], dX, dY, magic_type));
 			m_npc_list[npc_h]->m_time = GameClock::GetTimeMS() + 2000;
 			return true;
 		}
@@ -774,28 +779,25 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 	if (m_npc_list[npc_h]->m_action_limit == 5) {
 		switch (m_npc_list[npc_h]->m_type) {
 		case 36: // Crossbow Guard Tower
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 2);
-			m_game->m_combat_manager->calculate_attack_effect(target_h, target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 2);
+			saction::npc_attack(*m_game, npc_h, saction::npc_swing(dX, dY, 2, target_h, target_type, dX, dY));
 			break;
 
 		case 37: // Cannon Guard Tower
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 1);
+			// The hit ratio is read by the spell only, so setting it before the broadcast changes nothing.
 			m_npc_list[npc_h]->m_magic_hit_ratio = 1000;
-			npc_magic_handler(npc_h, dX, dY, 61);
+			saction::npc_attack(*m_game, npc_h, saction::npc_cast(dX, dY, dX, dY, 61));
 			break;
 		}
 	}
 	else {
 		switch (m_npc_list[npc_h]->m_type) {
 		case 51: // v2.05 Catapult
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 1);
 			m_npc_list[npc_h]->m_magic_hit_ratio = 1000;
-			npc_magic_handler(npc_h, dX, dY, 61);
+			saction::npc_attack(*m_game, npc_h, saction::npc_cast(dX, dY, dX, dY, 61));
 			break;
 
 		case 54: // Dark Elf
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 2);
-			m_game->m_combat_manager->calculate_attack_effect(target_h, target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 2);
+			saction::npc_attack(*m_game, npc_h, saction::npc_swing(dX, dY, 2, target_h, target_type, dX, dY));
 			break;
 
 		case 63: // Frost
@@ -867,13 +869,11 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 				}
 				break;
 			}
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 20);
-			m_game->m_combat_manager->calculate_attack_effect(target_h, target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 20);
+			saction::npc_attack(*m_game, npc_h, saction::npc_swing(dX, dY, 20, target_h, target_type, dX, dY));
 			break;
 
 		default:
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 20);
-			m_game->m_combat_manager->calculate_attack_effect(target_h, target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 20);
+			saction::npc_attack(*m_game, npc_h, saction::npc_swing(dX, dY, 20, target_h, target_type, dX, dY));
 			break;
 		}
 	}
@@ -967,7 +967,7 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
     // 1. Mark entity as killed and set death state
     // ========================================================================
     entity->m_is_killed = true;
-    entity->m_hp = 0;
+    health::set(*m_game, health::npc(entity_handle), 0, hp_cause::death);
     entity->m_last_damage = damage;
 
     short type = entity->m_type;
@@ -1139,12 +1139,13 @@ void CEntityManager::process_entities()
                 if (time - m_npc_list[i]->m_hp_up_time > HpUpTime) m_npc_list[i]->m_hp_up_time = time;
 
                 if (m_npc_list[i]->m_hp < m_npc_list[i]->m_max_hp) {
+                    // Summoned NPCs do not regenerate, but their HP is still clamped (3.82).
+                    int regen = 0;
                     if (m_npc_list[i]->m_is_summoned == false) {
-                        int regen = m_game->dice(1, (m_npc_list[i]->m_hp_max - m_npc_list[i]->m_hp_min) / 2 + 5);
-                        m_npc_list[i]->m_hp += regen;
+                        regen = m_game->dice(1, (m_npc_list[i]->m_hp_max - m_npc_list[i]->m_hp_min) / 2 + 5);
                     }
-                    if (m_npc_list[i]->m_hp > m_npc_list[i]->m_max_hp) m_npc_list[i]->m_hp = m_npc_list[i]->m_max_hp;
-                    if (m_npc_list[i]->m_hp <= 0)     m_npc_list[i]->m_hp = 1;
+                    health::apply_delta(*m_game, health::npc(i), regen, {}, hp_cause::regen,
+                        {.max = m_npc_list[i]->m_max_hp, .floor = 1});
                 }
             }
 
@@ -1311,19 +1312,8 @@ void CEntityManager::npc_behavior_move(int npc_h)
 
 		if (distance >= 3) {
 			dir = m_game->get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
-			if (dir == 0) {
-			}
-			else {
-				dX = m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir];
-				dY = m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir];
-
-				m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(3, npc_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y);
-				m_map_list[m_npc_list[npc_h]->m_map_index]->set_owner(npc_h, hb::shared::owner_class::Npc, dX, dY);
-				m_npc_list[npc_h]->m_x = dX;
-				m_npc_list[npc_h]->m_y = dY;
-				m_npc_list[npc_h]->m_dir = dir;
-
-				m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Move, 0, 0, 0);
+			if (dir != 0) {
+				saction::npc_move(*m_game, npc_h, dir);
 			}
 		}
 	}
@@ -1337,16 +1327,7 @@ void CEntityManager::npc_behavior_move(int npc_h)
 			if (m_game->dice(1, 10) == 3) calc_next_waypoint_destination(npc_h);
 		}
 		else {
-			dX = m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir];
-			dY = m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir];
-
-			m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(4, npc_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y);
-			m_map_list[m_npc_list[npc_h]->m_map_index]->set_owner(npc_h, hb::shared::owner_class::Npc, dX, dY);
-			m_npc_list[npc_h]->m_x = dX;
-			m_npc_list[npc_h]->m_y = dY;
-			m_npc_list[npc_h]->m_dir = dir;
-
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Move, 0, 0, 0);
+			saction::npc_move(*m_game, npc_h, dir);
 		}
 	}
 }
@@ -1549,31 +1530,27 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 		if (m_npc_list[npc_h]->m_action_limit == 5) {
 			switch (m_npc_list[npc_h]->m_type) {
 			case 89:
-				m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 1);
+			case 37: // Cannon Guard Tower
 				m_npc_list[npc_h]->m_magic_hit_ratio = 1000;
-				npc_magic_handler(npc_h, dX, dY, 61);
+				saction::npc_attack(*m_game, npc_h, saction::npc_cast(dX, dY, dX, dY, 61));
 				break;
 
 			case 87:
-				m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 2);
-				m_game->m_combat_manager->calculate_attack_effect(m_npc_list[npc_h]->m_target_index, m_npc_list[npc_h]->m_target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 2);
+				saction::npc_attack(*m_game, npc_h, saction::npc_swing(dX, dY, 2, m_npc_list[npc_h]->m_target_index,
+					m_npc_list[npc_h]->m_target_type, dX, dY));
 				break;
 
-			case 36: // Crossbow Guard Tower:
-				m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir], m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 2);
-				m_game->m_combat_manager->calculate_attack_effect(m_npc_list[npc_h]->m_target_index, m_npc_list[npc_h]->m_target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 2, false, false, false);
-				break;
-
-			case 37: // Cannon Guard Tower: 
-				m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, dX, dY, 1);
-				m_npc_list[npc_h]->m_magic_hit_ratio = 1000;
-				npc_magic_handler(npc_h, dX, dY, 61);
+			case 36: // Crossbow Guard Tower: shown at the tile it faces
+				saction::npc_attack(*m_game, npc_h, saction::npc_swing(m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir],
+					m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 2, m_npc_list[npc_h]->m_target_index,
+					m_npc_list[npc_h]->m_target_type, dX, dY));
 				break;
 			}
 		}
 		else {
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir], m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 1);
-			m_game->m_combat_manager->calculate_attack_effect(m_npc_list[npc_h]->m_target_index, m_npc_list[npc_h]->m_target_type, npc_h, hb::shared::owner_class::Npc, dX, dY, 1, false, false);
+			saction::npc_attack(*m_game, npc_h, saction::npc_swing(m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir],
+				m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir], 1, m_npc_list[npc_h]->m_target_index,
+				m_npc_list[npc_h]->m_target_type, dX, dY));
 		}
 		m_npc_list[npc_h]->m_attack_count++;
 
@@ -1616,14 +1593,7 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 			if (dir == 0) {
 				return;
 			}
-			dX = m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir];
-			dY = m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir];
-			m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(9, npc_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y);
-			m_map_list[m_npc_list[npc_h]->m_map_index]->set_owner(npc_h, hb::shared::owner_class::Npc, dX, dY);
-			m_npc_list[npc_h]->m_x = dX;
-			m_npc_list[npc_h]->m_y = dY;
-			m_npc_list[npc_h]->m_dir = dir;
-			m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Move, 0, 0, 0);
+			saction::npc_move(*m_game, npc_h, dir);
 		}
 	}
 }
@@ -1661,8 +1631,7 @@ void CEntityManager::npc_behavior_flee(int npc_h)
 		m_npc_list[npc_h]->m_tmp_error = 0;
 		if (m_npc_list[npc_h]->m_hp <= 3) {
 			int regen = m_game->dice(1, (m_npc_list[npc_h]->m_hp_max - m_npc_list[npc_h]->m_hp_min) / 2 + 5);
-			m_npc_list[npc_h]->m_hp += regen;
-			if (m_npc_list[npc_h]->m_hp <= 0) m_npc_list[npc_h]->m_hp = 1;
+			health::apply_delta(*m_game, health::npc(npc_h), regen, {}, hp_cause::regen, {.floor = 1});
 		}
 		return;
 	}
@@ -1689,17 +1658,8 @@ void CEntityManager::npc_behavior_flee(int npc_h)
 	dY = sY - (dY - sY);
 
 	dir = m_game->get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
-	if (dir == 0) {
-	}
-	else {
-		dX = m_npc_list[npc_h]->m_x + _tmp_cTmpDirX[dir];
-		dY = m_npc_list[npc_h]->m_y + _tmp_cTmpDirY[dir];
-		m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(11, npc_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y);
-		m_map_list[m_npc_list[npc_h]->m_map_index]->set_owner(npc_h, hb::shared::owner_class::Npc, dX, dY);
-		m_npc_list[npc_h]->m_x = dX;
-		m_npc_list[npc_h]->m_y = dY;
-		m_npc_list[npc_h]->m_dir = dir;
-		m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Move, 0, 0, 0);
+	if (dir != 0) {
+		saction::npc_move(*m_game, npc_h, dir);
 	}
 }
 
@@ -1721,7 +1681,7 @@ void CEntityManager::npc_behavior_stop(int npc_h)
 				m_npc_list[npc_h]->m_behavior_turn_count = 0;
 				flag = npc_behavior_mana_collector(npc_h);
 				if (flag) {
-					m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, 1);
+					saction::npc_attack(*m_game, npc_h, saction::npc_show(m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, 1));
 				}
 			}
 			break;
@@ -1732,7 +1692,7 @@ void CEntityManager::npc_behavior_stop(int npc_h)
 				flag = npc_behavior_detector(npc_h);
 
 				if (flag) {
-					m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Attack, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, 1);
+					saction::npc_attack(*m_game, npc_h, saction::npc_show(m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, 1));
 				}
 			}
 			break;

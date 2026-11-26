@@ -13654,10 +13654,10 @@ void CGame::StormBringer(int client_h, short dX, short dY)
 						damage = dice(v1,v2)+v3;
 					}
 
-					m_npc_list[owner]->m_hp -= damage;
+					health::apply_delta(*this, health::npc(owner), -damage, health::player(client_h), hp_cause::weapon_special);
 					if (m_npc_list[owner]->m_hp <= 0){
 						attacker_weapon = 1;
-						m_npc_list[owner]->m_hp = 0;
+						health::set(*this, health::npc(owner), 0, hp_cause::death);
 
 						m_npc_list[owner]->m_behavior_turn_count = 0;
 						m_npc_list[owner]->m_behavior = Behavior::Dead;

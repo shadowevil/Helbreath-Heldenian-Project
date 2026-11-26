@@ -1,7 +1,7 @@
 {
   "id": "HH-0135",
   "summary": "P4: NPCs on the shared pipeline; scheduler replaces delay_event; split calculate_attack_effect",
-  "status": "open",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-26T20:28:36Z",
+  "updated": "2026-11-26T23:16:13Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,26 +20,26 @@
       "HH-0130"
     ]
   },
-  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**From P1b, 2026-11-26:** convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h)).\n",
+  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**From P1b, 2026-11-26:** convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h)).\n\n**G4 S1 landed (uncommitted), 2026-11-26:** checkpoint 8aefbaf9. Every NPC HP write listed in HH-0132 now goes through the health funnel (health::npc(h)): combat_manager effect_damage_spot / effect_damage_spot_damage_move (spell), effect_hp_up_spot (heal_spell, max then floor 1), calculate_attack_effect (attack); dynamic_object_manager x3 (field, no source); entity_manager on_entity_killed (set 0, death), regen tick (regen, max then floor 1; summoned NPCs still only clamped), flee regen (floor 1); game.cpp StormBringer (weapon_special, then set 0); war_manager remove_heldenian_npc (set 0). Behaviour identical: the only listeners (record_damage_time, interrupt_casting) act on players only. Skipped on purpose: init_npc_attr's starting HP (game.cpp 8426-8429) - it initialises a new NPC's attributes from config through a bare CNpc*, not an HP change; converting it needs a handle threaded through init_entity_attributes/init_npc_attr and a spawn cause. Unfiltered search for m_hp writes in sources/server leaves only that site. Windows Debug server build: 0 errors (measured). Line endings checked against the checkpoint copies (CR count = line count in each CRLF file).\n\n**G1 landed (uncommitted), 2026-11-26:** checkpoint 8cffab42 (on top of G4's 8aefbaf9). The NPC AI's motions enter the action pipeline: `action_pipeline.h` gains `npc_move(game, npc_h, dir)` and `npc_attack(game, npc_h, npc_attack_request)` (builders `npc_swing`, `npc_cast`, `npc_show`) beside the players' `handle_motion`. Both emit `action_started` (and `moved`), send the one `broadcast_motion` (now takes an `entity_ref` actor, players and NPCs), then resolve in the 3.82 order (broadcast, then calculate_attack_effect or npc_magic_handler). `action_started` and `moved` now carry an `entity_ref actor` instead of `client_h` (no listeners on either). NPC requests are never refused: timing stays with process_entities' m_action_time gate (NPC config table, dice spread, Ice x1.5, m_time = now + 2000 after a cast), unchanged. All 19 direct NPC Move/Attack EventMotion broadcasts in entity_manager.cpp are gone (4 npc_move, 14 npc_attack; Cannon tower 37 and type 89 had identical bodies and share one call). Only reordering: m_magic_hit_ratio = 1000 is set just before the broadcast instead of just after it; the broadcast never reads it. clear_owner's debug code (3/4/9/11) is unused by CMap and dropped.\n\nLeft outside the front door (reactions, for G3): NPC knockback Move broadcasts in combat_manager (701, 720, 3331, 3349), Damage / Dying / NullAction broadcasts, the Frost/Nizie pre-swing Ice spell (57) and the death-explosion spells in on_entity_killed. NPCs keep no per-entity action record yet (nothing reads one); add it with the scheduler.\n\nG2 not started: delay_event has about 120 call sites in 9 files (magic_manager 59, game 20, combat_manager 13, entity_manager 9, war_manager 7, item_manager 6, dynamic_object_manager 5, mining_manager 1) plus 35 direct m_delay_event_list uses, so retiring it is a Mode 2 job. A scheduler also has to keep 3.82's processing order (lowest free slot, scanned in slot order each tick); a time-ordered queue would reorder events due in the same tick, so that needs a decision first. G3 not started (follows G2 in the plan).\n\n**Editor hand-off, 2026-11-26:** G4 and G1 edits done, uncommitted, for review. Windows Debug server build 0 errors; Linux server build reached `[100%] Built target HelbreathServer` with no error lines (measured). Scratch server boot on 12500/19907: about 4.5 min up, 78/78 maps, no errors logged; no client connected, so NPC broadcasts, attacks, magic, damage and death were not exercised (unverified). Caveats for the PM: G4 S1 leaves init_npc_attr's starting HP unconverted (see above); G1 S2 marked done, but NPCs enter through npc_move/npc_attack beside handle_motion and share only the events and broadcast_motion (no validate, no action record), and knockback moves, Frost/Nizie spell 57 and death explosions are outside it - the S2 verdict is the PM's. Checked since: delay_event_processor does scan slots 0..MaxDelayEvents in order each call (verified). Revert order if needed: G1 (8cffab42) before G4 (8aefbaf9); entity_manager.cpp holds both.\n\n**G4 + G1 landed, 2026-11-26:** Opus review passed (no behaviour change; S2 \"one front door\" only partly met, agreed - NPC knockback moves, Frost/Nizie spell 57, Damage/Dying/NullAction broadcasts stay outside the door and belong with G3). Live on the local Debug server: rabbits wander and flee, a Giant Ant chases and hits (st3843 HP 45 -> 28), no client warnings. Not seen live: casters, towers, catapult, NPC death by player damage. Review lows for later: npc_move holds CNpc& across emits (re-read the slot after each emit before listeners exist); action_pipeline.h line 1 wording. G2/G3 not started: delay_event has ~120 call sites in 9 files (Mode 2 script), and a time-ordered scheduler reorders same-tick events, which needs a decision first.\n",
   "goals": [
     {
       "id": "G1",
       "title": "NPCs on the shared pipeline",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "NPC AI issues requests into the same pipeline",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T22:51:34Z",
+          "done": "2026-11-26T23:04:56Z"
         },
         {
           "id": "S2",
           "title": "One front door for players and NPCs",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T23:04:57Z",
+          "done": "2026-11-26T23:04:57Z"
         }
       ]
     },
@@ -88,14 +88,14 @@
     {
       "id": "G4",
       "title": "NPC health sites",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h))",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T22:48:34Z",
+          "done": "2026-11-26T22:51:34Z"
         }
       ]
     }

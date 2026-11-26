@@ -1605,7 +1605,7 @@ void WarManager::remove_heldenian_npc(int npc_h)
 	if (m_game->m_npc_list[npc_h]->m_is_killed) return;
 
 	m_game->m_npc_list[npc_h]->m_is_killed = true;
-	m_game->m_npc_list[npc_h]->m_hp = 0;
+	hb::server::action::health::set(*m_game, hb::server::action::health::npc(npc_h), 0, hb::server::action::hp_cause::death);
 	m_game->m_npc_list[npc_h]->m_last_damage = 0;
 	m_game->m_npc_list[npc_h]->m_regen_time = 0;
 	m_game->m_map_list[m_game->m_npc_list[npc_h]->m_map_index]->m_total_alive_object--;

@@ -9,7 +9,8 @@
 // heals floor at 1, regen and spikes floor at 0. limits reproduces each site's own clamp, in its order: the
 // maximum first, then the floor.
 //
-// Converted so far: players. NPC HP sites still write m_hp directly (listed in HH-0132).
+// Converted: players and NPCs (HH-0135). The one direct write left is init_npc_attr's starting HP, which fills in a
+// new NPC's attributes from its config through a bare pointer, before it acts; it is not an HP change.
 
 #pragma once
 

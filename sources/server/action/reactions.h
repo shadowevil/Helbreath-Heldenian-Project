@@ -54,19 +54,20 @@ namespace hp_cause
 	};
 }
 
+// A player's accepted motion or an NPC's AI motion began (action_pipeline.h).
 struct action_started
 {
 	CGame& game;
-	int client_h;
+	entity_ref actor;
 	int action;  // hb::shared::action::Type
 	uint32_t at; // server ms
 };
 
-// An accepted motion left the player on another tile or another map (Move, Run, DamageMove, AttackMove).
+// A motion left the actor on another tile or another map (players: Move, Run, DamageMove, AttackMove; NPCs: Move).
 struct moved
 {
 	CGame& game;
-	int client_h;
+	entity_ref actor;
 	int action;
 	char from_map;
 	short from_x, from_y;

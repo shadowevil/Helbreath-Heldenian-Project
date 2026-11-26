@@ -226,7 +226,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 								case 0:
 								case 3:
 								case 5:
-									m_game->m_npc_list[owner_h]->m_hp -= damage;
+									health::apply_delta(*m_game, health::npc(owner_h), -damage, {}, hp_cause::field);
 									break;
 								}
 								//if (m_game->m_npc_list[owner_h]->m_action_limit == 0)
@@ -319,7 +319,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 								case 0:
 								case 3:
 								case 5:
-									m_game->m_npc_list[owner_h]->m_hp -= damage;
+									health::apply_delta(*m_game, health::npc(owner_h), -damage, {}, hp_cause::field);
 									break;
 								}
 
@@ -442,7 +442,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 								case 0:
 								case 3:
 								case 5:
-									m_game->m_npc_list[owner_h]->m_hp -= damage;
+									health::apply_delta(*m_game, health::npc(owner_h), -damage, {}, hp_cause::field);
 									break;
 								}
 								//if (m_game->m_npc_list[owner_h]->m_action_limit == 0)

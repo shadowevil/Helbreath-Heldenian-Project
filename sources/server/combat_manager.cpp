@@ -755,7 +755,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		if (m_game->m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Protect] == 2)
 			damage = damage / 2;
 
-		m_game->m_npc_list[target_h]->m_hp -= damage;
+		health::apply_delta(*m_game, health::npc(target_h), -damage, {attacker_h, attacker_type}, hp_cause::spell);
 		if (m_game->m_npc_list[target_h]->m_hp < 0) {
 			// Use EntityManager for NPC death handling
 			if (m_game->m_entity_manager != NULL)
@@ -1202,7 +1202,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		if (m_game->m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Protect] == 2)
 			damage = damage / 2;
 
-		m_game->m_npc_list[target_h]->m_hp -= damage;
+		health::apply_delta(*m_game, health::npc(target_h), -damage, {attacker_h, attacker_type}, hp_cause::spell);
 		if (m_game->m_npc_list[target_h]->m_hp < 0) {
 			// NPC .
 			m_game->m_entity_manager->on_entity_killed(target_h, attacker_h, attacker_type, damage);
@@ -1341,9 +1341,8 @@ void CombatManager::effect_hp_up_spot(short attacker_h, char attacker_type, shor
 		if (m_game->m_npc_list[target_h]->m_is_killed) return;
 		max_hp = m_game->m_npc_list[target_h]->m_max_hp;
 		if (m_game->m_npc_list[target_h]->m_hp < max_hp) {
-			m_game->m_npc_list[target_h]->m_hp += hp;
-			if (m_game->m_npc_list[target_h]->m_hp > max_hp) m_game->m_npc_list[target_h]->m_hp = max_hp;
-			if (m_game->m_npc_list[target_h]->m_hp <= 0)     m_game->m_npc_list[target_h]->m_hp = 1;
+			health::apply_delta(*m_game, health::npc(target_h), hp, {attacker_h, attacker_type}, hp_cause::heal_spell,
+				{.max = max_hp, .floor = 1});
 		}
 		break;
 	}
@@ -3212,7 +3211,7 @@ uint32_t CombatManager::calculate_attack_effect(short target_h, char target_type
 			case 0:
 			case 3:
 			case 5:
-				m_game->m_npc_list[target_h]->m_hp -= damage;
+				health::apply_delta(*m_game, health::npc(target_h), -damage, {attacker_h, attacker_type}, hp_cause::attack);
 				break;
 			}
 

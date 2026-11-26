@@ -62,9 +62,9 @@ motion_payload build_motion_payload(const CClient& client, const motion_request&
 	return {};
 }
 
-void broadcast_motion(CGame& game, int client_h, int action, const motion_payload& payload)
+void broadcast_motion(CGame& game, entity_ref actor, int action, const motion_payload& payload)
 {
-	game.send_event_to_near_client_type_a(static_cast<short>(client_h), hb::shared::owner_class::Player,
+	game.send_event_to_near_client_type_a(static_cast<short>(actor.handle), actor.owner_type,
 		hb::shared::net::MsgId::EventMotion, static_cast<uint16_t>(action), payload.v1, payload.v2, payload.v3);
 }
 
