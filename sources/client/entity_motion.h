@@ -16,18 +16,7 @@ using hb::shared::direction::direction;
 // Movement Timing Constants
 //=============================================================================
 namespace MovementTiming {
-    // Duration to cross one tile (milliseconds): (max_frame + 1) * frame_time of the action's row
-    // in the shared table (game/action/action_def.h).
-    constexpr uint32_t WALK_DURATION_MS = hb::shared::action::duration_ms(hb::shared::action::Type::Move);
-    constexpr uint32_t RUN_DURATION_MS = hb::shared::action::duration_ms(hb::shared::action::Type::Run);
-    constexpr uint32_t DAMAGE_MOVE_DURATION_MS = hb::shared::action::duration_ms(hb::shared::action::Type::DamageMove);
-    constexpr uint32_t ATTACK_MOVE_DURATION_MS = hb::shared::action::duration_ms(hb::shared::action::Type::AttackMove);
-
-    // Regression checks: the values these constants had as literals (2026-11-26).
-    static_assert(WALK_DURATION_MS == 560);         // 8 frames (0-7) * 70ms
-    static_assert(RUN_DURATION_MS == 312);          // 8 frames (0-7) * 39ms
-    static_assert(DAMAGE_MOVE_DURATION_MS == 200);  // 4 frames (0-3) * 50ms
-    static_assert(ATTACK_MOVE_DURATION_MS == 1014); // 13 frames (0-12) * 78ms
+    // Durations to cross a tile come from the shared table (game/action/action_timing.h, action_duration_ms).
 
     // Tile size in pixels (matches original offset range of ~30)
     constexpr int16_t TILE_SIZE = 32;

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include "direction_helpers.h"
+#include "action/action_controller.h"
 
 using hb::shared::direction::direction;
 
@@ -23,18 +24,11 @@ public:
 	char get_command() const { return m_command; }
 	void set_command(char cmd) { m_command = cmd; }
 
-	bool is_command_available() const { return m_command_available; }
-	void set_command_available(bool available) { m_command_available = available; }
-
-	uint32_t get_command_time() const { return m_command_time; }
-	void set_command_time(uint32_t time) { m_command_time = time; }
-
-	// Command Throttling
-	uint8_t get_command_count() const { return m_command_count; }
-	void set_command_count(uint8_t count) { m_command_count = count; }
-	void increment_command_count() { m_command_count++; }
-	void decrement_command_count() { if (m_command_count > 0) m_command_count--; }
-	void reset_command_count() { m_command_count = 0; }
+	// The lock and the in-flight window (HH-0133): every send, reply and hit goes through action().
+	hb::client::action::action_controller& action() { return m_action; }
+	const hb::client::action::action_controller& action() const { return m_action; }
+	bool is_command_available() const { return m_action.is_command_available(); }
+	uint8_t get_command_count() const { return m_action.in_flight(); }
 
 	// Previous Move Tracking (for blocked move detection)
 	int get_prev_move_x() const { return m_prev_move_x; }
@@ -52,10 +46,6 @@ public:
 	direction get_pending_stop_dir() const { return m_pending_stop_dir; }
 	void set_pending_stop_dir(direction dir) { m_pending_stop_dir = dir; }
 	void clear_pending_stop_dir() { m_pending_stop_dir = direction{}; }
-
-	// Attack animation cooldown (time-based minimum to match server validation)
-	uint32_t get_attack_end_time() const { return m_attack_end_time; }
-	void set_attack_end_time(uint32_t time) { m_attack_end_time = time; }
 
 	// Direction Calculation
 	// Returns direction 1-8 to move from (sX,sY) toward (dstX,dstY), or 0 if no valid move
@@ -76,10 +66,7 @@ private:
 	// Current command
 	char m_command;
 
-	// Command availability and timing
-	bool m_command_available;
-	uint32_t m_command_time;
-	uint8_t m_command_count;
+	hb::client::action::action_controller m_action;
 
 	// Previous move tracking
 	int m_prev_move_x;
@@ -91,7 +78,4 @@ private:
 
 	// Pending stop direction (applied when movement ends)
 	direction m_pending_stop_dir;
-
-	// Earliest time player can act after an attack (prevents false positive server disconnects)
-	uint32_t m_attack_end_time;
 };

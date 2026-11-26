@@ -16,15 +16,12 @@ void CPlayerController::reset()
 	m_dest_x = 0;
 	m_dest_y = 0;
 	m_command = 0;
-	m_command_available = true;
-	m_command_time = 0;
-	m_command_count = 0;
+	m_action.reset();
 	m_prev_move_x = -1;
 	m_prev_move_y = -1;
 	m_is_prev_move_blocked = false;
 	m_player_turn = 0;
 	m_pending_stop_dir = direction{};
-	m_attack_end_time = 0;
 }
 
 direction CPlayerController::get_next_move_dir(short sX, short sY, short dstX, short dstY,

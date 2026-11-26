@@ -33,11 +33,15 @@ struct action_def
 	bool loops;                   // animation repeats instead of ending
 	bool moves;                   // crosses one tile while it plays
 	hit_timing::type hit;         // when the effect lands
-	// interruptible and blocking describe today's client behaviour; nothing reads them in P0.
-	bool interruptible;           // taking damage cancels it (client game.cpp, Damage handler cancels Magic)
-	bool blocking;                // the local player cannot turn in place while it plays (client game.cpp quick-turn guard)
-	uint16_t post_action_hold_ms; // hold after the action ends before the next command; 0 in P0, P2 sets it
+	bool interruptible;           // taking damage cancels it (client action controller, server action_state)
+	bool blocking;                // the local player cannot quick-turn while it plays (client action controller)
+	uint16_t post_action_hold_ms; // after the action ends, movement (Move, Run) waits this long; other actions do not
 };
+
+// The hold after a swing or a cast before the player may walk: keeps a step from cutting the end of the animation
+// (HH-0133, user 2026-11-26). Attacks and casts never wait for it. The server does not check it: it only makes the
+// client slower.
+constexpr uint16_t post_action_move_hold_ms = 100;
 
 // Player action timings (all player types share them). Values are the client PlayerAnim literals they replaced
 // (2026-11-26). The client also fills an unused copy in m_stFrame[1..6] (map_data.cpp:76-98) that disagrees on
@@ -48,12 +52,12 @@ inline constexpr std::array<action_def, 11> action_defs = {{
 	{ Type::stop,          14,  60,  false, false, hit_timing::instant,  false,    false,   0 },
 	{ Type::Move,           7,  70,  false, true,  hit_timing::instant,  false,    false,   0 },
 	{ Type::Run,            7,  39,  false, true,  hit_timing::instant,  false,    false,   0 },
-	{ Type::Attack,         7,  78,  false, false, hit_timing::instant,  false,    true,    0 },
-	{ Type::Magic,         15,  88,  false, false, hit_timing::instant,  true,     true,    0 },
+	{ Type::Attack,         7,  78,  false, false, hit_timing::instant,  false,    true,    post_action_move_hold_ms },
+	{ Type::Magic,         15,  88,  false, false, hit_timing::instant,  true,     true,    post_action_move_hold_ms },
 	{ Type::GetItem,        3,  75,  false, false, hit_timing::instant,  false,    true,    0 },
 	{ Type::Damage,         7,  70,  false, false, hit_timing::instant,  false,    true,    0 }, // 3+4
 	{ Type::DamageMove,     3,  50,  false, true,  hit_timing::instant,  false,    true,    0 },
-	{ Type::AttackMove,    12,  78,  false, true,  hit_timing::instant,  false,    true,    0 },
+	{ Type::AttackMove,    12,  78,  false, true,  hit_timing::instant,  false,    true,    post_action_move_hold_ms },
 	{ Type::Dying,         12,  80,  false, false, hit_timing::instant,  false,    false,   0 },
 	// NullAction carries no animation of its own: 0 frames, 0 ms. Consumers must not use this row as stop's
 	// timing; the client maps NullAction to stop's row explicitly (PlayerAnim::from_action).

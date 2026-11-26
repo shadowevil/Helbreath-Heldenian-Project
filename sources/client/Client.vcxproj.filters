@@ -16,6 +16,9 @@
     <Filter Include="Entities">
       <UniqueIdentifier>{8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Entities\Action">
+      <UniqueIdentifier>{3f6a1c2e-9d4b-4e7a-8c15-0b2d6e9f1a47}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Input">
       <UniqueIdentifier>{d4e5f6a7-b8c9-0123-defa-345678901234}</UniqueIdentifier>
     </Filter>
@@ -457,6 +460,12 @@
     </ClInclude>
     <ClInclude Include="player_controller.h">
       <Filter>Entities</Filter>
+    </ClInclude>
+    <ClInclude Include="action\intent_resolver.h">
+      <Filter>Entities\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_controller.h">
+      <Filter>Entities\Action</Filter>
     </ClInclude>
     <ClInclude Include="player_renderer.h">
       <Filter>Rendering</Filter>
@@ -1135,6 +1144,12 @@
     </ClCompile>
     <ClCompile Include="player_controller.cpp">
       <Filter>Entities</Filter>
+    </ClCompile>
+    <ClCompile Include="action\intent_resolver.cpp">
+      <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_controller.cpp">
+      <Filter>Entities\Action</Filter>
     </ClCompile>
     <ClCompile Include="player_renderer.cpp">
       <Filter>Rendering</Filter>

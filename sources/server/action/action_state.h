@@ -12,7 +12,7 @@
 // Only accepted actions and steps the server could not make are charged; a refused request adds nothing, so one
 // refusal cannot cascade.
 //
-// Tuning values are derived from the client unlock paths and the 20 ms server tick, not measured in play.
+// Tuning values are derived from the client action controller and the 20 ms server tick, not measured in play.
 
 #pragma once
 
@@ -52,9 +52,9 @@ constexpr uint32_t violation_weight_ms = 1000;
 constexpr uint32_t disconnect_level_ms = 10000;
 
 // Charge for a move the server could not make (blocked tile, bad direction): each one costs a reject and a NullAction
-// broadcast. It is the client's own retry floor (after a reject it unlocks again 100 ms after the last command,
-// screen_on_game.cpp), at the cost_percent share every action gets, so an honest client retrying into a wall never
-// builds debt; a client bumping faster than that is held to about ten a second.
+// broadcast. It is the client's own retry floor (after a reject it unlocks again turn_floor_ms = 100 ms after the
+// last send, client/action/action_controller.h), at the cost_percent share every action gets, so an honest client
+// retrying into a wall never builds debt; a client bumping faster than that is held to about ten a second.
 constexpr uint32_t failed_move_cost_ms = 100 * cost_percent / 100;
 
 // A knockback the server sent (Notify::DamageMove) can be claimed by one DamageMove request for this long. The

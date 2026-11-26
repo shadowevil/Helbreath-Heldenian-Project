@@ -52,6 +52,7 @@
 #include "chat_manager.h"
 #include "item_name_formatter.h"
 #include "combat_system.h"
+#include "action/intent_resolver.h"
 #include "inventory_manager.h"
 #include "magic_casting_system.h"
 #include "build_item_manager.h"
@@ -1889,7 +1890,7 @@ void CGame::on_timer()
 		{
 			m_check_chat_time = time;
 			get_floating_text().release_expired(time);
-			if (m_player->m_Controller.get_command_count() >= 6)
+			if (m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight)
 			{
 				m_net_lag_count++;
 				if (m_net_lag_count >= 7)
@@ -4759,6 +4760,21 @@ void CGame::start_bgm()
 	audio_manager::get().play_music(trackName);
 }
 
+namespace
+{
+	// The local player's status as the action controller times it.
+	hb::client::action::timing_status action_timing(const CPlayer& player)
+	{
+		hb::client::action::timing_status status;
+		status.attack_delay = player.m_playerStatus.attack_delay;
+		status.frozen = player.m_playerStatus.frozen;
+		status.haste = player.m_playerStatus.haste;
+		status.magic_mastered = player.m_skill_mastery[4] == 100; // skill 4 is magic
+		status.quick_actions = config_manager::get().is_quick_actions_enabled();
+		return status;
+	}
+}
+
 void CGame::motion_response_handler(char* packet_data)
 {
 	uint16_t response = 0;
@@ -4775,11 +4791,8 @@ void CGame::motion_response_handler(char* packet_data)
 
 	switch (response) {
 	case Confirm::MotionConfirm:
-		m_player->m_Controller.decrement_command_count();
-		break;
-
 	case Confirm::MotionAttackConfirm:
-		m_player->m_Controller.decrement_command_count();
+		m_player->m_Controller.action().on_confirm();
 		break;
 
 	case Confirm::MotionReject:
@@ -4799,7 +4812,7 @@ void CGame::motion_response_handler(char* packet_data)
 			m_player->m_playerAppearance,
 			m_player->m_playerStatus, m_player->m_player_name,
 			Type::stop, 0, 0, 0);
-		m_player->m_Controller.reset_command_count();
+		m_player->m_Controller.action().on_reject();
 		on_game()->m_is_get_pointing_mode = false;
 		m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
 		break;
@@ -4840,7 +4853,7 @@ void CGame::motion_response_handler(char* packet_data)
 		m_map_data->shift_map_data(move_dir);
 		const char* mapData = reinterpret_cast<const char*>(packet_data) + sizeof(hb::net::PacketResponseMotionMoveConfirm);
 		read_map_data(map_x, map_y, mapData);
-		m_player->m_Controller.decrement_command_count();
+		m_player->m_Controller.action().on_confirm();
 	}
 	break;
 
@@ -4866,7 +4879,7 @@ void CGame::motion_response_handler(char* packet_data)
 			m_player->m_playerStatus, m_player->m_player_name,
 			Type::stop, 0, 0, 0,
 			0, 7);
-		m_player->m_Controller.reset_command_count();
+		m_player->m_Controller.action().on_reject();
 		on_game()->m_is_get_pointing_mode = false;
 		m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
 		m_player->m_Controller.set_prev_move_blocked(true);
@@ -5139,38 +5152,21 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 		}
 		else if (config_manager::get().is_quick_actions_enabled() && right_button != 0 && cmd == Type::stop && !on_game()->m_is_get_pointing_mode)
 		{
-			// Right click while stopped (and not casting): process turn immediately
-			// But don't interrupt attack/magic animations — the controller command is STOP
-			// after dispatch, but the tile animation may still be playing
-			int xc = m_player->m_player_x - m_map_data->m_pivot_x;
-			int yc = m_player->m_player_y - m_map_data->m_pivot_y;
-			if (xc >= 0 && xc < MapDataSizeX && yc >= 0 && yc < MapDataSizeY) {
-				int8_t animAction = m_map_data->m_data[xc][yc].m_animation.m_action;
-				if (animAction == Type::Attack || animAction == Type::AttackMove || animAction == Type::Magic
-					|| animAction == Type::GetItem || animAction == Type::Damage || animAction == Type::DamageMove)
-					return;
-			}
+			// Right click while stopped (and not casting): process turn immediately, unless the lock is for an
+			// action a turn may not cut (attack, cast, pickup, hit: the shared table's blocking rows)
+			if (!m_player->m_Controller.action().can_turn_while_locked())
+				return;
 			move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, tile_x, tile_y);
 			if (move_dir != 0 && m_player->m_player_dir != move_dir)
 			{
 				m_player->m_player_dir = move_dir;
 				send_game_packet(hb::net::make_motion(Type::stop, m_player->m_player_x, m_player->m_player_y, move_dir));
-				m_player->m_Controller.increment_command_count();
 				m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
 					m_player->m_player_type, move_dir, m_player->m_playerAppearance,
 					m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
-				m_player->m_Controller.set_command_time(current_time);
+				m_player->m_Controller.action().begin_turn_while_locked(current_time);
 			}
 		}
-		return;
-	}
-	if ((current_time - m_player->m_Controller.get_command_time()) < 300)
-	{
-		game_link().close();
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		audio_manager::get().stop_sound(sound_type::effect, 38);
-		audio_manager::get().stop_music();
-		change_game_mode(GameMode::MainMenu);
 		return;
 	}
 	if (m_player->m_hp <= 0) return;
@@ -5205,12 +5201,81 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 	process_motion_commands(action_type);
 }
 
+namespace
+{
+	namespace act = hb::client::action;
+
+	bool wants_run()
+	{
+		return hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled();
+	}
+
+	// Sets the command an intent asks for, toward (dest_x, dest_y). intent_kind::none leaves the command as it is.
+	void apply_intent(CGame& game, const act::intent& intent, short dest_x, short dest_y, uint16_t& action_type)
+	{
+		CPlayerController& controller = game.m_player->m_Controller;
+		switch (intent.kind)
+		{
+		case act::intent_kind::attack:
+			controller.set_command(Type::Attack);
+			break;
+		case act::intent_kind::attack_move:
+			controller.set_command(Type::AttackMove);
+			break;
+		case act::intent_kind::move:
+			controller.set_command(Type::Move);
+			break;
+		case act::intent_kind::run:
+			controller.set_command(Type::Run);
+			break;
+		default:
+			return;
+		}
+		if (intent.kind == act::intent_kind::attack || intent.kind == act::intent_kind::attack_move)
+		{
+			action_type = static_cast<uint16_t>(intent.attack_type);
+		}
+		controller.set_destination(dest_x, dest_y);
+		if (intent.plan_turn)
+		{
+			controller.calculate_player_turn(game.m_player->m_player_x, game.m_player->m_player_y, game.m_map_data.get());
+		}
+	}
+
+	// Walks toward (dest_x, dest_y), running when asked for.
+	void walk_to(CGame& game, short dest_x, short dest_y, uint16_t& action_type)
+	{
+		const CPlayer& player = *game.m_player;
+		apply_intent(game, act::resolve_walk(wants_run(), player.m_sp > 0, hb::shared::owner::is_player(player.m_player_type)),
+			dest_x, dest_y, action_type);
+	}
+
+	// Attacks the target under the cursor (m_mcx, m_mcy), or closes in on it as the click kind allows.
+	void attack_target(CGame& game, act::click_kind::type kind, short target_type, uint16_t& action_type)
+	{
+		const CPlayer& player = *game.m_player;
+		const combat_system& combat = combat_system::get();
+		act::attack_input in;
+		in.kind = kind;
+		in.dist_x = std::abs(player.m_player_x - game.m_mcx);
+		in.dist_y = std::abs(player.m_player_y - game.m_mcy);
+		in.target_type = target_type;
+		in.weapon_skill = combat.get_weapon_skill_type();
+		in.attack_type = combat.get_attack_type();
+		in.can_super_attack = combat.can_super_attack();
+		in.weapon_mastered = player.m_skill_mastery[in.weapon_skill] == 100;
+		in.wants_run = wants_run();
+		in.has_stamina = player.m_sp > 0;
+		in.is_human = hb::shared::owner::is_player(player.m_player_type);
+		apply_intent(game, act::resolve_attack(in), game.m_mcx, game.m_mcy, action_type);
+	}
+}
+
 bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type)
 {
 	std::string name;
 	short object_type = 0, dialog_x = 0, dialog_y = 0;
 	hb::shared::entity::PlayerStatus object_status;
-	char abs_x = 0, abs_y = 0;
 
 	if (on_game()->m_is_get_pointing_mode == true)
 	{
@@ -5218,8 +5283,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 			point_command_handler(m_mcx, m_mcy);
 		else point_command_handler(tile_x, tile_y);
 
-		m_player->m_Controller.set_command_available(false);
-		m_player->m_Controller.set_command_time(GameClock::get_time_ms());
+		m_player->m_Controller.action().begin_point_command(GameClock::get_time_ms());
 		on_game()->m_is_get_pointing_mode = false;
 		on_game()->m_magic_cast_time = current_time;  // Track when magic was cast
 		return true;
@@ -5247,278 +5311,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 				m_map_data->get_owner(m_mcx, m_mcy, name, &object_type, &object_status, &m_comm_object_id);
 				if (object_status.invisibility) return true;
 				if ((object_type == 15) || (object_type == 20) || (object_type == 24)) return true;
-				abs_x = abs(m_player->m_player_x - m_mcx);
-				abs_y = abs(m_player->m_player_y - m_mcy);
-				if ((abs_x <= 1) && (abs_y <= 1))
-				{
-					action_type = combat_system::get().get_attack_type();
-					m_player->m_Controller.set_command(Type::Attack);
-					m_player->m_Controller.set_destination(m_mcx, m_mcy);
-				}
-				else if ((abs_x <= 2) && (abs_y <= 2) // strike on Big mobs & gate from a range
-					&& ((object_type == 66) || (object_type == 73) || (object_type == 81) || (object_type == 91)))
-				{
-					action_type = combat_system::get().get_attack_type();
-					m_player->m_Controller.set_command(Type::Attack);
-					m_player->m_Controller.set_destination(m_mcx, m_mcy);
-				}
-				else // Pas au corp � corp
-				{
-					switch (combat_system::get().get_weapon_skill_type()) {
-					case 6: // Bow
-						m_player->m_Controller.set_command(Type::Attack);
-						m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						action_type = combat_system::get().get_attack_type();
-						break;
-
-					case 5: // OpenHand
-					case 7: // SS
-						if (((abs_x == 2) && (abs_y == 2)) || ((abs_x == 0) && (abs_y == 2)) || ((abs_x == 2) && (abs_y == 0)))
-						{
-							if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-							{
-								if (m_player->m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100)
-								{
-									m_player->m_Controller.set_command(Type::AttackMove);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else
-								{
-									m_player->m_Controller.set_command(Type::Run);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							}
-							else
-							{
-								m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-							}
-						}
-						else
-						{
-							if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0)
-								&& (m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-								m_player->m_Controller.set_command(Type::Run);	// Staminar
-							else m_player->m_Controller.set_command(Type::Move);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-						}
-						break;
-
-					case 8: // LS
-						if ((abs_x <= 3) && (abs_y <= 3) && combat_system::get().can_super_attack()
-							&& (combat_system::get().get_attack_type() != 30)) // Crit without StormBlade
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else if ((abs_x <= 5) && (abs_y <= 5) && combat_system::get().can_super_attack()
-							&& (combat_system::get().get_attack_type() == 30))  // Crit with StormBlade (by Snoopy)
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else if ((abs_x <= 3) && (abs_y <= 3)
-							&& (combat_system::get().get_attack_type() == 5))  // Normal hit with StormBlade (by Snoopy)
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else // Swing
-						{
-							if (((abs_x == 2) && (abs_y == 2)) || ((abs_x == 0) && (abs_y == 2)) || ((abs_x == 2) && (abs_y == 0))
-								&& (combat_system::get().get_attack_type() != 5)) // no Dash possible with StormBlade
-							{
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-								{
-									if (m_player->m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100)
-									{
-										m_player->m_Controller.set_command(Type::AttackMove);
-										action_type = combat_system::get().get_attack_type();
-									}
-									else
-									{
-										m_player->m_Controller.set_command(Type::Run);
-										m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-									}
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else
-								{
-									m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-							}
-							else
-							{
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0)
-									&& (m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-									m_player->m_Controller.set_command(Type::Run);
-								else m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-							}
-						}
-						break;
-
-					case 9: // Fencing
-						if ((abs_x <= 4) && (abs_y <= 4) && combat_system::get().can_super_attack())
-						{
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						else {
-							if (((abs_x == 2) && (abs_y == 2)) || ((abs_x == 0) && (abs_y == 2)) || ((abs_x == 2) && (abs_y == 0))) {
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0)) {
-									if (m_player->m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100) {
-										m_player->m_Controller.set_command(Type::AttackMove);
-										action_type = combat_system::get().get_attack_type();
-									}
-									else {
-										m_player->m_Controller.set_command(Type::Run);
-										m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-									}
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else {
-									m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-							}
-							else {
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-									(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-									m_player->m_Controller.set_command(Type::Run);
-								else m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-							}
-						}
-						break;
-
-					case hb::shared::owner::Slime: // Axe
-						if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack())
-						{
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						else
-						{
-							if (((abs_x == 2) && (abs_y == 2)) || ((abs_x == 0) && (abs_y == 2)) || ((abs_x == 2) && (abs_y == 0)))
-							{
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-								{
-									if (m_player->m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100)
-									{
-										m_player->m_Controller.set_command(Type::AttackMove);
-										action_type = combat_system::get().get_attack_type();
-									}
-									else
-									{
-										m_player->m_Controller.set_command(Type::Run);
-										m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-									}
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else
-								{
-									m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-							}
-							else
-							{
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-									(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-									m_player->m_Controller.set_command(Type::Run);
-								else m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-							}
-						}
-						break;
-					case hb::shared::owner::OrcMage: // Hammer
-						if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						else {
-							if (((abs_x == 2) && (abs_y == 2)) || ((abs_x == 0) && (abs_y == 2)) || ((abs_x == 2) && (abs_y == 0))) {
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0)) {
-									if (m_player->m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100) {
-										m_player->m_Controller.set_command(Type::AttackMove);
-										action_type = combat_system::get().get_attack_type();
-									}
-									else {
-										m_player->m_Controller.set_command(Type::Run);
-										m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-									}
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else {
-									m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-							}
-							else {
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-									(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-									m_player->m_Controller.set_command(Type::Run);
-								else m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-							}
-						}
-						break;
-					case hb::shared::owner::Guard: // Wand
-						if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						else {
-							if (((abs_x == 2) && (abs_y == 2)) || ((abs_x == 0) && (abs_y == 2)) || ((abs_x == 2) && (abs_y == 0))) {
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0)) {
-									if (m_player->m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100) {
-										m_player->m_Controller.set_command(Type::AttackMove);
-										action_type = combat_system::get().get_attack_type();
-									}
-									else {
-										m_player->m_Controller.set_command(Type::Run);
-										m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-									}
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else {
-									m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-							}
-							else {
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-									(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-									m_player->m_Controller.set_command(Type::Run);
-								else m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-							}
-						}
-						break;
-					}
-				}
+				attack_target(*this, act::click_kind::ctrl_left, object_type, action_type);
 			}
 			else // CTRL not pressed
 			{
@@ -5655,171 +5448,18 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					default: // Other mobs
 						if (!IsHostile(object_status.relationship)) break;
 						if ((object_type >= 1) && (object_type <= 6) && (m_player->m_force_attack == false)) break;
-						abs_x = abs(m_player->m_player_x - m_mcx);
-						abs_y = abs(m_player->m_player_y - m_mcy);
-						if ((abs_x <= 1) && (abs_y <= 1))
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else if ((abs_x <= 2) && (abs_y <= 2) // strike on Big mobs & gate from a range
-							&& ((object_type == 66) || (object_type == 73) || (object_type == 81) || (object_type == 91)))
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else // Normal hit from a range.
-						{
-							switch (combat_system::get().get_weapon_skill_type()) {
-							case 6: // Bow
-								m_player->m_Controller.set_command(Type::Attack);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								action_type = combat_system::get().get_attack_type();
-								break;
-
-							case 5: // Boxe
-							case 7: // SS
-								if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0)
-									&& (m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-									m_player->m_Controller.set_command(Type::Run);
-								else m_player->m_Controller.set_command(Type::Move);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								break;
-
-							case 8: // LS
-								if ((abs_x <= 3) && (abs_y <= 3) && combat_system::get().can_super_attack()
-									&& (combat_system::get().get_attack_type() != 30)) // Crit without StormBlade by Snoopy
-								{
-									if ((abs_x <= 1) && (abs_y <= 1) && (hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-										m_player->m_Controller.set_command(Type::AttackMove);
-									else m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else if ((abs_x <= 5) && (abs_y <= 5) && combat_system::get().can_super_attack()
-									&& (combat_system::get().get_attack_type() == 30)) // Crit with StormBlade by Snoopy
-								{
-									if ((abs_x <= 1) && (abs_y <= 1) && (hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-										m_player->m_Controller.set_command(Type::AttackMove);
-									else m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else if ((abs_x <= 3) && (abs_y <= 3)
-									&& (combat_system::get().get_attack_type() == 5)) // Normal hit with StormBlade by Snoopy
-								{
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else
-								{
-									if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-										(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-										m_player->m_Controller.set_command(Type::Run);
-									else m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-								break;
-
-							case 9: // Fencing
-								if ((abs_x <= 4) && (abs_y <= 4) && combat_system::get().can_super_attack())
-								{
-									if ((abs_x <= 1) && (abs_y <= 1) && (hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-										m_player->m_Controller.set_command(Type::AttackMove);
-									else m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else
-								{
-									if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-										(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-										m_player->m_Controller.set_command(Type::Run);
-									else m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-								break;
-
-							case hb::shared::owner::Slime: //
-								if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-									if ((abs_x <= 1) && (abs_y <= 1) && (hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-										m_player->m_Controller.set_command(Type::AttackMove);
-									else m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else {
-									if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-										(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-										m_player->m_Controller.set_command(Type::Run);
-									else m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-								break;
-							case hb::shared::owner::OrcMage: //
-								if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-									if ((abs_x <= 1) && (abs_y <= 1) && (hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-										m_player->m_Controller.set_command(Type::AttackMove);
-									else m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else {
-									if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-										(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-										m_player->m_Controller.set_command(Type::Run);
-									else m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-								break;
-							case hb::shared::owner::Guard: //
-								if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-									if ((abs_x <= 1) && (abs_y <= 1) && (hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0))
-										m_player->m_Controller.set_command(Type::AttackMove);
-									else m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								else {
-									if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-										(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-										m_player->m_Controller.set_command(Type::Run);
-									else m_player->m_Controller.set_command(Type::Move);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
-								}
-								break;
-							}
-						}
+						attack_target(*this, act::click_kind::left, object_type, action_type);
 						break;
 					}
 				}
 				else {
-					if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-						(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-						m_player->m_Controller.set_command(Type::Run);
-					else m_player->m_Controller.set_command(Type::Move);
-					m_player->m_Controller.set_destination(m_mcx, m_mcy);
-					m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
+					walk_to(*this, m_mcx, m_mcy, action_type);
 				}
 			}
 		}
 		else
 		{
-			if ((hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled()) && (m_player->m_sp > 0) &&
-				(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-				m_player->m_Controller.set_command(Type::Run);
-			else m_player->m_Controller.set_command(Type::Move);
-			m_player->m_Controller.set_destination(tile_x, tile_y);
-			m_player->m_Controller.calculate_player_turn(m_player->m_player_x, m_player->m_player_y, m_map_data.get());
+			walk_to(*this, tile_x, tile_y, action_type);
 		}
 	}
 	return false;
@@ -5852,7 +5492,7 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 			add_event_list(COMMAND_PROCESSOR1, 10);
 		}
 		if (m_player->m_Controller.is_command_available() == false) return true;
-		if (m_player->m_Controller.get_command_count() >= 6) return true;
+		if (m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight) return true;
 
 		if ((m_mcx != 0) && (m_mcy != 0))
 		{
@@ -5866,93 +5506,10 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 				if (object_status.invisibility) return true;
 				if ((object_type == 15) || (object_type == 20) || (object_type == 24)) return true;
 
-				if ((abs_x <= 1) && (abs_y <= 1))
-				{
-					action_type = combat_system::get().get_attack_type();
-					m_player->m_Controller.set_command(Type::Attack);
-					m_player->m_Controller.set_destination(m_mcx, m_mcy);
-				}
-				else if ((abs_x <= 2) && (abs_y <= 2) // strike on Big mobs & gate from a range
-					&& ((object_type == 66) || (object_type == 73) || (object_type == 81) || (object_type == 91)))
-				{
-					action_type = combat_system::get().get_attack_type();
-					m_player->m_Controller.set_command(Type::Attack);
-					m_player->m_Controller.set_destination(m_mcx, m_mcy);
-				}
-				else
-				{
-					switch (combat_system::get().get_weapon_skill_type()) {
-					case 6: // Bow
-						m_player->m_Controller.set_command(Type::Attack);
-						m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						action_type = combat_system::get().get_attack_type();
-						break;
-
-					case 5: // Boxe
-					case 7: // SS
-						break;
-
-					case 8: // LS
-						if ((abs_x <= 3) && (abs_y <= 3) && combat_system::get().can_super_attack()
-							&& (combat_system::get().get_attack_type() != 30)) // without StormBlade by Snoopy
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else if ((abs_x <= 5) && (abs_y <= 5) && combat_system::get().can_super_attack()
-							&& (combat_system::get().get_attack_type() == 30)) // with stormBlade crit by Snoopy
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else if ((abs_x <= 3) && (abs_y <= 3)
-							&& (combat_system::get().get_attack_type() == 5)) // with stormBlade no crit by Snoopy
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						break;
-
-					case 9: // Fencing
-						if ((abs_x <= 4) && (abs_y <= 4) && combat_system::get().can_super_attack()) {
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						break;
-
-					case hb::shared::owner::Slime: //
-						if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						break;
-
-					case hb::shared::owner::OrcMage: //
-						if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						break;
-					case hb::shared::owner::Guard: //
-						if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-							action_type = combat_system::get().get_attack_type();
-						}
-						break;
-					}
-				}
+				attack_target(*this, act::click_kind::right, object_type, action_type);
 			}
 			else // CTRL not pressed
 			{
-				abs_x = abs(m_player->m_player_x - m_mcx);
-				abs_y = abs(m_player->m_player_y - m_mcy);
 				m_map_data->get_owner(m_mcx, m_mcy, name, &object_type, &object_status, &m_comm_object_id);
 				if (object_type >= 10 || ((object_type >= 1) && (object_type <= 6))) {
 					switch (object_type) {
@@ -5967,87 +5524,7 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 					default: // All "normal mobs"
 						if (!IsHostile(object_status.relationship)) break;
 						if ((object_type >= 1) && (object_type <= 6) && (m_player->m_force_attack == false)) break;
-						if ((abs_x <= 1) && (abs_y <= 1))
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else if ((abs_x <= 2) && (abs_y <= 2) // strike on Big mobs & gate from a range
-							&& ((object_type == 66) || (object_type == 73) || (object_type == 81) || (object_type == 91)))
-						{
-							action_type = combat_system::get().get_attack_type();
-							m_player->m_Controller.set_command(Type::Attack);
-							m_player->m_Controller.set_destination(m_mcx, m_mcy);
-						}
-						else //
-						{
-							switch (combat_system::get().get_weapon_skill_type()) {
-							case 6: // Bow
-								m_player->m_Controller.set_command(Type::Attack);
-								m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								action_type = combat_system::get().get_attack_type();
-								break;
-
-							case 5: // Boxe
-							case 7: // SS
-								break;
-
-							case 8: // LS
-								if ((abs_x <= 3) && (abs_y <= 3) && combat_system::get().can_super_attack()
-									&& (combat_system::get().get_attack_type() != 30)) // crit without StormBlade by Snoopy
-								{
-									action_type = combat_system::get().get_attack_type();
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else if ((abs_x <= 5) && (abs_y <= 5) && combat_system::get().can_super_attack()
-									&& (combat_system::get().get_attack_type() == 30)) // with stormBlade crit by Snoopy
-								{
-									action_type = combat_system::get().get_attack_type();
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								else if ((abs_x <= 3) && (abs_y <= 3)
-									&& (combat_system::get().get_attack_type() == 5)) // with stormBlade no crit by Snoopy
-								{
-									action_type = combat_system::get().get_attack_type();
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-								}
-								break;
-
-							case 9: // fencing
-								if ((abs_x <= 4) && (abs_y <= 4) && combat_system::get().can_super_attack()) {
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								break;
-
-							case hb::shared::owner::Slime: //
-								if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								break;
-							case hb::shared::owner::OrcMage: // hammer
-								if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								break;
-							case hb::shared::owner::Guard: // wand
-								if ((abs_x <= 2) && (abs_y <= 2) && combat_system::get().can_super_attack()) {
-									m_player->m_Controller.set_command(Type::Attack);
-									m_player->m_Controller.set_destination(m_mcx, m_mcy);
-									action_type = combat_system::get().get_attack_type();
-								}
-								break;
-							}
-						}
+						attack_target(*this, act::click_kind::right, object_type, action_type);
 						break;
 					}
 				}
@@ -6062,15 +5539,13 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 			clear_skill_using_status();
 			m_player->m_player_dir = move_dir;
 			send_game_packet(hb::net::make_motion(Type::stop, m_player->m_player_x, m_player->m_player_y, m_player->m_player_dir));
-			m_player->m_Controller.increment_command_count();
 
 			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 				m_player->m_playerAppearance,
 				m_player->m_playerStatus, m_player->m_player_name,
 				m_player->m_Controller.get_command(), 0, 0, 0, 0,
 				10);
-			m_player->m_Controller.set_command_available(false);
-			m_player->m_Controller.set_command_time(GameClock::get_time_ms());
+			m_player->m_Controller.action().begin(Type::stop, GameClock::get_time_ms(), action_timing(*m_player));
 			return true;
 		}
 	} // close else block for "not clicking on self"
@@ -6096,7 +5571,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 		if (m_player->m_hp <= 0) return;
 		if (m_player->m_Controller.get_command_count() == 5) add_event_list(COMMAND_PROCESSOR2, 10, false);
 		if (m_player->m_Controller.is_command_available() == false) return;
-		if (m_player->m_Controller.get_command_count() >= 6) return;
+		if (m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight) return;
 
 		if ((m_player->m_player_type >= 0) && (m_player->m_player_type > 6))
 		{
@@ -6168,7 +5643,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 				{
 					m_player->m_player_dir = pending_dir;
 					send_game_packet(hb::net::make_motion(Type::stop, m_player->m_player_x, m_player->m_player_y, pending_dir));
-					m_player->m_Controller.increment_command_count();
+					m_player->m_Controller.action().note_sent();
 					m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
 						m_player->m_player_type, pending_dir, m_player->m_playerAppearance,
 						m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
@@ -6183,6 +5658,11 @@ void CGame::process_motion_commands(uint16_t action_type)
 				m_player->m_Controller.set_command(Type::stop);
 			else
 			{
+				// After a swing or a cast, walking waits out the post-action hold (the command stays, so a held button
+				// walks on once it ends). A knockback (DamageMove) never waits.
+				if ((m_player->m_Controller.get_command() != Type::DamageMove)
+					&& !m_player->m_Controller.action().can_move(GameClock::get_time_ms()))
+					return;
 				if (m_player->m_Controller.get_command() == Type::Move)
 				{
 					if (config_manager::get().is_running_mode_enabled() || hb::shared::input::is_shift_down()) m_player->m_Controller.set_command(Type::Run);
@@ -6210,7 +5690,6 @@ void CGame::process_motion_commands(uint16_t action_type)
 
 					m_player->m_player_dir = move_dir;
 					send_game_packet(hb::net::make_motion(m_player->m_Controller.get_command(), m_player->m_player_x, m_player->m_player_y, move_dir));
-					m_player->m_Controller.increment_command_count();
 					switch (move_dir) {
 					case direction::north:	m_player->m_player_y--; break;
 					case direction::northeast:	m_player->m_player_y--; m_player->m_player_x++;	break;
@@ -6226,8 +5705,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 						m_player->m_playerAppearance, // v1.4
 						m_player->m_playerStatus, m_player->m_player_name,
 						m_player->m_Controller.get_command(), 0, 0, 0);
-					m_player->m_Controller.set_command_available(false);
-					m_player->m_Controller.set_command_time(GameClock::get_time_ms());
+					m_player->m_Controller.action().begin(m_player->m_Controller.get_command(), GameClock::get_time_ms(), action_timing(*m_player));
 					m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
 				}
 			}
@@ -6266,20 +5744,12 @@ void CGame::process_motion_commands(uint16_t action_type)
 				m_player->m_player_dir = move_dir;
 				m_last_attack_target_id = m_comm_object_id;
 				send_game_packet(hb::net::make_motion_attack(Type::Attack, m_player->m_player_x, m_player->m_player_y, move_dir, static_cast<int16_t>(m_player->m_Controller.get_destination_x()), static_cast<int16_t>(m_player->m_Controller.get_destination_y()), static_cast<int16_t>(action_type), static_cast<uint16_t>(m_comm_object_id)));
-				m_player->m_Controller.increment_command_count();
 				m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 					m_player->m_playerAppearance,
 					m_player->m_playerStatus, m_player->m_player_name,
 					Type::Attack,
 					m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
-				m_player->m_Controller.set_command_available(false);
-				m_player->m_Controller.set_command_time(GameClock::get_time_ms());
-				// Compute expected swing duration (must match server's check_client_attack_frequency formula)
-				{
-					int effective_swing = hb::shared::action::effective_swing_time_ms(m_player->m_playerStatus.attack_delay,
-						m_player->m_playerStatus.frozen, m_player->m_playerStatus.haste);
-					m_player->m_Controller.set_attack_end_time(GameClock::get_time_ms() + effective_swing);
-				}
+				m_player->m_Controller.action().begin(Type::Attack, GameClock::get_time_ms(), action_timing(*m_player));
 			}
 			m_player->m_Controller.set_command(Type::stop);
 			break;
@@ -6312,7 +5782,6 @@ void CGame::process_motion_commands(uint16_t action_type)
 					m_player->m_player_dir = move_dir;
 					m_last_attack_target_id = m_comm_object_id;
 					send_game_packet(hb::net::make_motion_attack(Type::AttackMove, m_player->m_player_x, m_player->m_player_y, move_dir, static_cast<int16_t>(m_player->m_Controller.get_destination_x()), static_cast<int16_t>(m_player->m_Controller.get_destination_y()), static_cast<int16_t>(action_type), static_cast<uint16_t>(m_comm_object_id)));
-					m_player->m_Controller.increment_command_count();
 					switch (move_dir) {
 					case direction::north:	m_player->m_player_y--; break;
 					case direction::northeast:	m_player->m_player_y--; m_player->m_player_x++;	break;
@@ -6329,14 +5798,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 						m_player->m_playerAppearance,
 						m_player->m_playerStatus, m_player->m_player_name,
 						m_player->m_Controller.get_command(), m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
-					m_player->m_Controller.set_command_available(false);
-					m_player->m_Controller.set_command_time(GameClock::get_time_ms());
-					// Compute expected swing duration (must match server's check_client_attack_frequency formula)
-					{
-						int effective_swing = hb::shared::action::effective_swing_time_ms(m_player->m_playerStatus.attack_delay,
-							m_player->m_playerStatus.frozen, m_player->m_playerStatus.haste);
-						m_player->m_Controller.set_attack_end_time(GameClock::get_time_ms() + effective_swing);
-					}
+					m_player->m_Controller.action().begin(Type::AttackMove, GameClock::get_time_ms(), action_timing(*m_player));
 					m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
 				}
 			}
@@ -6352,12 +5814,11 @@ void CGame::process_motion_commands(uint16_t action_type)
 			}
 
 			send_game_packet(hb::net::make_motion(Type::GetItem, m_player->m_player_x, m_player->m_player_y, m_player->m_player_dir));
-			m_player->m_Controller.increment_command_count();
 			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 				m_player->m_playerAppearance,
 				m_player->m_playerStatus, m_player->m_player_name,
 				Type::GetItem, 0, 0, 0);
-			m_player->m_Controller.set_command_available(false);
+			m_player->m_Controller.action().begin(Type::GetItem, GameClock::get_time_ms(), action_timing(*m_player));
 			m_player->m_Controller.set_command(Type::stop);
 			break;
 
@@ -6370,13 +5831,11 @@ void CGame::process_motion_commands(uint16_t action_type)
 			}
 
 			send_game_packet(hb::net::make_motion(Type::Magic, m_player->m_player_x, m_player->m_player_y, m_player->m_player_dir, static_cast<int16_t>(m_casting_magic_type)));
-			m_player->m_Controller.increment_command_count();
 			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 				m_player->m_playerAppearance,
 				m_player->m_playerStatus, m_player->m_player_name,
 				Type::Magic, m_casting_magic_type, 0, 0);
-			m_player->m_Controller.set_command_available(false);
-			m_player->m_Controller.set_command_time(GameClock::get_time_ms());
+			m_player->m_Controller.action().begin(Type::Magic, GameClock::get_time_ms(), action_timing(*m_player));
 			// Only enter targeting mode if the cast wasn't interrupted by damage
 			if (on_game()->m_point_command_type >= 100 && on_game()->m_point_command_type < 200)
 				on_game()->m_is_get_pointing_mode = true;
@@ -6405,7 +5864,7 @@ void CGame::request_teleport_and_wait_data()
 	// Stop all movement and clear cursor state so the player doesn't
 	// walk off the teleport tile while waiting for server approval.
 	m_player->m_Controller.set_command(Type::stop);
-	m_player->m_Controller.reset_command_count();
+	m_player->m_Controller.action().clear_in_flight();
 	CursorTarget::set_cursor_status(CursorStatus::Null);
 
 	teleport_manager::get().request_auth(m_player->m_player_x, m_player->m_player_y);
@@ -6429,7 +5888,7 @@ void CGame::init_data_response_handler(char* packet_data)
 	get_dialog_box_manager().disable_npc_dialogs();
 
 	m_player->m_Controller.set_command(Type::stop);
-	m_player->m_Controller.reset_command_count();
+	m_player->m_Controller.action().reset();
 	on_game()->m_is_get_pointing_mode = false;
 	on_game()->m_point_command_type = -1;
 	on_game()->m_ilusion_owner_h = 0;
@@ -6787,17 +6246,19 @@ void CGame::motion_event_handler(char* packet_data)
 	case Type::DamageMove:
 		if (name == m_player->m_player_name)
 		{
+			// Walking, set_owner above did not start the hit reaction: the step plays on
+			const bool while_walking = (m_player->m_Controller.get_command() == Type::Run)
+				|| (m_player->m_Controller.get_command() == Type::Move);
 			// Cancel spell casting if in the animation phase (Type::Magic)
 			if (m_player->m_Controller.get_command() == Type::Magic)
 				m_player->m_Controller.set_command(Type::stop);
 			on_game()->m_is_get_pointing_mode = false;
 			on_game()->m_point_command_type = -1;
 			clear_skill_using_status();
-			// Lock the controller until the damage animation finishes.
+			// Lock the controller until the hit reaction has played (its duration in the shared table).
 			// Without this, quick actions allows immediate movement after being hit.
 			m_player->m_Controller.set_command(Type::stop);
-			m_player->m_Controller.set_command_available(false);
-			m_player->m_Controller.set_command_time(GameClock::get_time_ms());
+			m_player->m_Controller.action().on_damaged(event_type, GameClock::get_time_ms(), action_timing(*m_player), while_walking);
 		}
 		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
 		get_floating_text().add_damage_from_value(value1, false, m_cur_time,

@@ -542,112 +542,11 @@ void Screen_OnGame::on_update()
     }
 
     // update frame counters and process commands
-    int update_ret = m_game->m_map_data->object_frame_counter(m_game->m_player->m_player_name, m_game->m_Camera.get_x(), m_game->m_Camera.get_y());
+    m_game->m_map_data->object_frame_counter(m_game->m_player->m_player_name, m_game->m_Camera.get_x(), m_game->m_Camera.get_y());
     if (m_game->m_effect_manager) m_game->m_effect_manager->update();
-    // Command unlock logic — determines when the player can act again after an action.
-    // Three unlock paths, checked in priority order:
-    //
-    // 1. Movement pipeline (Quick Actions): unlocks at 95% move progress for smooth chaining.
-    //    Only applies to MOVE/RUN — attack commands always reset cmd to STOP after execution.
-    //
-    // 2. Rotation unlock: allows quick direction changes during STOP animation (100ms min).
-    //    Also serves as the primary unlock after attack/damage animations finish and
-    //    transition the tile to STOP. Respects the attack swing time floor.
-    //
-    // 3. Animation completion (update_ret == 2): fires once when any animation finishes.
-    //    Respects the attack swing time floor.
-    //
-    // 4. Attack cooldown expiry: continuous per-frame check that catches the case where
-    //    path 3 fired before the attack time elapsed (e.g., short damage animation replaced
-    //    a longer attack). Only active when the current lock is from the attack itself
-    //    (cmdTime <= attackEnd), never for subsequent movement locks.
-    if (!m_game->m_player->m_Controller.is_command_available()) {
-        char cmd = m_game->m_player->m_Controller.get_command();
-
-        // Path 1: Movement pipeline — unlock at 95% motion progress for smooth chaining.
-        // cmd stays as MOVE/RUN during movement (not reset to STOP until destination reached).
-        // No attack end time check needed: movement can only start after attack cooldown expires.
-        if (config_manager::get().is_quick_actions_enabled() &&
-            (cmd == Type::Move || cmd == Type::Run)) {
-            int dX = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
-            int dY = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
-            if (dX >= 0 && dX < MapDataSizeX && dY >= 0 && dY < MapDataSizeY) {
-                auto& motion = m_game->m_map_data->m_data[dX][dY].m_motion;
-                if (motion.m_is_moving && motion.m_progress >= 0.95f) {
-                    m_game->m_player->m_Controller.set_command_available(true);
-                    m_game->m_player->m_Controller.set_command_time(0);
-#ifdef DEF_CLAUDE_TESTING
-                    hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::movement);
-#endif
-                }
-            }
-        }
-        // Path 2: Rotation unlock + post-attack/damage unlock.
-        // After attack/magic/damage execution, cmd is always STOP. The tile animation
-        // transitions to STOP when the action animation finishes. Once both cmd and tile
-        // are STOP, unlock — but respect the attack swing time floor so interrupted attacks
-        // (damage replacing attack) don't unlock before the server's expected swing time.
-        else if (cmd == Type::stop) {
-            int dX = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
-            int dY = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
-            if (dX >= 0 && dX < MapDataSizeX && dY >= 0 && dY < MapDataSizeY) {
-                int8_t animAction = m_game->m_map_data->m_data[dX][dY].m_animation.m_action;
-                if (animAction == Type::stop) {
-                    uint32_t cmdTime = m_game->m_player->m_Controller.get_command_time();
-                    uint32_t attack_end = m_game->m_player->m_Controller.get_attack_end_time();
-                    if (cmdTime == 0 || ((m_time - cmdTime) >= 100 &&
-                        (attack_end == 0 || m_time >= attack_end))) {
-                        m_game->m_player->m_Controller.set_command_available(true);
-                        m_game->m_player->m_Controller.set_command_time(0);
-#ifdef DEF_CLAUDE_TESTING
-                        hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::rotation);
-#endif
-                    }
-                }
-            }
-        }
-
-        // Path 4: Attack cooldown expiry — catches the case where the damage animation
-        // finished (update_ret == 2 was blocked) but the tile hasn't transitioned to STOP
-        // yet (so path 2 can't fire). Only active when this lock is from the attack that
-        // set attackEnd (cmdTime <= attackEnd), not for subsequent movement locks.
-        // Also skip if a blocking animation is still playing — the player must wait
-        // for damage stun or dash slide to finish even if attackEndTime has expired.
-        uint32_t attack_end = m_game->m_player->m_Controller.get_attack_end_time();
-        uint32_t cmd_time = m_game->m_player->m_Controller.get_command_time();
-        if (attack_end != 0 && cmd_time <= attack_end && GameClock::get_time_ms() >= attack_end) {
-            int x4 = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
-            int y4 = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
-            bool blocking_anim_playing = false;
-            if (x4 >= 0 && x4 < MapDataSizeX && y4 >= 0 && y4 < MapDataSizeY) {
-                int8_t animAction = m_game->m_map_data->m_data[x4][y4].m_animation.m_action;
-                blocking_anim_playing = (animAction == Type::Damage || animAction == Type::DamageMove
-                    || animAction == Type::AttackMove);
-            }
-            if (!blocking_anim_playing) {
-                m_game->m_player->m_Controller.set_attack_end_time(0);
-                m_game->m_player->m_Controller.set_command_available(true);
-                m_game->m_player->m_Controller.set_command_time(0);
-#ifdef DEF_CLAUDE_TESTING
-                hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::attack_cooldown);
-#endif
-            }
-        }
-    }
-
-    // Path 3: Animation completion — fires once when any animation finishes.
-    // Respects attack swing time floor to prevent early unlock from short damage animations.
-    if (update_ret == 2) {
-        uint32_t now = GameClock::get_time_ms();
-        uint32_t attack_end = m_game->m_player->m_Controller.get_attack_end_time();
-        if (attack_end == 0 || now >= attack_end) {
-            m_game->m_player->m_Controller.set_command_available(true);
-            m_game->m_player->m_Controller.set_command_time(0);
-#ifdef DEF_CLAUDE_TESTING
-            hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::animation_end);
-#endif
-        }
-    }
+    // The action controller ends locks from its own timeline and the shared action table (HH-0133); the
+    // animation no longer decides when the player may act.
+    m_game->m_player->m_Controller.action().update(GameClock::get_time_ms());
     weather_manager::get().update(m_game->m_cur_time);
 
     m_game->command_processor(m_sMsX, m_sMsY,

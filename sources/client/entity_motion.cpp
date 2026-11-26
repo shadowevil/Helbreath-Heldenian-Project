@@ -239,26 +239,17 @@ void EntityMotion::get_direction_start_offset(direction dir, int16_t& outX, int1
 //=============================================================================
 uint32_t EntityMotion::get_duration_for_action(int action, bool hasHaste, bool frozen)
 {
-    uint32_t baseDuration;
-
     switch (action) {
         case Type::Move:
-            baseDuration = MovementTiming::WALK_DURATION_MS;
-            break;
         case Type::Run:
-            baseDuration = MovementTiming::RUN_DURATION_MS;
-            break;
         case Type::DamageMove:
-            baseDuration = MovementTiming::DAMAGE_MOVE_DURATION_MS;
-            break;
         case Type::AttackMove:
-            baseDuration = MovementTiming::ATTACK_MOVE_DURATION_MS;
             break;
         default:
-            baseDuration = MovementTiming::WALK_DURATION_MS;
+            action = Type::Move;
             break;
     }
 
-    // Status modifiers: haste ~30% faster, frozen ~25% slower (formula A in action_timing.h)
-    return hb::shared::action::motion_duration_ms(baseDuration, hasHaste, frozen);
+    // The shared slide time (action_timing.h); for Move and Run it is also what the controller unlocks by.
+    return hb::shared::action::slide_duration_ms(action, frozen, hasHaste);
 }

@@ -1,0 +1,276 @@
+#include "action_controller.h"
+
+#include "game/action/action_def.h"
+#include "game/action/action_timing.h"
+#include "claude_testing.h"
+#ifdef DEF_CLAUDE_TESTING
+#include "../frame_trace.h"
+#endif
+
+namespace hb::client::action
+{
+
+namespace
+{
+	namespace act = hb::shared::action;
+	namespace Type = act::Type;
+
+	// True once `now` has reached `at` on the wrapping 32-bit clock.
+	constexpr bool reached(uint32_t now, uint32_t at)
+	{
+		return static_cast<int32_t>(now - at) >= 0;
+	}
+
+	constexpr uint32_t later(uint32_t a, uint32_t b)
+	{
+		return reached(a, b) ? a : b;
+	}
+
+	uint32_t duration_of(int action, const timing_status& status)
+	{
+		return act::action_duration_ms(action, status.attack_delay, status.magic_mastered, status.frozen, status.haste);
+	}
+
+#ifdef DEF_CLAUDE_TESTING
+	// The frame trace's names for what ended a lock (frame_trace.h).
+	hb::client::unlock_path::type unlock_path_of(int action)
+	{
+		switch (action)
+		{
+		case Type::Move:
+		case Type::Run:
+			return hb::client::unlock_path::movement;
+		case Type::stop:
+			return hb::client::unlock_path::rotation;
+		case Type::Attack:
+		case Type::AttackMove:
+			return hb::client::unlock_path::attack_cooldown;
+		default:
+			return hb::client::unlock_path::animation_end;
+		}
+	}
+#endif
+}
+
+void action_controller::reset()
+{
+	*this = action_controller{};
+}
+
+void action_controller::begin(int action, uint32_t now, const timing_status& status)
+{
+	if (m_state == controller_state::locked)
+	{
+		return;
+	}
+	note_sent();
+	m_action = action;
+	m_sent_at = now;
+	m_state = controller_state::acting;
+	const act::action_def* row = act::find_def(action);
+	m_hold_ms = row != nullptr ? row->post_action_hold_ms : 0;
+
+	const uint32_t duration = duration_of(action, status);
+	switch (action)
+	{
+	case Type::stop:
+		m_ends_at = now + turn_floor_ms;
+		break;
+	case Type::Move:
+	case Type::Run:
+		if (status.quick_actions)
+		{
+			// A step sent while the last one still slides queues behind it, so the slides run back to back: each
+			// unlocks quick_chain_percent into its own slide, and the cadence is one duration per step.
+			const uint32_t slide_start = m_motion_end != 0 ? later(now, m_motion_end) : now;
+			m_motion_end = slide_start + duration;
+			m_ends_at = slide_start + duration * act::quick_chain_percent / 100;
+		}
+		else
+		{
+			m_motion_end = now + duration;
+			m_ends_at = m_motion_end;
+		}
+		break;
+	case Type::Attack:
+	case Type::AttackMove:
+		// The whole animation (13 frames for the dash); never before the swing time the server checks.
+		m_swing_floor = now + static_cast<uint32_t>(act::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste));
+		m_ends_at = now + duration;
+		if (action == Type::AttackMove)
+		{
+			m_motion_end = now + act::slide_duration_ms(action, status.frozen, status.haste);
+		}
+		break;
+	case Type::DamageMove:
+		m_motion_end = now + act::slide_duration_ms(action, status.frozen, status.haste);
+		m_ends_at = now + duration;
+		break;
+	default: // GetItem, Magic
+		m_ends_at = now + duration;
+		break;
+	}
+}
+
+void action_controller::note_sent()
+{
+	if (m_in_flight < UINT8_MAX)
+	{
+		m_in_flight++;
+	}
+}
+
+bool action_controller::can_turn_while_locked() const
+{
+	if (m_state != controller_state::acting)
+	{
+		return false;
+	}
+	const act::action_def* row = act::find_def(m_action);
+	return row == nullptr || !row->blocking;
+}
+
+void action_controller::begin_turn_while_locked(uint32_t now)
+{
+	note_sent();
+	m_sent_at = now;
+	m_ends_at = later(m_ends_at, now + turn_floor_ms);
+}
+
+void action_controller::begin_point_command(uint32_t now)
+{
+	if (m_state == controller_state::locked)
+	{
+		return;
+	}
+	if (m_state == controller_state::acting)
+	{
+		m_ends_at = later(m_ends_at, now + turn_floor_ms);
+	}
+	else
+	{
+		m_action = Type::stop;
+		m_hold_ms = 0;
+		m_ends_at = now + turn_floor_ms;
+		m_state = controller_state::acting;
+	}
+	m_sent_at = now;
+}
+
+void action_controller::on_confirm()
+{
+	if (m_in_flight > 0)
+	{
+		m_in_flight--;
+	}
+}
+
+void action_controller::on_reject()
+{
+	m_in_flight = 0;
+	m_motion_end = 0;
+	if (m_state == controller_state::acting)
+	{
+		m_action = Type::stop;
+		m_ends_at = m_sent_at + turn_floor_ms;
+	}
+}
+
+void action_controller::on_damaged(int reaction, uint32_t now, const timing_status& status, bool while_walking)
+{
+	if (m_state == controller_state::locked)
+	{
+		return;
+	}
+	uint32_t reaction_end = now + duration_of(reaction, status);
+	if (while_walking)
+	{
+		// The step's animation keeps playing (no hit reaction is drawn): the lock ends with the step's slide, or
+		// turn_floor_ms after the hit once the slide is over (3.82's rotation unlock).
+		const bool sliding = m_motion_end != 0 && !reached(now, m_motion_end);
+		reaction_end = sliding ? m_motion_end : now + turn_floor_ms;
+	}
+	const act::action_def* row = act::find_def(m_action);
+	const bool acting = m_state == controller_state::acting;
+	const bool keeps_own_end = acting && row != nullptr && !row->interruptible;
+	m_ends_at = keeps_own_end ? later(m_ends_at, reaction_end) : reaction_end;
+	if (!acting)
+	{
+		m_hold_ms = 0; // a hit reaction has no hold of its own; one from a swing or cast in progress is kept
+	}
+	m_action = reaction;
+	m_sent_at = now;
+	m_state = controller_state::acting;
+}
+
+void action_controller::on_killed()
+{
+	m_state = controller_state::locked;
+}
+
+void action_controller::clear_in_flight()
+{
+	m_in_flight = 0;
+}
+
+void action_controller::update(uint32_t now)
+{
+	if (m_state == controller_state::locked)
+	{
+		return;
+	}
+	if (m_state == controller_state::acting)
+	{
+		const uint32_t end = unlock_at();
+		if (!reached(now, end))
+		{
+			return;
+		}
+		if (m_hold_ms > 0)
+		{
+			m_hold_until = end + m_hold_ms;
+		}
+		m_swing_floor = 0;
+#ifdef DEF_CLAUDE_TESTING
+		hb::client::frame_trace::get().note_unlock(unlock_path_of(m_action));
+#endif
+	}
+	settle(now);
+}
+
+bool action_controller::is_command_available() const
+{
+	return m_state != controller_state::acting && m_state != controller_state::locked;
+}
+
+bool action_controller::can_move(uint32_t now) const
+{
+	return m_hold_until == 0 || reached(now, m_hold_until);
+}
+
+uint32_t action_controller::unlock_at() const
+{
+	return m_swing_floor == 0 ? m_ends_at : later(m_ends_at, m_swing_floor);
+}
+
+void action_controller::settle(uint32_t now)
+{
+	if (m_hold_until != 0 && reached(now, m_hold_until))
+	{
+		m_hold_until = 0;
+	}
+	if (m_in_flight >= max_in_flight)
+	{
+		m_state = controller_state::awaiting;
+	}
+	else if (m_hold_until != 0)
+	{
+		m_state = controller_state::hold;
+	}
+	else
+	{
+		m_state = controller_state::idle;
+	}
+}
+
+} // namespace hb::client::action

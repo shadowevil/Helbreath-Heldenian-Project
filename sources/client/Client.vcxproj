@@ -354,6 +354,8 @@
     <ClInclude Include="cursor_target.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="player_controller.h" />
+    <ClInclude Include="action\intent_resolver.h" />
+    <ClInclude Include="action\action_controller.h" />
     <ClInclude Include="entity_render_state.h" />
     <ClInclude Include="equipment_indices.h" />
     <ClInclude Include="render_helpers.h" />
@@ -610,6 +612,8 @@
     <ClCompile Include="cursor_target.cpp" />
     <ClCompile Include="player.cpp" />
     <ClCompile Include="player_controller.cpp" />
+    <ClCompile Include="action\intent_resolver.cpp" />
+    <ClCompile Include="action\action_controller.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp" />
     <ClCompile Include="..\dependencies\shared\render\event.cpp" />

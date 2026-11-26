@@ -84,50 +84,43 @@ namespace
 	constexpr int batch_tolerance_ms = 100;
 	constexpr int batch_floor_ms = 2800;
 
-	// Skill 4 is magic; the client shortens Magic frames at full mastery (action_timing.h, formula B).
+	// Skill 4 is magic; the client shortens Magic frames at full mastery (action_timing.h).
 	constexpr int magic_skill = 4;
 	constexpr int full_mastery = 100;
 
-	// Expected swing duration for the player's weapon and status (action_timing.h, formula C).
+	// Expected swing duration for the player's weapon and status (action_timing.h, effective_swing_time_ms).
 	int swing_ms(const CClient& client)
 	{
 		const auto& status = client.m_status;
 		return act::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste);
 	}
 
-	// Status-adjusted animation length of an action (formula B over all its frames), as the client plays it.
-	uint32_t animation_ms(const CClient& client, int action)
+	// Status-adjusted length of an action as the client times it (action_timing.h, action_duration_ms).
+	uint32_t action_ms(const CClient& client, int action)
 	{
-		const act::action_def* row = act::find_def(action);
-		const act::action_def* run = act::find_def(Type::Run);
 		const auto& status = client.m_status;
-		const int frame_ms = act::animation_frame_time_ms(action, row->frame_time_ms, run->frame_time_ms, status.attack_delay,
-			client.m_skill_mastery[magic_skill] == full_mastery, status.frozen, status.haste);
-		return static_cast<uint32_t>(std::max(frame_ms, 0)) * static_cast<uint32_t>(row->max_frame + 1);
+		return act::action_duration_ms(action, status.attack_delay, client.m_skill_mastery[magic_skill] == full_mastery,
+			status.frozen, status.haste);
 	}
 
 	// The shortest time an honest client waits after this action before it can send the next one, from the client
-	// unlock paths (screen_on_game.cpp). 0 = not budgeted.
+	// action controller (client/action/action_controller.cpp). 0 = not budgeted.
 	uint32_t honest_minimum_ms(const CClient& client, int action)
 	{
 		switch (action)
 		{
 		case Type::Move:
 		case Type::Run:
-		{
-			// Quick actions unlock at 95% of the tile motion (formula A); without them the animation end
-			// (formula B) unlocks, which is shorter for a hasted run.
-			const auto& status = client.m_status;
-			const uint32_t motion = act::motion_duration_ms(act::duration_ms(*act::find_def(action)), status.haste, status.frozen);
-			return std::min(motion * 95 / 100, animation_ms(client, action));
-		}
+			// With Quick Actions the first step of a chain unlocks quick_chain_percent into its slide (the chain then
+			// runs one full duration per step); without them at the slide's end.
+			return action_ms(client, action) * act::quick_chain_percent / 100;
 		case Type::Attack:
 		case Type::AttackMove:
-			// The client's swing-time floor (attack_end_time); AttackMove's longer animation is not counted, as in 3.82.
+			// The client's swing floor; AttackMove's longer animation is not counted, as in 3.82.
 			return static_cast<uint32_t>(std::max(swing_ms(client), 0));
 		case Type::Magic:
 		case Type::GetItem:
-			return animation_ms(client, action);
+			return action_ms(client, action);
 		default:
 			// stop is a turn in place (100 ms client floor, unchecked in 3.82); DamageMove is bounded by the
 			// knockbacks the server sent.

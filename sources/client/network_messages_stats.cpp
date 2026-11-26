@@ -26,6 +26,14 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		game->m_player->m_hp = static_cast<int>(pkt->hp);
 
+		// Revived in place (the Resurrection spell sends HP, no init data): free the lock death set
+		if (prev_hp <= 0 && game->m_player->m_hp > 0)
+		{
+			game->m_player->m_Controller.action().reset();
+			if (game->m_player->m_Controller.get_command() < 0)
+				game->m_player->m_Controller.set_command(hb::shared::action::Type::stop);
+		}
+
 		if (!game->m_player->m_stats_initialized) return;
 
 		if (game->m_player->m_hp > prev_hp)
