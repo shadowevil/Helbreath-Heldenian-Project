@@ -1,7 +1,7 @@
 {
   "id": "HH-0135",
   "summary": "P4: NPCs on the shared pipeline; scheduler replaces delay_event; split calculate_attack_effect",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -13,7 +13,9 @@
   "created": "2026-11-26T15:10:34Z",
   "updated": "2026-11-26T23:16:13Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "7d444fda"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
