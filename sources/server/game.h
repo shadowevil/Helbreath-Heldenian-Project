@@ -320,9 +320,6 @@ public:
 	//  bool bReadTeleportConfigFile(char * fn);
 	//	void RequestTeleportD2Handler(int client_h, char * data);
 	
-	// Hack Checks
-	bool check_client_move_frequency(int client_h, uint32_t client_time);
-
 	// bool bCheckClientInvisibility(short client_h);
 
 	//Hypnotoad functions

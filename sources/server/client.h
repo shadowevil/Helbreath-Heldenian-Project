@@ -21,6 +21,7 @@
 #include "player_status_data.h"
 #include "string_compat.h"
 #include "direction_helpers.h"
+#include "action/action_state.h"
 using hb::shared::direction::direction;
 using namespace std;
 
@@ -47,6 +48,7 @@ public:
 	// Hack Checkers
 	uint32_t m_magic_freq_time, m_move_freq_time, m_attack_freq_time;
 	bool m_is_move_blocked, m_magic_item;
+	hb::server::action::action_state m_action_state; // server-clock action timeline and budget (action pipeline)
 	uint32_t client_time;
 	bool m_magic_confirm;
 	int m_spell_count;

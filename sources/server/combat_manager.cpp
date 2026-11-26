@@ -2028,42 +2028,6 @@ bool CombatManager::pk_log(int action, int attacker_h, int victum_h, char* npc)
 	return true;
 }
 
-bool CombatManager::check_client_attack_frequency(int client_h, uint32_t client_time)
-{
-	if (m_game->m_client_list[client_h] == 0) return false;
-
-	if (m_game->m_client_list[client_h]->m_attack_freq_time == 0)
-		m_game->m_client_list[client_h]->m_attack_freq_time = client_time;
-	else {
-		uint32_t time_gap = client_time - m_game->m_client_list[client_h]->m_attack_freq_time;
-		m_game->m_client_list[client_h]->m_attack_freq_time = client_time;
-
-		// Compute expected minimum swing time from player's weapon speed and status effects.
-		constexpr int TOLERANCE_MS = 50;
-
-		const auto& status = m_game->m_client_list[client_h]->m_status;
-		int effective_swing = hb::shared::action::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste);
-
-		int expectedSwingTime = effective_swing;
-		int threshold = expectedSwingTime - TOLERANCE_MS;
-		if (threshold < 200) threshold = 200;
-
-		if (time_gap < static_cast<uint32_t>(threshold)) {
-			try
-			{
-				hb::logger::warn<log_channel::security>("Swing hack: IP={} player={}, irregular attack rate (gap={}ms min={}ms)", m_game->m_client_list[client_h]->m_ip_address, m_game->m_client_list[client_h]->m_char_name, time_gap, expectedSwingTime);
-				m_game->delete_client(client_h, true, true);
-			}
-			catch (...)
-			{
-			}
-			return false;
-		}
-	}
-
-	return false;
-}
-
 bool CombatManager::calculate_durability_decrement(short target_h, short attacker_h, char attacker_type, char target_type, int armor_type)
 {
 	int down_value = 1, hammer_chance = 100, item_index;

@@ -423,6 +423,15 @@
     <ClInclude Include="..\dependencies\shared\game\action\action_timing.h">
       <Filter>Shared\Game</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\action_result.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_state.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\action_pipeline.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
@@ -515,6 +524,12 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="combat_manager.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_state.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_pipeline.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="regen_manager.cpp">

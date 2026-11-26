@@ -32,6 +32,7 @@
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include "game/action/action_timing.h"
+#include "action/action_pipeline.h"
 #include "item/item_attributes.h"
 #include "object_id_range.h"
 #include "direction_helpers.h"
@@ -1381,12 +1382,6 @@ void CGame::on_client_read(int client_h)
 
 void CGame::client_motion_handler(int client_h, char* data)
 {
-	uint32_t client_time;
-	uint16_t command, target_object_id = 0;
-	short sX, sY, dX, dY, type;
-	direction dir;
-	int   ret, temp;
-
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_is_killed) return;
@@ -1394,120 +1389,31 @@ void CGame::client_motion_handler(int client_h, char* data)
 	const auto* base = hb::net::PacketCast<hb::net::PacketCommandMotionBase>(
 		data, sizeof(hb::net::PacketCommandMotionBase));
 	if (!base) return;
-	command = base->header.msg_type;
-	sX = base->x;
-	sY = base->y;
-	dir = static_cast<direction>(base->dir);
-	dX = base->dx;
-	dY = base->dy;
-	type = base->type;
 
-	if ((command == Type::Attack) || (command == Type::AttackMove)) { // v1.4
+	hb::server::action::motion_request request{};
+	request.action = base->header.msg_type;
+	request.x = base->x;
+	request.y = base->y;
+	request.dir = static_cast<direction>(base->dir);
+	request.dx = base->dx;
+	request.dy = base->dy;
+	request.type = base->type;
+
+	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) { // v1.4
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionAttack>(
 			data, sizeof(hb::net::PacketCommandMotionAttack));
 		if (!pkt) return;
-		target_object_id = pkt->target_id;
-		client_time = pkt->time_ms;
+		request.target_id = pkt->target_id;
+		request.client_time = pkt->time_ms;
 	}
 	else {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionSimple>(
 			data, sizeof(hb::net::PacketCommandMotionSimple));
 		if (!pkt) return;
-		client_time = pkt->time_ms;
+		request.client_time = pkt->time_ms;
 	}
 
-	switch (command) {
-	case Type::stop:
-		ret = client_motion_stop_handler(client_h, sX, sY, dir);
-		if (ret == 1) {
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::stop, 0, 0, 0);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		break;
-
-	case Type::Run:
-		ret = client_motion_move_handler(client_h, sX, sY, dir, 1);
-		if (ret == 1) {
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Run, 0, 0, 0);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		if ((m_client_list[client_h] != 0) && (m_client_list[client_h]->m_hp <= 0)) m_combat_manager->client_killed_handler(client_h, 0, 0, 1); // v1.4
-		// v2.171
-		check_client_move_frequency(client_h, client_time);
-		break;
-
-	case Type::Move:
-		ret = client_motion_move_handler(client_h, sX, sY, dir, 2);
-		if (ret == 1) {
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Move, 0, 0, 0);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		if ((m_client_list[client_h] != 0) && (m_client_list[client_h]->m_hp <= 0)) m_combat_manager->client_killed_handler(client_h, 0, 0, 1); // v1.4
-		// v2.171
-		check_client_move_frequency(client_h, client_time);
-		break;
-
-	case Type::DamageMove:
-		ret = client_motion_move_handler(client_h, sX, sY, dir, 0);
-		if (ret == 1) {
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::DamageMove, m_client_list[client_h]->m_last_damage, 0, 0);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		if ((m_client_list[client_h] != 0) && (m_client_list[client_h]->m_hp <= 0)) m_combat_manager->client_killed_handler(client_h, 0, 0, 1); // v1.4
-		break;
-
-	case Type::AttackMove:
-		ret = client_motion_move_handler(client_h, sX, sY, dir, 0);
-		if ((ret == 1) && (m_client_list[client_h] != 0)) {
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::AttackMove, 0, 0, 0);
-			client_motion_attack_handler(client_h, m_client_list[client_h]->m_x, m_client_list[client_h]->m_y, dX, dY, type, dir, target_object_id, client_time, false, true); // v1.4
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		if ((m_client_list[client_h] != 0) && (m_client_list[client_h]->m_hp <= 0)) m_combat_manager->client_killed_handler(client_h, 0, 0, 1); // v1.4
-		// v2.171
-		m_combat_manager->check_client_attack_frequency(client_h, client_time);
-		break;
-
-	case Type::Attack:
-		m_combat_manager->check_attack_type(client_h, &type);
-		ret = client_motion_attack_handler(client_h, sX, sY, dX, dY, type, dir, target_object_id, client_time); // v1.4
-		if (ret == 1) {
-			if (type >= 20) {
-				m_client_list[client_h]->m_super_attack_left--;
-				if (m_client_list[client_h]->m_super_attack_left < 0) m_client_list[client_h]->m_super_attack_left = 0;
-				send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
-			}
-
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Attack, dX, dY, type);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		// v2.171
-		m_combat_manager->check_client_attack_frequency(client_h, client_time);
-		break;
-
-	case Type::GetItem:
-		ret = m_item_manager->client_motion_get_item_handler(client_h, sX, sY, dir);
-		if (ret == 1) {
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::GetItem, 0, 0, 0);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		break;
-
-	case Type::Magic:
-		ret = m_magic_manager->client_motion_magic_handler(client_h, sX, sY, dir);
-		if (ret == 1) {
-			m_client_list[client_h]->m_magic_pause_time = true;
-			temp = 10;
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Magic, dX, temp, 0);
-			m_client_list[client_h]->m_spell_count++;
-			m_magic_manager->check_client_magic_frequency(client_h, client_time);
-		}
-		else if (ret == 2) send_object_motion_reject_msg(client_h);
-		break;
-
-	default:
-		break;
-	}
+	hb::server::action::handle_motion(*this, client_h, request);
 }
 
 int CGame::client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type)
@@ -5616,30 +5522,7 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 
 	time = GameClock::GetTimeMS();
 	m_client_list[client_h]->m_last_action_time = time;
-	m_client_list[client_h]->m_attack_msg_recv_count++;
-	if (m_client_list[client_h]->m_attack_msg_recv_count >= 7) {
-		if (m_client_list[client_h]->m_attack_last_action_time != 0) {
-			// Compute expected time for 7 consecutive attacks from weapon speed and status.
-			// Uses client time to avoid false positives from TCP buffering/network jitter.
-			constexpr int BATCH_TOLERANCE_MS = 100;
-
-			const auto& status = m_client_list[client_h]->m_status;
-			int effective_swing = hb::shared::action::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste);
-
-			int singleSwingTime = effective_swing;
-			int batchThreshold = 7 * singleSwingTime - BATCH_TOLERANCE_MS;
-			if (batchThreshold < 2800) batchThreshold = 2800;
-
-			uint32_t client_gap = client_time - m_client_list[client_h]->m_attack_last_action_time;
-			if (client_gap < static_cast<uint32_t>(batchThreshold)) {
-				hb::logger::warn<log_channel::security>("Batch swing hack: IP={} player={}, 7 attacks in {}ms (min={}ms)", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, client_gap, batchThreshold);
-				delete_client(client_h, true, true, true);
-				return 0;
-			}
-		}
-		m_client_list[client_h]->m_attack_last_action_time = client_time;
-		m_client_list[client_h]->m_attack_msg_recv_count = 0;
-	}
+	// The 7-swing batch check runs in the action pipeline's validate step (action/action_pipeline.cpp).
 
 	if ((target_object_id != 0) && (type != 2)) {
 		if (target_object_id < MaxClients) {
@@ -12183,50 +12066,6 @@ void CGame::request_resurrect_player(int client_h, bool resurrect)
 
 	// !!! request_teleport_handler m_map_name
 	request_teleport_handler(client_h, "2   ", m_client_list[client_h]->m_map_name, m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
-}
-
-bool CGame::check_client_move_frequency(int client_h, uint32_t client_time)
-{
-	uint32_t time_gap;
-
-	if (m_client_list[client_h] == 0) return false;
-
-	if (m_client_list[client_h]->m_move_freq_time == 0)
-		m_client_list[client_h]->m_move_freq_time = client_time;
-	else {
-		if (m_client_list[client_h]->m_is_move_blocked) {
-			m_client_list[client_h]->m_move_freq_time = 0;
-			m_client_list[client_h]->m_is_move_blocked = false;
-			return false;
-		}
-
-		if (m_client_list[client_h]->m_is_attack_mode_change) {
-			m_client_list[client_h]->m_move_freq_time = 0;
-			m_client_list[client_h]->m_is_attack_mode_change = false;
-			return false;
-		}
-
-		time_gap = client_time - m_client_list[client_h]->m_move_freq_time;
-		m_client_list[client_h]->m_move_freq_time = client_time;
-
-		if ((time_gap < 200) && (time_gap >= 0)) {
-			try
-			{
-				hb::logger::warn<log_channel::security>("Speed hack: IP={} player={}, running too fast", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name);
-				delete_client(client_h, true, true);
-			}
-			catch (...)
-			{
-			}
-			return false;
-		}
-
-		// testcode
-		// std::snprintf(G_cTxt, sizeof(G_cTxt), "Move: %d", time_gap);
-		// PutLogList(G_cTxt);
-	}
-
-	return false;
 }
 
 void CGame::on_timer(char type)

@@ -54,9 +54,6 @@ public:
 	void remove_from_target(short target_h, char target_type, int code = 0);
 	int  get_danger_value(int npc_h, short dX, short dY);
 
-	// Combat validation
-	bool check_client_attack_frequency(int client_h, uint32_t client_time);
-
 	// Logging
 	bool pk_log(int action, int attacker_h, int victum_h, char * npc);
 
