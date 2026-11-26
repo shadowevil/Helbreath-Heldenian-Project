@@ -1,0 +1,24 @@
+{
+  "id": "HH-0127",
+  "summary": "Widescreen: edge-anchored UI (event list, chat, chat input, ...) docks to the window edge",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-26T07:30:21Z",
+  "updated": "2026-11-26T07:30:52Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0125"
+    ]
+  },
+  "body": "In a widescreen window or stretch, UI elements meant to hug a window edge stay inside the 800x600 UI rect. User, 2026-11-26: \"Status updates also don't move to the left properly - I suspect a lot of UI elements don't behave properly. Chat. (top left) Typing to chat. (when pressing enter)\" (screenshot: the event list starts ~95 px in from the window's left edge, at the UI rect's x 10).\n\nKnown so far: event list (status lines, bottom left), chat history (top left), chat input line. Related: HH-0125 (guide map), HH-0126 (HUD bar stretch). An inventory of every edge-anchored element comes first.\n\n**Done when:** every edge-anchored HUD/overlay element docks to the window edge (renderer screen extent) in 16:9 and stretch, letterbox and 4:3 unchanged, both builds clean, screenshots attached.\n\n**Scope added, 2026-11-26:** user: \"We need to also make sure dialogs can move freely throughout the window area not just the 4:3 clamp\". Dialog drag and clamp_position bound to the screen extent; a dialog saved outside 4:3 is pulled back into reach in letterbox.\n"
+}
