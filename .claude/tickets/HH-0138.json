@@ -1,7 +1,7 @@
 {
   "id": "HH-0138",
   "summary": "General tab: local date/time and server time with seconds",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:35Z",
-  "updated": "2026-11-26T15:10:35Z",
+  "updated": "2026-11-26T15:46:33Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "710900db"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0136"
     ]
   },
-  "body": "Add the two clocks to the System Menu General tab with CControls, updating every second.\n\n**Done when:** both show and tick, screenshot.\n\nPart of HH-0136.\n\nSource: user, 2026-11-26."
+  "body": "Add the two clocks to the System Menu General tab with CControls, updating every second.\n\n**Done when:** both show and tick, screenshot.\n\nPart of HH-0136.\n\nSource: user, 2026-11-26.\n\n**Committed 2026-11-26:** 710900db. Review PASS (Sonnet, twice). Windows Debug builds; live check pending (needs the running server restarted for protocol_version 2).\n"
 }

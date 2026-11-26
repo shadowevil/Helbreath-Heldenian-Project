@@ -253,3 +253,5 @@ No bitmap fonts remain (d-039): the interface fonts draw from Black Chancery (di
 Widescreen: the guide map docks to the window edge (HH-0125), and the action bar stretches only its background while its controls keep their shape and follow the window edges (HH-0126). Status lines, chat, the chat input, the FPS bar text and HUD tooltips hug the window edges, and dialogs can be moved anywhere in the window; one left outside the 4:3 area is pulled back into reach when the window narrows (HH-0127). A dragged dialog can hide up to 75% past any window edge and stops there with a quarter showing (HH-0129).
 
 Action system overhaul begins (HH-0130): every action's timing now comes from one shared table read by client and server, with the same numbers as before, so nothing plays differently yet (HH-0131).
+
+The client keeps the server's time: it syncs every second until settled, then every 30 seconds, and counts on its own in between. The System Menu's General tab shows the local date and time with seconds and the server time in UTC (HH-0137, HH-0138). Client and server must both be updated (protocol 2).
