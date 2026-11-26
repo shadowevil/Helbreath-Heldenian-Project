@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:32Z",
-  "updated": "2026-11-26T20:28:34Z",
+  "updated": "2026-11-26T20:47:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -81,28 +81,28 @@
     {
       "id": "G3",
       "title": "HH-0133 P2 client intent resolver and controller",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "One intent resolver replaces the copied click blocks",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T20:47:47Z",
+          "done": "2026-11-26T20:47:47Z"
         },
         {
           "id": "S2",
           "title": "Controller state machine unlocks from action duration",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T20:47:47Z",
+          "done": "2026-11-26T20:47:48Z"
         },
         {
           "id": "S3",
           "title": "Remove the four unlock paths and the 300 ms self-disconnect",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T20:47:48Z",
+          "done": "2026-11-26T20:47:48Z"
         }
       ]
     },

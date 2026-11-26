@@ -1,7 +1,7 @@
 {
   "id": "HH-0133",
   "summary": "P2: client intent resolver and controller state machine (wire unchanged)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:33Z",
-  "updated": "2026-11-26T20:29:22Z",
+  "updated": "2026-11-26T20:47:42Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "36afe370"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0130"
     ]
   },
-  "body": "One intent resolver replaces the ~6 copied click blocks; the controller owns idle/acting/awaiting/hold and unlocks from the action's duration, not the render animation; the 100 ms post-action hold.\n\n**Done when:** the four unlock paths in `screen_on_game.cpp` and the 300 ms self-disconnect are gone, and play feels the same.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.",
+  "body": "One intent resolver replaces the ~6 copied click blocks; the controller owns idle/acting/awaiting/hold and unlocks from the action's duration, not the render animation; the 100 ms post-action hold.\n\n**Done when:** the four unlock paths in `screen_on_game.cpp` and the 300 ms self-disconnect are gone, and play feels the same.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**Landed, 2026-11-26:** commit 36afe370 after two Opus review rounds (final PASS; resurrection lock fixed, walk/run/dash/knockback durations match HEAD within 6 ms, no honest client refusable). Live (client only; server still the previous build): walked and ran about 40 tiles, ran to 0 stamina, ctrl-click swings, walk after swings: no MotionReject. Not tested live: haste/frozen, resurrection, hit during cast. Open lows: a late HP notify after death would unlock locally (server still refuses); map_data.cpp:2018 comment; action_controller.h comment wording.\n",
   "goals": [
     {
       "id": "G1",
@@ -74,7 +76,7 @@
     {
       "id": "G3",
       "title": "Remove the old paths",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -86,16 +88,23 @@
         {
           "id": "S2",
           "title": "Update client comments still naming check_client_attack_frequency (client/game.cpp)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T20:29:27Z",
+          "done": "2026-11-26T20:29:27Z"
         },
         {
           "id": "S3",
           "title": "Both builds clean; review; play feels the same",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-26T20:29:22Z",
-          "done": null
+          "done": "2026-11-26T20:47:41Z"
+        },
+        {
+          "id": "S4",
+          "title": "Review fixes: resurrection lock, hasted cadence kept at today's values, server minimum via shared function",
+          "status": "done",
+          "started": "2026-11-26T20:37:04Z",
+          "done": "2026-11-26T20:45:07Z"
         }
       ]
     }
