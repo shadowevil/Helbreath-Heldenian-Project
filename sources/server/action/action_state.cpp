@@ -13,6 +13,12 @@ namespace
 	{
 		return static_cast<int32_t>(to - from);
 	}
+
+	// A direction mask (bit d-1 = direction d) plus every direction turned half way round.
+	constexpr uint8_t with_reverse(uint8_t dirs)
+	{
+		return static_cast<uint8_t>(dirs | (dirs << 4) | (dirs >> 4));
+	}
 }
 
 uint32_t action_state::debt_ms(uint32_t now) const
@@ -73,6 +79,72 @@ bool action_state::record_violation(uint32_t now)
 	m_violation_level = std::min(m_violation_level + violation_weight_ms, disconnect_level_ms + violation_weight_ms);
 	m_violation_at = now;
 	return m_violation_level > disconnect_level_ms;
+}
+
+void action_state::expect_knockback(hb::shared::direction::direction dir, bool reversed, uint32_t now)
+{
+	if (dir < 1 || dir > 8)
+	{
+		return;
+	}
+	expire_knockbacks(now);
+	if (m_knockback_count == max_pending_knockbacks)
+	{
+		remove_knockback(0);
+	}
+
+	const int base = dir - 1; // 0-based
+	uint8_t dirs = 0;
+	for (int turn = -2; turn <= 2; turn++)
+	{
+		dirs |= static_cast<uint8_t>(1u << ((base + turn + 8) % 8));
+	}
+	// The client decides the reversal when it plays the knockback, so under illusion movement both ways stay open
+	// (the effect can end in between).
+	m_knockbacks[m_knockback_count++] = { reversed ? with_reverse(dirs) : dirs, now + knockback_window_ms };
+}
+
+action_state::knockback_claim action_state::take_knockback(hb::shared::direction::direction dir, bool reversed,
+	uint32_t now)
+{
+	expire_knockbacks(now);
+	if (m_knockback_count == 0)
+	{
+		return knockback_claim::none_pending;
+	}
+	if (dir < 1 || dir > 8)
+	{
+		return knockback_claim::wrong_dir;
+	}
+	const uint8_t bit = static_cast<uint8_t>(1u << (dir - 1));
+	for (std::size_t i = 0; i < m_knockback_count; i++)
+	{
+		const uint8_t dirs = reversed ? with_reverse(m_knockbacks[i].dirs) : m_knockbacks[i].dirs;
+		if ((dirs & bit) != 0)
+		{
+			remove_knockback(i);
+			return knockback_claim::taken;
+		}
+	}
+	return knockback_claim::wrong_dir;
+}
+
+void action_state::expire_knockbacks(uint32_t now)
+{
+	// Each window is as long, so the oldest expires first.
+	while (m_knockback_count > 0 && clock_ahead(m_knockbacks[0].until, now) < 0)
+	{
+		remove_knockback(0);
+	}
+}
+
+void action_state::remove_knockback(std::size_t index)
+{
+	for (std::size_t i = index + 1; i < m_knockback_count; i++)
+	{
+		m_knockbacks[i - 1] = m_knockbacks[i];
+	}
+	m_knockback_count--;
 }
 
 } // namespace hb::server::action

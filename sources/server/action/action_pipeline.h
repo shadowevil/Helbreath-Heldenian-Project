@@ -34,6 +34,10 @@ struct motion_request
 	uint32_t client_time;                    // the client's own clock, ms
 };
 
+// client_motion_move_handler's answer when the step was blocked and MoveReject already sent (besides 0 dropped,
+// 1 accepted, 2 position desync).
+constexpr int move_blocked = 3;
+
 // Runs one request for client_h, which must exist, be initialised and be alive. client_h may be disconnected on
 // return (socket error, gross abuse).
 void handle_motion(CGame& game, int client_h, motion_request request);

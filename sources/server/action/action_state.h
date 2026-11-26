@@ -9,13 +9,17 @@
 //   - a client that waits out each action never builds debt (idle time is not banked beyond now);
 //   - a clump of on-time requests that TCP delivered together after a stall fits in the allowance;
 //   - the sustained rate can never beat the costs, however the requests are spaced.
-// Only accepted actions are charged; a refused request adds nothing, so one refusal cannot cascade.
+// Only accepted actions and steps the server could not make are charged; a refused request adds nothing, so one
+// refusal cannot cascade.
 //
 // Tuning values are derived from the client unlock paths and the 20 ms server tick, not measured in play.
 
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include "direction_helpers.h"
 #include "../refusal_log.h"
 
 namespace hb::server::action
@@ -47,6 +51,24 @@ constexpr uint32_t interrupt_debt_tolerance_ms = 50;
 constexpr uint32_t violation_weight_ms = 1000;
 constexpr uint32_t disconnect_level_ms = 10000;
 
+// Charge for a move the server could not make (blocked tile, bad direction): each one costs a reject and a NullAction
+// broadcast. It is the client's own retry floor (after a reject it unlocks again 100 ms after the last command,
+// screen_on_game.cpp), at the cost_percent share every action gets, so an honest client retrying into a wall never
+// builds debt; a client bumping faster than that is held to about ten a second.
+constexpr uint32_t failed_move_cost_ms = 100 * cost_percent / 100;
+
+// A knockback the server sent (Notify::DamageMove) can be claimed by one DamageMove request for this long. The
+// client sends it when its command queue frees up (up to six commands in flight, a frozen cast under 2 s) and a
+// paralysed client never sends it, so an unclaimed one has to expire.
+constexpr uint32_t knockback_window_ms = 5000;
+
+// Knockbacks that may wait at once: a second hit can land while the first DamageMove is in flight. A further one
+// replaces the oldest.
+constexpr std::size_t max_pending_knockbacks = 3;
+
+// m_magic_effect_status[Confuse] value of illusion movement: the client reverses the player's steps.
+constexpr int illusion_movement = 4;
+
 class action_state
 {
 public:
@@ -67,6 +89,22 @@ public:
 	// Records one timing refusal. True when the refusals add up to gross abuse (disconnect).
 	[[nodiscard]] bool record_violation(uint32_t now);
 
+	// The server sent a knockback toward dir: one more DamageMove request may follow within knockback_window_ms.
+	// The client steps toward dir or up to two turns either side of it (its path search), or the opposite way when
+	// it is under illusion movement (reversed: both ways are accepted).
+	void expect_knockback(hb::shared::direction::direction dir, bool reversed, uint32_t now);
+
+	enum class knockback_claim : uint8_t
+	{
+		taken,
+		none_pending,  // no knockback pending, or all of them expired
+		wrong_dir,     // pending, but dir is not a step the client could take for any of them
+	};
+
+	// Uses up the oldest pending knockback a DamageMove request toward dir fits. Under illusion movement now
+	// (reversed) each knockback's steps also count the opposite way.
+	[[nodiscard]] knockback_claim take_knockback(hb::shared::direction::direction dir, bool reversed, uint32_t now);
+
 	// This player's cap on refusal log lines.
 	hb::server::refusal_log_limiter& refusal_log() { return m_refusal_log; }
 
@@ -82,7 +120,19 @@ private:
 	uint32_t m_ends_at = 0;       // where it ends on the budget timeline: the head of the budget
 	uint32_t m_violation_level = 0;
 	uint32_t m_violation_at = 0;  // server ms of the last timing refusal
+	struct pending_knockback
+	{
+		uint8_t dirs;   // bit d-1 set: a DamageMove toward direction d claims it
+		uint32_t until; // server ms it expires
+	};
+	std::array<pending_knockback, max_pending_knockbacks> m_knockbacks{}; // oldest first
+	std::size_t m_knockback_count = 0;
 	hb::server::refusal_log_limiter m_refusal_log;
+
+	// Drops the pending knockbacks whose window has passed.
+	void expire_knockbacks(uint32_t now);
+	// Removes the pending knockback at index, keeping the rest oldest first.
+	void remove_knockback(std::size_t index);
 };
 
 } // namespace hb::server::action

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <string_view>
 // The server folder is not on the Visual Studio include path: its headers are reached relative to this file.
 #include "../game.h"
 #include "../combat_manager.h"
@@ -13,6 +14,7 @@
 #include "game/action/action_def.h"
 #include "game/action/action_result.h"
 #include "game/action/action_timing.h"
+#include "magic_types.h"
 #include "log.h"
 
 using hb::log_channel;
@@ -42,20 +44,22 @@ namespace
 		int action;
 		clock_check::type clock;
 		bool kill_check;    // a move can leave hp at 0 (spike tiles): run the killed handler after it
+		bool charge_failed; // a step the server could not make is charged failed_move_cost_ms
 	};
 
 	// The eight client motion requests. Anything else (Damage, Dying, NullAction, unknown ids) is dropped silently,
 	// as the 3.82 switch did. Which actions damage cuts short comes from the shared table (action_def::interruptible).
+	// A DamageMove is bounded by the knockbacks the server sent instead (action_state::take_knockback).
 	constexpr std::array<motion_route, 8> motion_routes = {{
-		//  action           clock               kill
-		{ Type::stop,       clock_check::none,   false },
-		{ Type::Run,        clock_check::move,   true  },
-		{ Type::Move,       clock_check::move,   true  },
-		{ Type::DamageMove, clock_check::none,   true  },
-		{ Type::AttackMove, clock_check::attack, true  },
-		{ Type::Attack,     clock_check::attack, false },
-		{ Type::GetItem,    clock_check::none,   false },
-		{ Type::Magic,      clock_check::none,   false },
+		//  action           clock               kill   charge failed
+		{ Type::stop,       clock_check::none,   false, false },
+		{ Type::Run,        clock_check::move,   true,  true  },
+		{ Type::Move,       clock_check::move,   true,  true  },
+		{ Type::DamageMove, clock_check::none,   true,  false },
+		{ Type::AttackMove, clock_check::attack, true,  true  },
+		{ Type::Attack,     clock_check::attack, false, false },
+		{ Type::GetItem,    clock_check::none,   false, false },
+		{ Type::Magic,      clock_check::none,   false, false },
 	}};
 
 	constexpr const motion_route* find_route(int action)
@@ -123,7 +127,8 @@ namespace
 		case Type::GetItem:
 			return animation_ms(client, action);
 		default:
-			// stop is a turn in place (100 ms client floor, unchecked in 3.82); DamageMove is caused by the server.
+			// stop is a turn in place (100 ms client floor, unchecked in 3.82); DamageMove is bounded by the
+			// knockbacks the server sent.
 			return 0;
 		}
 	}
@@ -201,8 +206,10 @@ namespace
 		return false;
 	}
 
-	action_result::type validate(CClient& client, const motion_route& route, const motion_request& request, uint32_t now,
-		uint32_t cost_ms)
+	// sent_action is the action the client sent: a Run walked for lack of stamina keeps the Run's client-clock floor,
+	// since the client timed it as one.
+	action_result::type validate(CClient& client, const motion_route& route, const motion_request& request, int sent_action,
+		uint32_t now, uint32_t cost_ms)
 	{
 		action_state& state = client.m_action_state;
 		state.interrupt(client.m_last_damage_taken_time);
@@ -214,7 +221,7 @@ namespace
 		switch (route.clock)
 		{
 		case clock_check::move:
-			if (move_clock_too_fast(client, route.action, request.client_time))
+			if (move_clock_too_fast(client, sent_action, request.client_time))
 			{
 				return action_result::client_clock_fast;
 			}
@@ -238,7 +245,10 @@ namespace
 	// Refuses one request: MotionReject (the client snaps back, clears its command count and carries on), then the
 	// gross-abuse check. Refusal lines are capped per player (refusal_log_limiter: 5 a minute), so one hacked client
 	// can neither flood the security log nor hide another's lines; the disconnect line is always written.
-	void refuse(CGame& game, int client_h, const motion_request& request, action_result::type result, uint32_t now)
+	// timing: only timing refusals add up to a disconnect. An unclaimable DamageMove is worth at most one tile, and a
+	// stale one a client replays (after a teleport or death) must not count against it.
+	void refuse(CGame& game, int client_h, const motion_request& request, std::string_view reason, bool timing,
+		uint32_t now)
 	{
 		game.send_object_motion_reject_msg(client_h);
 		CClient* client = game.m_client_list[client_h];
@@ -252,24 +262,25 @@ namespace
 			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
 		if (logged.suppressed > 0)
 		{
-			hb::logger::warn<log_channel::security>("{} further motion timing refusal(s) not logged for player={}",
+			hb::logger::warn<log_channel::security>("{} further motion refusal(s) not logged for player={}",
 				logged.suppressed, client->m_char_name);
 		}
 		if (logged.log)
 		{
 			hb::logger::warn<log_channel::security>("Motion refused ({}): IP={} player={} action={} debt={}ms",
-				act::to_string(result), client->m_ip_address, client->m_char_name, request.action, debt);
+				reason, client->m_ip_address, client->m_char_name, request.action, debt);
 		}
 
-		if (client->m_action_state.record_violation(now))
+		if (timing && client->m_action_state.record_violation(now))
 		{
 			hb::logger::warn<log_channel::security>("Speed hack: IP={} player={}, sustained motion timing refusals ({}), disconnected",
-				client->m_ip_address, client->m_char_name, act::to_string(result));
+				client->m_ip_address, client->m_char_name, reason);
 			game.delete_client(client_h, true, true);
 		}
 	}
 
-	// The existing handler for each action. Returns 0 (dropped), 1 (accepted) or 2 (rejected: position desync).
+	// The existing handler for each action. Returns 0 (dropped), 1 (accepted), 2 (rejected: position desync) or,
+	// from client_motion_move_handler, move_blocked.
 	int resolve(CGame& game, int client_h, motion_request& request)
 	{
 		switch (request.action)
@@ -387,6 +398,15 @@ namespace
 
 void handle_motion(CGame& game, int client_h, motion_request request)
 {
+	CClient* client = game.m_client_list[client_h];
+	const int sent_action = request.action;
+	// Without stamina a Run is a walk, as the client makes it (it runs only while its sp is at least 1): priced,
+	// moved and broadcast as one.
+	if (request.action == Type::Run && client->m_sp <= 0)
+	{
+		request.action = Type::Move;
+	}
+
 	const motion_route* route = find_route(request.action);
 	if (route == nullptr)
 	{
@@ -394,13 +414,30 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	}
 
 	const uint32_t now = GameClock::GetTimeMS();
-	CClient* client = game.m_client_list[client_h];
+	// A DamageMove is the client playing a knockback the server sent; on its own it would be a free step.
+	if (request.action == Type::DamageMove)
+	{
+		// Under illusion movement now the steps also count reversed: the effect may have started since the knockback.
+		const bool illusion_now = client->m_magic_effect_status[hb::shared::magic::Confuse] == illusion_movement;
+		switch (client->m_action_state.take_knockback(request.dir, illusion_now, now))
+		{
+		case action_state::knockback_claim::taken:
+			break;
+		case action_state::knockback_claim::none_pending:
+			refuse(game, client_h, request, "no_knockback_pending", false, now);
+			return;
+		case action_state::knockback_claim::wrong_dir:
+			refuse(game, client_h, request, "knockback_wrong_dir", false, now);
+			return;
+		}
+	}
+
 	// Priced from the status before the handler runs.
 	const uint32_t cost_ms = budget_cost_ms(*client, request.action);
-	const action_result::type verdict = validate(*client, *route, request, now, cost_ms);
+	const action_result::type verdict = validate(*client, *route, request, sent_action, now, cost_ms);
 	if (verdict != action_result::accepted)
 	{
-		refuse(game, client_h, request, verdict, now);
+		refuse(game, client_h, request, act::to_string(verdict), true, now);
 		return;
 	}
 
@@ -417,6 +454,11 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		else if (result == 2)
 		{
 			game.send_object_motion_reject_msg(client_h);
+		}
+		else if (route->charge_failed && (result == move_blocked || result == 0))
+		{
+			// Blocked (MoveReject and a NullAction broadcast already sent) or a bad direction (dropped).
+			client->m_action_state.begin(request.action, now, failed_move_cost_ms);
 		}
 	}
 	after_resolve(game, client_h, *route, request);

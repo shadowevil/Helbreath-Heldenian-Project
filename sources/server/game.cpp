@@ -1581,8 +1581,6 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 	else {
 		m_client_list[client_h]->m_is_move_blocked = true;
 
-		m_client_list[client_h]->m_attack_last_action_time = 0;
-
 		object_id = (uint16_t)client_h;
 		writer.Reset();
 		auto* pkt = writer.Append<hb::net::PacketResponseMotionMoveReject>();
@@ -1618,7 +1616,7 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 		}
 		// locobans
 		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
-		return 0;
+		return hb::server::action::move_blocked; // the action pipeline charges the attempt
 	}
 
 	return 1;
@@ -7518,6 +7516,10 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 
 	case Notify::DamageMove:
 	{
+		// Every knockback goes through here: it lets the client claim one DamageMove step.
+		m_client_list[to_h]->m_action_state.expect_knockback(static_cast<direction>(v1),
+			m_client_list[to_h]->m_magic_effect_status[hb::shared::magic::Confuse] == hb::server::action::illusion_movement,
+			GameClock::GetTimeMS());
 		hb::net::PacketNotifyDamageMove pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
