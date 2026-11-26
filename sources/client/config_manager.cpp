@@ -79,7 +79,7 @@ void config_manager::set_defaults()
 	m_display.mode = render::window_mode::borderless_fullscreen;
 #endif
 	m_display.windowed_borderless = true;
-	m_display.vsync = false;
+	m_display.vsync = true;   // d-047: vsync on by default; the frame cap is the fallback
 	m_display.refresh_rate = 60;
 	m_display.aspect = render::aspect_mode::letterbox;
 	m_last_fullscreen_mode = render::window_mode::borderless_fullscreen;
