@@ -15,11 +15,19 @@
 #include <string>
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include "ui_edges.h"
 
 using namespace hb::shared::net;
 
 namespace
 {
+	// A button tooltip's x, moved only as far as it takes to stay inside the window (System Menu's ran past the
+	// right edge)
+	int tooltip_x(int x, const char* text)
+	{
+		return hb::client::ui_edges().clamp_x(x, hb::shared::text::measure_text(GameFont::Default, text).width);
+	}
+
 	// The HP / MP / SP numbers: Wine Tahoma (GameFont::Numbers), fake bold - drawn twice, 1 px apart - in white
 	// at 85% opacity, normal blend, no drop shadow (user, 2026-11-26)
 	constexpr float stat_number_alpha = 0.85f;
@@ -171,7 +179,7 @@ void DialogBox_HudPanel::draw_status_icons()
 		const char* tooltip = player().m_is_combat_mode
 			? (player().m_is_safe_attack_mode ? "Safe Attack" : "Attack")
 			: "Peace";
-		put_string(mouse_x - 10, mouse_y - 20, tooltip, GameColors::UITooltip);
+		put_string(tooltip_x(mouse_x - 10, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);
 	}
 
 	// Crusade icon
@@ -226,7 +234,7 @@ void DialogBox_HudPanel::draw_icon_buttons()
 	{
 		const auto& btn = TOGGLE_BUTTONS[hovered];
 		int tooltipOffset = (btn.dialogId == DialogBoxId::SystemMenu) ? -20 : -10;
-		put_string(mouse_x + tooltipOffset, mouse_y - 20, btn.tooltip, GameColors::UITooltip);
+		put_string(tooltip_x(mouse_x + tooltipOffset, btn.tooltip), mouse_y - 20, btn.tooltip, GameColors::UITooltip);
 	}
 }
 

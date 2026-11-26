@@ -6,6 +6,7 @@
 #include "input.h"
 #include "lan_eng.h"
 #include "audio_manager.h"
+#include "ui_edges.h"
 #include <algorithm>
 #include <format>
 #include <string>
@@ -109,7 +110,7 @@ void DialogBox_StatusOverlay::on_update()
 	m_size_y = static_cast<short>(content_h + padding * 2);
 
 	int hud_top = LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT();
-	m_x = static_cast<short>(LOGICAL_WIDTH() - m_size_x - margin_right);
+	m_x = static_cast<short>(hb::client::ui_edges().right - m_size_x - margin_right);
 	m_y = static_cast<short>(hud_top - above_hud - m_size_y);
 }
 

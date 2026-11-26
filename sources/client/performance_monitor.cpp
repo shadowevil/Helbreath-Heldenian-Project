@@ -1,4 +1,5 @@
 #include "performance_monitor.h"
+#include "ui_edges.h"
 #include "config_manager.h"
 #include "game_fonts.h"
 #include "common_types.h"
@@ -300,10 +301,11 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		return;
 
 	// ====================================================================
-	// Layout: float left
+	// Layout: float left, from the window's left edge
 	// ====================================================================
 
-	int x = bar_padding_x;
+	const hb::client::window_edges edges = hb::client::ui_edges();
+	int x = edges.left + bar_padding_x;
 	for (auto& item : items)
 	{
 		item.x = x;
@@ -345,9 +347,7 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 			int pw = graph_width + panel_padding * 2;
 			int ph = panel_padding + graph_height + 8
 			       + bc * panel_line_height + 4 + panel_line_height + panel_padding;
-			int ppx = fi.x - 4;
-			if (ppx + pw > vw) ppx = vw - pw;
-			if (ppx < 0) ppx = 0;
+			const int ppx = edges.clamp_x(fi.x - 4, pw);
 
 			in_panel = hb::shared::input::point_in_rect(
 				mx, my, ppx, bar_height, pw, ph);
@@ -423,17 +423,14 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	int breakdown_count = static_cast<int>(ProfileStage::COUNT) - 1; // exclude FrameTotal
 
 	// Panel geometry
-	int px = anchor_x;
 	int py = bar_height;
 	int pw = graph_width + panel_padding * 2;
 	int ph = panel_padding + graph_height + 8
 	       + breakdown_count * panel_line_height
 	       + 4 + panel_line_height + panel_padding;
 
-	// Clamp to viewport
-	int vw = RENDER_LOGICAL_WIDTH();
-	if (px + pw > vw) px = vw - pw;
-	if (px < 0) px = 0;
+	// Clamp to the window (the same rule as the hover test)
+	const int px = hb::client::ui_edges().clamp_x(anchor_x, pw);
 
 	// Panel background
 	renderer->draw_rect_filled(px, py, pw, ph,

@@ -3,6 +3,7 @@
 #include "dialog_box_ids.h"
 #include "dialog_box.h"
 #include "claude_testing.h"
+#include "ui_edges.h"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -118,6 +119,9 @@ private:
 	std::unordered_map<int, z_layer::type> m_z_layers;
 
 	uint32_t m_close_debounce_time = 0;
+
+	// The window's edges the open dialogs were last clamped to (update_all re-clamps when they change)
+	hb::client::window_edges m_clamp_edges{};
 
 	// Internal helpers
 	void bring_to_front(int id);

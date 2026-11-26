@@ -49,6 +49,7 @@
 #include "combat_system.h"
 #include "teleport_manager.h"
 #include "game_timer.h"
+#include "ui_edges.h"
 
 
 
@@ -256,7 +257,7 @@ bool Screen_OnGame::on_text_input(uint32_t codepoint)
         && codepoint >= 32 && codepoint != 127)
     {
         text_input_manager::get().start_input(
-            CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+            hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
         text_input_manager::get().set_chat_background(true);
         text_input_manager::get().clear_input();
         return true;
@@ -336,10 +337,7 @@ void Screen_OnGame::on_update()
                                 auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
                                 npcDlg->enable_with_target(1, dropDlg->m_item_index, dropDlg->m_drop_target_type, amount, m_game->m_comm_object_id, dropDlg->m_drop_x, dropDlg->m_drop_y, dropDlg->m_target_name);
                                 tX = m_sMsX - 117; tY = m_sMsY - 50;
-                                if (tX < 0) tX = 0;
-                                if ((tX + 235) > LOGICAL_MAX_X()) tX = LOGICAL_MAX_X() - 235;
-                                if (tY < 0) tY = 0;
-                                if ((tY + 100) > LOGICAL_MAX_Y()) tY = LOGICAL_MAX_Y() - 100;
+                                hb::client::ui_edges().place_inside(tX, tY, 235, 100);
                                 npcDlg->m_x = tX;
                                 npcDlg->m_y = tY;
                             }   break;
@@ -349,10 +347,7 @@ void Screen_OnGame::on_update()
                                 auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
                                 npcDlg->enable_with_target(3, dropDlg->m_item_index, dropDlg->m_drop_target_type, amount, m_game->m_comm_object_id, dropDlg->m_drop_x, dropDlg->m_drop_y, dropDlg->m_target_name);
                                 tX = m_sMsX - 117; tY = m_sMsY - 50;
-                                if (tX < 0) tX = 0;
-                                if ((tX + 235) > LOGICAL_MAX_X()) tX = LOGICAL_MAX_X() - 235;
-                                if (tY < 0) tY = 0;
-                                if ((tY + 100) > LOGICAL_MAX_Y()) tY = LOGICAL_MAX_Y() - 100;
+                                hb::client::ui_edges().place_inside(tX, tY, 235, 100);
                                 npcDlg->m_x = tX;
                                 npcDlg->m_y = tY;
                             }   break;
@@ -362,10 +357,7 @@ void Screen_OnGame::on_update()
                                 auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
                                 npcDlg->enable_with_target(2, dropDlg->m_item_index, dropDlg->m_drop_target_type, amount, m_game->m_comm_object_id, 0, 0, dropDlg->m_target_name);
                                 tX = m_sMsX - 117; tY = m_sMsY - 50;
-                                if (tX < 0) tX = 0;
-                                if ((tX + 235) > LOGICAL_MAX_X()) tX = LOGICAL_MAX_X() - 235;
-                                if (tY < 0) tY = 0;
-                                if ((tY + 100) > LOGICAL_MAX_Y()) tY = LOGICAL_MAX_Y() - 100;
+                                hb::client::ui_edges().place_inside(tX, tY, 235, 100);
                                 npcDlg->m_x = tX;
                                 npcDlg->m_y = tY;
                             }   break;
@@ -467,11 +459,11 @@ void Screen_OnGame::on_update()
                 case '!': case '@': case '#': case '$': case '^':
                     m_game->m_chat_msg.clear();
                     m_game->m_chat_msg += m_game->m_backup_chat_msg[0];
-                    text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+                    text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
                     text_input_manager::get().set_chat_background(true);
                     break;
                 default:
-                    text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+                    text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
                     text_input_manager::get().set_chat_background(true);
                     text_input_manager::get().clear_input();
                     break;
@@ -832,14 +824,15 @@ void Screen_OnGame::on_render()
     // Heldenian tower count
     if ((m_heldenian_aresden_left_tower != -1) && (m_game->m_cur_location.starts_with("BtField"))) {
         std::string G_cTxt;
+        const int text_x = hb::client::ui_edges().left + 10;
         G_cTxt = std::format("Aresden Flags : {}", m_heldenian_aresden_flags);
-        hb::shared::text::draw_text(GameFont::Default, 10, 140, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+        hb::shared::text::draw_text(GameFont::Default, text_x, 140, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
         G_cTxt = std::format("Elvine Flags : {}", m_heldenian_elvine_flags);
-        hb::shared::text::draw_text(GameFont::Default, 10, 160, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+        hb::shared::text::draw_text(GameFont::Default, text_x, 160, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
         G_cTxt = std::format("Aresden's rest building number : {}", m_heldenian_aresden_left_tower);
-        hb::shared::text::draw_text(GameFont::Default, 10, 180, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+        hb::shared::text::draw_text(GameFont::Default, text_x, 180, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
         G_cTxt = std::format("Elvine's rest building number : {}", m_heldenian_elvine_left_tower);
-        hb::shared::text::draw_text(GameFont::Default, 10, 200, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+        hb::shared::text::draw_text(GameFont::Default, text_x, 200, G_cTxt.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
     }
 
     draw_top_msg();
@@ -1298,9 +1291,11 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
             if (cfg && (cfg->is_stackable())
                 && (m_game->m_player->m_item_list[item_id]->m_instance.count > 1))
             {
-                m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_x = mouse_x - 140;
-                m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y = mouse_y - 70;
-                if (m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y < 0) m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y = 0;
+                {
+                    auto* drop_box = m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal);
+                    drop_box->m_x = mouse_x - 140;
+                    drop_box->m_y = static_cast<short>(std::max(mouse_y - 70, hb::client::ui_edges().top));
+                }
                 auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
                 if (hb::shared::owner::can_receive_items(owner_type) && dropDlg)
                 {
@@ -1338,10 +1333,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     npcDlg->enable_with_target(1, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, name.c_str());
                     dialog_x = mouse_x - 117;
                     dialog_y = mouse_y - 50;
-                    if (dialog_x < 0) dialog_x = 0;
-                    if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-                    if (dialog_y < 0) dialog_y = 0;
-                    if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+                    hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
                     npcDlg->m_x = dialog_x;
                     npcDlg->m_y = dialog_y;
                 }	break;
@@ -1365,10 +1357,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     npcDlg->enable_with_target(3, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, m_game->get_npc_config_name_by_id(npc_config_id));
                     dialog_x = mouse_x - 117;
                     dialog_y = mouse_y - 50;
-                    if (dialog_x < 0) dialog_x = 0;
-                    if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-                    if (dialog_y < 0) dialog_y = 0;
-                    if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+                    hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
                     npcDlg->m_x = dialog_x;
                     npcDlg->m_y = dialog_y;
                 }	break;
@@ -1380,10 +1369,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     npcDlg->enable_with_target(2, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, m_game->get_npc_config_name_by_id(npc_config_id));
                     dialog_x = mouse_x - 117;
                     dialog_y = mouse_y - 50;
-                    if (dialog_x < 0) dialog_x = 0;
-                    if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-                    if (dialog_y < 0) dialog_y = 0;
-                    if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+                    hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
                     npcDlg->m_x = dialog_x;
                     npcDlg->m_y = dialog_y;
                 }	break;
@@ -1421,9 +1407,11 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
         if (cfg2 && (cfg2->is_stackable())
             && (m_game->m_player->m_item_list[item_id]->m_instance.count > 1))
         {
-            m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_x = mouse_x - 140;
-            m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y = mouse_y - 70;
-            if (m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y < 0) m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y = 0;
+            {
+                auto* drop_box = m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal);
+                drop_box->m_x = mouse_x - 140;
+                drop_box->m_y = static_cast<short>(std::max(mouse_y - 70, hb::client::ui_edges().top));
+            }
             if (auto* dropDlg2 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal))
             {
                 dropDlg2->m_drop_x = 0;

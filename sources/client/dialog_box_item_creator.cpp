@@ -17,6 +17,7 @@
 #include <cstring>
 #include "input.h"
 #include "audio_manager.h"
+#include "ui_edges.h"
 
 using namespace hb::shared::net;
 using namespace hb::client::sprite_id;
@@ -875,7 +876,7 @@ bool DialogBox_ItemCreator::on_click()
 bool DialogBox_ItemCreator::on_enable(int type, int64_t v1, int v2, const char* string)
 {
 	if (is_enabled()) return true;
-	int ic_x = LOGICAL_WIDTH() - 258 * 2 - 20;
+	int ic_x = hb::client::ui_edges().right - 258 * 2 - 20;
 	int ic_y = LOGICAL_HEIGHT() - 339 - ICON_PANEL_HEIGHT() - 10;
 	m_x = ic_x;
 	m_y = ic_y;

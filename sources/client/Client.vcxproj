@@ -309,6 +309,7 @@
     <ClInclude Include="item_name_formatter.h" />
     <ClInclude Include="item_tooltip.h" />
     <ClInclude Include="world_overlay_queue.h" />
+    <ClInclude Include="ui_edges.h" />
     <ClInclude Include="item_sprite_metadata.h" />
     <ClInclude Include="cursor_art.h" />
     <ClInclude Include="creature_icons.h" />

@@ -113,6 +113,7 @@
 #include "agent_bridge.h"
 #include "agent_journal.h"
 #include "client_log_observer.h"
+#include "ui_edges.h"
 
 
 using namespace hb::shared::net;
@@ -5055,23 +5056,12 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 				if (CursorTarget::get_selected_id() == 9)
 				{
 					{
-						if (mouse_x < LOGICAL_WIDTH() / 2)
-						{
-							get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_x = 0;
-						}
-						else
-						{
-							get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_x = LOGICAL_MAX_X() - get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_size_x;
-						}
-
-						if (mouse_y < LOGICAL_HEIGHT() / 2)
-						{
-							get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_y = 0;
-						}
-						else
-						{
-							get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_y = (LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT()) - get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_size_y;
-						}
+						// Snap to the nearest corner the guide map docks to (widget_origin): the window's side edges, the
+						// window's top, the HUD's top
+						auto* guide_map = get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap);
+						const hb::client::window_edges edges = hb::client::ui_edges();
+						guide_map->m_x = static_cast<short>((mouse_x < LOGICAL_WIDTH() / 2) ? edges.left : edges.right - guide_map->m_size_x);
+						guide_map->m_y = static_cast<short>((mouse_y < LOGICAL_HEIGHT() / 2) ? edges.top : (LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT()) - guide_map->m_size_y);
 					}
 				}
 
@@ -5532,10 +5522,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(5, 11, npc_config_id, 15, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 					}	break;
@@ -5546,10 +5533,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(0, 16, 0, 19, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 					}	break;
@@ -5560,10 +5544,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(0, 14, 0, 20, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 						get_dialog_box_manager().m_give_item.action_type = 20;
@@ -5578,10 +5559,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(5, 11, npc_config_id, 24, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 						get_dialog_box_manager().m_give_item.action_type = 24;
@@ -5596,10 +5574,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(0, 13, 0, 25, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 					}	break;
@@ -5610,10 +5585,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(0, 7, 0, 26, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 					}	break;
@@ -5625,10 +5597,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 							npcDlg->enable_with_target(4, 0, 0, 21, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
-							if (dialog_x < 0) dialog_x = 0;
-							if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-							if (dialog_y < 0) dialog_y = 0;
-							if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 							npcDlg->m_x = dialog_x;
 							npcDlg->m_y = dialog_y;
 						}
@@ -5642,10 +5611,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 							npcDlg->enable_with_target(4, 0, 0, object_type, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
-							if (dialog_x < 0) dialog_x = 0;
-							if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-							if (dialog_y < 0) dialog_y = 0;
-							if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 							npcDlg->m_x = dialog_x;
 							npcDlg->m_y = dialog_y;
 						}
@@ -5658,10 +5624,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 							npcDlg->enable_with_target(4, 0, 0, 32, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
-							if (dialog_x < 0) dialog_x = 0;
-							if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-							if (dialog_y < 0) dialog_y = 0;
-							if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 							npcDlg->m_x = dialog_x;
 							npcDlg->m_y = dialog_y;
 						}
@@ -5673,10 +5636,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						npcDlg->enable_with_target(6, 0, 0, 90, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
-						if (dialog_x < 0) dialog_x = 0;
-						if ((dialog_x + 235) > LOGICAL_MAX_X()) dialog_x = LOGICAL_MAX_X() - 235;
-						if (dialog_y < 0) dialog_y = 0;
-						if ((dialog_y + 100) > LOGICAL_MAX_Y()) dialog_y = LOGICAL_MAX_Y() - 100;
+						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
 						npcDlg->m_x = dialog_x;
 						npcDlg->m_y = dialog_y;
 					}	break;

@@ -19,6 +19,7 @@
 #include "lan_eng.h"
 #include "global_def.h"
 #include "input.h"
+#include "ui_edges.h"
 #include <format>
 #include <string>
 
@@ -298,7 +299,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		// Only Enter key activates chat input - not every key press
 		else if (key == KeyCode::Enter && (text_input_manager::get().is_active() == false) && (!hb::shared::input::is_alt_down()))
 		{
-			text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 			text_input_manager::get().clear_input();
 		}
@@ -490,7 +491,7 @@ void Screen_OnGame::hotkey_load_backup_chat()
 		(m_game->m_backup_chat_msg[0] != '@'))
 	{
 		m_game->m_chat_msg = m_game->m_backup_chat_msg;
-		text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+		text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 		text_input_manager::get().set_chat_background(true);
 	}
 }
@@ -506,7 +507,7 @@ void Screen_OnGame::hotkey_whisper_cycle_up()
 		if (name != nullptr) {
 			text_input_manager::get().end_input();
 			m_game->m_chat_msg = std::format("/to {}", name);
-			text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 		}
 	}
@@ -523,7 +524,7 @@ void Screen_OnGame::hotkey_whisper_cycle_down()
 		if (name != nullptr) {
 			text_input_manager::get().end_input();
 			m_game->m_chat_msg = std::format("/to {}", name);
-			text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 		}
 	}
@@ -641,7 +642,7 @@ void Screen_OnGame::hotkey_whisper_target()
 	{
 		text_input_manager::get().end_input();
 		m_game->m_chat_msg = "/to ";
-		text_input_manager::get().start_input(CHAT_INPUT_X(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
+		text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 		text_input_manager::get().set_chat_background(true);
 	}
 }

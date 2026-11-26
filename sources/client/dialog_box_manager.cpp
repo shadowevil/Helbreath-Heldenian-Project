@@ -202,12 +202,18 @@ void DialogBoxManager::remove_from_order(int id)
 void DialogBoxManager::clamp_position(IDialogBox* dlg)
 {
 	if (!dlg) return;
-	int maxX = LOGICAL_WIDTH() - 20;
-	int maxY = LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT() - 20;
-	if (dlg->m_y > maxY) dlg->m_y = static_cast<short>(maxY);
-	if (dlg->m_x > maxX) dlg->m_x = static_cast<short>(maxX);
-	if ((dlg->m_x + dlg->m_size_x) < 10) dlg->m_x += 20;
-	if ((dlg->m_y + dlg->m_size_y) < 10) dlg->m_y += 20;
+	// Bounded by the window, not the 800x600 UI rect, so a dialog moves freely into a widescreen window's sides.
+	// Right and bottom keep their 4:3 limits (20 units in, 20 above the HUD); on the left at least reach units
+	// stay inside, and the title never goes above the top
+	constexpr int reach = 40;
+	const hb::client::window_edges edges = hb::client::ui_edges();
+	const int max_x = edges.right - 20;
+	const int max_y = edges.bottom - ICON_PANEL_HEIGHT() - 20;
+	const int min_x = edges.left - dlg->m_size_x + std::min<int>(reach, dlg->m_size_x);
+	if (dlg->m_y > max_y) dlg->m_y = static_cast<short>(max_y);
+	if (dlg->m_x > max_x) dlg->m_x = static_cast<short>(max_x);
+	if (dlg->m_x < min_x) dlg->m_x = static_cast<short>(min_x);
+	if (dlg->m_y < edges.top) dlg->m_y = static_cast<short>(edges.top);
 }
 
 template<typename Func>
@@ -309,6 +315,20 @@ int DialogBoxManager::get_top_id() const
 
 void DialogBoxManager::update_all()
 {
+	// When the window's edges change (a resize, a display-mode switch), open normal dialogs are clamped again, so
+	// one left in a widescreen side stays reachable in letterbox. Only on a change, so a drag is never fought
+	const hb::client::window_edges edges = hb::client::ui_edges();
+	if (edges != m_clamp_edges)
+	{
+		m_clamp_edges = edges;
+		for (uint8_t id : m_normal_order)
+		{
+			auto it = m_dialogs.find(id);
+			if (it != m_dialogs.end() && it->second->is_enabled())
+				clamp_position(it->second.get());
+		}
+	}
+
 	for (auto& [id, dlg] : m_dialogs)
 	{
 		if (dlg && dlg->is_enabled())

@@ -14,6 +14,7 @@
 #include <cstring>
 #include "input.h"
 #include "audio_manager.h"
+#include "ui_edges.h"
 
 using namespace hb::shared::net;
 using namespace hb::client::sprite_id;
@@ -379,7 +380,7 @@ void DialogBox_TesterMenu::receive_map_list(const hb::net::PacketNotifyTesterMap
 bool DialogBox_TesterMenu::on_enable(int type, int64_t v1, int v2, const char* string)
 {
 	if (is_enabled()) return true;
-	int tester_x = LOGICAL_WIDTH() - 258 - 10;
+	int tester_x = hb::client::ui_edges().right - 258 - 10;
 	int tester_y = LOGICAL_HEIGHT() - 339 - ICON_PANEL_HEIGHT() - 10;
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::LevelUpSetting))
 		tester_y -= 30;

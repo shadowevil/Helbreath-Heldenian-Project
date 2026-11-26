@@ -16,6 +16,8 @@
 #include "input.h"
 #include "audio_manager.h"
 #include "panel_kit.h"
+#include "ui_edges.h"
+#include <algorithm>
 
 using namespace hb::shared::net;
 using namespace hb::shared::item;
@@ -283,8 +285,7 @@ bool DialogBox_Exchange::on_item_drop()
 	{
 		auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
 		dropDlg->m_x = mouse_x - 140;
-		dropDlg->m_y = mouse_y - 70;
-		if (dropDlg->m_y < 0) dropDlg->m_y = 0;
+		dropDlg->m_y = static_cast<short>(std::max(mouse_y - 70, hb::client::ui_edges().top));
 		dropDlg->m_drop_x = player().m_player_x + 1;
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1000;
