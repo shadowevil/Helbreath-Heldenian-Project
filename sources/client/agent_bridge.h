@@ -280,7 +280,7 @@ namespace hb::client
 			std::string& error);
 		void enforce_folder_cap(const std::filesystem::path& keep);
 
-		asio::io_context m_io; // private: never the game's m_io_pool
+		asio::io_context m_io; // private: never the game's network thread (net_service)
 		asio::ip::tcp::acceptor m_acceptor;
 		asio::ip::tcp::socket m_client;
 		bool m_listening = false;

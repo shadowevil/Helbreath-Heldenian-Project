@@ -402,7 +402,6 @@
     <ClInclude Include="..\dependencies\shared\render\game_geometry.h" />
     <ClInclude Include="..\dependencies\shared\render\bitmap_font.h" />
     <ClInclude Include="..\dependencies\shared\render\input.h" />
-    <ClInclude Include="..\dependencies\shared\net\io_service_pool.h" />
     <ClInclude Include="..\dependencies\shared\render\renderer.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_factory.h" />
@@ -613,7 +612,6 @@
     <ClCompile Include="player_controller.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp" />
-    <ClCompile Include="..\dependencies\shared\net\io_service_pool.cpp" />
     <ClCompile Include="..\dependencies\shared\render\event.cpp" />
     <ClCompile Include="..\dependencies\shared\render\resolution_config.cpp" />
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />

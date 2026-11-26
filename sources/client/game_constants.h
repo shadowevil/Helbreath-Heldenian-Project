@@ -18,7 +18,6 @@ namespace game_limits {
     constexpr int max_game_msgs        = 300;
     constexpr int max_guild_names      = 100;
     constexpr int max_sell_list        = 12;
-    constexpr int socket_block_limit   = 300;
 }
 
 namespace ui_layout {

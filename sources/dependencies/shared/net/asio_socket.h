@@ -192,15 +192,6 @@ public:
 	// Receiving (synchronous path for polling mode)
 	char* get_rcv_data_pointer(size_t* msg_size, char* key = 0);
 
-	// v4 Networking API (packet queue) - polling mode only
-	int drain_to_queue();
-	bool peek_packet(NetworkPacket& outPacket) const;
-	bool pop_packet();
-	bool has_pending_packets() const { return !m_recv_queue.empty(); }
-	size_t get_queue_size() const { return m_recv_queue.size(); }
-	void clear_queue() { m_recv_queue.clear(); }
-	void queue_completed_packet(const char* data, size_t size) { m_recv_queue.emplace_back(data, size); }
-
 	// Connection info
 	int get_peer_address(char* addr_string);
 	NativeSocketHandle get_socket();
@@ -267,10 +258,6 @@ private:
 	// Unsent data queue (replaces raw pointer circular buffer) - polling mode
 	std::deque<UnsentBlock> m_unsentQueue;
 	int m_block_limit;
-
-	// Packet receive queue - polling mode
-	std::deque<NetworkPacket> m_recv_queue;
-	static constexpr size_t MAX_QUEUE_SIZE = 2000;
 
 	// --- Async mode members ---
 	int m_socket_index = -1;

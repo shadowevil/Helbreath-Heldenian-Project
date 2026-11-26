@@ -20,6 +20,7 @@
 
 #include "asio_socket.h"
 #include <array>
+#include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -63,7 +64,8 @@ public:
 	net_link(const net_link&) = delete;
 	net_link& operator=(const net_link&) = delete;
 
-	// Replaces any current connection with a new one to addr:port; a connected event follows
+	// Replaces any current connection with a new one to addr:port; a connected event follows.
+	// Does nothing once the service is shut down.
 	void open(const std::string& addr, int port);
 
 	// Drops the connection, if any, after flushing what was already sent; no event follows
@@ -123,6 +125,9 @@ private:
 	void post_send(std::size_t index, uint32_t generation, std::vector<char> frame);
 	void post_resume(std::shared_ptr<net_connection> connection);
 
+	// Main thread: the network thread ended on an exception (logged once, here)
+	bool network_thread_died();
+
 	asio::io_context m_io;
 	asio::executor_work_guard<asio::io_context::executor_type> m_work;
 	std::array<std::shared_ptr<net_connection>, link_count> m_connections;   // network thread only
@@ -131,6 +136,9 @@ private:
 	std::mutex m_exit_mutex;
 	std::condition_variable m_exit_cv;
 	bool m_thread_exited = false;   // guarded by m_exit_mutex
+	std::string m_thread_failure;   // guarded by m_exit_mutex
+	std::atomic<bool> m_thread_died{ false };
+	bool m_death_logged = false;    // main thread
 	bool m_stopped = false;         // main thread
 };
 

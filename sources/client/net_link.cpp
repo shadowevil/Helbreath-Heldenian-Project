@@ -3,7 +3,9 @@
 #include "net_link.h"
 #include "common_types.h"
 #include "net_constants.h"
+#include "log.h"
 #include <chrono>
+#include <exception>
 #include <cstring>
 #include <deque>
 #include <utility>
@@ -309,15 +311,17 @@ private:
 
 		// Send the FIN after what is already sent, and read off what the peer left so the close is not a reset
 		// (the old polling socket's close did the same)
-		asio::error_code ec;
-		m_socket.shutdown(tcp::socket::shutdown_send, ec);
-		m_socket.non_blocking(true, ec);
+		asio::error_code shutdown_ec;
+		m_socket.shutdown(tcp::socket::shutdown_send, shutdown_ec);
+		asio::error_code read_ec;
+		m_socket.non_blocking(true, read_ec);
 		std::array<char, 1024> scrap{};
-		for (int i = 0; i < max_close_drain_reads && !ec; i++)
+		for (int i = 0; i < max_close_drain_reads && !shutdown_ec && !read_ec; i++)
 		{
-			m_socket.read_some(asio::buffer(scrap), ec);
+			m_socket.read_some(asio::buffer(scrap), read_ec);
 		}
-		m_socket.close(ec);
+		asio::error_code close_ec;
+		m_socket.close(close_ec);
 	}
 
 	tcp::socket m_socket;
@@ -353,6 +357,7 @@ net_link::~net_link() = default;
 
 void net_link::open(const std::string& addr, int port)
 {
+	if (m_service.m_stopped) return;   // no network thread to connect it
 	discard_queued();
 	m_open = true;
 	m_connected = false;
@@ -381,6 +386,17 @@ int net_link::send(const char* data, std::size_t size, char key)
 
 bool net_link::pop(net_event& out)
 {
+	// A dead network thread will never answer: the link is lost
+	if (m_open && m_service.network_thread_died())
+	{
+		out = net_event{};
+		out.type = net_event::kind::closed;
+		out.generation = m_generation;
+		out.code = sock::Event::SocketError;
+		m_connected = false;
+		return true;
+	}
+
 	bool found = false;
 	std::shared_ptr<net_connection> resume;
 	{
@@ -428,11 +444,41 @@ net_service::net_service()
 	GameClock::initialize();   // before the network thread reads it
 	m_thread = std::thread([this]()
 	{
-		m_io.run();
+		std::string failure;
+		try
+		{
+			m_io.run();
+		}
+		catch (const std::exception& e)
+		{
+			failure = e.what();
+		}
+		catch (...)
+		{
+			failure = "unknown exception";
+		}
+
 		std::lock_guard lock(m_exit_mutex);
+		if (!failure.empty())
+		{
+			m_thread_failure = std::move(failure);   // logged by the main thread: the logger's observer is not ours to call
+			m_thread_died.store(true, std::memory_order_release);
+		}
 		m_thread_exited = true;
 		m_exit_cv.notify_all();
 	});
+}
+
+bool net_service::network_thread_died()
+{
+	if (!m_thread_died.load(std::memory_order_acquire)) return false;
+	if (!m_death_logged)
+	{
+		m_death_logged = true;
+		std::lock_guard lock(m_exit_mutex);
+		hb::logger::error("Network thread stopped on an exception: {}", m_thread_failure);
+	}
+	return true;
 }
 
 net_service::~net_service()

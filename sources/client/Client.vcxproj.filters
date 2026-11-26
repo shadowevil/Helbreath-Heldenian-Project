@@ -572,9 +572,6 @@
     <ClInclude Include="..\dependencies\shared\render\input.h">
       <Filter>Shared\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\dependencies\shared\net\io_service_pool.h">
-      <Filter>Shared\Network</Filter>
-    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\renderer.h">
       <Filter>Shared\Interfaces</Filter>
     </ClInclude>
@@ -1192,9 +1189,6 @@
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp">
-      <Filter>Shared\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="..\dependencies\shared\net\io_service_pool.cpp">
       <Filter>Shared\Network</Filter>
     </ClCompile>
     <ClCompile Include="..\dependencies\shared\render\event.cpp">

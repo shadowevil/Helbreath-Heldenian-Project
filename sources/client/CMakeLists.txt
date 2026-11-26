@@ -67,7 +67,6 @@ target_link_libraries(AutoUpdater PRIVATE X11::X11)
 set(SHARED_SOURCES
     ../dependencies/shared/log/log_backend.cpp
     ../dependencies/shared/net/asio_socket.cpp
-    ../dependencies/shared/net/io_service_pool.cpp
     ../dependencies/shared/render/application.cpp
     ../dependencies/shared/render/event.cpp
     ../dependencies/shared/render/sprite_factory.cpp

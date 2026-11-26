@@ -1,9 +1,9 @@
 ﻿// asio_socket.cpp: Unified socket implementation using standalone ASIO
 //
 // Replaces the legacy XSocket (Winsock2/WSAEventSelect) with ASIO.
-// Shared between Client and Server.
+// Used by the server; the client has its own network thread (client/net_link.h).
 //
-// Supports both polling mode (client) and async mode (server).
+// Supports both polling mode (server login sockets) and async mode (server game sockets).
 //
 //////////////////////////////////////////////////////////////////////
 
@@ -48,7 +48,7 @@ bool ASIOSocket::init_buffer_size(size_t buffer_size)
 
 //////////////////////////////////////////////////////////////////////
 // Poll - non-blocking event check (replaces WSAEventSelect + on_socket_event)
-// Still used by client (manual poll mode) and for connect completion
+// Used by the server's polling sockets (login clients) and for connect completion
 //////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::Poll()
@@ -118,11 +118,8 @@ int ASIOSocket::Poll()
 		return sock::Event::SocketError;
 	}
 
-	// Read available data.
-	// NOTE: If on_read() completes a packet (READCOMPLETE), the data sits
-	// in m_rcvBuffer. Callers that also use drain_to_queue() MUST check for
-	// READCOMPLETE and queue the packet themselves before calling drain_to_queue(),
-	// otherwise drain_to_queue() will overwrite m_rcvBuffer and lose the packet.
+	// Read available data. A completed packet (ReadComplete) sits in m_rcvBuffer until
+	// get_rcv_data_pointer() reads it; the next read overwrites it.
 	if (avail > 0) {
 		int readResult = on_read();
 		if (readResult != sock::Event::OnRead) {
@@ -680,66 +677,6 @@ char* ASIOSocket::get_rcv_data_pointer(size_t* msg_size, char* key)
 
 	decrypt_payload(m_rcvBuffer.data() + 3, size, key_val);
 	return (m_rcvBuffer.data() + 3);
-}
-
-//////////////////////////////////////////////////////////////////////
-// drain_to_queue - read all available packets into the receive queue
-//////////////////////////////////////////////////////////////////////
-
-int ASIOSocket::drain_to_queue()
-{
-	int packets_queued = 0;
-	constexpr int MAX_DRAIN_PER_CALL = 300;
-
-	while (packets_queued < MAX_DRAIN_PER_CALL &&
-		m_recv_queue.size() < MAX_QUEUE_SIZE)
-	{
-		int ret = on_read();
-
-		switch (ret) {
-		case sock::Event::ReadComplete:
-		{
-			size_t size = 0;
-			char* data = get_rcv_data_pointer(&size);
-
-			if (data != nullptr && size > 0) {
-				m_recv_queue.emplace_back(data, size);
-				packets_queued++;
-			}
-		}
-		break;
-
-		case sock::Event::Block:
-			return packets_queued;
-
-		case sock::Event::SocketError:
-		case sock::Event::SocketClosed:
-		case sock::Event::MsgSizeTooLarge:
-			return -1;
-
-		case sock::Event::OnRead:
-			break;
-
-		default:
-			break;
-		}
-	}
-
-	return packets_queued;
-}
-
-bool ASIOSocket::peek_packet(NetworkPacket& outPacket) const
-{
-	if (m_recv_queue.empty()) return false;
-	outPacket = m_recv_queue.front();
-	return true;
-}
-
-bool ASIOSocket::pop_packet()
-{
-	if (m_recv_queue.empty()) return false;
-	m_recv_queue.pop_front();
-	return true;
 }
 
 //////////////////////////////////////////////////////////////////////
