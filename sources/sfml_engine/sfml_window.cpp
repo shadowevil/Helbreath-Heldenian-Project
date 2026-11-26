@@ -13,6 +13,7 @@
 #include <SFML/Window/Event.hpp>
 #include <SFML/Graphics/Image.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 
@@ -195,6 +196,10 @@ bool SFMLWindow::apply_display_settings(const render::display_settings& requeste
     next.width = (std::max)(next.width, 1);
     next.height = (std::max)(next.height, 1);
     next.refresh_rate = (std::max)(next.refresh_rate, 0);
+    // A windowed size larger than the screen (a saved size after the desktop shrank, e.g. Alt-Enter back to
+    // windowed during a remote session) opens at the largest offered size that fits
+    if (m_realized && next.mode == window_mode::windowed)
+        fit_windowed_size(next.width, next.height, false);
 
     const render::display_settings previous = m_display;
     m_display = next;
@@ -653,7 +658,108 @@ bool SFMLWindow::process_messages()
         }
     }
 
+    watch_desktop_mode();
     return true;
+}
+
+void SFMLWindow::watch_desktop_mode()
+{
+    // SFML sends no event when the desktop resolution changes (a remote desktop session, a display settings
+    // change), so look about once a second. An exclusive window owns the monitor mode itself
+    constexpr auto poll_interval = std::chrono::seconds(1);
+    const auto now = std::chrono::steady_clock::now();
+    if (m_in_exclusive || now - m_desktop_checked_at < poll_interval)
+        return;
+    m_desktop_checked_at = now;
+
+    const sf::Vector2u desktop = sf::VideoMode::getDesktopMode().size;
+    if (m_watched_desktop.x == 0)
+    {
+        m_watched_desktop = desktop;
+        return;
+    }
+    // A locked or reconnecting session can report 0x0 for a moment
+    if (desktop == m_watched_desktop || desktop.x == 0 || desktop.y == 0)
+        return;
+    m_watched_desktop = desktop;
+    fit_to_desktop();
+}
+
+bool SFMLWindow::fit_windowed_size(int& width, int& height, bool work_area) const
+{
+    // The room a window has. work_area: the monitor's work area less the title bar (else the whole desktop).
+    // Otherwise the desktop itself, as the offered list and the start-up snap cap it, so the desktop-size
+    // entry the player picks still opens at that size
+    const render::display_mode desktop = get_desktop_mode();
+    int room_w = desktop.width;
+    int room_h = desktop.height;
+    if (work_area)
+    {
+        const auto work = hb::platform::get_current_monitor_work_area(m_handle);
+        const int title_bar = m_display.windowed_borderless ? 0 : 40;
+        if (work.width > 0)
+            room_w = work.width;
+        room_h = (work.height > 0 ? work.height : desktop.height) - title_bar;
+    }
+    if (room_w <= 0 || room_h <= 0 || (width <= room_w && height <= room_h))
+        return false;
+
+    // Too big: the largest offered size that fits, else the smallest offered
+    const std::vector<render::resolution_option> options = get_resolution_options();
+    const render::resolution_option* fit = nullptr;
+    for (const render::resolution_option& option : options)
+    {
+        if (option.width <= room_w && option.height <= room_h)
+            fit = &option;
+    }
+    if (!fit && !options.empty())
+        fit = &options.front();
+    if (!fit || (fit->width == width && fit->height == height))
+        return false;
+    width = fit->width;
+    height = fit->height;
+    return true;
+}
+
+void SFMLWindow::fit_to_desktop()
+{
+    if (m_display.mode == window_mode::borderless_fullscreen)
+    {
+        // Borderless covers the desktop: rebuild it at the new size (one retry: a failed create leaves no
+        // window, and the client would quit)
+        if (!create_native_window() && !m_renderWindow.isOpen())
+            create_native_window();
+        if (!m_renderWindow.isOpen())
+            return;
+        relink_window();
+        push_display_state();
+        return;
+    }
+    if (m_display.mode != window_mode::windowed)
+        return;
+
+    int width = m_display.width;
+    int height = m_display.height;
+    if (!fit_windowed_size(width, height, true))
+    {
+        // Still fits: just bring it back onto the monitor
+        center_on_current_monitor();
+        return;
+    }
+
+    // For this session only: config_manager keeps the saved size, so the next start on a larger desktop opens
+    // at it again
+    m_display.width = width;
+    m_display.height = height;
+    m_width = width;
+    m_height = height;
+    m_renderWindow.setSize({static_cast<unsigned int>(m_width), static_cast<unsigned int>(m_height)});
+    center_on_current_monitor();
+#ifdef _WIN32
+    m_renderWindow.setMouseCursorGrabbed(false);  // re-grab to the new bounds
+#endif
+    apply_cursor_grab();
+    push_display_state();
 }
 
 void SFMLWindow::wait_for_message()

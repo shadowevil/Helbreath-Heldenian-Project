@@ -15,6 +15,7 @@
 #include "output_rects.h"
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Window/Keyboard.hpp>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -126,6 +127,16 @@ private:
 
     void move_window(int x, int y, int width, int height);
 
+    // Notice a desktop resolution change (polled, about once a second) and fit the window to it
+    void watch_desktop_mode();
+    // Borderless: rebuild at the new desktop. Windowed: shrink to the largest offered size that fits the
+    // monitor's work area, for this session only (the saved size is untouched), else re-centre
+    void fit_to_desktop();
+    // Shrink a windowed client size that no longer fits to the largest offered size that does; true when it
+    // changed. work_area: fit the monitor's work area less the title bar (the desktop watcher), else the desktop
+    // (an applied request, as the offered list and the start-up snap cap it)
+    bool fit_windowed_size(int& width, int& height, bool work_area) const;
+
     // On Windows, clip the OS cursor to the rendered area (letterbox region)
     // in fullscreen non-stretch mode.  No-op on Linux and in windowed mode.
     void update_cursor_clip();
@@ -148,4 +159,6 @@ private:
     int m_background_fps_limit;  // 0 = disabled, >0 = throttle to this FPS on focus loss
     hb::shared::types::NativeInstance m_nativeInstance;
     int m_icon_resource_id;
+    sf::Vector2u m_watched_desktop{};  // the desktop size last seen by watch_desktop_mode (0 until first look)
+    std::chrono::steady_clock::time_point m_desktop_checked_at{};
 };
