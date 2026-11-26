@@ -970,12 +970,11 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 {
 	int dX, dY, val;
 	uint32_t time, real_time, frame_time;
-	int  ret, sound_index;
-	int  dir, total_frame, frame_move_dots;
+	int  ret;
+	int  dir;
 	static uint32_t S_dwUpdateTime = GameClock::get_time_ms();
-	int   weapon_type, center_x, center_y, dist;
+	int   center_x, center_y, dist;
 	bool  auto_update = false, dynObjsNeedUpdate = false;
-	short dx, dy;
 	long  lPan;
 
 	ret = 0;
@@ -1203,6 +1202,9 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 
 				if (frame_changed)
 				{
+					// The clip's frame events, for every frame crossed, while the tile still holds the clip and its
+					// owner (before the finish handling below turns it into stop, a corpse or an empty tile).
+					fire_frame_events(dX, dY, dist, lPan);
 					if (ret == 0)
 					{
 						ret = -1;
@@ -1260,29 +1262,11 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 							m_game->get_floating_text().clear(m_data[dX][dY].m_chat_msg);
 						}
 					}
-					if (m_data[dX][dY].m_animation.m_action == Type::stop) { // Type::stop = 1 // 00497334
+					// Not frame-keyed, so not a frame event: an ESG, GMG or ManaStone at stop twinkles at random on any frame
+					// change (after the finish handling, so also on the stop play_idle() starts).
+					if (m_data[dX][dY].m_animation.m_action == Type::stop)
+					{
 						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6: // glowing armor/weapon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 5))
-							{
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								// Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							break;
 						case hb::shared::owner::EnergyShield: // ESG
 						case hb::shared::owner::GrandMagicGenerator: // GMG
 						case hb::shared::owner::ManaStone: // ManaStone
@@ -1292,1802 +1276,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 								m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 60 - 30), (m_pivot_y + dY) * 32 - (rand() % 100) - 5, 0, 0, -(rand() % 12), 0);
 								m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 60 - 30), (m_pivot_y + dY) * 32 - (rand() % 100) - 5, 0, 0, -(rand() % 12), 0);
 								m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 60 - 30), (m_pivot_y + dY) * 32 - (rand() % 100) - 5, 0, 0, -(rand() % 12), 0);
-							}
-							break;
-						case hb::shared::owner::IceGolem: // IceGolem
-							if (m_data[dX][dY].m_animation.m_current_frame == 3)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_1, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_1, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_2, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_2, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_3, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-								m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_3, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Move) { //2 //004977BF
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-						case hb::shared::owner::TempleKnight: // TK
-						case hb::shared::owner::Beholder: // Beholder
-						case hb::shared::owner::DarkElf: // Dark-Elf
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 5))
-							{
-								audio_manager::get().play_game_sound(sound_type::character, 8, dist, lPan);
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									total_frame = 8;
-									frame_move_dots = 32 / total_frame;
-									dx = dy = 0;
-									switch (m_data[dX][dY].m_animation.m_dir) {
-									case 1: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 2: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 3: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 4: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 5: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 6: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 7: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									case 8: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-									}
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								// Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							break;
-
-						case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 149, dist, lPan);
-							break;
-
-						case hb::shared::owner::ATK: // Snoopy: ATK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 142, dist, lPan);
-							break;
-
-						case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 10, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::DSK: // Snoopy: DSK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 147, dist, lPan);
-							break;
-
-						case hb::shared::owner::Slime: // Slime
-						case hb::shared::owner::TigerWorm: // TW
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 1, dist, lPan);
-							break;
-
-						case hb::shared::owner::Skeleton: // SKel
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 13, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cyclops: // Cyclops
-						case hb::shared::owner::HellClaw: // HC
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 41, dist, lPan);
-							break;
-
-						case hb::shared::owner::OrcMage: // Orc
-						case hb::shared::owner::Stalker: // SK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 9, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantAnt: // Ant
-						case hb::shared::owner::LightWarBeetle: // LWBeetle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 29, dist, lPan);
-							break;
-
-						case hb::shared::owner::Scorpion: // Scorpion
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 21, dist, lPan);
-							break;
-
-						case hb::shared::owner::Zombie: // Zombie
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 17, dist, lPan);
-							break;
-
-						case hb::shared::owner::Amphis: // Snake
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 25, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClayGolem: // Clay-Golem
-						case hb::shared::owner::Gargoyle: // Gargoyle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 37, dist, lPan);
-							break;
-
-						case hb::shared::owner::Hellhound: // HH
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 5, dist, lPan);
-							break;
-
-						case hb::shared::owner::Troll: // Troll
-						case hb::shared::owner::Minaus: // Snoopy: Ajout Minaus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 46, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ogre: // Ogre
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 51, dist, lPan);
-							break;
-
-						case hb::shared::owner::Liche: // Liche
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 55, dist, lPan);
-							break;
-
-						case hb::shared::owner::Demon: // DD
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 59, dist, lPan);
-							break;
-
-						case hb::shared::owner::Unicorn: // Uni
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 63, dist, lPan);
-							break;
-
-						case hb::shared::owner::WereWolf: // WW
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 67, dist, lPan);
-							break;
-
-						case hb::shared::owner::Bunny://Rabbit
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 71, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cat://Cat
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 72, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantFrog://Giant-Frog
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 73, dist, lPan);
-							break;
-
-						case hb::shared::owner::MountainGiant://Mountain Giant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 87, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ettin://Ettin
-						case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 91, dist, lPan);
-							break;
-
-						case hb::shared::owner::CannibalPlant://Cannibal Plant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 95, dist, lPan);
-							break;
-
-						case hb::shared::owner::Rudolph://Rudolph
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::character, 11, dist, lPan);
-							break;
-
-						case hb::shared::owner::DireBoar: // DireBoar
-						case hb::shared::owner::GiantCrayfish: // Snoopy: GiantCrayFish
-						case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 87, dist, lPan);
-							break;
-
-						case hb::shared::owner::Frost://Frost
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 25, dist, lPan);
-							break;
-
-						case hb::shared::owner::StoneGolem: // Stone-Golem
-						case hb::shared::owner::BattleGolem: // BG
-						case hb::shared::owner::IceGolem: // Snoopy: IceGolem
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 33, dist, lPan);
-							break;
-
-						case hb::shared::owner::FireWyvern: // Snoopy: Fite-Wyvern
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 106, dist, lPan);
-							break;
-
-						case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 110, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClawTurtle: // Snoopy: Claw Turtle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 114, dist, lPan);
-							break;
-
-						case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 117, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiTree: // Snoopy: Giant Tree
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 122, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiLizard: // Snoopy: Giant Lizard
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 126, dist, lPan);
-							break;
-
-						case hb::shared::owner::Dragon: // Snoopy: Dragon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 130, dist, lPan);
-							break;
-
-						case hb::shared::owner::Nizie: // Snoopy: Nizie
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 134, dist, lPan);
-							break;
-
-						case hb::shared::owner::Abaddon: // void CGame::DrawDruncncity();Abaddon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 136, dist, lPan);
-							break;
-
-						default:
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 3))
-								audio_manager::get().play_game_sound(sound_type::character, 8, dist, lPan);
-							break;
-						}
-					} // Fin du Type::Move
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Run)  // 2   //00497E34
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-						case hb::shared::owner::GodsHandKnight: // GHK
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1) || (m_data[dX][dY].m_animation.m_current_frame == 5))
-							{
-								total_frame = 8;
-								frame_move_dots = 32 / total_frame;
-								dx = dy = 0;
-								switch (m_data[dX][dY].m_animation.m_dir) {
-								case 1: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 2: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 3: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 4: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 5: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 6: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 7: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 8: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								}
-								if (weather_manager::get().is_raining())
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + dx, (m_pivot_y + dY) * 32 + dy, 0, 0, 0, 0);
-								else m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + dx, (m_pivot_y + dY) * 32 + dy, 0, 0, 0, 0);
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								// Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-								audio_manager::get().play_game_sound(sound_type::character, 10, dist, lPan);
-							}
-							break;
-						}
-					}
-					if (m_data[dX][dY].m_animation.m_action == Type::AttackMove)  //8 //004980A5
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_animation.m_current_frame == 2) // vu comme case 2
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 4, dist); //bruit fleche
-								total_frame = 8;
-								frame_move_dots = 32 / total_frame;
-								dx = dy = 0;
-								switch (m_data[dX][dY].m_animation.m_dir) {
-								case 1: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 2: dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 3: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 4: dx = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 5: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 6: dy = -frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 7: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								case 8: dx = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); dy = frame_move_dots * (total_frame - m_data[dX][dY].m_animation.m_current_frame); break;
-								}
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + dx + (rand() % 20 - 10), (m_pivot_y + dY) * 32 + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								//Snoopy: Angels						
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							else if (m_data[dX][dY].m_animation.m_current_frame == 4) // vu comme case 4
-							{
-								if (weather_manager::get().is_raining())
-								{
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT_RAIN, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-								}
-								else
-								{
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);
-								}
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 11, dist, lPan);
-							}
-							else if (m_data[dX][dY].m_animation.m_current_frame == 5) // vu comme case 5
-							{
-								int16_t wid = m_data[dX][dY].m_appearance.weapon_item_id;
-								CItem* wcfg = (wid > 0) ? m_game->get_item_config(wid) : nullptr;
-								weapon_type = wcfg ? wcfg->get_weapon_class() : hb::shared::item::weapon_class::none;
-								if (weapon_type == hb::shared::item::weapon_class::dagger || weapon_type == hb::shared::item::weapon_class::short_sword)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 1, dist, lPan);
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::long_sword || weapon_type == hb::shared::item::weapon_class::fencing)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::axe || weapon_type == hb::shared::item::weapon_class::hammer || weapon_type == hb::shared::item::weapon_class::wand)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 18, dist, lPan);
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::bow)
-								{
-									audio_manager::get().play_game_sound(sound_type::character, 3, dist, lPan);
-								}
-							}
-							break;
-						}
-					}
-
-					if ((m_data[dX][dY].m_animation.m_action == Type::Attack)) { //3 00498685
-						switch (m_data[dX][dY].m_owner_type) {
-						case hb::shared::owner::IceGolem: // IceGolem
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_1, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-							}
-							break;
-						case hb::shared::owner::CT: // void CGame::DrawDruncncity();Crossbow Turret (Heldenian)
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::GATE_ROUND, m_pivot_x + m_data[dX][dY].m_v1, m_pivot_y + m_data[dX][dY].m_v2
-									, m_pivot_x + m_data[dX][dY].m_v1 + dX, m_pivot_y + m_data[dX][dY].m_v2 + dY, 0, 87);
-								//audio_manager::get().play_game_sound(sound_type::effect, 43, dist, lPan); // Son "wouufffff"
-							}
-							break;
-						case hb::shared::owner::AGC: // void CGame::DrawDruncncity();AGT (Heldenian)
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, m_pivot_x + m_data[dX][dY].m_v1, m_pivot_y + m_data[dX][dY].m_v2
-									, m_pivot_x + m_data[dX][dY].m_v1 + dX, m_pivot_y + m_data[dX][dY].m_v2 + dY, 0, 89);
-								//audio_manager::get().play_game_sound(sound_type::effect, 43, dist, lPan); // Son "wouufffff"
-							}
-							break;
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6: // Humans
-							if ((m_data[dX][dY].m_v3 >= 20) && (m_data[dX][dY].m_animation.m_current_frame == 2))
-							{
-								if (m_game->has_hero_set(m_data[dX][dY].m_appearance, m_data[dX][dY].m_owner_type) == 1) // Warr hero set
-								{
-									m_game->m_effect_manager->add_effect(EffectType::WAR_HERO_SET, m_pivot_x + dX, m_pivot_y + dY
-										, m_pivot_x + dX, m_pivot_y + dY, 0, 1);
-								}
-								switch (m_data[dX][dY].m_owner_type) {	// Son pour critiques
-								case 1:
-								case 2:
-								case 3:
-									if (true) audio_manager::get().play_game_sound(sound_type::character, 23, dist, lPan); // Critical sound
-									break;
-								case 4:
-								case 5:
-								case 6:
-									if (true) audio_manager::get().play_game_sound(sound_type::character, 24, dist, lPan); // Critical sound
-									break;
-								}
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 5)
-							{
-								if (m_data[dX][dY].m_appearance.is_walking) // not Peace mode
-								{
-									if (m_data[dX][dY].m_v3 != 1) // autre que corp � corp
-									{
-										m_game->m_effect_manager->add_effect(static_cast<EffectType>(m_data[dX][dY].m_v3), m_pivot_x + dX, m_pivot_y + dY
-											, m_pivot_x + dX + m_data[dX][dY].m_v1, m_pivot_y + dY + m_data[dX][dY].m_v2
-											, 0, m_data[dX][dY].m_owner_type);
-										if (m_data[dX][dY].m_v3 >= 20) audio_manager::get().play_game_sound(sound_type::effect, 43, dist, lPan); // Son "loup�"
-									}
-									int16_t wid2 = m_data[dX][dY].m_appearance.weapon_item_id;
-								if (wid2 == 845) // StormBringer
-									{
-										m_game->m_effect_manager->add_effect(EffectType::STORM_BLADE, m_pivot_x + dX, m_pivot_y + dY
-											, m_pivot_x + dX + m_data[dX][dY].m_v1, m_pivot_y + dY + m_data[dX][dY].m_v2
-											, 0, m_data[dX][dY].m_owner_type);
-									}
-									else
-									{
-										m_game->m_effect_manager->add_effect(EffectType::GATE_ROUND, m_pivot_x + dX, m_pivot_y + dY
-											, m_pivot_x + dX + m_data[dX][dY].m_v1, m_pivot_y + dY + m_data[dX][dY].m_v2
-											, 0, m_data[dX][dY].m_owner_type);
-									}
-								}
-								// Weapon Glare from appearance
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								//Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								if (m_data[dX][dY].m_v3 == 2) // Arrow flying...
-								{
-									m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, m_pivot_x + dX, m_pivot_y + dY
-										, m_pivot_x + dX + m_data[dX][dY].m_v1
-										, m_pivot_y + dY + m_data[dX][dY].m_v2
-										, 0, m_data[dX][dY].m_owner_type * 1000);
-								}
-							}
-							break;
-						}
-
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_appearance.is_walking)
-							{
-								int16_t wid3 = m_data[dX][dY].m_appearance.weapon_item_id;
-								CItem* wcfg3 = (wid3 > 0) ? m_game->get_item_config(wid3) : nullptr;
-								weapon_type = wcfg3 ? wcfg3->get_weapon_class() : hb::shared::item::weapon_class::none;
-								if (weapon_type == hb::shared::item::weapon_class::dagger || weapon_type == hb::shared::item::weapon_class::short_sword)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 1, dist, lPan);
-									}
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::long_sword || weapon_type == hb::shared::item::weapon_class::fencing)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-									}
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::axe || weapon_type == hb::shared::item::weapon_class::hammer || weapon_type == hb::shared::item::weapon_class::wand)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 18, dist, lPan);
-									}
-								}
-								else if (weapon_type == hb::shared::item::weapon_class::bow)
-								{
-									if (m_data[dX][dY].m_animation.m_current_frame == 3)
-									{
-										audio_manager::get().play_game_sound(sound_type::character, 3, dist, lPan);
-									}
-								}
-							}
-							break;
-
-						case hb::shared::owner::ATK: // Snoopy: ATK
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 140, dist, lPan);
-							break;
-
-						case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::character, 8, dist, lPan);
-							break;
-
-						case hb::shared::owner::DSK: // Snoopy: DSK
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 145, dist, lPan);
-							break;
-
-						case hb::shared::owner::Beholder: // Beholder
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::effect, 46, dist, lPan);
-							break;
-
-						case hb::shared::owner::DarkElf: // DE
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 3, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::TigerWorm: // TW
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 1, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::Slime: // Slime
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 2, dist, lPan);
-							break;
-
-						case hb::shared::owner::Skeleton: // Skell
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 14, dist, lPan);
-							break;
-
-						case hb::shared::owner::StoneGolem: // Stone-Golem
-						case hb::shared::owner::IceGolem: // ICeGolem
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 34, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cyclops: // Cyclops
-						case hb::shared::owner::HellClaw: // HC
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 42, dist, lPan);
-							break;
-
-						case hb::shared::owner::GodsHandKnight: // GHK
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-						case hb::shared::owner::TempleKnight: // TK
-						case hb::shared::owner::Gargoyle: // GG
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::OrcMage: // orc
-						case hb::shared::owner::Stalker: // SK
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 10, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantAnt: // Ant
-						case hb::shared::owner::LightWarBeetle: // LWB
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 30, dist, lPan);
-							break;
-
-						case hb::shared::owner::Scorpion: // Scorpion
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 22, dist, lPan);
-							break;
-
-						case hb::shared::owner::Zombie: // Zombie
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 18, dist, lPan);
-							break;
-
-						case hb::shared::owner::Amphis: // Snake
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 26, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClayGolem: // Clay-Golem
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 38, dist, lPan);
-							break;
-
-						case hb::shared::owner::Hellhound: // HH
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 6, dist, lPan);
-							break;
-
-						case hb::shared::owner::Troll: // Troll
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 47, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ogre: // Ogre
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 52, dist, lPan);
-							break;
-
-						case hb::shared::owner::Liche: // Liche
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 56, dist, lPan);
-							break;
-
-						case hb::shared::owner::Demon: // DD
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 60, dist, lPan);
-							break;
-
-						case hb::shared::owner::Unicorn: // Uni
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 64, dist, lPan);
-							break;
-
-						case hb::shared::owner::WereWolf: // WW
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								audio_manager::get().play_game_sound(sound_type::monster, 68, dist, lPan);
-							break;
-
-						case hb::shared::owner::Bunny://Rabbit
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 75, dist, lPan);
-							break;
-
-						case hb::shared::owner::Cat://Cat
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 76, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantFrog://Giant-Frog
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 77, dist, lPan);
-							break;
-
-						case hb::shared::owner::MountainGiant://Mountain Giant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 88, dist, lPan);
-							break;
-
-						case hb::shared::owner::Ettin://Ettin
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 92, dist, lPan);
-							break;
-
-						case hb::shared::owner::CannibalPlant://Cannibal Plant
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 96, dist, lPan);
-							break;
-
-						case hb::shared::owner::Rudolph://Rudolph
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::monster, 38, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::DireBoar://DireBoar
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 68, dist, lPan);
-							break;
-
-						case hb::shared::owner::Frost://Frost
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 4, dist, lPan);
-							}
-							break;
-
-						case hb::shared::owner::MasterOrc: // Snoopy: Master MageOrc
-						case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 78, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiantCrayfish: // Snoopy: GiantCrayFish
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 100, dist, lPan);
-							break;
-
-						case hb::shared::owner::FireWyvern: // Snoopy: Fire Wyvern
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 107, dist, lPan);
-							break;
-
-						case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 111, dist, lPan);
-							break;
-
-						case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 137, dist, lPan);
-							break;
-
-						case hb::shared::owner::ClawTurtle: // Snoopy: Claw-Turtle
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 115, dist, lPan);
-							break;
-
-						case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 119, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiTree: // Snoopy: Giant-Tree
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 123, dist, lPan);
-							break;
-
-						case hb::shared::owner::GiLizard: // Snoopy: GiantLizard
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 127, dist, lPan);
-							break;
-
-						case hb::shared::owner::Dragon: // Snoopy: Dragon
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 131, dist, lPan);
-							break;
-
-						case hb::shared::owner::Nizie: //Snoopy:  Nizie
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 135, dist, lPan);
-							break;
-
-						case hb::shared::owner::Minaus: // Snoopy: Minaus
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 104, dist, lPan);
-							break;
-
-						case hb::shared::owner::HBT: // Snoopy: Heavy BattleTank
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 151, dist, lPan);
-							break;
-
-						case hb::shared::owner::CT: // Snoopy: Crosbow Turret
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 153, dist, lPan);
-							break;
-
-						case hb::shared::owner::AGC: // Snoopy: Cannon Turret
-							if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-								audio_manager::get().play_game_sound(sound_type::monster, 155, dist, lPan);
-							break;
-
-						case hb::shared::owner::Dummy: // Dummy
-						case hb::shared::owner::EnergySphere: // Snoopy: EnergySphere
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 2) {
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 2, dist, lPan);
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Damage)  // 6  00499159
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:  // Men
-						case hb::shared::owner::GodsHandKnight: // GHK
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-						case hb::shared::owner::TempleKnight: // TK
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 5)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 12, dist, lPan);
-							}
-							break;
-						case 4:
-						case 5:
-						case 6: // Women
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 5)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;  // Hand Attack
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;  // Hand Attack
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;  // Blade hit
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;  // Blade hit
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7; // Arrow hit
-								else sound_index = 5;
-
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								if (sound_index == 7) // Change the effect for Arrows hitting (no more at fixed heigh with arrow flying but on damage)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, m_data[dX][dY].m_owner_type);
-								}
-								else
-								{
-									m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-								}
-							}
-
-							switch (m_data[dX][dY].m_owner_type) {
-							case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-								if (m_data[dX][dY].m_animation.m_current_frame == 1 && true) audio_manager::get().play_game_sound(sound_type::monster, 144, dist, lPan);
-								break;
-
-							case hb::shared::owner::ATK: // Snoopy: ATK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1 && true) audio_manager::get().play_game_sound(sound_type::monster, 143, dist, lPan);
-								break;
-
-							case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-								if (m_data[dX][dY].m_animation.m_current_frame == 1) audio_manager::get().play_game_sound(sound_type::character, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::DSK: // Snoopy: DSK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1) audio_manager::get().play_game_sound(sound_type::monster, 148, dist, lPan);
-								break;
-
-							case hb::shared::owner::DarkElf: // DE
-								if (m_data[dX][dY].m_animation.m_current_frame == 5 && true) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-								break;
-
-							case hb::shared::owner::Slime: // Slime
-							case hb::shared::owner::Beholder: // BB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 3, dist, lPan);
-								break;
-
-							case hb::shared::owner::Skeleton: // Skell
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 15, dist, lPan);
-								break;
-
-							case hb::shared::owner::StoneGolem: // Stone-Golem
-							case hb::shared::owner::IceGolem: // IceGolem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 35, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cyclops: // Cyclops
-							case hb::shared::owner::HellClaw: // HC
-							case hb::shared::owner::Gargoyle: // GG
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 43, dist, lPan);
-								break;
-
-							case hb::shared::owner::OrcMage: // Orc
-							case hb::shared::owner::Stalker: // SK
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 11, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantAnt: // Ant
-							case hb::shared::owner::LightWarBeetle: // LWB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 31, dist, lPan);
-								break;
-
-							case hb::shared::owner::Scorpion: // Scorp
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 23, dist, lPan);
-								break;
-
-							case hb::shared::owner::Zombie: // Zombie
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 19, dist, lPan);
-								break;
-
-							case hb::shared::owner::Amphis: // Snake
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 27, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClayGolem: // Clay-Golem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 39, dist, lPan);
-								break;
-
-							case hb::shared::owner::Hellhound: // HH
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::Troll: // Troll
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 48, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ogre: // Ogre
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 53, dist, lPan);
-								break;
-
-							case hb::shared::owner::Liche: // Liche
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 57, dist, lPan);
-								break;
-
-							case hb::shared::owner::Demon: // DD
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 61, dist, lPan);
-								break;
-
-							case hb::shared::owner::Unicorn: // Uni
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 65, dist, lPan);
-								break;
-
-							case hb::shared::owner::WereWolf: // WW
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dummy: // dummy
-							case hb::shared::owner::EnergySphere: // Snoopy: EnergyBall
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) audio_manager::get().play_game_sound(sound_type::monster, 2, dist, lPan);
-								break;
-
-							case hb::shared::owner::Bunny://Rabbit
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 79, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cat://Cat
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 80, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantFrog://Giant-Frog
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 81, dist, lPan);
-								break;
-
-							case hb::shared::owner::MountainGiant: // Mountain Giant
-							case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 89, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ettin://Ettin
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 93, dist, lPan);
-								break;
-							case hb::shared::owner::CannibalPlant://Cannabl Plant
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 97, dist, lPan);
-								break;
-							case hb::shared::owner::Rudolph://Rudolph
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-							case hb::shared::owner::DireBoar://DireBoar
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 78, dist, lPan);
-								break;
-							case hb::shared::owner::Frost://Frost
-								if (m_data[dX][dY].m_animation.m_current_frame == 1) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantCrayfish: // Snoopy: Giant CrayFish
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 101, dist, lPan);
-								break;
-
-							case hb::shared::owner::Minaus: // Snoopy: Minaus
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 102, dist, lPan);
-								break;
-
-							case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 108, dist, lPan);
-								break;
-
-							case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 138, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClawTurtle: // Snoopy: ClawTurtle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 112, dist, lPan);
-								break;
-
-							case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 116, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiTree: // Snoopy: GiantTree
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 120, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiLizard: // Snoopy: GiantLizard
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 124, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dragon: // Snoopy: Dragon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 128, dist, lPan);
-								break;
-
-							case hb::shared::owner::Nizie: // Snoopy: Nizie
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1)) audio_manager::get().play_game_sound(sound_type::monster, 132, dist, lPan);
-								break;
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::DamageMove) { // 7 004997BD
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 12, dist, lPan);
-							}
-							break;
-
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 2)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 13, dist, lPan);
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4);
-							}
-
-							switch (m_data[dX][dY].m_owner_type) {
-							case hb::shared::owner::ATK: //Snoopy:  ATK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 143, dist, lPan);
-								break;
-							case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::character, 7, dist, lPan);
-								break;
-							case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 144, dist, lPan);
-								break;
-							case hb::shared::owner::DSK: // Snoopy: DSK
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 148, dist, lPan);
-								break;
-
-							case hb::shared::owner::Slime: // Slime
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 3, dist, lPan);
-								break;
-
-							case hb::shared::owner::Skeleton: // Skell
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 15, dist, lPan);
-								break;
-
-							case hb::shared::owner::StoneGolem: // Stone Golem
-							case hb::shared::owner::IceGolem: // IceGolem
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 35, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cyclops: // Cyclops
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 43, dist, lPan);
-								break;
-
-							case hb::shared::owner::OrcMage: // Orc
-							case hb::shared::owner::Stalker: // SK
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 11, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantAnt: // Ant
-							case hb::shared::owner::LightWarBeetle: // LWB
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 31, dist, lPan);
-								break;
-
-							case hb::shared::owner::Scorpion: // Scorpion
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 23, dist, lPan);
-								break;
-
-							case hb::shared::owner::Zombie: // Zombie
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 19, dist, lPan);
-								break;
-
-							case hb::shared::owner::Amphis: // Snake
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 27, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClayGolem: // Clay-Golem
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 39, dist, lPan);
-								break;
-
-							case hb::shared::owner::Hellhound: // HH
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::Troll: // Troll
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 48, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ogre: // Ogre
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 53, dist, lPan);
-								break;
-
-							case hb::shared::owner::Liche: // Liche
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 57, dist, lPan);
-								break;
-
-							case hb::shared::owner::Demon: // DD
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 61, dist, lPan);
-								break;
-
-							case hb::shared::owner::Unicorn: // Uni
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 65, dist, lPan);
-								break;
-
-							case hb::shared::owner::WereWolf: // WW
-								if (m_data[dX][dY].m_animation.m_current_frame == 2)
-									audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-							case hb::shared::owner::Bunny://Rabbit
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 79, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cat://Cat
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 80, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantFrog://Giant-Frog
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 81, dist, lPan);
-								break;
-
-							case hb::shared::owner::MountainGiant://Mountain Giant
-							case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 89, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ettin://Ettin
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 93, dist, lPan);
-								break;
-
-							case hb::shared::owner::CannibalPlant://Cannibal Plant
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 97, dist, lPan);
-								break;
-
-							case hb::shared::owner::Rudolph://Rudolph
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 69, dist, lPan);
-								break;
-							case hb::shared::owner::DireBoar://DireBoar
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 78, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantCrayfish: //Snoopy:  GiantCrayFish
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 101, dist, lPan);
-								break;
-
-							case hb::shared::owner::Minaus: // Snoopy: Minos
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 101, dist, lPan);
-								break;
-
-							case hb::shared::owner::Tentocle: // Snoopy: Tentocle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 108, dist, lPan);
-								break;
-
-							case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 138, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClawTurtle: // Snoopy: ClawTurtle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 112, dist, lPan);
-								break;
-
-							case hb::shared::owner::Centaur: // Snoopy: Centaurus
-							case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 116, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiTree: // Snoopy: GiantTree
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 120, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiLizard: // Snoopy: GiantLizard
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 124, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dragon: // Snoopy: Dragon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 128, dist, lPan);
-								break;
-
-							case hb::shared::owner::Nizie: // Snoopy: Nizie
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 132, dist, lPan);
-								break;
-
-							default:
-								break;
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Magic)  // 4 00499D51
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case 4:
-						case 5:
-						case 6:
-							if (m_data[dX][dY].m_animation.m_current_frame == 1)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 16, dist, lPan);
-								if ((((m_data[dX][dY].m_appearance.weapon_glare | m_data[dX][dY].m_appearance.shield_glare) != 0) || (m_data[dX][dY].m_status.gm_mode)) && (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 20 - 10), (m_pivot_y + dY) * 32 - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
-								}
-								//Snoopy: Angels
-								if (((m_data[dX][dY].m_status.angel_percent) > rand() % 6) // Angel stars
-									&& (m_data[dX][dY].m_status.HasAngelType())
-									&& (!m_data[dX][dY].m_status.invisibility))
-								{
-									m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, (m_pivot_x + dX) * 32 + (rand() % 15 + 10), (m_pivot_y + dY) * 32 - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
-								}
-								if (m_game->has_hero_set(m_data[dX][dY].m_appearance, m_data[dX][dY].m_owner_type) == 2) // Mage hero set
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MAGE_HERO_SET, m_pivot_x + dX, m_pivot_y + dY
-										, m_pivot_x + dX, m_pivot_y + dY, 0, 1);
-								}
-								//if (m_data[dX][dY].m_v1 >= 70) // effet gros sorts autour du caster
-								//	m_game->m_effect_manager->add_effect(EffectType::BUFF_EFFECT_LIGHT, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-								if (m_data[dX][dY].m_v1 == 82) // lumi�re si MassMagicMissile autour du caster
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MASS_MM_AURA_CASTER, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-								}
-							}
-							break;
-						}
-					}
-
-					if (m_data[dX][dY].m_animation.m_action == Type::Dying)  // 10 // 00499F5D
-					{
-						switch (m_data[dX][dY].m_owner_type) {
-						case 1:
-						case 2:
-						case 3:
-						case hb::shared::owner::GodsHandKnight: // GHK
-						case hb::shared::owner::GodsHandKnightCK: // GHKABS
-						case hb::shared::owner::TempleKnight: // TK
-							if (m_data[dX][dY].m_animation.m_current_frame == 6)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 12);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 7)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 14, dist, lPan);
-							}
-							break;
-
-						case 4:
-						case 5:
-						case 6:
-						case hb::shared::owner::DarkElf: // DE
-							if (m_data[dX][dY].m_animation.m_current_frame == 6)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 12);
-							}
-							if (m_data[dX][dY].m_animation.m_current_frame == 7)
-							{
-								if (true) audio_manager::get().play_game_sound(sound_type::character, 15, dist, lPan);
-							}
-							break;
-
-						default:
-							if (m_data[dX][dY].m_animation.m_current_frame == 4)
-							{
-								if (m_data[dX][dY].m_v2 == -1)
-									sound_index = 5;
-								else if (m_data[dX][dY].m_v2 == 0)
-									sound_index = 5;
-								else if ((m_data[dX][dY].m_v2 >= 1) && (m_data[dX][dY].m_v2 <= 19))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 20) && (m_data[dX][dY].m_v2 <= 39))
-									sound_index = 6;
-								else if ((m_data[dX][dY].m_v2 >= 40) && (m_data[dX][dY].m_v2 <= 59))
-									sound_index = 7;
-								else sound_index = 5;
-								if (true) audio_manager::get().play_game_sound(sound_type::character, sound_index, dist, lPan);
-								m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 12);
-							}
-
-							switch (m_data[dX][dY].m_owner_type) {
-							case hb::shared::owner::Beholder: // BB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 39, dist, lPan);
-								break;
-
-							case hb::shared::owner::Slime: // Slime
-							case hb::shared::owner::Dummy: // Dummy
-							case hb::shared::owner::EnergySphere: // Snoopy: EnergyBall
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 4, dist, lPan);
-								break;
-
-							case hb::shared::owner::Skeleton: // Skell
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 16, dist, lPan);
-								break;
-
-							case hb::shared::owner::StoneGolem: // Stone-Golem
-							case hb::shared::owner::BattleGolem: // BG
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 36, dist, lPan);
-								break;
-
-							case hb::shared::owner::IceGolem: // IceGolem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5) {
-									m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_2, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0);
-									audio_manager::get().play_game_sound(sound_type::monster, 36, dist, lPan);
-								}
-								break;
-
-							case hb::shared::owner::Cyclops: // Cyclops
-							case hb::shared::owner::HellClaw: // HC
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 44, dist, lPan);
-								break;
-
-							case hb::shared::owner::OrcMage: // Orc
-							case hb::shared::owner::Stalker: // SK
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 12, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantAnt: // Ant
-							case hb::shared::owner::LightWarBeetle: // LWB
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 32, dist, lPan);
-								break;
-
-							case hb::shared::owner::Scorpion: // Scorp
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 24, dist, lPan);
-								break;
-
-							case hb::shared::owner::Zombie: // Zombie
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 20, dist, lPan);
-								break;
-
-							case hb::shared::owner::Amphis: // Snake
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 28, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClayGolem: // Clay-Golem
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 40, dist, lPan);
-								break;
-
-							case hb::shared::owner::Hellhound: // HH
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 8, dist, lPan);
-								break;
-
-							case hb::shared::owner::Troll: // Troll
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 49, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ogre: // Ogre
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 54, dist, lPan);
-								break;
-
-							case hb::shared::owner::Liche: // Liche
-							case hb::shared::owner::TigerWorm: // TW
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 58, dist, lPan);
-								break;
-
-							case hb::shared::owner::Demon: // DD
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 62, dist, lPan);
-								break;
-
-							case hb::shared::owner::Unicorn: // Uni
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 66, dist, lPan);
-								break;
-
-							case hb::shared::owner::WereWolf: // WW
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::monster, 70, dist, lPan);
-								break;
-
-							case hb::shared::owner::ArrowGuardTower: // AGT
-							case hb::shared::owner::CannonGuardTower: // CGT
-							case hb::shared::owner::ManaCollector: // MS
-							case hb::shared::owner::Detector: // DT
-							case hb::shared::owner::EnergyShield: // ESG
-							case hb::shared::owner::GrandMagicGenerator: // GMG
-							case hb::shared::owner::ManaStone: // ManaStone
-								if (m_data[dX][dY].m_animation.m_current_frame == 3)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-								}
-								break;
-
-							case hb::shared::owner::CT: // Snoopy: CrossBowTurret
-								if (m_data[dX][dY].m_animation.m_current_frame == 3)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-								}
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 154, dist, lPan);
-								break;
-
-							case hb::shared::owner::AGC: // Snoopy: CannonTurret
-								if (m_data[dX][dY].m_animation.m_current_frame == 3)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
-								}
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-									audio_manager::get().play_game_sound(sound_type::monster, 156, dist, lPan);
-								break;
-
-							case hb::shared::owner::Catapult: // CP
-								if (m_data[dX][dY].m_animation.m_current_frame == 1)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32 - 30, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-								}
-								break;
-
-							case hb::shared::owner::Gargoyle: // GG
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-								{
-									audio_manager::get().play_game_sound(sound_type::monster, 44, dist, lPan);
-								}
-								if (m_data[dX][dY].m_animation.m_current_frame == 11)
-								{
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32 - 30, 0, 0, 0, 0);
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, (m_pivot_x + dX) * 32 + 5 - (rand() % 10), (m_pivot_y + dY) * 32 + 5 - (rand() % 10) - 30, 0, 0, -1 * (rand() % 2));
-
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-									m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, (m_pivot_x + dX) * 32 + 30 - (rand() % 60), (m_pivot_y + dY) * 32 + 30 - (rand() % 60) - 30, 0, 0, -1 * (rand() % 2));
-								}
-								break;
-
-							case hb::shared::owner::Bunny:// Rabbit
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 83, dist, lPan);
-								break;
-
-							case hb::shared::owner::Cat: // Cat
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 84, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiantFrog://Giant-Frog
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 85, dist, lPan);
-								break;
-
-							case hb::shared::owner::MountainGiant://Mountain Giant
-							case hb::shared::owner::MasterOrc: // Snoopy: MasterMageOrc
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 90, dist, lPan);
-								break;
-
-							case hb::shared::owner::Ettin://Ettin
-							case hb::shared::owner::Barbarian: // Snoopy: Barbarian
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 94, dist, lPan);
-								break;
-
-							case hb::shared::owner::ATK: // Snoopy: ATK
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 141, dist, lPan);
-								break;
-
-							case hb::shared::owner::DSK: // Snoopy: DSK
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 146, dist, lPan);
-								break;
-
-							case hb::shared::owner::Rudolph://Rudolph
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 65, dist, lPan);
-								break;
-
-							case hb::shared::owner::DireBoar://DireBoar
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 94, dist, lPan);
-								break;
-
-							case hb::shared::owner::Wyvern: // Wyvern
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::effect, 7, dist, lPan);
-								break;
-
-							case hb::shared::owner::Dragon: // Snoopy: Dragon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 129, dist, lPan);
-								break;
-
-							case hb::shared::owner::Centaur: // Snoopy: Centaur
-							case hb::shared::owner::Sorceress: // Snoopy: Sorceress
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 129, dist, lPan);
-								break;
-
-							case hb::shared::owner::ClawTurtle: // Snoopy: ClawTurtle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 113, dist, lPan);
-								break;
-
-							case hb::shared::owner::FireWyvern: // Snoopy: FireWyvern
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 105, dist, lPan);
-								break;
-
-
-							case hb::shared::owner::CannibalPlant: // Cannibal Plant
-							case hb::shared::owner::GiantCrayfish: // Snoopy: GiantGrayFish
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 98, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiLizard: //Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 125, dist, lPan);
-								break;
-
-							case hb::shared::owner::GiTree: // Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 121, dist, lPan);
-								break;
-
-							case hb::shared::owner::Minaus: // Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 103, dist, lPan);
-								break;
-
-							case hb::shared::owner::Nizie: // Snoopy:
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 133, dist, lPan);
-								break;
-
-							case hb::shared::owner::Tentocle: //Snoopy: Tentocle
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 109, dist, lPan);
-								break;
-
-							case hb::shared::owner::Abaddon: // Snoopy: Abaddon
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 139, dist, lPan);
-								break;
-
-							case hb::shared::owner::MasterElf: // Snoopy: MasterElf
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 150, dist, lPan);
-								break;
-
-							case hb::shared::owner::HBT: // Snoopy: HBT
-								if ((m_data[dX][dY].m_animation.m_current_frame == 1))
-									audio_manager::get().play_game_sound(sound_type::monster, 152, dist, lPan);
-								break;
-
-							default:
-								if (m_data[dX][dY].m_animation.m_current_frame == 5)
-									audio_manager::get().play_game_sound(sound_type::character, 15, dist, lPan);
-								break;
-
-							case hb::shared::owner::Frost: // Frost
-							case hb::shared::owner::Gate: // Snoopy: Gate
-								break;
 							}
 							break;
 						}
@@ -3103,6 +1291,274 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	}
 	if (dynObjsNeedUpdate) m_dynamic_object_frame_time = time; //v1.4
 	return ret;
+}
+
+namespace
+{
+	// Past this much time in one update (a tile back in the processed window, a long hitch) only the frame the clip
+	// landed on fires its events, as the old per-frame switches did, rather than a burst of the whole clip.
+	constexpr uint32_t frame_event_catch_up_ms = 500;
+
+	// The pixel offset of a sliding tile on a frame of its 8-frame step (the old switches' frame_move_dots * steps
+	// left, back from the tile it moves to), so trail effects stay with the sprite.
+	void slide_offset(direction dir, int frame, short& dx, short& dy)
+	{
+		dx = dy = 0;
+		if (dir < 1 || dir > 8)
+		{
+			return;
+		}
+		const int d = (32 / 8) * (8 - frame);
+		dx = static_cast<short>(-OffsetX[dir] * d);
+		dy = static_cast<short>(-OffsetY[dir] * d);
+	}
+
+	// The hit sound of a damage value class in v2: 5 hand, 6 blade, 7 arrow.
+	int hit_sound_index(short v2)
+	{
+		if ((v2 >= 1) && (v2 <= 39))
+		{
+			return 6;
+		}
+		if ((v2 >= 40) && (v2 <= 59))
+		{
+			return 7;
+		}
+		return 5;
+	}
+}
+
+void CMapData::fire_frame_events(int dX, int dY, int dist, long pan)
+{
+	const hb::client::animation::animator& animation = m_data[dX][dY].m_animation;
+	const hb::client::animation::library& clips = hb::client::animation::library::get();
+	const short owner_type = m_data[dX][dY].m_owner_type;
+	// A player action with no clip plays stop, but fires nothing, as before.
+	if (clips.resolve(owner_type, animation.m_action) != animation.m_action)
+	{
+		return;
+	}
+	const bool every_crossed = animation.last_elapsed_ms() <= frame_event_catch_up_ms;
+	for (const hb::client::animation::frame_event& event : clips.find(owner_type, animation.m_action).events)
+	{
+		if (every_crossed ? animation.crossed(event.frame) : event.frame == animation.m_current_frame)
+		{
+			fire_frame_event(dX, dY, event, dist, pan);
+		}
+	}
+}
+
+// What each frame event does: the bodies of the old per-frame switches of object_frame_counter, one per kind. A body
+// that read the current frame reads the event's frame.
+void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::frame_event& event, int dist, long pan)
+{
+	namespace kind = hb::client::animation::frame_event_kind;
+	namespace wc = hb::shared::item::weapon_class;
+	CTile& tile = m_data[dX][dY];
+	const int tile_x = m_pivot_x + dX;
+	const int tile_y = m_pivot_y + dY;
+	const int px = tile_x * 32;
+	const int py = tile_y * 32;
+	const bool shows_glare = (((tile.m_appearance.weapon_glare | tile.m_appearance.shield_glare) != 0)
+		|| tile.m_status.gm_mode) && !tile.m_status.invisibility;
+	const auto weapon = [&]()
+	{
+		const int16_t id = tile.m_appearance.weapon_item_id;
+		CItem* config = (id > 0) ? m_game->get_item_config(id) : nullptr;
+		return config ? config->get_weapon_class() : wc::none;
+	};
+	// The swing sound of a weapon class; 0 for none.
+	const auto swing_sound = [](wc::weapon_class weapon_class)
+	{
+		switch (weapon_class)
+		{
+		case wc::dagger: case wc::short_sword: return 1;
+		case wc::long_sword: case wc::fencing: return 2;
+		case wc::axe: case wc::hammer: case wc::wand: return 18;
+		case wc::bow: return 3;
+		default: return 0;
+		}
+	};
+	short dx = 0;
+	short dy = 0;
+
+	switch (event.kind)
+	{
+	case kind::sound_character:
+		audio_manager::get().play_game_sound(sound_type::character, event.value, dist, pan);
+		break;
+	case kind::sound_character_unpanned:
+		audio_manager::get().play_game_sound(sound_type::character, event.value, dist);
+		break;
+	case kind::sound_monster:
+		audio_manager::get().play_game_sound(sound_type::monster, event.value, dist, pan);
+		break;
+	case kind::sound_effect:
+		audio_manager::get().play_game_sound(sound_type::effect, event.value, dist, pan);
+		break;
+	case kind::glare_stars:
+		if (shows_glare)
+		{
+			for (int i = 0; i < event.value; i++)
+			{
+				m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, px + (rand() % 20 - 10), py - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
+			}
+		}
+		break;
+	case kind::angel_stars:
+		if ((tile.m_status.angel_percent > rand() % 6) && tile.m_status.HasAngelType() && !tile.m_status.invisibility)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, px + (rand() % 15 + 10), py - (rand() % 30) - 50, 0, 0, -(rand() % 8), 0);
+		}
+		break;
+	case kind::glare_trail:
+		if (shows_glare)
+		{
+			slide_offset(tile.m_animation.m_dir, event.frame, dx, dy);
+			for (int i = 0; i < event.value; i++)
+			{
+				m_game->m_effect_manager->add_effect(EffectType::STAR_TWINKLE, px + dx + (rand() % 20 - 10), py + dy - (rand() % 50) - 5, 0, 0, -(rand() % 8), 0);
+			}
+		}
+		break;
+	case kind::footprint_trail:
+		slide_offset(tile.m_animation.m_dir, event.frame, dx, dy);
+		m_game->m_effect_manager->add_effect(weather_manager::get().is_raining() ? EffectType::FOOTPRINT_RAIN : EffectType::FOOTPRINT,
+			px + dx, py + dy, 0, 0, 0, 0);
+		break;
+	case kind::dash_dust:
+	{
+		const EffectType print = weather_manager::get().is_raining() ? EffectType::FOOTPRINT_RAIN : EffectType::FOOTPRINT;
+		for (int i = 0; i < 5; i++)
+		{
+			m_game->m_effect_manager->add_effect(print, px + ((rand() % 20) - 10), py + ((rand() % 20) - 10), 0, 0, 0, 0);
+		}
+		break;
+	}
+	case kind::weapon_swing:
+		// In war mode, on the class's frame: 5 dagger, short sword, long sword, fencing; 2 axe, hammer, wand; 3 bow.
+		if (tile.m_appearance.is_walking)
+		{
+			const wc::weapon_class weapon_class = weapon();
+			const int sound = swing_sound(weapon_class);
+			const int swing_frame = (sound == 18) ? 2 : (sound == 3) ? 3 : 5;
+			if (sound != 0 && event.frame == swing_frame)
+			{
+				audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
+			}
+		}
+		break;
+	case kind::dash_swing:
+	{
+		const int sound = swing_sound(weapon());
+		if (sound != 0)
+		{
+			audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
+		}
+		break;
+	}
+	case kind::critical_hit:
+		if (tile.m_v3 >= 20)
+		{
+			if (m_game->has_hero_set(tile.m_appearance, tile.m_owner_type) == 1) // warrior hero set
+			{
+				m_game->m_effect_manager->add_effect(EffectType::WAR_HERO_SET, tile_x, tile_y, tile_x, tile_y, 0, 1);
+			}
+			audio_manager::get().play_game_sound(sound_type::character, event.value, dist, pan);
+		}
+		break;
+	case kind::attack_release:
+		if (tile.m_appearance.is_walking) // war mode
+		{
+			if (tile.m_v3 != 1) // not melee
+			{
+				m_game->m_effect_manager->add_effect(static_cast<EffectType>(tile.m_v3), tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type);
+				if (tile.m_v3 >= 20)
+				{
+					audio_manager::get().play_game_sound(sound_type::effect, 43, dist, pan);
+				}
+			}
+			const EffectType blade = (tile.m_appearance.weapon_item_id == 845) ? EffectType::STORM_BLADE : EffectType::GATE_ROUND; // 845 StormBringer
+			m_game->m_effect_manager->add_effect(blade, tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type);
+		}
+		break;
+	case kind::mage_hero_set:
+		if (m_game->has_hero_set(tile.m_appearance, tile.m_owner_type) == 2)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::MAGE_HERO_SET, tile_x, tile_y, tile_x, tile_y, 0, 1);
+		}
+		break;
+	case kind::mass_mm_aura:
+		if (tile.m_v1 == 82)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::MASS_MM_AURA_CASTER, px, py, 0, 0, 0, 0);
+		}
+		break;
+	case kind::hit:
+		audio_manager::get().play_game_sound(sound_type::character, hit_sound_index(tile.m_v2), dist, pan);
+		m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, tile_x, tile_y, 0, 0, 0, event.value);
+		break;
+	case kind::hit_npc:
+	{
+		const int sound = hit_sound_index(tile.m_v2);
+		audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
+		if (sound == 7) // an arrow: the mark where it hit rather than a spark
+		{
+			m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, px, py, 0, 0, 0, tile.m_owner_type);
+		}
+		else
+		{
+			m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, tile_x, tile_y, 0, 0, 0, 4);
+		}
+		break;
+	}
+	case kind::ice_golem_mist:
+	{
+		const EffectType mist = (event.value == 1) ? EffectType::ICE_GOLEM_EFFECT_1
+			: (event.value == 2) ? EffectType::ICE_GOLEM_EFFECT_2 : EffectType::ICE_GOLEM_EFFECT_3;
+		m_game->m_effect_manager->add_effect(mist, px + (rand() % 40 - 20), py + (rand() % 40 - 20), 0, 0, 0);
+		m_game->m_effect_manager->add_effect(mist, px + (rand() % 40 - 20), py + (rand() % 40 - 20), 0, 0, 0);
+		break;
+	}
+	case kind::ice_golem_aura:
+		if (event.value == 1)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_1, px, py, 0, 0, 0, 0);
+		}
+		else
+		{
+			m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_2, px, py, 0, 0, 0);
+		}
+		break;
+	case kind::turret_bolt:
+		m_game->m_effect_manager->add_effect(EffectType::GATE_ROUND, m_pivot_x + tile.m_v1, m_pivot_y + tile.m_v2, m_pivot_x + tile.m_v1 + dX, m_pivot_y + tile.m_v2 + dY, 0, 87);
+		break;
+	case kind::turret_arrow:
+		m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, m_pivot_x + tile.m_v1, m_pivot_y + tile.m_v2, m_pivot_x + tile.m_v1 + dX, m_pivot_y + tile.m_v2 + dY, 0, 89);
+		break;
+	case kind::npc_arrow:
+		if (tile.m_v3 == 2)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type * 1000);
+		}
+		break;
+	case kind::crusade_explosion:
+	{
+		const int y = py + event.value;
+		m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_EXPLOSION, px, y, 0, 0, 0, 0);
+		for (int i = 0; i < 5; i++)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::BURST_LARGE, px + 5 - (rand() % 10), y + 5 - (rand() % 10), 0, 0, -1 * (rand() % 2));
+		}
+		for (int i = 0; i < 3; i++)
+		{
+			m_game->m_effect_manager->add_effect(EffectType::MS_CRUSADE_CASTING, px + 30 - (rand() % 60), y + 30 - (rand() % 60), 0, 0, -1 * (rand() % 2));
+		}
+		break;
+	}
+	default:
+		break;
+	}
 }
 
 

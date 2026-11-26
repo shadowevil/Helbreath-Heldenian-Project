@@ -33,7 +33,8 @@ bool animator::play(short owner_type, int action, hb::shared::direction::directi
 		start_frame = 0;
 	}
 
-	const clip& next = library::get().find(owner_type, action);
+	const library& clips = library::get();
+	const clip& next = clips.find(owner_type, action);
 	m_action = static_cast<int8_t>(action);
 	m_max_frame = next.max_frame;
 	m_loop = next.loop;
@@ -41,7 +42,8 @@ bool animator::play(short owner_type, int action, hb::shared::direction::directi
 	m_previous_frame = -1;
 	m_frames_advanced = 0;
 	m_finished = false;
-	const hb::shared::action::action_def* row = hb::shared::action::find_def(action);
+	// The grace follows the clip that plays: a player action without a clip plays stop, which does not hold.
+	const hb::shared::action::action_def* row = hb::shared::action::find_def(clips.resolve(owner_type, action));
 	m_holds_last_frame = !m_loop && row != nullptr && row->moves;
 	m_holding = false;
 	m_frame_ms = next.frame_ms;
@@ -73,6 +75,7 @@ bool animator::update(uint32_t now, const play_modifiers& modifiers)
 	const uint32_t elapsed = m_started ? now - m_last_update_ms : 0;
 	m_started = true;
 	m_last_update_ms = now;
+	m_last_elapsed_ms = elapsed;
 	if (m_frame_ms <= 0)
 	{
 		return false;
@@ -119,6 +122,29 @@ bool animator::update(uint32_t now, const play_modifiers& modifiers)
 		m_frames_advanced++;
 	}
 	return m_frames_advanced > 0;
+}
+
+bool animator::crossed(int frame) const
+{
+	if (m_frames_advanced == 0)
+	{
+		return false;
+	}
+	if (!m_loop)
+	{
+		return frame > m_previous_frame && frame <= m_previous_frame + m_frames_advanced;
+	}
+	const int length = m_max_frame + 1;
+	if (frame < 0 || frame >= length)
+	{
+		return false;
+	}
+	if (m_frames_advanced >= length)
+	{
+		return true;
+	}
+	const int steps = (frame - m_previous_frame + length) % length; // steps from the previous frame to this one
+	return steps >= 1 && steps <= m_frames_advanced;
 }
 
 } // namespace hb::client::animation

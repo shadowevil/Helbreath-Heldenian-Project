@@ -10,10 +10,12 @@
 //   - a server action (interrupt::always) restarts at once, whatever is playing, Dying included;
 //   - NullAction, Confirm and Reject (interrupt::if_idle) start stop only while m_max_frame is 0 (no clip set on this
 //     tile yet);
-//   - a moving clip (Move, Run, DamageMove, AttackMove: the shared table's moves column) holds its last frame one more
-//     frame time before it finishes, so a next step that lands within that time continues without a stop frame;
 //   - a finished action does not continue on its own: the caller turns Dying into a corpse, removes an entity outside
 //     the view, or calls play_idle() for stop. stop is one-shot too and restarts the same way.
+//
+// New in HH-0140 (not a 3.82 rule): the move grace. A clip that moves (Move, Run, DamageMove, AttackMove: the shared
+// table's moves column), keyed on the clip that plays rather than the action asked for, holds its last frame one more
+// frame time before it finishes, so a next step that lands within that time continues without a stop frame.
 //
 // A plain value type: CTile holds one and is copied when the map shifts. It refers to its clip by owner type and
 // action, never by pointer, so the clip library can be reloaded under it.
@@ -72,9 +74,13 @@ public:
 	[[nodiscard]] int frame_ms() const { return m_frame_ms; }
 
 	// The frames the last update crossed run from previous_frame() + 1 for frames_advanced() steps, wrapping after the
-	// last frame when the clip loops. Frame events hook in here (HH-0140 round 2).
+	// last frame when the clip loops; the finish step crosses the frame one past the last. Frame events fire on them.
 	[[nodiscard]] int8_t previous_frame() const { return m_previous_frame; }
 	[[nodiscard]] int frames_advanced() const { return m_frames_advanced; }
+	[[nodiscard]] bool crossed(int frame) const;
+
+	// The time the last update added (0 for the update that started the clock).
+	[[nodiscard]] uint32_t last_elapsed_ms() const { return m_last_elapsed_ms; }
 
 private:
 	short m_owner_type = 0;
@@ -88,6 +94,7 @@ private:
 	uint8_t m_frames_advanced = 0;
 	int16_t m_frame_ms = 0;
 	uint32_t m_last_update_ms = 0;
+	uint32_t m_last_elapsed_ms = 0;
 	uint32_t m_frame_elapsed_ms = 0; // time spent on the current frame
 };
 

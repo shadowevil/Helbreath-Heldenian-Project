@@ -22,6 +22,11 @@
 
 using hb::shared::direction::direction;
 
+namespace hb::client::animation
+{
+struct frame_event;
+}
+
 namespace hb::client::config
 {
 constexpr int MapDataSizeX = 60;
@@ -50,6 +55,13 @@ public:
 	bool set_item(short sX, short sY, short item_id, const hb::shared::item::item_instance_data& data, bool drop_effect = true);
 	int  object_frame_counter(const std::string& player_name, short view_point_x, short view_point_y);
 
+private:
+	// The frame events of the tile's clip on the frames its last update crossed (HH-0140).
+	void fire_frame_events(int dX, int dY, int dist, long pan);
+	// One frame event of the tile (dX, dY); it reads its own frame, not the frame the update landed on.
+	void fire_frame_event(int dX, int dY, const hb::client::animation::frame_event& event, int dist, long pan);
+
+public:
 	class CTile m_data[hb::client::config::MapDataSizeX][hb::client::config::MapDataSizeY];
 	class CTile m_tmp_data[hb::client::config::MapDataSizeX][hb::client::config::MapDataSizeY];
 	class CTileSpr m_tile[752][752];

@@ -1,7 +1,7 @@
 {
   "id": "HH-0158",
   "summary": "Tools and docs still read server_config.json after the JSON config move",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -14,7 +14,9 @@
   "created": "2026-11-26T21:44:24Z",
   "updated": "2026-11-26T21:58:21Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "a16dcafa"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
