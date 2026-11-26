@@ -17,6 +17,22 @@
 #include "audio_manager.h"
 
 using namespace hb::shared::net;
+
+namespace
+{
+	// The HP / MP / SP numbers: Wine Tahoma (GameFont::Numbers), fake bold - drawn twice, 1 px apart - in white
+	// at 85% opacity, normal blend, no drop shadow (user, 2026-11-26)
+	constexpr float stat_number_alpha = 0.85f;
+
+	void draw_stat_number(int x, int y, const std::string& text,
+		const hb::shared::render::Color& color = GameColors::UIWhite)
+	{
+		const hb::shared::text::TextStyle style(color, stat_number_alpha);
+		hb::shared::text::draw_text(GameFont::Numbers, x + 1, y, text.c_str(), style);
+		hb::shared::text::draw_text(GameFont::Numbers, x, y, text.c_str(), style);
+	}
+}
+
 // Static button data shared between draw and click handling
 const DialogBox_HudPanel::ToggleButtonInfo DialogBox_HudPanel::TOGGLE_BUTTONS[] = {
 	{ 410, 447, "Character",   DialogBoxId::CharacterInfo },
@@ -97,15 +113,13 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	statBuf = std::format("{}", display_value);
 	if (player().m_is_poisoned)
 	{
-		hb::shared::text::draw_text(GameFont::Numbers, 85 + left_x_offset() + left_group_dx, HP_NUM_Y(), statBuf.c_str(),
-			hb::shared::text::TextStyle::from_color(GameColors::PoisonText));
+		draw_stat_number(85 + left_x_offset() + left_group_dx, HP_NUM_Y(), statBuf, GameColors::PoisonText);
 		hb::shared::text::draw_text(GameFont::SprFont3_2, 35 + left_x_offset() + left_group_dx, HP_BAR_Y() + 2, "Poisoned",
 			hb::shared::text::TextStyle::from_color(GameColors::PoisonLabel).with_alpha(0.7f));
 	}
 	else
 	{
-		hb::shared::text::draw_text(GameFont::Numbers, HP_NUM_X() + 1, HP_NUM_Y() + 1, statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIBlack));
-		hb::shared::text::draw_text(GameFont::Numbers, HP_NUM_X(), HP_NUM_Y(), statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+		draw_stat_number(HP_NUM_X(), HP_NUM_Y(), statBuf);
 	}
 
 	// MP bar
@@ -119,8 +133,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 
 	// MP number
 	statBuf = std::format("{}", display_value);
-	hb::shared::text::draw_text(GameFont::Numbers, HP_NUM_X() + 1, MP_NUM_Y() + 1, statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIBlack));
-	hb::shared::text::draw_text(GameFont::Numbers, HP_NUM_X(), MP_NUM_Y(), statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+	draw_stat_number(HP_NUM_X(), MP_NUM_Y(), statBuf);
 
 	// SP bar
 	max_point = hb::shared::calc::max_sp(m_game->m_formula_engine,
@@ -132,8 +145,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 
 	// SP number
 	statBuf = std::format("{}", display_value);
-	hb::shared::text::draw_text(GameFont::Numbers, SP_NUM_X() + 1, SP_NUM_Y() + 1, statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIBlack));
-	hb::shared::text::draw_text(GameFont::Numbers, SP_NUM_X(), SP_NUM_Y(), statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
+	draw_stat_number(SP_NUM_X(), SP_NUM_Y(), statBuf);
 
 	// Hunger bar (the kit drew EXP first, under the rest)
 	kit.hunger(m_left_dx, m_y, std::clamp(player().m_hunger_status, 0, MAX_HUNGER), MAX_HUNGER);

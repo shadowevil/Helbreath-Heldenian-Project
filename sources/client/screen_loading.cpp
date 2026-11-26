@@ -174,13 +174,6 @@ void Screen_Loading::LoadStage_Interface()
         m_game->m_sprite[InterfaceSprFonts] = loader.get_sprite(2, false);
     });
 
-    // Number font: Digits '0' to '9', frame offset 30 in InterfaceSprFonts
-    if (m_game->m_sprite[InterfaceSprFonts])
-    {
-        hb::shared::text::load_bitmap_font(GameFont::Numbers, m_game->m_sprite[InterfaceSprFonts].get(),
-            '0', '9', 30, GameFont::GetFontSpacing(GameFont::Numbers));
-    }
-
     // The interface fonts (Bitmap1, Bitmap2) and the damage-number / status fonts (SprFont3_*): TTFs laid out
     // as the old sheets 000, 001 and 003 were
     if (const char* failed = GameFont::load_pixel_fonts())

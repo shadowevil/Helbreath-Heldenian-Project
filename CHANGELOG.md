@@ -246,4 +246,8 @@ Alt-Enter switches between windowed and the last fullscreen mode on every screen
 
 A UI button hidden or disabled mid-click no longer fires on a later click (HH-0123).
 
-The trade window frame is drawn from the panel kit at the same size and position, with the standard inset in its two panels; the old baked frame is retired (HH-0098).
+The trade window frame is drawn from the panel kit at the same size and position, with the standard inset in its two panels; the old baked frame is retired (HH-0098). Each side is an inset holding a name inset and four slot-column insets.
+
+No bitmap fonts remain (d-039): the interface fonts draw from Black Chancery (digits on the baseline) and AvQest (HH-0080), and the HP / MP / SP numbers from Wine Tahoma, fake bold at 85% opacity with no shadow (HH-0128). System Menu category headings are red over a 1 px black shadow (HH-0124).
+
+Widescreen: the guide map docks to the window edge (HH-0125), and the action bar stretches only its background while its controls keep their shape and follow the window edges (HH-0126).

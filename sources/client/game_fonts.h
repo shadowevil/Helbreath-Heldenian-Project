@@ -1,4 +1,4 @@
-// game_fonts.h: Game-specific font identifiers and spacing data
+// game_fonts.h: Game-specific font identifiers and the pixel-font table
 //
 // Defines the font IDs used by the game. These IDs are passed to TextLib
 // functions. TextLib owns the font objects, game owns the ID definitions.
@@ -20,8 +20,7 @@ namespace GameFont
 		// Pixel fonts (loaded during Screen_Loading): the TTFs that replaced sprite_fonts sheets 000 and 001
 		Bitmap1 = 1,        // fonts/black_chancery_lining.ttf - the main interface font
 		Bitmap2 = 2,        // fonts/avqest.ttf - the secondary font
-		// The one bitmap font left: the number font from sprite_fonts sheet 002, frames 30-39
-		Numbers = 3,
+		Numbers = 3,        // fonts/wine_tahoma.ttf - the HP / MP / SP numbers (was sprite_fonts 002's digits)
 		// Pixel fonts: TTF recreations of the old sprite_fonts sheet 003
 		SprFont3_0 = 4,     // large, fonts/deathblow.ttf
 		SprFont3_1 = 5,     // medium, fonts/woundcut.ttf
@@ -47,6 +46,9 @@ namespace GameFont
 		{SprFont3_0, "fonts/deathblow.ttf", 16, 11},
 		{SprFont3_1, "fonts/woundcut.ttf", 16, 11},
 		{SprFont3_2, "fonts/scratchmark.ttf", 16, 9},
+		// The HP / MP / SP numbers (was the digit strip in sprite_fonts 002): Wine Tahoma, digits 8 px tall like the
+		// old strip, baseline 9; the HUD draws them fake bold (user, 2026-11-26)
+		{Numbers, "fonts/wine_tahoma.ttf", 11, 9},
 	};
 
 	// Register every pixel font with TextLib; the path of the first that fails to load, or nullptr
@@ -60,32 +62,5 @@ namespace GameFont
 				failed = spec.path;
 		}
 		return failed;
-	}
-
-	// Font spacing data for Numbers ('0' to '9')
-	inline const int NumbersWidths[] = { 6, 4, 6, 6, 6, 6, 6, 6, 6, 6 };
-
-	// get FontSpacing for a given font ID
-	// Returns spacing data for fonts that need explicit widths
-	// Returns empty spacing (useDynamicSpacing=true) for dynamic-width fonts
-	inline hb::shared::text::FontSpacing GetFontSpacing(ID fontId)
-	{
-		hb::shared::text::FontSpacing spacing;
-
-		switch (fontId)
-		{
-			case Numbers:
-				spacing.charWidths.assign(NumbersWidths,
-					NumbersWidths + sizeof(NumbersWidths) / sizeof(NumbersWidths[0]));
-				spacing.defaultWidth = 6;
-				break;
-
-			default:
-				// Dynamic-width fonts
-				spacing.useDynamicSpacing = true;
-				break;
-		}
-
-		return spacing;
 	}
 }

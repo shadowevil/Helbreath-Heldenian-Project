@@ -32,24 +32,7 @@ void Screen_Test::on_initialize()
 
 void Screen_Test::load_bitmap_fonts()
 {
-	// Skip if already loaded
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Numbers))
-		return;
-
-	// load sprite_fonts sprites (sprites 0, 1 and 3 are empty placeholders)
-	hb::shared::sprite::SpriteLoader::open("interface/sprite_fonts", [&](hb::shared::sprite::SpriteLoader& loader) {
-		m_game->m_sprite[InterfaceSprFonts] = loader.get_sprite(2, false);
-	});
-
-	// Number font: Digits '0' to '9', frame offset 30 in sprite_fonts sprite 2
-	if (m_game->m_sprite[InterfaceSprFonts])
-	{
-		hb::shared::text::load_bitmap_font(GameFont::Numbers,
-			m_game->m_sprite[InterfaceSprFonts].get(), '0', '9', 30,
-			GameFont::GetFontSpacing(GameFont::Numbers));
-	}
-
-	// Bitmap1, Bitmap2, SprFont3_*: the pixel fonts that replaced sheets 000, 001 and 003
+	// Every game font is a TTF pixel font now (d-039): Bitmap1, Bitmap2, Numbers and SprFont3_*
 	if (const char* failed = GameFont::load_pixel_fonts())
 		hb::logger::error("Cannot load pixel font {}", failed);
 }
