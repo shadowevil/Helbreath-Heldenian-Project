@@ -1,7 +1,7 @@
 {
   "id": "HH-0145",
   "summary": "DB phase 2: server configuration as JSON template + local override",
-  "status": "in_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T21:34:59Z",
+  "updated": "2026-11-26T21:37:27Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "b1f0571e"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0142"
     ]
   },
-  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n\n**Review, 2026-11-26:** Opus review passed with fixes (two medium: an unreadable server.local.json was silently skipped; max_level range wider than the exp table). Fix round sent to the editor; template sync filed as HH-0156, dead event_schedule loaders as HH-0157.\n\n**Live boot, 2026-11-26:** verified on the local Windows server (Debug, build DEV.59870+15299). The first boot imported `server_config.json` into `server.local.json` (0 values differ from the template; `gameplay.starting_guild_rank` reported as not imported), wrote `server.local.json.imported`, opened the four Schemata databases from `db/`, activated the game server; a client logged in, entered the world and walked. Commit waits on the fix-round re-review.\n",
+  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n\n**Review, 2026-11-26:** Opus review passed with fixes (two medium: an unreadable server.local.json was silently skipped; max_level range wider than the exp table). Fix round sent to the editor; template sync filed as HH-0156, dead event_schedule loaders as HH-0157.\n\n**Live boot, 2026-11-26:** verified on the local Windows server (Debug, build DEV.59870+15299). The first boot imported `server_config.json` into `server.local.json` (0 values differ from the template; `gameplay.starting_guild_rank` reported as not imported), wrote `server.local.json.imported`, opened the four Schemata databases from `db/`, activated the game server; a client logged in, entered the world and walked. Commit waits on the fix-round re-review.\n\n**Done, 2026-11-26:** committed b1f0571e after three review rounds (Opus, Opus, Sonnet; all passed) and a live boot on the local Windows server (import, marker, four DBs, login, walk). Windows and Linux server builds pass. Still to do outside this ticket: tools and docs that still name server_config.json (tools/drops, tools/exp_curve/app.py, hb_driver common.py, setup_gamedata.py, CLAUDE.md runtime-state line, build.md, versioning/implementation.md, d-006).\n",
   "goals": [
     {
       "id": "G1",
@@ -95,7 +97,7 @@
     {
       "id": "G4",
       "title": "Carry over today's settings",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -107,9 +109,9 @@
         {
           "id": "S2",
           "title": "Server boots with today's settings",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-26T21:00:25Z",
-          "done": null
+          "done": "2026-11-26T21:37:27Z"
         }
       ]
     },
