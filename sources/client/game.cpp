@@ -15,6 +15,7 @@
 
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include "game/action/action_timing.h"
 #include "log.h"
 #include "client_log_channels.h"
 #include "item_sprite_metadata.h"
@@ -6266,10 +6267,8 @@ void CGame::process_motion_commands(uint16_t action_type)
 				m_player->m_Controller.set_command_time(GameClock::get_time_ms());
 				// Compute expected swing duration (must match server's check_client_attack_frequency formula)
 				{
-					int base_swing = hb::shared::calc::swing_time(m_player->m_playerStatus.attack_delay);
-					int effective_swing = base_swing;
-					if (m_player->m_playerStatus.frozen) effective_swing += hb::shared::balance::swing_frames * (hb::shared::balance::base_frame_time >> 2);
-					if (m_player->m_playerStatus.haste)  effective_swing -= hb::shared::balance::swing_frames * static_cast<int>(hb::shared::balance::run_frame_time / 2.3);
+					int effective_swing = hb::shared::action::effective_swing_time_ms(m_player->m_playerStatus.attack_delay,
+						m_player->m_playerStatus.frozen, m_player->m_playerStatus.haste);
 					m_player->m_Controller.set_attack_end_time(GameClock::get_time_ms() + effective_swing);
 				}
 			}
@@ -6325,10 +6324,8 @@ void CGame::process_motion_commands(uint16_t action_type)
 					m_player->m_Controller.set_command_time(GameClock::get_time_ms());
 					// Compute expected swing duration (must match server's check_client_attack_frequency formula)
 					{
-						int base_swing = hb::shared::calc::swing_time(m_player->m_playerStatus.attack_delay);
-						int effective_swing = base_swing;
-						if (m_player->m_playerStatus.frozen) effective_swing += hb::shared::balance::swing_frames * (hb::shared::balance::base_frame_time >> 2);
-						if (m_player->m_playerStatus.haste)  effective_swing -= hb::shared::balance::swing_frames * static_cast<int>(hb::shared::balance::run_frame_time / 2.3);
+						int effective_swing = hb::shared::action::effective_swing_time_ms(m_player->m_playerStatus.attack_delay,
+							m_player->m_playerStatus.frozen, m_player->m_playerStatus.haste);
 						m_player->m_Controller.set_attack_end_time(GameClock::get_time_ms() + effective_swing);
 					}
 					m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);

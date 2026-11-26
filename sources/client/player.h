@@ -9,6 +9,7 @@
 #include "appearance.h"
 #include "player_status_data.h"
 #include "action_id.h"
+#include "game/action/action_def.h"
 #include "direction_helpers.h"
 
 class CItem;
@@ -24,8 +25,10 @@ constexpr int PlayerMaxSkillType = 60;
 
 //=============================================================================
 // Player Animation Definitions
-// All player types (1-6) share these timings.
-// Values from original m_stFrame[1-6] initialization in map_data.cpp
+// Client presentation mapping: all player types (1-6) share these sprite timings, read from the
+// shared gameplay table (game/action/action_def.h), which holds the literals this table used to.
+// map_data.cpp:76-98 still fills an unused m_stFrame[1..6] copy (GetItem 150 ms there, 75 here).
+// HH-0140 may replace this side with data.
 //=============================================================================
 struct AnimDef
 {
@@ -35,16 +38,23 @@ struct AnimDef
 };
 
 namespace PlayerAnim {
-	static constexpr AnimDef stop       = { 14, 60,  false };
-	static constexpr AnimDef Move       = {  7, 70,  false };
-	static constexpr AnimDef Run        = {  7, 39,  false };
-	static constexpr AnimDef Attack     = {  7, 78,  false };
-	static constexpr AnimDef AttackMove = { 12, 78,  false };
-	static constexpr AnimDef Magic      = { 15, 88,  false };
-	static constexpr AnimDef GetItem    = {  3, 75, false };
-	static constexpr AnimDef Damage     = {  7, 70,  false }; // 3+4
-	static constexpr AnimDef DamageMove = {  3, 50,  false };
-	static constexpr AnimDef Dying      = { 12, 80,  false };
+	// Compile time only; an action with no row fails to compile.
+	consteval AnimDef from_def(int action)
+	{
+		const hb::shared::action::action_def& row = *hb::shared::action::find_def(action);
+		return { row.max_frame, row.frame_time_ms, row.loops };
+	}
+
+	static constexpr AnimDef stop       = from_def(hb::shared::action::Type::stop);
+	static constexpr AnimDef Move       = from_def(hb::shared::action::Type::Move);
+	static constexpr AnimDef Run        = from_def(hb::shared::action::Type::Run);
+	static constexpr AnimDef Attack     = from_def(hb::shared::action::Type::Attack);
+	static constexpr AnimDef AttackMove = from_def(hb::shared::action::Type::AttackMove);
+	static constexpr AnimDef Magic      = from_def(hb::shared::action::Type::Magic);
+	static constexpr AnimDef GetItem    = from_def(hb::shared::action::Type::GetItem);
+	static constexpr AnimDef Damage     = from_def(hb::shared::action::Type::Damage);
+	static constexpr AnimDef DamageMove = from_def(hb::shared::action::Type::DamageMove);
+	static constexpr AnimDef Dying      = from_def(hb::shared::action::Type::Dying);
 
 	inline const AnimDef& from_action(int8_t action)
 	{

@@ -417,6 +417,12 @@
     <ClInclude Include="..\dependencies\shared\game\shared_calculations.h">
       <Filter>Shared\Game</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\action_def.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\action_timing.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>

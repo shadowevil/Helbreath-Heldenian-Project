@@ -4,6 +4,7 @@
 
 #include "entity_motion.h"
 #include "action_id.h"
+#include "game/action/action_timing.h"
 #include <cmath>
 #include <algorithm>
 
@@ -258,15 +259,6 @@ uint32_t EntityMotion::get_duration_for_action(int action, bool hasHaste, bool f
             break;
     }
 
-    // Apply status modifiers
-    if (hasHaste) {
-        // Haste speeds up movement by ~30%
-        baseDuration = static_cast<uint32_t>(baseDuration * 0.7f);
-    }
-    if (frozen) {
-        // Frozen slows movement by ~25%
-        baseDuration = static_cast<uint32_t>(baseDuration * 1.25f);
-    }
-
-    return baseDuration;
+    // Status modifiers: haste ~30% faster, frozen ~25% slower (formula A in action_timing.h)
+    return hb::shared::action::motion_duration_ms(baseDuration, hasHaste, frozen);
 }

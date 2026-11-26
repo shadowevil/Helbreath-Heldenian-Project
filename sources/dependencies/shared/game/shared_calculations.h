@@ -154,7 +154,7 @@ inline int attack_delay(int weapon_spd, int player_str, int player_angelic_str)
 	return std::max(weapon_spd - (player_str + player_angelic_str) / balance::swing_str_divisor, 0);
 }
 
-inline int swing_time(int atk_delay_value)
+constexpr int swing_time(int atk_delay_value)
 {
 	return balance::swing_frames * (balance::base_frame_time + atk_delay_value * balance::delay_per_frame);
 }

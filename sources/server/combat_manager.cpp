@@ -14,6 +14,7 @@
 #include "packet/shared_packets.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include "game/action/action_timing.h"
 #include "log.h"
 #include "server_log_channels.h"
 
@@ -2041,10 +2042,7 @@ bool CombatManager::check_client_attack_frequency(int client_h, uint32_t client_
 		constexpr int TOLERANCE_MS = 50;
 
 		const auto& status = m_game->m_client_list[client_h]->m_status;
-		int base_swing = hb::shared::calc::swing_time(status.attack_delay);
-		int effective_swing = base_swing;
-		if (status.frozen) effective_swing += hb::shared::balance::swing_frames * (hb::shared::balance::base_frame_time >> 2);
-		if (status.haste)  effective_swing -= hb::shared::balance::swing_frames * static_cast<int>(hb::shared::balance::run_frame_time / 2.3);
+		int effective_swing = hb::shared::action::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste);
 
 		int expectedSwingTime = effective_swing;
 		int threshold = expectedSwingTime - TOLERANCE_MS;

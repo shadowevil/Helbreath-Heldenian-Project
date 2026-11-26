@@ -440,6 +440,8 @@
     <ClInclude Include="..\dependencies\shared\render\renderer_factory.h" />
     <ClInclude Include="..\dependencies\shared\render\resolution_config.h" />
     <ClInclude Include="..\dependencies\shared\game\shared_calculations.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_def.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\action_timing.h" />
     <ClInclude Include="..\dependencies\shared\game\formula_engine.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_loader.h" />

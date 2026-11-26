@@ -9,6 +9,7 @@
 #include "common_types.h"
 #include "benchmark.h"
 #include "entity_motion.h"
+#include "game/action/action_timing.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
 
@@ -1766,7 +1767,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 {
 	int dX, dY, val;
 	uint32_t time, real_time, frame_time;
-	int  delay;
 	int  ret, sound_index;
 	int  dir, total_frame, frame_move_dots;
 	static uint32_t S_dwUpdateTime = GameClock::get_time_ms();
@@ -2002,33 +2002,13 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 					baseFrameTime = m_stFrame[ownerType][ownerAction].m_sFrameTime;
 				}
 
-				// Compute effective frame time with status modifiers
-				switch (ownerAction) {
-				case Type::Attack: // 3
-				case Type::AttackMove:	// 8
-					delay = m_data[dX][dY].m_status.attack_delay * 12;
-					break;
-				case Type::Magic: // 4
-					if (m_game->m_player->m_skill_mastery[4] == 100) delay = -17;
-					else delay = 0;
-					break;
-				default:
-					delay = 0;
-					break;
-				}
-				// v1.42 Frozen
-				if (m_data[dX][dY].m_status.frozen)
-					delay += baseFrameTime >> 2;
-
-				if (m_data[dX][dY].m_status.haste) { // haste
-					int16_t runFrameTime = hb::shared::owner::is_player(ownerType)
-						? PlayerAnim::Run.m_frame_time
-						: m_stFrame[ownerType][Type::Run].m_sFrameTime;
-					delay -= static_cast<int>(runFrameTime / 2.3);
-				}
-
-				// Apply computed delay to animation state
-				frame_time = baseFrameTime + delay;
+				// Compute effective frame time with status modifiers (formula B in action_timing.h)
+				int16_t run_frame_time = hb::shared::owner::is_player(ownerType)
+					? PlayerAnim::Run.m_frame_time
+					: m_stFrame[ownerType][Type::Run].m_sFrameTime;
+				frame_time = hb::shared::action::animation_frame_time_ms(ownerAction, baseFrameTime, run_frame_time,
+					m_data[dX][dY].m_status.attack_delay, m_game->m_player->m_skill_mastery[4] == 100,
+					m_data[dX][dY].m_status.frozen, m_data[dX][dY].m_status.haste);
 				m_data[dX][dY].m_animation.m_frame_time = static_cast<int16_t>(frame_time);
 
 				if (m_data[dX][dY].m_animation.update(time))

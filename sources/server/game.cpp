@@ -31,6 +31,7 @@
 #include "sha256.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include "game/action/action_timing.h"
 #include "item/item_attributes.h"
 #include "object_id_range.h"
 #include "direction_helpers.h"
@@ -5607,10 +5608,7 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 			constexpr int BATCH_TOLERANCE_MS = 100;
 
 			const auto& status = m_client_list[client_h]->m_status;
-			int base_swing = hb::shared::calc::swing_time(status.attack_delay);
-			int effective_swing = base_swing;
-			if (status.frozen) effective_swing += hb::shared::balance::swing_frames * (hb::shared::balance::base_frame_time >> 2);
-			if (status.haste)  effective_swing -= hb::shared::balance::swing_frames * static_cast<int>(hb::shared::balance::run_frame_time / 2.3);
+			int effective_swing = hb::shared::action::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste);
 
 			int singleSwingTime = effective_swing;
 			int batchThreshold = 7 * singleSwingTime - BATCH_TOLERANCE_MS;
