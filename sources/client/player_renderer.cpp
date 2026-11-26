@@ -513,7 +513,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_magic(int indexX, int indexY
 			{
 				if (m_game.get_floating_text().is_occupied(state.m_chat_index))
 				{
-					m_game.get_floating_text().update_position(state.m_chat_index, static_cast<short>(sX), static_cast<short>(sY));
+					m_game.get_floating_text().update_position(state.m_chat_index, static_cast<short>(sX), static_cast<short>(sY), m_game.m_Renderer);
 				}
 				else
 				{
@@ -876,7 +876,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dead(int indexX, int indexY,
 	{
 		if (m_game.get_floating_text().is_valid(state.m_chat_index, state.m_object_id))
 		{
-			m_game.get_floating_text().update_position(state.m_chat_index, static_cast<short>(sX), static_cast<short>(sY));
+			m_game.get_floating_text().update_position(state.m_chat_index, static_cast<short>(sX), static_cast<short>(sY), m_game.m_Renderer);
 		}
 		else
 		{

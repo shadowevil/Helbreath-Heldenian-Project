@@ -172,12 +172,16 @@ floating_text* floating_text_manager::get(int index)
 	return nullptr;
 }
 
-void floating_text_manager::update_position(int index, short sX, short sY)
+void floating_text_manager::update_position(int index, short sX, short sY, const hb::shared::render::IRenderer* renderer)
 {
 	if (index >= 0 && index < max_messages && m_messages[index])
 	{
-		m_messages[index]->m_x = sX;
-		m_messages[index]->m_y = sY;
+		floating_text& msg = *m_messages[index];
+		msg.m_x = sX;
+		msg.m_y = sY;
+		const hb::shared::render::world_subpixel shift = renderer ? renderer->get_world_subpixel() : hb::shared::render::world_subpixel{};
+		msg.m_anchor_shift_x = shift.x;
+		msg.m_anchor_shift_y = shift.y;
 	}
 }
 
@@ -206,7 +210,8 @@ void floating_text_manager::queue_visible(short min_x, short min_y, short max_x,
 		if (m_messages[i]->m_x < min_x || m_messages[i]->m_x > max_x ||
 		    m_messages[i]->m_y < min_y || m_messages[i]->m_y > max_y)
 			continue;
-		queue.add_floating_text(i, {m_messages[i]->m_x, m_messages[i]->m_y});
+		queue.add_floating_text(i, {m_messages[i]->m_x, m_messages[i]->m_y},
+			m_messages[i]->m_anchor_shift_x, m_messages[i]->m_anchor_shift_y);
 	}
 }
 

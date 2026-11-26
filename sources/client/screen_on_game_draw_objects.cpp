@@ -53,14 +53,14 @@ Screen_OnGame::entity_subpixel_scope::entity_subpixel_scope(Screen_OnGame& scree
 	}
 	screen.m_game->m_Renderer->set_world_subpixel(screen.m_camera_subpixel_x - own_x, screen.m_camera_subpixel_y - own_y);
 	// Names follow the origin as applied (snapped to the target's resolution), not as asked
-	const hb::shared::render::world_subpixel applied = screen.m_game->m_Renderer->get_world_subpixel();
-	screen.m_world_overlay.set_anchor_shift(applied.x, applied.y);
+	screen.m_world_overlay.follow_world_origin(screen.m_game->m_Renderer);
 }
 
 Screen_OnGame::entity_subpixel_scope::~entity_subpixel_scope()
 {
+	// Back to the camera's origin; a name queued outside an entity's scope (a corpse) is drawn under it too
 	m_screen.m_game->m_Renderer->set_world_subpixel(m_screen.m_camera_subpixel_x, m_screen.m_camera_subpixel_y);
-	m_screen.m_world_overlay.set_anchor_shift(0.0f, 0.0f);
+	m_screen.m_world_overlay.follow_world_origin(m_screen.m_game->m_Renderer);
 }
 
 // --- DrawObject dispatcher functions ---

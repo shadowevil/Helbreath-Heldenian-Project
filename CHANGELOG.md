@@ -291,3 +291,5 @@ Tools follow the new server config (HH-0158): the drop manager, drop snapshot/re
 Animation sounds and effects come from data (HH-0140, round 2): footsteps, swings, hits, casts, glare and angel stars and the other per-frame sounds and effects now load as frame events from `contents/animations.json` (with the 3.82 set built in), and frames skipped by a slow update still play theirs. Male and female characters keep their own critical, damage and dying sounds.
 
 The server no longer crashes when it shuts down (HH-0155): monsters were deleted twice on the way out, which segfaulted on Linux and gave an access violation on Windows. Both now exit cleanly.
+
+Smoothness round 3 (HH-0141): the vsync fallback no longer switches on and off on 144 Hz monitors and stays put after a few tries, a screen refresh that waits now counts as proof that vsync works, thin HD lines no longer shimmer at window scales under 2x with smoothing off, and chat bubbles stay lined up with the name above a walking monster or player.

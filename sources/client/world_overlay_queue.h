@@ -41,24 +41,27 @@ public:
 		return {ui.x, ui.y};
 	}
 
-	// The world view's sub-pixel origin as applied (IRenderer::get_world_subpixel) for anchors queued from now on, so a
-	// name lands where its entity is drawn, to the nearest unit (HH-0141). 0 outside an entity's draw.
-	void set_anchor_shift(float x, float y)
+	// Take the world view's sub-pixel origin as applied now (IRenderer::get_world_subpixel) for names queued from
+	// now on, so a name lands where its entity is drawn, to the nearest unit (HH-0141). Call after each
+	// set_world_subpixel.
+	void follow_world_origin(const hb::shared::render::IRenderer* renderer)
 	{
-		m_shift_x = x;
-		m_shift_y = y;
+		const hb::shared::render::world_subpixel applied = renderer ? renderer->get_world_subpixel() : hb::shared::render::world_subpixel{};
+		m_shift_x = applied.x;
+		m_shift_y = applied.y;
 	}
 
 	// A text line anchored at world-target pixels, shifted by offset in UI units
 	void add_text(int font_id, point anchor, point offset, std::string text, const hb::shared::text::TextStyle& style)
 	{
-		m_items.emplace_back(text_item{shifted(anchor), offset, font_id, std::move(text), style});
+		m_items.emplace_back(text_item{shifted(anchor, m_shift_x, m_shift_y), offset, font_id, std::move(text), style});
 	}
 
-	// A floating_text_manager message (chat bubble, damage number) by slot, anchored at world-target pixels
-	void add_floating_text(int message_index, point anchor)
+	// A floating_text_manager message (chat bubble, damage number) by slot, anchored at world-target pixels. It is
+	// queued after the entities draw, so it brings the sub-pixel origin its anchor was taken under.
+	void add_floating_text(int message_index, point anchor, float shift_x, float shift_y)
 	{
-		m_items.emplace_back(floating_text_item{shifted(anchor), message_index});
+		m_items.emplace_back(floating_text_item{shifted(anchor, shift_x, shift_y), message_index});
 	}
 
 	// Draw every queued item in queue order (screen space), then empty the queue
@@ -79,10 +82,11 @@ public:
 	}
 
 private:
-	point shifted(point anchor) const
+	// The one rounding for every anchor: names and bubbles of one entity land on the same unit
+	static point shifted(point anchor, float shift_x, float shift_y)
 	{
-		return {static_cast<int>(std::lround(static_cast<float>(anchor.x) - m_shift_x)),
-		        static_cast<int>(std::lround(static_cast<float>(anchor.y) - m_shift_y))};
+		return {static_cast<int>(std::lround(static_cast<float>(anchor.x) - shift_x)),
+		        static_cast<int>(std::lround(static_cast<float>(anchor.y) - shift_y))};
 	}
 
 	float m_shift_x = 0.0f;

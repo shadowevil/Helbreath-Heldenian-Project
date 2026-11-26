@@ -184,6 +184,7 @@ public:
     // any change clears it. monitor_hz 0 = the platform cannot tell (Linux): several windows in a row
     // whose gaps do not sit on one plausible refresh period count as unpaced, and the fallback caps at 60 Hz.
     // The watch keeps running under the fallback and lifts it when gaps spread over whole refreshes again.
+    // A present call that blocks (the display wait) vetoes and lifts the cap and ends the watch for this context.
     void set_vsync_watch(bool vsync, double monitor_hz);
 
 private:
@@ -262,7 +263,8 @@ private:
     // Engine-owned frame timing
     // m_fps_limit is the cap in effect: the requested one, else the vsync fallback
     void apply_frame_cap();
-    void watch_vsync(double present_ms);
+    // present_ms: present-to-present gap; call_ms: time inside the present call (a vsync wait shows here)
+    void watch_vsync(double present_ms, double call_ms);
     static constexpr std::size_t vsync_watch_frames = 120;
     static constexpr double vsync_ignored_ratio = 0.75;  // median gap under 3/4 of the period: not pacing
     static constexpr double vsync_assumed_hz = 60.0;     // the fallback cap where the platform cannot tell the rate
@@ -273,9 +275,18 @@ private:
     static constexpr double vsync_grid_tolerance = 0.15;         // of the period, around each whole multiple
     static constexpr double vsync_paced_grid_share = 0.75;
     static constexpr double vsync_paced_spread_ratio = 0.2;      // p10-p50 spread within a fifth of the median
-    static constexpr int vsync_unpaced_windows_needed = 3;
-    // Under the fallback cap: p25-p75 spread over a quarter of the cap's period means a display paces (lift it)
+    static constexpr int vsync_unpaced_windows_needed = 3;       // unpaced windows in a row before the cap (any rate)
+    // Under the fallback cap: p25-p75 spread over a quarter of the cap's period, and over the cap's own sleep
+    // jitter, means a display paces; that many recovered windows in a row lift it, doubling after each lift
+    // (2, 4, 8); once the last allowed spread lift is undone the cap stays until set_vsync_watch resets
     static constexpr double vsync_recovered_spread_ratio = 0.25;
+    static constexpr double vsync_recovered_spread_floor_ms = 2.5;
+    static constexpr int vsync_lift_windows_needed = 2;
+    static constexpr int vsync_max_spread_lifts = 3;
+    int lift_windows_needed() const { return vsync_lift_windows_needed << m_vsync_lifts; }  // m_vsync_lifts < max here
+    // A median present call this long, and this share of the median gap, means the swap interval is honoured
+    static constexpr double vsync_blocking_floor_ms = 1.0;
+    static constexpr double vsync_blocking_share = 0.25;
     static constexpr double vsync_rate_tolerance_hz = 0.5;       // rates closer than this are the same display rate
     double m_fps_limit;
     double m_requested_fps_limit = 0.0;
@@ -283,8 +294,12 @@ private:
     bool m_vsync_window_changed = true;  // SetRenderWindow since the last set_vsync_watch
     double m_vsync_monitor_hz = 0.0;     // the window's monitor rate; 0 = unknown
     double m_vsync_fallback_hz = 0.0;
-    int m_vsync_unpaced_windows = 0;     // unknown rate: unpaced windows in a row
+    int m_vsync_unpaced_windows = 0;     // unpaced windows in a row
+    int m_vsync_recovered_windows = 0;   // under the fallback: recovered windows in a row
+    int m_vsync_lifts = 0;               // fallback lifts by spread since the last watch reset
+    bool m_vsync_blocking_seen = false;  // presents blocked in this context: vsync honoured, the watch stops
     std::vector<double> m_vsync_samples;
+    std::vector<double> m_vsync_call_samples;
     bool m_skip_frame;
     std::chrono::steady_clock::time_point m_lastPresentTime;
     std::chrono::steady_clock::duration m_targetFrameDuration;

@@ -287,7 +287,11 @@ void SFMLRenderer::set_vsync_watch(bool vsync, double monitor_hz)
     {
         m_vsync_fallback_hz = 0.0;
         m_vsync_unpaced_windows = 0;
+        m_vsync_recovered_windows = 0;
+        m_vsync_lifts = 0;
+        m_vsync_blocking_seen = false;
         m_vsync_samples.clear();
+        m_vsync_call_samples.clear();
     }
     apply_frame_cap();
 }
@@ -314,60 +318,100 @@ namespace
     }
 }
 
-void SFMLRenderer::watch_vsync(double present_ms)
+void SFMLRenderer::watch_vsync(double present_ms, double call_ms)
 {
-    // Only while vsync paces, or the fallback cap stands in for it; a requested software cap paces by itself
-    if (!m_vsync_watch || m_requested_fps_limit > 0.0)
+    // Only while vsync paces, or the fallback cap stands in for it; a requested software cap paces by itself.
+    // Once presents have blocked in this context the swap interval is known to be honoured: nothing to watch.
+    if (!m_vsync_watch || m_requested_fps_limit > 0.0 || m_vsync_blocking_seen)
         return;
     m_vsync_samples.push_back(present_ms);
+    m_vsync_call_samples.push_back(call_ms);
     if (m_vsync_samples.size() < vsync_watch_frames)
         return;
     std::sort(m_vsync_samples.begin(), m_vsync_samples.end());
+    std::sort(m_vsync_call_samples.begin(), m_vsync_call_samples.end());
     const double median_ms = sorted_percentile(m_vsync_samples, 0.5);
     const double low_spread_ms = median_ms - sorted_percentile(m_vsync_samples, 0.1);
     const double quartile_spread_ms = sorted_percentile(m_vsync_samples, 0.75) - sorted_percentile(m_vsync_samples, 0.25);
     const double grid_share = share_on_period_grid(m_vsync_samples, median_ms, vsync_grid_tolerance);
+    const double median_call_ms = sorted_percentile(m_vsync_call_samples, 0.5);
     m_vsync_samples.clear();
+    m_vsync_call_samples.clear();
 
-    if (m_vsync_fallback_hz > 0.0)
+    // The present call itself waiting for the display is direct evidence the swap interval is honoured (an ignored
+    // one returns at once). Its absence proves nothing: some drivers wait in the next frame's first GL call, and
+    // a variable-refresh display below its top rate presents without waiting. So blocking only ever vetoes the
+    // cap, and it latches for this context: a VRR display that blocked once at its top rate (cheap menu frames)
+    // is never capped later when the world runs below that rate and the gaps stop sitting on any grid.
+    // At a known rate the gaps must also be refresh-length: a GPU-bound loop with vsync forced off can block in
+    // present too, but faster than the display, and must not latch.
+    const bool refresh_length = m_vsync_monitor_hz <= 0.0 || median_ms >= (1000.0 / m_vsync_monitor_hz) * vsync_ignored_ratio;
+    if (refresh_length && median_call_ms >= vsync_blocking_floor_ms && median_call_ms >= median_ms * vsync_blocking_share)
     {
-        // Under the fallback cap an ignored swap interval presents on the cap's own steady period; gaps spread
-        // over whole refreshes instead mean the display paces after all (the driver honours vsync again, or
-        // the verdict was wrong): lift the cap
-        if (quartile_spread_ms > (1000.0 / m_vsync_fallback_hz) * vsync_recovered_spread_ratio)
+        m_vsync_blocking_seen = true;  // the watch stops until set_vsync_watch resets it, counters with it
+        if (m_vsync_fallback_hz > 0.0)
         {
-            hb::logger::log("VSync is pacing frames again (p25-p75 spread {:.2f} ms under the {:.2f} Hz cap): cap lifted",
-                quartile_spread_ms, m_vsync_fallback_hz);
+            hb::logger::log("VSync is pacing frames again (present call median {:.2f} ms under the {:.2f} Hz cap): cap lifted",
+                median_call_ms, m_vsync_fallback_hz);
             m_vsync_fallback_hz = 0.0;
-            m_vsync_unpaced_windows = 0;
             apply_frame_cap();
         }
         return;
     }
 
+    if (m_vsync_fallback_hz > 0.0)
+    {
+        // Under the fallback cap an ignored swap interval presents on the cap's own steady period; gaps spread
+        // over whole refreshes instead mean the display paces after all (the driver honours vsync again, or
+        // the verdict was wrong). The cap's own 1 ms sleep spreads its gaps by a millisecond or two, a large
+        // share of a 144 Hz period, hence the floor. Several such windows in a row lift it, twice as many after
+        // each lift that had to be undone; after the last allowed spread lift is undone the cap stays for this
+        // context (something other than the display fakes the spread) and only a blocking present lifts it.
+        if (m_vsync_lifts >= vsync_max_spread_lifts)
+            return;
+        const double period_ms = 1000.0 / m_vsync_fallback_hz;
+        const bool recovered = quartile_spread_ms > (std::max)(period_ms * vsync_recovered_spread_ratio, vsync_recovered_spread_floor_ms);
+        if (!recovered)
+        {
+            m_vsync_recovered_windows = 0;
+            return;
+        }
+        if (++m_vsync_recovered_windows < lift_windows_needed())
+            return;
+        hb::logger::log("VSync is pacing frames again (p25-p75 spread {:.2f} ms under the {:.2f} Hz cap, {} windows): cap lifted",
+            quartile_spread_ms, m_vsync_fallback_hz, m_vsync_recovered_windows);
+        m_vsync_fallback_hz = 0.0;
+        m_vsync_unpaced_windows = 0;
+        m_vsync_recovered_windows = 0;
+        ++m_vsync_lifts;
+        apply_frame_cap();
+        return;
+    }
+
+    // Several unpaced windows in a row, at a known rate or not, so a hitch or a burst of missed refreshes
+    // does not cap
+    bool paced = false;
     if (m_vsync_monitor_hz > 0.0)
     {
         // Against the known refresh period
-        if (median_ms >= (1000.0 / m_vsync_monitor_hz) * vsync_ignored_ratio)
-            return;
+        paced = median_ms >= (1000.0 / m_vsync_monitor_hz) * vsync_ignored_ratio;
     }
     else
     {
         // The platform cannot tell the rate (Linux): vsync-paced gaps sit on whole multiples of one period (a
-        // missed refresh is two) with little spread below the median, at a period no display beats. Only
-        // several unpaced windows in a row count, so a hitch or a burst of missed refreshes does not cap.
+        // missed refresh is two) with little spread below the median, at a period no display beats.
         // A steady CPU-bound rate with vsync ignored also sits on a grid, so it is not caught here.
-        const bool paced = median_ms >= 1000.0 / vsync_fastest_plausible_hz
+        paced = median_ms >= 1000.0 / vsync_fastest_plausible_hz
             && grid_share >= vsync_paced_grid_share
             && low_spread_ms <= median_ms * vsync_paced_spread_ratio;
-        if (paced)
-        {
-            m_vsync_unpaced_windows = 0;
-            return;
-        }
-        if (++m_vsync_unpaced_windows < vsync_unpaced_windows_needed)
-            return;
     }
+    if (paced)
+    {
+        m_vsync_unpaced_windows = 0;
+        return;
+    }
+    if (++m_vsync_unpaced_windows < vsync_unpaced_windows_needed)
+        return;
 
     // The window may have moved to a faster monitor since the rate was read: judge again at the new rate
     if (m_render_window && m_vsync_monitor_hz > 0.0)
@@ -376,6 +420,7 @@ void SFMLRenderer::watch_vsync(double present_ms)
         if (current_hz > 0.0 && std::abs(current_hz - m_vsync_monitor_hz) >= vsync_rate_tolerance_hz)
         {
             m_vsync_monitor_hz = current_hz;
+            m_vsync_unpaced_windows = 0;
             return;
         }
     }
@@ -384,8 +429,9 @@ void SFMLRenderer::watch_vsync(double present_ms)
     m_vsync_fallback_hz = m_vsync_monitor_hz > 0.0 ? m_vsync_monitor_hz : vsync_assumed_hz;
     apply_frame_cap();
     m_vsync_unpaced_windows = 0;
-    hb::logger::warn("VSync is not pacing frames (median {:.2f} ms, p10-p50 spread {:.2f} ms, {:.0f}% on its grid, monitor {:.2f} Hz): capping at {:.2f} Hz",
-        median_ms, low_spread_ms, grid_share * 100.0, m_vsync_monitor_hz, m_vsync_fallback_hz);
+    m_vsync_recovered_windows = 0;
+    hb::logger::warn("VSync is not pacing frames (median {:.2f} ms, p10-p50 spread {:.2f} ms, {:.0f}% on its grid, present call {:.2f} ms, monitor {:.2f} Hz): capping at {:.2f} Hz, {} of {} spread lifts used",
+        median_ms, low_spread_ms, grid_share * 100.0, median_call_ms, m_vsync_monitor_hz, m_vsync_fallback_hz, m_vsync_lifts, vsync_max_spread_lifts);
 }
 
 void SFMLRenderer::apply_frame_cap()
@@ -630,10 +676,25 @@ void SFMLRenderer::begin_world()
 
 void SFMLRenderer::fit_world_target()
 {
-    // The smallest whole factor that puts at least one target pixel on each window pixel, capped
-    const float scale = (std::max)(m_world_rect.size.x / static_cast<float>(m_width),
-                                   m_world_rect.size.y / static_cast<float>(m_height));
-    const int wanted = std::clamp(static_cast<int>(std::ceil(scale - 0.01f)), 1, m_world_supersample_limit);
+    // Smoothing on: the smallest whole factor that puts at least one target pixel on each window pixel, capped;
+    // the bilinear composite filters any minification. Smoothing off: the largest factor the window still
+    // magnifies on both axes. A nearest composite that minifies (2x at a 1.5x window) drops every fourth target
+    // row and column, so high-resolution art loses thin lines, and as the camera steps half a unit the dropped
+    // ones move across it: a shimmer while walking. Below 2x that keeps the whole-pixel camera (as before HH-0141).
+    // Smoothing off compares whole window pixels: a factor whose target is wider or taller than the world rect
+    // by even one pixel minifies.
+    int whole = 1;
+    if (m_upscale_smoothing)
+    {
+        whole = static_cast<int>(std::ceil((std::max)(m_world_rect.size.x / static_cast<float>(m_width),
+                                                      m_world_rect.size.y / static_cast<float>(m_height)) - 0.01f));
+    }
+    else if (m_width > 0 && m_height > 0)
+    {
+        whole = static_cast<int>((std::min)(std::lround(m_world_rect.size.x) / m_width,
+                                            std::lround(m_world_rect.size.y) / m_height));
+    }
+    const int wanted = std::clamp(whole, 1, m_world_supersample_limit);
     if (wanted == m_world_supersample)
         return;
 
@@ -796,6 +857,7 @@ void SFMLRenderer::end_frame()
 
     if (m_render_window && m_render_window->isOpen())
     {
+        const auto present_start = std::chrono::steady_clock::now();
         m_render_window->display();
 
         // Track frame metrics at the actual point of present
@@ -815,7 +877,7 @@ void SFMLRenderer::end_frame()
         auto elapsed = std::chrono::duration<double>(now - m_lastPresentedFrameTime);
         m_delta_time = elapsed.count();
         m_lastPresentedFrameTime = now;
-        watch_vsync(m_delta_time * 1000.0);
+        watch_vsync(m_delta_time * 1000.0, std::chrono::duration<double, std::milli>(now - present_start).count());
 
         m_framesThisSecond++;
         m_fps_accumulator += m_delta_time;

@@ -645,6 +645,8 @@ void Screen_OnGame::on_render()
     // Main scene rendering: world pass into the world target, its view at the camera's sub-pixel origin
     m_game->m_Renderer->begin_world();
     m_game->m_Renderer->set_world_subpixel(m_camera_subpixel_x, m_camera_subpixel_y);
+    // Names queued outside an entity's scope (corpses) follow the camera's origin as applied
+    m_world_overlay.follow_world_origin(m_game->m_Renderer);
 
 #ifdef DEF_CLAUDE_TESTING
     {
