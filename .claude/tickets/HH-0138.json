@@ -1,0 +1,24 @@
+{
+  "id": "HH-0138",
+  "summary": "General tab: local date/time and server time with seconds",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:35Z",
+  "updated": "2026-11-26T15:10:35Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0136"
+    ]
+  },
+  "body": "Add the two clocks to the System Menu General tab with CControls, updating every second.\n\n**Done when:** both show and tick, screenshot.\n\nPart of HH-0136.\n\nSource: user, 2026-11-26."
+}

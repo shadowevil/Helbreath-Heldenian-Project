@@ -1,0 +1,24 @@
+{
+  "id": "HH-0133",
+  "summary": "P2: client intent resolver and controller state machine (wire unchanged)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:33Z",
+  "updated": "2026-11-26T15:10:33Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "One intent resolver replaces the ~6 copied click blocks; the controller owns idle/acting/awaiting/hold and unlocks from the action's duration, not the render animation; the 100 ms post-action hold.\n\n**Done when:** the four unlock paths in `screen_on_game.cpp` and the 300 ms self-disconnect are gone, and play feels the same.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+}

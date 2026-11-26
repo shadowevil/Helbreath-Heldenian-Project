@@ -1,0 +1,24 @@
+{
+  "id": "HH-0131",
+  "summary": "P0: shared action table and one timing formula (no behaviour change)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:33Z",
+  "updated": "2026-11-26T15:10:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "Add `shared/game/action/` with the action-definition table (duration, hit timing = instant, moves, range, cost, interruptible, blocking, post-action hold) and one duration/haste/frozen formula. Route the client `PlayerAnim`, `entity_motion.h` durations and the server swing checks through it with today's numbers.\n\n**Done when:** builds on both sides, every timing reads from the table, and a before/after timing dump matches exactly.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+}

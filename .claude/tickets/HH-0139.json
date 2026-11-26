@@ -1,0 +1,21 @@
+{
+  "id": "HH-0139",
+  "summary": "Direction-Bow can hit its main target up to 8 times per arrow",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:35Z",
+  "updated": "2026-11-26T15:10:35Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "In the attack handler the Direction-Bow (item 874) walks tiles 2..9 along the aim line and hits each owner; the extra hit on the main target (`abs(tdX-dX)<=1 && abs(tdY-dY)<=1`) sits inside that loop, so a target near the aim point is hit once per pass, up to 8 times (`sources/server/game.cpp:5774` as of 2026-11-26). Read from code, not tested.\n\n**Done when:** the main target is hit once per arrow, checked against the Original-Helbreath source, and tested live.\n\nSource: action-system server trace, 2026-11-26."
+}

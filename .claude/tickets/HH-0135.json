@@ -1,0 +1,24 @@
+{
+  "id": "HH-0135",
+  "summary": "P4: NPCs on the shared pipeline; scheduler replaces delay_event; split calculate_attack_effect",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:34Z",
+  "updated": "2026-11-26T15:10:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+}

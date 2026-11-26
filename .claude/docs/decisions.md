@@ -62,5 +62,9 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-037 Every inset uses the standard kit inset; only a nested inset may get another shade, asked first. Read before drawing a recessed panel in a dialog.
 - d-039 No bitmap fonts: every font is a TTF; AvQest is cleared to ship. Read before adding or keeping any text drawn from a sprite sheet.
 
+## Action system and time (`decisions/action-system.md`)
+- d-040 Action/reaction overhaul keeps today's feel and frame timings, takes SDL's structure, adopts the 100 ms post-action hold. Read before changing actions, combat timing or the action plan.
+- d-041 Server time sync like SDL's; the General tab shows date, time and server time with seconds. Read before changing time sync or that tab.
+
 ## Graphics protocol (`decisions/graphics-protocol.md`)
 - d-038 Display capabilities (real refresh rate, window modes, mode lists) are specified in the graphics protocol and implemented by every backend, never called on SFML directly. Read before adding a display or window feature.

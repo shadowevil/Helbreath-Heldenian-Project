@@ -1,0 +1,24 @@
+{
+  "id": "HH-0134",
+  "summary": "P3: protocol: move sequence numbers, typed reject reasons, typed event payloads",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:34Z",
+  "updated": "2026-11-26T15:10:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+}

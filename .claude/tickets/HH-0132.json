@@ -1,0 +1,24 @@
+{
+  "id": "HH-0132",
+  "summary": "P1: server action pipeline, per-entity action state, reactions (wire unchanged)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:10:33Z",
+  "updated": "2026-11-26T15:10:33Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "One validate -> begin -> resolve -> emit path; `action_state` on the server clock with a rolling budget and reject-per-action; the HP funnel; typed reaction events; one broadcast function.\n\n**Done when:** the `client_motion_handler` switch boilerplate is gone, players behave as before, and timing violations reject instead of kick.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+}
