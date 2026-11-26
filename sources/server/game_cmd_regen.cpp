@@ -1,5 +1,6 @@
 #include "game_cmd_regen.h"
 #include "game.h"
+#include "action/health.h"
 #include <cstring>
 #include <cstdio>
 
@@ -24,7 +25,8 @@ bool GameCmdRegen::execute(CGame* game, int client_h, const char* args)
 	if (game->m_client_list[target_h] == nullptr)
 		return true;
 
-	game->m_client_list[target_h]->m_hp = game->get_max_hp(target_h);
+	hb::server::action::health::set(*game, hb::server::action::health::player(target_h), game->get_max_hp(target_h),
+		hb::server::action::hp_cause::restore);
 	game->m_client_list[target_h]->m_mp = game->get_max_mp(target_h);
 	game->m_client_list[target_h]->m_sp = game->get_max_sp(target_h);
 	game->m_client_list[target_h]->m_hunger_status = 100;

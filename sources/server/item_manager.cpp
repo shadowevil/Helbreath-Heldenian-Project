@@ -24,6 +24,7 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include "time_utils.h"
+#include "action/health.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::direction;
@@ -37,6 +38,8 @@ namespace sock = hb::shared::net::socket;
 namespace dynamic_object = hb::shared::dynamic_object;
 namespace smap = hb::server::map;
 namespace sdelay = hb::server::delay_event;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
 using namespace hb::server::npc;
 using namespace hb::server::skill;
 
@@ -2002,9 +2005,8 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					v3 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value3;
 				}
 
-				m_game->m_client_list[client_h]->m_hp += (m_game->dice(v1, v2) + v3);
-				if (m_game->m_client_list[client_h]->m_hp > max) m_game->m_client_list[client_h]->m_hp = max;
-				if (m_game->m_client_list[client_h]->m_hp <= 0)   m_game->m_client_list[client_h]->m_hp = 1;
+				health::apply_delta(*m_game, health::player(client_h), static_cast<int>(m_game->dice(v1, v2) + v3), {}, hp_cause::potion,
+					{.max = max, .floor = 1});
 
 				effect_result = 1;
 			}
@@ -3607,7 +3609,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 
 	// Snoopy: Bonus for Angels	
 	m_game->m_client_list[client_h]->m_defense_ratio += m_game->m_client_list[client_h]->m_angelic_dex * 2;
-	if (m_game->m_client_list[client_h]->m_hp > m_game->get_max_hp(client_h)) m_game->m_client_list[client_h]->m_hp = m_game->get_max_hp(client_h);
+	health::limit_to(*m_game, health::player(client_h), m_game->get_max_hp(client_h));
 	if (m_game->m_client_list[client_h]->m_mp > m_game->get_max_mp(client_h)) m_game->m_client_list[client_h]->m_mp = m_game->get_max_mp(client_h);
 	if (m_game->m_client_list[client_h]->m_sp > m_game->get_max_sp(client_h)) m_game->m_client_list[client_h]->m_sp = m_game->get_max_sp(client_h);
 	m_game->send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
@@ -3958,7 +3960,7 @@ void ItemManager::check_unique_item_equipment(int client_h)
 					m_game->send_notify_msg(0, client_h, Notify::ItemReleased, m_game->m_client_list[client_h]->m_item_list[i]->m_equip_pos, i, 0, 0);
 					release_item_handler(client_h, i, true);
 					damage = m_game->dice(10, 10);
-					m_game->m_client_list[client_h]->m_hp -= damage;
+					health::apply_delta(*m_game, health::player(client_h), -damage, {}, hp_cause::item_curse);
 					if (m_game->m_client_list[client_h]->m_hp <= 0) {
 						m_game->m_combat_manager->client_killed_handler(client_h, 0, 0, damage);
 					}

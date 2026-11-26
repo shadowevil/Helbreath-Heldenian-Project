@@ -271,3 +271,5 @@ If the desktop resolution changes while the game is open (for example over Remot
 The HP / MP / SP numbers use Wine's real bold Tahoma (shipped beside the regular face, LGPL 2.1) instead of a fake bold that split into two copies at higher resolutions.
 
 Knockback steps are only accepted after the server knocked the player back (one per knockback, within 5 seconds, in a matching direction); walking into walls now costs a little of the movement budget; a run with no stamina moves as a walk (HH-0153).
+
+Server internals (HH-0132): every player HP change now goes through one function, actions announce typed events (started, moved, hit, damaged, killed, interrupted) that other systems listen to, and player motion is broadcast from one place. Gameplay is unchanged.

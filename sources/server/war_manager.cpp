@@ -21,6 +21,7 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include "time_utils.h"
+#include "action/health.h"
 
 using namespace hb::shared::net;
 
@@ -798,7 +799,8 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 				damage = 0;
 			}
 
-			m_game->m_client_list[i]->m_hp -= damage;
+			hb::server::action::health::apply_delta(*m_game, hb::server::action::health::player(i), -damage, {},
+				hb::server::action::hp_cause::meteor);
 			if (m_game->m_client_list[i]->m_hp <= 0) {
 				m_game->m_combat_manager->client_killed_handler(i, 0, 0, damage);
 				m_game->m_meteor_strike_result.casualties++;

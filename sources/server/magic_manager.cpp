@@ -16,6 +16,7 @@
 #include "game_config_sqlite_store.h"
 #include "log.h"
 #include "server_log_channels.h"
+#include "action/health.h"
 
 using namespace hb::shared::net;
 
@@ -29,6 +30,8 @@ namespace sock = hb::shared::net::socket;
 namespace dynamic_object = hb::shared::dynamic_object;
 namespace smap = hb::server::map;
 namespace sdelay = hb::server::delay_event;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
 using namespace hb::server::npc;
 using namespace hb::server::skill;
 
@@ -2409,7 +2412,7 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 				// Set Deadflag to Alive. 
 				m_game->m_client_list[owner_h]->m_is_killed = false;
 				// Player's HP becomes half of the Max HP. 
-				m_game->m_client_list[owner_h]->m_hp = m_game->get_max_hp(owner_h) / 2;
+				health::set(*m_game, health::player(owner_h), m_game->get_max_hp(owner_h) / 2, hp_cause::revive);
 				// Send new HP to Player. 
 				m_game->send_notify_msg(0, owner_h, Notify::Hp, 0, 0, 0, 0);
 				// Make Player stand up. (Currently, by a fake damage). 

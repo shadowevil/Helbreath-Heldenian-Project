@@ -8,6 +8,7 @@
 #include "entity_manager.h"
 #include "packet/shared_packets.h"
 #include "entity/dynamic_object_id.h"
+#include "action/health.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -15,6 +16,8 @@ using namespace hb::shared::direction;
 using namespace hb::server::config;
 namespace sdelay = hb::server::delay_event;
 namespace dynamic_object = hb::shared::dynamic_object;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
 
 extern char G_cTxt[512];
 
@@ -170,7 +173,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 								else damage = m_game->dice(1, 8);
 
 								// New 17/05/2004 Changed
-								m_game->m_client_list[owner_h]->m_hp -= damage;
+								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 								if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 									m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -265,7 +268,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 								damage = m_game->dice(3, 3) + 5;
 
-								m_game->m_client_list[owner_h]->m_hp -= damage;
+								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 								if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 									m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -354,7 +357,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 						if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != 0) &&
 							(m_game->m_client_list[owner_h]->m_hp > 0)) {
 							damage = m_game->dice(3, 2);
-							m_game->m_client_list[owner_h]->m_hp -= damage;
+							health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 							if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 								m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -397,7 +400,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 
 								damage = m_game->dice(1, 6);
 								// New 17/05/2004
-								m_game->m_client_list[owner_h]->m_hp -= damage;
+								health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 								if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 									m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);
@@ -470,7 +473,7 @@ void DynamicObjectManager::dynamic_object_effect_processor()
 						if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != 0) &&
 							(m_game->m_client_list[owner_h]->m_hp > 0)) {
 							damage = m_game->dice(1, 6);
-							m_game->m_client_list[owner_h]->m_hp -= damage;
+							health::apply_delta(*m_game, health::player(owner_h), -damage, {}, hp_cause::field);
 
 							if (m_game->m_client_list[owner_h]->m_hp <= 0) {
 								m_game->m_combat_manager->client_killed_handler(owner_h, owner_h, owner_type, damage);

@@ -17,12 +17,15 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # ---------------------------------------------------------------------------
-# Server sources (59 .cpp files)
+# Server sources (62 .cpp files)
 # ---------------------------------------------------------------------------
 set(SERVER_SOURCES
     account_sqlite_store.cpp
     action/action_pipeline.cpp
     action/action_state.cpp
+    action/broadcast.cpp
+    action/health.cpp
+    action/reactions.cpp
     client.cpp
     cmd_broadcast.cpp
     cmd_give_item.cpp

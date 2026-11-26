@@ -432,6 +432,15 @@
     <ClInclude Include="action\action_pipeline.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="action\broadcast.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\health.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="action\reactions.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
@@ -530,6 +539,15 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="action\action_pipeline.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\broadcast.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\health.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\reactions.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="regen_manager.cpp">

@@ -8,7 +8,9 @@
 //   resolve   the existing per-action handlers, unchanged. Resolution is instant (3.82 feel).
 //   begin     charge the accepted action to the budget. It comes after resolve because resolution is instant and
 //             only an action the handler accepted is charged; a later phase with delayed resolution moves it.
-//   emit      the reply and broadcast each action sent before, then the post-steps (killed check, clock records).
+//   emit      the reaction events (action_started, then moved when the tile changed; reactions.h), the one
+//             motion broadcast (broadcast.h) with what ran around it in 3.82, then the post-steps (killed check,
+//             clock records).
 //
 // Players only. The wire is unchanged: no new replies, the client sees the same 3.82 messages.
 

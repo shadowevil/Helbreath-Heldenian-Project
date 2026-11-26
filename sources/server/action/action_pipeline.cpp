@@ -1,4 +1,6 @@
 #include "action_pipeline.h"
+#include "broadcast.h"
+#include "reactions.h"
 
 #include <algorithm>
 #include <array>
@@ -307,13 +309,14 @@ namespace
 		}
 	}
 
-	// Broadcast of an accepted action, with what ran just before and after it in 3.82.
+	// Broadcast of an accepted action (broadcast.h), with what ran just before and after it in 3.82.
 	void emit_accepted(CGame& game, int client_h, const motion_request& request)
 	{
 		CClient* client = game.m_client_list[client_h];
-		int v1 = 0;
-		short v2 = 0;
-		short v3 = 0;
+		if (client == nullptr)
+		{
+			return;
+		}
 		switch (request.action)
 		{
 		case Type::Attack:
@@ -322,24 +325,15 @@ namespace
 				client->m_super_attack_left = std::max(client->m_super_attack_left - 1, 0);
 				game.send_notify_msg(0, client_h, hb::shared::net::Notify::SuperAttackLeft, 0, 0, 0, 0);
 			}
-			v1 = request.dx;
-			v2 = request.dy;
-			v3 = request.type;
 			break;
 		case Type::Magic:
 			client->m_magic_pause_time = true;
-			v1 = request.dx;
-			v2 = 10;
-			break;
-		case Type::DamageMove:
-			v1 = client->m_last_damage;
 			break;
 		default:
 			break;
 		}
 
-		game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, hb::shared::net::MsgId::EventMotion,
-			static_cast<uint16_t>(request.action), v1, v2, v3);
+		broadcast_motion(game, client_h, request.action, build_motion_payload(*client, request));
 
 		switch (request.action)
 		{
@@ -442,6 +436,9 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	}
 
 	// Handlers can disconnect the client: re-read the slot after every call into them.
+	const short from_x = client->m_x;
+	const short from_y = client->m_y;
+	const char from_map = client->m_map_index;
 	const int result = resolve(game, client_h, request);
 	client = game.m_client_list[client_h];
 	if (client != nullptr)
@@ -449,6 +446,15 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		if (result == 1)
 		{
 			client->m_action_state.begin(request.action, now, cost_ms);
+			// Listeners run before the broadcast; emit_accepted re-reads the slot.
+			reaction_bus& bus = reactions();
+			bus.on_action_started.emit({game, client_h, request.action, now});
+			client = game.m_client_list[client_h];
+			if (client != nullptr && (client->m_x != from_x || client->m_y != from_y || client->m_map_index != from_map))
+			{
+				bus.on_moved.emit({game, client_h, request.action, from_map, from_x, from_y, client->m_map_index, client->m_x,
+					client->m_y});
+			}
 			emit_accepted(game, client_h, request);
 		}
 		else if (result == 2)

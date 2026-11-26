@@ -5,6 +5,7 @@
 #include "client.h"
 #include "combat_manager.h"
 #include "shared_calculations.h"
+#include "action/health.h"
 #include "log.h"
 #include <algorithm>
 
@@ -58,11 +59,8 @@ void RegenManager::tick_hp(int client_h, uint32_t time, int hunger_delay_ms)
 			if (m_game->m_client_list[client_h]->m_hp < max_hp)
 			{
 				int amount = calc_hp_regen(client_h);
-				m_game->m_client_list[client_h]->m_hp += amount;
-				if (m_game->m_client_list[client_h]->m_hp > max_hp)
-					m_game->m_client_list[client_h]->m_hp = max_hp;
-				if (m_game->m_client_list[client_h]->m_hp <= 0)
-					m_game->m_client_list[client_h]->m_hp = 0;
+				hb::server::action::health::apply_delta(*m_game, hb::server::action::health::player(client_h), amount, {},
+					hb::server::action::hp_cause::regen, {.max = max_hp, .floor = 0});
 				m_game->send_notify_msg(0, client_h, Notify::Hp, 0, 0, 0, 0);
 			}
 		}

@@ -33,6 +33,8 @@
 #include "balance_constants.h"
 #include "game/action/action_timing.h"
 #include "action/action_pipeline.h"
+#include "action/health.h"
+#include "action/reactions.h"
 #include "item/item_attributes.h"
 #include "object_id_range.h"
 #include "direction_helpers.h"
@@ -66,6 +68,8 @@ namespace squest = hb::server::quest;
 namespace sdelay = hb::server::delay_event;
 namespace sock = hb::shared::net::socket;
 namespace dynamic_object = hb::shared::dynamic_object;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
 
 using namespace hb::shared::action;
 using namespace hb::shared::direction;
@@ -827,6 +831,8 @@ bool CGame::init()
 
 	hb::logger::log("Initializing game server");
 
+	hb::server::action::install_core_listeners();
+
 	for(int i = 0; i < MaxClients + 1; i++)
 		m_client_shortcut[i] = 0;
 
@@ -1537,11 +1543,12 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 			else {
 				damage = dice(2, 4);
 
-				m_client_list[client_h]->m_hp -= damage;
+				health::apply_delta(*this, health::player(client_h), -damage, {}, hp_cause::spike);
 			}
 		}
 
-		if (m_client_list[client_h]->m_hp <= 0) m_client_list[client_h]->m_hp = 0;
+		// Every step floors HP at 0, spike or not; the pipeline runs the killed handler after the move.
+		health::floor_at(*this, health::player(client_h), 0);
 
 		writer.Reset();
 		auto* pkt = writer.Append<hb::net::PacketResponseMotionMoveConfirm>();
@@ -4573,7 +4580,7 @@ bool CGame::load_player_data_from_db(int client_h)
 
 	m_client_list[client_h]->m_x = (short)state.map_x;
 	m_client_list[client_h]->m_y = (short)state.map_y;
-	m_client_list[client_h]->m_hp = state.hp;
+	health::set(*this, health::player(client_h), state.hp, hp_cause::load);
 	m_client_list[client_h]->m_mp = state.mp;
 	m_client_list[client_h]->m_sp = state.sp;
 	m_client_list[client_h]->m_level = state.level;
@@ -6324,7 +6331,7 @@ void CGame::client_common_handler(int client_h, char* data)
 			// Unequip items the player no longer meets requirements for
 			m_item_manager->validate_equipped_items(client_h);
 			// Clamp HP/MP/SP to new maximums
-			p->m_hp = get_max_hp(client_h);
+			health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::restore);
 			p->m_mp = get_max_mp(client_h);
 			p->m_sp = get_max_sp(client_h);
 			send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
@@ -6449,7 +6456,7 @@ void CGame::client_common_handler(int client_h, char* data)
 				m_client_list[client_h]->m_levelup_pool = 0;
 
 			// Clamp HP/MP/SP — check_character_data() kicks if HP > max
-			m_client_list[client_h]->m_hp = std::min(m_client_list[client_h]->m_hp, get_max_hp(client_h));
+			health::limit_to(*this, health::player(client_h), get_max_hp(client_h));
 			m_client_list[client_h]->m_mp = std::min(m_client_list[client_h]->m_mp, get_max_mp(client_h));
 			m_client_list[client_h]->m_sp = std::min(m_client_list[client_h]->m_sp, get_max_sp(client_h));
 			send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
@@ -9334,7 +9341,7 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 	m_client_list[client_h]->m_charisma -= cChar;
 
 	// Recalculate derived stats
-	m_client_list[client_h]->m_hp = get_max_hp(client_h);
+	health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::restore);
 	m_client_list[client_h]->m_mp = get_max_mp(client_h);
 	m_client_list[client_h]->m_sp = get_max_sp(client_h);
 	send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
@@ -11167,7 +11174,7 @@ void CGame::request_restart_handler(int client_h)
 		}
 
 		m_client_list[client_h]->m_is_killed = false;
-		m_client_list[client_h]->m_hp = get_max_hp(client_h);
+		health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::revive);
 		m_client_list[client_h]->m_hunger_status = 100;
 
 		std::memset(tmp_map, 0, sizeof(tmp_map));
@@ -12054,8 +12061,8 @@ void CGame::request_resurrect_player(int client_h, bool resurrect)
 	hb::logger::log("Resurrect Player! {}", m_client_list[client_h]->m_char_name);
 
 	m_client_list[client_h]->m_is_killed = false;
-	// Player's HP becomes half of the Max HP. 
-	m_client_list[client_h]->m_hp = get_max_hp(client_h) / 2;
+	// Player's HP becomes half of the Max HP.
+	health::set(*this, health::player(client_h), get_max_hp(client_h) / 2, hp_cause::revive);
 	// Player's MP
 	m_client_list[client_h]->m_mp = get_max_mp(client_h);
 	// Player's SP
@@ -13525,10 +13532,11 @@ void CGame::StormBringer(int client_h, short dX, short dY)
 						damage = dice(v1,v2)+v3;
 					}
 
-					m_client_list[owner]->m_hp -= damage;
+					// This kill bypasses client_killed_handler (3.82), so it emits no killed event.
+					health::apply_delta(*this, health::player(owner), -damage, health::player(client_h), hp_cause::weapon_special);
 					if (m_client_list[owner]->m_hp <= 0){
 						attacker_weapon = 1;
-						m_client_list[owner]->m_hp = 0;
+						health::set(*this, health::player(owner), 0, hp_cause::death);
 
 						m_client_list[owner]->m_is_killed = true;
 						m_client_list[owner]->m_last_damage = damage;
@@ -14359,7 +14367,7 @@ void CGame::reprocess_online_player(int client_h)
 	int max_hp = get_max_hp(client_h);
 	int max_mp = get_max_mp(client_h);
 	int max_sp = get_max_sp(client_h);
-	if (p->m_hp > max_hp) p->m_hp = max_hp;
+	health::limit_to(*this, health::player(client_h), max_hp);
 	if (p->m_mp > max_mp) p->m_mp = max_mp;
 	if (p->m_sp > max_sp) p->m_sp = max_sp;
 
@@ -14492,7 +14500,7 @@ bool CGame::reload_formulas()
 		int max_mp = get_max_mp(i);
 		int max_sp = get_max_sp(i);
 
-		if (m_client_list[i]->m_hp > max_hp) m_client_list[i]->m_hp = max_hp;
+		health::limit_to(*this, health::player(i), max_hp);
 		if (m_client_list[i]->m_mp > max_mp) m_client_list[i]->m_mp = max_mp;
 		if (m_client_list[i]->m_sp > max_sp) m_client_list[i]->m_sp = max_sp;
 	}

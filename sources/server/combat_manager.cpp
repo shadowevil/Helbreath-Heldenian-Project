@@ -15,6 +15,8 @@
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include "game/action/action_timing.h"
+#include "action/health.h"
+#include "action/reactions.h"
 #include "log.h"
 #include "server_log_channels.h"
 
@@ -32,6 +34,8 @@ namespace dynamic_object = hb::shared::dynamic_object;
 namespace smap = hb::server::map;
 namespace sdelay = hb::server::delay_event;
 using namespace hb::server::npc;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
 
 extern char G_cTxt[512];
 
@@ -130,7 +134,15 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 
 	m_game->m_client_list[client_h]->m_is_killed = true;
 	// HP 0.
-	m_game->m_client_list[client_h]->m_hp = 0;
+	health::set(*m_game, health::player(client_h), 0, hp_cause::death);
+	{
+		// Fields and traps pass the victim as its own attacker: report those as killed by the environment.
+		const bool self = attacker_type == hb::shared::owner_class::Player && attacker_h == client_h;
+		const hb::server::action::entity_ref killer = self ? hb::server::action::entity_ref{}
+			: hb::server::action::entity_ref{attacker_h, attacker_type};
+		hb::server::action::reactions().on_killed.emit({*m_game, health::player(client_h), killer, damage});
+	}
+	if (m_game->m_client_list[client_h] == nullptr) return;
 
 	// Snoopy: Remove all magic effects and flags
 	for(int i = 0; i < hb::server::config::MaxMagicEffects; i++)
@@ -595,16 +607,8 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 			}
 		}
 
-		m_game->m_client_list[target_h]->m_hp -= damage;
-		// Interrupt spell casting on damage
-		if (damage > 0) {
-			m_game->m_client_list[target_h]->m_last_damage_taken_time = GameClock::GetTimeMS();
-			if (m_game->m_client_list[target_h]->m_magic_pause_time) {
-				m_game->m_client_list[target_h]->m_magic_pause_time = false;
-				m_game->m_client_list[target_h]->m_spell_count = -1;
-				m_game->send_notify_msg(0, target_h, Notify::SpellInterrupted, 0, 0, 0, 0);
-			}
-		}
+		// The damage listeners stamp the damage time and interrupt a cast (reactions.cpp).
+		health::apply_delta(*m_game, health::player(target_h), -damage, {attacker_h, attacker_type}, hp_cause::spell);
 		if (m_game->m_client_list[target_h]->m_hp <= 0) {
 			client_killed_handler(target_h, attacker_h, attacker_type, damage);
 		}
@@ -1081,16 +1085,8 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 			}
 		}
 
-		m_game->m_client_list[target_h]->m_hp -= damage;
-		// Interrupt spell casting on damage
-		if (damage > 0) {
-			m_game->m_client_list[target_h]->m_last_damage_taken_time = GameClock::GetTimeMS();
-			if (m_game->m_client_list[target_h]->m_magic_pause_time) {
-				m_game->m_client_list[target_h]->m_magic_pause_time = false;
-				m_game->m_client_list[target_h]->m_spell_count = -1;
-				m_game->send_notify_msg(0, target_h, Notify::SpellInterrupted, 0, 0, 0, 0);
-			}
-		}
+		// The damage listeners stamp the damage time and interrupt a cast (reactions.cpp).
+		health::apply_delta(*m_game, health::player(target_h), -damage, {attacker_h, attacker_type}, hp_cause::spell);
 		if (m_game->m_client_list[target_h]->m_hp <= 0) {
 			client_killed_handler(target_h, attacker_h, attacker_type, damage);
 		}
@@ -1333,9 +1329,8 @@ void CombatManager::effect_hp_up_spot(short attacker_h, char attacker_type, shor
 		if (m_game->m_client_list[target_h]->m_side_effect_max_hp_down != 0)
 			max_hp = max_hp - (max_hp / m_game->m_client_list[target_h]->m_side_effect_max_hp_down);
 		if (m_game->m_client_list[target_h]->m_hp < max_hp) {
-			m_game->m_client_list[target_h]->m_hp += hp;
-			if (m_game->m_client_list[target_h]->m_hp > max_hp) m_game->m_client_list[target_h]->m_hp = max_hp;
-			if (m_game->m_client_list[target_h]->m_hp <= 0)     m_game->m_client_list[target_h]->m_hp = 1;
+			health::apply_delta(*m_game, health::player(target_h), hp, {attacker_h, attacker_type}, hp_cause::heal_spell,
+				{.max = max_hp, .floor = 1});
 			m_game->send_notify_msg(0, target_h, Notify::Hp, 0, 0, 0, 0);
 		}
 		break;
@@ -1623,8 +1618,7 @@ void CombatManager::poison_effect(int client_h, int v1)
 	damage = m_game->dice(1, poison_level);
 
 	prev_hp = m_game->m_client_list[client_h]->m_hp;
-	m_game->m_client_list[client_h]->m_hp -= damage;
-	if (m_game->m_client_list[client_h]->m_hp <= 0) m_game->m_client_list[client_h]->m_hp = 1;
+	health::apply_delta(*m_game, health::player(client_h), -damage, {}, hp_cause::poison, {.floor = 1});
 
 	if (prev_hp != m_game->m_client_list[client_h]->m_hp)
 	{
@@ -2948,8 +2942,8 @@ uint32_t CombatManager::calculate_attack_effect(short target_h, char target_type
 						iAP_SM = (m_game->m_client_list[target_h]->m_hp);
 						break;
 					case 5:
-						m_game->m_client_list[attacker_h]->m_hp += iAP_SM;
-						if (m_game->get_max_hp(attacker_h) < m_game->m_client_list[attacker_h]->m_hp) m_game->m_client_list[attacker_h]->m_hp = m_game->get_max_hp(attacker_h);
+						health::apply_delta(*m_game, health::player(attacker_h), iAP_SM, health::player(target_h), hp_cause::life_drain,
+							{.max = m_game->get_max_hp(attacker_h)});
 						m_game->send_notify_msg(0, attacker_h, Notify::Hp, 0, 0, 0, 0);
 						break;
 					}
@@ -3047,16 +3041,8 @@ uint32_t CombatManager::calculate_attack_effect(short target_h, char target_type
 					}
 				}
 
-				m_game->m_client_list[target_h]->m_hp -= iAP_SM;
-				// Interrupt spell casting on damage
-				if (iAP_SM > 0) {
-					m_game->m_client_list[target_h]->m_last_damage_taken_time = GameClock::GetTimeMS();
-					if (m_game->m_client_list[target_h]->m_magic_pause_time) {
-						m_game->m_client_list[target_h]->m_magic_pause_time = false;
-						m_game->m_client_list[target_h]->m_spell_count = -1;
-						m_game->send_notify_msg(0, target_h, Notify::SpellInterrupted, 0, 0, 0, 0);
-					}
-				}
+				// The damage listeners stamp the damage time and interrupt a cast (reactions.cpp).
+				health::apply_delta(*m_game, health::player(target_h), -iAP_SM, {attacker_h, attacker_type}, hp_cause::attack);
 				if (m_game->m_client_list[target_h]->m_hp <= 0) {
 					if (attacker_type == hb::shared::owner_class::Player)
 						analyze_criminal_action(attacker_h, m_game->m_client_list[target_h]->m_x, m_game->m_client_list[target_h]->m_y);
