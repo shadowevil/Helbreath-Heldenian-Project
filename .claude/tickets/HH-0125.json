@@ -1,7 +1,7 @@
 {
   "id": "HH-0125",
   "summary": "Guide map docks to the window edge in widescreen, not the 4:3 UI rect",
-  "status": "in_review",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-11-26T07:29:47Z",
-  "updated": "2026-11-26T07:29:47Z",
+  "updated": "2026-11-26T07:32:19Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "ce8a69a6"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "In a widescreen window or stretch, the guide map (minimap) stayed docked to the 800x600 UI rect's right edge instead of the window's edge (user screenshot, 2026-11-26: \"The map is stuck in letterbox area where-as it should move to wherever the window border is - in fullscreen letterbox that is fine\"). DialogBox_GuideMap::widget_origin snapped to 0..LOGICAL_WIDTH.\n\nFix: dock to the renderer's screen extent (get_screen_extent) and write the docked spot back to m_x/m_y each update so hit-testing matches. Client builds (0 errors); deploy blocked by a running client not started by us.\n\n**Done when:** in a 16:9 window and stretch the map sits against the window's right (or left) edge, letterbox unchanged, drag and wheel-zoom still hit it.\n"
+  "body": "In a widescreen window or stretch, the guide map (minimap) stayed docked to the 800x600 UI rect's right edge instead of the window's edge (user screenshot, 2026-11-26: \"The map is stuck in letterbox area where-as it should move to wherever the window border is - in fullscreen letterbox that is fine\"). DialogBox_GuideMap::widget_origin snapped to 0..LOGICAL_WIDTH.\n\nFix: dock to the renderer's screen extent (get_screen_extent) and write the docked spot back to m_x/m_y each update so hit-testing matches. Client builds (0 errors); deploy blocked by a running client not started by us.\n\n**Done when:** in a 16:9 window and stretch the map sits against the window's right (or left) edge, letterbox unchanged, drag and wheel-zoom still hit it.\n\n**Committed, 2026-11-26:** ce8a69a6; review passed (floor/ceil on the extent edges and the redundant origin call applied). Waiting on an in-game look in 16:9 (deploy blocked by the user's running client).\n"
 }
