@@ -15,18 +15,85 @@ import sqlite3
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 import os
+import re
 
 PORT = 8888
-DB_PATH = Path(__file__).parent / '../../Binaries/Server/gamedata.db'
-CONFIG_PATH = Path(__file__).parent / '../../Binaries/Server/server_config.json'
+SERVER_DIR = Path(__file__).parent / '../../game/server'
+DB_PATH = SERVER_DIR / 'gamedata.db'
 CHANGELOG_PATH = Path(__file__).parent / 'changelog.txt'
 
-# Maps frontend setting keys to server_config.json paths
+# Maps frontend setting keys to drop_rates keys in server.json / server.local.json
 _SETTING_TO_CONFIG = {
     "primary-drop-rate": "primary",
     "gold-drop-rate": "gold",
     "secondary-drop-rate": "secondary",
 }
+
+
+def read_server_config(folder):
+    """server.json from folder with server.local.json laid over it, as the server reads them.
+
+    // and /* */ comments and a UTF-8 BOM are allowed; an empty or comment-only file is {}.
+    Objects merge key by key, lists replace whole.
+    """
+    def load(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        return json.loads(text) if text.strip() else {}
+
+    def merge(base, patch):
+        for key, value in patch.items():
+            if isinstance(value, dict) and isinstance(base.get(key), dict):
+                merge(base[key], value)
+            else:
+                base[key] = value
+
+    cfg = load(os.path.join(folder, 'server.json'))
+    local = os.path.join(folder, 'server.local.json')
+    if os.path.isfile(local):
+        merge(cfg, load(local))
+    return cfg
+
+
+def set_local_values(folder, changes):
+    """Set dotted keys (e.g. 'drop_rates.gold') in folder/server.local.json, never in server.json.
+
+    A leading // comment header is kept; comments inside the body are dropped on rewrite.
+    An empty or comment-only file counts as {}. The file is replaced atomically (temp file, os.replace);
+    the temp file is removed on any failure.
+    """
+    path = os.path.join(folder, 'server.local.json')
+    header, cfg = '', {}
+    if os.path.isfile(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        for line in text.splitlines(keepends=True):
+            if line.lstrip().startswith('//'):
+                header += line
+            elif line.strip():
+                break
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        cfg = json.loads(text) if text.strip() else {}
+    for dotted, value in changes.items():
+        *parents, leaf = dotted.split('.')
+        node = cfg
+        for key in parents:
+            if not isinstance(node.get(key), dict):
+                node[key] = {}
+            node = node[key]
+        node[leaf] = value
+    tmp = path + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(header)
+            json.dump(cfg, f, indent='\t', ensure_ascii=False)
+            f.write('\n')
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 class ReuseAddrTCPServer(socketserver.TCPServer):
@@ -167,11 +234,10 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
             return []
     
     def get_config(self):
-        """Read drop rate settings from server_config.json."""
+        """Read drop rate settings from server.json with server.local.json over it."""
         settings = {}
         try:
-            with open(str(CONFIG_PATH.resolve()), 'r', encoding='utf-8') as f:
-                cfg = json.load(f)
+            cfg = read_server_config(str(SERVER_DIR.resolve()))
             rates = cfg.get("drop_rates", {})
             for setting_key, config_key in _SETTING_TO_CONFIG.items():
                 if config_key in rates:
@@ -240,25 +306,28 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
             return {"success": False, "error": str(e)}
     
     def update_settings(self, data):
-        """Update drop rate settings in server_config.json and log to changelog."""
+        """Update drop rate settings in server.local.json and log to changelog."""
         try:
-            config_file = str(CONFIG_PATH.resolve())
-            with open(config_file, 'r', encoding='utf-8') as f:
-                cfg = json.load(f)
-
-            rates = cfg.setdefault("drop_rates", {})
+            folder = str(SERVER_DIR.resolve())
+            rates = read_server_config(folder).get("drop_rates", {})
+            new_values = {}
             changes = []
             for key, value in data.items():
                 config_key = _SETTING_TO_CONFIG.get(key)
                 if not config_key:
                     continue
                 old_value = rates.get(config_key, 'N/A')
-                rates[config_key] = float(value)
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    return {"success": False, "error": f"{key}: {value!r} is not a number"}
+                if not 0 <= number <= 100:
+                    return {"success": False, "error": f"{key}: {value} is outside the server's range 0 to 100; nothing was saved"}
+                new_values['drop_rates.' + config_key] = number
                 changes.append(f"  {key}: {old_value} -> {value}")
 
-            with open(config_file, 'w', encoding='utf-8') as f:
-                json.dump(cfg, f, indent='\t', ensure_ascii=False)
-                f.write('\n')
+            if new_values:
+                set_local_values(folder, new_values)
 
             # Auto-log to changelog
             if changes:

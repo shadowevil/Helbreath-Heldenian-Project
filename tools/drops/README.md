@@ -101,19 +101,19 @@ This script **DELETES** all current drops before restoring.
 
 ## 📊 Database
 
-Drops are stored in `Binaries/Server/GameConfigs.db`:
+Drops are stored in `game/server/gamedata.db`:
 
 | Table | Content |
 |-------|---------|
 | `drop_tables` | Drop table definitions per NPC |
 | `drop_entries` | Items and weights per table/tier |
 | `npc_configs` | Link NPC → drop_table_id |
-| `settings` | `primary-drop-rate`, `secondary-drop-rate` |
+| (not a table) | rates are `drop_rates.primary` / `gold` / `secondary` (0 to 100) in `server.json`, overridden in `server.local.json` |
 
 ### Backup
 ```bash
 # Manually create backup
-copy Binaries\Server\GameConfigs.db Binaries\Server\GameConfigs.db.bak
+copy game\server\gamedata.db game\server\gamedata.db.bak
 ```
 
 ---

@@ -1,7 +1,7 @@
 """Read a character's position from hb_player, and write it under the test.md guard.
 
 Access follows environment.md sect. 5.1 and db_schemas.py exactly: mysql.exe, credentials from the
-`database` block of bin/server/worldserver.json (HB_DB_USER / HB_DB_PASSWORD override), and the
+`database` block of game/server/server.json plus server.local.json (HB_DB_USER / HB_DB_PASSWORD override), and the
 password handed to the CHILD process through MYSQL_PWD - never on a command line, never printed.
 
 The one write is test.md's exception, and write_position() refuses unless EVERY condition holds:

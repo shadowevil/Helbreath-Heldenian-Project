@@ -69,7 +69,7 @@ Do not pass anything like `--increment-version`; there is nothing to increment.
 
 `sources/build_tools/deploy.py --target client|server|all --config Debug|Release|ReleaseWithDebugInfo`
 assembles `game/client` and `game/server` from `bin/<project>/<config>/` and `staged/`. It never writes or
-deletes protected runtime state (account DBs, every `*.db`, logs, settings, `server_config.json`,
+deletes protected runtime state (account DBs, every `*.db`, logs, settings, `server.local.json`,
 `gameconfigs/`, ...), backs up files it did not put there, and records a manifest in `game/<target>/.deploy/`.
 Its docstring lists the full safety rules; read it there. The DB step (`--build-databases`) is behind
 `DATABASE_HOOK_ENABLED = False` in `deploy.py`, so deploy currently builds no database (`sql-source.md`).

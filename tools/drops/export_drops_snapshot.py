@@ -8,12 +8,86 @@ Usage: python export_drops_snapshot.py
 Output: Creates/overwrites restore_all_drops.py with current data
 """
 
+import json
+import re
 import sqlite3
 import os
+import inspect
 from datetime import datetime
 
-DB_PATH = '../../Binaries/Server/gamedata.db'
+SERVER_DIR = '../../game/server'
+DB_PATH = SERVER_DIR + '/gamedata.db'
 OUTPUT_PATH = 'restore_all_drops.py'
+
+
+def read_server_config(folder):
+    """server.json from folder with server.local.json laid over it, as the server reads them.
+
+    // and /* */ comments and a UTF-8 BOM are allowed; an empty or comment-only file is {}.
+    Objects merge key by key, lists replace whole.
+    """
+    def load(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        return json.loads(text) if text.strip() else {}
+
+    def merge(base, patch):
+        for key, value in patch.items():
+            if isinstance(value, dict) and isinstance(base.get(key), dict):
+                merge(base[key], value)
+            else:
+                base[key] = value
+
+    cfg = load(os.path.join(folder, 'server.json'))
+    local = os.path.join(folder, 'server.local.json')
+    if os.path.isfile(local):
+        merge(cfg, load(local))
+    return cfg
+
+
+def set_local_values(folder, changes):
+    """Set dotted keys (e.g. 'drop_rates.gold') in folder/server.local.json, never in server.json.
+
+    A leading // comment header is kept; comments inside the body are dropped on rewrite.
+    An empty or comment-only file counts as {}. The file is replaced atomically (temp file, os.replace);
+    the temp file is removed on any failure.
+    """
+    path = os.path.join(folder, 'server.local.json')
+    header, cfg = '', {}
+    if os.path.isfile(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        for line in text.splitlines(keepends=True):
+            if line.lstrip().startswith('//'):
+                header += line
+            elif line.strip():
+                break
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        cfg = json.loads(text) if text.strip() else {}
+    for dotted, value in changes.items():
+        *parents, leaf = dotted.split('.')
+        node = cfg
+        for key in parents:
+            if not isinstance(node.get(key), dict):
+                node[key] = {}
+            node = node[key]
+        node[leaf] = value
+    tmp = path + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(header)
+            json.dump(cfg, f, indent='\t', ensure_ascii=False)
+            f.write('\n')
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+LOCAL_WRITER_SRC = inspect.getsource(set_local_values)
+
 
 def export():
     if not os.path.exists(DB_PATH):
@@ -35,9 +109,7 @@ def export():
     
     settings = {}
     try:
-        import json as _json
-        with open('../../Binaries/Server/server_config.json', 'r') as _f:
-            _cfg = _json.load(_f)
+        _cfg = read_server_config(SERVER_DIR)
         _rates = _cfg.get('drop_rates', {})
         if 'gold' in _rates:
             settings['gold-drop-rate'] = str(_rates['gold'])
@@ -47,7 +119,12 @@ def export():
         pass
     
     conn.close()
-    
+
+    for _key in ('gold-drop-rate', 'secondary-drop-rate'):
+        if _key in settings and not 0 <= float(settings[_key]) <= 100:
+            print(f"Error: {_key} = {settings[_key]} is outside the server's range 0 to 100; fix server.local.json first.")
+            return
+
     # Generate Python script
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
@@ -60,10 +137,16 @@ Generated: {timestamp}
 Usage: python restore_all_drops.py
 """
 
+import json
+import re
 import sqlite3
 import os
 
-DB_PATH = '../../Binaries/Server/gamedata.db'
+SERVER_DIR = '../../game/server'
+DB_PATH = SERVER_DIR + '/gamedata.db'
+
+
+{LOCAL_WRITER_SRC}
 
 def restore():
     if not os.path.exists(DB_PATH):
@@ -98,19 +181,11 @@ def restore():
     for npc_name, tid in NPC_LINKS:
         cursor.execute("UPDATE npc_configs SET drop_table_id = ? WHERE name = ?", (tid, npc_name))
     
-    print("Setting global rates in server_config.json...")
-    try:
-        import json as _json
-        cfg_path = '../../Binaries/Server/server_config.json'
-        with open(cfg_path, 'r') as _f:
-            _cfg = _json.load(_f)
-        _cfg.setdefault('drop_rates', {{}})['gold'] = {float(settings.get('gold-drop-rate', '3500'))}
-        _cfg.setdefault('drop_rates', {{}})['secondary'] = {float(settings.get('secondary-drop-rate', '400'))}
-        with open(cfg_path, 'w') as _f:
-            _json.dump(_cfg, _f, indent='\\t', ensure_ascii=False)
-            _f.write('\\n')
-    except FileNotFoundError:
-        print("  Warning: server_config.json not found, skipping rate restore")
+    print("Setting global rates in server.local.json...")
+    set_local_values(SERVER_DIR, {{
+        'drop_rates.gold': {float(settings.get('gold-drop-rate', '1.0'))},
+        'drop_rates.secondary': {float(settings.get('secondary-drop-rate', '1.0'))},
+    }})
     
     conn.commit()
     conn.close()

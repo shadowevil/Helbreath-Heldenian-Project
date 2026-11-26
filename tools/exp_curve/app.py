@@ -2,7 +2,7 @@
 Exp Curve — Level XP Curve Visualizer & Formula Editor
 
 Reads the level_exp formula from gamedata.db and max_level from
-server_config.json, then serves a browser-based chart tool that lets
+server.json (with server.local.json over it), then serves a browser-based chart tool that lets
 you visualize and experiment with XP curve formulas.
 
 Usage: python Tools/ExpCurve/app.py
@@ -10,14 +10,41 @@ Then open http://localhost:8082 in your browser.
 """
 
 import json
+import os
+import re
 import sqlite3
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
 PORT = 8082
-BINARIES = Path(__file__).resolve().parent / "../../Binaries/Server"
-DB_PATH = BINARIES / "gamedata.db"
-CONFIG_PATH = BINARIES / "server_config.json"
+SERVER_DIR = Path(__file__).resolve().parent / "../../game/server"
+DB_PATH = SERVER_DIR / "gamedata.db"
+
+
+def read_server_config(folder):
+    """server.json from folder with server.local.json laid over it, as the server reads them.
+
+    // and /* */ comments and a UTF-8 BOM are allowed; an empty or comment-only file is {}.
+    Objects merge key by key, lists replace whole.
+    """
+    def load(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        return json.loads(text) if text.strip() else {}
+
+    def merge(base, patch):
+        for key, value in patch.items():
+            if isinstance(value, dict) and isinstance(base.get(key), dict):
+                merge(base[key], value)
+            else:
+                base[key] = value
+
+    cfg = load(os.path.join(folder, 'server.json'))
+    local = os.path.join(folder, 'server.local.json')
+    if os.path.isfile(local):
+        merge(cfg, load(local))
+    return cfg
 
 
 def get_config():
@@ -37,8 +64,7 @@ def get_config():
         print(f"[expcurve] DB error: {e}")
 
     try:
-        with open(str(CONFIG_PATH), "r") as f:
-            cfg = json.load(f)
+        cfg = read_server_config(str(SERVER_DIR))
         max_level = cfg.get("character", {}).get("max_level", 180)
     except Exception as e:
         print(f"[expcurve] Config error: {e}")

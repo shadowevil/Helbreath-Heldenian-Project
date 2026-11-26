@@ -7,10 +7,53 @@ Generated: 2026-01-21 17:44:08
 Usage: python restore_all_drops.py
 """
 
+import json
+import re
 import sqlite3
 import os
 
-DB_PATH = 'Binaries/Server/gamedata.db'
+SERVER_DIR = 'game/server'
+DB_PATH = SERVER_DIR + '/gamedata.db'
+
+
+def set_local_values(folder, changes):
+    """Set dotted keys (e.g. 'drop_rates.gold') in folder/server.local.json, never in server.json.
+
+    A leading // comment header is kept; comments inside the body are dropped on rewrite.
+    An empty or comment-only file counts as {}. The file is replaced atomically (temp file, os.replace);
+    the temp file is removed on any failure.
+    """
+    path = os.path.join(folder, 'server.local.json')
+    header, cfg = '', {}
+    if os.path.isfile(path):
+        with open(path, 'r', encoding='utf-8-sig') as f:
+            text = f.read()
+        for line in text.splitlines(keepends=True):
+            if line.lstrip().startswith('//'):
+                header += line
+            elif line.strip():
+                break
+        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+        cfg = json.loads(text) if text.strip() else {}
+    for dotted, value in changes.items():
+        *parents, leaf = dotted.split('.')
+        node = cfg
+        for key in parents:
+            if not isinstance(node.get(key), dict):
+                node[key] = {}
+            node = node[key]
+        node[leaf] = value
+    tmp = path + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(header)
+            json.dump(cfg, f, indent='\t', ensure_ascii=False)
+            f.write('\n')
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 def restore():
     if not os.path.exists(DB_PATH):
@@ -45,19 +88,8 @@ def restore():
     for npc_name, tid in NPC_LINKS:
         cursor.execute("UPDATE npc_configs SET drop_table_id = ? WHERE name = ?", (tid, npc_name))
     
-    print("Setting global rates in server_config.json...")
-    try:
-        import json as _json
-        cfg_path = 'Binaries/Server/server_config.json'
-        with open(cfg_path, 'r') as _f:
-            _cfg = _json.load(_f)
-        _cfg.setdefault('drop_rates', {})['gold'] = 3500.0
-        _cfg.setdefault('drop_rates', {})['secondary'] = 400.0
-        with open(cfg_path, 'w') as _f:
-            _json.dump(_cfg, _f, indent='\t', ensure_ascii=False)
-            _f.write('\n')
-    except FileNotFoundError:
-        print("  Warning: server_config.json not found, skipping rate restore")
+    print("Setting global rates in server.local.json...")
+    set_local_values(SERVER_DIR, {'drop_rates.gold': 1.0, 'drop_rates.secondary': 1.0})
     
     conn.commit()
     conn.close()
