@@ -275,3 +275,5 @@ Knockback steps are only accepted after the server knocked the player back (one 
 Server internals (HH-0132): every player HP change now goes through one function, actions announce typed events (started, moved, hit, damaged, killed, interrupted) that other systems listen to, and player motion is broadcast from one place. Gameplay is unchanged.
 
 Smoother map scrolling, round 2 (HH-0141): when the window is larger than the game's base size the world is drawn at twice the resolution, so the camera and walking characters move in half-pixel steps instead of uneven whole-pixel jumps, with names kept crisp. The vsync fallback no longer misfires on screen changes, faster monitors or Linux, and can lift again. Sprites stay loaded for 5 minutes after last use, within a 512 MB video-memory budget, so returning to an area no longer hitches.
+
+The server now links the Schemata database library and opens four new SQLite databases (gamedata, player, world, logistics) in game/server/db at start; nothing uses them yet and the existing stores are unchanged (HH-0143).

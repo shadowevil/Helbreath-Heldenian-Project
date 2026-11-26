@@ -19,6 +19,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "version.h"
+#include "db/database_set.h"
 
 #include <string>
 
@@ -192,6 +193,15 @@ int main()
 		hb::shared::version::release_version(hb::shared::version::component::sql),
 		hb::shared::version::source_clean() ? "clean" : "dirty", hb::shared::version::commit_sha().substr(0, 8));
 
+	// The four Schemata SQLite databases (HH-0143); the existing stores are untouched and keep their own files.
+	hb::server::db::database_set schemata_databases;
+	// Nothing reads them yet, so a failed open is logged and the server carries on; this becomes fatal when the
+	// first store moves onto them
+	if (!schemata_databases.open(hb::server::db::database_paths::defaults()))
+	{
+		hb::logger::error("Schemata databases did not open; continuing without them");
+	}
+
 	// Create I/O service pool
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
 
@@ -199,6 +209,7 @@ int main()
 	G_pGame = new CGame();
 	if (!G_pGame->init()) {
 		hb::logger::error("Server initialization failed");
+		schemata_databases.close();
 		hb::logger::shutdown();
 		delete G_pGame;
 		delete G_pIOPool;
@@ -276,6 +287,8 @@ int main()
 
 	delete G_pIOPool;
 	G_pIOPool = nullptr;
+
+	schemata_databases.close();
 
 	hb::logger::shutdown();
 

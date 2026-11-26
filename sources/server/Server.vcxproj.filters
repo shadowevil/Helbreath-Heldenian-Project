@@ -465,6 +465,7 @@
     <ClInclude Include="server_log_channels.h">
       <Filter>Console</Filter>
     </ClInclude>
+    <ClInclude Include="db\database_set.h" />
     <ClInclude Include="item_manager.h" />
     <ClInclude Include="magic_manager.h" />
     <ClInclude Include="skill_manager.h" />
@@ -627,6 +628,7 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="wmain.cpp" />
+    <ClCompile Include="db\database_set.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp">
       <Filter>Shared\Network</Filter>
     </ClCompile>

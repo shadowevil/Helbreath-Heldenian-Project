@@ -40,6 +40,7 @@ set(SERVER_SOURCES
     common_types.cpp
     crafting_manager.cpp
     database_gate.cpp
+    db/database_set.cpp
     regen_manager.cpp
     delay_event_manager.cpp
     dynamic_object_manager.cpp
@@ -105,6 +106,8 @@ set(SQLITE_SOURCE
 )
 set_source_files_properties(${SQLITE_SOURCE} PROPERTIES LANGUAGE C)
 set_source_files_properties(${SQLITE_SOURCE} PROPERTIES COMPILE_FLAGS "-w")
+# Without usleep the busy handler sleeps whole seconds (Schemata refresh.md); the Schemata databases use busy_timeout
+set_source_files_properties(${SQLITE_SOURCE} PROPERTIES COMPILE_DEFINITIONS "HAVE_USLEEP=1")
 
 # ---------------------------------------------------------------------------
 # Executable
@@ -120,6 +123,7 @@ hb_set_output(HelbreathServer server)
 # ---------------------------------------------------------------------------
 # Include directories (mirrors vcxproj IncludePath)
 # ---------------------------------------------------------------------------
+set(HB_SCHEMATA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/external/schemata)
 target_include_directories(HelbreathServer PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/shared
@@ -131,7 +135,16 @@ target_include_directories(HelbreathServer PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/shared/util
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/shared/log
     ${CMAKE_CURRENT_SOURCE_DIR}/../dependencies/server/includes
+    ${HB_SCHEMATA_DIR}/include
 )
+
+# Schemata (d-045): prebuilt static archives, SQLite backend. They call the sqlite3_* API and link against
+# the sqlite3.c compiled into this target (one SQLite per binary). Order: sch_sqlite before sch_core.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(HB_SCHEMATA_LIBS ${HB_SCHEMATA_DIR}/lib/linux/x64/libsch_sqlited.a ${HB_SCHEMATA_DIR}/lib/linux/x64/libsch_cored.a)
+else()
+    set(HB_SCHEMATA_LIBS ${HB_SCHEMATA_DIR}/lib/linux/x64/libsch_sqlite.a ${HB_SCHEMATA_DIR}/lib/linux/x64/libsch_core.a)
+endif()
 
 # Build ID header (CMake binary dir) and release seed include dirs, regenerated before every build
 hb_add_versioning(HelbreathServer)
@@ -162,6 +175,7 @@ target_compile_definitions(HelbreathServer PRIVATE TESTER_ONLY)
 # ---------------------------------------------------------------------------
 find_package(Threads REQUIRED)
 target_link_libraries(HelbreathServer PRIVATE
+    ${HB_SCHEMATA_LIBS}
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )

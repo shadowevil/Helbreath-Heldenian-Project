@@ -36,6 +36,8 @@
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
+  <!-- Schemata (prebuilt static archives, d-045): include dir, lib dir and sch_sqlite/sch_core per configuration. SQLite stays sqlite3_x64.lib below. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\dependencies\external\schemata\schemata.props" />
   <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
@@ -328,6 +330,7 @@
     <ClInclude Include="..\dependencies\shared\log\log_level.h" />
     <ClInclude Include="..\dependencies\shared\log\log_backend.h" />
     <ClInclude Include="server_log_channels.h" />
+    <ClInclude Include="db\database_set.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="account_sqlite_store.cpp" />
@@ -367,6 +370,7 @@
     <ClCompile Include="quest.cpp" />
     <ClCompile Include="tile.cpp" />
     <ClCompile Include="wmain.cpp" />
+    <ClCompile Include="db\database_set.cpp" />
     <ClCompile Include="server_console.cpp" />
     <ClCompile Include="server_command.cpp" />
     <ClCompile Include="cmd_help.cpp" />
