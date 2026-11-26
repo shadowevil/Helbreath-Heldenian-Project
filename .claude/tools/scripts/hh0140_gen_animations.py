@@ -5,7 +5,8 @@ Reads (never writes) the SOURCE_REV versions of:
   sources/dependencies/shared/entity/owner_type.h
   sources/dependencies/shared/game/action/action_def.h - player rows (what PlayerAnim read)
 and, through hh0140_frame_events.py, the per-frame sound and effect switches of object_frame_counter at
-hh0140_frame_events.EVENT_REV (round 2: the frame events).
+hh0140_frame_events.EVENT_REV (round 2: the frame events). The events are proved against the old switches by
+hh0140_frame_events.py; the C++ handlers in fire_frame_event were matched to its patterns by hand, not by a tool.
 
 Writes:
   staged/client/contents/animations.json   - the data the client loads

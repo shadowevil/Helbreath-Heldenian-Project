@@ -1435,14 +1435,17 @@ void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::fra
 		}
 		break;
 	}
-	case kind::weapon_swing:
-		// In war mode, on the class's frame: 5 dagger, short sword, long sword, fencing; 2 axe, hammer, wand; 3 bow.
+	case kind::swing_blade: // dagger, short sword, long sword, fencing
+	case kind::swing_heavy: // axe, hammer, wand
+	case kind::swing_bow:
+		// In war mode, whenever the clip's event frame is crossed; the event's kind picks the weapon group.
 		if (tile.m_appearance.is_walking)
 		{
-			const wc::weapon_class weapon_class = weapon();
-			const int sound = swing_sound(weapon_class);
-			const int swing_frame = (sound == 18) ? 2 : (sound == 3) ? 3 : 5;
-			if (sound != 0 && event.frame == swing_frame)
+			const int sound = swing_sound(weapon());
+			const bool in_group = (event.kind == kind::swing_heavy) ? sound == 18
+				: (event.kind == kind::swing_bow) ? sound == 3
+				: (sound == 1 || sound == 2);
+			if (in_group)
 			{
 				audio_manager::get().play_game_sound(sound_type::character, sound, dist, pan);
 			}

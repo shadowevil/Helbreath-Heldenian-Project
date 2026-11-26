@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-26T22:30:21Z",
+  "updated": "2026-11-26T22:32:42Z",
   "links": {
     "commits": [
-      "11aef10a"
+      "11aef10a",
+      "0885a9f5"
     ],
     "files": [],
     "tickets": [],
@@ -259,6 +260,55 @@
           "status": "done",
           "started": "2026-11-26T21:55:44Z",
           "done": "2026-11-26T21:55:44Z"
+        }
+      ]
+    },
+    {
+      "id": "G8",
+      "title": "Round 2 review nits",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "weapon_swing split into one event kind per weapon group",
+          "status": "done",
+          "started": "2026-11-26T22:32:39Z",
+          "done": "2026-11-26T22:32:40Z"
+        },
+        {
+          "id": "S2",
+          "title": "animator crossed() comment: looping clips",
+          "status": "done",
+          "started": "2026-11-26T22:32:40Z",
+          "done": "2026-11-26T22:32:40Z"
+        },
+        {
+          "id": "S3",
+          "title": "generator docstring: how the events are proved",
+          "status": "done",
+          "started": "2026-11-26T22:32:40Z",
+          "done": "2026-11-26T22:32:40Z"
+        },
+        {
+          "id": "S4",
+          "title": "ice_golem_mist fails when ids differ",
+          "status": "done",
+          "started": "2026-11-26T22:32:41Z",
+          "done": "2026-11-26T22:32:41Z"
+        },
+        {
+          "id": "S5",
+          "title": "sort each clip's events once after load",
+          "status": "done",
+          "started": "2026-11-26T22:32:41Z",
+          "done": "2026-11-26T22:32:41Z"
+        },
+        {
+          "id": "S6",
+          "title": "crusade_explosion comment: value added to y",
+          "status": "done",
+          "started": "2026-11-26T22:32:42Z",
+          "done": "2026-11-26T22:32:42Z"
         }
       ]
     }

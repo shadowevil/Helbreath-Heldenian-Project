@@ -85,7 +85,7 @@ bool animator::update(uint32_t now, const play_modifiers& modifiers)
 	m_frame_elapsed_ms += elapsed;
 	if (m_loop)
 	{
-		// Whole cycles change nothing; keep the phase so the loop below stays short.
+		// Whole cycles change nothing; keep the phase so the loop below stays short (crossed() cannot see them).
 		const uint32_t cycle_ms = frame_ms * static_cast<uint32_t>(m_max_frame + 1);
 		if (m_frame_elapsed_ms >= cycle_ms)
 		{
@@ -124,6 +124,9 @@ bool animator::update(uint32_t now, const play_modifiers& modifiers)
 	return m_frames_advanced > 0;
 }
 
+// Whether the last update crossed the frame. On a looping clip update() drops whole cycles before counting, so a
+// cycle's worth of frames is never reported as crossed: a frame event on a looping clip can be skipped when one update
+// spans more than a cycle. No clip loops today; revisit this (count the dropped cycles) before one does.
 bool animator::crossed(int frame) const
 {
 	if (m_frames_advanced == 0)

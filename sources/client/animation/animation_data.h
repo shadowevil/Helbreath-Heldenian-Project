@@ -40,7 +40,9 @@ namespace frame_event_kind
 		glare_trail,              // two glare twinkles at the frame's slide offset
 		footprint_trail,          // a footprint (rain variant) at the frame's slide offset
 		dash_dust,                // five footprints (rain variant) around the tile
-		weapon_swing,             // the swing sound of the weapon class on its frame, in war mode
+		swing_blade,              // the swing sound of a dagger, sword or fencing weapon, in war mode
+		swing_heavy,              // the swing sound of an axe, hammer or wand, in war mode
+		swing_bow,                // the swing sound of a bow, in war mode
 		dash_swing,               // the swing sound of the weapon class, any mode
 		critical_hit,             // a critical (v3 >= 20): warrior hero set effect and character sound value
 		attack_release,           // a ranged or magic attack's effect from v1..v3 in war mode, StormBringer blade
@@ -53,7 +55,7 @@ namespace frame_event_kind
 		turret_bolt,              // the crossbow turret's bolt to its target
 		turret_arrow,             // the arrow turret's arrow to its target
 		npc_arrow,                // an NPC's arrow to its target (v3 2)
-		crusade_explosion,        // a structure's explosion, value pixels down
+		crusade_explosion,        // a structure's explosion, value is added to y (negative is up)
 		count,
 	};
 

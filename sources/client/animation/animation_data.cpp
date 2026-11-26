@@ -7,6 +7,7 @@
 #include "game/action/action_def.h"
 #include "owner_type.h"
 
+#include <algorithm>
 #include <fstream>
 #include <memory>
 #include <string_view>
@@ -67,7 +68,7 @@ namespace
 
 	constexpr std::array<std::string_view, frame_event_kind::count> event_names = {
 		"none", "sound_character", "sound_character_unpanned", "sound_monster", "sound_effect", "glare_stars",
-		"angel_stars", "glare_trail", "footprint_trail", "dash_dust", "weapon_swing", "dash_swing", "critical_hit",
+		"angel_stars", "glare_trail", "footprint_trail", "dash_dust", "swing_blade", "swing_heavy", "swing_bow", "dash_swing", "critical_hit",
 		"attack_release", "mage_hero_set", "mass_mm_aura", "hit", "hit_npc", "ice_golem_mist", "ice_golem_aura",
 		"turret_bolt", "turret_arrow", "npc_arrow", "crusade_explosion",
 	};
@@ -186,6 +187,9 @@ namespace
 					}
 					out.events.push_back({ static_cast<int16_t>(frame), kind, event.value("value", 0) });
 				}
+				// The dispatcher walks the events in frame order; JSON order is the author's.
+				std::stable_sort(out.events.begin(), out.events.end(),
+					[](const frame_event& a, const frame_event& b) { return a.frame < b.frame; });
 			}
 		}
 		return clips;

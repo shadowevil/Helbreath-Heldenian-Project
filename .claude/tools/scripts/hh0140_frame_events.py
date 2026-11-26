@@ -9,6 +9,10 @@ PIECES below, each naming the frame event that does the same thing in the client
 (CMapData::fire_frame_event); anything left over is an error, and every sound or effect call in the region that no
 evaluation reaches is reported. So the events reproduce the switches exactly, or the generator fails.
 
+What this proves, and what it does not: the generated events are proved against the old switches by this script
+(every residual consumed by a piece, every sound or effect call reached). The C++ handlers in fire_frame_event
+were matched to the PIECES patterns by hand, not by a tool; a change to a piece or a handler must be mirrored by eye.
+
 Used by hh0140_gen_animations.py; run alone with --dump to print every distinct residual.
 """
 import re
@@ -329,9 +333,9 @@ PIECES = [
 		+ "} else {" + "m_game->m_effect_manager->add_effect(EffectType::FOOTPRINT, (m_pivot_x + dX) * 32 + ((rand() % 20) - 10), (m_pivot_y + dY) * 32 + ((rand() % 20) - 10), 0, 0, 0, 0);" * 5 + "}",
 		lambda: [("dash_dust", 0)]),
 	# Attack swing sound by weapon class, in war mode: frame 5 dagger/short sword and long sword/fencing, 2 axe/hammer/wand, 3 bow.
-	("if (m_appearance.is_walking) {" + weapon_chain("wid3", "wcfg3", [snd(1), snd(2), "", ""]) + "}", lambda: [("weapon_swing", 0)]),
-	("if (m_appearance.is_walking) {" + weapon_chain("wid3", "wcfg3", ["", "", snd(18), ""]) + "}", lambda: [("weapon_swing", 0)]),
-	("if (m_appearance.is_walking) {" + weapon_chain("wid3", "wcfg3", ["", "", "", snd(3)]) + "}", lambda: [("weapon_swing", 0)]),
+	("if (m_appearance.is_walking) {" + weapon_chain("wid3", "wcfg3", [snd(1), snd(2), "", ""]) + "}", lambda: [("swing_blade", 0)]),
+	("if (m_appearance.is_walking) {" + weapon_chain("wid3", "wcfg3", ["", "", snd(18), ""]) + "}", lambda: [("swing_heavy", 0)]),
+	("if (m_appearance.is_walking) {" + weapon_chain("wid3", "wcfg3", ["", "", "", snd(3)]) + "}", lambda: [("swing_bow", 0)]),
 	# Dash swing sound by weapon class at frame 5, in any mode.
 	(weapon_chain("wid", "wcfg", [snd(1), snd(2), snd(18), snd(3)]), lambda: [("dash_swing", 0)]),
 	("if ((m_v3 >= 20) && (m_current_frame == 2)) { if (m_game->has_hero_set(m_appearance, m_owner_type) == 1) {"
@@ -354,7 +358,7 @@ PIECES = [
 		" else { m_game->m_effect_manager->add_effect(EffectType::NORMAL_HIT, m_pivot_x + dX, m_pivot_y + dY, 0, 0, 0, 4); }",
 		lambda: [("hit_npc", 0)]),
 	("m_game->m_effect_manager->add_effect(EffectType::ICE_GOLEM_EFFECT_@N@, (m_pivot_x + dX) * 32 + (rand() % 40 - 20), (m_pivot_y + dY) * 32 + (rand() % 40 - 20), 0, 0, 0);" * 2,
-		lambda a, b: [("ice_golem_mist", a)]),
+		lambda a, b: [("ice_golem_mist", a)] if a == b else sys.exit("frame events: ice golem mist ids differ: %d vs %d" % (a, b))),
 	("m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_1, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0, 0);",
 		lambda: [("ice_golem_aura", 1)]),
 	("m_game->m_effect_manager->add_effect(EffectType::AURA_EFFECT_2, (m_pivot_x + dX) * 32, (m_pivot_y + dY) * 32, 0, 0, 0);",
