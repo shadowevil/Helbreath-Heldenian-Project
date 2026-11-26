@@ -37,7 +37,7 @@ void DialogBox_RepairAll::on_draw()
 			CItem* cfg = m_game->get_item_config(item->m_id_num);
 			txt = std::format("{} - Cost: {}", cfg ? cfg->m_name : "Unknown", m_game->m_repair_all[i + m_scroll_offset].price);
 
-			put_string(sX + 30, sY + 45 + i * 15, txt.c_str(), GameColors::UIBlack);
+			put_string(sX + 30, sY + 45 + i * 15, txt.c_str(), hb::client::dialog_text::role::value);
 		}
 	}
 
@@ -79,12 +79,12 @@ void DialogBox_RepairAll::on_draw()
 
 		// Total cost
 		txt = std::format("Total cost : {}", m_game->totalPrice);
-		put_string(sX + 30, sY + 270, txt.c_str(), GameColors::UIBlack);
+		put_string(sX + 30, sY + 270, txt.c_str(), hb::client::dialog_text::role::value);
 	}
 	else
 	{
 		// No items to repair
-		put_aligned_string(sX, sX + size_x, sY + 140, "There are no items to repair.", GameColors::UIBlack);
+		put_aligned_string(sX, sX + size_x, sY + 140, "There are no items to repair.", hb::client::dialog_text::role::value);
 
 		// Cancel button only
 		if (mouse_in(btn_cancel))

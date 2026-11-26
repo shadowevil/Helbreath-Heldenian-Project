@@ -62,13 +62,9 @@ namespace
 	constexpr int popup_h = 120;
 	constexpr uint32_t confirm_ms = 15000;
 
-	// ---- Text colours (mockup b2)
-	constexpr Color label_color{28, 22, 16};
-	constexpr Color label_disabled{78, 66, 52};
-	constexpr Color heading_color{60, 40, 24};
-	constexpr Color value_color{60, 40, 24};
-	constexpr Color pending_color{120, 40, 24};
-	constexpr Color shadow_color{0, 0, 0};
+	// ---- Text: the shared dialog text styles (d-046)
+	namespace role = hb::client::dialog_text::role;
+	using hb::client::dialog_text::draw;
 
 	namespace control_id
 	{
@@ -323,11 +319,11 @@ void DialogBox_SysMenu::build_popup()
 			hb::client::panel_style{"stone_cloth", "wood_light", "rivet"});
 		popup.inset({14, 14, 287, 58});
 		const int cx = sb.x + popup_w / 2;
-		kit.text_recolored("field_label", "Keep these display settings?", cx, sb.y + 32, hb::client::text_anchor::cap, heading_color);
+		draw(kit, "field_label", "Keep these display settings?", cx, sb.y + 32, hb::client::text_anchor::cap, role::heading);
 		const uint32_t now = GameClock::get_time_ms();
 		const uint32_t left_ms = m_confirm.deadline_ms > now ? m_confirm.deadline_ms - now : 0;
-		kit.text_recolored("field_label", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
-			hb::client::text_anchor::cap, label_color);
+		draw(kit, "field_label", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
+			hb::client::text_anchor::cap, role::label);
 	});
 	auto* keep = m_popup->add<cc::button>(control_id::keep, cc::rect{popup_w / 2 - 80, 84, 74, 20});
 	keep->set_render_handler(kit_button_handler(kit, [] { return std::string("Keep"); }, [] { return true; }, nullptr));
@@ -348,8 +344,7 @@ void DialogBox_SysMenu::add_heading(cc::panel* page, const char* text)
 		const cc::rect sb = c.screen_bounds();
 		const int cy = sb.y + 8;
 		// The dialog titles' red over a black +1 px drop shadow (d-034), so it reads on the stone field
-		kit.text_recolored("field_label", l.text(), sb.x + 1, cy + 1, hb::client::text_anchor::lcap, shadow_color);
-		kit.text_recolored("field_label", l.text(), sb.x, cy, hb::client::text_anchor::lcap, kit_layout::title_fill);
+		draw(kit, "field_label", l.text(), sb.x, cy, hb::client::text_anchor::lcap, role::heading);
 		const int rule_x = sb.x + kit.text_width("field_label", l.text()) + 6;
 		kit.rule(rule_x, cy, sb.x + sb.w - rule_x, m_alpha);
 	});
@@ -363,8 +358,8 @@ cc::label* DialogBox_SysMenu::add_label(cc::panel* page, const char* text)
 	label->set_render_handler([this, &kit](const cc::control& c)
 	{
 		const cc::rect sb = c.screen_bounds();
-		kit.text_recolored("field_label", static_cast<const cc::label&>(c).text(), sb.x, sb.y + 8, hb::client::text_anchor::lcap,
-			c.is_effectively_enabled() ? label_color : label_disabled);
+		draw(kit, "field_label", static_cast<const cc::label&>(c).text(), sb.x, sb.y + 8, hb::client::text_anchor::lcap,
+			c.is_effectively_enabled() ? role::label : role::disabled);
 	});
 	return label;
 }
@@ -400,7 +395,7 @@ void DialogBox_SysMenu::add_info(cc::panel* page, const char* text, std::functio
 	field->set_render_handler([this, &kit, value = std::move(value)](const cc::control& c)
 	{
 		const cc::rect sb = c.screen_bounds();
-		kit.text_recolored("field_label", value(), sb.x, sb.y + 8, hb::client::text_anchor::lcap, value_color);
+		draw(kit, "field_label", value(), sb.x, sb.y + 8, hb::client::text_anchor::lcap, role::value);
 	});
 	m_row_y += row_h;
 }
@@ -937,9 +932,9 @@ void DialogBox_SysMenu::on_draw()
 	// Footer: a staged display change, else (outside the information page) that changes apply at once. Text stays
 	// opaque under dialog transparency, as the sprite menu's did
 	if (is_display_pending())
-		kit.text_recolored("field_label", "Display change pending", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, pending_color);
+		draw(kit, "field_label", "Display change pending", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
 	else if (m_active_tab != tab::general && !m_confirm.active)
-		kit.text_recolored("field_label", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, label_disabled);
+		draw(kit, "field_label", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
 	m_controls.render();
 }

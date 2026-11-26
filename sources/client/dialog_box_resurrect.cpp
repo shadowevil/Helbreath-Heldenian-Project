@@ -19,8 +19,8 @@ void DialogBox_Resurrect::on_draw()
 
 	draw_kit_background(kit_frame::gold_box, sX, sY, 270, 104);   // the Game1 frame 2 box's size
 
-	put_string(sX + 50, sY + 20, "Someone intend to resurrect you.", GameColors::UIMagicBlue);
-	put_string(sX + 80, sY + 35, "Will you revive here?", GameColors::UIMagicBlue);
+	put_string(sX + 50, sY + 20, "Someone intend to resurrect you.", hb::client::dialog_text::role::body);
+	put_string(sX + 80, sY + 35, "Will you revive here?", hb::client::dialog_text::role::body);
 
 	// Yes button
 	if (mouse_in(btn_yes))

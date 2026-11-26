@@ -53,13 +53,13 @@ void DialogBox_Skill::on_draw()
 					if ((m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable == true)
 						&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0))
 					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIWhite);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIWhite);
+						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::selected);
+						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::selected);
 					}
 					else
 					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIBlack);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIBlack);
+						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::disabled);
+						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::disabled);
 					}
 				}
 				else
@@ -67,13 +67,13 @@ void DialogBox_Skill::on_draw()
 					if ((m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable == true)
 						&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0))
 					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIMagicBlue);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIMagicBlue);
+						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::body);
+						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::body);
 					}
 					else
 					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, GameColors::UIBlack);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), GameColors::UIBlack);
+						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::disabled);
+						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::disabled);
 					}
 				}
 

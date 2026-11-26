@@ -34,15 +34,15 @@ void DialogBox_ChangeStatsMajestic::draw_stat_row(short sX, short sY, int y_offs
 {
 	std::string txt;
 
-	put_string(sX + 24, sY + y_offset, (char*)label, GameColors::UIBlack);
+	put_string(sX + 24, sY + y_offset, (char*)label, hb::client::dialog_text::role::value);
 
 	txt = std::format("{}", current_stat);
-	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), GameColors::UILabel);
+	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), hb::client::dialog_text::role::label);
 
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
 	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
-		new_stat != current_stat ? GameColors::UIRed : GameColors::UILabel);
+		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
 	// UP arrow highlight (undo reduction)
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_undo)
@@ -72,9 +72,9 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 	int pending_cost = GetPendingMajesticCost(m_game);
 	int remaining = m_game->on_game()->m_gizon_item_upgrade_left - pending_cost;
 
-	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING16, GameColors::UIBlack);
+	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING16, hb::client::dialog_text::role::value);
 	txt = std::format("{}", remaining);
-	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(), remaining > 0 ? GameColors::UIGreen : GameColors::UIBlack);
+	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(), remaining > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	bool can_afford = (remaining > 0);
 

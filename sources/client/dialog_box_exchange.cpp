@@ -74,62 +74,62 @@ void DialogBox_Exchange::on_draw()
 
 	switch (m_mode) {
 	case mode::pending:
-		put_aligned_string(sX + 20, sX + 248, sY + 38, player().m_player_name.c_str(), GameColors::UIDarkGreen);
+		put_aligned_string(sX + 20, sX + 248, sY + 38, player().m_player_name.c_str(), hb::client::dialog_text::role::positive);
 		if (m_slots[4].v1 != -1)
-			put_aligned_string(sX + 273, sX + 501, sY + 38, m_slots[4].str2.c_str(), GameColors::UIDarkGreen);
+			put_aligned_string(sX + 273, sX + 501, sY + 38, m_slots[4].str2.c_str(), hb::client::dialog_text::role::positive);
 
 		draw_items(sX, sY, mouse_x, mouse_y, 0, 8);
 
 		if ((m_slots[0].v1 != -1) && (m_slots[4].v1 == -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE9, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE10, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE11, GameColors::UILabel);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnHover));
+			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE9, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE10, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE11, hb::client::dialog_text::role::label);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
 		}
 		else if ((m_slots[0].v1 == -1) && (m_slots[4].v1 != -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE12, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE13, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE14, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE15, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE16, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE17, GameColors::UILabel);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnHover));
+			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE12, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE13, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE14, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE15, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE16, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE17, hb::client::dialog_text::role::label);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
 		}
 		else if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
-			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE18, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE19, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE20, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE21, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE22, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE23, GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE18, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE19, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE20, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE21, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE22, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE23, hb::client::dialog_text::role::label);
 			if (mouse_in(btn_exchange))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
 			else
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 		}
 		if (mouse_in(btn_cancel)
 			&& (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ConfirmExchange) == false))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 		break;
 
 	case mode::confirmed:
-		put_aligned_string(sX + 20, sX + 248, sY + 38, player().m_player_name.c_str(), GameColors::UIDarkGreen);
+		put_aligned_string(sX + 20, sX + 248, sY + 38, player().m_player_name.c_str(), hb::client::dialog_text::role::positive);
 		if (m_slots[4].v1 != -1)
-			put_aligned_string(sX + 273, sX + 501, sY + 38, m_slots[4].str2.c_str(), GameColors::UIDarkGreen);
+			put_aligned_string(sX + 273, sX + 501, sY + 38, m_slots[4].str2.c_str(), hb::client::dialog_text::role::positive);
 
 		draw_items(sX, sY, mouse_x, mouse_y, 0, 8);
 
 		std::string exchangeBuf;
 		exchangeBuf = std::format(DRAW_DIALOGBOX_EXCHANGE33, m_slots[4].str2);
-		put_aligned_string(sX, sX + size_x, sY + 215, exchangeBuf.c_str(), GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE34, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE35, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE36, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE37, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE38, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + 305, DRAW_DIALOGBOX_EXCHANGE39, GameColors::UILabel);
+		put_aligned_string(sX, sX + size_x, sY + 215, exchangeBuf.c_str(), hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 230, DRAW_DIALOGBOX_EXCHANGE34, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE35, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE36, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE37, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE38, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 305, DRAW_DIALOGBOX_EXCHANGE39, hb::client::dialog_text::role::label);
 		break;
 	}
 }
@@ -171,23 +171,21 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 	if ((mouse_x >= sX + xadd - 6) && (mouse_x <= sX + xadd + 42) && (mouse_y >= sY + 61) && (mouse_y <= sY + 200)) {
 		txt = itemInfo.name.c_str();
 		if (itemInfo.is_special) {
-			put_aligned_string(sX + 15, sX + 155, sY + 215, txt.c_str(), GameColors::UIItemName_Special);
-			put_aligned_string(sX + 16, sX + 156, sY + 215, txt.c_str(), GameColors::UIItemName_Special);
+			put_aligned_string(sX + 15, sX + 155, sY + 215, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 		}
 		else {
-			put_aligned_string(sX + 15, sX + 155, sY + 215, txt.c_str(), GameColors::UILabel);
-			put_aligned_string(sX + 16, sX + 156, sY + 215, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX + 15, sX + 155, sY + 215, txt.c_str(), hb::client::dialog_text::role::label);
 		}
 
 		loc = 0;
 		auto effect = itemInfo.effect_text();
 		auto extra = itemInfo.extra_text();
 		if (!effect.empty()) {
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, effect.c_str(), GameColors::UIBlack);
+			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, effect.c_str(), hb::client::dialog_text::role::value);
 			loc += 15;
 		}
 		if (!extra.empty()) {
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, extra.c_str(), GameColors::UIBlack);
+			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, extra.c_str(), hb::client::dialog_text::role::value);
 			loc += 15;
 		}
 
@@ -198,7 +196,7 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 			else {
 				txt2 = std::format(DRAW_DIALOGBOX_EXCHANGE2, m_slots[item_index].v3);
 			}
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt2.c_str(), GameColors::UILabel);
+			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt2.c_str(), hb::client::dialog_text::role::label);
 			loc += 15;
 		}
 
@@ -215,13 +213,13 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 			else {
 				txt = std::format(GET_ITEM_NAME2, m_slots[item_index].v7);
 			}
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt.c_str(), hb::client::dialog_text::role::label);
 			loc += 15;
 		}
 
 		if (loc < 45) {
 			txt = std::format(DRAW_DIALOGBOX_EXCHANGE3, m_slots[item_index].v5, m_slots[item_index].v6);
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt.c_str(), hb::client::dialog_text::role::label);
 		}
 	}
 }

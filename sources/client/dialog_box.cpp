@@ -148,7 +148,7 @@ namespace
 }
 
 void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, const char* text,
-	const hb::shared::render::Color& color)
+	hb::client::dialog_text::role::type role)
 {
 	// Comfortable space between the value's ink and the box's bevel, each side
 	constexpr int text_pad = 3;
@@ -172,7 +172,7 @@ void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, c
 		hb::client::kit_point{x + 1, y + 1});
 	// A value at its base box keeps the old text place; a widened box centres it across, at the same height
 	const int text_x = fits ? b.text_x : box_x + (box_w - text_w) / 2;
-	put_string(x + text_x, y + text_y, text, color);
+	put_string(x + text_x, y + text_y, text, role);
 }
 
 void IDialogBox::draw_tall_scrollbar(int x, int y, float pos)
@@ -190,6 +190,27 @@ void IDialogBox::put_aligned_string(int x1, int x2, int iY, const char* string, 
 {
 	hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string,
 	                         hb::shared::text::TextStyle::from_color(color), hb::shared::text::Align::TopCenter);
+}
+
+void IDialogBox::put_string(int iX, int iY, const char* string, hb::client::dialog_text::role::type role)
+{
+	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, hb::client::dialog_text::style(role));
+}
+
+void IDialogBox::put_aligned_string(int x1, int x2, int iY, const char* string, hb::client::dialog_text::role::type role)
+{
+	hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string,
+	                         hb::client::dialog_text::style(role), hb::shared::text::Align::TopCenter);
+}
+
+void IDialogBox::put_string(int iX, int iY, const char* string, const hb::shared::text::TextStyle& style)
+{
+	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, style);
+}
+
+void IDialogBox::put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::text::TextStyle& style)
+{
+	hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string, style, hb::shared::text::Align::TopCenter);
 }
 
 void IDialogBox::add_event_list(const char* txt, char color, bool dup_allow)

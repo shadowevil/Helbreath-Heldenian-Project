@@ -57,9 +57,9 @@ void DialogBox_Constructor::on_draw()
 			std::memset(map_name, 0, sizeof(map_name));
 			m_game->get_official_map_name(m_game->m_construct_map_name.c_str(), map_name);
 			locationBuf = std::format(DRAW_DIALOGBOX_CONSTRUCTOR1, map_name, player().m_construct_loc_x, player().m_construct_loc_y);
-			put_aligned_string(sX, sX + size_x, sY + 40, locationBuf.c_str());
+			put_aligned_string(sX, sX + size_x, sY + 40, locationBuf.c_str(), GameColors::UIBlack);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR2);
+		else put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR2, GameColors::UIBlack);
 
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
@@ -85,13 +85,13 @@ void DialogBox_Constructor::on_draw()
 		break;
 
 	case mode::select_building:
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR6);
-		put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_CONSTRUCTOR7);
-		put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_CONSTRUCTOR8);
-		put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_CONSTRUCTOR9);
-		put_aligned_string(sX, sX + 323, sY + 125, DRAW_DIALOGBOX_CONSTRUCTOR10);
-		put_aligned_string(sX, sX + 323, sY + 140, DRAW_DIALOGBOX_CONSTRUCTOR11);
-		put_aligned_string(sX, sX + 323, sY + 155, DRAW_DIALOGBOX_CONSTRUCTOR12);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR6, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_CONSTRUCTOR7, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_CONSTRUCTOR8, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_CONSTRUCTOR9, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 125, DRAW_DIALOGBOX_CONSTRUCTOR10, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 140, DRAW_DIALOGBOX_CONSTRUCTOR11, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 155, DRAW_DIALOGBOX_CONSTRUCTOR12, GameColors::UIBlack);
 
 		if (mouse_in(btn_building_1))
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 220, 27);
@@ -133,7 +133,7 @@ void DialogBox_Constructor::on_draw()
 		break;
 
 	case mode::teleport:
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR19);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR19, GameColors::UIBlack);
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
 		if (mouse_in(btn_set_tp))

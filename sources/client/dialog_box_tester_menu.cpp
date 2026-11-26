@@ -62,11 +62,11 @@ void DialogBox_TesterMenu::draw_main_menu(short sX, short sY, short /*size_x*/)
 	for (int i = 0; i < action_count; i++)
 	{
 		int y = sY + first_row_y + i * row_height;
-		auto color = (i == hovered) ? GameColors::UIWhite : GameColors::UIMagicBlue;
+		auto color = (i == hovered) ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
 		hb::shared::text::draw_text_aligned(GameFont::Default,
 			sX + row_x1, y, (sX + row_x2) - (sX + row_x1), 15,
 			actions[i].label,
-			hb::shared::text::TextStyle::from_color(color),
+			hb::client::dialog_text::style(color),
 			hb::shared::text::Align::TopCenter);
 	}
 
@@ -85,7 +85,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	// Level display: the standard font over the kit frame (as the page's other text)
 	auto level_str = std::format("Level: {}", m_selected_level);
 	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 100, size_x, 15, level_str.c_str(),
-		hb::shared::text::TextStyle::from_color(GameColors::UIBlack), hb::shared::text::Align::TopCenter);
+hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
 	// Buttons: [ -10 ] [ -1 ] [ +1 ] [ +10 ]
 	constexpr int btn_w = 40;
@@ -99,11 +99,11 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	{
 		int bx = btn_start_x + i * (btn_w + btn_gap);
 		bool hover = (mouse_x >= bx && mouse_x <= bx + btn_w && mouse_y >= btn_y && mouse_y <= btn_y + 18);
-		auto color = hover ? GameColors::UIWhite : GameColors::UIMagicBlue;
+		auto color = hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button;
 		hb::shared::text::draw_text_aligned(GameFont::Default,
 			bx, btn_y, btn_w, 15,
 			labels[i],
-			hb::shared::text::TextStyle::from_color(color),
+			hb::client::dialog_text::style(color),
 			hb::shared::text::Align::TopCenter);
 	}
 
@@ -114,7 +114,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		apply_x, apply_y, 50, 15,
 		"Apply",
-		hb::shared::text::TextStyle::from_color(apply_hover ? GameColors::UIWhite : GameColors::UIMagicBlue),
+		hb::client::dialog_text::style(apply_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
 	// [ Back ] button
@@ -124,7 +124,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		back_x, back_y, 50, 15,
 		"Back",
-		hb::shared::text::TextStyle::from_color(back_hover ? GameColors::UIWhite : GameColors::UIMagicBlue),
+		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 }
 
@@ -137,12 +137,12 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 
 	if (m_map_count == 0)
 	{
-		put_aligned_string(sX, sX + size_x, sY + 40, "Loading maps...", GameColors::UIBlack);
+		put_aligned_string(sX, sX + size_x, sY + 40, "Loading maps...", hb::client::dialog_text::role::value);
 	}
 	else
 	{
 		auto status = std::format("{} maps - click to teleport", m_map_count);
-		put_aligned_string(sX, sX + size_x, sY + 35, status.c_str(), GameColors::UIBlack);
+		put_aligned_string(sX, sX + size_x, sY + 35, status.c_str(), hb::client::dialog_text::role::value);
 
 		if (m_map_count > visible_map_rows)
 		{
@@ -150,7 +150,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 				m_map_scroll + 1,
 				std::min(m_map_scroll + visible_map_rows, m_map_count),
 				m_map_count);
-			put_aligned_string(sX, sX + size_x, sY + 48, scroll_info.c_str(), GameColors::UIBlack);
+			put_aligned_string(sX, sX + size_x, sY + 48, scroll_info.c_str(), hb::client::dialog_text::role::value);
 		}
 
 		// Map list rows
@@ -161,7 +161,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 		{
 			int idx = m_map_scroll + i;
 			int y = sY + first_row_y + i * row_height;
-			auto color = (idx == hovered) ? GameColors::UIWhite : GameColors::UIMagicBlue;
+			auto color = (idx == hovered) ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
 			const char* label = m_maps[idx].name;
 			auto it = m_game->m_map_display_names.find(m_maps[idx].name);
 			if (it != m_game->m_map_display_names.end() && !it->second.empty())
@@ -169,7 +169,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 			hb::shared::text::draw_text_aligned(GameFont::Default,
 				list_x, y, list_w, 15,
 				label,
-				hb::shared::text::TextStyle::from_color(color),
+				hb::client::dialog_text::style(color),
 				hb::shared::text::Align::TopCenter);
 		}
 	}
@@ -181,7 +181,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		back_x, back_y, 50, 15,
 		"Back",
-		hb::shared::text::TextStyle::from_color(back_hover ? GameColors::UIWhite : GameColors::UIMagicBlue),
+		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 }
 

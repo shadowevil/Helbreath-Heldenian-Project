@@ -61,20 +61,18 @@ void DialogBox_SellOrRepair::on_draw()
 
 		if (itemInfo.is_special)
 		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), GameColors::UIItemName_Special);
-			put_aligned_string(sX + 25 + 1, sX + 240 + 1, sY + 60, txt.c_str(), GameColors::UIItemName_Special);
+			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 		}
 		else
 		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), GameColors::UILabel);
-			put_aligned_string(sX + 25 + 1, sX + 240 + 1, sY + 60, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		}
 
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM2, m_sell_price);
-		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), GameColors::UILabel);
+		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM3, m_secondary_price);
-		put_string(sX + 95 + 15, sY + 53 + 75, txt.c_str(), GameColors::UILabel);
-		put_string(sX + 55, sY + 190, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM4, GameColors::UILabel);
+		put_string(sX + 95 + 15, sY + 53 + 75, txt.c_str(), hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 190, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM4, hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_confirm))
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 39);
@@ -106,19 +104,17 @@ void DialogBox_SellOrRepair::on_draw()
 		txt = itemInfo2.name.c_str();
 		if (itemInfo2.is_special)
 		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), GameColors::UIItemName_Special);
-			put_aligned_string(sX + 25 + 1, sX + 240 + 1, sY + 60, txt.c_str(), GameColors::UIItemName_Special);
+			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 		}
 		else
 		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), GameColors::UILabel);
-			put_aligned_string(sX + 25 + 1, sX + 240 + 1, sY + 60, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		}
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM2, m_sell_price);
-		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), GameColors::UILabel);
+		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM6, m_secondary_price);
-		put_string(sX + 95 + 15, sY + 53 + 75, txt.c_str(), GameColors::UILabel);
-		put_string(sX + 55, sY + 190, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM7, GameColors::UILabel);
+		put_string(sX + 95 + 15, sY + 53 + 75, txt.c_str(), hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 190, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM7, hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_confirm))
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 43);
@@ -133,17 +129,17 @@ void DialogBox_SellOrRepair::on_draw()
 	case mode::sell_pending:
 		draw_tall_frame(tall_frame::rivet, sX, sY, 11);   // "Item for Sale"
 
-		put_string(sX + 55, sY + 100, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM8, GameColors::UILabel);
-		put_string(sX + 55, sY + 120, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9, GameColors::UILabel);
-		put_string(sX + 55, sY + 135, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10, GameColors::UILabel);
+		put_string(sX + 55, sY + 100, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM8, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 120, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 135, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10, hb::client::dialog_text::role::label);
 		break;
 
 	case mode::repair_pending:
 		draw_tall_frame(tall_frame::rivet, sX, sY, 10);   // "Repair Item"
 
-		put_string(sX + 55, sY + 100, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM11, GameColors::UILabel);
-		put_string(sX + 55, sY + 120, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9, GameColors::UILabel);
-		put_string(sX + 55, sY + 135, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10, GameColors::UILabel);
+		put_string(sX + 55, sY + 100, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM11, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 120, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM9, hb::client::dialog_text::role::label);
+		put_string(sX + 55, sY + 135, DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM10, hb::client::dialog_text::role::label);
 		break;
 	}
 }

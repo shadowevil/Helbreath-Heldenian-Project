@@ -28,9 +28,9 @@ void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 	{
 		// Soldier option
 		if (mouse_in(link_job_1))
-			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, GameColors::UIWhite);
+			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button_hover);
 		else
-			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, GameColors::UIMagicBlue);
+			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button);
 	}
 
 	put_aligned_string(sX + 24, sX + 246, sY + 290 - 40, DRAWDIALOGBOX_CRUSADEJOB10);
@@ -38,9 +38,9 @@ void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 
 	// Help button
 	if (mouse_in(btn_help))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
 	else
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 }
 
 void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)
@@ -58,9 +58,9 @@ void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)
 
 	// "View details" link
 	if (mouse_in(link_details))
-		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, GameColors::UIWhite);
+		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button_hover);
 	else
-		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, GameColors::UIMagicBlue);
+		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button);
 
 	put_aligned_string(sX + 24, sX + 246, sY + 175, DRAWDIALOGBOX_CRUSADEJOB25);
 	put_aligned_string(sX + 24, sX + 246, sY + 190, DRAWDIALOGBOX_CRUSADEJOB26);

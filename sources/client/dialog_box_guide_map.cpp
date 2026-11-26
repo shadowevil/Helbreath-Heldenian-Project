@@ -199,7 +199,7 @@ void DialogBox_GuideMap::draw_location_tooltip(short mouse_x, short mouse_y, int
 		else if (shX > 45 && shX < 65 && shY > 123 && shY < 143) G_cTxt = DEF_MSG_MAPNAME_BARRACK;
 	}
 
-	put_string(mouse_x - 10, mouse_y - 13, G_cTxt.c_str(), GameColors::UIPaleYellow);
+	put_string(mouse_x - 10, mouse_y - 13, G_cTxt.c_str(), hb::client::dialog_text::role::selected);
 }
 
 void DialogBox_GuideMap::on_draw()

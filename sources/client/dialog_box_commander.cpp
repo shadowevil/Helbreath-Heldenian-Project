@@ -55,7 +55,7 @@ void DialogBox_Commander::on_draw()
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100, sY + 340, 2);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150, sY + 340, 30);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 37, DRAW_DIALOGBOX_COMMANDER1);
+		put_aligned_string(sX, sX + size_x, sY + 37, DRAW_DIALOGBOX_COMMANDER1, GameColors::UIBlack);
 
 		if (mouse_in(btn_set_tp))
 		{
@@ -88,7 +88,7 @@ void DialogBox_Commander::on_draw()
 	case mode::set_tp:
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER7);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER7, GameColors::UIBlack);
 
 		if (mouse_in(btn_back))
 		{
@@ -112,7 +112,7 @@ void DialogBox_Commander::on_draw()
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 340, 1);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER10);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER10, GameColors::UIBlack);
 
 		if (mouse_in(btn_use_tp))
 		{
@@ -150,10 +150,10 @@ void DialogBox_Commander::on_draw()
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
 
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER14);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER14, GameColors::UIBlack);
 
 		auto pointsBuf = std::format("{} {}", DRAW_DIALOGBOX_COMMANDER15, player().m_construction_point);
-		put_aligned_string(sX, sX + 323, sY + 190, pointsBuf.c_str());
+		put_aligned_string(sX, sX + 323, sY + 190, pointsBuf.c_str(), GameColors::UIBlack);
 
 		if ((player().m_citizen == true) && (player().m_aresden == true))
 		{
@@ -269,9 +269,9 @@ void DialogBox_Commander::on_draw()
 				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER39, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 			}
 		}
-		put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_COMMANDER40);
-		put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_COMMANDER41);
-		put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_COMMANDER42);
+		put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_COMMANDER40, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_COMMANDER41, GameColors::UIBlack);
+		put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_COMMANDER42, GameColors::UIBlack);
 
 		switch (m_selected_faction) {
 		case 0:
@@ -289,7 +289,7 @@ void DialogBox_Commander::on_draw()
 	case mode::set_construct:
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER47);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER47, GameColors::UIBlack);
 
 		if (mouse_in(btn_back))
 		{

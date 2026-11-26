@@ -21,9 +21,9 @@ bool DialogBox_Help::is_mouse_over_item(short mouse_x, short mouse_y, short sX, 
 void DialogBox_Help::draw_help_item(short sX, short size_x, short sY, int item, const char* text, bool highlight)
 {
 	if (highlight)
-		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, (char*)text, GameColors::UIWhite);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, (char*)text, hb::client::dialog_text::role::button_hover);
 	else
-		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, (char*)text, GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, (char*)text, hb::client::dialog_text::role::button);
 }
 
 void DialogBox_Help::on_draw()

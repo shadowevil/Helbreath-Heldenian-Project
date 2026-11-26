@@ -39,138 +39,138 @@ void DialogBox_CommandHallMenu::on_draw()
 	switch (m_mode) {
 	case mode::main_menu:
 		if (mouse_in(link_1))
-			put_aligned_string(sX, sX + size_x, sY + 70, "Teleport to Battle Field", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 70, "Teleport to Battle Field", GameColors::UIMagicBlue);
+			put_aligned_string(sX, sX + size_x, sY + 70, "Teleport to Battle Field", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 70, "Teleport to Battle Field", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_2))
-			put_aligned_string(sX, sX + size_x, sY + 95, "Hire a soldier", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 95, "Hire a soldier", GameColors::UIMagicBlue);
+			put_aligned_string(sX, sX + size_x, sY + 95, "Hire a soldier", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 95, "Hire a soldier", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_3))
-			put_aligned_string(sX, sX + size_x, sY + 120, "Taking Flags", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 120, "Taking Flags", GameColors::UIMagicBlue);
+			put_aligned_string(sX, sX + size_x, sY + 120, "Taking Flags", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 120, "Taking Flags", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_4))
-			put_aligned_string(sX, sX + size_x, sY + 145, "Receive a Tutelary Angel", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 145, "Receive a Tutelary Angel", GameColors::UIMagicBlue);
+			put_aligned_string(sX, sX + size_x, sY + 145, "Receive a Tutelary Angel", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 145, "Receive a Tutelary Angel", hb::client::dialog_text::role::button);
 		break;
 
 	case mode::teleport:
 		if (teleport_manager::get().get_map_count() > 0)
 		{
 			std::string teleportBuf;
-			hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, DRAW_DIALOGBOX_CITYHALL_MENU72_1, hb::shared::text::TextStyle::with_shadow(GameColors::UILabel));
+			hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, DRAW_DIALOGBOX_CITYHALL_MENU72_1, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 			for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 			{
 				std::memset(txt, 0, sizeof(txt));
 				m_game->get_official_map_name(teleport_manager::get().get_list()[i].mapname.c_str(), txt);
 				teleportBuf = std::format(DRAW_DIALOGBOX_CITYHALL_MENU77, txt, teleport_manager::get().get_list()[i].cost);
 				if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
-					put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), GameColors::UIWhite);
-				else put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), GameColors::UIMenuHighlight);
+					put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button_hover);
+				else put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button);
 			}
 		}
 		else if (teleport_manager::get().get_map_count() == -1)
 		{
-			put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_CITYHALL_MENU73, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 150, DRAW_DIALOGBOX_CITYHALL_MENU74, GameColors::UILabel);
-			put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_CITYHALL_MENU75, GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_CITYHALL_MENU73, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 150, DRAW_DIALOGBOX_CITYHALL_MENU74, hb::client::dialog_text::role::label);
+			put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_CITYHALL_MENU75, hb::client::dialog_text::role::label);
 		}
 		else
 		{
-			put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_CITYHALL_MENU76, GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_CITYHALL_MENU76, hb::client::dialog_text::role::label);
 		}
 		break;
 
 	case mode::hire_soldier:
-		put_aligned_string(sX, sX + size_x, sY + 45, "You will hire a soldier by summon points", GameColors::UIWhite);
+		put_aligned_string(sX, sX + size_x, sY + 45, "You will hire a soldier by summon points", hb::client::dialog_text::role::value);
 		if ((player().m_construction_point >= 2000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
 			if (mouse_in(link_1))
-				put_aligned_string(sX, sX + size_x, sY + 70, "Sorceress             2000 Point", GameColors::UIWhite);
-			else put_aligned_string(sX, sX + size_x, sY + 70, "Sorceress             2000 Point", GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 70, "Sorceress             2000 Point", hb::client::dialog_text::role::button_hover);
+			else put_aligned_string(sX, sX + size_x, sY + 70, "Sorceress             2000 Point", hb::client::dialog_text::role::button);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 70, "Sorceress             2000 Point", GameColors::UIDisabled);
+		else put_aligned_string(sX, sX + size_x, sY + 70, "Sorceress             2000 Point", hb::client::dialog_text::role::disabled);
 
 		if ((player().m_construction_point >= 3000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
 			if (mouse_in(link_2))
-				put_aligned_string(sX, sX + size_x, sY + 95, "Ancient Temple Knight 3000 Point", GameColors::UIWhite);
-			else put_aligned_string(sX, sX + size_x, sY + 95, "Ancient Temple Knight 3000 Point", GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 95, "Ancient Temple Knight 3000 Point", hb::client::dialog_text::role::button_hover);
+			else put_aligned_string(sX, sX + size_x, sY + 95, "Ancient Temple Knight 3000 Point", hb::client::dialog_text::role::button);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 95, "Ancient Temple Knight 3000 Point", GameColors::UIDisabled);
+		else put_aligned_string(sX, sX + size_x, sY + 95, "Ancient Temple Knight 3000 Point", hb::client::dialog_text::role::disabled);
 
 		if ((player().m_construction_point >= 1500) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
 			if (mouse_in(link_3))
-				put_aligned_string(sX, sX + size_x, sY + 120, "Elf Master            1500 Point", GameColors::UIWhite);
-			else put_aligned_string(sX, sX + size_x, sY + 120, "Elf Master            1500 Point", GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 120, "Elf Master            1500 Point", hb::client::dialog_text::role::button_hover);
+			else put_aligned_string(sX, sX + size_x, sY + 120, "Elf Master            1500 Point", hb::client::dialog_text::role::button);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 120, "Elf Master            1500 Point", GameColors::UIDisabled);
+		else put_aligned_string(sX, sX + size_x, sY + 120, "Elf Master            1500 Point", hb::client::dialog_text::role::disabled);
 
 		if ((player().m_construction_point >= 3000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
 			if (mouse_in(link_4))
-				put_aligned_string(sX, sX + size_x, sY + 145, "Dark Shadow Knight    3000 Point", GameColors::UIWhite);
-			else put_aligned_string(sX, sX + size_x, sY + 145, "Dark Shadow Knight    3000 Point", GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 145, "Dark Shadow Knight    3000 Point", hb::client::dialog_text::role::button_hover);
+			else put_aligned_string(sX, sX + size_x, sY + 145, "Dark Shadow Knight    3000 Point", hb::client::dialog_text::role::button);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 145, "Dark Shadow Knight    3000 Point", GameColors::UIDisabled);
+		else put_aligned_string(sX, sX + size_x, sY + 145, "Dark Shadow Knight    3000 Point", hb::client::dialog_text::role::disabled);
 
 		if ((player().m_construction_point >= 4000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
 			if (mouse_in(link_5))
-				put_aligned_string(sX, sX + size_x, sY + 170, "Heavy Battle Tank     4000 Point", GameColors::UIWhite);
-			else put_aligned_string(sX, sX + size_x, sY + 170, "Heavy Battle Tank     4000 Point", GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 170, "Heavy Battle Tank     4000 Point", hb::client::dialog_text::role::button_hover);
+			else put_aligned_string(sX, sX + size_x, sY + 170, "Heavy Battle Tank     4000 Point", hb::client::dialog_text::role::button);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 170, "Heavy Battle Tank     4000 Point", GameColors::UIDisabled);
+		else put_aligned_string(sX, sX + size_x, sY + 170, "Heavy Battle Tank     4000 Point", hb::client::dialog_text::role::disabled);
 
 		if ((player().m_construction_point >= 3000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
 			if (mouse_in(link_6))
-				put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", GameColors::UIWhite);
-			else put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", hb::client::dialog_text::role::button_hover);
+			else put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", hb::client::dialog_text::role::button);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", GameColors::UIDisabled);
+		else put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", hb::client::dialog_text::role::disabled);
 
-		put_aligned_string(sX, sX + size_x, sY + 220, "You should join a guild to hire soldiers.", GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + size_x, sY + 220, "You should join a guild to hire soldiers.", hb::client::dialog_text::role::button);
 		char pointsBuf[64];
 		snprintf(pointsBuf, sizeof(pointsBuf), "Summon points : %d", player().m_construction_point);
-		put_aligned_string(sX, sX + size_x, sY + 250, pointsBuf, GameColors::UIMagicBlue);
-		put_aligned_string(sX, sX + size_x, sY + 280, "Maximum summon points : 12000 points.", GameColors::UIMagicBlue);
-		put_aligned_string(sX, sX + size_x, sY + 300, "Maximum hiring number : 5 ", GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + size_x, sY + 250, pointsBuf, hb::client::dialog_text::role::value);
+		put_aligned_string(sX, sX + size_x, sY + 280, "Maximum summon points : 12000 points.", hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 300, "Maximum hiring number : 5 ", hb::client::dialog_text::role::label);
 		break;
 
 	case mode::take_flag:
-		put_aligned_string(sX, sX + size_x, sY + 45, "You may acquire Flags with EK points.", GameColors::UIMagicBlue);
-		put_aligned_string(sX, sX + size_x, sY + 70, "Price is 10 EK per Flag.", GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + size_x, sY + 45, "You may acquire Flags with EK points.", hb::client::dialog_text::role::button);
+		put_aligned_string(sX, sX + size_x, sY + 70, "Price is 10 EK per Flag.", hb::client::dialog_text::role::button);
 		if (mouse_in(link_take_flag))
-			put_aligned_string(sX, sX + size_x, sY + 140, "Take a Flag", GameColors::UIWhite);
+			put_aligned_string(sX, sX + size_x, sY + 140, "Take a Flag", hb::client::dialog_text::role::button_hover);
 		else
-			put_aligned_string(sX, sX + size_x, sY + 140, "Take a Flag", GameColors::UIMenuHighlight);
+			put_aligned_string(sX, sX + size_x, sY + 140, "Take a Flag", hb::client::dialog_text::role::button);
 		break;
 
 	case mode::tutelary_angel:
-		put_aligned_string(sX, sX + size_x, sY + 45, "5 majestic points will be deducted", GameColors::UIMagicBlue);
-		put_aligned_string(sX, sX + size_x, sY + 80, "upon receiving the Pendant of Tutelary Angel.", GameColors::UIMagicBlue);
-		put_aligned_string(sX, sX + size_x, sY + 105, "Would you like to receive the Tutelary Angel?", GameColors::UIMagicBlue);
+		put_aligned_string(sX, sX + size_x, sY + 45, "5 majestic points will be deducted", hb::client::dialog_text::role::button);
+		put_aligned_string(sX, sX + size_x, sY + 80, "upon receiving the Pendant of Tutelary Angel.", hb::client::dialog_text::role::button);
+		put_aligned_string(sX, sX + size_x, sY + 105, "Would you like to receive the Tutelary Angel?", hb::client::dialog_text::role::button);
 		auto angelBuf = std::format(DRAW_DIALOGBOX_ITEMUPGRADE11, m_game->on_game()->m_gizon_item_upgrade_left);
-		put_aligned_string(sX, sX + size_x, sY + 140, angelBuf.c_str(), GameColors::UIBlack);
+		put_aligned_string(sX, sX + size_x, sY + 140, angelBuf.c_str(), hb::client::dialog_text::role::value);
 
 		if (mouse_in(link_angel_str) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be handed out.", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be handed out.", GameColors::UIMenuHighlight);
+			put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be handed out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be handed out.", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_angel_dex) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be handed out.", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be handed out.", GameColors::UIMenuHighlight);
+			put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be handed out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be handed out.", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_angel_int) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be handed out.", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be handed out.", GameColors::UIMenuHighlight);
+			put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be handed out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be handed out.", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_angel_mag) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be handed out.", GameColors::UIWhite);
-		else put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be handed out.", GameColors::UIMenuHighlight);
+			put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be handed out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be handed out.", hb::client::dialog_text::role::button);
 		break;
 	}
 }

@@ -29,17 +29,17 @@ void DialogBox_Quest::on_draw()
 	case mode::details:
 		switch (m_game->on_game()->m_quest.quest_type) {
 		case 0:
-			put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST1, GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST1, hb::client::dialog_text::role::label);
 			break;
 
 		case 1: // Hunt
 			if (m_game->on_game()->m_quest.is_quest_completed == false)
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST2, GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST2, hb::client::dialog_text::role::label);
 			else
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST3, GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST3, hb::client::dialog_text::role::label);
 
 			txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
 
 			std::memset(temp, 0, sizeof(temp));
 			switch (m_game->on_game()->m_quest.who) {
@@ -52,37 +52,37 @@ void DialogBox_Quest::on_draw()
 			case 7: break;
 			}
 			txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
 			std::snprintf(temp, sizeof(temp), "%s", m_game->get_npc_config_name_by_id(m_game->on_game()->m_quest.target_type));
 			txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 
 			if (m_game->on_game()->m_quest.target_name.starts_with("NONE")) {
 				txt = DRAW_DIALOGBOX_QUEST31;
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 			}
 			else {
 				std::memset(temp, 0, sizeof(temp));
 				m_game->get_official_map_name(m_game->on_game()->m_quest.target_name.c_str(), temp);
 				txt = std::format(DRAW_DIALOGBOX_QUEST32, temp);
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 
 				if (m_game->on_game()->m_quest.x != 0) {
 					txt = std::format(DRAW_DIALOGBOX_QUEST33, m_game->on_game()->m_quest.x, m_game->on_game()->m_quest.y, m_game->on_game()->m_quest.range);
-					put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), GameColors::UILabel);
+					put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), hb::client::dialog_text::role::label);
 				}
 			}
 
 			txt = std::format(DRAW_DIALOGBOX_QUEST34, m_game->on_game()->m_quest.contribution);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), hb::client::dialog_text::role::label);
 			break;
 
 		case 7:
 			if (m_game->on_game()->m_quest.is_quest_completed == false)
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST26, GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST26, hb::client::dialog_text::role::label);
 			else
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST27, GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST27, hb::client::dialog_text::role::label);
 
 			std::memset(temp, 0, sizeof(temp));
 			switch (m_game->on_game()->m_quest.who) {
@@ -95,34 +95,34 @@ void DialogBox_Quest::on_draw()
 			case 7: break;
 			}
 			txt = std::format(DRAW_DIALOGBOX_QUEST29, temp);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
-			put_aligned_string(sX, sX + size_x, sY + 50 + 60, DRAW_DIALOGBOX_QUEST30, GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 60, DRAW_DIALOGBOX_QUEST30, hb::client::dialog_text::role::label);
 
 			if (m_game->on_game()->m_quest.target_name.starts_with("NONE")) {
 				txt = DRAW_DIALOGBOX_QUEST31;
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 			}
 			else {
 				std::memset(temp, 0, sizeof(temp));
 				m_game->get_official_map_name(m_game->on_game()->m_quest.target_name.c_str(), temp);
 				txt = std::format(DRAW_DIALOGBOX_QUEST32, temp);
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), GameColors::UILabel);
+				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 
 				if (m_game->on_game()->m_quest.x != 0) {
 					txt = std::format(DRAW_DIALOGBOX_QUEST33, m_game->on_game()->m_quest.x, m_game->on_game()->m_quest.y, m_game->on_game()->m_quest.range);
-					put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), GameColors::UILabel);
+					put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), hb::client::dialog_text::role::label);
 				}
 			}
 
 			txt = std::format(DRAW_DIALOGBOX_QUEST34, m_game->on_game()->m_quest.contribution);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), GameColors::UILabel);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), hb::client::dialog_text::role::label);
 			break;
 		}
 		break;
 
 	case mode::unavailable:
-		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST35, GameColors::UILabel);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST35, hb::client::dialog_text::role::label);
 		break;
 	}
 

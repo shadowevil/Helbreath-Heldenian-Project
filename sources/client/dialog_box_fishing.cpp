@@ -43,21 +43,21 @@ void DialogBox_Fishing::on_draw()
 		}
 
 		txt = itemInfo.name.c_str();
-		put_string(sX + 98, sY + 14, txt.c_str(), GameColors::UIWhite);
+		put_string(sX + 98, sY + 14, txt.c_str(), hb::client::dialog_text::role::value);
 
 		txt = std::format(DRAW_DIALOGBOX_FISHING1, m_fish_count);
-		put_string(sX + 98, sY + 28, txt.c_str(), GameColors::UIBlack);
+		put_string(sX + 98, sY + 28, txt.c_str(), hb::client::dialog_text::role::value);
 
-		put_string(sX + 97, sY + 43, DRAW_DIALOGBOX_FISHING2, GameColors::UIBlack);
+		put_string(sX + 97, sY + 43, DRAW_DIALOGBOX_FISHING2, hb::client::dialog_text::role::value);
 
 		txt = std::format("{} %", m_catch_chance);
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnFishRed));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 
 		// "Try Now!" button
 		if (mouse_in(btn_try_now))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 		break;
 	}
 }

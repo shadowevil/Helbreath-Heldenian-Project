@@ -25,17 +25,17 @@ void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, c
 	uint32_t time = m_game->m_cur_time;
 
 	// Stat label
-	put_string(sX + 24, sY + y_offset, (char*)label, GameColors::UIBlack);
+	put_string(sX + 24, sY + y_offset, (char*)label, hb::client::dialog_text::role::value);
 
 	// Current value
 	txt = std::format("{}", current_stat);
-	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), GameColors::UILabel);
+	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), hb::client::dialog_text::role::label);
 
 	// New value (with pending changes)
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
 	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
-		new_stat != current_stat ? GameColors::UIRed : GameColors::UILabel);
+		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
 	// + arrow highlight (the lit kit button over the table's unlit one)
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_increase)
@@ -64,10 +64,10 @@ void DialogBox_LevelUpSetting::on_draw()
 	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING2);
 
 	// Points Left
-	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING3, GameColors::UIBlack);
+	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING3, hb::client::dialog_text::role::value);
 	txt = std::format("{}", player().m_lu_point);
 	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(),
-		player().m_lu_point > 0 ? GameColors::UIGreen : GameColors::UIBlack);
+		player().m_lu_point > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	// draw stat rows — can_increase checks base + pending against max
 	draw_stat_row(sX, sY, 125, DRAW_DIALOGBOX_LEVELUP_SETTING4, player().m_str, player().m_lu_str,

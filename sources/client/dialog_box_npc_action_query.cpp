@@ -23,12 +23,10 @@ DialogBox_NpcActionQuery::DialogBox_NpcActionQuery(CGame* game)
 void DialogBox_NpcActionQuery::draw_highlighted_text(short sX, short sY, const char* text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2)
 {
 	if ((mouse_x > hitX1) && (mouse_x < hitX2) && (mouse_y > hitY1) && (mouse_y < hitY2)) {
-		put_string(sX, sY, (char*)text, GameColors::UIWhite);
-		put_string(sX + 1, sY, (char*)text, GameColors::UIWhite);
+		put_string(sX, sY, (char*)text, hb::client::dialog_text::role::button_hover);
 	}
 	else {
-		put_string(sX, sY, (char*)text, GameColors::UIMagicBlue);
-		put_string(sX + 1, sY, (char*)text, GameColors::UIMagicBlue);
+		put_string(sX, sY, (char*)text, hb::client::dialog_text::role::button);
 	}
 }
 
@@ -39,12 +37,10 @@ void DialogBox_NpcActionQuery::DrawMode0_NpcMenu(short sX, short sY)
 	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
 
 	if (m_action_type == 90) {
-		put_string(sX + 33, sY + 23, "Heldenian staff officer", GameColors::UILabel);
-		put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", GameColors::UIWhite);
+		put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", hb::client::dialog_text::role::value);
 	}
 	else {
-		put_string(sX + 33, sY + 23, m_npc_name, GameColors::UILabel);
-		put_string(sX + 33 - 1, sY + 23 - 1, m_npc_name, GameColors::UIWhite);
+		put_string(sX + 33 - 1, sY + 23 - 1, m_npc_name, hb::client::dialog_text::role::value);
 	}
 
 	if (m_action_type == 25) {
@@ -81,8 +77,8 @@ void DialogBox_NpcActionQuery::DrawMode1_GiveToPlayer(short sX, short sY)
 	txt = std::format("{} to", itemInfo.name);
 	txt2 = std::format(DRAW_DIALOGBOX_NPCACTION_QUERY29_1, m_npc_name);
 
-	put_string(sX + 24, sY + 25, txt.c_str(), GameColors::UILabel);
-	put_string(sX + 24, sY + 40, txt2.c_str(), GameColors::UILabel);
+	put_string(sX + 24, sY + 25, txt.c_str(), hb::client::dialog_text::role::label);
+	put_string(sX + 24, sY + 40, txt2.c_str(), hb::client::dialog_text::role::label);
 
 	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY30, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	draw_highlighted_text(sX + 155, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY34, mouse_x, mouse_y, sX + 155, sX + 210, sY + 55, sY + 70);
@@ -101,8 +97,8 @@ void DialogBox_NpcActionQuery::DrawMode2_SellToShop(short sX, short sY)
 	txt = std::format("{} to", itemInfo2.name);
 	txt2 = std::format(DRAW_DIALOGBOX_NPCACTION_QUERY29_1, m_npc_name);
 
-	put_string(sX + 24, sY + 20, txt.c_str(), GameColors::UILabel);
-	put_string(sX + 24, sY + 35, txt2.c_str(), GameColors::UILabel);
+	put_string(sX + 24, sY + 20, txt.c_str(), hb::client::dialog_text::role::label);
+	put_string(sX + 24, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
 
 	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY39, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
@@ -127,8 +123,8 @@ void DialogBox_NpcActionQuery::DrawMode3_DepositToWarehouse(short sX, short sY)
 	txt = std::format("{} to", itemInfo3.name);
 	txt2 = std::format(DRAW_DIALOGBOX_NPCACTION_QUERY29_1, m_npc_name);
 
-	put_aligned_string(sX, sX + 240, sY + 20, txt.c_str(), GameColors::UILabel);
-	put_aligned_string(sX, sX + 240, sY + 35, txt2.c_str(), GameColors::UILabel);
+	put_aligned_string(sX, sX + 240, sY + 20, txt.c_str(), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + 240, sY + 35, txt2.c_str(), hb::client::dialog_text::role::label);
 
 	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY48, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 }
@@ -139,8 +135,7 @@ void DialogBox_NpcActionQuery::DrawMode4_TalkToNpcOrUnicorn(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	draw_kit_background(kit_frame::gold_box, sX, sY, 215, 87);   // the Game2 frame 5 box's size
 
-	put_string(sX + 35, sY + 25, m_npc_name, GameColors::UILabel);
-	put_string(sX + 35 - 1, sY + 25 - 1, m_npc_name, GameColors::UIWhite);
+	put_string(sX + 35 - 1, sY + 25 - 1, m_npc_name, hb::client::dialog_text::role::value);
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcTalk) == false) {
 		draw_highlighted_text(sX + 125, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY25, mouse_x, mouse_y, sX + 125, sX + 180, sY + 55, sY + 70);
@@ -153,8 +148,7 @@ void DialogBox_NpcActionQuery::DrawMode5_ShopWithSell(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	draw_kit_background(kit_frame::gold_box, sX, sY, 252, 87);   // the Game2 frame 6 box's size
 
-	put_string(sX + 33, sY + 23, m_npc_name, GameColors::UILabel);
-	put_string(sX + 33 - 1, sY + 23 - 1, m_npc_name, GameColors::UIWhite);
+	put_string(sX + 33 - 1, sY + 23 - 1, m_npc_name, hb::client::dialog_text::role::value);
 
 	if (m_action_type == 24) {
 		// Repair All button (Blacksmith only)
@@ -180,8 +174,7 @@ void DialogBox_NpcActionQuery::DrawMode6_Gail(short sX, short sY)
 
 	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY21, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
-	put_string(sX + 33, sY + 23, "Heldenian staff officer", GameColors::UILabel);
-	put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", GameColors::UIWhite);
+	put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", hb::client::dialog_text::role::value);
 }
 
 void DialogBox_NpcActionQuery::on_draw()

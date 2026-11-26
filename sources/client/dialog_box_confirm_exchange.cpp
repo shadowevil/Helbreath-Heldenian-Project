@@ -24,8 +24,7 @@ void DialogBox_ConfirmExchange::on_draw()
 	switch (m_mode)
 	{
 	case mode::question:
-		put_string(sX + 35, sY + 30, "Do you really want to exchange?", GameColors::UIMagicBlue);
-		put_string(sX + 36, sY + 30, "Do you really want to exchange?", GameColors::UIMagicBlue);
+		put_string(sX + 35, sY + 30, "Do you really want to exchange?", hb::client::dialog_text::role::body);
 
 		// Yes button
 		if (mouse_in(btn_yes))
@@ -41,8 +40,7 @@ void DialogBox_ConfirmExchange::on_draw()
 		break;
 
 	case mode::waiting:
-		put_string(sX + 45, sY + 36, "Waiting for response...", GameColors::UIMagicBlue);
-		put_string(sX + 46, sY + 36, "Waiting for response...", GameColors::UIMagicBlue);
+		put_string(sX + 45, sY + 36, "Waiting for response...", hb::client::dialog_text::role::body);
 		break;
 	}
 }

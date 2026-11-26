@@ -86,12 +86,11 @@ void DialogBox_Magic::on_draw()
 		DRAW_DIALOGBOX_MAGIC10
 	};
 	const char* circle_name = kMagicCircleNames[m_circle_view];
-	put_aligned_string(sX + 3, sX + 256, sY + 50, circle_name);
-	put_aligned_string(sX + 4, sX + 257, sY + 50, circle_name);
+	put_aligned_string(sX + 3, sX + 256, sY + 50, circle_name, hb::client::dialog_text::role::value);
 
 	// Column headers
-	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::shared::text::TextStyle::from_color(GameColors::UILabel).with_bold());
-	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, "Cost", hb::shared::text::TextStyle::from_color(GameColors::UILabel).with_bold());
+	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
+	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, "Cost", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
 
 	c_pivot = m_circle_view * 10;
 	yloc = 0;
@@ -108,27 +107,27 @@ void DialogBox_Magic::on_draw()
 
 			if (int_req > player_int)
 			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicDisabled));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
 				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicDisabled));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
 			}
 			else if (mana_cost > player().m_mp)
 			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicPurple));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
 				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicPurple));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
 			}
 			else if ((mouse_x >= sX + 30) && (mouse_x <= sX + 240) && (mouse_y >= sY + 70 + yloc) && (mouse_y <= sY + 70 + 14 + yloc))
 			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
 				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
 			}
 			else
 			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 			}
 
 			yloc += 18;
@@ -230,8 +229,7 @@ void DialogBox_Magic::on_draw()
 
 	// Display magic probability
 	auto cTxt_str = std::format(DRAW_DIALOGBOX_MAGIC16, result);
-	put_aligned_string(sX, sX + 256, sY + 267, cTxt_str.c_str());
-	put_aligned_string(sX + 1, sX + 257, sY + 267, cTxt_str.c_str());
+	put_aligned_string(sX, sX + 256, sY + 267, cTxt_str.c_str(), hb::client::dialog_text::role::value);
 
 	// Alchemy button
 	if (mouse_in(btn_alchemy))

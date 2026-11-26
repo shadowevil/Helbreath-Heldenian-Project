@@ -58,8 +58,8 @@ void DialogBox_Slates::on_draw()
 
 		if ((m_slot_ul != -1) && (m_slot_ll != -1) && (m_slot_ur != -1) && (m_slot_lr != -1)) {
 			if (mouse_in(link_cast))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 120, sY + 150, "Casting", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + 120, sY + 150, "Casting", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 120, sY + 150, "Casting", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + 120, sY + 150, "Casting", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 		}
 		break;
 

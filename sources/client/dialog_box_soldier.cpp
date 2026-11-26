@@ -57,9 +57,9 @@ void DialogBox_Soldier::on_draw()
 			std::memset(map_name, 0, sizeof(map_name));
 			m_game->get_official_map_name(teleport_manager::get().get_map_name(), map_name);
 			locationBuf = std::format(DRAW_DIALOGBOX_SOLDIER1, map_name, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
-			put_aligned_string(sX, sX + size_x, sY + 40, locationBuf.c_str());
+			put_aligned_string(sX, sX + size_x, sY + 40, locationBuf.c_str(), GameColors::UIBlack);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_SOLDIER2);
+		else put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_SOLDIER2, GameColors::UIBlack);
 
 		if (mouse_in(btn_left))
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 340, 15);
@@ -78,7 +78,7 @@ void DialogBox_Soldier::on_draw()
 		break;
 
 	case mode::teleport:
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_SOLDIER5);
+		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_SOLDIER5, GameColors::UIBlack);
 
 		if (mouse_in(btn_left))
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 340, 15);

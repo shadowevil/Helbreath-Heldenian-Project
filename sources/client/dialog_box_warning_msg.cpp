@@ -19,10 +19,10 @@ void DialogBox_WarningMsg::on_draw()
 	short sY = m_y;
 
 	draw_kit_notice_frame(m_game->get_panel_kit(), sX, sY, DEF_MSG_WARNING1, 40);
-	put_string(sX + 30, sY + 57, DEF_MSG_WARNING2, GameColors::UIOrange);
-	put_string(sX + 30, sY + 74, DEF_MSG_WARNING3, GameColors::UIOrange);
-	put_string(sX + 30, sY + 92, DEF_MSG_WARNING4, GameColors::UIOrange);
-	put_string(sX + 30, sY + 110, DEF_MSG_WARNING5, GameColors::UIOrange);
+	put_string(sX + 30, sY + 57, DEF_MSG_WARNING2, hb::client::dialog_text::role::warning);
+	put_string(sX + 30, sY + 74, DEF_MSG_WARNING3, hb::client::dialog_text::role::warning);
+	put_string(sX + 30, sY + 92, DEF_MSG_WARNING4, hb::client::dialog_text::role::warning);
+	put_string(sX + 30, sY + 110, DEF_MSG_WARNING5, hb::client::dialog_text::role::warning);
 
 	// OK button
 	if (mouse_in(btn_ok))

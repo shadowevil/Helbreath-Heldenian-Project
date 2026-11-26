@@ -30,32 +30,32 @@ void DialogBox_Party::on_draw()
 	case mode::main_menu:
 		if (m_game->on_game()->m_party_status == 0) {
 			if (mouse_in(link_create))
-				put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, GameColors::UIWhite);
+				put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, hb::client::dialog_text::role::button_hover);
 			else
-				put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, hb::client::dialog_text::role::button);
 		}
 		else {
-			put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, GameColors::UIDisabled);
+			put_aligned_string(sX, sX + size_x, sY + 85, DRAW_DIALOGBOX_PARTY1, hb::client::dialog_text::role::disabled);
 		}
 
 		if (m_game->on_game()->m_party_status != 0) {
 			if (mouse_in(link_leave))
-				put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, GameColors::UIWhite);
+				put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, hb::client::dialog_text::role::button_hover);
 			else
-				put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, hb::client::dialog_text::role::button);
 		}
 		else {
-			put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, GameColors::UIDisabled);
+			put_aligned_string(sX, sX + size_x, sY + 105, DRAW_DIALOGBOX_PARTY4, hb::client::dialog_text::role::disabled);
 		}
 
 		if (m_game->on_game()->m_party_status != 0) {
 			if (mouse_in(link_members))
-				put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, GameColors::UIWhite);
+				put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, hb::client::dialog_text::role::button_hover);
 			else
-				put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, GameColors::UIMagicBlue);
+				put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, hb::client::dialog_text::role::button);
 		}
 		else {
-			put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, GameColors::UIDisabled);
+			put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY7, hb::client::dialog_text::role::disabled);
 		}
 
 		switch (m_game->on_game()->m_party_status) {
@@ -135,7 +135,7 @@ void DialogBox_Party::on_draw()
 		int nth = 0;
 		for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++) {
 			if (m_name_list[i].name.size() != 0) {
-				put_aligned_string(sX + 17, sX + 270, sY + 140 + 15 * nth, m_name_list[i].name.c_str(), GameColors::UILabel);
+				put_aligned_string(sX + 17, sX + 270, sY + 140 + 15 * nth, m_name_list[i].name.c_str(), hb::client::dialog_text::role::label);
 				nth++;
 			}
 		}

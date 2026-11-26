@@ -180,8 +180,8 @@ void DialogBox_Manufacture::draw_alchemy_waiting(short sX, short sY)
 	}
 
 	if ((mouse_x >= sX + adj_x + 60) && (mouse_x <= sX + adj_x + 153) && (mouse_y >= sY + adj_y + 175) && (mouse_y <= sY + adj_y + 195))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnBlue));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 }
 
 void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
@@ -228,7 +228,7 @@ void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
 		d.sprite->draw(sX + adj_x + 55 + 45 * 2 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
-	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnRed));
+	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::client::dialog_text::style(hb::client::dialog_text::role::body));
 
 	if ((time - m_anim_timer) > 1000)
 	{
@@ -272,8 +272,8 @@ void DialogBox_Manufacture::draw_manufacture_list(short sX, short sY)
 	int loc;
 
 	draw_frame(sX, sY);
-	put_string(sX + adj_x + 44, sY + adj_y + 38, "Name", GameColors::UIBlack);
-	put_string(sX + adj_x + 171, sY + adj_y + 38, "Max.Skill", GameColors::UIBlack);
+	put_string(sX + adj_x + 44, sY + adj_y + 38, "Name", hb::client::dialog_text::role::value);
+	put_string(sX + adj_x + 171, sY + adj_y + 38, "Max.Skill", hb::client::dialog_text::role::value);
 
 	loc = 0;
 	for (int i = 0; i < 13; i++)
@@ -285,20 +285,20 @@ void DialogBox_Manufacture::draw_manufacture_list(short sX, short sY)
 
 			if ((mouse_x >= sX + 30) && (mouse_x <= sX + 180) && (mouse_y >= sY + adj_y + 55 + loc * 15) && (mouse_y <= sY + adj_y + 69 + loc * 15))
 			{
-				put_string(sX + 30, sY + adj_y + 55 + loc * 15, temp.c_str(), GameColors::UIWhite);
-				put_string(sX + 190, sY + adj_y + 55 + loc * 15, temp2.c_str(), GameColors::UIWhite);
+				put_string(sX + 30, sY + adj_y + 55 + loc * 15, temp.c_str(), hb::client::dialog_text::role::value);
+				put_string(sX + 190, sY + adj_y + 55 + loc * 15, temp2.c_str(), hb::client::dialog_text::role::value);
 			}
 			else
 			{
 				if (build_item_manager::get().get_display_list()[i + m_scroll_view]->m_build_enabled == true)
 				{
-					put_string(sX + 30, sY + adj_y + 55 + loc * 15, temp.c_str(), GameColors::UIMagicBlue);
-					put_string(sX + 190, sY + adj_y + 55 + loc * 15, temp2.c_str(), GameColors::UIMagicBlue);
+					put_string(sX + 30, sY + adj_y + 55 + loc * 15, temp.c_str(), hb::client::dialog_text::role::body);
+					put_string(sX + 190, sY + adj_y + 55 + loc * 15, temp2.c_str(), hb::client::dialog_text::role::body);
 				}
 				else
 				{
-					put_string(sX + 30, sY + adj_y + 55 + loc * 15, temp.c_str(), GameColors::UILabel);
-					put_string(sX + 190, sY + adj_y + 55 + loc * 15, temp2.c_str(), GameColors::UILabel);
+					put_string(sX + 30, sY + adj_y + 55 + loc * 15, temp.c_str(), hb::client::dialog_text::role::label);
+					put_string(sX + 190, sY + adj_y + 55 + loc * 15, temp2.c_str(), hb::client::dialog_text::role::label);
 				}
 			}
 			loc++;
@@ -338,11 +338,11 @@ void DialogBox_Manufacture::draw_manufacture_list(short sX, short sY)
 	}
 	if (m_scroll_view < 0) m_scroll_view = 0;
 
-	put_aligned_string(sX, sX + m_size_x, sY + 265, DRAW_DIALOGBOX_SKILLDLG2, GameColors::UILabel);
-	put_aligned_string(sX, sX + m_size_x, sY + 280, DRAW_DIALOGBOX_SKILLDLG3, GameColors::UILabel);
-	put_aligned_string(sX, sX + m_size_x, sY + 295, DRAW_DIALOGBOX_SKILLDLG4, GameColors::UILabel);
-	put_aligned_string(sX, sX + m_size_x, sY + 310, DRAW_DIALOGBOX_SKILLDLG5, GameColors::UILabel);
-	put_aligned_string(sX, sX + m_size_x, sY + 340, DRAW_DIALOGBOX_SKILLDLG6, GameColors::UILabel);
+	put_aligned_string(sX, sX + m_size_x, sY + 265, DRAW_DIALOGBOX_SKILLDLG2, hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 280, DRAW_DIALOGBOX_SKILLDLG3, hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 295, DRAW_DIALOGBOX_SKILLDLG4, hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 310, DRAW_DIALOGBOX_SKILLDLG5, hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + m_size_x, sY + 340, DRAW_DIALOGBOX_SKILLDLG6, hb::client::dialog_text::role::label);
 }
 
 void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
@@ -364,11 +364,11 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 
 	auto itemInfo2 = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str()));
 	temp = itemInfo2.name.c_str();
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), GameColors::UIWhite);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
 
 	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), GameColors::UILabel);
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, DRAW_DIALOGBOX_SKILLDLG8, GameColors::UILabel);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, DRAW_DIALOGBOX_SKILLDLG8, hb::client::dialog_text::role::label);
 
 	loc = 4;
 	for (int elem = 1; elem <= 6; elem++)
@@ -388,9 +388,9 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 			auto itemInfo3 = item_name_formatter::get().format(m_game->find_item_id_by_name(elemName));
 			temp = itemInfo3.name.c_str();
 			if (elemFlag)
-				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), GameColors::UILabel);
+				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), hb::client::dialog_text::role::label);
 			else
-				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), GameColors::UIDisabled);
+				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), hb::client::dialog_text::role::disabled);
 			loc++;
 		}
 	}
@@ -437,32 +437,32 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 			d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 		}
 
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG15, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 245 + 75, DRAW_DIALOGBOX_SKILLDLG16, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 260 + 75, DRAW_DIALOGBOX_SKILLDLG17, GameColors::UILabel);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG15, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 245 + 75, DRAW_DIALOGBOX_SKILLDLG16, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 260 + 75, DRAW_DIALOGBOX_SKILLDLG17, hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_back_mfg))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
-		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 
 		if (mouse_in(btn_manufacture)) {
 			if (m_recipe_valid == 1)
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnActive));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
 		}
 		else {
 			if (m_recipe_valid == 1)
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnActive));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
 		}
 	}
 	else {
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 200 + 75, DRAW_DIALOGBOX_SKILLDLG18, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 215 + 75, DRAW_DIALOGBOX_SKILLDLG19, GameColors::UILabel);
-		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG20, GameColors::UILabel);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 200 + 75, DRAW_DIALOGBOX_SKILLDLG18, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 215 + 75, DRAW_DIALOGBOX_SKILLDLG19, hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG20, hb::client::dialog_text::role::label);
 		if (mouse_in(btn_back_mfg))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
-		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 	}
 }
 
@@ -485,11 +485,11 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 
 	auto itemInfo4 = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str()));
 	temp = itemInfo4.name.c_str();
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), GameColors::UIWhite);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
 
 	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), GameColors::UILabel);
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, DRAW_DIALOGBOX_SKILLDLG8, GameColors::UILabel);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 3 * 15 + 5, DRAW_DIALOGBOX_SKILLDLG8, hb::client::dialog_text::role::label);
 
 	loc = 4;
 	for (int elem = 1; elem <= 6; elem++)
@@ -509,9 +509,9 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 			auto itemInfo5 = item_name_formatter::get().format(m_game->find_item_id_by_name(elemName));
 			temp = itemInfo5.name.c_str();
 			if (elemFlag)
-				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), GameColors::UILabel);
+				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), hb::client::dialog_text::role::label);
 			else
-				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), GameColors::UIDisabledMed);
+				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), hb::client::dialog_text::role::disabled);
 			loc++;
 		}
 	}
@@ -556,8 +556,8 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 		d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 	}
 
-	put_string(sX + adj_x + 33, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG29, GameColors::UILabel);
-	put_string(sX + adj_x + 33, sY + adj_y + 245 + 75, DRAW_DIALOGBOX_SKILLDLG30, GameColors::UILabel);
+	put_string(sX + adj_x + 33, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG29, hb::client::dialog_text::role::label);
+	put_string(sX + adj_x + 33, sY + adj_y + 245 + 75, DRAW_DIALOGBOX_SKILLDLG30, hb::client::dialog_text::role::label);
 
 	if ((time - m_anim_timer) > 1000)
 	{
@@ -608,30 +608,30 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	auto itemInfo6 = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str()));
 
 	temp = itemInfo6.name.c_str();
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), GameColors::UIWhite);
+	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
 
 	if (m_result_flag == 1) {
-		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200 - 45, DRAW_DIALOGBOX_SKILLDLG31, GameColors::UILabel);
+		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200 - 45, DRAW_DIALOGBOX_SKILLDLG31, hb::client::dialog_text::role::label);
 
 		std::string resultBuf;
 		CItem* slot1_cfg = (m_slot_1 >= 0 && m_slot_1 < hb::shared::limits::MaxItems && player().m_item_list[m_slot_1])
 			? m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num) : nullptr;
 		if (slot1_cfg && slot1_cfg->get_item_type() == hb::shared::item::item_type::material) {
 			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG32, m_result_value);
-			put_string(sX + adj_x + 33 + 11, sY + adj_y + 215 - 45, resultBuf.c_str(), GameColors::UILabel);
+			put_string(sX + adj_x + 33 + 11, sY + adj_y + 215 - 45, resultBuf.c_str(), hb::client::dialog_text::role::label);
 		}
 		else {
 			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG33, static_cast<int>(m_result_value) + 100);
-			put_string(sX + adj_x + 33, sY + adj_y + 215 - 45, resultBuf.c_str(), GameColors::UILabel);
+			put_string(sX + adj_x + 33, sY + adj_y + 215 - 45, resultBuf.c_str(), hb::client::dialog_text::role::label);
 		}
 	}
 	else {
-		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200, DRAW_DIALOGBOX_SKILLDLG34, GameColors::UILabel);
+		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200, DRAW_DIALOGBOX_SKILLDLG34, hb::client::dialog_text::role::label);
 	}
 
 	if (mouse_in(btn_back_mfg))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnNormal));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 }
 
 void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
@@ -676,8 +676,8 @@ void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
 	}
 
 	if ((mouse_x >= sX + adj_x + 60) && (mouse_x <= sX + adj_x + 153) && (mouse_y >= sY + adj_y + 175) && (mouse_y <= sY + adj_y + 195))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnBlue));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
 }
 
 void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
@@ -749,7 +749,7 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 		}
 	}
 
-	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnRed));
+	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::client::dialog_text::style(hb::client::dialog_text::role::body));
 
 	if ((time - m_anim_timer) > 1000)
 	{

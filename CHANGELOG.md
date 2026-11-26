@@ -255,3 +255,9 @@ Widescreen: the guide map docks to the window edge (HH-0125), and the action bar
 Action system overhaul begins (HH-0130): every action's timing now comes from one shared table read by client and server, with the same numbers as before, so nothing plays differently yet (HH-0131).
 
 The client keeps the server's time: it syncs every second until settled, then every 30 seconds, and counts on its own in between. The System Menu's General tab shows the local date and time with seconds and the server time in UTC (HH-0137, HH-0138). Client and server must both be updated (protocol 2).
+
+Smoother map scrolling, first round (HH-0141): real vsync with a frame-cap fallback, and vsync is on by default (d-047). The map's tiles stay loaded, and an entity's motion resets when it leaves a tile.
+
+The status buttons (Level Up!, Restart, Tester) are right-aligned and listed in the order they appeared, newest at the bottom, with a glow that pulses smoothly up and down (HH-0152).
+
+Dialog text is easier to read and the same everywhere (d-046, HH-0151): labels are cream, values and body text white, the selected or hovered item yellow, unavailable items tan, warnings salmon and good news light green, all with the classic black drop shadow. Headings and titles stay red.

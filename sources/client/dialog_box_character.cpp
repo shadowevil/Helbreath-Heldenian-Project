@@ -90,10 +90,10 @@ DialogBox_Character::DialogBox_Character(CGame* game)
 }
 
 void DialogBox_Character::draw_value(int x, int y, const hb::client::kit_rect& box, const std::string& text,
-	const hb::shared::render::Color& color)
+	hb::client::dialog_text::role::type role)
 {
 	hb::shared::text::draw_text_aligned(GameFont::Default, x + box.x, y + box.y, box.w, box.h, text.c_str(),
-		hb::shared::text::TextStyle::from_color(color), hb::shared::text::Align::Center);
+		hb::client::dialog_text::style(role), hb::shared::text::Align::Center);
 }
 
 // Find the topmost equipped slot colliding with the mouse, using the given table.
@@ -297,7 +297,7 @@ void DialogBox_Character::on_draw()
 	}
 	txt2 = std::format(DRAW_DIALOGBOX_CHARACTER2, player().m_contribution);
 	infoBuf += txt2;
-	put_aligned_string(sX + 24, sX + 252, sY + 52, infoBuf.c_str(), GameColors::UIDarkRed);
+	put_aligned_string(sX + 24, sX + 252, sY + 52, infoBuf.c_str(), hb::client::dialog_text::role::warning);
 
 	// Citizenship status
 	std::string statusBuf;
@@ -311,15 +311,15 @@ void DialogBox_Character::on_draw()
 			? (player().m_aresden ? DEF_MSG_ARECIVIL : DEF_MSG_ELVCIVIL)
 			: (player().m_aresden ? DEF_MSG_ARESOLDIER : DEF_MSG_ELVSOLDIER);
 	}
-	put_aligned_string(sX, sX + 275, sY + 69, statusBuf.c_str(), GameColors::UILabel);
+	put_aligned_string(sX, sX + 275, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
 
 	const auto put_value = [&](row_id::type id, const std::string& text) {
-		draw_value(sX, sY, rows[id].box, text, GameColors::UILabel);
+		draw_value(sX, sY, rows[id].box, text, hb::client::dialog_text::role::label);
 	};
 	// A stat boosted by an angelic is shown with the bonus, in the modified-stat colour
 	const auto put_stat = [&](row_id::type id, int base, int angelic_bonus) {
 		draw_value(sX, sY, rows[id].box, std::format("{}", base + angelic_bonus),
-			angelic_bonus == 0 ? GameColors::UILabel : GameColors::UIModifiedStat);
+			angelic_bonus == 0 ? hb::client::dialog_text::role::label : hb::client::dialog_text::role::positive);
 	};
 
 	// Level, Exp, Next Exp

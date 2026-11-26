@@ -32,7 +32,7 @@ private:
 	// Helper methods
 	// A value centred both ways in its dialog-relative box, the dialog at (x, y)
 	void draw_value(int x, int y, const hb::client::kit_rect& box, const std::string& text,
-		const hb::shared::render::Color& color);
+		hb::client::dialog_text::role::type role);
 	void draw_equipped_item(hb::shared::item::EquipPos equipPos, int drawX, int drawY,
 		const char* equip_poi_status, bool highlight, int spriteOffset = 0);
 	// A kit text button at dialog-relative (btnX, btnY) in the dialog's kit frame, hovered when the mouse is on it

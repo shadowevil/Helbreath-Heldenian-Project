@@ -33,44 +33,37 @@ void DialogBox_ItemDrop::on_draw()
 	// Item name (green if special, blue otherwise)
 	if (itemInfo.is_special)
 	{
-		put_string(sX + 35, sY + 20, txt.c_str(), GameColors::UIItemName_Special);
-		put_string(sX + 36, sY + 20, txt.c_str(), GameColors::UIItemName_Special);
+		put_string(sX + 35, sY + 20, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 	}
 	else
 	{
-		put_string(sX + 35, sY + 20, txt.c_str(), GameColors::UIMagicBlue);
-		put_string(sX + 36, sY + 20, txt.c_str(), GameColors::UIMagicBlue);
+		put_string(sX + 35, sY + 20, txt.c_str(), hb::client::dialog_text::role::body);
 	}
 
 	// "Do you want to drop?" text
-	put_string(sX + 35, sY + 36, DRAW_DIALOGBOX_ITEM_DROP1, GameColors::UIMagicBlue);
-	put_string(sX + 36, sY + 36, DRAW_DIALOGBOX_ITEM_DROP1, GameColors::UIMagicBlue);
+	put_string(sX + 35, sY + 36, DRAW_DIALOGBOX_ITEM_DROP1, hb::client::dialog_text::role::body);
 
 	// toggle option text
 	if (m_game->m_item_drop)
 	{
 		if (mouse_in(link_toggle))
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, GameColors::UIWhite);
-			put_string(sX + 36, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, GameColors::UIWhite);
+			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, hb::client::dialog_text::role::button_hover);
 		}
 		else
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, GameColors::UIMagicBlue);
-			put_string(sX + 36, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, GameColors::UIMagicBlue);
+			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP2, hb::client::dialog_text::role::button);
 		}
 	}
 	else
 	{
 		if (mouse_in(link_toggle))
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, GameColors::UIWhite);
-			put_string(sX + 36, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, GameColors::UIWhite);
+			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, hb::client::dialog_text::role::button_hover);
 		}
 		else
 		{
-			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, GameColors::UIMagicBlue);
-			put_string(sX + 36, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, GameColors::UIMagicBlue);
+			put_string(sX + 35, sY + 80, DRAW_DIALOGBOX_ITEM_DROP3, hb::client::dialog_text::role::button);
 		}
 	}
 

@@ -239,7 +239,7 @@ void DialogBox_ItemCreator::draw_dropdown_field(int x, int y, int w,
 	m_game->m_Renderer->draw_rect_outline(x, y, w, dropdown_h, border);
 
 	// Selected value text (left-aligned with padding) — always gold
-	put_string(x + 4, y + 2, text, GameColors::UIPaleYellow);
+	put_string(x + 4, y + 2, text, hb::client::dialog_text::role::selected);
 }
 
 int DialogBox_ItemCreator::get_open_dropdown_count() const
@@ -277,7 +277,7 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		m_last_sy = sY;
 	}
 
-	put_string(sX + 16, sY + layout::search_bar_y + 5, "Search:", GameColors::UIWhite);
+	put_string(sX + 16, sY + layout::search_bar_y + 5, "Search:", hb::client::dialog_text::role::value);
 
 	// Live search: auto-send whenever text changes (including initial empty load)
 	if (!m_initial_load || m_search_text != m_last_sent_search)
@@ -310,11 +310,11 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		bool hover = (mouse_x >= sX + layout::content_x1 && mouse_x <= sX + layout::content_x2
 			&& mouse_y >= ry && mouse_y <= ry + layout::row_h - 2);
 
-		auto color = hover ? GameColors::UIWhite : GameColors::UIMagicBlue;
+		auto color = hover ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
 		hb::shared::text::draw_text_aligned(GameFont::Default,
 			sX + layout::content_x1 + 6, ry, layout::content_w - 12, 15,
 			entry.name,
-			hb::shared::text::TextStyle::from_color(color),
+			hb::client::dialog_text::style(color),
 			hb::shared::text::Align::TopLeft);
 	}
 
@@ -323,13 +323,13 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 	{
 		int sy = sY + layout::status_y;
 		auto count_str = std::format("{} found", m_result_count);
-		put_string(sX + layout::content_x1 + 4, sy, count_str.c_str(), GameColors::UIBlack);
+		put_string(sX + layout::content_x1 + 4, sy, count_str.c_str(), hb::client::dialog_text::role::value);
 
 		if (m_result_count > layout::list_rows)
 		{
 			int max_scroll = m_result_count - layout::list_rows;
 			auto scroll_str = std::format("[{}/{}]", m_scroll_offset + 1, max_scroll + 1);
-			put_string(sX + 100, sy, scroll_str.c_str(), GameColors::UIBlack);
+			put_string(sX + 100, sy, scroll_str.c_str(), hb::client::dialog_text::role::value);
 		}
 	}
 
@@ -354,7 +354,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		hb::shared::text::draw_text_aligned(GameFont::Default,
 			sX, sY + layout::item_info_y, size_x, 15,
 			info_str.c_str(),
-			hb::shared::text::TextStyle::from_color(GameColors::UIPaleYellow),
+			hb::client::dialog_text::style(hb::client::dialog_text::role::value),
 			hb::shared::text::Align::TopCenter);
 	}
 
@@ -364,11 +364,11 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 
 	if (m_category == item_category::none)
 	{
-		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 10, "No attributes for this type.", GameColors::UIWhite);
-		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 30, "Item will be created plain.", GameColors::UIWhite);
+		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 10, "No attributes for this type.", hb::client::dialog_text::role::value);
+		put_aligned_string(sX + layout::col_left_x1, sX + layout::col_right_x2, sY + layout::row1_label_y + 30, "Item will be created plain.", hb::client::dialog_text::role::value);
 
 		// Count dropdown (still available for plain items)
-		put_string(rx + 4, sY + layout::row3_label_y, "Count:", GameColors::UIWhite);
+		put_string(rx + 4, sY + layout::row3_label_y, "Count:", hb::client::dialog_text::role::value);
 		auto count_str = std::to_string(m_item_count);
 		bool cnt_open = (m_open_dropdown == dropdown_id::count);
 		bool cnt_hover = !cnt_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
@@ -378,8 +378,8 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	else
 	{
 		// --- ROW 1: Prefix type (left) / Effect type (right) ---
-		put_string(lx + 4, sY + layout::row1_label_y, "First Stat", GameColors::UIWhite);
-		put_string(rx + 4, sY + layout::row1_label_y, "Second Stat", GameColors::UIWhite);
+		put_string(lx + 4, sY + layout::row1_label_y, "First Stat", hb::client::dialog_text::role::value);
+		put_string(rx + 4, sY + layout::row1_label_y, "Second Stat", hb::client::dialog_text::role::value);
 
 		const char* prefix_name = (m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 			? m_valid_prefixes[m_prefix_index].name : "None";
@@ -398,7 +398,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		// --- ROW 2: Prefix value (left) / Effect value (right) ---
 		if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 		{
-			put_string(lx + 4, sY + layout::row2_label_y, "Value:", GameColors::UIWhite);
+			put_string(lx + 4, sY + layout::row2_label_y, "Value:", hb::client::dialog_text::role::value);
 			int real_val = m_prefix_value * m_valid_prefixes[m_prefix_index].multiplier;
 			auto val_str = std::to_string(real_val);
 			bool pv_open = (m_open_dropdown == dropdown_id::prefix_value);
@@ -409,7 +409,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 
 		if (m_secondary_index > 0 && m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
 		{
-			put_string(rx + 4, sY + layout::row2_label_y, "Value:", GameColors::UIWhite);
+			put_string(rx + 4, sY + layout::row2_label_y, "Value:", hb::client::dialog_text::role::value);
 			int real_val = m_secondary_value * m_valid_secondaries[m_secondary_index].multiplier;
 			auto val_str = std::to_string(real_val);
 			bool sv_open = (m_open_dropdown == dropdown_id::effect_value);
@@ -419,14 +419,14 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		}
 
 		// --- ROW 3: Upgrade (left) / Count (right) ---
-		put_string(lx + 4, sY + layout::row3_label_y, "Upgrade:", GameColors::UIWhite);
+		put_string(lx + 4, sY + layout::row3_label_y, "Upgrade:", hb::client::dialog_text::role::value);
 		auto enchant_str = std::format("+{}", m_enchant_value);
 		bool enc_open = (m_open_dropdown == dropdown_id::upgrade);
 		bool enc_hover = !enc_open && (mouse_x >= lx && mouse_x <= lx + layout::col_left_w
 			&& mouse_y >= sY + layout::row3_sel_y && mouse_y < sY + layout::row3_sel_y + dropdown_h);
 		draw_dropdown_field(lx, sY + layout::row3_sel_y, layout::col_left_w, enchant_str.c_str(), enc_open, enc_hover);
 
-		put_string(rx + 4, sY + layout::row3_label_y, "Count:", GameColors::UIWhite);
+		put_string(rx + 4, sY + layout::row3_label_y, "Count:", hb::client::dialog_text::role::value);
 		auto count_str = std::to_string(m_item_count);
 		bool cnt_open = (m_open_dropdown == dropdown_id::count);
 		bool cnt_hover = !cnt_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
@@ -440,12 +440,12 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			hb::shared::text::draw_text_aligned(GameFont::Default,
 				sX, sY + layout::preview_label_y, size_x, 15,
 				"Preview:",
-				hb::shared::text::TextStyle::from_color(GameColors::UIWhite),
+				hb::client::dialog_text::style(hb::client::dialog_text::role::value),
 				hb::shared::text::Align::TopCenter);
 			hb::shared::text::draw_text_aligned(GameFont::Default,
 				sX, sY + layout::preview_text_y, size_x, 15,
 				preview.c_str(),
-				hb::shared::text::TextStyle::from_color(GameColors::UIPaleYellow),
+				hb::client::dialog_text::style(hb::client::dialog_text::role::value),
 				hb::shared::text::Align::TopCenter);
 		}
 	}
@@ -460,7 +460,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		left_btn_x, sY + layout::btn_y, layout::btn_w, 15,
 		create_label.c_str(),
-		hb::shared::text::TextStyle::from_color(create_hover ? GameColors::UIWhite : GameColors::UIMagicBlue),
+		hb::client::dialog_text::style(create_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
 	bool back_hover = (mouse_x >= right_btn_x && mouse_x <= right_btn_x + layout::btn_w
@@ -468,7 +468,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	hb::shared::text::draw_text_aligned(GameFont::Default,
 		right_btn_x, sY + layout::btn_y, layout::btn_w, 15,
 		"[<< Back]",
-		hb::shared::text::TextStyle::from_color(back_hover ? GameColors::UIWhite : GameColors::UIMagicBlue),
+		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
 	// Close button (sprite)
@@ -573,8 +573,8 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 				if (item_hover)
 					m_game->m_Renderer->draw_rect_filled(dd_x + 1, iy, dd_w - 2, dropdown_h, dd_style::item_hover);
 
-				auto color = (idx == dd_selected) ? GameColors::UIPaleYellow
-					: (item_hover ? GameColors::UIWhite : GameColors::UINearWhite);
+				auto color = (idx == dd_selected) ? hb::client::dialog_text::role::selected
+					: item_hover ? hb::client::dialog_text::role::value : hb::client::dialog_text::role::label;
 				put_string(dd_x + 4, iy + 1, options[idx].c_str(), color);
 			}
 

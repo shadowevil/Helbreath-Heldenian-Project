@@ -3,6 +3,7 @@
 #include "dialog_box_ids.h"
 #include "common_types.h"
 #include "panel_kit.h"
+#include "dialog_text_styles.h"
 #include <cstdint>
 #include <string_view>
 
@@ -54,7 +55,7 @@ namespace stat_box
 // Kit layout shared by the converted dialogs, dialog-relative (HH-0066)
 namespace kit_layout
 {
-	constexpr hb::shared::render::Color title_fill{148, 24, 16};   // the baked sprite titles' red
+	constexpr hb::shared::render::Color title_fill = hb::client::dialog_text::heading_color;   // the baked sprite titles' red
 	constexpr hb::client::kit_point tall_size{258, 339};
 	// The tall dialogs' list panel at the original frames' width (x 16 to 241)
 	constexpr hb::client::kit_rect tall_panel{16, 31, 225, 288};
@@ -156,11 +157,17 @@ protected:
 	// One stat-table value: its sunken box (the old frame 4's, one px above text_y) and the text in the default
 	// font. A value too long for the box widens it, never past the neighbours (dialog at x, y; text_y relative)
 	void draw_stat_value(int x, int y, stat_box::type box, int text_y, const char* text,
-		const hb::shared::render::Color& color);
+		hb::client::dialog_text::role::type role);
 	// A tall dialog's scrollbar at the original 274 px thumb travel: the kit groove and thumb at pos (0..1, clamped)
 	void draw_tall_scrollbar(int x, int y, float pos);
 	void put_string(int iX, int iY, const char* string, const hb::shared::render::Color& color);
-	void put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::render::Color& color = GameColors::UIBlack);
+	void put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::render::Color& color);
+	// The same in a named dialog text style (colour + drop shadow, dialog_text_styles.h, d-046)
+	void put_string(int iX, int iY, const char* string, hb::client::dialog_text::role::type role);
+	void put_aligned_string(int x1, int x2, int iY, const char* string, hb::client::dialog_text::role::type role = hb::client::dialog_text::role::value);
+	// A special colour (an item's rarity name) with the drop shadow: pass TextStyle::with_drop_shadow(colour)
+	void put_string(int iX, int iY, const char* string, const hb::shared::text::TextStyle& style);
+	void put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::text::TextStyle& style);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
 	bool send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
 

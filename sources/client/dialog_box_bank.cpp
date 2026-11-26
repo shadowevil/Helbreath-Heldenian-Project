@@ -44,8 +44,8 @@ void DialogBox_Bank::on_draw()
 
 	switch (m_mode) {
 	case mode::waiting:
-		put_string(sX + 30 + 15, sY + 70, DRAW_DIALOGBOX_BANK1, GameColors::UIBlack);
-		put_string(sX + 30 + 15, sY + 85, DRAW_DIALOGBOX_BANK2, GameColors::UIBlack);
+		put_string(sX + 30 + 15, sY + 70, DRAW_DIALOGBOX_BANK1, hb::client::dialog_text::role::value);
+		put_string(sX + 30 + 15, sY + 85, DRAW_DIALOGBOX_BANK2, hb::client::dialog_text::role::value);
 		break;
 
 	case mode::list:
@@ -69,14 +69,14 @@ void DialogBox_Bank::draw_item_list(short sX, short sY, short size_x)
 
 			if ((mouse_x > sX + 30) && (mouse_x < sX + 210) && (mouse_y >= sY + 110 + i * 15) && (mouse_y <= sY + 124 + i * 15)) {
 				flag = true;
-				put_aligned_string(sX, sX + size_x, sY + 110 + i * 15, itemInfo.name.c_str(), GameColors::UIWhite);
+				put_aligned_string(sX, sX + size_x, sY + 110 + i * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::value);
 				draw_item_details(sX, sY, size_x, itemIndex, loc);
 			}
 			else {
 				if (itemInfo.is_special)
-					put_aligned_string(sX, sX + size_x, sY + 110 + i * 15, itemInfo.name.c_str(), GameColors::UIItemName_Special);
+					put_aligned_string(sX, sX + size_x, sY + 110 + i * 15, itemInfo.name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 				else
-					put_aligned_string(sX, sX + size_x, sY + 110 + i * 15, itemInfo.name.c_str(), GameColors::UIBlack);
+					put_aligned_string(sX, sX + size_x, sY + 110 + i * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::value);
 			}
 		}
 	}
@@ -105,26 +105,26 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 	auto itemInfo2 = item_name_formatter::get().format(item);
 
 	if (itemInfo2.is_special)
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, itemInfo2.name.c_str(), GameColors::UIItemName_Special);
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, itemInfo2.name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 	else
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, itemInfo2.name.c_str(), GameColors::UIWhite);
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, itemInfo2.name.c_str(), hb::client::dialog_text::role::value);
 
 	auto effect = itemInfo2.effect_text();
 	auto extra = itemInfo2.extra_text();
 	if (!effect.empty()) {
 		loc += 15;
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, effect.c_str(), GameColors::UIDisabled);
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, effect.c_str(), hb::client::dialog_text::role::disabled);
 	}
 	if (!extra.empty()) {
 		loc += 15;
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, extra.c_str(), GameColors::UIDisabled);
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, extra.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
 	// Level limit
 	if (cfg->m_level_requirement != 0) {
 		loc += 15;
 		auto buf = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, cfg->m_level_requirement);
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, buf.c_str(), GameColors::UIDisabled);
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, buf.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
 	// Weight for equipment (use cfg base weight, apply light attribute from item)
@@ -137,7 +137,7 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 		int _wWeight = 0;
 		if (eff_weight % wups) _wWeight = 1;
 		auto strReq = std::format(DRAW_DIALOGBOX_SHOP15, eff_weight / wups + _wWeight);
-		put_aligned_string(sX + 70, sX + size_x, sY + loc, strReq.c_str(), GameColors::UIDisabled);
+		put_aligned_string(sX + 70, sX + size_x, sY + loc, strReq.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
 	// draw item sprite

@@ -60,14 +60,14 @@ void DialogBox_MagicShop::on_draw()
 		m_page = 0;
 
 	// Column headers
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP11, hb::shared::text::TextStyle::from_color(GameColors::UILabel)); // "Spell Name"
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP12, hb::shared::text::TextStyle::from_color(GameColors::UILabel)); // "Req.Int"
-	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP13, hb::shared::text::TextStyle::from_color(GameColors::UILabel)); // "Cost"
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP11, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Spell Name"
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Req.Int"
+	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP13, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Cost"
 
 	draw_spell_list(sX, sY);
 	draw_page_indicator(sX, sY);
 
-	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, sX + m_size_x - sX, 15, DRAW_DIALOGBOX_MAGICSHOP14, hb::shared::text::TextStyle::from_color(GameColors::UILabel), hb::shared::text::Align::TopCenter);
+	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, sX + m_size_x - sX, 15, DRAW_DIALOGBOX_MAGICSHOP14, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
 }
 
 void DialogBox_MagicShop::draw_spell_list(short sX, short sY)
@@ -91,29 +91,29 @@ void DialogBox_MagicShop::draw_spell_list(short sX, short sY)
 			if (player().m_magic_mastery[c_pivot + i] != 0)
 			{
 				// Already mastered - purple color
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 24, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicPurple));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 24, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::positive));
 				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 200, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicPurple));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 200, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::positive));
 				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 241, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicPurple));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 241, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::positive));
 			}
 			else if ((mouse_x >= sX + 24) && (mouse_x <= sX + 24 + 135) &&
 				(mouse_y >= sY + 70 + yloc) && (mouse_y <= sY + 70 + 14 + yloc))
 			{
 				// Hovering - white color
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 44, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 44, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
 				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 220, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 220, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
 				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 261, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 261, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
 			}
 			else
 			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 44, sY + 70 + yloc, txt, hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 44, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 220, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 220, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 261, sY + 70 + yloc, mana.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::UIMagicBlue));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 261, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
 			}
 			yloc += 18;
 		}
