@@ -1,7 +1,7 @@
 {
   "id": "HH-0129",
   "summary": "Dialog drag: hide up to 75%, stop at 25% visible",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-26T14:22:31Z",
-  "updated": "2026-11-26T14:22:31Z",
+  "updated": "2026-11-26T14:27:16Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "388961a3"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0127"
     ]
   },
-  "body": "Dragging a dialog has no limit: it can go almost fully off the window (game.cpp drag in CursorStatus::Dragging sets m_x/m_y with no clamp; DialogBoxManager::clamp_position runs only on open and on a window-edge change, and keeps 40 units on the left, 20 on the right/bottom, y >= top).\n\nUser, 2026-11-26: \"Windows should be able to hide up to 75%. After than it should snap to the remaining 25%\".\n\n**Done when:** while dragging, a dialog can go off any window edge (left, right, top, above the HUD at the bottom) until 75% of its width or height is hidden, and stops there with 25% showing; open and resize clamps use the same rule.\n\nSource: user report after HH-0127, 2026-11-26.\n"
+  "body": "Dragging a dialog has no limit: it can go almost fully off the window (game.cpp drag in CursorStatus::Dragging sets m_x/m_y with no clamp; DialogBoxManager::clamp_position runs only on open and on a window-edge change, and keeps 40 units on the left, 20 on the right/bottom, y >= top).\n\nUser, 2026-11-26: \"Windows should be able to hide up to 75%. After than it should snap to the remaining 25%\".\n\n**Done when:** while dragging, a dialog can go off any window edge (left, right, top, above the HUD at the bottom) until 75% of its width or height is hidden, and stops there with 25% showing; open and resize clamps use the same rule.\n\nSource: user report after HH-0127, 2026-11-26.\n\n**Result, 2026-11-26:** committed 388961a3. Review PASS (its <algorithm> include fix applied). Live at 1920x1080, character_info (270x376) dragged past each edge stopped at x -336 (68 showing), x 866 (67), y -282 (94), y 453 (94 above the HUD): 25% every side. Screenshots build/screenshots/hh0129/. Waiting on the user's look.\n"
 }
