@@ -5035,7 +5035,6 @@ void CGame::game_process()
 	npc_process();
 	msg_process();
 	force_recall_process();
-	m_delay_event_manager->delay_event_process();
 }
 
 // Helper function to normalize item name for comparison (removes spaces and underscores)

@@ -322,6 +322,7 @@
     <ClInclude Include="action\broadcast.h" />
     <ClInclude Include="action\health.h" />
     <ClInclude Include="action\reactions.h" />
+    <ClInclude Include="action\scheduler.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_loader.h" />
     <ClInclude Include="..\dependencies\shared\render\sprite_types.h" />
@@ -353,6 +354,7 @@
     <ClCompile Include="action\broadcast.cpp" />
     <ClCompile Include="action\health.cpp" />
     <ClCompile Include="action\reactions.cpp" />
+    <ClCompile Include="action\scheduler.cpp" />
     <ClCompile Include="item_manager.cpp" />
     <ClCompile Include="magic_manager.cpp" />
     <ClCompile Include="skill_manager.cpp" />

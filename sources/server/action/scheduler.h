@@ -1,0 +1,60 @@
+// scheduler.h: the server's deferred-work scheduler (HH-0135 G2, P4 of the action-system overhaul).
+//
+// Holds pending tasks, each with a due time (server ms, GameClock), an owner and a kind, and runs the due ones when
+// run_due is called. Due tasks run in the order they were scheduled (a monotonic sequence id), not by due time: the
+// replaced delay_event array ran every due event in one pass, and a pass is the unit of timing.
+//
+// A running task may schedule or cancel tasks, itself included. A task cancelled before its turn in the pass never
+// runs; a task scheduled during a pass waits for the next pass.
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+
+#include "reactions.h"
+
+namespace hb::server::action
+{
+
+class scheduler
+{
+public:
+	using task_id = uint64_t;
+	using task_fn = std::function<void()>;
+
+	explicit scheduler(std::size_t capacity) : m_capacity(capacity) {}
+
+	// Returns the task's id, or 0 when the scheduler already holds capacity tasks (nothing is scheduled).
+	task_id schedule(uint32_t due, entity_ref owner, int kind, task_fn fn);
+
+	// Cancel every pending task of owner, or only those of one kind. Return how many were cancelled.
+	std::size_t cancel_owned(entity_ref owner);
+	std::size_t cancel_owned(entity_ref owner, int kind);
+
+	// Runs, in sequence order, every task scheduled before this call whose due < now (strict, uint32 compare).
+	void run_due(uint32_t now);
+
+	void clear() { m_tasks.clear(); }
+	std::size_t size() const { return m_tasks.size(); }
+
+private:
+	struct task
+	{
+		uint32_t due;
+		entity_ref owner;
+		int kind;
+		task_fn fn;
+	};
+
+	template <typename pred>
+	std::size_t cancel_if(pred matches);
+
+	std::map<task_id, task> m_tasks; // ordered by id = scheduling order
+	task_id m_next_id = 1;
+	std::size_t m_capacity;
+};
+
+} // namespace hb::server::action

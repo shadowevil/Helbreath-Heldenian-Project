@@ -444,6 +444,9 @@
     <ClInclude Include="action\reactions.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="action\scheduler.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\sprite_collection.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
@@ -552,6 +555,9 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="action\reactions.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\scheduler.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="regen_manager.cpp">
