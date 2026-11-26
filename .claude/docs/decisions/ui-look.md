@@ -32,7 +32,7 @@
 
 - Date: 2026-11-26.
 - Quote: "Can we also increase the contrast of the dialog text? We need to unify all of the text throughout the dialogs so they are consistent." then, on the preview, "Proposed is approved".
-- Decided: every dialog draws text through one shared set of named styles. On stone: labels cream (244,232,200), values and body white, selected yellow (250,250,0), disabled tan (170,156,128), warning salmon (255,120,100), positive light green (140,230,140), all with the black +1 px drop shadow (d-034); headings and titles stay red with their shadow (HH-0124). The standard inset is not darkened.
+- Decided: every dialog draws text through one shared set of named styles. On stone: labels cream (244,232,200), values and body white, selected yellow (250,250,0), disabled tan (170,156,128), warning salmon (255,120,100), positive light green (140,230,140), all with the black +1 px drop shadow (d-034); headings and titles stay red with their shadow (HH-0124). The standard inset is not darkened ("No keep as is", 2026-11-26).
 - Recorded in: HH-0151; preview `build/screenshots/hh0151/text_styles_preview.png`.
 
 ## d-047 VSync on by default
