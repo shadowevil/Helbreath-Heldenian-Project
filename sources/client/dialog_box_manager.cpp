@@ -1,6 +1,7 @@
 #include "dialog_box_manager.h"
 #include "dialog_box.h"
 #include "agent_journal.h"
+#include <algorithm>
 #include <format>
 #include "dialog_box_warning_msg.h"
 #include "dialog_box_resurrect.h"
@@ -203,17 +204,17 @@ void DialogBoxManager::clamp_position(IDialogBox* dlg)
 {
 	if (!dlg) return;
 	// Bounded by the window, not the 800x600 UI rect, so a dialog moves freely into a widescreen window's sides.
-	// Right and bottom keep their 4:3 limits (20 units in, 20 above the HUD); on the left at least reach units
-	// stay inside, and the title never goes above the top
-	constexpr int reach = 40;
+	// Up to 75% of it may go past any edge; past that it stops with a quarter of its width or height showing
+	// (user, 2026-11-26). The bottom edge is the HUD's top
 	const hb::client::window_edges edges = hb::client::ui_edges();
-	const int max_x = edges.right - 20;
-	const int max_y = edges.bottom - ICON_PANEL_HEIGHT() - 20;
-	const int min_x = edges.left - dlg->m_size_x + std::min<int>(reach, dlg->m_size_x);
-	if (dlg->m_y > max_y) dlg->m_y = static_cast<short>(max_y);
-	if (dlg->m_x > max_x) dlg->m_x = static_cast<short>(max_x);
-	if (dlg->m_x < min_x) dlg->m_x = static_cast<short>(min_x);
-	if (dlg->m_y < edges.top) dlg->m_y = static_cast<short>(edges.top);
+	const int keep_x = (dlg->m_size_x + 3) / 4;
+	const int keep_y = (dlg->m_size_y + 3) / 4;
+	const int min_x = edges.left - dlg->m_size_x + keep_x;
+	const int max_x = edges.right - keep_x;
+	const int min_y = edges.top - dlg->m_size_y + keep_y;
+	const int max_y = edges.bottom - ICON_PANEL_HEIGHT() - keep_y;
+	dlg->m_x = static_cast<short>(std::clamp<int>(dlg->m_x, min_x, max_x));
+	dlg->m_y = static_cast<short>(std::clamp<int>(dlg->m_y, min_y, max_y));
 }
 
 template<typename Func>

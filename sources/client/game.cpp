@@ -5032,6 +5032,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 					if (drag_dlg) {
 						drag_dlg->m_x = mouse_x - CursorTarget::get_drag_dist_x();
 						drag_dlg->m_y = mouse_y - CursorTarget::get_drag_dist_y();
+						get_dialog_box_manager().clamp_position(drag_dlg);
 					}
 				}
 			}

@@ -100,6 +100,10 @@ public:
 	PressResult handle_press(int dlg_id);
 	bool handle_item_drop(int dlg_id);
 
+	// Keep a dialog reachable: up to 75% of it may leave the window (the HUD's top counts as the bottom edge),
+	// past that it stops with 25% showing. Called on open, on a window-edge change and while dragging
+	void clamp_position(IDialogBox* dlg);
+
 	// --- Shared state (no dialog class) ---
 	give_item_state m_give_item;
 
@@ -127,7 +131,6 @@ private:
 	void bring_to_front(int id);
 	void remove_from_order(int id);
 	z_layer::type get_z_layer(int id) const;
-	void clamp_position(IDialogBox* dlg);
 
 	// Iterate dialogs from topmost to bottom; fn(IDialogBox*) returns true to stop
 	template<typename Func>
