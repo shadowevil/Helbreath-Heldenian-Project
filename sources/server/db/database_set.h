@@ -29,8 +29,8 @@ namespace hb::server::db
 	// The kind's key: "gamedata", "player", "world", "logistics" (also the default file stem).
 	[[nodiscard]] std::string_view database_key(schema_kind kind);
 
-	// One file path per kind. Configurable later (HH-0145); the default keeps the files in a db/ folder beside the
-	// server, so they cannot collide with the existing gamedata.db / mapinfo.db / accounts store.
+	// One file path per kind, from server.json paths.databases.*; the default keeps the files in a db/ folder beside
+	// the server, so they cannot collide with the existing gamedata.db / mapinfo.db / accounts store.
 	struct database_paths
 	{
 		std::array<std::string, schema_kind_count> files;

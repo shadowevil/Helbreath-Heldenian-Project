@@ -1017,14 +1017,20 @@ bool CGame::init()
 
 	SysTime = hb::time::local_time::now();
 
-	// Load server_config.json (balance settings, timing, combat, etc.)
-	server_config cfg;
-	if (!load_server_config("server_config.json", cfg))
+	// server.json + server.local.json: loaded by wmain at boot; an auto-reboot re-reads them and keeps the running
+	// config when they are refused
+	if (m_loaded_server_config.document.empty())
 	{
-		hb::logger::error("Cannot start server: server_config.json unavailable or invalid");
+		hb::logger::error("Cannot start server: no server configuration was loaded");
 		return false;
 	}
-	apply_server_config(cfg);
+	if (!m_server_config_fresh)
+	{
+		if (auto reloaded = reload_server_config_files(m_loaded_server_config))
+			m_loaded_server_config = std::move(*reloaded);
+	}
+	m_server_config_fresh = false;
+	apply_server_config(m_loaded_server_config.values);
 	ensure_game_config_defaults();
 
 	sqlite3* configDb = nullptr;
@@ -1059,7 +1065,7 @@ bool CGame::init()
 		return false;
 	}
 
-	for (int i = 1; i < 1000; i++)
+	for (int i = 1; i < level_exp_table_size; i++)
 		m_level_exp_table[i] = get_level_exp(i);
 
 	if (!LoadBannedListConfig(configDb, this)) {
@@ -1297,7 +1303,7 @@ bool CGame::init()
 		hb::logger::warn("Summon thresholds not configured, Summon spell will have no creature pool");
 	}
 
-	read_notify_msg_list_file("gameconfigs/notice.txt");
+	read_notify_msg_list_file(m_loaded_server_config.values.notices.rotating_file.c_str());
 	m_notice_time = time;
 
 	// Load active maps from gamedata.db (must be before map config loading below)
@@ -10402,9 +10408,10 @@ void CGame::notice_handler()
 
 	if (m_total_notice_msg <= 1) return;
 
-	if ((time - m_notice_time) > NoticeTime) {
-		m_notice_time += NoticeTime;
-		if (time - m_notice_time > NoticeTime) m_notice_time = time;
+	const uint32_t notice_interval = static_cast<uint32_t>(m_loaded_server_config.values.notices.interval_ms);
+	if ((time - m_notice_time) > notice_interval) {
+		m_notice_time += notice_interval;
+		if (time - m_notice_time > notice_interval) m_notice_time = time;
 		do {
 			msg_index = dice(1, m_total_notice_msg) - 1;
 		} while (msg_index == m_prev_send_notice_msg);
@@ -10502,7 +10509,7 @@ int CGame::get_exp_level(uint32_t exp)
 {
 	
 
-	for(int i = 1; i < 1000; i++)
+	for(int i = 1; i + 1 < level_exp_table_size; i++)
 		if ((m_level_exp_table[i] <= exp) && (m_level_exp_table[i + 1] > exp)) return i;
 
 	return 0;
@@ -11000,11 +11007,27 @@ void CGame::request_noticement_handler(int client_h)
 {
 	if (m_client_list[client_h] == 0) return;
 
-	FILE* noti_file = fopen("gameconfigs/noticement.txt", "rb");
+	const std::string& announcement_file = m_loaded_server_config.values.notices.login_announcement_file;
+	FILE* noti_file = fopen(announcement_file.c_str(), "rb");
 	if (!noti_file) return;
 	fseek(noti_file, 0, SEEK_END);
 	uint32_t file_size = static_cast<uint32_t>(ftell(noti_file));
 	fseek(noti_file, 0, SEEK_SET);
+
+	// the text, its header and the 2 trailing bytes must fit the send buffer
+	constexpr uint32_t max_announcement = sizeof(G_cData50000) - sizeof(hb::net::PacketHeader) - 2;
+	if (file_size > max_announcement)
+	{
+		// warned once per oversize file size, not at every login
+		if (file_size != m_oversize_announcement_warned)
+		{
+			hb::logger::warn("Login announcement '{}' is {} bytes, over the {} allowed; not sent",
+				announcement_file, file_size, max_announcement);
+			m_oversize_announcement_warned = file_size;
+		}
+		fclose(noti_file);
+		return;
+	}
 
 	std::memset(G_cData50000, 0, sizeof(G_cData50000));
 
@@ -12325,25 +12348,75 @@ void CGame::on_timer(char type)
 	}
 }
 
+namespace
+{
+	// HH-0145: true when gamedata.db's (no longer read) event_schedule rows say the same as server.json's events.*,
+	// so an operator who edited the table is told it no longer applies.
+	bool event_schedule_matches(sqlite3* db, const hb::server::config::server_config& cfg)
+	{
+		struct row
+		{
+			std::string type;
+			int index, day, start_hour, start_minute, end_hour, end_minute;
+			bool operator==(const row&) const = default;
+		};
+		std::vector<row> expected;
+		for (std::size_t i = 0; i < cfg.events.crusade.size(); ++i)
+		{
+			const auto& start = cfg.events.crusade[i];
+			expected.push_back({"crusade", static_cast<int>(i), start.day, start.hour, start.minute, -1, -1});
+		}
+		for (std::size_t i = 0; i < cfg.events.apocalypse.size(); ++i)
+		{
+			const auto& window = cfg.events.apocalypse[i];
+			expected.push_back({"apocalypse", static_cast<int>(i), window.day, window.start_hour, window.start_minute,
+				window.end_hour, window.end_minute});
+		}
+
+		std::vector<row> stored;
+		sqlite3_stmt* stmt = nullptr;
+		const char* sql = "SELECT event_type, schedule_index, day, start_hour, start_minute, end_hour, end_minute "
+			"FROM event_schedule WHERE event_type <> 'heldenian';"; // nothing reads heldenian rows; HH-0157 removes the table
+		if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+			return true; // no table: nothing to disagree with
+		const auto column_or_none = [stmt](int column)
+		{
+			return sqlite3_column_type(stmt, column) == SQLITE_NULL ? -1 : sqlite3_column_int(stmt, column);
+		};
+		while (sqlite3_step(stmt) == SQLITE_ROW)
+		{
+			const auto* type = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+			stored.push_back({type != nullptr ? type : "", sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2),
+				sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4), column_or_none(5), column_or_none(6)});
+		}
+		sqlite3_finalize(stmt);
+
+		const auto order = [](const row& a, const row& b) { return std::tie(a.type, a.index) < std::tie(b.type, b.index); };
+		std::sort(expected.begin(), expected.end(), order);
+		std::sort(stored.begin(), stored.end(), order);
+		return expected == stored;
+	}
+}
+
 void CGame::on_start_game_signal()
 {
-	bool loadedSchedules = false;
+	// The event schedule comes from server.json (events.*, applied by apply_server_config); gamedata.db's
+	// event_schedule table is no longer read (HH-0145)
+	bool loaded_crusade = false;
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	bool configDbReady = EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated);
-	if (configDbReady && !configDbCreated) {
-		bool hasCrusade = HasGameConfigRows(configDb, "crusade_structures");
-		bool hasSchedule = HasGameConfigRows(configDb, "event_schedule");
-		if (hasCrusade && hasSchedule) {
-			if (LoadCrusadeConfig(configDb, this) && LoadScheduleConfig(configDb, this)) {
-				loadedSchedules = true;
-			}
-		}
+	if (configDbReady && !configDbCreated && HasGameConfigRows(configDb, "crusade_structures")) {
+		loaded_crusade = LoadCrusadeConfig(configDb, this);
+	}
+	if (configDbReady && !configDbCreated && !event_schedule_matches(configDb, m_loaded_server_config.values)) {
+		hb::logger::warn("gamedata.db event_schedule differs from server.json events.* - the table is no longer read; "
+			"the schedule in server.json (and server.local.json) applies");
 	}
 
-	if (!loadedSchedules) {
-		hb::logger::error("Crusade/schedule configs missing in gamedata.db");
+	if (!loaded_crusade) {
+		hb::logger::error("Crusade configs missing in gamedata.db");
 	}
 
 	m_war_manager->link_strike_point_map_index();
@@ -14051,10 +14124,8 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 
 //50Cent - Repair All
 
-void CGame::apply_server_config(const server_config& cfg)
+void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 {
-	m_server_config = cfg;
-
 	// Drop rates
 	m_primary_drop_rate = cfg.drop_rates.primary;
 	m_gold_drop_rate = cfg.drop_rates.gold;
@@ -14096,14 +14167,37 @@ void CGame::apply_server_config(const server_config& cfg)
 	m_max_war_contribution = cfg.gameplay.max_war_contribution;
 	m_max_bank_items = cfg.gameplay.max_bank_items;
 
-	// Raid schedule
-	m_raid_time_monday = cfg.raid_schedule.monday;
-	m_raid_time_tuesday = cfg.raid_schedule.tuesday;
-	m_raid_time_wednesday = cfg.raid_schedule.wednesday;
-	m_raid_time_thursday = cfg.raid_schedule.thursday;
-	m_raid_time_friday = cfg.raid_schedule.friday;
-	m_raid_time_saturday = cfg.raid_schedule.saturday;
-	m_raid_time_sunday = cfg.raid_schedule.sunday;
+	// Raid schedule (force-recall minutes per day)
+	const auto& raid = cfg.events.raid_schedule;
+	m_raid_time_monday = raid.monday;
+	m_raid_time_tuesday = raid.tuesday;
+	m_raid_time_wednesday = raid.wednesday;
+	m_raid_time_thursday = raid.thursday;
+	m_raid_time_friday = raid.friday;
+	m_raid_time_saturday = raid.saturday;
+	m_raid_time_sunday = raid.sunday;
+
+	// Event schedule (was gamedata.db event_schedule); the key table caps the list lengths at the array sizes
+	static_assert(hb::server::config::max_crusade_starts == MaxSchedule);
+	static_assert(hb::server::config::max_apocalypse_windows == MaxApocalypse);
+	for (int i = 0; i < MaxSchedule; i++)
+	{
+		const bool set = i < static_cast<int>(cfg.events.crusade.size());
+		m_crusade_war_schedule[i].day = set ? cfg.events.crusade[i].day : -1;
+		m_crusade_war_schedule[i].hour = set ? cfg.events.crusade[i].hour : -1;
+		m_crusade_war_schedule[i].minute = set ? cfg.events.crusade[i].minute : -1;
+	}
+	for (int i = 0; i < MaxApocalypse; i++)
+	{
+		const bool set = i < static_cast<int>(cfg.events.apocalypse.size());
+		const auto& window = set ? cfg.events.apocalypse[i] : hb::server::config::apocalypse_window{-1, -1, -1, -1, -1};
+		m_apocalypse_schedule_start[i].day = window.day;
+		m_apocalypse_schedule_start[i].hour = window.start_hour;
+		m_apocalypse_schedule_start[i].minute = window.start_minute;
+		m_apocalypse_schedule_end[i].day = window.day;
+		m_apocalypse_schedule_end[i].hour = window.end_hour;
+		m_apocalypse_schedule_end[i].minute = window.end_minute;
+	}
 
 	// Realm
 	std::snprintf(m_realm_name, sizeof(m_realm_name), "%s", cfg.realm.name.c_str());
@@ -14111,16 +14205,12 @@ void CGame::apply_server_config(const server_config& cfg)
 	m_login_listen_port = cfg.realm.login_listen_port;
 	std::snprintf(m_game_listen_ip, sizeof(m_game_listen_ip), "%s", cfg.realm.game_listen_ip.c_str());
 	m_game_listen_port = cfg.realm.game_listen_port;
-	if (!cfg.realm.game_connection_ip.empty())
-	{
-		std::snprintf(m_game_connection_ip, sizeof(m_game_connection_ip), "%s", cfg.realm.game_connection_ip.c_str());
-		m_game_connection_port = cfg.realm.game_connection_port;
-	}
-	else
-	{
-		m_game_connection_ip[0] = '\0';
-		m_game_connection_port = 0;
-	}
+}
+
+void CGame::adopt_server_config(hb::server::config::loaded_server_config loaded)
+{
+	m_loaded_server_config = std::move(loaded);
+	m_server_config_fresh = true;
 }
 
 void CGame::enforce_max_level(int new_max)
@@ -14385,35 +14475,21 @@ void CGame::reprocess_online_player(int client_h)
 
 bool CGame::reload_server_config()
 {
-	server_config cfg;
-	if (!load_server_config("server_config.json", cfg))
+	// A refused file keeps the running config; restart-class keys keep their running values (both logged)
+	auto reloaded = reload_server_config_files(m_loaded_server_config);
+	if (!reloaded)
 	{
-		hb::logger::error("Failed to reload server_config.json");
+		hb::logger::error("Config reload refused; the running config is unchanged");
 		return false;
 	}
-
-	// Check if realm settings were modified — these require a restart
-	const auto& cur = m_server_config.realm;
-	const auto& fresh = cfg.realm;
-	bool realm_changed = false;
-
-	if (cur.name != fresh.name || cur.login_listen_ip != fresh.login_listen_ip ||
-		cur.login_listen_port != fresh.login_listen_port || cur.game_listen_ip != fresh.game_listen_ip ||
-		cur.game_listen_port != fresh.game_listen_port || cur.game_connection_ip != fresh.game_connection_ip ||
-		cur.game_connection_port != fresh.game_connection_port)
-	{
-		realm_changed = true;
-	}
-
-	// Preserve current realm — socket bindings can't change at runtime
-	cfg.realm = m_server_config.realm;
+	m_loaded_server_config = std::move(*reloaded);
 
 	// Capture old limits before applying to detect changes
 	int old_max_level = m_max_level;
 	int old_max_stat = m_max_stat_value;
 	int old_base_stat = m_base_stat_value;
 
-	apply_server_config(cfg);
+	apply_server_config(m_loaded_server_config.values);
 
 	// Enforce new limits on existing characters
 	// Base stat change requires full reset (level first if needed, then base, then stat cap)
@@ -14424,12 +14500,9 @@ bool CGame::reload_server_config()
 	if (m_max_stat_value < old_max_stat)
 		enforce_max_stat_value(m_max_stat_value);
 
-	if (realm_changed)
-		hb::logger::warn("Realm settings were modified in server_config.json but will not take effect until server restart");
-
 	send_server_config_update();
 
-	hb::logger::log("server_config.json reloaded successfully");
+	hb::logger::log("Server config reloaded");
 	return true;
 }
 

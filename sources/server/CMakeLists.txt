@@ -38,6 +38,7 @@ set(SERVER_SOURCES
     cmd_show_chat.cpp
     combat_manager.cpp
     common_types.cpp
+    config/key_table.cpp
     crafting_manager.cpp
     database_gate.cpp
     db/database_set.cpp

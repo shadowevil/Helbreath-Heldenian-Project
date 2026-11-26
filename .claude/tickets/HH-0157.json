@@ -1,0 +1,25 @@
+{
+  "id": "HH-0157",
+  "summary": "Remove dead event_schedule loaders and table after JSON events",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-11-26T21:07:41Z",
+  "updated": "2026-11-26T21:07:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0145"
+    ]
+  },
+  "body": "Since HH-0145 the crusade and apocalypse schedules come from `events.*` in server.json; the `event_schedule` table in gamedata.db is no longer read. `LoadScheduleConfig` / `SaveScheduleConfig` are dead code and the Heldenian rows are not loaded (nothing reads `m_heldenian_schedule`). The tracked rows in `sources/database/gamedata/event_schedule.data.sql` match the new defaults (verified by the review).\n\n**Done when:** the dead loaders and `m_heldenian_schedule` are removed and the table is dropped from `sources/database/gamedata/` (with a schema migration), or kept on a stated reason.\n\nSource: HH-0145 Opus review, 2026-11-26, finding 6.\n"
+}

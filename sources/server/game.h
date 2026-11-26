@@ -78,7 +78,6 @@ constexpr int PoisonTime                = 12000;
 constexpr int HpUpTime                  = 15000;
 constexpr int MpUpTime                  = 20000;
 constexpr int HungerTime                = 60000;
-constexpr int NoticeTime                = 80000;
 constexpr int SummonTime                = 300000;
 constexpr int AutoSaveTime              = 600000;
 constexpr int ExpStockTime              = 1000 * 10;
@@ -288,7 +287,9 @@ public:
 	void push_config_reload_to_clients(bool items, bool magic, bool skills, bool npcs, bool balance = false, bool colors = false, bool attribute_types = false);
 	void reload_color_palette();
 	void reload_attribute_types();
-	void apply_server_config(const server_config& cfg);
+	// Takes the config loaded at boot (wmain); init() applies it.
+	void adopt_server_config(hb::server::config::loaded_server_config loaded);
+	void apply_server_config(const hb::server::config::server_config& cfg);
 	bool reload_server_config();
 	void send_server_config_update();
 	bool reload_formulas();
@@ -506,14 +507,12 @@ public:
 	CGame();
 	virtual ~CGame();
 
-	// Realm configuration (from server_config.json)
+	// Realm configuration (from server.json)
 	char m_realm_name[32];
 	char m_login_listen_ip[16];
 	int  m_login_listen_port;
 	char m_game_listen_ip[16];
 	int  m_game_listen_port;
-	char m_game_connection_ip[16];   // Optional - for future login->game server connection
-	int  m_game_connection_port;     // Optional - for future login->game server connection
 
 //private:
 	bool load_player_data_from_db(int client_h);
@@ -629,7 +628,7 @@ public:
 	bool  m_is_special_event_time;
 	char  m_special_event_type;
 
-	uint32_t m_level_exp_table[1000];	//New 22/10/04
+	uint32_t m_level_exp_table[hb::server::config::level_exp_table_size];	// read at level + 1: max_level_cap
 
 
 	bool  m_is_server_shutdown;
@@ -795,10 +794,12 @@ public:
 	char m_rep_drop_modifier;
 
 	// ============================================================================
-	// Configurable Settings (loaded from server_config.json)
+	// Configurable Settings (loaded from server.json + server.local.json)
 	// ============================================================================
 
-	server_config m_server_config;
+	hb::server::config::loaded_server_config m_loaded_server_config; // .values is the running config
+	bool m_server_config_fresh = false; // adopted and not yet applied by init()
+	uint32_t m_oversize_announcement_warned = 0; // size of the login announcement last warned as too big
 	hb::shared::formula_engine m_formula_engine;
 
 	// Timing Settings (milliseconds)

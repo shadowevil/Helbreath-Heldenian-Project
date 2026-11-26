@@ -1,0 +1,3 @@
+# Rotating notices (server.json notices.rotating_file), sent to every player every notices.interval_ms.
+# Add one line per message in the form the notices.rotating_file comment in server.json gives. Two or more are needed.
+# Deploy copies this file only when it is missing, so a server's own texts are kept. Read at server start.

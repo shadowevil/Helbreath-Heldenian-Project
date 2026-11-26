@@ -181,6 +181,9 @@
     <ClInclude Include="server_config.h">
       <Filter>Database</Filter>
     </ClInclude>
+    <ClInclude Include="config\key_table.h">
+      <Filter>Database</Filter>
+    </ClInclude>
     <ClInclude Include="global_def.h" />
 
     <ClInclude Include="item.h">
@@ -595,6 +598,9 @@
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="server_config.cpp">
+      <Filter>Database</Filter>
+    </ClCompile>
+    <ClCompile Include="config\key_table.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="login_server.cpp">

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0156",
+  "summary": "Keep staged server.json in step with the key table template",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T21:07:41Z",
+  "updated": "2026-11-26T21:07:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0145"
+    ]
+  },
+  "body": "Two copies of the server config template exist with nothing keeping them in step: `staged/server/server.json` and `commented_template()` in `sources/server/config/key_table.cpp` (as of 2026-11-26). The HH-0145 review compared them by eye and they match today.\n\n**Done when:** a server flag or build step regenerates `staged/server/server.json` from the key table, or a check fails the build when they differ.\n\nSource: HH-0145 Opus review, 2026-11-26, finding 8.\n"
+}

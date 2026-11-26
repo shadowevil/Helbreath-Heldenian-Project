@@ -7,6 +7,6 @@ class CmdReload : public ServerCommand
 public:
 	const char* get_name() const override { return "reload"; }
 	const char* GetDescription() const override { return "Reload config tables from database or JSON"; }
-	const char* GetHelp() const override { return "Usage: reload <items|magic|skills|npcs|shops|config|formulas|all>\n  Reloads configuration at runtime.\n  config: reloads server_config.json (balance, timing, combat).\n  formulas: reloads formula tables from gamedata.db, pushes to clients.\n  items/magic/skills/npcs: reloads from gamedata.db, pushes to clients.\n  shops: reloads NPC shop inventories (server-side only)."; }
+	const char* GetHelp() const override { return "Usage: reload <items|magic|skills|npcs|shops|config|formulas|all>\n  Reloads configuration at runtime.\n  config: reloads server.json + server.local.json ([live] keys; restart keys are logged).\n  formulas: reloads formula tables from gamedata.db, pushes to clients.\n  items/magic/skills/npcs: reloads from gamedata.db, pushes to clients.\n  shops: reloads NPC shop inventories (server-side only)."; }
 	void execute(CGame* game, const char* args) override;
 };

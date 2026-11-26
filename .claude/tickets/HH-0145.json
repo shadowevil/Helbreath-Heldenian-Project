@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T21:00:25Z",
+  "updated": "2026-11-26T21:34:59Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0142"
     ]
   },
-  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n",
+  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n\n**Review, 2026-11-26:** Opus review passed with fixes (two medium: an unreadable server.local.json was silently skipped; max_level range wider than the exp table). Fix round sent to the editor; template sync filed as HH-0156, dead event_schedule loaders as HH-0157.\n\n**Live boot, 2026-11-26:** verified on the local Windows server (Debug, build DEV.59870+15299). The first boot imported `server_config.json` into `server.local.json` (0 values differ from the template; `gameplay.starting_guild_rank` reported as not imported), wrote `server.local.json.imported`, opened the four Schemata databases from `db/`, activated the game server; a client logged in, entered the world and walked. Commit waits on the fix-round re-review.\n",
   "goals": [
     {
       "id": "G1",
@@ -110,6 +110,139 @@
           "status": "active",
           "started": "2026-11-26T21:00:25Z",
           "done": null
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Review fix round 1",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "1 load_candidate: unreadable file is a fault",
+          "status": "done",
+          "started": "2026-11-26T21:07:49Z",
+          "done": "2026-11-26T21:09:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "2 max_level bound tied to the exp table",
+          "status": "done",
+          "started": "2026-11-26T21:09:09Z",
+          "done": "2026-11-26T21:09:09Z"
+        },
+        {
+          "id": "S3",
+          "title": "3 unknown local keys refuse; moved-key messages",
+          "status": "done",
+          "started": "2026-11-26T21:09:09Z",
+          "done": "2026-11-26T21:10:20Z"
+        },
+        {
+          "id": "S4",
+          "title": "4 import error check and one-time marker",
+          "status": "done",
+          "started": "2026-11-26T21:10:21Z",
+          "done": "2026-11-26T21:10:21Z"
+        },
+        {
+          "id": "S5",
+          "title": "5 empty server.local.json is {}",
+          "status": "done",
+          "started": "2026-11-26T21:10:22Z",
+          "done": "2026-11-26T21:10:22Z"
+        },
+        {
+          "id": "S6",
+          "title": "6 warn when gamedata.db event_schedule differs",
+          "status": "done",
+          "started": "2026-11-26T21:10:23Z",
+          "done": "2026-11-26T21:11:16Z"
+        },
+        {
+          "id": "S7",
+          "title": "7 database path and text length checks",
+          "status": "done",
+          "started": "2026-11-26T21:11:16Z",
+          "done": "2026-11-26T21:11:17Z"
+        },
+        {
+          "id": "S8",
+          "title": "9 oversize announcement warned once",
+          "status": "done",
+          "started": "2026-11-26T21:11:17Z",
+          "done": "2026-11-26T21:11:17Z"
+        },
+        {
+          "id": "S9",
+          "title": "11 nits",
+          "status": "done",
+          "started": "2026-11-26T21:11:17Z",
+          "done": "2026-11-26T21:11:17Z"
+        },
+        {
+          "id": "S10",
+          "title": "Builds: Windows and Linux server",
+          "status": "done",
+          "started": "2026-11-26T21:11:18Z",
+          "done": "2026-11-26T21:23:11Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "Review fix round 2",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "1 database paths: absolute, case on Windows, accounts and empty refused",
+          "status": "done",
+          "started": "2026-11-26T21:27:23Z",
+          "done": "2026-11-26T21:28:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "2 event_schedule check ignores heldenian rows",
+          "status": "done",
+          "started": "2026-11-26T21:28:48Z",
+          "done": "2026-11-26T21:28:48Z"
+        },
+        {
+          "id": "S3",
+          "title": "3 regular-file check before reading",
+          "status": "done",
+          "started": "2026-11-26T21:28:49Z",
+          "done": "2026-11-26T21:28:49Z"
+        },
+        {
+          "id": "S4",
+          "title": "4 marker protected in deploy; warn on marker + empty local",
+          "status": "done",
+          "started": "2026-11-26T21:28:49Z",
+          "done": "2026-11-26T21:28:49Z"
+        },
+        {
+          "id": "S5",
+          "title": "5 BOM-only override reads as {}",
+          "status": "done",
+          "started": "2026-11-26T21:28:49Z",
+          "done": "2026-11-26T21:28:49Z"
+        },
+        {
+          "id": "S6",
+          "title": "6 event_schedule moved-key message",
+          "status": "done",
+          "started": "2026-11-26T21:28:50Z",
+          "done": "2026-11-26T21:28:50Z"
+        },
+        {
+          "id": "S7",
+          "title": "Build Windows (and Linux if platform branch)",
+          "status": "done",
+          "started": "2026-11-26T21:28:50Z",
+          "done": "2026-11-26T21:34:59Z"
         }
       ]
     }

@@ -21,6 +21,7 @@
 #include "version.h"
 #include "db/database_set.h"
 
+#include <optional>
 #include <string>
 
 using namespace hb::server::config;
@@ -193,11 +194,21 @@ int main()
 		hb::shared::version::release_version(hb::shared::version::component::sql),
 		hb::shared::version::source_clean() ? "clean" : "dirty", hb::shared::version::commit_sha().substr(0, 8));
 
+	// server.json + server.local.json (HH-0145): a refused file stops the server before anything opens
+	std::optional<hb::server::config::loaded_server_config> boot_config = hb::server::config::load_server_config_at_boot();
+	if (!boot_config)
+	{
+		hb::logger::shutdown();
+		return hb::server::config::config_refused_exit_code;
+	}
+
 	// The four Schemata SQLite databases (HH-0143); the existing stores are untouched and keep their own files.
 	hb::server::db::database_set schemata_databases;
+	hb::server::db::database_paths database_files;
+	database_files.files = boot_config->values.paths.databases;
 	// Nothing reads them yet, so a failed open is logged and the server carries on; this becomes fatal when the
 	// first store moves onto them
-	if (!schemata_databases.open(hb::server::db::database_paths::defaults()))
+	if (!schemata_databases.open(database_files))
 	{
 		hb::logger::error("Schemata databases did not open; continuing without them");
 	}
@@ -207,6 +218,7 @@ int main()
 
 	// Create and initialize game
 	G_pGame = new CGame();
+	G_pGame->adopt_server_config(std::move(*boot_config));
 	if (!G_pGame->init()) {
 		hb::logger::error("Server initialization failed");
 		schemata_databases.close();

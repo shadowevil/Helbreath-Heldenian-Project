@@ -18,8 +18,9 @@ Sources, per target (relative to the repo root):
 
 Safety rules - game/ also holds runtime state that a deploy must never lose:
 	* Only files planned from bin/ or staged/ are ever written. Anything else in game/ is never touched.
-	* Protected paths (account DBs, every *.db, logs, settings.json, server_config.json, gameconfigs/,
-	  GameData/, cache/, save/) are never written, never deleted, whatever bin/ or staged/ contain.
+	* Protected paths (account DBs, every *.db, logs, settings.json, server.local.json, server_config.json,
+	  gameconfigs/, GameData/, cache/, save/) are never written, never deleted, whatever bin/ or staged/ contain.
+	  The server.json template in staged/server/ is deployed like any static file.
 	* Every relative path (planned or read from the manifest) must be a plain forward-slash path inside
 	  game/<target>/: no absolute path, drive, backslash, empty/./.. segment, trailing dot or space, 8.3
 	  short-name alias (GAMECO~1) or device name. A manifest holding any other key is refused whole.
@@ -28,8 +29,8 @@ Safety rules - game/ also holds runtime state that a deploy must never lose:
 	* A file is copied only when its content differs. A file whose content deploy did not put there
 	  (unmanaged, or edited since the last deploy) is backed up under game/<target>/.deploy/backup/ first;
 	  the last BACKUP_KEEP backup runs are kept.
-	* Seed-only files (written by the program at runtime, e.g. the client's news cache contents1000.txt)
-	  are copied only when missing.
+	* Seed-only files (written by the program at runtime, e.g. the client's news cache contents1000.txt, or
+	  edited on the server, e.g. notices/notice.txt) are copied only when missing.
 	* Deploy removes a file only when its manifest (game/<target>/.deploy/manifest.json) says deploy put
 	  it there, its content is still exactly what deploy wrote, and its source group (staged, bin-windows,
 	  bin-linux) was deployed in this run - so a Windows deploy never removes the Linux binary.
@@ -91,7 +92,10 @@ PROTECTED_DIRS = {
 # Individual files (relative paths) that the programs generate and keep between runs.
 PROTECTED_FILES = {
 	"client": {"settings.json"},
-	"server": {"server_config.json"},
+	# server.local.json: the operator's overrides of the deployed server.json template (HH-0145).
+	# server_config.json: the pre-HH-0145 config, kept for the one-time import into server.local.json.
+	# server.local.json.imported: the marker that keeps the import one-time.
+	"server": {"server.local.json", "server.local.json.imported", "server_config.json"},
 }
 # Any file with these endings, anywhere: databases (account DBs hold password hashes) and logs.
 PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log")
@@ -99,7 +103,8 @@ PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log")
 # removed. contents1000.txt is the client's cache of the server's news text (game.cpp noticement_handler).
 SEED_ONLY = {
 	"client": {"contents/contents1000.txt"},
-	"server": set(),
+	# Notice texts the operator edits in place (d-044: they stay files, copied only when missing).
+	"server": {"notices/notice.txt"},
 }
 
 # Executables taken from bin/<target>/<config>/. Only these names are ever deployed from bin/, so no

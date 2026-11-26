@@ -331,6 +331,7 @@
     <ClInclude Include="..\dependencies\shared\log\log_backend.h" />
     <ClInclude Include="server_log_channels.h" />
     <ClInclude Include="db\database_set.h" />
+    <ClInclude Include="config\key_table.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="account_sqlite_store.cpp" />
@@ -371,6 +372,7 @@
     <ClCompile Include="tile.cpp" />
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="db\database_set.cpp" />
+    <ClCompile Include="config\key_table.cpp" />
     <ClCompile Include="server_console.cpp" />
     <ClCompile Include="server_command.cpp" />
     <ClCompile Include="cmd_help.cpp" />

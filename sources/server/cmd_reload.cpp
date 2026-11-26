@@ -62,13 +62,13 @@ void CmdReload::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// Reload server_config.json if requested
+	// Reload server.json + server.local.json if requested
 	if (config)
 	{
 		if (game->reload_server_config())
-			hb::console::success("server_config.json reloaded");
+			hb::console::success("Server config reloaded");
 		else
-			hb::console::error("server_config.json reload failed");
+			hb::console::error("Server config refused; the running config is kept (see the log)");
 	}
 
 	// Reload formulas from database

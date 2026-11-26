@@ -486,7 +486,7 @@ void LoginServer::response_character(int h, char* data)
 	state.dex = dex;
 	state.mag = mag;
 	state.chr = chr;
-	state.luck = 10;
+	state.luck = G_pGame->m_loaded_server_config.values.character.starting_luck;
 	state.exp = 0;
 	state.lu_pool = 0;
 	state.enemy_kill_count = 0;
