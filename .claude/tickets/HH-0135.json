@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-26T15:10:34Z",
+  "updated": "2026-11-26T19:49:40Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0130"
     ]
   },
-  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**From P1b, 2026-11-26:** convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h)).\n"
 }

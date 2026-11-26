@@ -1,7 +1,7 @@
 {
   "id": "HH-0132",
   "summary": "P1: server action pipeline, per-entity action state, reactions (wire unchanged)",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:33Z",
-  "updated": "2026-11-26T18:36:59Z",
+  "updated": "2026-11-26T19:49:40Z",
   "links": {
     "commits": [
-      "950ba53b"
+      "950ba53b",
+      "90df403c"
     ],
     "files": [],
     "tickets": [],
@@ -22,5 +23,5 @@
       "HH-0130"
     ]
   },
-  "body": "One validate -> begin -> resolve -> emit path; `action_state` on the server clock with a rolling budget and reject-per-action; the HP funnel; typed reaction events; one broadcast function.\n\n**Done when:** the `client_motion_handler` switch boilerplate is gone, players behave as before, and timing violations reject instead of kick.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**Live smoke test, 2026-11-26:** deployed Debug build with P1a (uncommitted). Walked about 25 tiles and swung repeatedly in place (clicks every 150 ms, client-paced to about 640 ms per swing): every motion confirmed, no MotionReject, no disconnect. Not tested: haste, run, combat damage refund, map change, speed hack. Opus review pending.\n\n**Review, 2026-11-26:** Opus review FAIL on one exploit (the damage refund could free a speed hacker's queued action). Sent back with fixes: refund only without carried debt and only for interruptible actions (Magic), cost 0.90 -> 0.95, move floor min(200, honest minimum) for hasted running, long-idle wrap guard, per-player log limit. Known trade-off kept: after a network stall an honest client's queued burst (up to 6 requests) is partly refused and snaps back, where 3.82 accepted it; the 1000 ms allowance is the knob. DamageMove and failed-move holes filed as HH-0153.\n\n**P1a landed, 2026-11-26:** commit 950ba53b. Opus review PASS after two fix rounds (refund exploit closed, cost 95%, floors, wrap guard, per-player log limit, 50 ms refund tolerance). Live: login, about 40 tiles walked, no MotionReject. Remaining for P1 (P1b): typed reaction events, the HP funnel, one broadcast function.\n"
+  "body": "One validate -> begin -> resolve -> emit path; `action_state` on the server clock with a rolling budget and reject-per-action; the HP funnel; typed reaction events; one broadcast function.\n\n**Done when:** the `client_motion_handler` switch boilerplate is gone, players behave as before, and timing violations reject instead of kick.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**Live smoke test, 2026-11-26:** deployed Debug build with P1a (uncommitted). Walked about 25 tiles and swung repeatedly in place (clicks every 150 ms, client-paced to about 640 ms per swing): every motion confirmed, no MotionReject, no disconnect. Not tested: haste, run, combat damage refund, map change, speed hack. Opus review pending.\n\n**Review, 2026-11-26:** Opus review FAIL on one exploit (the damage refund could free a speed hacker's queued action). Sent back with fixes: refund only without carried debt and only for interruptible actions (Magic), cost 0.90 -> 0.95, move floor min(200, honest minimum) for hasted running, long-idle wrap guard, per-player log limit. Known trade-off kept: after a network stall an honest client's queued burst (up to 6 requests) is partly refused and snaps back, where 3.82 accepted it; the 1000 ms allowance is the knob. DamageMove and failed-move holes filed as HH-0153.\n\n**P1a landed, 2026-11-26:** commit 950ba53b. Opus review PASS after two fix rounds (refund exploit closed, cost 95%, floors, wrap guard, per-player log limit, 50 ms refund tolerance). Live: login, about 40 tiles walked, no MotionReject. Remaining for P1 (P1b): typed reaction events, the HP funnel, one broadcast function.\n\n**P1b landed, 2026-11-26:** commit 90df403c. Opus review PASS (no behaviour change, no missed player HP write), minor follow-ups applied (floor_at, killer normalised, moved compares map, dispatch guard). Windows + Linux server builds clean. Live: login, walking, no MotionReject, no server errors; combat, casting interrupt, potions and poison not exercised live (no monsters near the test spot). NPC HP sites (combat_manager 752, 1199, 1338-1340, 3209; dynamic_object_manager 229, 322, 445; entity_manager 970, 1144-1147, 1664; game.cpp 8412-8415, 13575, 13578; war_manager 1608) move to the funnel in P4 (HH-0135). P1 done-when met: the motion switch is gone, players behave as before, timing violations refuse instead of kick.\n"
 }
