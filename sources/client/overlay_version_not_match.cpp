@@ -21,10 +21,7 @@ Overlay_VersionNotMatch::Overlay_VersionNotMatch(CGame* game)
 void Overlay_VersionNotMatch::on_initialize()
 {
     // Close game socket
-    if (m_game->m_g_sock != nullptr)
-    {
-        m_game->m_g_sock.reset();
-    }
+    m_game->game_link().close();
 
 	m_backdrop.load(m_game);
 

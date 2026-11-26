@@ -130,8 +130,11 @@ int ASIOSocket::Poll()
 		}
 	}
 
-	// Try to drain unsent data queue
-	if (!m_unsentQueue.empty() && m_is_write_enabled) {
+	// Try to drain unsent data queue. Polling mode has no writable notification, so every poll is the retry:
+	// re-enable writes for the attempt, and send_unsent_data() turns them off again if the socket still blocks.
+	// Gating on m_is_write_enabled here stranded the queue after one would_block until QueueFull.
+	if (!m_unsentQueue.empty()) {
+		m_is_write_enabled = true;
 		int writeResult = send_unsent_data();
 		if (writeResult != sock::Event::UnsentDataSendComplete && result == 0) {
 			result = writeResult;
@@ -560,14 +563,7 @@ int ASIOSocket::send_msg(char* data, size_t size, char key)
 	*wp = static_cast<uint16_t>(size + 3);
 
 	std::memcpy(m_sndBuffer.data() + 3, data, size);
-
-	// Encrypt payload if key is set
-	if (key != 0) {
-		for (uint32_t i = 0; i < size; i++) {
-			m_sndBuffer[3 + i] += static_cast<char>(i ^ key);
-			m_sndBuffer[3 + i] = static_cast<char>(m_sndBuffer[3 + i] ^ (key ^ static_cast<char>(size - i)));
-		}
-	}
+	encrypt_payload(m_sndBuffer.data() + 3, size, key);
 
 	int ret;
 	if (m_is_write_enabled == false) {
@@ -594,22 +590,7 @@ int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 	if (size > m_buffer_size || size > UINT16_MAX - 3) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;
 
-	// Build frame into a per-message vector
-	std::vector<char> frame(size + 3);
-	frame[0] = key;
-
-	uint16_t* wp = reinterpret_cast<uint16_t*>(frame.data() + 1);
-	*wp = static_cast<uint16_t>(size + 3);
-
-	std::memcpy(frame.data() + 3, data, size);
-
-	// Encrypt payload if key is set
-	if (key != 0) {
-		for (uint32_t i = 0; i < size; i++) {
-			frame[3 + i] += static_cast<char>(i ^ key);
-			frame[3 + i] = static_cast<char>(frame[3 + i] ^ (key ^ static_cast<char>(size - i)));
-		}
-	}
+	std::vector<char> frame = encode_frame(data, size, key);
 
 	// Post to strand to serialize with other writes
 	asio::post(m_strand, [this, buf = std::move(frame)]() mutable {
@@ -697,13 +678,7 @@ char* ASIOSocket::get_rcv_data_pointer(size_t* msg_size, char* key)
 
 	if (size > hb::shared::limits::MsgBufferSize) size = hb::shared::limits::MsgBufferSize;
 
-	// Decrypt payload if key is set
-	if (key_val != 0) {
-		for (size_t i = 0; i < size; i++) {
-			m_rcvBuffer[3 + i] = static_cast<char>(m_rcvBuffer[3 + i] ^ (key_val ^ static_cast<char>(size - i)));
-			m_rcvBuffer[3 + i] -= static_cast<char>(i ^ key_val);
-		}
-	}
+	decrypt_payload(m_rcvBuffer.data() + 3, size, key_val);
 	return (m_rcvBuffer.data() + 3);
 }
 
@@ -916,15 +891,8 @@ void ASIOSocket::do_async_read_body(size_t bodySize)
 					return;
 				}
 
-				// Decrypt payload
 				char key = m_asyncRcvBuffer[0];
-				if (key != 0) {
-					for (uint32_t i = 0; i < bodySize; i++) {
-						m_asyncRcvBuffer[3 + i] = static_cast<char>(
-							m_asyncRcvBuffer[3 + i] ^ (key ^ static_cast<char>(bodySize - i)));
-						m_asyncRcvBuffer[3 + i] -= static_cast<char>(i ^ key);
-					}
-				}
+				decrypt_payload(m_asyncRcvBuffer.data() + 3, bodySize, key);
 
 				// Deliver message via callback
 				if (m_onMessage) {

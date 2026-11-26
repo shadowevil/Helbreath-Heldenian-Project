@@ -317,10 +317,7 @@ void Screen_CreateAccount::submit_create_account()
     m_game->m_pending_login_packet.assign(p, p + sizeof(req));
 
     // Connection logic
-    m_game->m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(
-        m_game->m_io_pool->get_context(), game_limits::socket_block_limit);
-    m_game->m_l_sock->connect(m_game->m_log_server_addr.c_str(), m_game->m_log_server_port);
-    m_game->m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
+    m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
     m_game->change_game_mode(GameMode::Connecting);
     std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "01");

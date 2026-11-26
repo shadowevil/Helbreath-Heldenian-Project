@@ -48,9 +48,7 @@ void Overlay_QueryDeleteCharacter::on_initialize()
         std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
         m_game->set_pending_login_packet(req);
 
-        m_game->m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(m_game->m_io_pool->get_context(), game_limits::socket_block_limit);
-        m_game->m_l_sock->connect(m_game->m_log_server_addr.c_str(), m_game->m_log_server_port);
-        m_game->m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
+        m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33");
         m_game->change_game_mode(GameMode::Connecting);

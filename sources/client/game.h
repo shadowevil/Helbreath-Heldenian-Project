@@ -35,7 +35,7 @@
 #include "bitmap_font_factory.h"
 #include "input.h"
 #include "asio_socket.h"
-#include "io_service_pool.h"
+#include "net_link.h"
 #include "sprite_id.h"
 #include "cursor_art.h"
 #include "misc.h"
@@ -232,7 +232,7 @@ public:
 	void change_game_mode(GameMode mode);
 	void log_recv_msg_handler(char* data, uint32_t msg_size);
 	void log_response_handler(char * packet_data, uint32_t msg_size);
-	void on_log_socket_event();  // MODERNIZED: Polls socket instead of handling window messages
+	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
 	void log_event_handler(char * data);
 	void read_map_data(short pivot_x, short pivot_y, const char* packet_data);
@@ -292,7 +292,8 @@ public:
 	bool process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	bool process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	void process_motion_commands(uint16_t action_type);
-	void on_game_socket_event();  // MODERNIZED: Polls socket instead of handling window messages
+	void on_game_socket_event();  // dispatches the game link's events from the network thread
+	void dispatch_link_events(ServerType server);
 	void handle_key_down(KeyCode key);
 	// Platform specifics (passed from main, used in on_initialize)
 	hb::shared::types::NativeInstance m_native_instance;
@@ -340,9 +341,9 @@ public:
 	char_creation_data m_new_char;
 
 	std::unique_ptr<CMapData> m_map_data;
-	std::unique_ptr<hb::shared::net::IOServicePool> m_io_pool;  // 0 threads = manual poll mode for client
-	std::unique_ptr<hb::shared::net::ASIOSocket> m_g_sock;
-	std::unique_ptr<hb::shared::net::ASIOSocket> m_l_sock;
+	hb::client::net_service m_net;   // the network thread and the game and login links (HH-0150)
+	hb::client::net_link& game_link() { return m_net.game(); }
+	hb::client::net_link& login_link() { return m_net.login(); }
 	std::unique_ptr<effect_manager> m_effect_manager;
 	std::array<std::unique_ptr<CMagic>, hb::shared::limits::MaxMagicType> m_magic_cfg_list;
 	std::array<std::unique_ptr<CSkill>, hb::shared::limits::MaxSkillType> m_skill_cfg_list;
@@ -396,7 +397,7 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	uint32_t m_last_net_msg_id;
 	uint32_t m_last_net_msg_time;
 	uint32_t m_last_net_msg_size;
-	uint32_t m_last_net_recv_time;
+	uint32_t m_last_net_recv_time;   // GameClock ms the packet being dispatched arrived, stamped on the network thread
 	uint32_t m_last_npc_event_time;
 
 

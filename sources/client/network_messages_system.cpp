@@ -128,17 +128,8 @@ void HandleServerChange(CGame* game, char* data)
 	game->m_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
 	memcpy(world_server_addr, pkt->log_server_addr, 15);
 	world_server_port = pkt->log_server_port;
-	if (game->m_g_sock != 0)
-	{
-		game->m_g_sock.reset();
-	}
-	if (game->m_l_sock != 0)
-	{
-		game->m_l_sock.reset();
-	}
-	game->m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(game->m_io_pool->get_context(), game_limits::socket_block_limit);
-	game->m_l_sock->connect(game->m_log_server_addr.c_str(), world_server_port);
-	game->m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
+	game->game_link().close();
+	game->login_link().open(game->m_log_server_addr, world_server_port);
 
 	game->m_player->m_is_poisoned = false;
 

@@ -512,7 +512,7 @@ void Screen_OnGame::on_update()
     if (m_logout_count == 0) {
         m_logout_count = -1;
         m_game->write_settings();
-        m_game->m_g_sock.reset();
+        m_game->game_link().close();
         audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
         audio_manager::get().stop_sound(sound_type::effect, 38);
         audio_manager::get().stop_music();

@@ -195,7 +195,6 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	: m_native_instance(native_instance)
 	, m_icon_resource_id(icon_resource_id)
 {
-	m_io_pool = std::make_unique<hb::shared::net::IOServicePool>(0);  // 0 threads = manual poll mode
 	m_Renderer = nullptr;
 	read_settings();
 
@@ -416,6 +415,7 @@ void CGame::on_uninitialize()
 #endif
 	write_settings();
 	change_game_mode(GameMode::Null);
+	m_net.shutdown();   // close both links (their queued sends flushed) and join the network thread
 
 	// Shutdown manager singletons — they outlive CGame (static storage),
 	// so their destructors run too late for orderly cleanup.
@@ -844,91 +844,72 @@ void CGame::on_render()
 }
 
 
-// MODERNIZED: v4 Networking Architecture (Drain -> Queue -> Process)
 void CGame::on_game_socket_event()
 {
-	if (m_g_sock == 0) return;
+	dispatch_link_events(ServerType::Game);
+}
 
-	// 1. Check for socket state changes (Connect, Close, Error)
-	int ret = m_g_sock->Poll();
+void CGame::on_log_socket_event()
+{
+	dispatch_link_events(ServerType::Log);
+}
 
-	switch (ret) {
-	case sock::Event::SocketClosed:
-		change_game_mode(GameMode::ConnectionLost);
-		m_g_sock.reset();
-		return;
-	case sock::Event::SocketError:
-		printf("[ERROR] Game socket error\n");
-		change_game_mode(GameMode::ConnectionLost);
-		m_g_sock.reset();
-		return;
+// Dispatches what the network thread has read for one link (HH-0150), in arrival order, within a budget per
+// update: connected runs connection_establish_handler, a packet its message handler, and closed (an error or
+// the server hanging up) loses the connection. Stops once a handler closes or replaces the link, since the
+// events still queued then belong to no live connection.
+void CGame::dispatch_link_events(ServerType server)
+{
+	constexpr int max_packets_per_update = 120;
+	constexpr uint32_t max_time_ms = 3;
 
-	case sock::Event::ConnectionEstablish:
-		connection_establish_handler(static_cast<int>(ServerType::Game));
-		break;
-	}
-
-	// 2. Drain all available data from TCP buffer to the Queue
-	// Only drain if socket is connected (m_is_available is set on FD_CONNECT)
-	if (!m_g_sock->m_is_available) {
-		return; // Still connecting, don't try to read yet
-	}
-
-	// If Poll() completed a packet, queue it before drain_to_queue() overwrites the buffer
-	if (ret == sock::Event::ReadComplete) {
-		size_t size = 0;
-		char* data = m_g_sock->get_rcv_data_pointer(&size);
-		if (data != nullptr && size > 0) {
-			m_g_sock->queue_completed_packet(data, size);
-		}
-	}
-
-	int drained = m_g_sock->drain_to_queue();
-
-	if (drained < 0) {
-		printf("[ERROR] Game socket drain_to_queue failed: %d\n", drained);
-		change_game_mode(GameMode::ConnectionLost);
-		m_g_sock.reset();
-		return;
-	}
-
-	// 3. Process the queue with a Time Budget
-	//    We process as many packets as possible within the budget to keep the game responsive.
-	constexpr int MAX_PACKETS_PER_FRAME = 120; // Safety limit
-	constexpr uint32_t MAX_TIME_MS = 3;        // 3ms budget for network processing
-
-	uint32_t start_time = GameClock::get_time_ms();
+	const bool is_game = (server == ServerType::Game);
+	hb::client::net_link& link = is_game ? game_link() : login_link();
+	const uint32_t generation = link.generation();
+	const uint32_t start_time = GameClock::get_time_ms();
 	int processed = 0;
 
-	hb::shared::net::NetworkPacket packet;
-	while (processed < MAX_PACKETS_PER_FRAME) {
+	hb::client::net_event event;
+	while (link.generation() == generation && processed < max_packets_per_update
+		&& GameClock::get_time_ms() - start_time <= max_time_ms && link.pop(event))
+	{
+		switch (event.type)
+		{
+		case hb::client::net_event::kind::connected:
+			connection_establish_handler(static_cast<char>(server));
+			break;
 
-		// Check budget
-		if (GameClock::get_time_ms() - start_time > MAX_TIME_MS) {
+		case hb::client::net_event::kind::closed:
+			if (event.code == sock::Event::SocketClosed)
+			{
+				hb::logger::log("{} server closed the connection", is_game ? "Game" : "Login");
+			}
+			else
+			{
+				hb::logger::error("{} socket error: event {}, os error {}", is_game ? "Game" : "Login", event.code, event.os_error);
+			}
+			change_game_mode(GameMode::ConnectionLost);
+			link.close();
+			return;
+
+		case hb::client::net_event::kind::packet:
+		{
+			m_last_net_recv_time = event.recv_time_ms;   // when it arrived, not now: ping and time sync read it
+			char* data = reinterpret_cast<char*>(event.packet.data.data());
+			const auto size = static_cast<uint32_t>(event.packet.size());
+			if (is_game)
+			{
+				m_time = GameClock::get_time_ms();
+				game_recv_msg_handler(size, data);
+			}
+			else
+			{
+				log_recv_msg_handler(data, size);
+			}
+			processed++;
 			break;
 		}
-
-		// Peek next packet
-		if (!m_g_sock->peek_packet(packet)) {
-			break; // Queue empty
 		}
-
-		// update functionality timestamps (legacy requirement)
-		m_last_net_recv_time = GameClock::get_time_ms();
-		m_time = GameClock::get_time_ms();
-
-		// Process (using the pointer directly from the packet vector)
-		if (!packet.empty()) {
-			game_recv_msg_handler(static_cast<uint32_t>(packet.size()),
-				const_cast<char*>(packet.ptr()));
-		}
-
-		// CRITICAL FIX: The handler might have closed/deleted the socket!
-		if (m_g_sock == nullptr) return;
-
-		// pop logic (remove from queue)
-		m_g_sock->pop_packet();
-		processed++;
 	}
 }
 
@@ -940,11 +921,11 @@ bool CGame::check_send_result(int result)
 	case sock::Event::SocketError:
 	case sock::Event::QueueFull:
 		change_game_mode(GameMode::ConnectionLost);
-		m_g_sock.reset();
+		game_link().close();
 		return false;
 
 	case sock::Event::CriticalError:
-		m_g_sock.reset();
+		game_link().close();
 		hb::shared::render::Window::close();
 		return false;
 	}
@@ -970,9 +951,9 @@ void hb::client::journal_note_packet(const char* type, const char* link, const v
 
 bool CGame::send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt)
 {
-	if (!m_g_sock) return false;
+	if (!game_link().is_open()) return false;
 	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
-	int result = m_g_sock->send_msg(const_cast<char*>(reinterpret_cast<const char*>(&pkt)), static_cast<uint32_t>(size), key);
+	int result = game_link().send(reinterpret_cast<const char*>(&pkt), size, static_cast<char>(key));
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_note_packet("packet_out", "game", &pkt, size);
 #endif
@@ -981,9 +962,9 @@ bool CGame::send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, 
 
 bool CGame::send_game_packet_raw(const char* data, uint32_t size, bool encrypt)
 {
-	if (!m_g_sock) return false;
+	if (!game_link().is_open()) return false;
 	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
-	int result = m_g_sock->send_msg(const_cast<char*>(data), size, key);
+	int result = game_link().send(data, size, static_cast<char>(key));
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_note_packet("packet_out", "game", data, size);
 #endif
@@ -1751,7 +1732,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCheckConnection>(
 			data, sizeof(hb::net::PacketCommandCheckConnection));
 		if (!pkt) return;
-		uint32_t recv_time = m_last_net_recv_time;
+		uint32_t recv_time = m_last_net_recv_time;   // this packet's arrival, stamped on the network thread
 		if (recv_time == 0) recv_time = GameClock::get_time_ms();
 		if (recv_time >= pkt->time_ms)
 		{
@@ -1799,7 +1780,7 @@ void CGame::connection_establish_handler(char where)
 	case static_cast<int>(ServerType::Log):
 		if (!m_pending_login_packet.empty()) {
 			char key = static_cast<char>(rand() % 255) + 1;
-			m_l_sock->send_msg(m_pending_login_packet.data(), static_cast<uint32_t>(m_pending_login_packet.size()), key);
+			login_link().send(m_pending_login_packet.data(), m_pending_login_packet.size(), key);
 #ifdef DEF_CLAUDE_TESTING
 			hb::client::journal_note_packet("packet_out", "login", m_pending_login_packet.data(), m_pending_login_packet.size()); // id and size only
 #endif
@@ -1866,7 +1847,7 @@ void CGame::on_timer()
 		if ((time - m_check_connection_time) > 1000)
 		{
 			m_check_connection_time = time;
-			if ((m_g_sock != 0) && (m_g_sock->m_is_available == true))
+			if (game_link().is_connected())
 			{
 				hb::net::PacketCommandCheckConnection pkt{};
 				pkt.header.msg_id = MsgId::CommandCheckConnection;
@@ -1887,7 +1868,7 @@ void CGame::on_timer()
 
 	if (GameModeManager::get_mode() == GameMode::MainGame)
 	{
-		if ((m_g_sock != 0) && (m_g_sock->m_is_available == true) && m_server_clock.request_due(time))
+		if (game_link().is_connected() && m_server_clock.request_due(time))
 		{
 			hb::net::PacketRequestServerTime pkt{};
 			pkt.header.msg_id = MsgId::RequestServerTime;
@@ -1912,7 +1893,7 @@ void CGame::on_timer()
 				if (m_net_lag_count >= 7)
 				{
 					change_game_mode(GameMode::ConnectionLost);
-					m_g_sock.reset();
+					game_link().close();
 					return;
 				}
 			}
@@ -1981,29 +1962,10 @@ void CGame::add_event_list(const char* txt, char color, bool dup_allow)
 
 void CGame::request_full_object_data(uint16_t object_id)
 {
-	int     ret;
 	hb::net::PacketHeader header{};
 	header.msg_id = MsgId::request_full_object_data;
 	header.msg_type = object_id;
-
-	ret = m_g_sock->send_msg(reinterpret_cast<char*>(&header), sizeof(header));
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_out", "game", &header, sizeof(header));
-#endif
-
-	switch (ret) {
-	case sock::Event::SocketClosed:
-	case sock::Event::SocketError:
-	case sock::Event::QueueFull:
-		change_game_mode(GameMode::ConnectionLost);
-		m_g_sock.reset();
-		break;
-
-	case sock::Event::CriticalError:
-		m_g_sock.reset();
-		hb::shared::render::Window::close();
-		break;
-	}
+	send_game_packet_raw(reinterpret_cast<const char*>(&header), sizeof(header), false);
 }
 
 
@@ -2193,94 +2155,6 @@ void CGame::log_event_handler(char* data)
 	get_floating_text().remove_by_object_id(object_id);
 }
 
-// MODERNIZED: No longer a window message handler - polls socket directly
-// MODERNIZED: v4 Networking Architecture (Drain -> Queue -> Process) for Login Socket
-void CGame::on_log_socket_event()
-{
-	if (m_l_sock == 0) return;
-
-	// 1. Check for socket state changes (Connect, Close, Error)
-	int ret = m_l_sock->Poll();
-
-	switch (ret) {
-	case sock::Event::SocketClosed:
-		change_game_mode(GameMode::ConnectionLost);
-		m_l_sock.reset();
-		return;
-	case sock::Event::SocketError:
-		printf("[ERROR] Login socket error\n");
-		change_game_mode(GameMode::ConnectionLost);
-		m_l_sock.reset();
-		return;
-
-	case sock::Event::ConnectionEstablish:
-		connection_establish_handler(static_cast<int>(ServerType::Log));
-		break;
-	}
-
-	// 2. Drain all available data from TCP buffer to the Queue
-	// Only drain if socket is connected (m_is_available is set on FD_CONNECT)
-	if (!m_l_sock->m_is_available) {
-		return; // Still connecting, don't try to read yet
-	}
-
-	// If Poll() completed a packet, queue it before drain_to_queue() overwrites the buffer
-	if (ret == sock::Event::ReadComplete) {
-		size_t size = 0;
-		char* data = m_l_sock->get_rcv_data_pointer(&size);
-		if (data != nullptr && size > 0) {
-			m_l_sock->queue_completed_packet(data, size);
-		}
-	}
-
-	int drained = m_l_sock->drain_to_queue();
-
-	if (drained < 0) {
-		printf("[ERROR] Login socket drain_to_queue failed: %d\n", drained);
-		change_game_mode(GameMode::ConnectionLost);
-		m_l_sock.reset();
-		return;
-	}
-
-	// 3. Process the queue with a Time Budget
-	constexpr int MAX_PACKETS_PER_FRAME = 120; // Safety limit
-	constexpr uint32_t MAX_TIME_MS = 3;        // 3ms budget for network processing
-
-	uint32_t start_time = GameClock::get_time_ms();
-	int processed = 0;
-
-	hb::shared::net::NetworkPacket packet;
-	while (processed < MAX_PACKETS_PER_FRAME) {
-
-		// Check budget
-		if (GameClock::get_time_ms() - start_time > MAX_TIME_MS) {
-			break;
-		}
-
-		// Peek next packet
-		if (!m_l_sock->peek_packet(packet)) {
-			break; // Queue empty
-		}
-
-		// update timestamps
-		m_last_net_recv_time = GameClock::get_time_ms();
-
-		// Process (using the pointer directly from the packet vector)
-		const auto* socket_before = m_l_sock.get();
-		if (!packet.empty()) {
-			log_recv_msg_handler(const_cast<char*>(packet.ptr()), static_cast<uint32_t>(packet.size()));
-		}
-
-		// CRITICAL FIX: The handler might have closed/deleted the socket, or replaced it (clock-skew
-		// retry reconnects): either way this queue is gone, so never pop from the new socket.
-		if (m_l_sock == nullptr || m_l_sock.get() != socket_before) return;
-
-		// pop logic (remove from queue)
-		m_l_sock->pop_packet();
-		processed++;
-	}
-}
-
 bool CGame::retry_login_with_server_window(uint32_t server_window)
 {
 	// One retry per request: a second skew reply means the clocks cannot be reconciled.
@@ -2293,9 +2167,7 @@ bool CGame::retry_login_with_server_window(uint32_t server_window)
 	m_login_resign(m_pending_login_packet, m_build_window_offset);
 
 	// The server closed the login socket after its reply, so connect again, the way the send sites do.
-	m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(m_io_pool->get_context(), game_limits::socket_block_limit);
-	m_l_sock->connect(m_log_server_addr.c_str(), m_login_port);
-	m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
+	login_link().open(m_log_server_addr, m_login_port);
 	change_game_mode(GameMode::Connecting);
 	return true;
 }
@@ -2315,7 +2187,7 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 		{
 			return;
 		}
-		m_l_sock.reset();
+		login_link().close();
 		change_game_mode(GameMode::VersionNotMatch);
 		return;
 	}
@@ -2325,7 +2197,7 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 	// reconnect), whatever screen or overlay is active, so it is handled here and not per screen.
 	if (response == LogResMsg::VersionMismatch)
 	{
-		m_l_sock.reset();
+		login_link().close();
 		change_game_mode(GameMode::VersionNotMatch);
 		return;
 	}
@@ -2333,12 +2205,12 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 	// Route to the active screen — all log responses are handled by screens
 	IGameScreen* screen = GameModeManager::get_active_screen();
 	if (screen && screen->on_net_response(response, packet_data)) {
-		m_l_sock.reset();
+		login_link().close();
 		return;
 	}
 
 	hb::logger::warn("Unhandled log response {} — no active screen claimed it", response);
-	m_l_sock.reset();
+	login_link().close();
 }
 
 void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
@@ -3358,9 +3230,7 @@ floating_text_manager& CGame::get_floating_text()
 
 void CGame::connect_to_game_server()
 {
-	m_g_sock = std::make_unique<hb::shared::net::ASIOSocket>(m_io_pool->get_context(), game_limits::socket_block_limit);
-	m_g_sock->connect(m_log_server_addr.c_str(), m_game_server_port);
-	m_g_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
+	game_link().open(m_log_server_addr, m_game_server_port);
 }
 
 std::string CGame::format_comma_number(uint64_t value)
@@ -3889,7 +3759,6 @@ bool CGame::try_replay_cache_for_config(int type)
 
 void CGame::request_configs_from_server(bool items, bool magic, bool skills, bool npcs, bool maps, bool balance, bool color_palette, bool attribute_types)
 {
-	if (!m_g_sock) return;
 	hb::net::PacketRequestConfigData pkt{};
 	pkt.header.msg_id = MsgId::RequestConfigData;
 	pkt.header.msg_type = 0;
@@ -3901,10 +3770,7 @@ void CGame::request_configs_from_server(bool items, bool magic, bool skills, boo
 	pkt.requestBalance = balance ? 1 : 0;
 	pkt.requestColorPalette = color_palette ? 1 : 0;
 	pkt.requestAttributeTypes = attribute_types ? 1 : 0;
-	m_g_sock->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_out", "game", &pkt, sizeof(pkt));
-#endif
+	send_game_packet_raw(reinterpret_cast<const char*>(&pkt), sizeof(pkt), false);
 }
 
 void CGame::check_configs_ready_and_enter_game()
@@ -5272,7 +5138,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 	}
 	if ((current_time - m_player->m_Controller.get_command_time()) < 300)
 	{
-		m_g_sock.reset();
+		game_link().close();
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		audio_manager::get().stop_sound(sound_type::effect, 38);
 		audio_manager::get().stop_music();

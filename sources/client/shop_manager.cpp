@@ -52,10 +52,7 @@ void shop_manager::send_request(int16_t npc_config_id)
 	req->header.msg_type = MsgType::Confirm;
 	req->npcConfigId = npc_config_id;
 
-	m_game->m_g_sock->send_msg(data, sizeof(hb::net::PacketShopRequest));
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_out", "game", data, sizeof(hb::net::PacketShopRequest));
-#endif
+	m_game->send_game_packet_raw(data, sizeof(hb::net::PacketShopRequest), false);
 }
 
 void shop_manager::handle_response(char* data)

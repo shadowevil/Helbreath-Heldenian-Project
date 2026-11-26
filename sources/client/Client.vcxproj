@@ -294,6 +294,7 @@
     <ClInclude Include="animation_state.h" />
     <ClInclude Include="effect_manager.h" />
     <ClInclude Include="entity_motion.h" />
+    <ClInclude Include="net_link.h" />
     <ClInclude Include="network_message_manager.h" />
     <ClInclude Include="game.h" />
     <ClInclude Include="game_constants.h" />
@@ -549,6 +550,7 @@
     <ClCompile Include="effect_update.cpp" />
     <ClCompile Include="effect_draw.cpp" />
     <ClCompile Include="effect_lights.cpp" />
+    <ClCompile Include="net_link.cpp" />
     <ClCompile Include="network_message_manager.cpp" />
     <ClCompile Include="network_messages_admin.cpp" />
     <ClCompile Include="network_messages_agriculture.cpp" />

@@ -413,6 +413,9 @@
     <ClInclude Include="misc.h">
       <Filter>Entities</Filter>
     </ClInclude>
+    <ClInclude Include="net_link.h">
+      <Filter>Network</Filter>
+    </ClInclude>
     <ClInclude Include="network_message_manager.h">
       <Filter>Network</Filter>
     </ClInclude>
@@ -1012,6 +1015,9 @@
     </ClCompile>
     <ClCompile Include="map_data.cpp">
       <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="net_link.cpp">
+      <Filter>Network</Filter>
     </ClCompile>
     <ClCompile Include="network_message_manager.cpp">
       <Filter>Network</Filter>

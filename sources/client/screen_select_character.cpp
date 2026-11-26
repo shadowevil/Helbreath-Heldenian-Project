@@ -407,9 +407,7 @@ bool Screen_SelectCharacter::enter_game()
     hb::client::fill_login_version(req, m_game->m_build_window_offset);
     m_game->set_pending_login_packet(req);
 
-    m_game->m_l_sock = std::make_unique<hb::shared::net::ASIOSocket>(m_game->m_io_pool->get_context(), game_limits::socket_block_limit);
-    m_game->m_l_sock->connect(m_game->m_log_server_addr.c_str(), m_game->m_log_server_port);
-    m_game->m_l_sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
+    m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
     m_game->change_game_mode(GameMode::Connecting);
     std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33");
     return true;

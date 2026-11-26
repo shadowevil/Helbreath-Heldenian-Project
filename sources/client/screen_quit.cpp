@@ -96,10 +96,7 @@ void Screen_Quit::on_initialize()
 	update_layout();
 
     // Close game socket
-    if (m_game->m_g_sock != nullptr)
-    {
-        m_game->m_g_sock.reset();
-    }
+    m_game->game_link().close();
 }
 
 void Screen_Quit::on_uninitialize()

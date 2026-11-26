@@ -261,3 +261,5 @@ Smoother map scrolling, first round (HH-0141): real vsync with a frame-cap fallb
 The status buttons (Level Up!, Restart, Tester) are right-aligned and listed in the order they appeared, newest at the bottom, with a glow that pulses smoothly up and down (HH-0152).
 
 Dialog text is easier to read and the same everywhere (d-046, HH-0151): labels are cream, values and body text white, the selected or hovered item yellow, unavailable items tan, warnings salmon and good news light green, all with the classic black drop shadow. Headings and titles stay red.
+
+Network packets are now received on their own thread (HH-0150). Each packet is stamped when it arrives, so the ping shown on a local server reads about 1 ms instead of 15-16 ms; most of that drop is the measurement no longer counting the wait for the next frame, and packets are still handled once per frame. Writes no longer stall after the socket is briefly full (client and server login sockets). A malformed packet size or an invalid server address now shows Connection Lost at once.

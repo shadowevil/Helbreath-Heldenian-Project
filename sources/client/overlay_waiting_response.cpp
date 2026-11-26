@@ -33,14 +33,8 @@ void Overlay_WaitingResponse::on_update()
         if (elapsed > 7000)
         {
             // Close sockets
-            if (m_game->m_l_sock != nullptr)
-            {
-                m_game->m_l_sock.reset();
-            }
-            if (m_game->m_g_sock != nullptr)
-            {
-                m_game->m_g_sock.reset();
-            }
+            m_game->login_link().close();
+            m_game->game_link().close();
 
             // clear overlay - base screen will be revealed
             clear_overlay();

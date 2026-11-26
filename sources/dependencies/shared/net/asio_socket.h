@@ -3,7 +3,8 @@
 // Replaces the legacy XSocket (Winsock2/WSAEventSelect) with ASIO.
 // Shared between Client and Server.
 //
-// Supports both polling mode (client) and async mode (server).
+// Supports both polling mode (server login sockets) and async mode (server game sockets).
+// The client does not use it: its sockets live on its own network thread (client/net_link.h).
 // When using async mode, a shared io_context with background threads
 // drives async_read/async_write with per-socket strands.
 //
@@ -102,6 +103,40 @@ struct NetworkPacket {
 	bool empty() const { return reportedSize == 0; }
 	const char* ptr() const { return reinterpret_cast<const char*>(data.data()); }
 };
+
+// Payload cipher of the wire frame [key:1][size:2][payload:N]; a key of 0 sends the payload plain.
+// Shared by every socket path so the client network thread and ASIOSocket frame identically.
+inline void encrypt_payload(char* payload, size_t size, char key)
+{
+	if (key == 0) return;
+	for (size_t i = 0; i < size; i++)
+	{
+		payload[i] += static_cast<char>(i ^ key);
+		payload[i] = static_cast<char>(payload[i] ^ (key ^ static_cast<char>(size - i)));
+	}
+}
+
+inline void decrypt_payload(char* payload, size_t size, char key)
+{
+	if (key == 0) return;
+	for (size_t i = 0; i < size; i++)
+	{
+		payload[i] = static_cast<char>(payload[i] ^ (key ^ static_cast<char>(size - i)));
+		payload[i] -= static_cast<char>(i ^ key);
+	}
+}
+
+// One whole wire frame for a payload: header, then the payload encrypted with key
+inline std::vector<char> encode_frame(const char* payload, size_t size, char key)
+{
+	std::vector<char> frame(size + 3);
+	frame[0] = key;
+	const auto total_size = static_cast<uint16_t>(size + 3);
+	std::memcpy(frame.data() + 1, &total_size, sizeof(total_size));
+	std::memcpy(frame.data() + 3, payload, size);
+	encrypt_payload(frame.data() + 3, size, key);
+	return frame;
+}
 
 // Unsent data block (RAII replacement for raw char* + size pairs)
 struct UnsentBlock {
