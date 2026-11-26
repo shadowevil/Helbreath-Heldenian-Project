@@ -36,12 +36,12 @@
 - Decided: player and NPC/entity animation is rebuilt as part of the action overhaul (d-040) into a structured system whose timings and motion can be tuned, and which plays smoothly.
 - Recorded in: the animation sub-task of the overhaul task; `.claude/design/plans/action-system-overhaul.md`.
 
-## d-045 Schemata is an external library
+## d-045 Schemata is an external library, vendored
 
 - Date: 2026-11-26.
-- Quote: "Schemata should be a external library".
-- Decided: no Schemata source or binaries live in this repository. The build reads it from its own checkout (`SCHEMATA_ROOT`, default `C:\Users\ShadowEvil\source\entityframeworkcpp`) at the pinned tag and builds it out of tree into `build/schemata/`.
-- Recorded in: `sources/dependencies/server/schemata-external.md`; HH-0143.
+- Quote: "Schemata should be a external library" / "We should pull in the current state of schemata as a vendor instead of referencing it on my disk".
+- Decided: Schemata is kept apart from our code as a vendored external library: an unedited source export of its current state in `sources/dependencies/external/schemata/`, with `refresh.md` recording the commit. The build never references the user's local checkout; archives are built from the vendored copy into `build/schemata/`.
+- Recorded in: `sources/dependencies/external/schemata/refresh.md`; HH-0143.
 
 ## d-041 Server time sync; the System Menu's General tab shows date, time and server time
 
