@@ -1,0 +1,26 @@
+{
+  "id": "HH-0128",
+  "summary": "HP/MP/SP numbers: Wine Tahoma fake bold at 85%, no shadow; last bitmap font retired",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    2
+  ],
+  "author": "pm",
+  "created": "2026-11-26T08:12:09Z",
+  "updated": "2026-11-26T08:12:25Z",
+  "links": {
+    "commits": [
+      "165d1b79"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0080"
+    ]
+  },
+  "body": "The HP/MP/SP numbers (GameFont::Numbers) were the last bitmap font (sprite_fonts 002 digits). d-039: no bitmap fonts. In-game previews of every font we ship and a fake-bold Wine Tahoma (2026-11-26). User: \"I like that. Go with that\", \"normal blending. But make it slightly less opaque. Maybe 85%? Then ship that\", \"Also no drop shadow\".\n\nDone: Numbers is a Wine Tahoma pixel font (size 11, baseline 9); the HUD draws HP/MP/SP (and the poisoned HP) twice 1 px apart, white at 85%, normal blend, no shadow; bitmap Numbers loads and NumbersWidths/GetFontSpacing removed. Review passed (stale comments fixed, poisoned HP made consistent). Known: screen_test's Numbers comparison row no longer shows (gated on is_bitmap_font_loaded).\n\n**Done when:** numbers draw from the TTF as above; client builds clean; in-game screenshot attached (build/screenshots/numbers/14_final_tahoma_bold_85.png).\n\n**Committed, 2026-11-26:** 165d1b79.\n"
+}
