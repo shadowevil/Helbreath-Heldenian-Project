@@ -1,7 +1,8 @@
 Tahoma (Wine's metric-compatible replacement), Regular and Bold - https://www.winehq.org
-Shipped as fonts/wine_tahoma.ttf (Regular only), unmodified. It is a separate data file that
-can be replaced without relinking the client. Source: the Wine source tree, fonts/tahoma.sfd
-(FontForge source), https://gitlab.winehq.org/wine/wine
+Shipped as fonts/wine_tahoma.ttf (Regular) and fonts/wine_tahoma_bold.ttf (Bold, Wine's
+tahomabd.ttf), both unmodified. They are separate data files that can be replaced without
+relinking the client. Source: the Wine source tree, fonts/tahoma.sfd and fonts/tahomabd.sfd
+(FontForge sources), https://gitlab.winehq.org/wine/wine
 
 The fonts' own copyright record (name table):
 

@@ -28,15 +28,14 @@ namespace
 		return hb::client::ui_edges().clamp_x(x, hb::shared::text::measure_text(GameFont::Default, text).width);
 	}
 
-	// The HP / MP / SP numbers: Wine Tahoma (GameFont::Numbers), fake bold - drawn twice, 1 px apart - in white
-	// at 85% opacity, normal blend, no drop shadow (user, 2026-11-26)
+	// The HP / MP / SP numbers: Wine Tahoma Bold (GameFont::Numbers), drawn once in white at 85% opacity, normal
+	// blend, no drop shadow (user, 2026-11-26)
 	constexpr float stat_number_alpha = 0.85f;
 
 	void draw_stat_number(int x, int y, const std::string& text,
 		const hb::shared::render::Color& color = GameColors::UIWhite)
 	{
 		const hb::shared::text::TextStyle style(color, stat_number_alpha);
-		hb::shared::text::draw_text(GameFont::Numbers, x + 1, y, text.c_str(), style);
 		hb::shared::text::draw_text(GameFont::Numbers, x, y, text.c_str(), style);
 	}
 }

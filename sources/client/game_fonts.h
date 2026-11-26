@@ -20,7 +20,7 @@ namespace GameFont
 		// Pixel fonts (loaded during Screen_Loading): the TTFs that replaced sprite_fonts sheets 000 and 001
 		Bitmap1 = 1,        // fonts/black_chancery_lining.ttf - the main interface font
 		Bitmap2 = 2,        // fonts/avqest.ttf - the secondary font
-		Numbers = 3,        // fonts/wine_tahoma.ttf - the HP / MP / SP numbers (was sprite_fonts 002's digits)
+		Numbers = 3,        // fonts/wine_tahoma_bold.ttf - the HP / MP / SP numbers (was sprite_fonts 002's digits)
 		// Pixel fonts: TTF recreations of the old sprite_fonts sheet 003
 		SprFont3_0 = 4,     // large, fonts/deathblow.ttf
 		SprFont3_1 = 5,     // medium, fonts/woundcut.ttf
@@ -46,9 +46,10 @@ namespace GameFont
 		{SprFont3_0, "fonts/deathblow.ttf", 16, 11},
 		{SprFont3_1, "fonts/woundcut.ttf", 16, 11},
 		{SprFont3_2, "fonts/scratchmark.ttf", 16, 9},
-		// The HP / MP / SP numbers (was the digit strip in sprite_fonts 002): Wine Tahoma, digits 8 px tall like the
-		// old strip, baseline 9; the HUD draws them fake bold (user, 2026-11-26)
-		{Numbers, "fonts/wine_tahoma.ttf", 11, 9},
+		// The HP / MP / SP numbers (was the digit strip in sprite_fonts 002): Wine Tahoma Bold, digits 8 px tall like
+		// the old strip, baseline 9. A real bold replaces the fake bold, which split into two copies at higher
+		// resolutions (user, 2026-11-26)
+		{Numbers, "fonts/wine_tahoma_bold.ttf", 11, 9},
 	};
 
 	// Register every pixel font with TextLib; the path of the first that fails to load, or nullptr

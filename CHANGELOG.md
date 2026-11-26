@@ -267,3 +267,5 @@ Network packets are now received on their own thread (HH-0150). Each packet is s
 Action overhaul, server side begins (HH-0132): every player motion goes through one server pipeline with a per-player action timer on the server clock. A request that comes too early is refused on its own (the player snaps back) instead of disconnecting them; only sustained abuse disconnects. Timings and feel are unchanged.
 
 If the desktop resolution changes while the game is open (for example over Remote Desktop), the window now fits itself to the new screen: a windowed game shrinks to the largest size that fits (for that session; the saved size is kept), and borderless fullscreen follows the new desktop (HH-0154).
+
+The HP / MP / SP numbers use Wine's real bold Tahoma (shipped beside the regular face, LGPL 2.1) instead of a fake bold that split into two copies at higher resolutions.
