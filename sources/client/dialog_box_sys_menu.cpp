@@ -68,6 +68,7 @@ namespace
 	constexpr Color heading_color{60, 40, 24};
 	constexpr Color value_color{60, 40, 24};
 	constexpr Color pending_color{120, 40, 24};
+	constexpr Color shadow_color{0, 0, 0};
 
 	namespace control_id
 	{
@@ -332,7 +333,9 @@ void DialogBox_SysMenu::add_heading(cc::panel* page, const char* text)
 		const auto& l = static_cast<const cc::label&>(c);
 		const cc::rect sb = c.screen_bounds();
 		const int cy = sb.y + 8;
-		kit.text_recolored("field_label", l.text(), sb.x, cy, hb::client::text_anchor::lcap, heading_color);
+		// The dialog titles' red over a black +1 px drop shadow (d-034), so it reads on the stone field
+		kit.text_recolored("field_label", l.text(), sb.x + 1, cy + 1, hb::client::text_anchor::lcap, shadow_color);
+		kit.text_recolored("field_label", l.text(), sb.x, cy, hb::client::text_anchor::lcap, kit_layout::title_fill);
 		const int rule_x = sb.x + kit.text_width("field_label", l.text()) + 6;
 		kit.rule(rule_x, cy, sb.x + sb.w - rule_x, m_alpha);
 	});
