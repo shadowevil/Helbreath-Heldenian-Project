@@ -1,0 +1,22 @@
+{
+  "id": "HH-0142",
+  "summary": "SDL entity framework on SQLite; gamedata/player/world databases; config to JSON (task)",
+  "status": "user_review",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:17:27Z",
+  "updated": "2026-11-26T15:30:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Adopt Helbreath-SDL's entity framework (SDL src/schema: models, ensure, data_migrations; src/shared/db: connection/database, ~2.5 KLOC) on SQLite instead of MySQL, SDL's database layout, and move all configuration to JSON shaped like SDL's (d-043).\n\nTarget databases: `gamedata` (dynamic, disposable but persisted, regenerated when missing), `player` (accounts, characters, items, bank), `world` (static game data, localization). Today: `sources/database/{account,gamedata,mapinfo}` SQL sources -> `game/server/gamedata.db`, `mapinfo.db`, `accounts/` per-account DBs, `server_config.json` + `gameconfigs/`; stores in `server/account_sqlite_store.cpp`, `game_config_sqlite_store.cpp` (as of 2026-11-26). Note: today's `gamedata` holds static data (items, shops) that belongs in `world` under the new layout.\n\n**Done when:** the server reads and writes through the entity framework on SQLite, the three databases are built/ensured as specified, player data migrates without loss (password hashes included), config is one JSON file (plus generated defaults), deploy never wipes `player`, and both platforms build.\n\nSource: user, 2026-11-26.\n\n**Addendum, 2026-11-26:** user: \"We can also have a logistics database like SDL's but in SQLite format\". Four databases: gamedata, player, world, logistics.\n\n**Research, 2026-11-26:** plan and rulings needed in `.claude/design/plans/database-schemata-sqlite.md`. Key facts: the framework is Schemata (local C:\\Users\\ShadowEvil\\source\\entityframeworkcpp), which already has a SQLite driver; SQLite cannot hold foreign keys across the four files (needs an app-level reference sweep); today's gamedata.db/mapinfo.db are world content; accounts are one SQLite file per account (4 accounts, 8 characters deployed) and must merge into player.db with a verified, read-only import. Blocked on the user's rulings (d-001, database_gate, d-017, d-006, ambiguous table homes).\n"
+}

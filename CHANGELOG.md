@@ -251,3 +251,5 @@ The trade window frame is drawn from the panel kit at the same size and position
 No bitmap fonts remain (d-039): the interface fonts draw from Black Chancery (digits on the baseline) and AvQest (HH-0080), and the HP / MP / SP numbers from Wine Tahoma, fake bold at 85% opacity with no shadow (HH-0128). System Menu category headings are red over a 1 px black shadow (HH-0124).
 
 Widescreen: the guide map docks to the window edge (HH-0125), and the action bar stretches only its background while its controls keep their shape and follow the window edges (HH-0126). Status lines, chat, the chat input, the FPS bar text and HUD tooltips hug the window edges, and dialogs can be moved anywhere in the window; one left outside the 4:3 area is pulled back into reach when the window narrows (HH-0127). A dragged dialog can hide up to 75% past any window edge and stops there with a quarter showing (HH-0129).
+
+Action system overhaul begins (HH-0130): every action's timing now comes from one shared table read by client and server, with the same numbers as before, so nothing plays differently yet (HH-0131).
