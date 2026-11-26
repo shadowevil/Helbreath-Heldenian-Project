@@ -1642,16 +1642,6 @@ namespace hb::client
 			row.y = dialog->m_y;
 			row.w = dialog->m_size_x;
 			row.h = dialog->m_size_y;
-			if (dialog->get_id() == DialogBoxId::HudPanel && active_game.m_Renderer != nullptr)
-			{
-				// the HUD is laid out and hit-tested in world-rect units: map both corners into UI units
-				const auto top_left = active_game.m_Renderer->world_to_ui({row.x, row.y});
-				const auto bottom_right = active_game.m_Renderer->world_to_ui({row.x + row.w, row.y + row.h});
-				row.x = top_left.x;
-				row.y = top_left.y;
-				row.w = bottom_right.x - top_left.x;
-				row.h = bottom_right.y - top_left.y;
-			}
 			row.focused = static_cast<int>(dialog->get_id()) == top;
 			row.is_dialog = true;
 			row.dialog_id = static_cast<int>(dialog->get_id());

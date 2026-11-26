@@ -4,9 +4,11 @@
 // from the 2.4x HUD sheet) and hud_kit.json (frames by name with their atlas rect and game-pixel size, the
 // bar-relative layout and the gauge offsets). Spec: .claude/design/plans/hud-kit-runtime.md.
 //
-// All positions, sizes and gauge math are in game pixels: the bar covers the same 800x53 at every screen
-// size, and each HD frame is drawn scaled into its game-pixel rect at every scale, 1x included (HH-0100).
-// Every draw takes the bar's top (the HUD dialog's y); x is bar-relative, the bar itself at x 0.
+// All positions, sizes and gauge math are in game pixels (UI units), and each HD frame is drawn scaled into
+// its game-pixel rect at every scale, 1x included (HH-0100). The layout is for an 800-wide bar. Only the
+// background and the EXP fill over its top trim take a span and stretch across it (a widescreen window,
+// stretch); every other draw keeps its native size at x (its control group's origin: 0 at 800 wide, moved
+// with its end of the bar) plus the bar-relative layout x, and at top (the bar's top) plus the layout y (HH-0126).
 // Gauge rule (user, 2026-11-24, "A, hard cut"): trough, then the fill clipped to value / max with a straight
 // edge, then the trough's caps over the fill's ends. HP, MP, SP and EXP are anchored left and deplete to the
 // left; hunger is anchored at the bottom. Hit-testing, tooltips and values stay with DialogBox_HudPanel.
@@ -55,20 +57,22 @@ namespace hb::client
 		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir);
 		bool is_loaded() const { return m_data != nullptr; }
 
-		void bar(int top) const;
-		void message_frame(int top) const;
-		// value is clamped to 0..max; max <= 0 draws an empty gauge
-		void exp(int top, uint64_t value, uint64_t max) const;
-		void tube(hud_tube::type which, int top, int value, int max) const;
-		void stamina(int top, int value, int max) const;
-		void hunger(int top, int value, int max) const;
+		// The background stretched over left..left + width, top..top + height
+		void bar(float left, float top, float width, float height) const;
+		// The EXP fill over the bar's top trim, stretched with it over left..left + width; value is clamped to
+		// 0..max, and max <= 0 draws an empty gauge (as do the other gauges)
+		void exp(float left, int top, float width, uint64_t value, uint64_t max) const;
+		void message_frame(int x, int top) const;
+		void tube(hud_tube::type which, int x, int top, int value, int max) const;
+		void stamina(int x, int top, int value, int max) const;
+		void hunger(int x, int top, int value, int max) const;
 		// Socket, the orb for the mode (peace has its own hover orb) and the hover ring
-		void combat(int top, hud_combat::type mode, bool hover) const;
+		void combat(int x, int top, hud_combat::type mode, bool hover) const;
 		// The super-attack orb over the combat orb, additive at 0.7 (drawn while ALT is held)
-		void super_orb(int top) const;
-		void crusade(int top, bool aresden, bool hover) const;
+		void super_orb(int x, int top) const;
+		void crusade(int x, int top, bool aresden, bool hover) const;
 		// The six menu buttons in layout order; hovered = the index drawn in its hover state, -1 = none
-		void menu(int top, int hovered) const;
+		void menu(int x, int top, int hovered) const;
 
 	private:
 		struct kit_data;   // the atlas, the parts and the layout (hud_kit.cpp)

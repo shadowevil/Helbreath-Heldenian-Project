@@ -7,9 +7,9 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
-#include "input_state_helper.h"
 #include "combat_system.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <format>
 #include <string>
@@ -34,27 +34,35 @@ DialogBox_HudPanel::DialogBox_HudPanel(CGame* game)
 	m_can_close_on_right_click = false;
 }
 
-hb::shared::geometry::GamePoint DialogBox_HudPanel::hud_mouse()
+void DialogBox_HudPanel::update_layout()
 {
-	// The HUD draws with 800x600 mapped onto the world rect, so its units are world-target units.
-	// Not clamped: a mouse outside the world rect simply misses every HUD rect.
-	return hb::client::mouse_in_world_units();
-}
+	if (!m_game->m_Renderer)
+		return;
 
-short DialogBox_HudPanel::hud_mouse_x()
-{
-	return static_cast<short>(hud_mouse().x);
-}
+	// The window in UI units: exactly 0,0 800x600 when it shows the UI rect alone (4:3, letterbox), wider in a
+	// widescreen window or stretch (about -133..933 at 16:9), taller in a window narrower than 4:3
+	const hb::shared::render::screen_extent extent = m_game->m_Renderer->get_screen_extent();
+	const float right = extent.x + extent.width;
+	m_bar_left = extent.x;
+	m_bar_width = extent.width;
+	m_bar_bottom = extent.y + extent.height;
 
-short DialogBox_HudPanel::hud_mouse_y()
-{
-	return static_cast<short>(hud_mouse().y);
+	// Controls sit on whole units inside the window's edges; the dialog rect covers the whole bar. An edge within
+	// snap of a whole unit is that unit, so float residue (a window narrower than 4:3) never shifts a group by 1
+	constexpr float snap = 0.01f;
+	m_left_dx = static_cast<int>(std::ceil(extent.x - snap));
+	m_right_dx = static_cast<int>(std::floor(right + snap)) - LOGICAL_WIDTH();
+	const int rect_left = static_cast<int>(std::floor(extent.x));
+	m_x = static_cast<short>(rect_left);
+	m_y = static_cast<short>(std::lround(m_bar_bottom) - ICON_PANEL_HEIGHT());
+	m_size_x = static_cast<short>(static_cast<int>(std::ceil(right)) - rect_left);
+	m_size_y = static_cast<short>(ICON_PANEL_HEIGHT());
 }
 
 bool DialogBox_HudPanel::is_in_button(int x1, int x2) const
 {
-	short mouse_x = hud_mouse_x();
-	short mouse_y = hud_mouse_y();
+	const int mouse_x = hb::shared::input::get_mouse_x();
+	const int mouse_y = hb::shared::input::get_mouse_y();
 	return (mouse_x > x1) && (mouse_x < x2) && (mouse_y > BTN_Y1()) && (mouse_y < BTN_Y2());
 }
 
@@ -73,8 +81,8 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	// The HUD kit draws each gauge as trough -> fill clipped to the value -> caps; EXP and the message frame go
 	// first, under the rest
 	const hb::client::hud_kit& kit = m_game->get_hud_kit();
-	kit.exp(m_y, player().m_exp, m_game->get_level_exp(player().m_level + 1));
-	kit.message_frame(m_y);
+	kit.exp(m_bar_left, m_y, m_bar_width, player().m_exp, m_game->get_level_exp(player().m_level + 1));
+	kit.message_frame(m_left_dx, m_y);
 
 	// HP bar
 	max_point = hb::shared::calc::max_hp(m_game->m_formula_engine,
@@ -82,16 +90,16 @@ void DialogBox_HudPanel::draw_gauge_bars()
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str});
 	if (max_point <= 0) max_point = 1;
 	display_value = std::min(player().m_hp, max_point);
-	kit.tube(hb::client::hud_tube::hp, m_y, display_value, max_point);
+	kit.tube(hb::client::hud_tube::hp, m_left_dx, m_y, display_value, max_point);
 
 	// HP number
 	std::string statBuf;
 	statBuf = std::format("{}", display_value);
 	if (player().m_is_poisoned)
 	{
-		hb::shared::text::draw_text(GameFont::Numbers, 85 + hud_x_offset() + left_group_dx, HP_NUM_Y(), statBuf.c_str(),
+		hb::shared::text::draw_text(GameFont::Numbers, 85 + left_x_offset() + left_group_dx, HP_NUM_Y(), statBuf.c_str(),
 			hb::shared::text::TextStyle::from_color(GameColors::PoisonText));
-		hb::shared::text::draw_text(GameFont::SprFont3_2, 35 + hud_x_offset() + left_group_dx, HP_BAR_Y() + 2, "Poisoned",
+		hb::shared::text::draw_text(GameFont::SprFont3_2, 35 + left_x_offset() + left_group_dx, HP_BAR_Y() + 2, "Poisoned",
 			hb::shared::text::TextStyle::from_color(GameColors::PoisonLabel).with_alpha(0.7f));
 	}
 	else
@@ -107,7 +115,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 		hb::shared::calc::angelic_int{(double)player().m_angelic_int});
 	if (max_point <= 0) max_point = 1;
 	display_value = std::min(player().m_mp, max_point);
-	kit.tube(hb::client::hud_tube::mp, m_y, display_value, max_point);
+	kit.tube(hb::client::hud_tube::mp, m_left_dx, m_y, display_value, max_point);
 
 	// MP number
 	statBuf = std::format("{}", display_value);
@@ -120,7 +128,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 		hb::shared::calc::level{(double)player().m_level});
 	if (max_point <= 0) max_point = 1;
 	display_value = std::min(player().m_sp, max_point);
-	kit.stamina(m_y, display_value, max_point);
+	kit.stamina(m_left_dx, m_y, display_value, max_point);
 
 	// SP number
 	statBuf = std::format("{}", display_value);
@@ -128,13 +136,13 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	hb::shared::text::draw_text(GameFont::Numbers, SP_NUM_X(), SP_NUM_Y(), statBuf.c_str(), hb::shared::text::TextStyle::from_color(GameColors::UIWhite));
 
 	// Hunger bar (the kit drew EXP first, under the rest)
-	kit.hunger(m_y, std::clamp(player().m_hunger_status, 0, MAX_HUNGER), MAX_HUNGER);
+	kit.hunger(m_left_dx, m_y, std::clamp(player().m_hunger_status, 0, MAX_HUNGER), MAX_HUNGER);
 }
 
 void DialogBox_HudPanel::draw_status_icons()
 {
-	short mouse_x = hud_mouse_x();
-	short mouse_y = hud_mouse_y();
+	const int mouse_x = hb::shared::input::get_mouse_x();
+	const int mouse_y = hb::shared::input::get_mouse_y();
 
 	// Level Up / Restart / Tester text moved to DialogBox_StatusOverlay
 
@@ -143,7 +151,7 @@ void DialogBox_HudPanel::draw_status_icons()
 	// The kit bar is plain: socket and orb in every mode (peace has its own hover orb), ring on hover
 	const hb::client::hud_combat::type mode = !player().m_is_combat_mode ? hb::client::hud_combat::peace
 		: (player().m_is_safe_attack_mode ? hb::client::hud_combat::safe_attack : hb::client::hud_combat::attack);
-	kit.combat(m_y, mode, combat_hover);
+	kit.combat(m_right_dx, m_y, mode, combat_hover);
 
 	// Combat mode button hover
 	if (combat_hover)
@@ -157,7 +165,7 @@ void DialogBox_HudPanel::draw_status_icons()
 	// Crusade icon
 	if (m_game->on_game()->m_is_crusade_mode && player().m_crusade_duty != 0)
 	{
-		kit.crusade(m_y, player().m_aresden, is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()));
+		kit.crusade(m_right_dx, m_y, player().m_aresden, is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()));
 	}
 
 	// Map message / coordinates (or remaining EXP when Ctrl pressed)
@@ -180,8 +188,8 @@ void DialogBox_HudPanel::draw_status_icons()
 
 void DialogBox_HudPanel::draw_icon_buttons()
 {
-	short mouse_x = hud_mouse_x();
-	short mouse_y = hud_mouse_y();
+	const int mouse_x = hb::shared::input::get_mouse_x();
+	const int mouse_y = hb::shared::input::get_mouse_y();
 	const int xOffset = menu_x_offset();
 
 	// The hovered button (same rects as the clicks), -1 = none
@@ -200,7 +208,7 @@ void DialogBox_HudPanel::draw_icon_buttons()
 	}
 
 	// The kit bar is plain, so it draws all six (normal or hover)
-	m_game->get_hud_kit().menu(m_y, hovered);
+	m_game->get_hud_kit().menu(m_right_dx, m_y, hovered);
 
 	if (hovered >= 0)
 	{
@@ -223,7 +231,7 @@ void DialogBox_HudPanel::draw_super_attack_overlay()
 
 	// draw additive overlay sprite at combat icon position only when ALT is held
 	if (hb::shared::input::is_alt_down() && mastered)
-		m_game->get_hud_kit().super_orb(m_y);
+		m_game->get_hud_kit().super_orb(m_right_dx, m_y);
 
 	// draw super attack count text at bottom-right of combat button area
 	std::string txt = std::format("{}", player().m_super_attack_left);
@@ -235,18 +243,17 @@ void DialogBox_HudPanel::draw_super_attack_overlay()
 
 void DialogBox_HudPanel::on_draw()
 {
-	// The action bar draws in the world rect: it keeps the share of the window it has at 800x600
-	m_game->m_Renderer->push_world_rect_view();
+	// The action bar draws in the UI view like every dialog; only its background spans the window (HH-0126)
+	update_layout();
 
-	// draw main HUD background: the HUD kit's plain bar
-	m_game->get_hud_kit().bar(m_y);
+	// draw main HUD background: the HUD kit's plain bar across the window, its native height up from the bottom
+	const float bar_h = static_cast<float>(ICON_PANEL_HEIGHT());
+	m_game->get_hud_kit().bar(m_bar_left, m_bar_bottom - bar_h, m_bar_width, bar_h);
 
 	draw_gauge_bars();
 	draw_status_icons();
 	draw_icon_buttons();
 	draw_super_attack_overlay();
-
-	m_game->m_Renderer->pop_world_rect_view();
 }
 
 bool DialogBox_HudPanel::on_click()

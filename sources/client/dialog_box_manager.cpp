@@ -549,17 +549,14 @@ void DialogBoxManager::set_enabled(int box_id, bool enabled)
 
 namespace {
 
-// Is the mouse over dlg, in the units dlg is drawn in: the HUD panel draws in the world rect, every
-// other dialog in the UI rect. inclusive: edges count (mouse down), else strictly inside.
+// Is the mouse over dlg, in UI units (every dialog draws in them; the HUD panel's rect spans the window's
+// width). inclusive: edges count (mouse down), else strictly inside.
 bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
 {
 	if (!dlg->is_hit_testable())
 		return false;
-	const hb::shared::geometry::GamePoint mouse = (dlg->get_id() == DialogBoxId::HudPanel)
-		? DialogBox_HudPanel::hud_mouse()
-		: hb::shared::geometry::GamePoint(hb::shared::input::get_mouse_x(), hb::shared::input::get_mouse_y());
-	const short mouse_x = static_cast<short>(mouse.x);
-	const short mouse_y = static_cast<short>(mouse.y);
+	const short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
+	const short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (inclusive)
 		return mouse_x >= dlg->m_x && mouse_x <= dlg->m_x + dlg->m_size_x &&
 			mouse_y >= dlg->m_y && mouse_y <= dlg->m_y + dlg->m_size_y;

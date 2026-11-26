@@ -66,15 +66,22 @@ namespace hb::client
 		point tube_fill, sp_fill_at, hunger_fill_at;
 		int tube_cap_left = 0, tube_cap_right = 0, hunger_cap = 0;
 
-		// Part of a part (sx, sy, w, h in game pixels) drawn w x h game pixels at (x, y)
-		void region(const part& p, int sx, int sy, int w, int h, int x, int y, float alpha = 1.0f,
-			const hb::shared::render::draw_tint& tint = {}) const
+		// Part of a part (sx, sy, w, h in game pixels) drawn into the dst_w x dst_h rect at (x, y)
+		void stretched(const part& p, int sx, int sy, int w, int h, float x, float y, float dst_w, float dst_h,
+			float alpha = 1.0f, const hb::shared::render::draw_tint& tint = {}) const
 		{
 			if (w <= 0 || h <= 0)
 				return;
 			renderer->draw_texture_region(sheet.get(), p.x + static_cast<float>(sx) * p.kx, p.y + static_cast<float>(sy) * p.ky,
-				static_cast<float>(w) * p.kx, static_cast<float>(h) * p.ky, static_cast<float>(x), static_cast<float>(y),
-				static_cast<float>(w), static_cast<float>(h), alpha, tint);
+				static_cast<float>(w) * p.kx, static_cast<float>(h) * p.ky, x, y, dst_w, dst_h, alpha, tint);
+		}
+
+		// Part of a part (sx, sy, w, h in game pixels) drawn w x h game pixels at (x, y)
+		void region(const part& p, int sx, int sy, int w, int h, int x, int y, float alpha = 1.0f,
+			const hb::shared::render::draw_tint& tint = {}) const
+		{
+			stretched(p, sx, sy, w, h, static_cast<float>(x), static_cast<float>(y), static_cast<float>(w),
+				static_cast<float>(h), alpha, tint);
 		}
 
 		void draw(const part& p, int x, int y) const
@@ -82,10 +89,10 @@ namespace hb::client
 			region(p, 0, 0, p.w, p.h, x, y);
 		}
 
-		// A part centred on the socket
-		void centred(const part& p, int top, float alpha = 1.0f, bool additive = false) const
+		// A part centred on the socket (the right group at origin x)
+		void centred(const part& p, int origin_x, int top, float alpha = 1.0f, bool additive = false) const
 		{
-			const int x = at_socket.x + (socket.w - p.w) / 2;
+			const int x = origin_x + at_socket.x + (socket.w - p.w) / 2;
 			const int y = top + at_socket.y + (socket.h - p.h) / 2;
 			namespace render = hb::shared::render;
 			region(p, 0, 0, p.w, p.h, x, y, alpha,
@@ -193,27 +200,31 @@ namespace hb::client
 		return true;
 	}
 
-	void hud_kit::bar(int top) const
+	void hud_kit::bar(float left, float top, float width, float height) const
 	{
 		if (m_data)
-			m_data->draw(m_data->bar, 0, top);
+			m_data->stretched(m_data->bar, 0, 0, m_data->bar.w, m_data->bar.h, left, top, width, height);
 	}
 
-	void hud_kit::message_frame(int top) const
-	{
-		if (m_data)
-			m_data->draw(m_data->msg_frame, m_data->at_msg_frame.x, top + m_data->at_msg_frame.y);
-	}
-
-	void hud_kit::exp(int top, uint64_t value, uint64_t max) const
+	void hud_kit::exp(float left, int top, float width, uint64_t value, uint64_t max) const
 	{
 		if (!m_data)
 			return;
+		// The bar's top rows are its trough, so the fill stretches with the bar: the share of the art clipped to
+		// the value, drawn over the same share of the stretched width
 		const auto& f = m_data->exp_fill;
-		m_data->region(f, 0, 0, clipped(f.w, value, max), f.h, 0, top);   // the bar's top rows are its trough
+		const int shown = clipped(f.w, value, max);
+		m_data->stretched(f, 0, 0, shown, f.h, left, static_cast<float>(top),
+			width * static_cast<float>(shown) / static_cast<float>(f.w), static_cast<float>(f.h));
 	}
 
-	void hud_kit::tube(hud_tube::type which, int top, int value, int max) const
+	void hud_kit::message_frame(int x, int top) const
+	{
+		if (m_data)
+			m_data->draw(m_data->msg_frame, x + m_data->at_msg_frame.x, top + m_data->at_msg_frame.y);
+	}
+
+	void hud_kit::tube(hud_tube::type which, int origin_x, int top, int value, int max) const
 	{
 		if (!m_data)
 			return;
@@ -221,7 +232,7 @@ namespace hb::client
 		const point at = which == hud_tube::hp ? k.at_tube_hp : k.at_tube_mp;
 		const auto& fill = which == hud_tube::hp ? k.tube_fill_hp : k.tube_fill_mp;
 		const auto& trough = k.tube_trough;
-		const int x = at.x;
+		const int x = origin_x + at.x;
 		const int y = top + at.y;
 		k.draw(trough, x, y);
 		k.region(fill, 0, 0, clipped(fill.w, static_cast<uint64_t>(std::max(value, 0)), static_cast<uint64_t>(std::max(max, 0))),
@@ -230,12 +241,12 @@ namespace hb::client
 		k.region(trough, trough.w - k.tube_cap_right, 0, k.tube_cap_right, trough.h, x + trough.w - k.tube_cap_right, y);
 	}
 
-	void hud_kit::stamina(int top, int value, int max) const
+	void hud_kit::stamina(int origin_x, int top, int value, int max) const
 	{
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
-		const int x = k.at_sp.x;
+		const int x = origin_x + k.at_sp.x;
 		const int y = top + k.at_sp.y;
 		k.draw(k.sp_trough, x, y);
 		k.region(k.sp_fill, 0, 0,
@@ -243,14 +254,14 @@ namespace hb::client
 			k.sp_fill.h, x + k.sp_fill_at.x, y + k.sp_fill_at.y);
 	}
 
-	void hud_kit::hunger(int top, int value, int max) const
+	void hud_kit::hunger(int origin_x, int top, int value, int max) const
 	{
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
 		const auto& trough = k.hunger_trough;
 		const auto& fill = k.hunger_fill;
-		const int x = k.at_hunger.x;
+		const int x = origin_x + k.at_hunger.x;
 		const int y = top + k.at_hunger.y;
 		// Anchored at the bottom: the fill's lowest h rows, at the bottom of the fill rect
 		const int h = clipped(fill.h, static_cast<uint64_t>(std::max(value, 0)), static_cast<uint64_t>(std::max(max, 0)));
@@ -260,43 +271,43 @@ namespace hb::client
 		k.region(trough, 0, trough.h - k.hunger_cap, trough.w, k.hunger_cap, x, y + trough.h - k.hunger_cap);
 	}
 
-	void hud_kit::combat(int top, hud_combat::type mode, bool hover) const
+	void hud_kit::combat(int x, int top, hud_combat::type mode, bool hover) const
 	{
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
-		k.draw(k.socket, k.at_socket.x, top + k.at_socket.y);
+		k.draw(k.socket, x + k.at_socket.x, top + k.at_socket.y);
 		switch (mode)
 		{
-		case hud_combat::attack:      k.centred(k.orb_attack, top); break;
-		case hud_combat::safe_attack: k.centred(k.orb_safe, top); break;
-		default:                      k.centred(hover ? k.orb_peace_hover : k.orb_peace, top); break;
+		case hud_combat::attack:      k.centred(k.orb_attack, x, top); break;
+		case hud_combat::safe_attack: k.centred(k.orb_safe, x, top); break;
+		default:                      k.centred(hover ? k.orb_peace_hover : k.orb_peace, x, top); break;
 		}
 		if (hover)
-			k.centred(k.ring_hover, top);
+			k.centred(k.ring_hover, x, top);
 	}
 
-	void hud_kit::super_orb(int top) const
+	void hud_kit::super_orb(int x, int top) const
 	{
 		if (m_data)
-			m_data->centred(m_data->orb_super, top, 0.7f, true);
+			m_data->centred(m_data->orb_super, x, top, 0.7f, true);
 	}
 
-	void hud_kit::crusade(int top, bool aresden, bool hover) const
+	void hud_kit::crusade(int x, int top, bool aresden, bool hover) const
 	{
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
 		const auto& icon = aresden ? (hover ? k.mode_cross_lit : k.mode_cross) : (hover ? k.mode_eye_lit : k.mode_eye);
-		k.draw(icon, k.at_crusade.x, top + k.at_crusade.y);
+		k.draw(icon, x + k.at_crusade.x, top + k.at_crusade.y);
 	}
 
-	void hud_kit::menu(int top, int hovered) const
+	void hud_kit::menu(int x, int top, int hovered) const
 	{
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
 		for (int i = 0; i < menu_count; i++)
-			k.draw(i == hovered ? k.menu_hover[i] : k.menu_normal[i], k.at_menu.x + i * k.menu_step, top + k.at_menu.y);
+			k.draw(i == hovered ? k.menu_hover[i] : k.menu_normal[i], x + k.at_menu.x + i * k.menu_step, top + k.at_menu.y);
 	}
 }
