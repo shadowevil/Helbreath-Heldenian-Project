@@ -1,0 +1,25 @@
+{
+  "id": "HH-0144",
+  "summary": "DB phase 1: world database (model, seed migration, stores moved)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:42Z",
+  "updated": "2026-11-26T15:42:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "`world_model` from today's gamedata.db and mapinfo.db tables (incl. formulas, scaling_profiles per d-044); seed migration 0001 generated from `sources/database/{gamedata,mapinfo}`; game config and map info stores read through the facade.\n\n**Done when:** the server loads identical content from world.db as from the old files (compared).\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+}

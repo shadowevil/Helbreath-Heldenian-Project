@@ -8,6 +8,19 @@
 - Addendum, 2026-11-26: "We can also have a logistics database like SDL's but in SQLite format" - a fourth database, `logistics`, as in SDL, on SQLite.
 - Recorded in: the database/config task ticket (HH-0142).
 
+## d-044 Database migration rulings (the six questions on HH-0142)
+
+- Date: 2026-11-26.
+- Quote: "Go with your proposals on all six database questions".
+- Decided:
+  1. Schemata models in code define table structure; `sources/database/<kind>/data/` keeps seed data and data migrations. This replaces d-001's one-.sql-per-table source of truth for structure.
+  2. The server's `ensure` may create and update databases at startup (additive changes; destructive ones refused outside DEV); `database_gate.h`'s "never creates or alters" is retired.
+  3. Operator tables (admins, admin_command_permissions, banned_list and `bannedlist.cfg`) move to `player`; d-017's carry-over ends.
+  4. Server configuration is a tracked, commented JSON template plus an untracked local override, replacing d-006's generated file.
+  5. `formulas` and `scaling_profiles` go to `world` (content the tools edit); `event_schedule` joins `raid_schedule` in the JSON config; notice texts stay files in `staged/`, copied only when missing; `logistics` gets chat plus the audit channels (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security), while server, xsocket, events and pvp stay text logs.
+  6. `sql_release` is bumped when `player.db` cuts over.
+- Recorded in: HH-0142; `.claude/design/plans/database-schemata-sqlite.md`.
+
 ## d-040 Action/reaction overhaul: keep today's feel, take SDL's structure
 
 - Date: 2026-11-26.

@@ -1,0 +1,25 @@
+{
+  "id": "HH-0148",
+  "summary": "DB phase 5: logistics database (chat + audit channels, retention purge)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:44Z",
+  "updated": "2026-11-26T15:42:44Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "chat_messages plus the audit channels chosen in d-044 (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security) with a retention purge.\n\n**Done when:** those events land in logistics.db and old rows are purged.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+}

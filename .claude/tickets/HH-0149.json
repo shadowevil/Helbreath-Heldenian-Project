@@ -1,0 +1,26 @@
+{
+  "id": "HH-0149",
+  "summary": "DB phase 6: retire the legacy stores and port the tools",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    8,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:45Z",
+  "updated": "2026-11-26T15:42:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store and database_gate's read-only rule; shrink build_databases.py to seed/migration export; port the `tools/` editors to the new files.\n\n**Done when:** no code opens the old databases and the tools work on world.db.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+}

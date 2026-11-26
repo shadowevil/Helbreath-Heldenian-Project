@@ -1,0 +1,25 @@
+{
+  "id": "HH-0143",
+  "summary": "DB phase 0: vendor Schemata with SQLite, one SQLite copy, port SDL's db facade",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:42Z",
+  "updated": "2026-11-26T15:42:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "Vendor Schemata (local C:\\Users\\ShadowEvil\\source\\entityframeworkcpp, read-only source) into the project, built with SQLite on, MySQL off, static runtime to match our /MT, against our sqlite3.c 3.51.1; one SQLite copy per binary (retire sqlite3_x64.lib); Linux source build in CMake. Port SDL's `src/shared/db` facade with a four-file SQLite open.\n\n**Done when:** the server links Schemata on Windows and Linux and opens four empty databases through the facade.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+}

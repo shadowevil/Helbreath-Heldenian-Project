@@ -9,6 +9,8 @@
 - Decided: Helbreath-SDL's versioning standard is adopted in full, and `sources/database/` is the single source of truth for the databases, one `.sql` and one `.data.sql` per table.
 - Recorded in: CLAUDE.md "Versioning"; `.claude/docs/versioning.md` and its sidecars; `sources/database/README.md`.
 
+
+- Superseded in part by d-044 (2026-11-26, HH-0142 database migration).
 ## d-002 The clock-skew window exchange stays
 
 - Date: 2026-11-23.
@@ -30,6 +32,8 @@
 - Decided: `admins`, `banned_list` and `admin_command_permissions` keep their schema in the SQL directory, and their rows are carried over from the live DB on each rebuild.
 - Recorded in: `sources/database/README.md`; `build_databases.py` (`OPERATOR_TABLES`).
 
+
+- Superseded in part by d-044 (2026-11-26, HH-0142 database migration).
 ## d-018 Build tools may run read-only git
 
 - Date: 2026-11-23.

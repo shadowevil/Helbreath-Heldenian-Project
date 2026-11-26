@@ -1,0 +1,25 @@
+{
+  "id": "HH-0147",
+  "summary": "DB phase 4: gamedata database (runtime state, rebuilt when missing)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    12,
+    11,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T15:42:44Z",
+  "updated": "2026-11-26T15:42:44Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0142"
+    ]
+  },
+  "body": "War state (CrusadeGUID/ApocalypseGUID/HeldenianGUID text files) into the gamedata model, seeded from the files on first boot.\n\n**Done when:** deleting gamedata.db regenerates it and war state survives a restart.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+}

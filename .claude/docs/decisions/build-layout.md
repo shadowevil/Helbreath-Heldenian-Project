@@ -30,6 +30,8 @@
 - Decided: `server_config.json` and `gameconfigs/` are generated with defaults at runtime and kept between runs; deploy never overwrites them.
 - Recorded in: CLAUDE.md "Build and deploy"; `.claude/docs/build.md`; enforced by `sources/build_tools/deploy.py` protected paths.
 
+
+- Superseded in part by d-044 (2026-11-26, HH-0142 database migration).
 ## d-007 The solution file lives at the repo root
 
 - Date: 2026-11-23.
