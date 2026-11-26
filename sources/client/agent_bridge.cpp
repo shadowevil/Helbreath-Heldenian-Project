@@ -21,9 +21,11 @@
 #include "action_id.h"
 #include "owner_type.h"
 #include "map_data.h"
+#include "frame_trace.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstdlib>
 #include <exception>
 #include <optional>
@@ -31,6 +33,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <numeric>
 #include <span>
 #include <vector>
 
@@ -208,6 +211,7 @@ namespace hb::client
 		{"walk_to", &agent_bridge::run_walk_to, "x y timeout_ms wait"},
 		{"close_window", &agent_bridge::run_close_window, "name dialog_id"},
 		{"set_audio", &agent_bridge::run_set_audio, "master music effects"},
+		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -2918,6 +2922,156 @@ namespace hb::client
 		result["music"] = audio.get_music_volume();
 		result["effects"] = audio.get_sound_volume();
 		result["persisted"] = false;
+		return true;
+	}
+
+	namespace
+	{
+		// three decimals keep a read's rows short on the wire
+		double round_ms(double value)
+		{
+			return std::round(value * 1000.0) / 1000.0;
+		}
+
+		agent_bridge::json frame_trace_summary(const std::vector<frame_sample>& samples)
+		{
+			agent_bridge::json summary = {{"frames", samples.size()}};
+			if (samples.empty())
+			{
+				return summary;
+			}
+			std::vector<double> present;
+			present.reserve(samples.size());
+			double work_total = 0.0, work_max = 0.0, call_total = 0.0, call_max = 0.0, draw_total = 0.0, draw_max = 0.0;
+			double texture_total = 0.0, texture_max = 0.0;
+			std::uint64_t updates = 0, texture_loads = 0;
+			int unlock[4] = {};
+			int world = 0, moving = 0, still_while_moving = 0;
+			for (const frame_sample& sample : samples)
+			{
+				present.push_back(sample.present_ms);
+				work_total += sample.work_ms;
+				work_max = std::max(work_max, sample.work_ms);
+				call_total += sample.present_call_ms;
+				call_max = std::max(call_max, sample.present_call_ms);
+				updates += sample.updates;
+				texture_loads += sample.texture_loads;
+				texture_total += sample.texture_ms;
+				texture_max = std::max(texture_max, sample.texture_ms);
+				for (int bit = 0; bit < 4; ++bit)
+				{
+					unlock[bit] += (sample.unlock >> bit) & 1;
+				}
+				if (sample.in_world)
+				{
+					++world;
+					draw_total += sample.draw_objects_ms;
+					draw_max = std::max(draw_max, sample.draw_objects_ms);
+					if (sample.moving)
+					{
+						++moving;
+						still_while_moving += sample.camera_dx == 0 && sample.camera_dy == 0;
+					}
+				}
+			}
+			std::vector<double> sorted = present;
+			std::sort(sorted.begin(), sorted.end());
+			const auto percentile = [&sorted](double p)
+			{
+				return round_ms(sorted[std::min(sorted.size() - 1, static_cast<std::size_t>(p * static_cast<double>(sorted.size())))]);
+			};
+			const double median = sorted[sorted.size() / 2];
+			const double count = static_cast<double>(samples.size());
+			// a hitch: a present gap half again the median (a dropped or late frame)
+			const auto hitches = std::count_if(present.begin(), present.end(), [median](double ms) { return ms > median * 1.5; });
+
+			summary["present_ms"] = {{"min", round_ms(sorted.front())}, {"p50", round_ms(median)}, {"p95", percentile(0.95)},
+				{"p99", percentile(0.99)}, {"max", round_ms(sorted.back())},
+				{"avg", round_ms(std::accumulate(present.begin(), present.end(), 0.0) / count)}};
+			summary["hitches"] = hitches;
+			summary["work_ms"] = {{"avg", round_ms(work_total / count)}, {"max", round_ms(work_max)}};
+			summary["present_call_ms"] = {{"avg", round_ms(call_total / count)}, {"max", round_ms(call_max)}};
+			summary["updates_per_frame"] = round_ms(static_cast<double>(updates) / count);
+			summary["unlock"] = {{"movement", unlock[0]}, {"rotation", unlock[1]}, {"animation_end", unlock[2]},
+				{"attack_cooldown", unlock[3]}};
+			summary["texture"] = {{"loads", texture_loads}, {"ms", round_ms(texture_total)}, {"frame_max_ms", round_ms(texture_max)}};
+			summary["world_frames"] = world;
+			summary["moving_frames"] = moving;
+			summary["still_while_moving"] = still_while_moving;
+			if (world > 0)
+			{
+				summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
+			}
+			return summary;
+		}
+	}
+
+	// frame_trace (HH-0141): arm {capacity} starts an empty ring; read {max} returns the most recent rows and a
+	// summary of all held; clear stops and drops the ring
+	bool agent_bridge::run_frame_trace(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		frame_trace& trace = frame_trace::get();
+		const auto action = args.find("action");
+		if (action == args.end() || !action->is_string())
+		{
+			error = "'action' must be \"arm\", \"read\" or \"clear\"";
+			return true;
+		}
+		const std::string& name = action->get_ref<const std::string&>();
+		if (name == "arm")
+		{
+			int capacity = static_cast<int>(frame_trace::default_capacity);
+			if (!read_int(args, "capacity", false, 1, static_cast<int>(frame_trace::max_capacity), capacity, error))
+			{
+				return true;
+			}
+			const hb::shared::render::IRenderer* renderer = active_game.m_Renderer;
+			trace.arm(static_cast<std::size_t>(capacity), renderer ? renderer->get_texture_load_count() : 0,
+				renderer ? renderer->get_texture_load_ms() : 0.0);
+		}
+		else if (name == "read")
+		{
+			int max = static_cast<int>(frame_trace::default_capacity);
+			if (!read_int(args, "max", false, 0, static_cast<int>(frame_trace::max_capacity), max, error))
+			{
+				return true;
+			}
+			const std::vector<frame_sample> held = trace.samples();
+			result["summary"] = frame_trace_summary(held);
+			if (const auto* window = active_game.get_window())
+			{
+				const hb::shared::render::display_settings& display = window->get_display_settings();
+				result["display"] = {{"vsync", display.vsync}, {"refresh_cap", display.refresh_rate},
+					{"monitor_hz", round_ms(window->get_refresh_rate())}};
+			}
+			result["columns"] = {"frame", "at_ms", "present_ms", "work_ms", "present_call_ms", "updates", "unlock",
+				"in_world", "time_sample", "camera_x", "camera_y", "camera_dx", "camera_dy", "moving", "progress",
+				"offset_x", "offset_y", "draw_objects_ms", "texture_loads", "texture_ms"};
+			json rows = json::array();
+			const std::size_t first = held.size() - std::min(held.size(), static_cast<std::size_t>(max));
+			for (std::size_t i = first; i < held.size(); ++i)
+			{
+				const frame_sample& s = held[i];
+				rows.push_back({s.frame, round_ms(s.at_ms), round_ms(s.present_ms), round_ms(s.work_ms), round_ms(s.present_call_ms),
+					s.updates, s.unlock, s.in_world, s.time_sample, s.camera_x, s.camera_y, s.camera_dx, s.camera_dy, s.moving,
+					round_ms(s.progress), round_ms(s.offset_x), round_ms(s.offset_y), round_ms(s.draw_objects_ms),
+					s.texture_loads, round_ms(s.texture_ms)});
+			}
+			result["rows"] = std::move(rows);
+		}
+		else if (name == "clear")
+		{
+			trace.clear();
+		}
+		else
+		{
+			error = "'action' must be \"arm\", \"read\" or \"clear\"";
+			return true;
+		}
+		result["armed"] = trace.armed();
+		result["capacity"] = trace.capacity();
+		result["held"] = trace.held();
+		result["recorded"] = trace.recorded();
 		return true;
 	}
 }

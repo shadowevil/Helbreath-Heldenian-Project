@@ -34,7 +34,7 @@ public:
 	CMapData(class CGame * game);
 	virtual ~CMapData();
 	void init();
-	void open_map_data_file(char * fn);
+	bool open_map_data_file(char * fn);  // false when the file cannot be opened (the map is left as it was)
 	void get_owner_status_by_object_id(uint16_t object_id, char * owner_type, direction * dir, hb::shared::entity::PlayerAppearance * appearance, hb::shared::entity::PlayerStatus * status, std::string& name);
 	void clear_dead_chat_msg(short sX, short sY);
 	void clear_chat_msg(short sX, short sY);

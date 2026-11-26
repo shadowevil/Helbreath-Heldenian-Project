@@ -44,6 +44,7 @@ public:
     const hb::shared::render::display_settings& get_display_settings() const override;
     bool is_window_mode_supported(hb::shared::render::window_mode::type mode) const override;
     hb::shared::render::display_mode get_desktop_mode() const override;
+    double get_refresh_rate() const override;
     std::vector<hb::shared::render::resolution_option> get_resolution_options() const override;
     std::vector<hb::shared::render::refresh_option> get_refresh_options() const override;
 
@@ -99,9 +100,10 @@ private:
     bool apply_exclusive_refresh_rate();
     // Re-point input and the renderer at the recreated window
     void relink_window();
-    // The frame cap for the current state: background throttle, else the monitor rate under vsync, else
-    // the refresh setting (0 = unlimited)
-    int current_frame_cap() const;
+    // The software frame cap in Hz for the current state: the background throttle, else none under vsync
+    // (the present paces), else the refresh setting (0 = unlimited), at the monitor's exact rate when it
+    // rounds to the setting
+    double current_frame_cap() const;
 
     // Convert SFML key to abstract KeyCode
     static KeyCode SfmlKeyToKeyCode(sf::Keyboard::Key key);

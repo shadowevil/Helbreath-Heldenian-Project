@@ -50,6 +50,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cwchar>
 #include <vector>
 
 //////////////////////////////////////////////////////////////////////
@@ -166,6 +167,55 @@ inline int get_monitor_refresh_rate()
 	}
 #endif
 	return 60;
+}
+
+// The current refresh rate of the monitor hwnd is on (the primary without a window), in Hz: the exact rational
+// rate of the active display path (59.94 for a nominal 60) where Windows reports it, else the monitor mode's
+// whole rate. 0 where the platform cannot tell.
+inline double get_window_refresh_rate(handle hwnd)
+{
+#ifdef _WIN32
+	const HMONITOR monitor = hwnd ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+		: MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+	MONITORINFOEXW info = {};
+	info.cbSize = sizeof(info);
+	if (!monitor || !GetMonitorInfoW(monitor, &info))
+		return 0.0;
+
+	UINT32 path_count = 0;
+	UINT32 mode_count = 0;
+	if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &path_count, &mode_count) == ERROR_SUCCESS)
+	{
+		std::vector<DISPLAYCONFIG_PATH_INFO> paths(path_count);
+		std::vector<DISPLAYCONFIG_MODE_INFO> modes(mode_count);
+		if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_count, paths.data(), &mode_count, modes.data(), nullptr) == ERROR_SUCCESS)
+		{
+			for (UINT32 i = 0; i < path_count; ++i)
+			{
+				DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {};
+				source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+				source.header.size = sizeof(source);
+				source.header.adapterId = paths[i].sourceInfo.adapterId;
+				source.header.id = paths[i].sourceInfo.id;
+				if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS
+					|| std::wcscmp(source.viewGdiDeviceName, info.szDevice) != 0)
+					continue;
+				const DISPLAYCONFIG_RATIONAL rate = paths[i].targetInfo.refreshRate;
+				if (rate.Numerator > 0 && rate.Denominator > 0)
+					return static_cast<double>(rate.Numerator) / static_cast<double>(rate.Denominator);
+			}
+		}
+	}
+
+	DEVMODEW dev_mode = {};
+	dev_mode.dmSize = sizeof(dev_mode);
+	if (EnumDisplaySettingsW(info.szDevice, ENUM_CURRENT_SETTINGS, &dev_mode) && dev_mode.dmDisplayFrequency > 1)
+		return static_cast<double>(dev_mode.dmDisplayFrequency);
+	return 0.0;
+#else
+	(void)hwnd;
+	return 0.0;
+#endif
 }
 
 // The refresh rates the primary display's driver offers; width/height > 0 limits them to that size.

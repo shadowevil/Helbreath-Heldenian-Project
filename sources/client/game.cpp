@@ -9,6 +9,7 @@
 #include "text_lib_ext.h"
 #include "benchmark.h"
 #include "performance_monitor.h"
+#include "frame_trace.h"
 #include "lan_eng.h"
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
@@ -659,6 +660,7 @@ void CGame::on_update()
 		hb::client::agent_journal::get().begin_frame(); // events of this iteration carry its frame number
 		m_agent_bridge->poll(*this);
 	}
+	hb::client::frame_trace::get().note_update();
 #endif
 
 	audio_manager::get().update();
@@ -773,6 +775,9 @@ void CGame::on_render()
 
 	// Mark frame as rendered so FrameTiming only accumulates profiling for real frames
 	FrameTiming::set_frame_rendered(true);
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::frame_trace::get().begin_render();
+#endif
 
 	// render screens/overlays (skipped during Switching phase)
 	if (GameModeManager::get_transition_state() != TransitionState::Switching)
@@ -817,10 +822,15 @@ void CGame::on_render()
 #endif
 
 	// Flip to show the drawn content
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::frame_trace::get().before_present();
+#endif
 	FrameTiming::begin_profile(ProfileStage::Flip);
 	m_Renderer->end_frame_check_lost_surface();
 	FrameTiming::end_profile(ProfileStage::Flip);
 #ifdef DEF_CLAUDE_TESTING
+	hb::client::frame_trace::get().after_present(m_Renderer->get_delta_time_ms(),
+		m_Renderer->get_texture_load_count(), m_Renderer->get_texture_load_ms());
 	// one presented frame advances the agent input queue by one step
 	if (m_agent_bridge)
 	{
@@ -2406,6 +2416,22 @@ void CGame::change_game_mode(GameMode mode)
 		}
 	}
 
+	// Leaving the world for a menu screen: the last map's tiles need not stay loaded (HH-0141)
+	switch (mode)
+	{
+	case GameMode::MainMenu:
+	case GameMode::Login:
+	case GameMode::SelectCharacter:
+	case GameMode::CreateNewCharacter:
+	case GameMode::CreateNewAccount:
+	case GameMode::Quit:
+	case GameMode::Null:
+		m_map_tile_sprite_pins.clear();
+		break;
+	default:
+		break;
+	}
+
 	// Route to new Screen system or legacy system
 	switch (mode) {
 		// Full screens
@@ -2491,6 +2517,9 @@ void CGame::release_unused_sprites()
 	}
 	for (auto& [idx, spr] : m_tile_spr)
 	{
+		// the current map's tiles stay: reloading one is a decode on the game thread (HH-0141)
+		if (idx < m_map_tile_sprite_pins.size() && m_map_tile_sprite_pins[idx])
+			continue;
 		if (spr->IsLoaded() && !spr->IsInUse())
 		{
 			if (GameClock::get_time_ms() - spr->GetLastAccessTime() > 30000)
@@ -2508,6 +2537,69 @@ void CGame::release_unused_sprites()
 
 	// Stale sound buffer release is now handled by audio_manager::update()
 	audio_manager::get().update();
+}
+
+void CGame::pin_map_tile_sprites()
+{
+	// Every m_tile_spr index a map cell draws (screen_on_game_draw_objects.cpp: the ground tile, the object,
+	// a tree's shadow at +50 and, at detail level 0, the tree's stand-in)
+	const auto for_each_sprite = [](const CTileSpr& tile, const auto& use)
+	{
+		use(tile.m_sTileSprite);
+		const short object = tile.m_sObjectSprite;
+		if (object == 0)
+			return;
+		use(object);
+		if (hb::client::is_tree_sprite(object))
+		{
+			use(hb::client::tree_shadow_sprite(object));
+			use(hb::client::tree_stand_in_sprite(object));
+		}
+	};
+	const auto start = std::chrono::steady_clock::now();
+	constexpr int tile_array_size = 752;  // CMapData::m_tile
+	const int width = std::clamp<int>(m_map_data->m_map_size_x, 0, tile_array_size);
+	const int height = std::clamp<int>(m_map_data->m_map_size_y, 0, tile_array_size);
+
+	m_map_tile_sprite_pins.assign(m_map_tile_sprite_pins.size(), false);
+	int pinned = 0;
+	const auto pin = [this, &pinned](int index)
+	{
+		if (index < 0)
+			return;
+		if (static_cast<std::size_t>(index) >= m_map_tile_sprite_pins.size())
+			m_map_tile_sprite_pins.resize(index + 1, false);
+		if (!m_map_tile_sprite_pins[index])
+		{
+			m_map_tile_sprite_pins[index] = true;
+			++pinned;
+		}
+	};
+	for (int x = 0; x < width; x++)
+		for (int y = 0; y < height; y++)
+			for_each_sprite(m_map_data->m_tile[x][y], pin);
+
+	// The map-data window around the start is drawn in the first frames anyway: load it now, behind the
+	// map-entry fade, instead of on those frames. The rest loads on first sight and then stays.
+	const auto scanned = std::chrono::steady_clock::now();
+	int preloaded = 0;
+	const auto preload = [this, &preloaded](int index)
+	{
+		hb::shared::sprite::ISprite* sprite = index >= 0 ? m_tile_spr.get(static_cast<std::size_t>(index)) : nullptr;
+		if (sprite && !sprite->IsLoaded())
+		{
+			sprite->Preload();
+			++preloaded;
+		}
+	};
+	const int x_end = std::min(width, m_map_data->m_pivot_x + MapDataSizeX);
+	const int y_end = std::min(height, m_map_data->m_pivot_y + MapDataSizeY);
+	for (int x = std::max(0, static_cast<int>(m_map_data->m_pivot_x)); x < x_end; x++)
+		for (int y = std::max(0, static_cast<int>(m_map_data->m_pivot_y)); y < y_end; y++)
+			for_each_sprite(m_map_data->m_tile[x][y], preload);
+	const auto ms = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
+	hb::logger::debug("Map tile sprites: {} pinned (scan {:.1f} ms), {} preloaded in {:.1f} ms", pinned,
+		ms(start, scanned), preloaded, ms(scanned, std::chrono::steady_clock::now()));
 }
 
 void CGame::chat_msg_handler(char* packet_data)
@@ -6555,10 +6647,14 @@ void CGame::init_data_response_handler(char* packet_data)
 	}
 
 	std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", ".amd");
-	m_map_data->open_map_data_file(map_filename);
+	const bool map_opened = m_map_data->open_map_data_file(map_filename);
 
 	m_map_data->m_pivot_x = pivot_x;
 	m_map_data->m_pivot_y = pivot_y;
+	if (map_opened)
+		pin_map_tile_sprites();
+	else
+		m_map_tile_sprite_pins.clear();  // no map read: nothing of it to keep
 
 	m_player->m_player_x = pivot_x + hb::shared::view::PlayerPivotOffsetX;
 	m_player->m_player_y = pivot_y + hb::shared::view::PlayerPivotOffsetY;

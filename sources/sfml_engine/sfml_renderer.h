@@ -57,6 +57,14 @@ public:
     uint32_t get_fps() const override;
     double get_delta_time() const override;
     double get_delta_time_ms() const override;
+    uint64_t get_texture_load_count() const override { return m_texture_load_count; }
+    double get_texture_load_ms() const override { return m_texture_load_ms; }
+    // Called by SFMLSprite after each on-demand texture load
+    void note_texture_load(double ms)
+    {
+        ++m_texture_load_count;
+        m_texture_load_ms += ms;
+    }
 
     // Primitive Rendering
     void draw_pixel(int x, int y, const hb::shared::render::Color& color) override;
@@ -154,10 +162,14 @@ public:
     void set_fullscreen(bool fullscreen);
     void set_fullscreen_stretch(bool stretch);
 
-    // Engine-owned frame rate control (called from SFMLWindow)
-    void SetFramerateLimit(int limit);
-    int GetFramerateLimit() const;
-    void SetVSyncMode(bool enabled);
+    // Engine-owned frame rate control (called from SFMLWindow): the software cap in Hz, fractional so it can
+    // match the display's exact period; 0 = no cap (unlimited, or vsync pacing)
+    void SetFramerateLimit(double rate_hz);
+    double GetFramerateLimit() const;
+    // Vsync on (SFMLWindow::push_display_state, after every apply and window create): watch the present
+    // gaps, and if the driver ignores the swap interval (the median gap well under the refresh period) cap
+    // at the monitor's exact rate. Each call clears an earlier fallback.
+    void set_vsync_watch(bool vsync, double monitor_hz);
 
 private:
     // Create render textures (called when OpenGL context is available)
@@ -219,8 +231,18 @@ private:
     hb::shared::geometry::GameRectangle m_screen_clip;  // Logical units, UI space on the window
 
     // Engine-owned frame timing
-    int m_fps_limit;
-    bool m_vsync;
+    // m_fps_limit is the cap in effect: the requested one, else the vsync fallback
+    void apply_frame_cap();
+    void watch_vsync(double present_ms);
+    static constexpr std::size_t vsync_watch_frames = 120;
+    static constexpr double vsync_ignored_ratio = 0.75;  // median gap under 3/4 of the period: not pacing
+    static constexpr double vsync_assumed_hz = 60.0;     // where the platform cannot tell the rate
+    double m_fps_limit;
+    double m_requested_fps_limit = 0.0;
+    bool m_vsync_watch = false;
+    double m_vsync_monitor_hz = vsync_assumed_hz;
+    double m_vsync_fallback_hz = 0.0;
+    std::vector<double> m_vsync_samples;
     bool m_skip_frame;
     std::chrono::steady_clock::time_point m_lastPresentTime;
     std::chrono::steady_clock::duration m_targetFrameDuration;
@@ -231,6 +253,8 @@ private:
     double m_delta_time;
     double m_fps_accumulator;
     std::chrono::steady_clock::time_point m_lastPresentedFrameTime;
+    uint64_t m_texture_load_count = 0;
+    double m_texture_load_ms = 0.0;
 
     // Ambient light level
     char m_ambient_light_level;

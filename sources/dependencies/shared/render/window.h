@@ -51,6 +51,9 @@ public:
 
     // The monitor's own mode (refresh_rate 0 when the platform cannot tell); valid before realize()
     virtual display_mode get_desktop_mode() const = 0;
+    // The current refresh rate of the monitor the window is on, in Hz, fractional where the platform reports
+    // it (59.94 for a nominal 60); 0 when it cannot tell
+    virtual double get_refresh_rate() const = 0;
     // The curated sizes between the logical size and the desktop, plus the desktop, labelled
     virtual std::vector<resolution_option> get_resolution_options() const = 0;
     // Unlimited (0) first, then the curated rates plus the driver's, labelled

@@ -57,7 +57,9 @@ struct display_settings
 	int height = 600;
 	int refresh_rate = 60;             // Hz, 0 = unlimited: the frame cap while vsync is off, and in
 	                                   // exclusive fullscreen also the rate the monitor is switched to
-	bool vsync = false;                // on: frames pace to the monitor's current rate
+	bool vsync = false;                // on: the backend's real vertical sync, each present waits for the
+	                                   // display's refresh (no tearing, no software cap); off: the refresh_rate
+	                                   // cap paces frames
 	aspect_mode::type aspect = aspect_mode::letterbox;
 	bool windowed_borderless = false;  // windowed only: no title bar (the old "Window Style: Borderless")
 

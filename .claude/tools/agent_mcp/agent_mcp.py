@@ -1828,6 +1828,29 @@ TOOLS = [
 		},
 	},
 	{
+		"name": "hb_frame_trace",
+		"description": "Frame pacing trace (HH-0141, debug builds): a ring of one row per DRAWN frame. 'arm' starts an "
+		               "empty ring (capacity rows, default 600 = 10 s at 60 Hz, max 20000); 'read' returns a summary of "
+		               "every held row (present-to-present p50/p95/p99/max, hitches = gaps over 1.5x the median, work "
+		               "vs present-call ms, updates per frame, unlock-path counts, texture loads and ms, draw_objects "
+		               "ms, still_while_moving = frames the camera did not move while the player's tile was moving) "
+		               "plus the most recent `max` rows as arrays under `columns`, and `display` (vsync, refresh_cap, "
+		               "monitor_hz of the window's monitor); 'clear' stops and drops the ring. "
+		               "Reading does not disarm. unlock bits: 1 movement (path 1), 2 rotation (2), 4 animation_end "
+		               "(3), 8 attack_cooldown (4).",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"action": {"type": "string", "enum": ["arm", "read", "clear"]},
+				"capacity": {"type": "integer", "minimum": 1, "maximum": 20000,
+				             "description": "arm: rows held (default 600)"},
+				"max": {"type": "integer", "minimum": 0, "maximum": 20000,
+				        "description": "read: most recent rows returned (default 0 = summary only; 600 rows ~60 KB)"},
+			},
+			"required": ["action"],
+		},
+	},
+	{
 		"name": "hb_set_status",
 		"description": "TESTING STATUS (debug builds only, both sides): ask the SERVER to put a status on the played "
 		               "character, or on a creature in its view with target_id. `status` is an internal name (as in "
@@ -2006,6 +2029,7 @@ TOOL_COMMANDS = {
 	"hb_walk_to": ("walk_to",),
 	"hb_close_window": ("close_window",),
 	"hb_set_audio": ("set_audio",),
+	"hb_frame_trace": ("frame_trace",),
 	"hb_inject": ("inject_message",),
 	"hb_cast_at": ("widgets", "widget_click", "journal_query", "get_state", "click"),
 	"hb_flow": ("widgets", "widget_click", "get_state", "set_text", "click", "tile_to_screen", "walk_to"),
@@ -3193,7 +3217,7 @@ BATCH_ALLOWED = {
 	# tile, set the sky), so "list, click, wait" is one call.
 	"hb_entities", "hb_click_entity", "hb_tile_to_screen", "hb_walk_to", "hb_set_time_of_day", "hb_set_audio",
 	"hb_light_clock", "hb_reload_lights", "hb_set_god", "hb_set_staff_tags", "hb_close_window", "hb_drag_slot", "hb_send_chat", "hb_cast_at", "hb_path_bench", "hb_inject", "hb_fishing_auto_strike",
-	"hb_set_tab_width_cap",
+	"hb_set_tab_width_cap", "hb_frame_trace",
 	# hb_press_bench is NOT here: a whole-registry bench outruns the batch's 180 s budget
 }
 
@@ -3227,6 +3251,7 @@ WORLD_TOOL_KEYS = {
 	"hb_walk_to": ("client", "x", "y", "wait", "timeout_ms"),
 	"hb_set_time_of_day": ("client", "t01"),
 	"hb_set_audio": ("client", "master", "music", "effects"),
+	"hb_frame_trace": ("client", "action", "capacity", "max"),
 	"hb_light_clock": ("client", "seconds"),
 	"hb_reload_lights": ("client",),
 	"hb_set_god": ("client", "on"),
@@ -3347,6 +3372,12 @@ def world_tool_problem(tool, arguments):
 		kinds = arguments.get("kinds")
 		if kinds is not None and (not isinstance(kinds, list) or any(kind not in ENTITY_KINDS for kind in kinds)):
 			return "hb_entities 'kinds' must be a list of {}".format(", ".join(ENTITY_KINDS))
+	if tool == "hb_frame_trace":
+		if arguments.get("action") not in ("arm", "read", "clear"):
+			return "hb_frame_trace 'action' must be arm, read or clear (got {!r})".format(arguments.get("action"))
+		for key in ("capacity", "max"):
+			if key in arguments and parse_int(arguments[key]) is None:
+				return "hb_frame_trace {} must be a whole number (got {!r})".format(key, arguments[key])
 	if tool == "hb_set_audio":
 		for key in AUDIO_VOLUME_KEYS:
 			if key in arguments and (parse_int(arguments[key]) is None or not 0 <= parse_int(arguments[key]) <= 100):
@@ -4309,6 +4340,29 @@ def run_world_tool(name, arguments, target):
 			"now" if args else "is", result.get("master"), result.get("music"), result.get("effects"),
 			"" if result.get("persisted") else " (live only: settings.json is not written)")
 		return {"content": text_content(label(target) + text)}
+
+	if name == "hb_frame_trace":
+		args = {"action": arguments["action"]}
+		for key in ("capacity", "max"):
+			if key in arguments:
+				args[key] = parse_int(arguments[key])
+		if args["action"] == "read":
+			args.setdefault("max", 0)  # rows only on request: 600 rows are about 60 KB
+		result, error = require_bridge(target, "frame_trace", args)
+		if error:
+			return tool_error(error)
+		head = "frame_trace {}: {} rows held of {}, {} recorded".format(
+			"armed" if result.get("armed") else "disarmed", result.get("held"), result.get("capacity"),
+			result.get("recorded"))
+		if args["action"] != "read":
+			return {"content": text_content(label(target) + head)}
+		# summary and display first, so a long rows line never hides them
+		lines = [head, "summary " + json.dumps(result.get("summary"), separators=(",", ":")),
+		         "display " + json.dumps(result.get("display"), separators=(",", ":"))]
+		if result.get("rows"):
+			lines.append("columns " + json.dumps(result.get("columns"), separators=(",", ":")))
+			lines.append("rows " + json.dumps(result.get("rows"), separators=(",", ":")))
+		return {"content": text_content(label(target) + "\n".join(lines))}
 
 	if name == "hb_set_status":
 		if arguments.get("status") in (None, ""):

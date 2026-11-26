@@ -11,6 +11,7 @@
 #include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 // Visible bounds of the target's current view, in logical coordinates. Using view center/size
@@ -114,6 +115,8 @@ bool SFMLSprite::load_texture()
     if (m_image_path.empty() || m_load_failed)
         return false;
 
+    const auto load_start = std::chrono::steady_clock::now();
+
     // SFML detects the image format (PNG, BMP, JPEG) from the bytes
     const std::vector<uint8_t> imageData = hb::shared::sprite::read_file_bytes(m_image_path);
     if (imageData.empty() || !m_collisionImage.loadFromMemory(imageData.data(), imageData.size())
@@ -140,6 +143,14 @@ bool SFMLSprite::load_texture()
     }
 
     m_textureLoaded = true;
+
+    // Loads run on the game thread at first draw: a slow one is a visible hitch (HH-0141)
+    constexpr double slow_load_ms = 2.0;
+    const double load_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - load_start).count();
+    if (m_renderer)
+        m_renderer->note_texture_load(load_ms);
+    if (load_ms > slow_load_ms)
+        hb::logger::debug("Slow texture load: {:.1f} ms, {}x{}, {}", load_ms, size.x, size.y, m_image_path);
     return true;
 }
 

@@ -861,13 +861,13 @@ CMapData::~CMapData()
 {
 }
 
-void CMapData::open_map_data_file(char* fn)
+bool CMapData::open_map_data_file(char* fn)
 {
 	char header[260];
 	char* cp, * cpMapData;
 	std::memset(header, 0, sizeof(header));
 	std::ifstream file(fn, std::ios::binary);
-	if (!file) return;
+	if (!file) return false;
 	file.read(header, 256);
 	decode_map_info(header);
 	cpMapData = new char[m_map_size_x * m_map_size_y * 10];
@@ -891,6 +891,7 @@ void CMapData::open_map_data_file(char* fn)
 		}
 	}
 	delete[] cpMapData;
+	return true;
 }
 
 void CMapData::decode_map_info(char* header)
@@ -1116,6 +1117,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_owner_type = 0;
 				m_data[iX][iY].m_npc_config_id = -1;
 				m_data[iX][iY].m_owner_name.clear();
+				m_data[iX][iY].m_motion.reset(); // left the view: the tile keeps no slide
 				name.clear();
 
 				m_game->get_floating_text().clear(m_data[iX][iY].m_chat_msg);
@@ -1157,6 +1159,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					m_data[iX][iY].m_owner_type = 0;
 					m_data[iX][iY].m_npc_config_id = -1;
 					m_data[iX][iY].m_owner_name.clear();
+					m_data[iX][iY].m_motion.reset(); // left the view: the tile keeps no slide
 					name.clear();
 					m_game->get_floating_text().clear(m_data[iX][iY].m_chat_msg);
 					m_data[iX][iY].m_chat_msg = 0;
@@ -1215,6 +1218,10 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					old_motion_dir = m_data[iX][iY].m_motion.m_direction;
 					had_old_motion = true;
 				}
+				// The slide is carried in old_motion_*: a vacated tile keeps none, so its next occupant
+				// does not inherit it through queue_move (HH-0141). Landing back on the same tile keeps it.
+				if (iX != dX || iY != dY)
+					m_data[iX][iY].m_motion.reset();
 
 				m_data[iX][iY].m_object_id = 0; //-1; v1.41
 				m_data[iX][iY].m_chat_msg = 0; // v1.4
@@ -1273,6 +1280,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_npc_config_id = -1;
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_effect_type = 0;
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_owner_name.clear();
+						if (iX - m_pivot_x != dX || iY - m_pivot_y != dY)
+							m_data[iX - m_pivot_x][iY - m_pivot_y].m_motion.reset(); // vacated: no slide to inherit
 						m_object_id_cache_loc_x[object_id] = sX;
 						m_object_id_cache_loc_y[object_id] = sY;
 						found_old = true;
@@ -1366,6 +1375,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_npc_config_id = -1;
 				m_data[iX][iY].m_effect_type = 0;
 				m_data[iX][iY].m_owner_name.clear();
+				if (iX != dX || iY != dY)
+					m_data[iX][iY].m_motion.reset(); // vacated: no slide to inherit
 				m_object_id_cache_loc_x[object_id] = dX + m_pivot_x;
 				m_object_id_cache_loc_y[object_id] = dY + m_pivot_y;
 				found_old = true;
@@ -1480,6 +1491,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						m_data[iX][iY].m_npc_config_id = -1;
 						m_data[iX][iY].m_effect_type = 0;
 						m_data[iX][iY].m_owner_name.clear();
+						if (iX != dX || iY != dY)
+							m_data[iX][iY].m_motion.reset(); // vacated: no slide to inherit
 						m_object_id_cache_loc_x[object_id] = dX + m_pivot_x;
 						m_object_id_cache_loc_y[object_id] = dY + m_pivot_y;
 						found_old = true;

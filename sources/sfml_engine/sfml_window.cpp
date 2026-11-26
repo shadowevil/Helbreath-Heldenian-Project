@@ -160,11 +160,8 @@ render::display_mode SFMLWindow::get_desktop_mode() const
     const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
     m_desktop_cache.width = static_cast<int>(desktop.size.x);
     m_desktop_cache.height = static_cast<int>(desktop.size.y);
-#ifdef _WIN32
-    m_desktop_cache.refresh_rate = hb::platform::get_monitor_refresh_rate();
-#else
-    m_desktop_cache.refresh_rate = 0;  // sf::VideoMode carries no rate
-#endif
+    // The window's monitor (the primary before realize); 0 where the platform cannot tell (sf::VideoMode carries no rate)
+    m_desktop_cache.refresh_rate = static_cast<int>(std::lround(get_refresh_rate()));
     return m_desktop_cache;
 }
 
@@ -303,6 +300,8 @@ bool SFMLWindow::create_native_window()
     m_in_exclusive = state == sf::State::Fullscreen && m_renderWindow.isOpen();
     if (!m_renderWindow.isOpen())
         return false;
+    // A new window starts without the swap interval: set it on every create
+    m_renderWindow.setVerticalSyncEnabled(m_display.vsync);
 
     m_width = static_cast<int>(video_mode.size.x);
     m_height = static_cast<int>(video_mode.size.y);
@@ -380,23 +379,36 @@ void SFMLWindow::relink_window()
 
 void SFMLWindow::push_display_state()
 {
+    if (m_renderWindow.isOpen())
+        m_renderWindow.setVerticalSyncEnabled(m_display.vsync);
     if (SFMLRenderer* renderer = sfml_renderer())
     {
         renderer->set_fullscreen(render::is_fullscreen(m_display.mode));
         renderer->set_fullscreen_stretch(m_display.aspect == render::aspect_mode::stretch);
-        renderer->SetVSyncMode(m_display.vsync);
         renderer->SetFramerateLimit(current_frame_cap());
+        renderer->set_vsync_watch(m_display.vsync, get_refresh_rate());
     }
     update_cursor_clip();
 }
 
-int SFMLWindow::current_frame_cap() const
+double SFMLWindow::get_refresh_rate() const
+{
+    return hb::platform::get_window_refresh_rate(m_handle);
+}
+
+double SFMLWindow::current_frame_cap() const
 {
     if (!m_active && m_background_fps_limit > 0)
         return m_background_fps_limit;
-    // VSync paces to the monitor's current rate (in exclusive, the switched one) without SFML's blocking display()
-    if (m_display.vsync)
-        return hb::platform::get_monitor_refresh_rate();
+    // Real vsync: display() waits for the refresh, so a software cap would only beat against it (the
+    // renderer caps by itself if the driver ignores vsync: SFMLRenderer::set_vsync_watch)
+    if (m_display.vsync || m_display.refresh_rate <= 0)
+        return 0.0;
+    // A cap at the monitor's own rate takes its exact period (59.94, not 60), so frames do not drift against
+    // the refresh and drop one every few seconds
+    const double monitor_rate = get_refresh_rate();
+    if (monitor_rate > 0.0 && std::lround(monitor_rate) == m_display.refresh_rate)
+        return monitor_rate;
     return m_display.refresh_rate;
 }
 

@@ -78,6 +78,10 @@ public:
     virtual uint32_t get_fps() const { return 0; }
     virtual double get_delta_time() const { return 0.0; }     // Seconds between presented frames
     virtual double get_delta_time_ms() const { return 0.0; }   // Milliseconds between presented frames
+    // Running totals since start: texture images decoded and uploaded on demand, and the ms they took.
+    // A frame's share is the difference between two reads.
+    virtual uint64_t get_texture_load_count() const { return 0; }
+    virtual double get_texture_load_ms() const { return 0.0; }
 
     // ============== Primitive Rendering ==============
     // All rect-based primitives use (x, y, w, h) format, consistent with hb::shared::geometry::GameRectangle.

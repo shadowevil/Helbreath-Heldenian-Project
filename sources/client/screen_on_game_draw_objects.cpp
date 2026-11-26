@@ -522,10 +522,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_tile_spr[obj_spr]->CalculateBounds(ix - 16, iy - 16, obj_spr_frame);
 					if (config_manager::get().get_detail_level() == 0)
 					{
-						if (obj_spr < 100 + 11) m_game->m_tile_spr[100 + 4]->draw(ix - 16, iy - 16, obj_spr_frame);
-						else if (obj_spr < 100 + 23) m_game->m_tile_spr[100 + 9]->draw(ix - 16, iy - 16, obj_spr_frame);
-						else if (obj_spr < 100 + 32) m_game->m_tile_spr[100 + 23]->draw(ix - 16, iy - 16, obj_spr_frame);
-						else m_game->m_tile_spr[100 + 32]->draw(ix - 16, iy - 16, obj_spr_frame);
+						m_game->m_tile_spr[hb::client::tree_stand_in_sprite(obj_spr)]->draw(ix - 16, iy - 16, obj_spr_frame);
 					}
 					else
 					{

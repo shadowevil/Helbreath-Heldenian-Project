@@ -6,6 +6,7 @@
 #include "sfml_renderer.h"
 #include "sfml_window.h"
 #include "renderer_factory.h"
+#include "log.h"
 #include <SFML/Graphics/Image.hpp>
 #include "text_renderer.h"
 #include <SFML/Graphics/Sprite.hpp>
@@ -53,8 +54,7 @@ SFMLRenderer::SFMLRenderer()
     , m_fullscreen(false)
     , m_fullscreen_stretch(false)
     , m_upscale_smoothing(true)
-    , m_fps_limit(0)
-    , m_vsync(false)
+    , m_fps_limit(0.0)
     , m_skip_frame(false)
     , m_lastPresentTime(std::chrono::steady_clock::now())
     , m_targetFrameDuration(std::chrono::steady_clock::duration::zero())
@@ -262,24 +262,56 @@ bool SFMLRenderer::is_upscale_smoothing() const
     return m_upscale_smoothing;
 }
 
-void SFMLRenderer::SetFramerateLimit(int limit)
+void SFMLRenderer::SetFramerateLimit(double rate_hz)
 {
-    m_fps_limit = limit;
-    if (limit > 0)
+    m_requested_fps_limit = rate_hz > 0.0 ? rate_hz : 0.0;
+    apply_frame_cap();
+}
+
+void SFMLRenderer::set_vsync_watch(bool vsync, double monitor_hz)
+{
+    m_vsync_watch = vsync;
+    m_vsync_monitor_hz = monitor_hz > 0.0 ? monitor_hz : vsync_assumed_hz;
+    m_vsync_fallback_hz = 0.0;
+    m_vsync_samples.clear();
+    apply_frame_cap();
+}
+
+void SFMLRenderer::watch_vsync(double present_ms)
+{
+    // Only while vsync alone paces (no software cap requested, no fallback yet)
+    if (!m_vsync_watch || m_vsync_fallback_hz > 0.0 || m_requested_fps_limit > 0.0)
+        return;
+    m_vsync_samples.push_back(present_ms);
+    if (m_vsync_samples.size() < vsync_watch_frames)
+        return;
+    std::nth_element(m_vsync_samples.begin(), m_vsync_samples.begin() + m_vsync_samples.size() / 2, m_vsync_samples.end());
+    const double median_ms = m_vsync_samples[m_vsync_samples.size() / 2];
+    m_vsync_samples.clear();
+    const double period_ms = 1000.0 / m_vsync_monitor_hz;
+    if (median_ms < period_ms * vsync_ignored_ratio)
+    {
+        // The driver does not honour the swap interval (forced off): cap at the display's own rate instead
+        m_vsync_fallback_hz = m_vsync_monitor_hz;
+        apply_frame_cap();
+        hb::logger::warn("VSync is not pacing frames (median {:.2f} ms against a {:.2f} ms refresh): capping at {:.2f} Hz",
+            median_ms, period_ms, m_vsync_fallback_hz);
+    }
+}
+
+void SFMLRenderer::apply_frame_cap()
+{
+    m_fps_limit = m_requested_fps_limit > 0.0 ? m_requested_fps_limit : m_vsync_fallback_hz;
+    if (m_fps_limit > 0.0)
         m_targetFrameDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-            std::chrono::microseconds(1000000 / limit));
+            std::chrono::duration<double>(1.0 / m_fps_limit));
     else
         m_targetFrameDuration = std::chrono::steady_clock::duration::zero();
 }
 
-int SFMLRenderer::GetFramerateLimit() const
+double SFMLRenderer::GetFramerateLimit() const
 {
     return m_fps_limit;
-}
-
-void SFMLRenderer::SetVSyncMode(bool enabled)
-{
-    m_vsync = enabled;
 }
 
 void SFMLRenderer::begin_frame()
@@ -291,8 +323,8 @@ void SFMLRenderer::begin_frame()
     }
 
     // Engine-owned frame limiting: skip this frame if not enough time has elapsed
-    // Unlimited (0) always renders; VSync uses monitor refresh rate as the target
-    if (m_fps_limit > 0)
+    // Unlimited (0) always renders; so does vsync, whose present waits for the display (SFMLWindow sets 0)
+    if (m_fps_limit > 0.0)
     {
         auto now = std::chrono::steady_clock::now();
         if ((now - m_lastPresentTime) < m_targetFrameDuration)
@@ -620,7 +652,7 @@ void SFMLRenderer::end_frame()
         // Track frame metrics at the actual point of present
         auto now = std::chrono::steady_clock::now();
 
-        if (m_fps_limit > 0)
+        if (m_fps_limit > 0.0)
         {
             // Advance deadline by exact target duration to prevent timing drift
             // (snapping to 'now' would accumulate overshoot from sleep granularity)
@@ -634,6 +666,7 @@ void SFMLRenderer::end_frame()
         auto elapsed = std::chrono::duration<double>(now - m_lastPresentedFrameTime);
         m_delta_time = elapsed.count();
         m_lastPresentedFrameTime = now;
+        watch_vsync(m_delta_time * 1000.0);
 
         m_framesThisSecond++;
         m_fps_accumulator += m_delta_time;

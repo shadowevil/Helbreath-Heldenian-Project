@@ -12,6 +12,7 @@
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "performance_monitor.h"
+#include "frame_trace.h"
 #include "audio_manager.h"
 #include "weather_manager.h"
 #include "chat_manager.h"
@@ -38,6 +39,7 @@
 #ifdef TESTER_ONLY
 #include "dialog_box_item_creator.h"
 #endif // TESTER_ONLY
+#include <chrono>
 #include <string>
 #include <memory>
 #include <format>
@@ -573,6 +575,9 @@ void Screen_OnGame::on_update()
                 if (motion.m_is_moving && motion.m_progress >= 0.95f) {
                     m_game->m_player->m_Controller.set_command_available(true);
                     m_game->m_player->m_Controller.set_command_time(0);
+#ifdef DEF_CLAUDE_TESTING
+                    hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::movement);
+#endif
                 }
             }
         }
@@ -593,6 +598,9 @@ void Screen_OnGame::on_update()
                         (attack_end == 0 || m_time >= attack_end))) {
                         m_game->m_player->m_Controller.set_command_available(true);
                         m_game->m_player->m_Controller.set_command_time(0);
+#ifdef DEF_CLAUDE_TESTING
+                        hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::rotation);
+#endif
                     }
                 }
             }
@@ -619,6 +627,9 @@ void Screen_OnGame::on_update()
                 m_game->m_player->m_Controller.set_attack_end_time(0);
                 m_game->m_player->m_Controller.set_command_available(true);
                 m_game->m_player->m_Controller.set_command_time(0);
+#ifdef DEF_CLAUDE_TESTING
+                hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::attack_cooldown);
+#endif
             }
         }
     }
@@ -631,6 +642,9 @@ void Screen_OnGame::on_update()
         if (attack_end == 0 || now >= attack_end) {
             m_game->m_player->m_Controller.set_command_available(true);
             m_game->m_player->m_Controller.set_command_time(0);
+#ifdef DEF_CLAUDE_TESTING
+            hb::client::frame_trace::get().note_unlock(hb::client::unlock_path::animation_end);
+#endif
         }
     }
     weather_manager::get().update(m_game->m_cur_time);
@@ -722,6 +736,19 @@ void Screen_OnGame::on_render()
         m_sModY = val % 32;
     }
 
+#ifdef DEF_CLAUDE_TESTING
+    {
+        // The camera as drawn and the player's tile motion it followed (frame_trace, HH-0141)
+        const int trace_dx = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
+        const int trace_dy = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
+        EntityMotion motion{};
+        if (trace_dx >= 0 && trace_dx < MapDataSizeX && trace_dy >= 0 && trace_dy < MapDataSizeY)
+            motion = m_game->m_map_data->m_data[trace_dx][trace_dy].m_motion;
+        hb::client::frame_trace::get().note_world(time, m_game->m_Camera.get_x(), m_game->m_Camera.get_y(),
+            motion.m_is_moving, motion.m_progress, motion.m_current_offset_x, motion.m_current_offset_y);
+    }
+#endif
+
     // Main scene rendering: world pass into the logical-size world target
     m_game->m_Renderer->begin_world();
 
@@ -737,7 +764,14 @@ void Screen_OnGame::on_render()
     draw_tile_grid();
 
     FrameTiming::begin_profile(ProfileStage::draw_objects);
+#ifdef DEF_CLAUDE_TESTING
+    const auto draw_objects_start = std::chrono::steady_clock::now();
+#endif
     draw_objects(m_pivot_x, m_pivot_y, m_sDivX, m_sDivY, m_sModX, m_sModY, m_world_mouse_x, m_world_mouse_y);
+#ifdef DEF_CLAUDE_TESTING
+    hb::client::frame_trace::get().note_draw_objects(
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - draw_objects_start).count());
+#endif
     FrameTiming::end_profile(ProfileStage::draw_objects);
 
     FrameTiming::begin_profile(ProfileStage::draw_effects);

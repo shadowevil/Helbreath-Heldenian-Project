@@ -225,6 +225,9 @@ public:
 	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
 	void chat_msg_handler(char * packet_data);
 	void release_unused_sprites();
+	// Pin the current map's tile and object sprites against release_unused_sprites and preload the ones
+	// around the player's start (HH-0141); call after the map file and pivot are set
+	void pin_map_tile_sprites();
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
 	void log_recv_msg_handler(char* data, uint32_t msg_size);
@@ -320,6 +323,7 @@ public:
 	std::unique_ptr<hb::shared::sprite::ISpriteFactory> m_sprite_factory;  // Sprite factory for creating sprites
 	hb::shared::sprite::SpriteCollection m_sprite;
 	hb::shared::sprite::SpriteCollection m_tile_spr;
+	std::vector<bool> m_map_tile_sprite_pins;  // m_tile_spr indices the current map uses: kept loaded while on it
 	bool m_holiday_tiles_active = false;
 	hb::shared::sprite::SpriteCollection m_effect_sprites;
 	hb::shared::sprite::SpriteCollection m_item_sprites;	// Atlas: [0]=equip, [1]=ground, [2]=pack
