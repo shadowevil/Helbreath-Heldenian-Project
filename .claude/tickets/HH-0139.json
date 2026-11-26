@@ -1,7 +1,7 @@
 {
   "id": "HH-0139",
   "summary": "Direction-Bow can hit its main target up to 8 times per arrow",
-  "status": "open",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,53 +11,53 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:35Z",
-  "updated": "2026-11-26T20:28:38Z",
+  "updated": "2026-11-26T21:45:41Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "In the attack handler the Direction-Bow (item 874) walks tiles 2..9 along the aim line and hits each owner; the extra hit on the main target (`abs(tdX-dX)<=1 && abs(tdY-dY)<=1`) sits inside that loop, so a target near the aim point is hit once per pass, up to 8 times (`sources/server/game.cpp:5774` as of 2026-11-26). Read from code, not tested.\n\n**Done when:** the main target is hit once per arrow, checked against the Original-Helbreath source, and tested live.\n\nSource: action-system server trace, 2026-11-26.",
+  "body": "In the attack handler the Direction-Bow (item 874) walks tiles 2..9 along the aim line and hits each owner; the extra hit on the main target (`abs(tdX-dX)<=1 && abs(tdY-dY)<=1`) sits inside that loop, so a target near the aim point is hit once per pass, up to 8 times (`sources/server/game.cpp:5774` as of 2026-11-26). Read from code, not tested.\n\n**Done when:** the main target is hit once per arrow, checked against the Original-Helbreath source, and tested live.\n\nSource: action-system server trace, 2026-11-26.\n\n**2026-11-26 editor:** G1 S1: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp, iClientMotion_Attack_Handler (~line 10798) walks i=1..11 and hits each tile owner once (bDirArrowNotTgt FALSE when tile == target); its separate \"Arrow on target\" hit is commented out. So the original has no extra main hit inside the loop; the repeat is a port bug (3.82 itself hits the target once, at most). G1 S2: not reproduced live (needs bow+target); code reasoning only, the main-hit condition is loop-invariant so it fired 8 times; PM does the live test. G2 S1: game.cpp Direction-Bow block: main hit hoisted after the loop (arrow_use=false keeps arrow consumption), loop skips the target tile when the main hit runs so the target is hit exactly once; no second copy of the loop exists (other GetPoint2 users are spells/NPC). Server Debug build: 0 errors, 0 warnings. Checkpoint cdc93d95.\n\n**2026-11-26 editor (G4):** Original 3.82 Misc.cpp CMisc::GetPoint2 also stops after dx+1/dy+1 steps (goto CALC_OK on iCnt>=iCount) and its Game.cpp loop (i=1..11) has no dedupe, so 3.82 repeats the overshoot tile too; we dedupe anyway per PM. Fix: game.cpp Direction-Bow loop skips a pass whose tile equals the previous pass tile. Build 0 errors. Checkpoint 3e510a6a.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Confirm against the original",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Compare the Direction-Bow loop with the Original-Helbreath source",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:43:07Z",
+          "done": "2026-11-26T21:43:15Z"
         },
         {
           "id": "S2",
           "title": "Reproduce the repeated hits on a test target",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:43:15Z",
+          "done": "2026-11-26T21:43:15Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Fix",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Hit the main target once per arrow (move the extra hit out of the tile loop)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:43:36Z",
+          "done": "2026-11-26T21:43:36Z"
         },
         {
           "id": "S2",
           "title": "Build the server and review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:43:36Z",
+          "done": "2026-11-26T21:45:41Z"
         }
       ]
     },
@@ -72,6 +72,34 @@
           "status": "pending",
           "started": null,
           "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Overshoot tile repeats",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Check original GetPoint2 and loop",
+          "status": "done",
+          "started": "2026-11-26T21:45:40Z",
+          "done": "2026-11-26T21:45:40Z"
+        },
+        {
+          "id": "S2",
+          "title": "Skip consecutive repeated tiles",
+          "status": "done",
+          "started": "2026-11-26T21:45:40Z",
+          "done": "2026-11-26T21:45:40Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build server",
+          "status": "done",
+          "started": "2026-11-26T21:45:40Z",
+          "done": "2026-11-26T21:45:40Z"
         }
       ]
     }

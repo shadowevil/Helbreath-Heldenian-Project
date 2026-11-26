@@ -28,7 +28,7 @@ Commands and layout: `.claude/docs/build.md`. Windows: `powershell -ExecutionPol
 - **Build** writes `bin/<project>/<Config>/`; every other artifact goes to repo-root `build/`. `sources/` holds sources only.
 - **Deploy** assembles `game/client/` and `game/server/` from `bin/`, `staged/` and DBs generated from `sources/database/`; `--dry-run` first after changing it.
 - **`staged/` is the tracked source of truth for static files; edit them there, never in `game/`.** `game/`, `bin/` and `build/` are gitignored output.
-- **Never wipe runtime state in `game/`:** account DBs (password hashes), logs, and generated configs (client `settings.json`, server `server_config.json`, `gameconfigs/`). Deploy must not overwrite them.
+- **Never wipe runtime state in `game/`:** account DBs (password hashes), logs, and generated configs (client `settings.json`, server `server.local.json` and its `.imported` marker, the legacy `server_config.json`, `gameconfigs/`). Deploy must not overwrite them.
 
 ## Workflow
 

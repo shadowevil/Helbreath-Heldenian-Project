@@ -5680,15 +5680,23 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 				item_index = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
 				if (item_index != -1 && m_client_list[client_h]->m_item_list[item_index] != 0) {
 					if (m_client_list[client_h]->m_item_list[item_index]->m_id_num == 874) { // Directional bow
+						// The main target is hit once per arrow, after the line walk; the walk skips its tile.
+						const bool hit_main_target = (abs(tdX - dX) <= 1) && (abs(tdY - dY) <= 1);
+						// GetPoint2 stops stepping past the aim point, so later passes repeat the overshoot tile: hit each tile once.
+						int prev_x = -1, prev_y = -1;
 						for(int i = 2; i < 10; i++) {
 							err = 0;
 							CMisc::GetPoint2(sX, sY, dX, dY, &tX, &tY, &err, i);
+							if ((tX == prev_x) && (tY == prev_y)) continue;
+							prev_x = tX;
+							prev_y = tY;
+							if (hit_main_target && (tX == dX) && (tY == dY)) continue;
 							m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, tX, tY);
 							exp += m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, tX, tY, type, near_attack, is_dash, true);
-							if ((abs(tdX - dX) <= 1) && (abs(tdY - dY) <= 1)) {
-								m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
-								exp += m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
-							}
+						}
+						if (hit_main_target) {
+							m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
+							exp += m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
 						}
 					}
 					else if (m_client_list[client_h]->m_item_list[item_index]->m_id_num == 873) { // Firebow
