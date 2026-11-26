@@ -5,8 +5,6 @@ namespace hb::client::sprite_id
 
 // Interface sprite IDs
 constexpr int InterfaceSprFonts             = 22;
-constexpr int InterfaceFont1                = 30;
-constexpr int InterfaceFont2                = 31;
 
 constexpr int InterfaceNdInventory          = 67;
 constexpr int InterfaceNdCrusade            = 72;

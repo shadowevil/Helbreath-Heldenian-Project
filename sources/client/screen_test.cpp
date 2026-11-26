@@ -33,31 +33,13 @@ void Screen_Test::on_initialize()
 void Screen_Test::load_bitmap_fonts()
 {
 	// Skip if already loaded
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap1))
+	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Numbers))
 		return;
 
-	// load sprite_fonts sprites
+	// load sprite_fonts sprites (sprites 0, 1 and 3 are empty placeholders)
 	hb::shared::sprite::SpriteLoader::open("interface/sprite_fonts", [&](hb::shared::sprite::SpriteLoader& loader) {
-		m_game->m_sprite[InterfaceFont1] = loader.get_sprite(0, false);
-		m_game->m_sprite[InterfaceFont2] = loader.get_sprite(1, false);
 		m_game->m_sprite[InterfaceSprFonts] = loader.get_sprite(2, false);
 	});
-
-	// Create bitmap fonts from the loaded sprites
-	// Font 1: Characters '!' (33) to 'z' (122)
-	if (m_game->m_sprite[InterfaceFont1])
-	{
-		hb::shared::text::load_bitmap_font(GameFont::Bitmap1,
-			m_game->m_sprite[InterfaceFont1].get(), '!', 'z', 0,
-			GameFont::GetFontSpacing(GameFont::Bitmap1));
-	}
-
-	// Font 2: Characters ' ' (32) to '~' (126) - uses dynamic spacing
-	if (m_game->m_sprite[InterfaceFont2])
-	{
-		hb::shared::text::load_bitmap_font_dynamic(GameFont::Bitmap2,
-			m_game->m_sprite[InterfaceFont2].get(), ' ', '~', 0);
-	}
 
 	// Number font: Digits '0' to '9', frame offset 30 in sprite_fonts sprite 2
 	if (m_game->m_sprite[InterfaceSprFonts])
@@ -67,7 +49,7 @@ void Screen_Test::load_bitmap_fonts()
 			GameFont::GetFontSpacing(GameFont::Numbers));
 	}
 
-	// SprFont3_*: the pixel fonts that replaced sheet 003
+	// Bitmap1, Bitmap2, SprFont3_*: the pixel fonts that replaced sheets 000, 001 and 003
 	if (const char* failed = GameFont::load_pixel_fonts())
 		hb::logger::error("Cannot load pixel font {}", failed);
 }
@@ -119,35 +101,23 @@ void Screen_Test::on_render()
 	              &Screen_Test::Legacy_PutAlignedString,
 	              &Screen_Test::New_DrawTextCentered);
 
-	// ============== Bitmap Font Tests ==============
-	// Only run these if bitmap fonts are loaded
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap1))
-	{
-		render_test_row(row++, "Bitmap1: Highlight (SprFont)",
-		              &Screen_Test::Legacy_PutString_SprFont,
-		              &Screen_Test::New_DrawText_Bitmap1_Highlight);
+	// ============== Pixel Font Tests ==============
+	// Bitmap1 and Bitmap2 are TTF pixel fonts now (Black Chancery, AvQest), always registered by load_bitmap_fonts
+	render_test_row(row++, "Bitmap1: Highlight (SprFont)",
+	              &Screen_Test::Legacy_PutString_SprFont,
+	              &Screen_Test::New_DrawText_Bitmap1_Highlight);
 
-		render_test_row(row++, "Bitmap1: Raw Sprite Shadow (SprFont2)",
-		              &Screen_Test::Legacy_PutString_SprFont2,
-		              &Screen_Test::New_DrawText_Bitmap1_Integrated);
-	}
-	else
-	{
-		// Show placeholder if fonts not loaded
-		int y = HEADER_HEIGHT + (row++ - m_scrollOffset) * ROW_HEIGHT;
-		hb::shared::text::draw_text(GameFont::Default, LEFT_COLUMN_X, y, "Bitmap fonts not loaded - run through Loading screen first", hb::shared::text::TextStyle::from_color(hb::shared::render::Color(255, 100, 100)));
-	}
+	render_test_row(row++, "Bitmap1: Raw Sprite Shadow (SprFont2)",
+	              &Screen_Test::Legacy_PutString_SprFont2,
+	              &Screen_Test::New_DrawText_Bitmap1_Integrated);
 
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap2))
-	{
-		render_test_row(row++, "Bitmap2: Drop Shadow (SprFont3)",
-		              &Screen_Test::Legacy_PutString_SprFont3,
-		              &Screen_Test::New_DrawText_Bitmap2_DropShadow);
+	render_test_row(row++, "Bitmap2: Drop Shadow (SprFont3)",
+	              &Screen_Test::Legacy_PutString_SprFont3,
+	              &Screen_Test::New_DrawText_Bitmap2_DropShadow);
 
-		render_test_row(row++, "Bitmap2: Transparent (SprFont3 trans)",
-		              &Screen_Test::Legacy_PutString_SprFont3_Trans,
-		              &Screen_Test::New_DrawText_Bitmap2_Transparent);
-	}
+	render_test_row(row++, "Bitmap2: Transparent (SprFont3 trans)",
+	              &Screen_Test::Legacy_PutString_SprFont3_Trans,
+	              &Screen_Test::New_DrawText_Bitmap2_Transparent);
 
 	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Numbers))
 	{
@@ -241,34 +211,22 @@ void Screen_Test::Legacy_PutAlignedString(int x, int y)
 
 void Screen_Test::Legacy_PutString_SprFont(int x, int y)
 {
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap1))
-	{
-		hb::shared::text::draw_text(GameFont::Bitmap1, x, y, "Hello World", hb::shared::text::TextStyle::with_highlight(GameColors::UIDisabled));
-	}
+	hb::shared::text::draw_text(GameFont::Bitmap1, x, y, "Hello World", hb::shared::text::TextStyle::with_highlight(GameColors::UIDisabled));
 }
 
 void Screen_Test::Legacy_PutString_SprFont2(int x, int y)
 {
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap1))
-	{
-		hb::shared::text::draw_text(GameFont::Bitmap1, x, y, "Hello World", hb::shared::text::TextStyle::with_integrated_shadow(hb::shared::render::Color(255, 200, 100)));
-	}
+	hb::shared::text::draw_text(GameFont::Bitmap1, x, y, "Hello World", hb::shared::text::TextStyle::with_integrated_shadow(hb::shared::render::Color(255, 200, 100)));
 }
 
 void Screen_Test::Legacy_PutString_SprFont3(int x, int y)
 {
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap2))
-	{
-		hb::shared::text::draw_text(GameFont::Bitmap2, x, y, "Hello World", hb::shared::text::TextStyle::with_two_point_shadow(hb::shared::render::Color(100, 200, 255)));
-	}
+	hb::shared::text::draw_text(GameFont::Bitmap2, x, y, "Hello World", hb::shared::text::TextStyle::with_two_point_shadow(hb::shared::render::Color(100, 200, 255)));
 }
 
 void Screen_Test::Legacy_PutString_SprFont3_Trans(int x, int y)
 {
-	if (hb::shared::text::is_bitmap_font_loaded(GameFont::Bitmap2))
-	{
-		hb::shared::text::draw_text(GameFont::Bitmap2, x, y, "Transparent", hb::shared::text::TextStyle::from_color(GameColors::UIWhite).with_alpha(0.7f));
-	}
+	hb::shared::text::draw_text(GameFont::Bitmap2, x, y, "Transparent", hb::shared::text::TextStyle::from_color(GameColors::UIWhite).with_alpha(0.7f));
 }
 
 void Screen_Test::Legacy_PutString_SprNum(int x, int y)

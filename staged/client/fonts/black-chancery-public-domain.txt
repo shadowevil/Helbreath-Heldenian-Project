@@ -1,0 +1,3 @@
+Black Chancery, from Doug Miles' Black Chancery bitmap font. Outlines by Earl Allen and Doug Miles. Public domain, as stated in the font's name table (fsType 0, installable).
+
+Shipped as black_chancery_lining.ttf: the outlines are the original's (source black_chancery.ttf, sha256 532c89b9841cfbced0f4337863d6b062f4e8b92902f73d369bd302a2b39234d2), except that the ten digits are redrawn as lining figures. Each digit is stretched vertically so its ink runs from the baseline to the cap height, and all ten share one 450 unit advance with the ink centred, so numbers sit on the baseline and line up in columns. The name table says "Lining". Done with fontTools for HH-0080 (the old interface font's digits were lining, 12 px tall).

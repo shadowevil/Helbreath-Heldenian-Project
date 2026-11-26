@@ -167,27 +167,12 @@ void Screen_Loading::LoadStage_Interface()
         m_game->m_sprite[InterfaceNdInventory] = loader.get_sprite(6, false);
     });
 
-    // load sprite_fonts sprites (font1, font2, sprfonts + number font). Sprite 3 is an empty placeholder: its
-    // fonts became the TTF pixel fonts below (HH-0090)
+    // load the sprite_fonts sprite that is left (the number font). Sprites 0, 1 and 3 are empty placeholders:
+    // their fonts became the TTF pixel fonts below (HH-0080, HH-0090); they stay in the manifest because
+    // sprites are loaded by position
     hb::shared::sprite::SpriteLoader::open("interface/sprite_fonts", [&](hb::shared::sprite::SpriteLoader& loader) {
-        m_game->m_sprite[InterfaceFont1] = loader.get_sprite(0, false);
-        m_game->m_sprite[InterfaceFont2] = loader.get_sprite(1, false);
         m_game->m_sprite[InterfaceSprFonts] = loader.get_sprite(2, false);
     });
-
-    // Create and register bitmap fonts with TextLib
-    // Font 1: Characters '!' (33) to 'z' (122)
-    if (m_game->m_sprite[InterfaceFont1])
-    {
-        hb::shared::text::load_bitmap_font(GameFont::Bitmap1, m_game->m_sprite[InterfaceFont1].get(),
-            '!', 'z', 0, GameFont::GetFontSpacing(GameFont::Bitmap1));
-    }
-
-    // Font 2: Characters ' ' (32) to '~' (126), uses dynamic spacing from sprite frames
-    if (m_game->m_sprite[InterfaceFont2])
-    {
-        hb::shared::text::load_bitmap_font_dynamic(GameFont::Bitmap2, m_game->m_sprite[InterfaceFont2].get(), ' ', '~', 0);
-    }
 
     // Number font: Digits '0' to '9', frame offset 30 in InterfaceSprFonts
     if (m_game->m_sprite[InterfaceSprFonts])
@@ -196,7 +181,8 @@ void Screen_Loading::LoadStage_Interface()
             '0', '9', 30, GameFont::GetFontSpacing(GameFont::Numbers));
     }
 
-    // The damage-number / status fonts (SprFont3_*): TTF recreations of the old sheet 003, laid out as it was
+    // The interface fonts (Bitmap1, Bitmap2) and the damage-number / status fonts (SprFont3_*): TTFs laid out
+    // as the old sheets 000, 001 and 003 were
     if (const char* failed = GameFont::load_pixel_fonts())
         hb::logger::error("Cannot load pixel font {}", failed);
 
