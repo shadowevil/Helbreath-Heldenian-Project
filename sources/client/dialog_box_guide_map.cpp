@@ -57,11 +57,23 @@ bool DialogBox_GuideMap::is_hit_testable() const
 
 void DialogBox_GuideMap::widget_origin(short& sX, short& sY) const
 {
+	// Within 20 of a side the map docks to the window's edge, not the 800x600 UI rect's: the two differ in a
+	// widescreen window or stretch (the screen extent then runs past 0..800), and coincide in letterbox
+	int left = 0;
+	int right = LOGICAL_WIDTH();
+	int top = 0;
+	if (m_game->m_Renderer)
+	{
+		const hb::shared::render::screen_extent extent = m_game->m_Renderer->get_screen_extent();
+		left = static_cast<int>(std::floor(extent.x));
+		right = static_cast<int>(std::ceil(extent.x + extent.width));
+		top = static_cast<int>(std::floor(extent.y));
+	}
 	sX = m_x;
 	sY = m_y;
-	if (sX < 20) sX = 0;
-	if (sY < 20) sY = 0;
-	if (sX > LOGICAL_WIDTH() - widget_size - 20) sX = LOGICAL_WIDTH() - widget_size;
+	if (sX < 20) sX = static_cast<short>(left);
+	if (sY < 20) sY = static_cast<short>(top);
+	if (sX > LOGICAL_WIDTH() - widget_size - 20) sX = static_cast<short>(right - widget_size);
 	if (sY > 547 - widget_size - 20) sY = 547 - widget_size;
 }
 
@@ -85,17 +97,16 @@ void DialogBox_GuideMap::on_update()
 	if (!is_active())
 		return;
 
+	// Keep the dialog's own rect on the docked spot, so hit-testing and dragging match what is drawn (a drag
+	// sets m_x and m_y from the mouse each frame, so this does not fight it)
+	widget_origin(m_x, m_y);
+
 	// the config holds the tier, so the sys menu and the keys stay in step with the map
 	m_minimap.set_zoom_level(config_manager::get().get_minimap_zoom_level());
 
 	const short wheel_delta = hb::shared::input::get_mouse_wheel_delta();
-	if (wheel_delta != 0)
-	{
-		short sX, sY;
-		widget_origin(sX, sY);
-		if (mouse_in_widget(sX, sY))
-			step_zoom(wheel_delta > 0 ? 1 : -1);
-	}
+	if (wheel_delta != 0 && mouse_in_widget(m_x, m_y))
+		step_zoom(wheel_delta > 0 ? 1 : -1);
 }
 
 void DialogBox_GuideMap::draw_border(short sX, short sY)
