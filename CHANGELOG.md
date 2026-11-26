@@ -295,3 +295,5 @@ The server no longer crashes when it shuts down (HH-0155): monsters were deleted
 Smoothness round 3 (HH-0141): the vsync fallback no longer switches on and off on 144 Hz monitors and stays put after a few tries, a screen refresh that waits now counts as proof that vsync works, thin HD lines no longer shimmer at window scales under 2x with smoothing off, and chat bubbles stay lined up with the name above a walking monster or player.
 
 Server internals, action overhaul P4 begins (HH-0135): monster health changes go through the same single function as players, and monster moves and attacks enter the shared action pipeline. Gameplay is unchanged.
+
+A character that dies while logged out now logs back in alive with 30 HP, as in 3.82, instead of standing at 0 HP with a Restart that did nothing (HH-0160). The 30 HP save rule was lost when saves moved to SQLite in January.

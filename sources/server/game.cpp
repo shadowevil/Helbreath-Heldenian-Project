@@ -4586,7 +4586,9 @@ bool CGame::load_player_data_from_db(int client_h)
 
 	m_client_list[client_h]->m_x = (short)state.map_x;
 	m_client_list[client_h]->m_y = (short)state.map_y;
-	health::set(*this, health::player(client_h), state.hp, hp_cause::load);
+	// Rows saved at 0 HP before the save clamp (HH-0160) load alive with 30 HP, matching the 3.82 save
+	constexpr int dead_save_hp = 30;
+	health::set(*this, health::player(client_h), state.hp > 0 ? state.hp : dead_save_hp, hp_cause::load);
 	m_client_list[client_h]->m_mp = state.mp;
 	m_client_list[client_h]->m_sp = state.sp;
 	m_client_list[client_h]->m_level = state.level;

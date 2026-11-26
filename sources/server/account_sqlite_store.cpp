@@ -1596,7 +1596,9 @@ bool SaveCharacterSnapshot(sqlite3* db, const CClient* client)
     ok &= PrepareAndBindText(stmt, idx++, client->m_map_name);
     ok &= (sqlite3_bind_int(stmt, idx++, client->m_x) == SQLITE_OK);
     ok &= (sqlite3_bind_int(stmt, idx++, client->m_y) == SQLITE_OK);
-    ok &= (sqlite3_bind_int(stmt, idx++, client->m_hp) == SQLITE_OK);
+    // A dead character is saved with 30 HP, as 3.82 did, so it logs back in alive at the respawn point (HH-0160)
+    constexpr int dead_save_hp = 30;
+    ok &= (sqlite3_bind_int(stmt, idx++, client->m_hp > 0 ? client->m_hp : dead_save_hp) == SQLITE_OK);
     ok &= (sqlite3_bind_int(stmt, idx++, client->m_mp) == SQLITE_OK);
     ok &= (sqlite3_bind_int(stmt, idx++, client->m_sp) == SQLITE_OK);
     ok &= (sqlite3_bind_int(stmt, idx++, client->m_level) == SQLITE_OK);
