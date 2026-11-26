@@ -5,6 +5,7 @@
 
 #include "sfml_renderer.h"
 #include "sfml_window.h"
+#include "sfml_sprite.h"
 #include "renderer_factory.h"
 #include "log.h"
 #include <SFML/Graphics/Image.hpp>
@@ -151,7 +152,10 @@ bool SFMLRenderer::CreateRenderTextures()
     m_world_clip = logical_area();
     m_screen_clip = m_world_clip;
 
-    // Create the world render texture
+    // Create the world render texture at logical size; begin_world grows it for a larger world rect
+    // A new context gets another try at a supersampled target
+    m_world_supersample = 1;
+    m_world_supersample_limit = max_world_supersample;
     if (!m_world_target.resize({static_cast<unsigned int>(m_width), static_cast<unsigned int>(m_height)}))
     {
         printf("[ERROR] SFMLRenderer::CreateRenderTextures - Failed to create world target\n");
@@ -199,6 +203,7 @@ const sf::Shader* SFMLRenderer::get_additive_offset_shader() const
 void SFMLRenderer::SetRenderWindow(sf::RenderWindow* window)
 {
     m_render_window = window;
+    m_vsync_window_changed = true;  // a new context: the next set_vsync_watch judges vsync afresh
     if (!window)
         m_in_world = false;  // No window to composite onto; route_to_screen falls back to the world target
 
@@ -270,33 +275,117 @@ void SFMLRenderer::SetFramerateLimit(double rate_hz)
 
 void SFMLRenderer::set_vsync_watch(bool vsync, double monitor_hz)
 {
+    // A re-push of the same state (every screen transition re-applies the display settings) keeps what the
+    // watch found; vsync toggled, another refresh rate or a new window (its own context) starts it again
+    const double rate = monitor_hz > 0.0 ? monitor_hz : 0.0;
+    const bool unchanged = !m_vsync_window_changed && vsync == m_vsync_watch
+        && std::abs(rate - m_vsync_monitor_hz) < vsync_rate_tolerance_hz;
     m_vsync_watch = vsync;
-    m_vsync_monitor_hz = monitor_hz > 0.0 ? monitor_hz : vsync_assumed_hz;
-    m_vsync_fallback_hz = 0.0;
-    m_vsync_samples.clear();
+    m_vsync_monitor_hz = rate;
+    m_vsync_window_changed = false;
+    if (!unchanged)
+    {
+        m_vsync_fallback_hz = 0.0;
+        m_vsync_unpaced_windows = 0;
+        m_vsync_samples.clear();
+    }
     apply_frame_cap();
+}
+
+// Gap statistics over one sorted watch window (SFMLRenderer::watch_vsync)
+namespace
+{
+    double sorted_percentile(const std::vector<double>& sorted, double p)
+    {
+        return sorted[static_cast<std::size_t>(p * static_cast<double>(sorted.size() - 1))];
+    }
+
+    // Share of gaps within tolerance of a whole multiple of period: a paced display that misses a refresh
+    // presents after two or three periods, never between them
+    double share_on_period_grid(const std::vector<double>& gaps, double period_ms, double tolerance)
+    {
+        std::size_t on_grid = 0;
+        for (const double gap : gaps)
+        {
+            const double multiple = (std::max)(1.0, std::round(gap / period_ms));
+            on_grid += std::abs(gap - multiple * period_ms) <= period_ms * tolerance;
+        }
+        return static_cast<double>(on_grid) / static_cast<double>(gaps.size());
+    }
 }
 
 void SFMLRenderer::watch_vsync(double present_ms)
 {
-    // Only while vsync alone paces (no software cap requested, no fallback yet)
-    if (!m_vsync_watch || m_vsync_fallback_hz > 0.0 || m_requested_fps_limit > 0.0)
+    // Only while vsync paces, or the fallback cap stands in for it; a requested software cap paces by itself
+    if (!m_vsync_watch || m_requested_fps_limit > 0.0)
         return;
     m_vsync_samples.push_back(present_ms);
     if (m_vsync_samples.size() < vsync_watch_frames)
         return;
-    std::nth_element(m_vsync_samples.begin(), m_vsync_samples.begin() + m_vsync_samples.size() / 2, m_vsync_samples.end());
-    const double median_ms = m_vsync_samples[m_vsync_samples.size() / 2];
+    std::sort(m_vsync_samples.begin(), m_vsync_samples.end());
+    const double median_ms = sorted_percentile(m_vsync_samples, 0.5);
+    const double low_spread_ms = median_ms - sorted_percentile(m_vsync_samples, 0.1);
+    const double quartile_spread_ms = sorted_percentile(m_vsync_samples, 0.75) - sorted_percentile(m_vsync_samples, 0.25);
+    const double grid_share = share_on_period_grid(m_vsync_samples, median_ms, vsync_grid_tolerance);
     m_vsync_samples.clear();
-    const double period_ms = 1000.0 / m_vsync_monitor_hz;
-    if (median_ms < period_ms * vsync_ignored_ratio)
+
+    if (m_vsync_fallback_hz > 0.0)
     {
-        // The driver does not honour the swap interval (forced off): cap at the display's own rate instead
-        m_vsync_fallback_hz = m_vsync_monitor_hz;
-        apply_frame_cap();
-        hb::logger::warn("VSync is not pacing frames (median {:.2f} ms against a {:.2f} ms refresh): capping at {:.2f} Hz",
-            median_ms, period_ms, m_vsync_fallback_hz);
+        // Under the fallback cap an ignored swap interval presents on the cap's own steady period; gaps spread
+        // over whole refreshes instead mean the display paces after all (the driver honours vsync again, or
+        // the verdict was wrong): lift the cap
+        if (quartile_spread_ms > (1000.0 / m_vsync_fallback_hz) * vsync_recovered_spread_ratio)
+        {
+            hb::logger::log("VSync is pacing frames again (p25-p75 spread {:.2f} ms under the {:.2f} Hz cap): cap lifted",
+                quartile_spread_ms, m_vsync_fallback_hz);
+            m_vsync_fallback_hz = 0.0;
+            m_vsync_unpaced_windows = 0;
+            apply_frame_cap();
+        }
+        return;
     }
+
+    if (m_vsync_monitor_hz > 0.0)
+    {
+        // Against the known refresh period
+        if (median_ms >= (1000.0 / m_vsync_monitor_hz) * vsync_ignored_ratio)
+            return;
+    }
+    else
+    {
+        // The platform cannot tell the rate (Linux): vsync-paced gaps sit on whole multiples of one period (a
+        // missed refresh is two) with little spread below the median, at a period no display beats. Only
+        // several unpaced windows in a row count, so a hitch or a burst of missed refreshes does not cap.
+        // A steady CPU-bound rate with vsync ignored also sits on a grid, so it is not caught here.
+        const bool paced = median_ms >= 1000.0 / vsync_fastest_plausible_hz
+            && grid_share >= vsync_paced_grid_share
+            && low_spread_ms <= median_ms * vsync_paced_spread_ratio;
+        if (paced)
+        {
+            m_vsync_unpaced_windows = 0;
+            return;
+        }
+        if (++m_vsync_unpaced_windows < vsync_unpaced_windows_needed)
+            return;
+    }
+
+    // The window may have moved to a faster monitor since the rate was read: judge again at the new rate
+    if (m_render_window && m_vsync_monitor_hz > 0.0)
+    {
+        const double current_hz = hb::platform::get_window_refresh_rate(m_render_window->getNativeHandle());
+        if (current_hz > 0.0 && std::abs(current_hz - m_vsync_monitor_hz) >= vsync_rate_tolerance_hz)
+        {
+            m_vsync_monitor_hz = current_hz;
+            return;
+        }
+    }
+
+    // The driver does not honour the swap interval (forced off): cap at the display's own rate instead
+    m_vsync_fallback_hz = m_vsync_monitor_hz > 0.0 ? m_vsync_monitor_hz : vsync_assumed_hz;
+    apply_frame_cap();
+    m_vsync_unpaced_windows = 0;
+    hb::logger::warn("VSync is not pacing frames (median {:.2f} ms, p10-p50 spread {:.2f} ms, {:.0f}% on its grid, monitor {:.2f} Hz): capping at {:.2f} Hz",
+        median_ms, low_spread_ms, grid_share * 100.0, m_vsync_monitor_hz, m_vsync_fallback_hz);
 }
 
 void SFMLRenderer::apply_frame_cap()
@@ -307,6 +396,16 @@ void SFMLRenderer::apply_frame_cap()
             std::chrono::duration<double>(1.0 / m_fps_limit));
     else
         m_targetFrameDuration = std::chrono::steady_clock::duration::zero();
+}
+
+uint64_t SFMLRenderer::get_resident_gpu_bytes() const
+{
+    return SFMLSprite::resident_gpu_bytes();
+}
+
+uint64_t SFMLRenderer::get_resident_cpu_bytes() const
+{
+    return SFMLSprite::resident_cpu_bytes();
 }
 
 double SFMLRenderer::GetFramerateLimit() const
@@ -464,11 +563,12 @@ void SFMLRenderer::apply_target_view()
 
     const sf::Vector2f logical(static_cast<float>(m_width), static_cast<float>(m_height));
 
-    // The logical region the view shows and where it lands on the current target, in target pixels
+    // The logical region the view shows and where it lands on the current target, in target pixels.
+    // The world view starts at the sub-pixel origin and fills the whole (possibly supersampled) world target.
+    const sf::Vector2f target_size = m_in_world ? world_target_size() : m_output_size;
     const screen_mapping mapping = m_in_world
-        ? screen_mapping{sf::FloatRect({0.f, 0.f}, logical), sf::FloatRect({0.f, 0.f}, logical)}
+        ? screen_mapping{sf::FloatRect(m_world_subpixel, logical), sf::FloatRect({0.f, 0.f}, target_size)}
         : current_screen_mapping();
-    const sf::Vector2f target_size = m_in_world ? logical : m_output_size;
     const sf::FloatRect& area = mapping.viewport;
     sf::View view(mapping.view);
     if (!m_in_world)
@@ -515,14 +615,63 @@ void SFMLRenderer::begin_world()
     if (m_in_world || !m_texturesCreated)
         return;
 
+    fit_world_target();
+
     m_in_world = true;
     m_target = &m_world_target;
     m_world_clip = logical_area();
+    m_world_subpixel = {0.0f, 0.0f};
     apply_target_view();
 
     // Clear to TRANSPARENT black (alpha=0) so that sprite alpha compositing works correctly;
     // the composite in end_world draws it over the window's black clear
     m_world_target.clear(sf::Color::Transparent);
+}
+
+void SFMLRenderer::fit_world_target()
+{
+    // The smallest whole factor that puts at least one target pixel on each window pixel, capped
+    const float scale = (std::max)(m_world_rect.size.x / static_cast<float>(m_width),
+                                   m_world_rect.size.y / static_cast<float>(m_height));
+    const int wanted = std::clamp(static_cast<int>(std::ceil(scale - 0.01f)), 1, m_world_supersample_limit);
+    if (wanted == m_world_supersample)
+        return;
+
+    const auto resize_to = [this](int factor)
+    {
+        return m_world_target.resize({static_cast<unsigned int>(m_width * factor), static_cast<unsigned int>(m_height * factor)});
+    };
+    if (resize_to(wanted))
+    {
+        m_world_supersample = wanted;
+    }
+    else
+    {
+        // Keep drawing at logical size (whole-pixel camera) for the session rather than lose the world pass
+        hb::logger::warn("World target {}x supersample failed to create; staying at logical size", wanted);
+        m_world_supersample_limit = 1;
+        m_world_supersample = 1;
+        if (!resize_to(1))
+            hb::logger::error("World target failed to recreate at logical size");
+    }
+    m_world_target.setSmooth(false);
+    m_world_target.setRepeated(false);
+}
+
+void SFMLRenderer::set_world_subpixel(float x, float y)
+{
+    if (!m_in_world)
+        return;
+
+    // Snap to whole target pixels: vertices then land on pixel edges and nearest sampling stays exact
+    const float factor = static_cast<float>(m_world_supersample);
+    const sf::Vector2f origin = (m_world_supersample > 1)
+        ? sf::Vector2f{std::round(x * factor) / factor, std::round(y * factor) / factor}
+        : sf::Vector2f{0.0f, 0.0f};
+    if (origin == m_world_subpixel)
+        return;
+    m_world_subpixel = origin;
+    apply_target_view();
 }
 
 void SFMLRenderer::end_world()
@@ -539,10 +688,10 @@ void SFMLRenderer::end_world()
 
         // Use explicit source rectangle to avoid including any texture padding
         // SFML render textures may have internal padding beyond the requested size
-        sf::IntRect source_rect({0, 0}, {m_width, m_height});
+        const sf::Vector2f target_size = world_target_size();
+        sf::IntRect source_rect({0, 0}, {static_cast<int>(target_size.x), static_cast<int>(target_size.y)});
         sf::Sprite world_sprite(m_world_target.getTexture(), source_rect);
-        world_sprite.setScale({m_world_rect.size.x / static_cast<float>(m_width),
-                               m_world_rect.size.y / static_cast<float>(m_height)});
+        world_sprite.setScale({m_world_rect.size.x / target_size.x, m_world_rect.size.y / target_size.y});
         world_sprite.setPosition(m_world_rect.position);
 
         // Toggle filtering for final upscale: smooth (bilinear) or crisp (nearest)
@@ -728,10 +877,11 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
     sf::Color lineColor(color.r, color.g, color.b, color.a);
     sf::RenderStates states((blend == hb::shared::render::BlendMode::Additive) ? sf::BlendAdd : sf::BlendAlpha);
 
-    // In screen space a line primitive stays one window pixel wide however far the UI view scales.
-    // Axis-aligned lines become filled rects one UI unit thick, covering [min, max) like the
-    // line primitive does, so they scale with the UI. Diagonals keep the line primitive.
-    if (!m_in_world && (x0 == x1 || y0 == y1))
+    // A line primitive stays one target pixel wide however far the view scales: in screen space, and in a
+    // supersampled world target. Axis-aligned lines become filled rects one unit thick, covering
+    // [min, max) like the line primitive does, so they scale with the view.
+    const bool scaled_view = !m_in_world || m_world_supersample > 1;
+    if (scaled_view && (x0 == x1 || y0 == y1))
     {
         float left = static_cast<float>((std::min)(x0, x1));
         float top = static_cast<float>((std::min)(y0, y1));
@@ -741,6 +891,28 @@ void SFMLRenderer::draw_line(int x0, int y0, int x1, int y1, const hb::shared::r
         rect.setPosition({left, top});
         rect.setFillColor(lineColor);
         m_target->draw(rect, states);
+        return;
+    }
+
+    // World diagonals in a supersampled target: a quad one logical unit across the minor axis, from x0 to x1
+    // (or y0 to y1) on the major axis like the line primitive, so each step of the major axis covers one
+    // logical pixel as at logical size.
+    // Screen-space diagonals keep the line primitive.
+    if (m_in_world && m_world_supersample > 1)
+    {
+        const bool x_major = std::abs(x1 - x0) >= std::abs(y1 - y0);
+        // One logical unit along the minor axis: the band spans [y, y + 1) (or [x, x + 1)) at each step
+        const sf::Vector2f across = x_major ? sf::Vector2f{0.0f, 1.0f} : sf::Vector2f{1.0f, 0.0f};
+        const sf::Vector2f start(static_cast<float>(x0), static_cast<float>(y0));
+        const sf::Vector2f end(static_cast<float>(x1), static_cast<float>(y1));
+        sf::VertexArray band(sf::PrimitiveType::TriangleStrip, 4);
+        band[0].position = start;
+        band[1].position = start + across;
+        band[2].position = end;
+        band[3].position = end + across;
+        for (std::size_t i = 0; i < 4; ++i)
+            band[i].color = lineColor;
+        m_target->draw(band, states);
         return;
     }
 

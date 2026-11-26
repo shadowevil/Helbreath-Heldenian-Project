@@ -44,6 +44,7 @@
 #include <memory>
 #include <format>
 #include <algorithm>
+#include <cmath>
 #include <charconv>
 #include <climits>
 #include "packet/shared_packets.h"
@@ -690,7 +691,11 @@ void Screen_OnGame::on_render()
     }
 
     // Snap camera to player position BEFORE drawing to eliminate character vibration
-    // This ensures viewport and entity position use the same motion offset
+    // This ensures viewport and entity position use the same motion offset.
+    // The whole-pixel camera truncates the offset as the entity renderers do; the remainder is kept as the
+    // camera's sub-pixel part and applied as the world view's origin (HH-0141).
+    m_camera_subpixel_x = 0.0f;
+    m_camera_subpixel_y = 0.0f;
     if (!m_is_observer_mode)
     {
         int playerDX = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
@@ -707,6 +712,8 @@ void Screen_OnGame::on_render()
                      + static_cast<int>(motion.m_current_offset_x) - 16;
                 camY = (m_game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32
                      + static_cast<int>(motion.m_current_offset_y) - 16;
+                m_camera_subpixel_x = motion.m_current_offset_x - std::trunc(motion.m_current_offset_x);
+                m_camera_subpixel_y = motion.m_current_offset_y - std::trunc(motion.m_current_offset_y);
             }
             else
             {
@@ -736,21 +743,24 @@ void Screen_OnGame::on_render()
         m_sModY = val % 32;
     }
 
+    // Main scene rendering: world pass into the world target, its view at the camera's sub-pixel origin
+    m_game->m_Renderer->begin_world();
+    m_game->m_Renderer->set_world_subpixel(m_camera_subpixel_x, m_camera_subpixel_y);
+
 #ifdef DEF_CLAUDE_TESTING
     {
-        // The camera as drawn and the player's tile motion it followed (frame_trace, HH-0141)
+        // The camera as drawn (the origin as the renderer applied it) and the player's tile motion it followed
+        // (frame_trace, HH-0141)
         const int trace_dx = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
         const int trace_dy = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
         EntityMotion motion{};
         if (trace_dx >= 0 && trace_dx < MapDataSizeX && trace_dy >= 0 && trace_dy < MapDataSizeY)
             motion = m_game->m_map_data->m_data[trace_dx][trace_dy].m_motion;
+        const hb::shared::render::world_subpixel applied = m_game->m_Renderer->get_world_subpixel();
         hb::client::frame_trace::get().note_world(time, m_game->m_Camera.get_x(), m_game->m_Camera.get_y(),
-            motion.m_is_moving, motion.m_progress, motion.m_current_offset_x, motion.m_current_offset_y);
+            applied.x, applied.y, motion.m_is_moving, motion.m_progress, motion.m_current_offset_x, motion.m_current_offset_y);
     }
 #endif
-
-    // Main scene rendering: world pass into the logical-size world target
-    m_game->m_Renderer->begin_world();
 
     FrameTiming::begin_profile(ProfileStage::draw_background);
     draw_background(m_sDivX, m_sModX, m_sDivY, m_sModY);

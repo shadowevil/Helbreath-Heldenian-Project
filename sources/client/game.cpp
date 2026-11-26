@@ -23,6 +23,7 @@
 #include "item/item_instance_data.h"
 
 #include <algorithm>
+#include <vector>
 #include <charconv>
 #include <chrono>
 #include <cstdio>
@@ -830,7 +831,8 @@ void CGame::on_render()
 	FrameTiming::end_profile(ProfileStage::Flip);
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::frame_trace::get().after_present(m_Renderer->get_delta_time_ms(),
-		m_Renderer->get_texture_load_count(), m_Renderer->get_texture_load_ms());
+		m_Renderer->get_texture_load_count(), m_Renderer->get_texture_load_ms(),
+		m_Renderer->get_resident_gpu_bytes(), m_Renderer->get_resident_cpu_bytes());
 	// one presented frame advances the agent input queue by one step
 	if (m_agent_bridge)
 	{
@@ -2379,32 +2381,58 @@ void CGame::change_game_mode(GameMode mode)
 
 void CGame::release_unused_sprites()
 {
-	for (auto& [idx, spr] : m_sprite)
+	// A released sprite reloads on its next draw: a decode on the game thread, a visible hitch when a monster or
+	// spell comes back into view (HH-0141). Only sprites idle this long go, so a revisited area or a monster
+	// that walked off screen a few minutes ago draws without one.
+	constexpr uint32_t idle_release_ms = 5 * 60 * 1000;
+	// A soft cap on the video memory that keeps (textures only; the collision copies are system memory): past it,
+	// idle sprites go least recently drawn first, down to the budget, though never one drawn in the last few seconds
+	constexpr uint64_t gpu_budget_bytes = 512ull * 1024 * 1024;
+	constexpr uint32_t budget_min_idle_ms = 10 * 1000;
+	const uint32_t now = GameClock::get_time_ms();
+
+	// Every loaded, undrawn-now sprite idle for at least min_idle_ms; the current map's tiles never (reloading
+	// one is a decode on the game thread, HH-0141)
+	const auto for_each_idle = [this, now](uint32_t min_idle_ms, const auto& visit)
 	{
-		if (spr->IsLoaded() && !spr->IsInUse())
+		const auto check = [&](hb::shared::sprite::ISprite& spr)
 		{
-			if (GameClock::get_time_ms() - spr->GetLastAccessTime() > 30000)
-				spr->Unload();
+			if (spr.IsLoaded() && !spr.IsInUse() && now - spr.GetLastAccessTime() > min_idle_ms)
+				visit(spr);
+		};
+		for (auto& [idx, spr] : m_sprite)
+			check(*spr);
+		for (auto& [idx, spr] : m_tile_spr)
+		{
+			if (idx < m_map_tile_sprite_pins.size() && m_map_tile_sprite_pins[idx])
+				continue;
+			check(*spr);
 		}
-	}
-	for (auto& [idx, spr] : m_tile_spr)
+		for (auto& [idx, spr] : m_effect_sprites)
+			check(*spr);
+	};
+
+	for_each_idle(idle_release_ms, [](hb::shared::sprite::ISprite& spr) { spr.Unload(); });
+
+	if (m_Renderer && m_Renderer->get_resident_gpu_bytes() > gpu_budget_bytes)
 	{
-		// the current map's tiles stay: reloading one is a decode on the game thread (HH-0141)
-		if (idx < m_map_tile_sprite_pins.size() && m_map_tile_sprite_pins[idx])
-			continue;
-		if (spr->IsLoaded() && !spr->IsInUse())
+		std::vector<hb::shared::sprite::ISprite*> candidates;
+		for_each_idle(budget_min_idle_ms, [&candidates](hb::shared::sprite::ISprite& spr) { candidates.push_back(&spr); });
+		// Longest idle first (the elapsed time, so a clock wrap cannot reorder them)
+		std::sort(candidates.begin(), candidates.end(), [now](const hb::shared::sprite::ISprite* a, const hb::shared::sprite::ISprite* b)
 		{
-			if (GameClock::get_time_ms() - spr->GetLastAccessTime() > 30000)
-				spr->Unload();
-		}
-	}
-	for (auto& [idx, spr] : m_effect_sprites)
-	{
-		if (spr->IsLoaded() && !spr->IsInUse())
+			return now - a->GetLastAccessTime() > now - b->GetLastAccessTime();
+		});
+		std::size_t released = 0;
+		for (hb::shared::sprite::ISprite* spr : candidates)
 		{
-			if (GameClock::get_time_ms() - spr->GetLastAccessTime() > 30000)
-				spr->Unload();
+			if (m_Renderer->get_resident_gpu_bytes() <= gpu_budget_bytes)
+				break;
+			spr->Unload();
+			++released;
 		}
+		hb::logger::debug("Sprite budget: released {} idle sprites, {} MB of textures resident", released,
+			m_Renderer->get_resident_gpu_bytes() / (1024 * 1024));
 	}
 
 	// Stale sound buffer release is now handled by audio_manager::update()

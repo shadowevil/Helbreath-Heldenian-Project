@@ -16,17 +16,18 @@
 
 // Visible bounds of the target's current view, in logical coordinates. Using view center/size
 // accounts for views with non-zero origins (e.g. detail LOD) and for the window's UI view,
-// whose logical size differs from the window's pixel size.
+// whose logical size differs from the window's pixel size. Rounded outward: a view at a sub-pixel
+// origin (the world's sub-pixel camera) still shows part of the unit on each edge.
 static hb::shared::sprite::BoundRect get_view_bounds(const sf::RenderTarget& target)
 {
     const sf::View& view = target.getView();
     sf::Vector2f center = view.getCenter();
     sf::Vector2f size = view.getSize();
     hb::shared::sprite::BoundRect bounds;
-    bounds.left = static_cast<int>(center.x - size.x / 2.0f);
-    bounds.top = static_cast<int>(center.y - size.y / 2.0f);
-    bounds.right = static_cast<int>(center.x + size.x / 2.0f);
-    bounds.bottom = static_cast<int>(center.y + size.y / 2.0f);
+    bounds.left = static_cast<int>(std::floor(center.x - size.x / 2.0f));
+    bounds.top = static_cast<int>(std::floor(center.y - size.y / 2.0f));
+    bounds.right = static_cast<int>(std::ceil(center.x + size.x / 2.0f));
+    bounds.bottom = static_cast<int>(std::ceil(center.y + size.y / 2.0f));
     return bounds;
 }
 
@@ -137,10 +138,15 @@ bool SFMLSprite::load_texture()
     // so it samples smooth with mipmaps; its frames are packed with gaps for that (HH-0083).
     // Mipmaps are a quality improvement only; without them the sheet still draws.
     m_texture.setSmooth(m_art_scale > 1);
+    bool mipmapped = false;
     if (m_art_scale > 1)
-    {
-        [[maybe_unused]] const bool mipmapped = m_texture.generateMipmap();
-    }
+        mipmapped = m_texture.generateMipmap();
+
+    // RGBA8 texture on the GPU (a mip chain adds a third), and the same-size collision image in memory
+    m_cpu_bytes = static_cast<uint64_t>(size.x) * size.y * 4;
+    m_gpu_bytes = mipmapped ? m_cpu_bytes * 4 / 3 : m_cpu_bytes;
+    s_resident_gpu_bytes += m_gpu_bytes;
+    s_resident_cpu_bytes += m_cpu_bytes;
 
     m_textureLoaded = true;
 
@@ -428,12 +434,15 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
     sf::RenderStates states;
     bool wasSmooth = m_texture.isSmooth();
     bool needSmoothRestore = false;
+    // Additive draws sample bilinear, which at logical size reads texel centres only (the same pixels as
+    // nearest); a supersampled world target magnifies, so there they stay nearest to keep those pixels
+    const bool smooth_additive = !wasSmooth && !params.m_nearest_filter && !m_renderer->in_supersampled_world();
 
     if (params.m_blend_mode == hb::shared::sprite::BlendMode::AdditiveOffset) {
         // Additive blend with per-pixel color offset via fragment shader
         // Matches DDraw PutTransSpriteRGB: dest += clamp(src + (r, g, b))
         states.blendMode = sf::BlendAdd;
-        if (!wasSmooth && !params.m_nearest_filter) {
+        if (smooth_additive) {
             m_texture.setSmooth(true);
             needSmoothRestore = true;
         }
@@ -466,7 +475,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // This produces smooth gradients like DDraw's per-pixel blending.
         // Skip for bitmap fonts (m_nearest_filter) — bilinear filtering causes
         // glyph edge bleed artifacts, especially on Linux/OpenGL.
-        if (!wasSmooth && !params.m_nearest_filter) {
+        if (smooth_additive) {
             m_texture.setSmooth(true);
             needSmoothRestore = true;
         }
@@ -792,6 +801,10 @@ void SFMLSprite::Unload()
     m_bitmapHeight = 0;
 
     m_textureLoaded = false;
+    s_resident_gpu_bytes -= m_gpu_bytes;
+    s_resident_cpu_bytes -= m_cpu_bytes;
+    m_gpu_bytes = 0;
+    m_cpu_bytes = 0;
 
     // Keep: m_frames, m_image_path — needed for reload
 }

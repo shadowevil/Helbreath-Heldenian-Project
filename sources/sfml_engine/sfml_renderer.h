@@ -45,6 +45,12 @@ public:
     // World / Screen Space
     void begin_world() override;
     void end_world() override;
+    void set_world_subpixel(float x, float y) override;
+    hb::shared::render::world_subpixel get_world_subpixel() const override
+    {
+        return m_in_world ? hb::shared::render::world_subpixel{m_world_subpixel.x, m_world_subpixel.y}
+                          : hb::shared::render::world_subpixel{};
+    }
     void fill_output(const hb::shared::render::Color& color) override;
     float ui_scale() const override;
     hb::shared::render::screen_extent get_screen_extent() const override;
@@ -59,6 +65,8 @@ public:
     double get_delta_time_ms() const override;
     uint64_t get_texture_load_count() const override { return m_texture_load_count; }
     double get_texture_load_ms() const override { return m_texture_load_ms; }
+    uint64_t get_resident_gpu_bytes() const override;
+    uint64_t get_resident_cpu_bytes() const override;
     // Called by SFMLSprite after each on-demand texture load
     void note_texture_load(double ms)
     {
@@ -143,6 +151,10 @@ public:
     // (the axes differ when the UI is stretched); (0, 0) when the viewport is empty
     sf::Vector2f output_pixels_per_unit() const;
 
+    // True inside a world pass drawn into a supersampled target (HH-0141): a sprite drawn here magnifies, so
+    // bilinear sampling would blur it and bleed neighbouring frames where at logical size it was exact
+    bool in_supersampled_world() const { return m_in_world && m_world_supersample > 1; }
+
     // True when a draw now goes to screen space, the UI is scaled away from 1:1 and
     // upscaleSmoothing is on: sprites should sample bilinear for that draw, like the world composite
     bool wants_ui_smoothing() const
@@ -168,7 +180,10 @@ public:
     double GetFramerateLimit() const;
     // Vsync on (SFMLWindow::push_display_state, after every apply and window create): watch the present
     // gaps, and if the driver ignores the swap interval (the median gap well under the refresh period) cap
-    // at the monitor's exact rate. Each call clears an earlier fallback.
+    // at the monitor's exact rate. A call with the same vsync, rate and window keeps an earlier verdict;
+    // any change clears it. monitor_hz 0 = the platform cannot tell (Linux): several windows in a row
+    // whose gaps do not sit on one plausible refresh period count as unpaced, and the fallback caps at 60 Hz.
+    // The watch keeps running under the fallback and lifts it when gaps spread over whole refreshes again.
     void set_vsync_watch(bool vsync, double monitor_hz);
 
 private:
@@ -209,7 +224,21 @@ private:
 
     sf::RenderWindow* m_render_window;  // Not owned, set by SFMLWindow
     bool m_texturesCreated;
-    sf::RenderTexture m_world_target;   // Logical-size world pass, composited in end_world
+    sf::RenderTexture m_world_target;   // World pass at logical size x m_world_supersample, composited in end_world
+
+    // Sub-pixel camera (HH-0141): the world target is the logical size times a whole factor (nearest sprites
+    // stay uniform), so the world view's origin can sit between logical pixels; the composite then scales
+    // the larger target onto the world rect. 1 when the world rect is no larger than the logical size.
+    static constexpr int max_world_supersample = 2;
+    int m_world_supersample_limit = max_world_supersample;  // lowered to 1 for the session if a larger target fails
+    int m_world_supersample = 1;
+    sf::Vector2f m_world_subpixel;      // World view origin, logical units, a multiple of 1/m_world_supersample
+    // Size the world target for this frame's world rect (begin_world)
+    void fit_world_target();
+    sf::Vector2f world_target_size() const
+    {
+        return {static_cast<float>(m_width * m_world_supersample), static_cast<float>(m_height * m_world_supersample)};
+    }
 
     // Draw routing
     sf::RenderTarget* m_target;         // Current target: &m_world_target or m_render_window
@@ -236,12 +265,25 @@ private:
     void watch_vsync(double present_ms);
     static constexpr std::size_t vsync_watch_frames = 120;
     static constexpr double vsync_ignored_ratio = 0.75;  // median gap under 3/4 of the period: not pacing
-    static constexpr double vsync_assumed_hz = 60.0;     // where the platform cannot tell the rate
+    static constexpr double vsync_assumed_hz = 60.0;     // the fallback cap where the platform cannot tell the rate
+    // Unknown rate (Linux): a window is paced when its median gap is no shorter than the fastest plausible
+    // display's period, most gaps sit on whole multiples of the median and p10-p50 spread is small; the fallback
+    // needs that many unpaced windows in a row
+    static constexpr double vsync_fastest_plausible_hz = 500.0;
+    static constexpr double vsync_grid_tolerance = 0.15;         // of the period, around each whole multiple
+    static constexpr double vsync_paced_grid_share = 0.75;
+    static constexpr double vsync_paced_spread_ratio = 0.2;      // p10-p50 spread within a fifth of the median
+    static constexpr int vsync_unpaced_windows_needed = 3;
+    // Under the fallback cap: p25-p75 spread over a quarter of the cap's period means a display paces (lift it)
+    static constexpr double vsync_recovered_spread_ratio = 0.25;
+    static constexpr double vsync_rate_tolerance_hz = 0.5;       // rates closer than this are the same display rate
     double m_fps_limit;
     double m_requested_fps_limit = 0.0;
     bool m_vsync_watch = false;
-    double m_vsync_monitor_hz = vsync_assumed_hz;
+    bool m_vsync_window_changed = true;  // SetRenderWindow since the last set_vsync_watch
+    double m_vsync_monitor_hz = 0.0;     // the window's monitor rate; 0 = unknown
     double m_vsync_fallback_hz = 0.0;
+    int m_vsync_unpaced_windows = 0;     // unknown rate: unpaced windows in a row
     std::vector<double> m_vsync_samples;
     bool m_skip_frame;
     std::chrono::steady_clock::time_point m_lastPresentTime;

@@ -12,6 +12,7 @@
 #include "floating_text_manager.h"
 #include "global_def.h"  // before renderer.h: it owns the LOGICAL_* functions render_constants.h would redefine
 #include "renderer.h"
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <type_traits>
@@ -40,16 +41,24 @@ public:
 		return {ui.x, ui.y};
 	}
 
+	// The world view's sub-pixel origin as applied (IRenderer::get_world_subpixel) for anchors queued from now on, so a
+	// name lands where its entity is drawn, to the nearest unit (HH-0141). 0 outside an entity's draw.
+	void set_anchor_shift(float x, float y)
+	{
+		m_shift_x = x;
+		m_shift_y = y;
+	}
+
 	// A text line anchored at world-target pixels, shifted by offset in UI units
 	void add_text(int font_id, point anchor, point offset, std::string text, const hb::shared::text::TextStyle& style)
 	{
-		m_items.emplace_back(text_item{anchor, offset, font_id, std::move(text), style});
+		m_items.emplace_back(text_item{shifted(anchor), offset, font_id, std::move(text), style});
 	}
 
 	// A floating_text_manager message (chat bubble, damage number) by slot, anchored at world-target pixels
 	void add_floating_text(int message_index, point anchor)
 	{
-		m_items.emplace_back(floating_text_item{anchor, message_index});
+		m_items.emplace_back(floating_text_item{shifted(anchor), message_index});
 	}
 
 	// Draw every queued item in queue order (screen space), then empty the queue
@@ -70,6 +79,15 @@ public:
 	}
 
 private:
+	point shifted(point anchor) const
+	{
+		return {static_cast<int>(std::lround(static_cast<float>(anchor.x) - m_shift_x)),
+		        static_cast<int>(std::lround(static_cast<float>(anchor.y) - m_shift_y))};
+	}
+
+	float m_shift_x = 0.0f;
+	float m_shift_y = 0.0f;
+
 	struct text_item
 	{
 		point anchor;

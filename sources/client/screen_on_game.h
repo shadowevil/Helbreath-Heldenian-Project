@@ -176,6 +176,26 @@ private:
     short m_sModY = 0;
     short m_pivot_x = 0;
     short m_pivot_y = 0;
+
+    // Sub-pixel camera (HH-0141): how far the camera sits past its whole-pixel position (the player's motion
+    // offset less its truncation), in logical units. It is the world view's origin for the ground; each entity
+    // draws at the camera's remainder less its own (entity_subpixel_scope), so the followed player stays on
+    // whole pixels and walkers do not shimmer against the ground or each other.
+    float m_camera_subpixel_x = 0.0f;
+    float m_camera_subpixel_y = 0.0f;
+    // Does not nest: the destructor restores the camera's origin, not an enclosing scope's
+    class entity_subpixel_scope
+    {
+    public:
+        entity_subpixel_scope(Screen_OnGame& screen, int data_x, int data_y);
+        ~entity_subpixel_scope();
+        entity_subpixel_scope(const entity_subpixel_scope&) = delete;
+        entity_subpixel_scope& operator=(const entity_subpixel_scope&) = delete;
+
+    private:
+        Screen_OnGame& m_screen;
+    };
+
     uint32_t m_dwPrevChatTime = 0;
     uint32_t m_dwLastBubbleTime = 0;
     guild_manager m_guild_manager;

@@ -273,3 +273,5 @@ The HP / MP / SP numbers use Wine's real bold Tahoma (shipped beside the regular
 Knockback steps are only accepted after the server knocked the player back (one per knockback, within 5 seconds, in a matching direction); walking into walls now costs a little of the movement budget; a run with no stamina moves as a walk (HH-0153).
 
 Server internals (HH-0132): every player HP change now goes through one function, actions announce typed events (started, moved, hit, damaged, killed, interrupted) that other systems listen to, and player motion is broadcast from one place. Gameplay is unchanged.
+
+Smoother map scrolling, round 2 (HH-0141): when the window is larger than the game's base size the world is drawn at twice the resolution, so the camera and walking characters move in half-pixel steps instead of uneven whole-pixel jumps, with names kept crisp. The vsync fallback no longer misfires on screen changes, faster monitors or Linux, and can lift again. Sprites stay loaded for 5 minutes after last use, within a 512 MB video-memory budget, so returning to an area no longer hitches.

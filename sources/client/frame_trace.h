@@ -50,6 +50,10 @@ namespace hb::client
 		int camera_y = 0;
 		int camera_dx = 0;                // against the previous drawn world frame
 		int camera_dy = 0;
+		float camera_fx = 0.0f;           // camera_x/y plus the world view's origin as applied (snapped; 0 at 1x)
+		float camera_fy = 0.0f;
+		float camera_fdx = 0.0f;          // against the previous drawn world frame
+		float camera_fdy = 0.0f;
 		bool moving = false;              // the player's tile motion
 		float progress = 0.0f;
 		float offset_x = 0.0f;
@@ -58,6 +62,8 @@ namespace hb::client
 
 		std::uint32_t texture_loads = 0;  // since the previous present
 		double texture_ms = 0.0;
+		std::uint64_t resident_gpu_bytes = 0;  // loaded sprite textures at the present
+		std::uint64_t resident_cpu_bytes = 0;  // and their collision images
 	};
 
 	class frame_trace
@@ -123,7 +129,8 @@ namespace hb::client
 		}
 
 		// The world screen's state for the frame being drawn
-		void note_world(std::uint32_t time_sample, int camera_x, int camera_y, bool moving, float progress, float offset_x, float offset_y)
+		void note_world(std::uint32_t time_sample, int camera_x, int camera_y, float subpixel_x, float subpixel_y,
+			bool moving, float progress, float offset_x, float offset_y)
 		{
 			if (!m_armed)
 			{
@@ -133,6 +140,8 @@ namespace hb::client
 			m_pending.time_sample = time_sample;
 			m_pending.camera_x = camera_x;
 			m_pending.camera_y = camera_y;
+			m_pending.camera_fx = static_cast<float>(camera_x) + subpixel_x;
+			m_pending.camera_fy = static_cast<float>(camera_y) + subpixel_y;
 			m_pending.moving = moving;
 			m_pending.progress = progress;
 			m_pending.offset_x = offset_x;
@@ -164,7 +173,8 @@ namespace hb::client
 		}
 
 		// Commit the drawn frame; present_ms and the texture totals come from the renderer after its present
-		void after_present(double present_ms, std::uint64_t texture_loads, double texture_ms)
+		void after_present(double present_ms, std::uint64_t texture_loads, double texture_ms,
+			std::uint64_t resident_gpu_bytes, std::uint64_t resident_cpu_bytes)
 		{
 			if (!m_armed)
 			{
@@ -179,6 +189,8 @@ namespace hb::client
 			sample.present_call_ms = ms_between(m_present_start, now);
 			sample.texture_loads = static_cast<std::uint32_t>(texture_loads - m_texture_loads);
 			sample.texture_ms = texture_ms - m_texture_ms;
+			sample.resident_gpu_bytes = resident_gpu_bytes;
+			sample.resident_cpu_bytes = resident_cpu_bytes;
 			m_texture_loads = texture_loads;
 			m_texture_ms = texture_ms;
 			if (sample.in_world)
@@ -187,9 +199,13 @@ namespace hb::client
 				{
 					sample.camera_dx = sample.camera_x - m_last_camera_x;
 					sample.camera_dy = sample.camera_y - m_last_camera_y;
+					sample.camera_fdx = sample.camera_fx - m_last_camera_fx;
+					sample.camera_fdy = sample.camera_fy - m_last_camera_fy;
 				}
 				m_last_camera_x = sample.camera_x;
 				m_last_camera_y = sample.camera_y;
+				m_last_camera_fx = sample.camera_fx;
+				m_last_camera_fy = sample.camera_fy;
 				m_has_last_camera = true;
 			}
 
@@ -234,6 +250,8 @@ namespace hb::client
 		bool m_has_last_camera = false;
 		int m_last_camera_x = 0;
 		int m_last_camera_y = 0;
+		float m_last_camera_fx = 0.0f;
+		float m_last_camera_fy = 0.0f;
 	};
 }
 

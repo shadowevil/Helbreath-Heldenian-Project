@@ -2933,6 +2933,12 @@ namespace hb::client
 			return std::round(value * 1000.0) / 1000.0;
 		}
 
+		// Bytes as MB, to the same three places
+		double to_mb(std::uint64_t bytes)
+		{
+			return round_ms(static_cast<double>(bytes) / (1024.0 * 1024.0));
+		}
+
 		agent_bridge::json frame_trace_summary(const std::vector<frame_sample>& samples)
 		{
 			agent_bridge::json summary = {{"frames", samples.size()}};
@@ -2944,9 +2950,9 @@ namespace hb::client
 			present.reserve(samples.size());
 			double work_total = 0.0, work_max = 0.0, call_total = 0.0, call_max = 0.0, draw_total = 0.0, draw_max = 0.0;
 			double texture_total = 0.0, texture_max = 0.0;
-			std::uint64_t updates = 0, texture_loads = 0;
+			std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0;
 			int unlock[4] = {};
-			int world = 0, moving = 0, still_while_moving = 0;
+			int world = 0, moving = 0, still_while_moving = 0, still_while_moving_fractional = 0;
 			for (const frame_sample& sample : samples)
 			{
 				present.push_back(sample.present_ms);
@@ -2958,6 +2964,8 @@ namespace hb::client
 				texture_loads += sample.texture_loads;
 				texture_total += sample.texture_ms;
 				texture_max = std::max(texture_max, sample.texture_ms);
+				gpu_max = std::max(gpu_max, sample.resident_gpu_bytes);
+				cpu_max = std::max(cpu_max, sample.resident_cpu_bytes);
 				for (int bit = 0; bit < 4; ++bit)
 				{
 					unlock[bit] += (sample.unlock >> bit) & 1;
@@ -2971,6 +2979,7 @@ namespace hb::client
 					{
 						++moving;
 						still_while_moving += sample.camera_dx == 0 && sample.camera_dy == 0;
+						still_while_moving_fractional += sample.camera_fdx == 0.0f && sample.camera_fdy == 0.0f;
 					}
 				}
 			}
@@ -2994,10 +3003,13 @@ namespace hb::client
 			summary["updates_per_frame"] = round_ms(static_cast<double>(updates) / count);
 			summary["unlock"] = {{"movement", unlock[0]}, {"rotation", unlock[1]}, {"animation_end", unlock[2]},
 				{"attack_cooldown", unlock[3]}};
-			summary["texture"] = {{"loads", texture_loads}, {"ms", round_ms(texture_total)}, {"frame_max_ms", round_ms(texture_max)}};
+			summary["texture"] = {{"loads", texture_loads}, {"ms", round_ms(texture_total)}, {"frame_max_ms", round_ms(texture_max)},
+				{"resident_gpu_max_mb", to_mb(gpu_max)}, {"resident_gpu_now_mb", to_mb(samples.back().resident_gpu_bytes)},
+				{"resident_cpu_max_mb", to_mb(cpu_max)}, {"resident_cpu_now_mb", to_mb(samples.back().resident_cpu_bytes)}};
 			summary["world_frames"] = world;
 			summary["moving_frames"] = moving;
-			summary["still_while_moving"] = still_while_moving;
+			summary["still_while_moving"] = still_while_moving;  // whole-pixel camera
+			summary["still_while_moving_fractional"] = still_while_moving_fractional;  // with the sub-pixel remainder
 			if (world > 0)
 			{
 				summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
@@ -3045,17 +3057,19 @@ namespace hb::client
 					{"monitor_hz", round_ms(window->get_refresh_rate())}};
 			}
 			result["columns"] = {"frame", "at_ms", "present_ms", "work_ms", "present_call_ms", "updates", "unlock",
-				"in_world", "time_sample", "camera_x", "camera_y", "camera_dx", "camera_dy", "moving", "progress",
-				"offset_x", "offset_y", "draw_objects_ms", "texture_loads", "texture_ms"};
+				"in_world", "time_sample", "camera_x", "camera_y", "camera_dx", "camera_dy", "camera_fx", "camera_fy",
+				"camera_fdx", "camera_fdy", "moving", "progress", "offset_x", "offset_y", "draw_objects_ms", "texture_loads",
+				"texture_ms", "resident_gpu_mb", "resident_cpu_mb"};
 			json rows = json::array();
 			const std::size_t first = held.size() - std::min(held.size(), static_cast<std::size_t>(max));
 			for (std::size_t i = first; i < held.size(); ++i)
 			{
 				const frame_sample& s = held[i];
 				rows.push_back({s.frame, round_ms(s.at_ms), round_ms(s.present_ms), round_ms(s.work_ms), round_ms(s.present_call_ms),
-					s.updates, s.unlock, s.in_world, s.time_sample, s.camera_x, s.camera_y, s.camera_dx, s.camera_dy, s.moving,
+					s.updates, s.unlock, s.in_world, s.time_sample, s.camera_x, s.camera_y, s.camera_dx, s.camera_dy,
+					round_ms(s.camera_fx), round_ms(s.camera_fy), round_ms(s.camera_fdx), round_ms(s.camera_fdy), s.moving,
 					round_ms(s.progress), round_ms(s.offset_x), round_ms(s.offset_y), round_ms(s.draw_objects_ms),
-					s.texture_loads, round_ms(s.texture_ms)});
+					s.texture_loads, round_ms(s.texture_ms), to_mb(s.resident_gpu_bytes), to_mb(s.resident_cpu_bytes)});
 			}
 			result["rows"] = std::move(rows);
 		}

@@ -18,6 +18,14 @@ namespace hb::shared::render {
 
 // Forward declarations
 class ITexture;
+
+// The world view's origin in logical units (IRenderer::set_world_subpixel)
+struct world_subpixel
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
 class IRenderer
 {
 public:
@@ -54,6 +62,12 @@ public:
     // end_world is a no-op when no world pass is open; end_frame and fill_output close one left open.
     virtual void begin_world() = 0;
     virtual void end_world() = 0;
+    // World pass only: the world view's origin in logical units, for a sub-pixel camera (HH-0141). Every
+    // later draw lands offset by -(x, y), resolved to the world target's resolution (a target at logical
+    // size resolves whole units only, so there it stays 0). begin_world resets it to 0.
+    virtual void set_world_subpixel(float x, float y) { (void)x; (void)y; }
+    // The origin set_world_subpixel applied (snapped to the target's resolution); 0 outside a world pass
+    virtual world_subpixel get_world_subpixel() const { return {}; }
     // Fill the whole window in output pixels (fades, dims), ignoring the UI view and clip.
     virtual void fill_output(const Color& color) = 0;
     // Window pixels per UI unit (the UI rect's uniform scale).
@@ -82,6 +96,10 @@ public:
     // A frame's share is the difference between two reads.
     virtual uint64_t get_texture_load_count() const { return 0; }
     virtual double get_texture_load_ms() const { return 0.0; }
+    // Bytes held now by loaded sprite images: on the GPU (texture with mipmaps), and in memory (the copy kept
+    // for pixel-exact picking)
+    virtual uint64_t get_resident_gpu_bytes() const { return 0; }
+    virtual uint64_t get_resident_cpu_bytes() const { return 0; }
 
     // ============== Primitive Rendering ==============
     // All rect-based primitives use (x, y, w, h) format, consistent with hb::shared::geometry::GameRectangle.

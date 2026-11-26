@@ -33,6 +33,10 @@ public:
 
     virtual ~SFMLSprite();
 
+    // A copy would count its loaded image into the resident totals twice and release it twice
+    SFMLSprite(const SFMLSprite&) = delete;
+    SFMLSprite& operator=(const SFMLSprite&) = delete;
+
     //------------------------------------------------------------------
     // ISprite Implementation
     //------------------------------------------------------------------
@@ -69,6 +73,12 @@ public:
 
     // get the SFML texture
     const sf::Texture& GetTexture() const { return m_texture; }
+
+    // Bytes held by every loaded sprite: textures with mipmaps, and collision images (IRenderer::
+    // get_resident_gpu_bytes / get_resident_cpu_bytes). Process-wide totals rather than the renderer's, so a
+    // sprite outliving the renderer never reaches it.
+    static uint64_t resident_gpu_bytes() { return s_resident_gpu_bytes; }
+    static uint64_t resident_cpu_bytes() { return s_resident_cpu_bytes; }
 
     // Alpha degree management
     void set_ambient_light_level(char level);
@@ -123,6 +133,10 @@ private:
     sf::Image m_collisionImage;  // Retained for pixel-perfect collision detection
     bool m_textureLoaded;
     bool m_load_failed;  // Image unreadable: logged once, not retried until Unload() or Restore()
+    uint64_t m_gpu_bytes = 0;  // this sprite's shares of the totals while loaded
+    uint64_t m_cpu_bytes = 0;
+    static inline uint64_t s_resident_gpu_bytes = 0;
+    static inline uint64_t s_resident_cpu_bytes = 0;
 
     // Alpha effect
     bool m_alphaEffect;
