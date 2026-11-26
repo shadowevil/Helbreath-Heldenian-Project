@@ -1,7 +1,7 @@
 {
   "id": "HH-0155",
   "summary": "Linux server crashes in CEntityManager destructor on shutdown",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,38 +11,38 @@
   ],
   "author": "pm",
   "created": "2026-11-26T21:00:39Z",
-  "updated": "2026-11-26T21:00:45Z",
+  "updated": "2026-11-26T22:45:59Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The Linux server segfaults on the `shutdown` command, in `CEntityManager::~CEntityManager` (`sources/server/entity_manager.cpp:63`, as of 2026-11-26), called from `CGame::~CGame`. Seen by the HH-0145 editor in scratch runs of the WSL Debug build, with no config reload involved; the code path was not touched by that work. Whether it predates today's changes is unverified; Windows shutdown not checked.\n\n**Done when:** the Linux server shuts down cleanly via `shutdown` (and Windows checked), with the cause found and fixed.\n\nSource: HH-0145 editor report, 2026-11-26.\n",
+  "body": "The Linux server segfaults on the `shutdown` command, in `CEntityManager::~CEntityManager` (`sources/server/entity_manager.cpp:63`, as of 2026-11-26), called from `CGame::~CGame`. Seen by the HH-0145 editor in scratch runs of the WSL Debug build, with no config reload involved; the code path was not touched by that work. Whether it predates today's changes is unverified; Windows shutdown not checked.\n\n**Done when:** the Linux server shuts down cleanly via `shutdown` (and Windows checked), with the cause found and fixed.\n\nSource: HH-0145 editor report, 2026-11-26.\n\n**2026-11-26 - cause and fix (editor).** Reproduced on both platforms before the fix (measured, scratch copy on ports 12500/19907): Linux Debug SIGSEGV in `CEntityManager::~CEntityManager` (entity_manager.cpp:63) <- `CGame::~CGame` (game.cpp:431) <- `main` (wmain.cpp:294), gdb backtrace; Windows Debug exit 0xC0000005. Cause: double delete. `CGame::m_npc_list` aliases the entity manager's array (`get_entity_array()`, game.cpp:294); `CGame::quit()` deleted every NPC through the alias without nulling, then `~CEntityManager` deleted the same pointers. Fix: removed the NPC delete loop from `CGame::quit()` (game.cpp ~9174) with an ownership comment; the entity manager is the single owner. `init()` has the same loop but nulls the slots afterwards (game.cpp:931), so it was left alone. After the fix (measured): Linux under gdb exited normally, without gdb exit 0; Windows exit 0. Both Debug builds pass. Predates today (derived from git history: 2026-02-13 / 2026-03-02). Checkpoint 137dc280.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Find and fix the shutdown crash",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Reproduce on Linux and check Windows",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T22:30:50Z",
+          "done": "2026-11-26T22:39:36Z"
         },
         {
           "id": "S2",
           "title": "Find the cause in CEntityManager teardown",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T22:39:36Z",
+          "done": "2026-11-26T22:39:36Z"
         },
         {
           "id": "S3",
           "title": "Fix, review, clean shutdown on both",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-26T22:39:36Z",
           "done": null
         }
       ]

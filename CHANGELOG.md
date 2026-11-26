@@ -289,3 +289,5 @@ The Direction-Bow hits each target on its line once per arrow (HH-0139). Its mai
 Tools follow the new server config (HH-0158): the drop manager, drop snapshot/restore scripts, experience-curve tool and test driver read `server.json` with `server.local.json` over it, and the drop tools save only changed rates into `server.local.json`, refusing values the server would reject. The restore scripts now reset gold and secondary drop rates to 1.0 (the old 3500 and 400 were from a retired scale). The one-time `setup_gamedata.py` migration script is retired.
 
 Animation sounds and effects come from data (HH-0140, round 2): footsteps, swings, hits, casts, glare and angel stars and the other per-frame sounds and effects now load as frame events from `contents/animations.json` (with the 3.82 set built in), and frames skipped by a slow update still play theirs. Male and female characters keep their own critical, damage and dying sounds.
+
+The server no longer crashes when it shuts down (HH-0155): monsters were deleted twice on the way out, which segfaulted on Linux and gave an access violation on Windows. Both now exit cleanly.

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0159",
+  "summary": "init() leaves dangling NPC/client/map pointers if it ever runs twice (auto-reboot path)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T22:47:46Z",
+  "updated": "2026-11-26T22:47:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0155"
+    ]
+  },
+  "body": "CGame::init() deletes NPCs (and clients, maps) without clearing their slots in the shared entity-manager array (`sources/server/game.cpp:845-849`, as of 2026-11-26). Harmless on first boot (slots start null), but a second init() would leave dangling pointers: create_entity skips them, ~CEntityManager deletes them again (the HH-0155 crash), and the active count / GUIDs are not reset. The only second init() is the auto-reboot branch (game.cpp ~12333), which needs m_shutdown_code 3 or 4 - nothing sets those today, so the path is dead.\n\n**Done when:** init() clears the slots (or the entity manager gets a clear_all() that also resets its active list, count and GUIDs), or the dead auto-reboot branch is removed.\n\nSource: HH-0155 Opus review, 2026-11-26.\n"
+}

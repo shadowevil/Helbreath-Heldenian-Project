@@ -9171,8 +9171,9 @@ void CGame::quit()
 	for(int i = 0; i < MaxClients; i++)
 		if (m_client_list[i] != 0) delete m_client_list[i];
 
-	for(int i = 0; i < MaxNpcs; i++)
-		if (m_npc_list[i] != 0) delete m_npc_list[i];
+	// NPCs are not deleted here: m_npc_list aliases CEntityManager's array and
+	// ~CEntityManager (run from ~CGame) deletes them. Deleting them here too was
+	// a double delete that crashed shutdown (HH-0155).
 
 	for(int i = 0; i < MaxMaps; i++)
 		if (m_map_list[i] != 0) delete m_map_list[i];
