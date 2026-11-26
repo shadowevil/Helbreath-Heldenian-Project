@@ -726,6 +726,22 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 								// Still queue it so msg_process updates m_time and timeout tracking
 							}
 						}
+						// Server time sync: stamp the wall clock here, on the I/O thread, so the reply is as fresh as the ping
+						if (size >= sizeof(hb::net::PacketRequestServerTime))
+						{
+							const auto* hdr = reinterpret_cast<const hb::net::PacketHeader*>(data);
+							if (hdr->msg_id == MsgId::RequestServerTime)
+							{
+								const auto* req = reinterpret_cast<const hb::net::PacketRequestServerTime*>(data);
+								hb::net::PacketResponseServerTime resp{};
+								resp.header.msg_id = MsgId::ResponseServerTime;
+								resp.header.msg_type = MsgType::Confirm;
+								resp.token = req->token;
+								resp.server_unix_ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+									std::chrono::system_clock::now().time_since_epoch()).count());
+								sock->send_msg(reinterpret_cast<char*>(&resp), sizeof(resp));
+							}
+						}
 						put_msg_queue(Source::Client, (char*)data, size, idx, key);
 					},
 					[](int idx, int err) {
@@ -5927,7 +5943,8 @@ void CGame::msg_process()
 
 			// Update AFK activity timer for all messages except keepalive and chat
 			// (chat is handled separately in chat_msg_handler to exclude whispers)
-			if (header->msg_id != MsgId::CommandCheckConnection && header->msg_id != MsgId::CommandChatMsg) {
+			if (header->msg_id != MsgId::CommandCheckConnection && header->msg_id != MsgId::RequestServerTime
+				&& header->msg_id != MsgId::CommandChatMsg) {
 				m_client_list[client_h]->m_afk_activity_time = time;
 			}
 
@@ -6019,6 +6036,10 @@ void CGame::msg_process()
 				// Ping response already sent from I/O thread for accurate latency.
 				// Still run handler for speedhack detection (skip duplicate send).
 				check_connection_handler(client_h, data, true);
+				break;
+
+			case MsgId::RequestServerTime:
+				// Answered from the I/O thread; nothing left to do here.
 				break;
 
 			case MsgId::CommandChatMsg:

@@ -57,6 +57,12 @@ namespace net {
 		uint16_t build_id_low;
 	};
 
+	// Asks the server for its wall clock. The token is echoed back untouched; the client uses its send time.
+	struct HB_PACKED PacketRequestServerTime : packet_base {
+		PacketHeader header;
+		uint32_t token;
+	};
+
 	struct HB_PACKED PacketRequestInitPlayer : packet_base {
 		PacketHeader header;
 		char player[hb::shared::limits::CharNameLen];

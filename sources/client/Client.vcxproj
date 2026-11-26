@@ -298,6 +298,7 @@
     <ClInclude Include="game.h" />
     <ClInclude Include="game_constants.h" />
     <ClInclude Include="game_timer.h" />
+    <ClInclude Include="server_clock.h" />
     <ClInclude Include="..\dependencies\shared\render\application.h" />
     <ClInclude Include="global_def.h" />
     <ClInclude Include="lan_eng.h" />
@@ -515,6 +516,7 @@
     <ClCompile Include="agent_bridge.cpp" />
     <ClCompile Include="agent_journal.cpp" />
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="server_clock.cpp" />
     <ClCompile Include="game_mode_manager.cpp" />
     <ClCompile Include="game_screen.cpp" />
     <ClCompile Include="screen_on_game.cpp" />

@@ -14,6 +14,13 @@ namespace net {
 		PacketHeader header;
 	};
 
+	// The server's UTC wall clock in milliseconds since the Unix epoch, with the request's token echoed.
+	struct HB_PACKED PacketResponseServerTime {
+		PacketHeader header;
+		uint32_t token;
+		uint64_t server_unix_ms;
+	};
+
 	struct HB_PACKED PacketResponseCivilRight {
 		PacketHeader header;
 		char location[hb::shared::limits::MapNameLen];

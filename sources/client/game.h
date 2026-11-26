@@ -45,6 +45,7 @@
 #include "action_id.h"
 #include "action_id_client.h"
 #include "net_messages.h"
+#include "server_clock.h"
 #include "client_messages.h"
 #include "char_info.h"
 #include "item/item.h"
@@ -359,6 +360,7 @@ public:
 	uint32_t m_cur_time;
 	uint32_t m_check_conn_time, m_check_spr_time, m_check_chat_time;
 	uint32_t m_check_connection_time;
+	hb::client::server_clock m_server_clock;   // The server's wall clock as the client estimates it (HH-0137)
 	uint32_t m_restart_count_time;
 	uint32_t m_observer_cam_time;
 	uint32_t m_damaged_time;

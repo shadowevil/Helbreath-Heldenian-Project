@@ -370,6 +370,9 @@
     <ClInclude Include="game_timer.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="server_clock.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\application.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>
@@ -983,6 +986,9 @@
       <Filter>Screens</Filter>
     </ClCompile>
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="server_clock.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
     <ClCompile Include="agent_bridge.cpp">
       <Filter>Core</Filter>
     </ClCompile>

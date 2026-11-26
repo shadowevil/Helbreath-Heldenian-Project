@@ -51,6 +51,8 @@ namespace MsgId
 		PlayerCharacterContents                 = 0x0FA40000,
 		CommandCheckConnection                  = 0x03203203,
 		CommandChatMsg                          = 0x03203204,
+		RequestServerTime                       = 0x03203205,
+		ResponseServerTime                      = 0x03203206,
 		request_login                            = 0x0FC94201,
 		RequestCreateNewAccount                 = 0x0FC94202,
 		ResponseLog                             = 0x0FC94203,

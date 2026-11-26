@@ -1749,6 +1749,19 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		}
 	}
 	break;
+
+	case MsgId::ResponseServerTime:
+	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseServerTime>(
+			data, sizeof(hb::net::PacketResponseServerTime));
+		if (!pkt) return;
+		uint32_t recv_time = m_last_net_recv_time;   // the same receive stamp the ping uses
+		if (recv_time == 0) recv_time = GameClock::get_time_ms();
+		const uint32_t sent_time = pkt->token;
+		const uint64_t server_unix_ms = pkt->server_unix_ms;
+		m_server_clock.on_sample(server_unix_ms, sent_time, recv_time);
+	}
+	break;
 	}
 }
 
@@ -1759,6 +1772,7 @@ void CGame::connection_establish_handler(char where)
 	switch (where) {
 	case static_cast<int>(ServerType::Game):
 	{
+		m_server_clock.reset();
 		hb::net::PacketRequestInitPlayer req{};
 		req.header.msg_id = MsgId::RequestInitPlayer;
 		req.header.msg_type = 0;
@@ -1863,6 +1877,15 @@ void CGame::on_timer()
 
 	if (GameModeManager::get_mode() == GameMode::MainGame)
 	{
+		if ((m_g_sock != 0) && (m_g_sock->m_is_available == true) && m_server_clock.request_due(time))
+		{
+			hb::net::PacketRequestServerTime pkt{};
+			pkt.header.msg_id = MsgId::RequestServerTime;
+			pkt.token = time;   // our send time, echoed back, gives the round trip without keeping state
+			m_server_clock.note_request(time);
+			send_game_packet(pkt);
+		}
+
 		if ((time - m_check_conn_time) > 5000)
 		{
 			m_check_conn_time = time;

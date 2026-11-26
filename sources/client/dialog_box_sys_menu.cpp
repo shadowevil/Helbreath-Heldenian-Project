@@ -153,8 +153,22 @@ namespace
 		localtime_r(&t, &local_time);
 #endif
 		const int hour12 = local_time.tm_hour % 12 == 0 ? 12 : local_time.tm_hour % 12;
-		return std::format("{:02}/{:02}/{:04} {}:{:02} {}", local_time.tm_mon + 1, local_time.tm_mday,
-			local_time.tm_year + 1900, hour12, local_time.tm_min, local_time.tm_hour < 12 ? "AM" : "PM");
+		return std::format("{:02}/{:02}/{:04} {}:{:02}:{:02} {}", local_time.tm_mon + 1, local_time.tm_mday,
+			local_time.tm_year + 1900, hour12, local_time.tm_min, local_time.tm_sec, local_time.tm_hour < 12 ? "AM" : "PM");
+	}
+
+	// The server's clock as UTC HH:MM:SS, or "-" until the first time sync reply (HH-0137)
+	std::string server_time_text(const hb::client::server_clock& clock)
+	{
+		if (!clock.has_sync()) return "-";
+		const std::time_t t = static_cast<std::time_t>(clock.now_server_unix_ms() / 1000);
+		std::tm utc_time{};
+#ifdef _WIN32
+		gmtime_s(&utc_time, &t);
+#else
+		gmtime_r(&t, &utc_time);
+#endif
+		return std::format("{:02}:{:02}:{:02} UTC", utc_time.tm_hour, utc_time.tm_min, utc_time.tm_sec);
 	}
 
 	// Hide or grey a control without leaving it a stale click. CControls stops updating a hidden or disabled
@@ -420,6 +434,7 @@ void DialogBox_SysMenu::build_general(cc::panel* page)
 	add_heading(page, "Information");
 	add_info(page, "Server", [] { return std::string(UPDATE_SCREEN_ON_SELECT_CHARACTER36); });
 	add_info(page, "Date / Time", [] { return date_time_text(); });
+	add_info(page, "Server Time", [this] { return server_time_text(m_game->m_server_clock); });
 	add_info(page, "Ping", [this] { return m_game->m_latency_ms > 0 ? std::format("{} ms", m_game->m_latency_ms) : std::string("-"); });
 }
 
