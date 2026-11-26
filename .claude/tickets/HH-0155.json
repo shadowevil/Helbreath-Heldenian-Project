@@ -1,0 +1,51 @@
+{
+  "id": "HH-0155",
+  "summary": "Linux server crashes in CEntityManager destructor on shutdown",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-26T21:00:39Z",
+  "updated": "2026-11-26T21:00:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The Linux server segfaults on the `shutdown` command, in `CEntityManager::~CEntityManager` (`sources/server/entity_manager.cpp:63`, as of 2026-11-26), called from `CGame::~CGame`. Seen by the HH-0145 editor in scratch runs of the WSL Debug build, with no config reload involved; the code path was not touched by that work. Whether it predates today's changes is unverified; Windows shutdown not checked.\n\n**Done when:** the Linux server shuts down cleanly via `shutdown` (and Windows checked), with the cause found and fixed.\n\nSource: HH-0145 editor report, 2026-11-26.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find and fix the shutdown crash",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Reproduce on Linux and check Windows",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Find the cause in CEntityManager teardown",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Fix, review, clean shutdown on both",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "id": "HH-0140",
   "summary": "Animation system: structured, smooth, tweakable for players and entities",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-26T20:28:39Z",
+  "updated": "2026-11-26T20:57:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,20 +25,20 @@
     {
       "id": "G1",
       "title": "Animation data schema",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "One schema for players and NPCs (frames, frame time, loop, frame events)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T20:54:09Z",
+          "done": "2026-11-26T20:57:30Z"
         },
         {
           "id": "S2",
           "title": "Load it from data; migrate PlayerAnim and NPC frame tables",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-26T20:57:35Z",
           "done": null
         },
         {
@@ -53,13 +53,13 @@
     {
       "id": "G2",
       "title": "Time-based animator",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Animator per entity with one modifier formula",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-26T20:57:35Z",
           "done": null
         },
         {

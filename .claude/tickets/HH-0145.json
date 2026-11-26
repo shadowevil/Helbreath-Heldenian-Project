@@ -1,7 +1,7 @@
 {
   "id": "HH-0145",
   "summary": "DB phase 2: server configuration as JSON template + local override",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T20:29:22Z",
+  "updated": "2026-11-26T21:00:25Z",
   "links": {
     "commits": [],
     "files": [],
@@ -46,69 +46,69 @@
     {
       "id": "G2",
       "title": "Key table and template",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Key table: type, default, range, reload class",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-26T20:29:22Z",
-          "done": null
+          "done": "2026-11-26T21:00:23Z"
         },
         {
           "id": "S2",
           "title": "Commented server.json template and untracked server.local.json",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:00:23Z",
+          "done": "2026-11-26T21:00:23Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Boot from the JSON pair",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Loader merges template and local override",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:00:23Z",
+          "done": "2026-11-26T21:00:24Z"
         },
         {
           "id": "S2",
           "title": "Refuse a bad file with a clear error",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:00:24Z",
+          "done": "2026-11-26T21:00:24Z"
         },
         {
           "id": "S3",
           "title": "event_schedule joins raid_schedule in the file",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:00:24Z",
+          "done": "2026-11-26T21:00:24Z"
         }
       ]
     },
     {
       "id": "G4",
       "title": "Carry over today's settings",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Import server_config.json values once; leave the old file untouched",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-26T21:00:25Z",
+          "done": "2026-11-26T21:00:25Z"
         },
         {
           "id": "S2",
           "title": "Server boots with today's settings",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-26T21:00:25Z",
           "done": null
         }
       ]
