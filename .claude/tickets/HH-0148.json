@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-26T15:42:44Z",
+  "updated": "2026-11-26T20:28:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,63 @@
       "HH-0142"
     ]
   },
-  "body": "chat_messages plus the audit channels chosen in d-044 (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security) with a retention purge.\n\n**Done when:** those events land in logistics.db and old rows are purged.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+  "body": "chat_messages plus the audit channels chosen in d-044 (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security) with a retention purge.\n\n**Done when:** those events land in logistics.db and old rows are purged.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Chat log",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "chat_messages model and writer",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Audit channels",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "player_trade, shop, bank, monster_drops",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "crafting, upgrades, commands, security",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Retention purge",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Purge old rows by retention",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Events land in logistics.db; old rows purged",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

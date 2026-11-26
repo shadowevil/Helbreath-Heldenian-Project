@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:32Z",
-  "updated": "2026-11-26T15:12:21Z",
+  "updated": "2026-11-26T20:28:34Z",
   "links": {
     "commits": [],
     "files": [],
@@ -27,5 +27,189 @@
       "HH-0140"
     ]
   },
-  "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\")."
+  "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\").",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HH-0131 P0 shared action table and one timing formula",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Shared action table",
+          "status": "done",
+          "started": "2026-11-26T20:28:32Z",
+          "done": "2026-11-26T20:28:32Z"
+        },
+        {
+          "id": "S2",
+          "title": "Route existing timings through one formula",
+          "status": "done",
+          "started": "2026-11-26T20:28:32Z",
+          "done": "2026-11-26T20:28:32Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "HH-0132 P1 server pipeline",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Unified request pipeline (P1a action budget)",
+          "status": "done",
+          "started": "2026-11-26T20:28:33Z",
+          "done": "2026-11-26T20:28:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Per-entity action state and reactions",
+          "status": "done",
+          "started": "2026-11-26T20:28:33Z",
+          "done": "2026-11-26T20:28:33Z"
+        },
+        {
+          "id": "S3",
+          "title": "Health apply_delta on player HP sites (P1b)",
+          "status": "done",
+          "started": "2026-11-26T20:28:33Z",
+          "done": "2026-11-26T20:28:33Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "HH-0133 P2 client intent resolver and controller",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "One intent resolver replaces the copied click blocks",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Controller state machine unlocks from action duration",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Remove the four unlock paths and the 300 ms self-disconnect",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "HH-0134 P3 protocol",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Sequence ids on requests and replies",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Typed reject reasons and client reconcile",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Typed payloads and the magic target field; protocol_version bump",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "HH-0135 P4 NPCs and scheduler",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "NPC AI on the shared pipeline",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Scheduler replaces delay_event",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Split calculate_attack_effect and the magic handler behind reaction events",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "HH-0140 animation system",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Animation data schema and loader for players and NPCs",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Time-based animator and motion clocks",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Frame events and debug tuning view",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "Whole-task check",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Play feels the same as 3.82 (same frame timings)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Adding an action is one table row plus one resolver",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

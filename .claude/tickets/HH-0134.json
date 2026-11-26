@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-26T15:10:34Z",
+  "updated": "2026-11-26T20:28:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,91 @@
       "HH-0130"
     ]
   },
-  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26."
+  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Sequence ids",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add sequence ids to move requests and replies",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Server echoes them",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Reject reasons and reconcile",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Typed reject reasons",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Client reconcile: glide, wait or re-path",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Typed payloads",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Typed event payloads instead of overloaded v1..v3",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Magic target in its own field",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Protocol bump and check",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Bump protocol_version and rebuild both sides",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "A rejected move glides back",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

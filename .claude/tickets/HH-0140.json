@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-26T15:12:21Z",
+  "updated": "2026-11-26T20:28:39Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,112 @@
       "HH-0130"
     ]
   },
-  "body": "Rebuild player and entity animation as a structured, smooth, tweakable system (d-042): one animation data schema for players and NPCs (frames, frame time, loop, frame events) loaded from data so it can be tuned without code changes; a time-based animator per entity with one modifier formula and interrupt rules; SDL-style motion clocks (logical tile vs render slide, glide corrections, render interpolation); frame events replace the sound/effect switches in `object_frame_counter`; `set_owner` keeps only placement; a Debug tuning view (slow/scrub, live reload).\n\nToday: `PlayerAnim` (client/player.h), NPC `m_stFrame[type][action]`, animation started in `CMapData::set_owner` (map_data.cpp:1066, ~700 lines), advanced in `object_frame_counter` (map_data.cpp:1765), `EntityMotion` with its own durations and one queued move (as of 2026-11-26).\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md` (Animation system).\n\n**Done when:** players and NPCs animate from the data, frame events drive sounds/effects, motion is smooth at any frame rate with no snaps under normal latency, timings are tweakable from data, and feel matches 3.82 at default values.\n\nSource: user, 2026-11-26.\n"
+  "body": "Rebuild player and entity animation as a structured, smooth, tweakable system (d-042): one animation data schema for players and NPCs (frames, frame time, loop, frame events) loaded from data so it can be tuned without code changes; a time-based animator per entity with one modifier formula and interrupt rules; SDL-style motion clocks (logical tile vs render slide, glide corrections, render interpolation); frame events replace the sound/effect switches in `object_frame_counter`; `set_owner` keeps only placement; a Debug tuning view (slow/scrub, live reload).\n\nToday: `PlayerAnim` (client/player.h), NPC `m_stFrame[type][action]`, animation started in `CMapData::set_owner` (map_data.cpp:1066, ~700 lines), advanced in `object_frame_counter` (map_data.cpp:1765), `EntityMotion` with its own durations and one queued move (as of 2026-11-26).\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md` (Animation system).\n\n**Done when:** players and NPCs animate from the data, frame events drive sounds/effects, motion is smooth at any frame rate with no snaps under normal latency, timings are tweakable from data, and feel matches 3.82 at default values.\n\nSource: user, 2026-11-26.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Animation data schema",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "One schema for players and NPCs (frames, frame time, loop, frame events)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Load it from data; migrate PlayerAnim and NPC frame tables",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Defaults reproduce 3.82 timings",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Time-based animator",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Animator per entity with one modifier formula",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Interrupt rules; set_owner keeps only placement",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Animation starts out of CMapData::set_owner",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Motion clocks",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Logical tile versus render slide, glide corrections",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Render interpolation smooth at any frame rate",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Frame events and tuning view",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Frame events replace the sound and effect switches in object_frame_counter",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Debug tuning view (slow, scrub, live reload)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Feel matches 3.82 at default values",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

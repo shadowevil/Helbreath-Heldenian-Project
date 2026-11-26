@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T15:42:44Z",
+  "updated": "2026-11-26T20:28:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,98 @@
       "HH-0142"
     ]
   },
-  "body": "Merge `accounts/<name>.db` into `player.db` with a read-only importer beside the originals: per-table row counts and digests, password hash/salt byte-equal (only equality logged), name collision check, dry-run then verify, cut over by config; operator tables move here (d-044); sql_release bump at cutover (d-044). `accounts/` retired only on the user's word.\n\n**Done when:** every account and character loads and logs in from player.db, verified.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+  "body": "Merge `accounts/<name>.db` into `player.db` with a read-only importer beside the originals: per-table row counts and digests, password hash/salt byte-equal (only equality logged), name collision check, dry-run then verify, cut over by config; operator tables move here (d-044); sql_release bump at cutover (d-044). `accounts/` retired only on the user's word.\n\n**Done when:** every account and character loads and logs in from player.db, verified.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Importer",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read-only importer beside the originals",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Per-table row counts and digests",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Password hash and salt byte-equal; name collision check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Dry-run and verify",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Dry-run then verify on the deployed accounts",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Import into player.db",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Cutover",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Cut over by config; operator tables move to player.db",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "sql_release bump at cutover (d-044)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Every account and character loads and logs in from player.db",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Retire accounts/",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Retire accounts/ only on the user's word",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

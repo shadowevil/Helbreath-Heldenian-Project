@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T07:26:34Z",
-  "updated": "2026-11-26T07:26:40Z",
+  "updated": "2026-11-26T20:28:23Z",
   "links": {
     "commits": [
       "e32d2beb"
@@ -19,5 +19,56 @@
     "files": [],
     "tickets": []
   },
-  "body": "System Menu category headings (Display, Interface, Volume ...) were dark brown on the stone field and hard to read. User, 2026-11-26: \"Category titles are hard to see - can we make them red with a black backdrop like the red dialog titles but with only the 1px offset shadow?\" Now kit_layout::title_fill over a black +1 px shadow (DialogBox_SysMenu::add_heading). Review passed (named shadow_color constant added per review).\n\n**Done when:** headings draw red with the shadow; client builds clean. Deploy was blocked by a running client (not ours); in-game look pending.\n\n**Committed, 2026-11-26:** e32d2beb. Waiting on an in-game look (deploy was blocked by a running client).\n"
+  "body": "System Menu category headings (Display, Interface, Volume ...) were dark brown on the stone field and hard to read. User, 2026-11-26: \"Category titles are hard to see - can we make them red with a black backdrop like the red dialog titles but with only the 1px offset shadow?\" Now kit_layout::title_fill over a black +1 px shadow (DialogBox_SysMenu::add_heading). Review passed (named shadow_color constant added per review).\n\n**Done when:** headings draw red with the shadow; client builds clean. Deploy was blocked by a running client (not ours); in-game look pending.\n\n**Committed, 2026-11-26:** e32d2beb. Waiting on an in-game look (deploy was blocked by a running client).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Red headings with a 1 px shadow",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Draw System Menu headings in kit_layout::title_fill over a black +1 px shadow",
+          "status": "done",
+          "started": "2026-11-26T20:28:22Z",
+          "done": "2026-11-26T20:28:22Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review passed; named shadow_color constant added",
+          "status": "done",
+          "started": "2026-11-26T20:28:22Z",
+          "done": "2026-11-26T20:28:23Z"
+        },
+        {
+          "id": "S3",
+          "title": "Client builds clean; commit e32d2beb",
+          "status": "done",
+          "started": "2026-11-26T20:28:23Z",
+          "done": "2026-11-26T20:28:23Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "In-game look",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Deploy once the running client is closed",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "User looks at the System Menu headings in game",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:45Z",
-  "updated": "2026-11-26T15:42:45Z",
+  "updated": "2026-11-26T20:28:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -22,5 +22,63 @@
       "HH-0142"
     ]
   },
-  "body": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store and database_gate's read-only rule; shrink build_databases.py to seed/migration export; port the `tools/` editors to the new files.\n\n**Done when:** no code opens the old databases and the tools work on world.db.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+  "body": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store and database_gate's read-only rule; shrink build_databases.py to seed/migration export; port the `tools/` editors to the new files.\n\n**Done when:** no code opens the old databases and the tools work on world.db.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Retire legacy stores",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Retire database_gate's read-only rule",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Build script",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Shrink build_databases.py to seed and migration export",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Port the tools",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Port the tools/ editors to the new files",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "No code opens the old databases; tools work on world.db",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

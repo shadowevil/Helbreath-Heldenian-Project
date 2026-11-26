@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-24T18:27:53Z",
-  "updated": "2026-11-24T20:34:42Z",
+  "updated": "2026-11-26T20:27:14Z",
   "links": {
     "commits": [],
     "files": [],
@@ -113,6 +113,92 @@
       "author": "client",
       "at": "2026-11-24T20:30:33Z",
       "body": "Shipped (user: \"It looks significantly better - ship it\"; \"The dialog kit can be shipped now too\").\n\n- Tool `tools/panel_kit/`:\n  - `build_panel_kit.py` slices `working/sprite_work/panel_building.png` and `button_panel.png` and packs the atlas.\n  - `compose.py` is the reference composer, drawing from the staged kit only.\n  - `text_fx.py` holds the multi-pass text.\n  - The reconstruction and scoring scripts stay in scratch.\n- Kit `staged/client/sprites/panelkit/`:\n  - `panel_kit.png` (1024x565, 83 pieces) and `panel_kit.json`, the full dialog kit:\n    - backgrounds; wood_light and wood_dark borders; stone, rivet and gold corners;\n    - bevel box (inset and raised), rules, ring_bevel and the 23 small buttons;\n    - 3 flourishes, the scrollbar groove and thumb, and the button frame, faces and caps.\n  - The JSON adds the recipes: backgrounds, border/corner styles, inner, nine_slice, flourish tints, button states, and text recipes as draw lists.\n  - Brightening, per-channel multiply, alpha gain, the 6 px borders and the 26 px ring are baked, because the renderer draws with alpha only.\n  - The character-select cards are not shipped (the plates stay).\n- Byte-for-byte proof:\n  - `--check` reports identical (exit 0).\n  - Two fresh builds into scratch match the staged copy (`cmp`); sha256 png ed8d41bf..., json c6c7ac0b....\n- Fidelity: the staged-kit composer matches the approved scratch composer. Small and wide hover buttons are pixel-identical (MAE 0); the framed panel is at MAE 0.017, max 1.\n- Spec: `.claude/design/plans/panel-kit-runtime.md` (10.2 KB), with 8 steps, the last dropping the old sprites; it includes a usage census per game_dialogs sprite.\n- Client work: task HH-0059, blocked by HH-0060 to HH-0067."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Slice the kit into named parts",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Slice the panel_building sheet by alpha bounding boxes into panel_kit.json and parts",
+          "status": "done",
+          "started": "2026-11-26T20:27:05Z",
+          "done": "2026-11-26T20:27:05Z"
+        },
+        {
+          "id": "S2",
+          "title": "Make a labelled contact sheet of the parts",
+          "status": "done",
+          "started": "2026-11-26T20:27:06Z",
+          "done": "2026-11-26T20:27:06Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Composer and dialog reconstructions",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Write compose.py: panel of any size from style, size, background and parts",
+          "status": "done",
+          "started": "2026-11-26T20:27:07Z",
+          "done": "2026-11-26T20:27:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Reconstruct the character dialog and chat history dialog at in-game size",
+          "status": "done",
+          "started": "2026-11-26T20:27:08Z",
+          "done": "2026-11-26T20:27:08Z"
+        },
+        {
+          "id": "S3",
+          "title": "Compare images (original left, reconstruction right) reviewed by eye",
+          "status": "done",
+          "started": "2026-11-26T20:27:09Z",
+          "done": "2026-11-26T20:27:09Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Tune and ship the kit",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Identify the wide-button label font and adopt the label recipe",
+          "status": "done",
+          "started": "2026-11-26T20:27:10Z",
+          "done": "2026-11-26T20:27:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "Button panel v4 adopted into the kit",
+          "status": "done",
+          "started": "2026-11-26T20:27:12Z",
+          "done": "2026-11-26T20:27:12Z"
+        },
+        {
+          "id": "S3",
+          "title": "User approves the kit; ship it to staged/client/sprites/panelkit with tools/panel_kit",
+          "status": "done",
+          "started": "2026-11-26T20:27:13Z",
+          "done": "2026-11-26T20:27:14Z"
+        },
+        {
+          "id": "S4",
+          "title": "Close this prototype ticket once the client draws the kit (HH-0059)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
     }
   ]
 }

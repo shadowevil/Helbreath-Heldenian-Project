@@ -11,11 +11,69 @@
   ],
   "author": "pm",
   "created": "2026-11-26T03:11:29Z",
-  "updated": "2026-11-26T03:11:29Z",
+  "updated": "2026-11-26T20:28:22Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The bank dialog shows its help line with the tail repeated: \"Either drag an item to restore from bag or click an item to take out on the list. item to take out on the list.\" Seen in the gallery pass, 2026-11-25 (.claude/scratch/editor/gallery/25_dialog_bank.png). Cause not investigated: a string table entry or the text wrapping.\n\n**Done when:** the bank help text shows once, with the line wrapped cleanly, confirmed in an in-client capture.\n\nSource: gallery capture pass, 2026-11-25.\n"
+  "body": "The bank dialog shows its help line with the tail repeated: \"Either drag an item to restore from bag or click an item to take out on the list. item to take out on the list.\" Seen in the gallery pass, 2026-11-25 (.claude/scratch/editor/gallery/25_dialog_bank.png). Cause not investigated: a string table entry or the text wrapping.\n\n**Done when:** the bank help text shows once, with the line wrapped cleanly, confirmed in an in-client capture.\n\nSource: gallery capture pass, 2026-11-25.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find the cause",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Check the bank help string table entry",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Check the text wrapping in the bank dialog",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Fix the repeated tail",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Correct the string or the wrap so the help text shows once",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build clean",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Verify",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "In-client capture of the bank dialog shows the help text once, wrapped cleanly",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

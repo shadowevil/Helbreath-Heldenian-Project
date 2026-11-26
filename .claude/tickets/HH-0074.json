@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T03:46:52Z",
-  "updated": "2026-11-25T03:46:52Z",
+  "updated": "2026-11-26T20:28:00Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,77 @@
       "HH-0066"
     ]
   },
-  "body": "The level-up and majestic stat dialogs still draw the old stat-table sprite (InterfaceNdGame4 frame 4 at 16,100) over the kit panel. It has its own lighter cloth, so it shows as a box and runs about 4 px past the panel's right edge (measured from a screenshot, build/screenshots/hh0066_b6_level_up.jpg). Replacing it needs kit value boxes and +/- button art.\n\n**Done when:** the stat rows draw from kit pieces with no sprite box, and the buttons and values work as before.\n\nSource: HH-0066 batch 6, 2026-11-24.\n"
+  "body": "The level-up and majestic stat dialogs still draw the old stat-table sprite (InterfaceNdGame4 frame 4 at 16,100) over the kit panel. It has its own lighter cloth, so it shows as a box and runs about 4 px past the panel's right edge (measured from a screenshot, build/screenshots/hh0066_b6_level_up.jpg). Replacing it needs kit value boxes and +/- button art.\n\n**Done when:** the stat rows draw from kit pieces with no sprite box, and the buttons and values work as before.\n\nSource: HH-0066 batch 6, 2026-11-24.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Measure the old stat table",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Measure the old stat-table sprite box and its 4 px overhang (screenshot)",
+          "status": "done",
+          "started": "2026-11-26T20:27:58Z",
+          "done": "2026-11-26T20:27:59Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Kit pieces for the stat rows",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Design kit value boxes and +/- button art",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Add them to the panel kit build and staged kit",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Draw the stat rows from the kit pieces on level-up and majestic dialogs",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Remove the sprite and verify",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove the InterfaceNdGame4 frame 4 draw",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Buttons and values work as before; no box and no overhang past the panel edge",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Both builds clean, in-client screenshot",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

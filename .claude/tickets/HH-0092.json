@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T20:24:09Z",
-  "updated": "2026-11-25T20:26:02Z",
+  "updated": "2026-11-26T20:28:12Z",
   "links": {
     "commits": [],
     "files": [],
@@ -29,5 +29,196 @@
       "HH-0098"
     ]
   },
-  "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n"
+  "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "HH-0091 sheet 001 (Game2)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the live uses from kit pieces",
+          "status": "done",
+          "started": "2026-11-26T20:28:06Z",
+          "done": "2026-11-26T20:28:06Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive and empty the retired frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:06Z",
+          "done": "2026-11-26T20:28:06Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "HH-0093 sheet 002 (Game3)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the item-upgrade art in the kit",
+          "status": "done",
+          "started": "2026-11-26T20:28:06Z",
+          "done": "2026-11-26T20:28:07Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive and empty the retired frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:07Z",
+          "done": "2026-11-26T20:28:07Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "HH-0094 sheet 003 (Game4)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add glowing +/- buttons to the kit and move uses",
+          "status": "done",
+          "started": "2026-11-26T20:28:07Z",
+          "done": "2026-11-26T20:28:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive and empty the retired frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:08Z",
+          "done": "2026-11-26T20:28:08Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "HH-0095 sheet 004 (Crusade)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the dialog in the kit (icons stay)",
+          "status": "done",
+          "started": "2026-11-26T20:28:08Z",
+          "done": "2026-11-26T20:28:09Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive the dialog frames",
+          "status": "done",
+          "started": "2026-11-26T20:28:09Z",
+          "done": "2026-11-26T20:28:09Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "HH-0096 sheet 006 (Inventory)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Ruling: the sheet stays, ticket won't do",
+          "status": "done",
+          "started": "2026-11-26T20:28:09Z",
+          "done": "2026-11-26T20:28:09Z"
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "HH-0097 sheet 010 (Button)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove the sheet; the kit covers it",
+          "status": "done",
+          "started": "2026-11-26T20:28:10Z",
+          "done": "2026-11-26T20:28:10Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive byte-identical",
+          "status": "done",
+          "started": "2026-11-26T20:28:10Z",
+          "done": "2026-11-26T20:28:10Z"
+        }
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "HH-0098 sheet 007 (NewExchange)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate the trade window frame in the kit (draw_exchange_frame)",
+          "status": "done",
+          "started": "2026-11-26T20:28:11Z",
+          "done": "2026-11-26T20:28:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "Archive 007.png and leave an empty placeholder",
+          "status": "done",
+          "started": "2026-11-26T20:28:11Z",
+          "done": "2026-11-26T20:28:11Z"
+        },
+        {
+          "id": "S3",
+          "title": "User looks at a live trade (two players)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G8",
+      "title": "Sheets that stay",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Sheet 005 is already an empty placeholder",
+          "status": "done",
+          "started": "2026-11-26T20:28:12Z",
+          "done": "2026-11-26T20:28:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Sheet 008 (mouse cursor) stays by user ruling",
+          "status": "done",
+          "started": "2026-11-26T20:28:12Z",
+          "done": "2026-11-26T20:28:12Z"
+        }
+      ]
+    },
+    {
+      "id": "G9",
+      "title": "Whole-task check",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Every live use draws from the kit at the same place and look",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Both builds clean; in-client screenshots of each affected dialog attached",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

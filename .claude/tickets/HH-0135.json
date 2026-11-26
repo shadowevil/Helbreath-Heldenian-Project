@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-26T19:49:40Z",
+  "updated": "2026-11-26T20:28:36Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,84 @@
       "HH-0130"
     ]
   },
-  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**From P1b, 2026-11-26:** convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h)).\n"
+  "body": "NPC AI issues requests into the same pipeline; a scheduler tracks each pending action separately; `calculate_attack_effect` and the magic handler split behind the reaction events.\n\n**Done when:** one front door for players and NPCs and `delay_event` is retired.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**From P1b, 2026-11-26:** convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h)).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "NPCs on the shared pipeline",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "NPC AI issues requests into the same pipeline",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "One front door for players and NPCs",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Scheduler replaces delay_event",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Scheduler tracks each pending action",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Retire delay_event",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Split the attack and magic handlers",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Split calculate_attack_effect behind reaction events",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Split the magic handler",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "NPC health sites",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Convert the NPC HP sites listed in HH-0132 to health::apply_delta (health::npc(h))",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

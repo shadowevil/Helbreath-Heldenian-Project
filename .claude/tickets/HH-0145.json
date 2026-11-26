@@ -1,7 +1,7 @@
 {
   "id": "HH-0145",
   "summary": "DB phase 2: server configuration as JSON template + local override",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T17:04:37Z",
+  "updated": "2026-11-26T20:29:22Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,98 @@
       "HH-0142"
     ]
   },
-  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n"
+  "body": "Key table (type, default, range, reload class), commented `server.json` template + untracked `server.local.json`, event_schedule joins raid_schedule there (d-044); import today's server_config.json values once, old file untouched.\n\n**Done when:** the server boots from the JSON pair, refuses a bad file, and today's settings carry over.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Inventory, 2026-11-26:** research done (read-only). Summary and recommendations in .claude/design/plans/hh0145-config-inventory.md. Key findings: one JSON already (server_config.json, lenient, no ranges or reload classes); notice files are not deployed; GUID files are war state; bannedlist.cfg is write-only; starting_luck and starting_guild_rank look unapplied; realm.game_connection_* appears unused by the login handoff (unverified).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Config inventory",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read-only inventory of server configuration",
+          "status": "done",
+          "started": "2026-11-26T20:28:46Z",
+          "done": "2026-11-26T20:28:47Z"
+        },
+        {
+          "id": "S2",
+          "title": "Summary and recommendations in hh0145-config-inventory.md",
+          "status": "done",
+          "started": "2026-11-26T20:28:47Z",
+          "done": "2026-11-26T20:28:47Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Key table and template",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Key table: type, default, range, reload class",
+          "status": "active",
+          "started": "2026-11-26T20:29:22Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Commented server.json template and untracked server.local.json",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Boot from the JSON pair",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Loader merges template and local override",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Refuse a bad file with a clear error",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "event_schedule joins raid_schedule in the file",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Carry over today's settings",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Import server_config.json values once; leave the old file untouched",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Server boots with today's settings",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

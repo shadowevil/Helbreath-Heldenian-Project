@@ -11,11 +11,69 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:35Z",
-  "updated": "2026-11-26T15:10:35Z",
+  "updated": "2026-11-26T20:28:38Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "In the attack handler the Direction-Bow (item 874) walks tiles 2..9 along the aim line and hits each owner; the extra hit on the main target (`abs(tdX-dX)<=1 && abs(tdY-dY)<=1`) sits inside that loop, so a target near the aim point is hit once per pass, up to 8 times (`sources/server/game.cpp:5774` as of 2026-11-26). Read from code, not tested.\n\n**Done when:** the main target is hit once per arrow, checked against the Original-Helbreath source, and tested live.\n\nSource: action-system server trace, 2026-11-26."
+  "body": "In the attack handler the Direction-Bow (item 874) walks tiles 2..9 along the aim line and hits each owner; the extra hit on the main target (`abs(tdX-dX)<=1 && abs(tdY-dY)<=1`) sits inside that loop, so a target near the aim point is hit once per pass, up to 8 times (`sources/server/game.cpp:5774` as of 2026-11-26). Read from code, not tested.\n\n**Done when:** the main target is hit once per arrow, checked against the Original-Helbreath source, and tested live.\n\nSource: action-system server trace, 2026-11-26.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Confirm against the original",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare the Direction-Bow loop with the Original-Helbreath source",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Reproduce the repeated hits on a test target",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Fix",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Hit the main target once per arrow (move the extra hit out of the tile loop)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build the server and review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Live test",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Test live: one hit on the main target per arrow",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

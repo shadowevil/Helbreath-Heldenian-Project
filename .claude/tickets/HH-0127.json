@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T07:30:21Z",
-  "updated": "2026-11-26T08:39:47Z",
+  "updated": "2026-11-26T20:28:30Z",
   "links": {
     "commits": [
       "fc087f8c"
@@ -22,5 +22,119 @@
       "HH-0125"
     ]
   },
-  "body": "In a widescreen window or stretch, UI elements meant to hug a window edge stay inside the 800x600 UI rect. User, 2026-11-26: \"Status updates also don't move to the left properly - I suspect a lot of UI elements don't behave properly. Chat. (top left) Typing to chat. (when pressing enter)\" (screenshot: the event list starts ~95 px in from the window's left edge, at the UI rect's x 10).\n\nKnown so far: event list (status lines, bottom left), chat history (top left), chat input line. Related: HH-0125 (guide map), HH-0126 (HUD bar stretch). An inventory of every edge-anchored element comes first.\n\n**Done when:** every edge-anchored HUD/overlay element docks to the window edge (renderer screen extent) in 16:9 and stretch, letterbox and 4:3 unchanged, both builds clean, screenshots attached.\n\n**Scope added, 2026-11-26:** user: \"We need to also make sure dialogs can move freely throughout the window area not just the 4:3 clamp\". Dialog drag and clamp_position bound to the screen extent; a dialog saved outside 4:3 is pulled back into reach in letterbox.\n\n**Inventory, 2026-11-26 (researcher, read-only):** to change - event list x 10 and chat history x 10 (event_list_manager.cpp:70-124), chat input x (CHAT_INPUT_X, ~8 start_input sites), Heldenian flag counters (screen_on_game.cpp:836), FPS bar text + popup clamp (performance_monitor.cpp:306-350, all screens), client version text (game.cpp:4056), StatusOverlay right dock (dialog_box_status_overlay.cpp:111), ItemCreator/TesterMenu right-aligned opens, world overlay cull -100..800 (screen_on_game.cpp:767), guide-map drop snap (game.cpp:5055-5076). Dialog limits - clamp_position (dialog_box_manager.cpp:202) to the extent with a real left/top clamp, NPC dialog open clamps (game.cpp:5533-5679), item-drop y clamps (bank/exchange/sell_list), plus a re-clamp of open dialogs when the extent shrinks. Dragging itself is already unclamped (mouse spans the extent). Helper: a client ui_edges() from get_screen_extent (floor/ceil), not ResolutionConfig. Unchanged: top message, centred texts, chat bar (already _to_edges). Editor waits for HH-0080 (overlapping files).\n\n**Work, 2026-11-26:** (editor, checkpoint 569daa24, uncommitted) New client helper `sources/client/ui_edges.h`: `hb::client::ui_edges()` gives the window's edges in whole UI units (outward-rounded with a 0.01 snap, so they are exactly 0..800 x 0..600 at 4:3 and letterbox), with `clamp_x`/`clamp_y`/`place_inside`, plus `chat_input_x()`. Docked to the window edge: the event list and chat history (L+10), the chat input line (all 8 start_input sites), the Heldenian flag counters, the FPS bar text and both hover-popup clamps, StatusOverlay's right dock, and the ItemCreator/TesterMenu right-aligned opens. Dialogs: `clamp_position` is bounded by the window. The right and bottom limits are unchanged at 4:3 (780, HUD-20); at least 40 units stay inside on the left, and the title never goes above the top. `update_all` clamps open normal-layer dialogs again whenever the integer edges change (resize or display switch). All 16 NPC-dialog open clamps go through `place_inside`: 10 in game.cpp, plus 6 in screen_on_game.cpp the inventory missed. The 5 drop-dialog y clamps (bank, exchange, sell_list, and 2 in screen_on_game.cpp) clamp to the window top. HUD button tooltips are clamped to the window. This also fixes System Menu at 4:3, where it ran about 30 units past x 800. The guide-map drop snap now sets the docked spot directly from the window edges. Unchanged on purpose: the world-overlay cull at screen_on_game.cpp:767 is in world-target units, and the world target (0..800) already spans the whole window in a widescreen window or stretch. `draw_version` is only called on menus and overlays, never in game. The item tooltip at the cursor is not clamped, at any aspect, before or after. Build: Debug, Game target, clean (80 LNK4099 only). Verified live at 1920x1080 windowed: screenshots in build/screenshots/hh0127/ (01-04, 06) show the event list, chat input, FPS text, the right-docked Level Up/Tester overlay and the System Menu tooltip at the window edges, and a dialog dragged into the side area. A switch to 1440x1080 (4:3) pulled a dialog parked off the left edge back to 40 visible units (07). Not verified live: chat history (top list; same code path as the event list), Heldenian counters, NPC-dialog opens, fullscreen letterbox (tested with a 4:3 window instead, which gives the same 0..800 extent). Note: a drag itself is still unclamped, so a dialog can be dragged almost fully off the window until the next edge change.\n\n**Committed, 2026-11-26:** fc087f8c. Review passed (style fix applied). Intended 4:3 changes, per the user's ask: a dialog keeps at least 40 units on screen and cannot go above the top; HUD tooltips are clamped inside the window (the System Menu tooltip used to run past the right edge at 4:3 too). Not verified live: chat history top list, guide-map drop snap, NPC dialogs in side areas, Linux build. Known limits: chat input position is taken when typing starts; dragging itself is unclamped until the next window change; windows taller than 4:3 still assume the HUD top at 547.\n"
+  "body": "In a widescreen window or stretch, UI elements meant to hug a window edge stay inside the 800x600 UI rect. User, 2026-11-26: \"Status updates also don't move to the left properly - I suspect a lot of UI elements don't behave properly. Chat. (top left) Typing to chat. (when pressing enter)\" (screenshot: the event list starts ~95 px in from the window's left edge, at the UI rect's x 10).\n\nKnown so far: event list (status lines, bottom left), chat history (top left), chat input line. Related: HH-0125 (guide map), HH-0126 (HUD bar stretch). An inventory of every edge-anchored element comes first.\n\n**Done when:** every edge-anchored HUD/overlay element docks to the window edge (renderer screen extent) in 16:9 and stretch, letterbox and 4:3 unchanged, both builds clean, screenshots attached.\n\n**Scope added, 2026-11-26:** user: \"We need to also make sure dialogs can move freely throughout the window area not just the 4:3 clamp\". Dialog drag and clamp_position bound to the screen extent; a dialog saved outside 4:3 is pulled back into reach in letterbox.\n\n**Inventory, 2026-11-26 (researcher, read-only):** to change - event list x 10 and chat history x 10 (event_list_manager.cpp:70-124), chat input x (CHAT_INPUT_X, ~8 start_input sites), Heldenian flag counters (screen_on_game.cpp:836), FPS bar text + popup clamp (performance_monitor.cpp:306-350, all screens), client version text (game.cpp:4056), StatusOverlay right dock (dialog_box_status_overlay.cpp:111), ItemCreator/TesterMenu right-aligned opens, world overlay cull -100..800 (screen_on_game.cpp:767), guide-map drop snap (game.cpp:5055-5076). Dialog limits - clamp_position (dialog_box_manager.cpp:202) to the extent with a real left/top clamp, NPC dialog open clamps (game.cpp:5533-5679), item-drop y clamps (bank/exchange/sell_list), plus a re-clamp of open dialogs when the extent shrinks. Dragging itself is already unclamped (mouse spans the extent). Helper: a client ui_edges() from get_screen_extent (floor/ceil), not ResolutionConfig. Unchanged: top message, centred texts, chat bar (already _to_edges). Editor waits for HH-0080 (overlapping files).\n\n**Work, 2026-11-26:** (editor, checkpoint 569daa24, uncommitted) New client helper `sources/client/ui_edges.h`: `hb::client::ui_edges()` gives the window's edges in whole UI units (outward-rounded with a 0.01 snap, so they are exactly 0..800 x 0..600 at 4:3 and letterbox), with `clamp_x`/`clamp_y`/`place_inside`, plus `chat_input_x()`. Docked to the window edge: the event list and chat history (L+10), the chat input line (all 8 start_input sites), the Heldenian flag counters, the FPS bar text and both hover-popup clamps, StatusOverlay's right dock, and the ItemCreator/TesterMenu right-aligned opens. Dialogs: `clamp_position` is bounded by the window. The right and bottom limits are unchanged at 4:3 (780, HUD-20); at least 40 units stay inside on the left, and the title never goes above the top. `update_all` clamps open normal-layer dialogs again whenever the integer edges change (resize or display switch). All 16 NPC-dialog open clamps go through `place_inside`: 10 in game.cpp, plus 6 in screen_on_game.cpp the inventory missed. The 5 drop-dialog y clamps (bank, exchange, sell_list, and 2 in screen_on_game.cpp) clamp to the window top. HUD button tooltips are clamped to the window. This also fixes System Menu at 4:3, where it ran about 30 units past x 800. The guide-map drop snap now sets the docked spot directly from the window edges. Unchanged on purpose: the world-overlay cull at screen_on_game.cpp:767 is in world-target units, and the world target (0..800) already spans the whole window in a widescreen window or stretch. `draw_version` is only called on menus and overlays, never in game. The item tooltip at the cursor is not clamped, at any aspect, before or after. Build: Debug, Game target, clean (80 LNK4099 only). Verified live at 1920x1080 windowed: screenshots in build/screenshots/hh0127/ (01-04, 06) show the event list, chat input, FPS text, the right-docked Level Up/Tester overlay and the System Menu tooltip at the window edges, and a dialog dragged into the side area. A switch to 1440x1080 (4:3) pulled a dialog parked off the left edge back to 40 visible units (07). Not verified live: chat history (top list; same code path as the event list), Heldenian counters, NPC-dialog opens, fullscreen letterbox (tested with a 4:3 window instead, which gives the same 0..800 extent). Note: a drag itself is still unclamped, so a dialog can be dragged almost fully off the window until the next edge change.\n\n**Committed, 2026-11-26:** fc087f8c. Review passed (style fix applied). Intended 4:3 changes, per the user's ask: a dialog keeps at least 40 units on screen and cannot go above the top; HUD tooltips are clamped inside the window (the System Menu tooltip used to run past the right edge at 4:3 too). Not verified live: chat history top list, guide-map drop snap, NPC dialogs in side areas, Linux build. Known limits: chat input position is taken when typing starts; dragging itself is unclamped until the next window change; windows taller than 4:3 still assume the HUD top at 547.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Inventory of edge-anchored elements",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Researcher inventories every edge-anchored HUD and overlay element and dialog limit",
+          "status": "done",
+          "started": "2026-11-26T20:28:27Z",
+          "done": "2026-11-26T20:28:27Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Dock HUD and overlay elements",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add ui_edges.h helper (window edges in whole UI units)",
+          "status": "done",
+          "started": "2026-11-26T20:28:27Z",
+          "done": "2026-11-26T20:28:28Z"
+        },
+        {
+          "id": "S2",
+          "title": "Dock event list, chat history and chat input lines (8 start_input sites)",
+          "status": "done",
+          "started": "2026-11-26T20:28:28Z",
+          "done": "2026-11-26T20:28:28Z"
+        },
+        {
+          "id": "S3",
+          "title": "Dock Heldenian counters, FPS text and popups, StatusOverlay, ItemCreator and TesterMenu opens",
+          "status": "done",
+          "started": "2026-11-26T20:28:28Z",
+          "done": "2026-11-26T20:28:28Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Dialogs move freely in the window",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Bound clamp_position by the window; re-clamp open dialogs when the extent changes",
+          "status": "done",
+          "started": "2026-11-26T20:28:29Z",
+          "done": "2026-11-26T20:28:29Z"
+        },
+        {
+          "id": "S2",
+          "title": "NPC dialog open clamps through place_inside; drop-dialog y clamps to the window top",
+          "status": "done",
+          "started": "2026-11-26T20:28:29Z",
+          "done": "2026-11-26T20:28:29Z"
+        },
+        {
+          "id": "S3",
+          "title": "HUD button tooltips clamped to the window",
+          "status": "done",
+          "started": "2026-11-26T20:28:29Z",
+          "done": "2026-11-26T20:28:29Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Verify and commit",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Debug build clean; live at 1920x1080 with screenshots; 4:3 switch checked",
+          "status": "done",
+          "started": "2026-11-26T20:28:30Z",
+          "done": "2026-11-26T20:28:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review passed; commit fc087f8c",
+          "status": "done",
+          "started": "2026-11-26T20:28:30Z",
+          "done": "2026-11-26T20:28:30Z"
+        },
+        {
+          "id": "S3",
+          "title": "Check live: chat history, Heldenian counters, NPC dialogs in side areas, fullscreen letterbox",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Linux build check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "User looks at widescreen and stretch",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

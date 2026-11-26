@@ -11,11 +11,83 @@
   ],
   "author": "pm",
   "created": "2026-11-25T03:46:52Z",
-  "updated": "2026-11-25T03:46:52Z",
+  "updated": "2026-11-26T20:27:57Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "dialog_box_manufacture.cpp dereferences get_display_list()[m_progress] with no null check in the waiting, in-progress and done modes (:367, :373, :488, :494, :610, :616 as of 2026-11-24). The client agent crashed its client when it forced the done state with made-up values on a character with no recipes (measured). The reviewer found that the list is a fixed std::array, so the index cannot run out of range, but a slot can be null: build_item_manager.cpp:44-46 resets display slots on a rebuild, so a slot cleared while the dialog is open dereferences null (derived; not reproduced in normal play).\n\n**Done when:** those modes check the slot and close or go back to the list when it is empty, with no crash in a forced test.\n\nSource: HH-0066 batch 6 agent report and review, 2026-11-24.\n"
+  "body": "dialog_box_manufacture.cpp dereferences get_display_list()[m_progress] with no null check in the waiting, in-progress and done modes (:367, :373, :488, :494, :610, :616 as of 2026-11-24). The client agent crashed its client when it forced the done state with made-up values on a character with no recipes (measured). The reviewer found that the list is a fixed std::array, so the index cannot run out of range, but a slot can be null: build_item_manager.cpp:44-46 resets display slots on a rebuild, so a slot cleared while the dialog is open dereferences null (derived; not reproduced in normal play).\n\n**Done when:** those modes check the slot and close or go back to the list when it is empty, with no crash in a forced test.\n\nSource: HH-0066 batch 6 agent report and review, 2026-11-24.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Locate the unchecked dereferences",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Find get_display_list()[m_progress] uses in waiting, in-progress and done modes (6 sites)",
+          "status": "done",
+          "started": "2026-11-26T20:27:55Z",
+          "done": "2026-11-26T20:27:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Confirm the index is in range but the slot can be null (build_item_manager reset)",
+          "status": "done",
+          "started": "2026-11-26T20:27:56Z",
+          "done": "2026-11-26T20:27:56Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Guard the empty slot",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Null-check the slot in the waiting, in-progress and done modes",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Close the dialog or go back to the list when the slot is empty",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Build both targets and review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Forced test",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Force the done state on a character with no recipes: no crash",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Clear a slot while the dialog is open: no crash",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

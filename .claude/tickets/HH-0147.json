@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-26T15:42:44Z",
+  "updated": "2026-11-26T20:28:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,63 @@
       "HH-0142"
     ]
   },
-  "body": "War state (CrusadeGUID/ApocalypseGUID/HeldenianGUID text files) into the gamedata model, seeded from the files on first boot.\n\n**Done when:** deleting gamedata.db regenerates it and war state survives a restart.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26."
+  "body": "War state (CrusadeGUID/ApocalypseGUID/HeldenianGUID text files) into the gamedata model, seeded from the files on first boot.\n\n**Done when:** deleting gamedata.db regenerates it and war state survives a restart.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "War state model",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Model Crusade, Apocalypse and Heldenian war state in gamedata",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Seed from the files",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Seed from the GUID text files on first boot",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Read and write through the model",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Verify",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Deleting gamedata.db regenerates it",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "War state survives a restart",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

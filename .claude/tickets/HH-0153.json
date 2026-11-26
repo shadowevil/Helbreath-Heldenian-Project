@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T18:22:39Z",
-  "updated": "2026-11-26T19:18:11Z",
+  "updated": "2026-11-26T20:28:53Z",
   "links": {
     "commits": [
       "469f7d1f"
@@ -22,5 +22,63 @@
       "HH-0132"
     ]
   },
-  "body": "The server accepts a DamageMove (knockback step) request at any time: it never checks that a knockback is pending, never checks its timing, and charges no stamina. The new action budget (HH-0132) gives it cost 0, so a speed hack can send DamageMove instead of Move/Run and bypass movement limits entirely. Older hole, present at 3.82; found by the HH-0132 P1a review (2026-11-26).\n\n- Request handled by the move handler with move_type 0: `sources/server/game.cpp:1419` (as of 2026-11-26), cost 0 in `honest_minimum_ms` (`sources/server/action/action_pipeline.cpp`).\n- Knockback notifications: `combat_manager.cpp:1142`, `:3112`, `skill_manager.cpp:387` (`Notify::DamageMove`).\n\nRelated older holes from the same review: a failed move (into a wall, bad direction) is never charged and can be spammed (each sends a reject and a NullAction broadcast); a failed move resets the 7-swing batch baseline (`game.cpp:1584`); a Run with 0 stamina still moves. Client comments at `client/game.cpp:6249` and `:6306` still name the removed `check_client_attack_frequency`.\n\n**Done when:** a DamageMove is only accepted while a knockback the server sent is pending (flag set at the notify sites, used up by the request), failed moves are charged or rate-limited, Run needs stamina, and a live test shows knockback still works.\n\nSource: HH-0132 P1a Opus review, 2026-11-26.\n\n**Landed, 2026-11-26:** commit 469f7d1f. Opus review PASS after one fix round. Live: walked and ran until stamina hit 0 (runs continued as walks), bumped a wall for 2.5 s: no MotionReject, no disconnect. Not tested live: an actual knockback (no monster near the test spot), illusion movement. Open nit: knockback refusals share the per-player log quota with timing refusals (evidence only, not enforcement). Client comments naming check_client_attack_frequency (client/game.cpp:6249, :6306) left for the client P2 work.\n"
+  "body": "The server accepts a DamageMove (knockback step) request at any time: it never checks that a knockback is pending, never checks its timing, and charges no stamina. The new action budget (HH-0132) gives it cost 0, so a speed hack can send DamageMove instead of Move/Run and bypass movement limits entirely. Older hole, present at 3.82; found by the HH-0132 P1a review (2026-11-26).\n\n- Request handled by the move handler with move_type 0: `sources/server/game.cpp:1419` (as of 2026-11-26), cost 0 in `honest_minimum_ms` (`sources/server/action/action_pipeline.cpp`).\n- Knockback notifications: `combat_manager.cpp:1142`, `:3112`, `skill_manager.cpp:387` (`Notify::DamageMove`).\n\nRelated older holes from the same review: a failed move (into a wall, bad direction) is never charged and can be spammed (each sends a reject and a NullAction broadcast); a failed move resets the 7-swing batch baseline (`game.cpp:1584`); a Run with 0 stamina still moves. Client comments at `client/game.cpp:6249` and `:6306` still name the removed `check_client_attack_frequency`.\n\n**Done when:** a DamageMove is only accepted while a knockback the server sent is pending (flag set at the notify sites, used up by the request), failed moves are charged or rate-limited, Run needs stamina, and a live test shows knockback still works.\n\nSource: HH-0132 P1a Opus review, 2026-11-26.\n\n**Landed, 2026-11-26:** commit 469f7d1f. Opus review PASS after one fix round. Live: walked and ran until stamina hit 0 (runs continued as walks), bumped a wall for 2.5 s: no MotionReject, no disconnect. Not tested live: an actual knockback (no monster near the test spot), illusion movement. Open nit: knockback refusals share the per-player log quota with timing refusals (evidence only, not enforcement). Client comments naming check_client_attack_frequency (client/game.cpp:6249, :6306) left for the client P2 work.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Gate DamageMove",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Accept DamageMove only while a server-sent knockback is pending",
+          "status": "done",
+          "started": "2026-11-26T20:28:51Z",
+          "done": "2026-11-26T20:28:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Charge or rate-limit failed moves; Run needs stamina",
+          "status": "done",
+          "started": "2026-11-26T20:28:52Z",
+          "done": "2026-11-26T20:28:52Z"
+        },
+        {
+          "id": "S3",
+          "title": "Opus review PASS after one fix round; commit 469f7d1f",
+          "status": "done",
+          "started": "2026-11-26T20:28:52Z",
+          "done": "2026-11-26T20:28:52Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Live checks",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Walk and run to 0 stamina, bump a wall 2.5 s: no reject, no disconnect",
+          "status": "done",
+          "started": "2026-11-26T20:28:53Z",
+          "done": "2026-11-26T20:28:53Z"
+        },
+        {
+          "id": "S2",
+          "title": "Test a real knockback live (no monster near the test spot)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Update client comments naming check_client_attack_frequency (client P2 work)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

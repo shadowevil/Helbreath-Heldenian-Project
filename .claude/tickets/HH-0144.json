@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:42Z",
-  "updated": "2026-11-26T15:44:24Z",
+  "updated": "2026-11-26T20:28:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,98 @@
       "HH-0142"
     ]
   },
-  "body": "`world_model` from today's gamedata.db and mapinfo.db tables (incl. formulas, scaling_profiles per d-044); seed migration 0001 generated from `sources/database/{gamedata,mapinfo}`; game config and map info stores read through the facade.\n\n**Done when:** the server loads identical content from world.db as from the old files (compared).\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Open, 2026-11-26:** user on d-044's formulas -> world: \"formulas may warrant their own database or external file system\". Not settled; formulas (and scaling_profiles) stay out of the world model until the user picks own database vs external files.\n\n**Settled, 2026-11-26:** user: \"External files for formulas\" (d-044 amendment). Formulas move to external files under staged/server/formulas/ loaded by the server (with reload; a bad file is refused and the old formula kept); not part of the world model. scaling_profiles stays in world.\n"
+  "body": "`world_model` from today's gamedata.db and mapinfo.db tables (incl. formulas, scaling_profiles per d-044); seed migration 0001 generated from `sources/database/{gamedata,mapinfo}`; game config and map info stores read through the facade.\n\n**Done when:** the server loads identical content from world.db as from the old files (compared).\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Open, 2026-11-26:** user on d-044's formulas -> world: \"formulas may warrant their own database or external file system\". Not settled; formulas (and scaling_profiles) stay out of the world model until the user picks own database vs external files.\n\n**Settled, 2026-11-26:** user: \"External files for formulas\" (d-044 amendment). Formulas move to external files under staged/server/formulas/ loaded by the server (with reload; a bad file is refused and the old formula kept); not part of the world model. scaling_profiles stays in world.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "World model",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Model tables from today's gamedata.db and mapinfo.db (scaling_profiles included)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Keep formulas out of the model (external files, d-044 amendment)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Seed migration 0001",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Generate migration 0001 from sources/database/{gamedata,mapinfo}",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Run it against an empty world.db",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Stores through the facade",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Game config and map info stores read through the facade",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Compare loaded content against the old files: identical",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Formulas as external files",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User ruling: external files for formulas",
+          "status": "done",
+          "started": "2026-11-26T20:28:46Z",
+          "done": "2026-11-26T20:28:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Move formulas to staged/server/formulas/ loaded by the server",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Reload, and refuse a bad file keeping the old formula",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
