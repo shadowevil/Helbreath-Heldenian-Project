@@ -1,0 +1,24 @@
+{
+  "id": "HH-0204",
+  "summary": "Move the animation tuning view off the System Menu into a debug menu",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T16:26:45Z",
+  "updated": "2026-11-27T16:26:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0140"
+    ]
+  },
+  "body": "User, 2026-11-27, about the Debug animation tuning view (HH-0140 G4 S2), which shows as an \"Animation\" page on the System Menu: \"Then it should be in a debug menu not just plainly on the system menu\".\n\n**Done when:** the tuning view is reached from a debug menu (an existing one if the client has it, else a new Debug-only menu), it no longer appears as a System Menu page, it still exists only in Debug builds, the anim_tune bridge command still works, client builds, reviewed, screenshot.\n\nSource: user, 2026-11-27.\n"
+}
