@@ -1,7 +1,7 @@
 {
   "id": "HH-0203",
   "summary": "Light outline around sprites when drawn upscaled",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-11-27T16:25:43Z",
-  "updated": "2026-11-27T17:07:39Z",
+  "updated": "2026-11-27T17:32:43Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "6a599eab"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "User, 2026-11-27, with a screenshot of a character sprite on the character-select pedestal: \"There is a subtle white outline from a lot of the sprites when upscaled - can we fix that?\" A light fringe follows the sprite silhouette. Likely cause (unverified): smooth (linear) filtering samples the RGB of fully transparent texels, which are white or another light key colour, so edges bleed light; the usual fixes are alpha bleeding (fill transparent texels' RGB from the nearest opaque neighbour at load) or premultiplied alpha. Nearest scaling is not an option (hook F1).\n\n**Done when:** sprites drawn upscaled show no light fringe (zoomed screenshot before/after at the same spot), no dark fringe introduced, load time cost measured, client builds, reviewed.\n\nSource: user, 2026-11-27.\n",
+  "body": "User, 2026-11-27, with a screenshot of a character sprite on the character-select pedestal: \"There is a subtle white outline from a lot of the sprites when upscaled - can we fix that?\" A light fringe follows the sprite silhouette. Likely cause (unverified): smooth (linear) filtering samples the RGB of fully transparent texels, which are white or another light key colour, so edges bleed light; the usual fixes are alpha bleeding (fill transparent texels' RGB from the nearest opaque neighbour at load) or premultiplied alpha. Nearest scaling is not an option (hook F1).\n\n**Done when:** sprites drawn upscaled show no light fringe (zoomed screenshot before/after at the same spot), no dark fringe introduced, load time cost measured, client builds, reviewed.\n\nSource: user, 2026-11-27.\n\n**Done, 2026-11-27 (pm):** committed 6a599eab after two Opus review rounds (harness 1296 cases, 0 failures); deployed. Live before/after (agent client, .claude/scratch/test/deploy3/shots/sbs_*.png): pedestal rim gone, inventory frame line gone, items clean, world player clean, no dark outline. Debug loads: item_atlas/002 47.7 ms, magic_numerals 58.7 ms, game_dialogs 004/006 27.6/29.2 ms (single samples).\n",
   "comments": [
     {
       "author": "client",
@@ -38,6 +40,11 @@
       "author": "client",
       "at": "2026-11-27T17:07:39Z",
       "body": "Editor, 2026-11-27: which draw paths show the fringe, checked on the deployed build (no fix yet) with a scratch client at 1920x1080 in the world (Beginner Zone).\n\n- **Dialog frames (inventory chest and others): affected.** The interface/game_dialogs sheets key transparent texels mostly white next to the art: 004.png has 7,652 white key texels touching the art, 006.png has 3,951. Dialogs draw in screen space, so a scaled UI samples bilinear (`scoped_ui_smoothing`), and the white keys become the bright line along the frame's outer edge. Crop: `.claude/scratch/editor/hh0203/before_inventory.png` (x3: `before_inventory_x3.png`).\n- **Items in the inventory: affected.** They also draw in screen space. items/item_atlas is keyed (0,0,0), so its fringe tends dark; light sprites such as the scroll show a halo against the dark chest. Same crop.\n- **Character select pedestal: affected** (white key), as reported earlier.\n- **World characters and NPCs: no halo seen.** The world pass draws sprites nearest into the supersampled world target, and nearest sampling never reads a transparent texel's RGB. Only the opaque target is bilinear-scaled to the window. In the zoomed world crop `before_world_player.png` (x4: `before_world_player_x4.png`) the edges are not lighter than the character or the ground. The NPC beside the inventory in the user's screenshot also looks clean at 4x; the bright line next to it is the inventory frame edge.\n\nAll of these sprites load through `SFMLSprite::load_texture`, and the kit sheets through `create_texture_from_file`, so the one bleed at decode covers every path above. That includes any world draw that is smoothed (additive effects) and both key colours. No extra code is needed for the world."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:32:10Z",
+      "body": "**Live test, 2026-11-27 (tester): PASS on all three spots; no light fringe, no dark outline.** Muted scratch client (Debug, deployed build), 1920x1080 windowed, hhtest5686 slot 1. AFTER crops use the same rectangles as the BEFORE crops; x4 nearest-neighbour; side-by-side is before (left) | after (right). Files in `.claude/scratch/test/deploy3/shots/`.\n\n- **Pedestal (character select), `sbs_pedestal.png`: pass.** BEFORE had a white pixel rim along the arms, hips and legs. AFTER shows none: edges blend into the dark stone, no dark halo. The pose differs (the pedestal animates a walk) and the frame sits a few pixels left of the BEFORE crop; neither affects the edge reading.\n- **Inventory, `sbs_inventory.png`: pass.** The dialog's outer edge no longer has the pale line against the background, and the scroll and potion edges are clean (no halo, no dark ring). Different items sit in the slots than in BEFORE (another character state). One bright silver/grey stitched strip on the brown tab at the top of the chest remains, but it is interior art, not a silhouette fringe: a zoom shows it pixel-identical before and after (`zoom_inv_rim_sbs.png`).\n- **World player at spawn (Beginner Zone, map `default`), `sbs_world_player.png`: pass.** The world pass was already clean and still is: no light edge, no dark edge. The player faces away from the camera here and the lighting is darker than BEFORE (time of day); the silhouette edges are clean either way. An earlier world crop on Bleeding Island (under a tree shadow) also showed clean edges but was overwritten by this one.\n- **\"Slow texture load\" lines (Debug client log, first load this session):** `sprites/items/item_atlas/002.png` 1986x627 **47.7 ms**; `sprites/interface/magic_numerals/000.png` 1848x288 **58.7 ms**. There is no line for `items/item_atlas/000.png`: it was never loaded this session or loaded under the slow threshold (the item_atlas folder here holds 000, 001, 002; only 002 was drawn). Dialog sheets: `interface/game_dialogs/004.png` 596x520 27.6 ms, `006.png` 547x589 29.2 ms. These are Debug in-client figures, measured once each (single sample), against the standalone Debug estimates of 25-39 ms; the magic_numerals figure is above the 32 ms estimate.\n\nScreenshots: `d3_pedestal2.png`, `d3_inv.png`, `d3_beginner3.png` (full frames) are in `build/screenshots/`."
     }
   ]
 }
