@@ -67,7 +67,6 @@ bool confirm(CGame& game, int client_h, std::uint16_t seq)
 bool reject(CGame& game, int client_h, std::uint16_t seq, act::motion_reject::type reason, std::uint16_t wait_ms, bool log)
 {
 	CClient& client = *game.m_client_list[client_h];
-	client.m_is_move_blocked = true; // v2.171
 	if (log)
 	{
 		log_reject(client, reason);

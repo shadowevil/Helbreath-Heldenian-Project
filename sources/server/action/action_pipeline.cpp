@@ -34,21 +34,9 @@ namespace
 	namespace action_result = hb::shared::action::action_result;
 	namespace motion_reject = hb::shared::action::motion_reject;
 
-	// Which 3.82 client-clock (time_ms) check guards an action.
-	namespace clock_check
-	{
-		enum type : uint8_t
-		{
-			none,
-			move,   // Move, Run: 200 ms between steps
-			attack, // Attack, AttackMove: one swing time between swings, seven swing times per seven
-		};
-	}
-
 	struct motion_route
 	{
 		int action;
-		clock_check::type clock;
 		bool kill_check;    // a move can leave hp at 0 (spike tiles): run the killed handler after it
 		bool charge_failed; // a step the server could not make is charged failed_move_cost_ms
 		bool confirm;       // the pipeline sends the confirm; a step's MoveConfirm comes from the move handler
@@ -58,15 +46,15 @@ namespace
 	// Which actions damage cuts short comes from the shared table (action_def::interruptible). A DamageMove is
 	// bounded by the knockbacks the server sent instead (action_state::take_knockback).
 	constexpr std::array<motion_route, 8> motion_routes = {{
-		//  action           clock               kill   charge failed  confirm
-		{ Type::stop,       clock_check::none,   false, false,         true  },
-		{ Type::Run,        clock_check::move,   true,  true,          false },
-		{ Type::Move,       clock_check::move,   true,  true,          false },
-		{ Type::DamageMove, clock_check::none,   true,  false,         false },
-		{ Type::AttackMove, clock_check::attack, true,  true,          false },
-		{ Type::Attack,     clock_check::attack, false, false,         true  },
-		{ Type::GetItem,    clock_check::none,   false, false,         true  },
-		{ Type::Magic,      clock_check::none,   false, false,         true  },
+		//  action           kill   charge failed  confirm
+		{ Type::stop,       false, false,         true  },
+		{ Type::Run,        true,  true,          false },
+		{ Type::Move,       true,  true,          false },
+		{ Type::DamageMove, true,  false,         false },
+		{ Type::AttackMove, true,  true,          false },
+		{ Type::Attack,     false, false,         true  },
+		{ Type::GetItem,    false, false,         true  },
+		{ Type::Magic,      false, false,         true  },
 	}};
 
 	constexpr const motion_route* find_route(int action)
@@ -80,14 +68,6 @@ namespace
 		}
 		return nullptr;
 	}
-
-	// 3.82 client-clock floors. The move floor is lowered to the honest minimum where that is shorter (hasted run).
-	constexpr uint32_t move_clock_floor_ms = 200;
-	constexpr int swing_clock_tolerance_ms = 50;
-	constexpr int swing_clock_floor_ms = 200;
-	constexpr int batch_swings = 7;
-	constexpr int batch_tolerance_ms = 100;
-	constexpr int batch_floor_ms = 2800;
 
 	// Skill 4 is magic; the client shortens Magic frames at full mastery (action_timing.h).
 	constexpr int magic_skill = 4;
@@ -138,78 +118,9 @@ namespace
 		return honest_minimum_ms(client, action) * cost_percent / 100;
 	}
 
-	// 3.82 check_client_move_frequency, as a read-only test: true when the client's own clock says too soon.
-	bool move_clock_too_fast(const CClient& client, int action, uint32_t client_time)
-	{
-		if (client.m_move_freq_time == 0 || client.m_is_move_blocked || client.m_is_attack_mode_change)
-		{
-			return false;
-		}
-		const uint32_t floor_ms = std::min(move_clock_floor_ms, budget_cost_ms(client, action));
-		return client_time - client.m_move_freq_time < floor_ms;
-	}
-
-	// The bookkeeping half of 3.82 check_client_move_frequency: runs after every resolved Move/Run.
-	void record_move_clock(CClient& client, uint32_t client_time)
-	{
-		if (client.m_move_freq_time == 0)
-		{
-			client.m_move_freq_time = client_time;
-		}
-		else if (client.m_is_move_blocked)
-		{
-			client.m_move_freq_time = 0;
-			client.m_is_move_blocked = false;
-		}
-		else if (client.m_is_attack_mode_change)
-		{
-			client.m_move_freq_time = 0;
-			client.m_is_attack_mode_change = false;
-		}
-		else
-		{
-			client.m_move_freq_time = client_time;
-		}
-	}
-
-	// 3.82 check_client_attack_frequency, as a read-only test.
-	bool swing_clock_too_fast(const CClient& client, uint32_t client_time)
-	{
-		if (client.m_attack_freq_time == 0)
-		{
-			return false;
-		}
-		const int threshold = std::max(swing_ms(client) - swing_clock_tolerance_ms, swing_clock_floor_ms);
-		return client_time - client.m_attack_freq_time < static_cast<uint32_t>(threshold);
-	}
-
-	// 3.82 batch swing check (was in client_motion_attack_handler): every 7th swing, the 7 must span 7 swing times.
-	// Counts each request that reaches it; on failure the batch is left open, so each further request is measured
-	// against the same start until the client slows down.
-	bool batch_clock_too_fast(CClient& client, uint32_t client_time)
-	{
-		client.m_attack_msg_recv_count++;
-		if (client.m_attack_msg_recv_count < batch_swings)
-		{
-			return false;
-		}
-		if (client.m_attack_last_action_time != 0)
-		{
-			const int threshold = std::max(batch_swings * swing_ms(client) - batch_tolerance_ms, batch_floor_ms);
-			if (client_time - client.m_attack_last_action_time < static_cast<uint32_t>(threshold))
-			{
-				return true;
-			}
-		}
-		client.m_attack_last_action_time = client_time;
-		client.m_attack_msg_recv_count = 0;
-		return false;
-	}
-
-	// sent_action is the action the client sent: a Run walked for lack of stamina keeps the Run's client-clock floor,
-	// since the client timed it as one.
-	action_result::type validate(CClient& client, const motion_route& route, const motion_request& request, int sent_action,
-		uint32_t now, uint32_t cost_ms)
+	// The one timing gate (HH-0202): the server-clock budget. The client's time_ms is not read; network jitter and
+	// clumped delivery are absorbed by the burst allowance (action_state.h).
+	action_result::type validate(CClient& client, uint32_t now, uint32_t cost_ms)
 	{
 		action_state& state = client.m_action_state;
 		state.interrupt(client.m_last_damage_taken_time);
@@ -217,34 +128,12 @@ namespace
 		{
 			return action_result::too_early;
 		}
-
-		switch (route.clock)
-		{
-		case clock_check::move:
-			if (move_clock_too_fast(client, sent_action, request.client_time))
-			{
-				return action_result::client_clock_fast;
-			}
-			break;
-		case clock_check::attack:
-			if (swing_clock_too_fast(client, request.client_time))
-			{
-				return action_result::client_clock_fast;
-			}
-			if (batch_clock_too_fast(client, request.client_time))
-			{
-				return action_result::batch_too_fast;
-			}
-			break;
-		case clock_check::none:
-			break;
-		}
 		return action_result::accepted;
 	}
 
-	// How long until the budget admits a request again: the debt past the burst allowance. 0 when the budget is not
-	// what refused (a client-clock check). An honest debt stays under burst_allowance_ms + max_action_cost_ms
-	// (action_state.h), so the wait fits the wire's uint16.
+	// How long until the budget admits a request again: the debt past the burst allowance (above 0 whenever the
+	// budget refused). An honest debt stays under burst_allowance_ms + max_action_cost_ms (action_state.h), so the
+	// wait fits the wire's uint16.
 	uint16_t budget_wait_ms(uint32_t debt)
 	{
 		if (debt <= burst_allowance_ms)
@@ -281,8 +170,8 @@ namespace
 		}
 		if (logged.log)
 		{
-			hb::logger::warn<log_channel::security>("Motion refused ({}): IP={} player={} action={} debt={}ms",
-				detail, client->m_ip_address, client->m_char_name, request.action, debt);
+			hb::logger::warn<log_channel::security>("Motion refused ({}): IP={} player={} action={} debt={}ms wait={}ms",
+				detail, client->m_ip_address, client->m_char_name, request.action, debt, wait_ms);
 		}
 
 		if (timing && client->m_action_state.record_violation(now))
@@ -311,7 +200,7 @@ namespace
 		case Type::Attack:
 			game.m_combat_manager->check_attack_type(client_h, &request.type);
 			return game.client_motion_attack_handler(client_h, request.x, request.y, request.dx, request.dy, request.type,
-				request.dir, request.target_id, request.client_time);
+				request.dir, request.target_id);
 		case Type::GetItem:
 			return game.m_item_manager->client_motion_get_item_handler(client_h, request.x, request.y, request.dir);
 		case Type::Magic:
@@ -356,15 +245,16 @@ namespace
 			if (client != nullptr)
 			{
 				game.client_motion_attack_handler(client_h, client->m_x, client->m_y, request.dx, request.dy, request.type,
-					request.dir, request.target_id, request.client_time, true);
+					request.dir, request.target_id, true);
 			}
 			break;
 		case Type::Magic:
 			client = game.m_client_list[client_h];
 			if (client != nullptr)
 			{
-				client->m_spell_count++;
-				game.m_magic_manager->check_client_magic_frequency(client_h, request.client_time);
+				// A new precast clears an interrupted one (m_spell_count -1, reactions.cpp interrupt_casting), as 3.82's
+				// count up and back down did. Its client-clock "speed cast" warn is gone: the budget times Magic.
+				client->m_spell_count = std::max(client->m_spell_count, 0);
 			}
 			break;
 		default:
@@ -373,32 +263,12 @@ namespace
 	}
 
 	// What ran after every request in 3.82, whatever the handler answered.
-	void after_resolve(CGame& game, int client_h, const motion_route& route, const motion_request& request)
+	void after_resolve(CGame& game, int client_h, const motion_route& route)
 	{
-		CClient* client = game.m_client_list[client_h];
-		if (client == nullptr)
-		{
-			return;
-		}
-		if (route.kill_check && client->m_hp <= 0)
+		const CClient* client = game.m_client_list[client_h];
+		if (client != nullptr && route.kill_check && client->m_hp <= 0)
 		{
 			game.m_combat_manager->client_killed_handler(client_h, 0, 0, 1);
-			client = game.m_client_list[client_h];
-			if (client == nullptr)
-			{
-				return;
-			}
-		}
-		switch (route.clock)
-		{
-		case clock_check::move:
-			record_move_clock(*client, request.client_time);
-			break;
-		case clock_check::attack:
-			client->m_attack_freq_time = request.client_time;
-			break;
-		case clock_check::none:
-			break;
 		}
 	}
 } // namespace
@@ -406,7 +276,6 @@ namespace
 void handle_motion(CGame& game, int client_h, motion_request request)
 {
 	CClient* client = game.m_client_list[client_h];
-	const int sent_action = request.action;
 	// Without stamina a Run is a walk, as the client makes it (it runs only while its sp is at least 1): priced,
 	// moved and broadcast as one.
 	if (request.action == Type::Run && client->m_sp <= 0)
@@ -442,7 +311,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 
 	// Priced from the status before the handler runs.
 	const uint32_t cost_ms = budget_cost_ms(*client, request.action);
-	const action_result::type verdict = validate(*client, *route, request, sent_action, now, cost_ms);
+	const action_result::type verdict = validate(*client, now, cost_ms);
 	if (verdict != action_result::accepted)
 	{
 		refuse(game, client_h, request, motion_reject::too_fast, act::to_string(verdict), true, now);
@@ -503,7 +372,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 			motion_reply::reject(game, client_h, request.seq, motion_reject::invalid, 0, true);
 		}
 	}
-	after_resolve(game, client_h, *route, request);
+	after_resolve(game, client_h, *route);
 }
 
 namespace

@@ -2,9 +2,9 @@
 // action-system overhaul).
 //
 // validate -> resolve -> reply -> begin -> emit:
-//   validate  whitelist the action, then the timing gates: the server-clock budget (action_state) and the 3.82
-//             client-clock checks. A timing failure refuses that one request with MotionReject; only gross abuse
-//             disconnects.
+//   validate  whitelist the action, then the one timing gate: the server-clock budget (action_state). The client's
+//             time_ms is not read (HH-0202). A timing failure refuses that one request with MotionReject and the wait
+//             until the budget admits again; only gross abuse disconnects.
 //   resolve   the existing per-action handlers. Resolution is instant (3.82 feel).
 //   reply     exactly one reply per request (motion_reply.h): the confirm (a step's MoveConfirm comes from the
 //             move handler), or a reject when the handler refused or could not run the request.
@@ -46,7 +46,6 @@ struct motion_request
 	short type;                              // attack type (Attack, AttackMove)
 	uint16_t target_id;                      // attack target object id (Attack, AttackMove)
 	short magic_type;                        // the spell (Magic)
-	uint32_t client_time;                    // the client's own clock, ms
 };
 
 // client_motion_move_handler's answer when the step was blocked (besides 0 could not run, 1 accepted, 2 position

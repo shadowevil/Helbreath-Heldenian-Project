@@ -1188,7 +1188,7 @@ void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size
 	request.x = base->x;
 	request.y = base->y;
 	request.dir = static_cast<direction>(base->dir);
-	request.client_time = base->time_ms;
+	// base->time_ms (the client's clock) is not read: timing is gated on the server clock (HH-0202).
 
 	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) {
 		const auto* pkt = packet_or_refuse<hb::net::PacketCommandMotionAttack>(client_h, data, msg_size);
@@ -5297,7 +5297,7 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 //						   - added checks for Firebow and Directionbow to see if player is m_is_inside_warehouse, m_is_inside_wizard_tower, m_is_inside_own_town 
 //						   - added ability to attack moving object
 //						   - fixed attack unmoving object
-int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, uint32_t client_time, bool is_dash)
+int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash)
 {
 	uint32_t time, exp;
 	int     tdX = 0, tdY = 0;
@@ -5314,7 +5314,7 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 
 	time = GameClock::GetTimeMS();
 	m_client_list[client_h]->m_last_action_time = time;
-	// The 7-swing batch check runs in the action pipeline's validate step (action/action_pipeline.cpp).
+	// The swing rate is gated by the action pipeline's server-clock budget (action/action_pipeline.cpp).
 
 	if ((target_object_id != 0) && (type != 2)) {
 		if (target_object_id < MaxClients) {
@@ -8384,8 +8384,6 @@ void CGame::toggle_combat_mode_handler(int client_h)
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_is_killed) return;
 	if (m_client_list[client_h]->m_skill_using_status[19]) return;
-
-	m_client_list[client_h]->m_is_attack_mode_change = true; // v2.172
 
 	if (!m_client_list[client_h]->m_appearance.is_walking) {
 		m_client_list[client_h]->m_appearance.is_walking = true;

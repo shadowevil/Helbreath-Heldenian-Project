@@ -20,7 +20,7 @@ namespace hb::server::action::motion_reply
 bool confirm(CGame& game, int client_h, std::uint16_t seq);
 
 // MotionReject: where the server has the player, the reason and, for too_fast, how long until the server admits a
-// request again (wait_ms, else 0). Marks the move blocked (the next 3.82 client-clock move check is skipped).
+// request again (wait_ms, else 0).
 // client_h must exist and be initialised. log: write the capped debug line with the reason; false when the caller
 // logs the refusal itself (the pipeline's security line). Returns false when the send failed and client_h was
 // disconnected.
