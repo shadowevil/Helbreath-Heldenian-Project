@@ -315,3 +315,5 @@ Black Chancery text keeps its 3.82 look (HH-0161, d-048): spell names in the Mag
 UI text shadows stay even at scaled windows (HH-0162): text and its drop shadow were snapped to the screen grid separately, so at window sizes like 1366x768 some lines got a 2 px shadow and others 1 px. The shadow and the panel-kit copies now keep a fixed whole-pixel offset from the text, so every line matches and text stays sharp.
 
 The spell shout over the head is back to its 3.82 look (HH-0163): the large red sprite-style font with its shadow, as English 3.82 drew it, instead of the smaller default font.
+
+The spell shout over the head sits at its 3.82 height again (HH-0163): it starts 65 px above the character and rises 10 px, instead of starting 10 px lower.

@@ -63,8 +63,9 @@ inline constexpr AnimParams Notify[] = {
 	// skill_change: yellow renderer text, 4s, delayed 650ms
 	{ 4000, 0, 55, 10, 80, 0, GameColors::UIDmgYellow, false },
 	// magic_cast_name: red large sprite font over its two-point shadow, 2s (3.82 DrawChatMsgBox types 41/42,
-	// the ASCII path); drawn by its own branch, not the sprite-font block
-	{ 2000, 0, 55, 15, 200, 0, GameColors::Red4x, false },
+	// the ASCII path); drawn by its own branch, not the sprite-font block. Height as 3.82: sY - 65 - iLoc, iLoc
+	// rising 0..10 over 320 ms (its settle back to 9 is not copied)
+	{ 2000, 0, 65, 10, 320, 0, GameColors::Red4x, false },
 	// LevelUp: yellow sprite font (large), 2s, fast rise
 	{ 2000, 0, 55, 10, 80, 0, GameColors::UIDmgYellow, true },
 	// enemy_kill: yellow sprite font (large), 2s, fast rise
