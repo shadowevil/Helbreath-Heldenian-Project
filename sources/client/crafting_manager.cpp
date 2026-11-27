@@ -74,16 +74,10 @@ void crafting_manager::handle_build_item_success(char* data)
 		v1 = pkt->item_id;
 		v2 = pkt->item_count;
 	}
-	if (hb::shared::object_id::is_player_id(v1))
-	{
-		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1, v1, 0);
-		m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_slot_1 = v2;
-	}
-	else
-	{
-		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1, -1 * (v1 - 10000), 0);
-		m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_slot_1 = v2;
-	}
+	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1,
+		hb::shared::object_id::is_player_id(v1) ? v1 : -1 * (v1 - 10000), 0);
+	// the packet's item_count field carries the built item's type (HH-0073)
+	m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_done_item_type = v2;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER42, 10);
 	audio_manager::get().play_game_sound(sound_type::effect, 23, 5);
 	switch (m_game->m_player->m_player_type) {

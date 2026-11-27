@@ -24,6 +24,9 @@
 #include "frame_trace.h"
 #include "animation/animation_data.h"
 #include "animation/tuning.h"
+#include "build_item_manager.h"
+#include "dialog_box_manufacture.h"
+#include "packet/shared_packets.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -215,6 +218,7 @@ namespace hb::client
 		{"set_audio", &agent_bridge::run_set_audio, "master music effects"},
 		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max object_id"},
 		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
+		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3193,6 +3197,94 @@ namespace hb::client
 		result["frame"] = view.frame();
 		result["frame_ms"] = view.frame_ms();
 		result["view_ms"] = round_ms(view.view_ms());
+		return true;
+	}
+
+	// manufacture_test (HH-0073): drives the manufacture dialog into states a live session rarely reaches.
+	// open {progress, skill} (re)opens the recipe list; skill loads the recipe file and lists it as if Manufacturing
+	// were that high (client side only); progress >= 0 then picks that display slot, as a click would;
+	// success {item_id, item_count} and fail feed a made-up build-item result through the real crafting handler;
+	// clear {index} empties one recipe display slot, as a rebuild would; status reports. Every reply carries the
+	// dialog's state.
+	bool agent_bridge::run_manufacture_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		Screen_OnGame* on_game = active_game.on_game();
+		if (on_game == nullptr || !in_world(active_game))
+		{
+			error = "manufacture_test needs the world (not logged in)";
+			return true;
+		}
+		DialogBoxManager& dialogs = on_game->get_dialog_box_manager();
+		auto& recipes = build_item_manager::get().get_display_list();
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		if (name == "open")
+		{
+			int progress = -1;
+			auto& skill = active_game.m_player->m_skill_mastery[13];
+			int list_skill = skill;
+			if (!read_int(args, "progress", false, -1, static_cast<int>(recipes.size()) - 1, progress, error)
+				|| !read_int(args, "skill", false, 0, 100, list_skill, error))
+			{
+				return true;
+			}
+			// skill lists the recipes as if Manufacturing were that high; only this client-side rebuild sees it.
+			// The client never loads the recipe file on its own, so skill loads it too
+			if (args.contains("skill"))
+			{
+				result["recipes_loaded"] = build_item_manager::get().load_recipes();
+			}
+			const uint8_t held_skill = skill;
+			skill = static_cast<uint8_t>(list_skill);
+			dialogs.disable_dialog_box(DialogBoxId::Manufacture);
+			dialogs.enable_dialog_box(DialogBoxId::Manufacture, DialogBoxId::Magic, 0, 0);
+			skill = held_skill;
+			if (progress >= 0)
+			{
+				auto* manufacture = dialogs.get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture);
+				manufacture->m_mode = DialogBox_Manufacture::mode::manufacture_waiting;
+				manufacture->m_progress = progress;
+			}
+		}
+		else if (name == "success")
+		{
+			int item_id = 1;
+			int item_count = 0;
+			if (!read_int(args, "item_id", false, INT16_MIN, INT16_MAX, item_id, error)
+				|| !read_int(args, "item_count", false, INT16_MIN, INT16_MAX, item_count, error))
+			{
+				return true;
+			}
+			hb::net::PacketNotifyBuildItemResult packet{};
+			packet.item_id = static_cast<int16_t>(item_id);
+			packet.item_count = static_cast<int16_t>(item_count);
+			on_game->get_crafting_manager().handle_build_item_success(reinterpret_cast<char*>(&packet));
+		}
+		else if (name == "fail")
+		{
+			on_game->get_crafting_manager().handle_build_item_fail(nullptr);
+		}
+		else if (name == "clear")
+		{
+			int index = 0;
+			if (!read_int(args, "index", true, 0, static_cast<int>(recipes.size()) - 1, index, error))
+			{
+				return true;
+			}
+			recipes[index].reset();
+		}
+		else if (name != "status")
+		{
+			error = "'action' must be \"open\", \"success\", \"fail\", \"clear\" or \"status\"";
+			return true;
+		}
+		const auto* manufacture = dialogs.get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture);
+		result["enabled"] = dialogs.is_enabled(DialogBoxId::Manufacture);
+		result["mode"] = static_cast<int>(manufacture->m_mode);
+		result["progress"] = manufacture->m_progress;
+		result["slot_1"] = manufacture->m_slot_1;
+		result["recipes"] = static_cast<int>(std::count_if(recipes.begin(), recipes.end(),
+			[](const auto& recipe) { return recipe != nullptr; }));
 		return true;
 	}
 }

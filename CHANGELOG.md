@@ -371,3 +371,5 @@ Testing builds: the system menu has an Animation tab (HH-0140) to drive the anim
 Server internals (HH-0149): player database statements now free themselves, and a few database updates that ignored a failed parameter bind (level and stat caps, command permissions) now skip the write instead of saving an empty value. Gameplay is unchanged.
 
 Server internals (HH-0149): the admin, command-permission and ban-list store is tidied (project style, simpler transactions, an unused save removed). Behaviour is unchanged.
+
+The manufacture dialog no longer reads outside the inventory after a successful build (HH-0073): the built item's type the server sends is kept on its own instead of in the slot field, and the result line compares it with the material type, as 3.82 does. Testing builds: a manufacture_test bridge command forces the dialog's states.

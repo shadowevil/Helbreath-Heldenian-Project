@@ -617,9 +617,7 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200 - 45, DRAW_DIALOGBOX_SKILLDLG31, hb::client::dialog_text::role::label);
 
 		std::string resultBuf;
-		CItem* slot1_cfg = (m_slot_1 >= 0 && m_slot_1 < hb::shared::limits::MaxItems && player().m_item_list[m_slot_1])
-			? m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num) : nullptr;
-		if (slot1_cfg && slot1_cfg->get_item_type() == hb::shared::item::item_type::material) {
+		if (m_done_item_type == hb::shared::item::item_type::material) {
 			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG32, m_result_value);
 			put_string(sX + adj_x + 33 + 11, sY + adj_y + 215 - 45, resultBuf.c_str(), hb::client::dialog_text::role::label);
 		}

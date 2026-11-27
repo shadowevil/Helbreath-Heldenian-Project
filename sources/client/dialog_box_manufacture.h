@@ -67,4 +67,7 @@ public:
 	char m_result_flag{};
 	char m_result_value{};
 	char m_recipe_valid{};
+	// manufacture_done: the built item's type, which picks the purity or completion line. Kept apart from the
+	// slots, which hold inventory indices (HH-0073)
+	int m_done_item_type{};
 };

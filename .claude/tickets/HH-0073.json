@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T03:46:52Z",
-  "updated": "2026-11-27T04:29:40Z",
+  "updated": "2026-11-27T09:19:12Z",
   "links": {
     "commits": [
       "cbdb0aba"
@@ -20,6 +20,18 @@
     "tickets": []
   },
   "body": "dialog_box_manufacture.cpp dereferences get_display_list()[m_progress] with no null check in the waiting, in-progress and done modes (:367, :373, :488, :494, :610, :616 as of 2026-11-24). The client agent crashed its client when it forced the done state with made-up values on a character with no recipes (measured). The reviewer found that the list is a fixed std::array, so the index cannot run out of range, but a slot can be null: build_item_manager.cpp:44-46 resets display slots on a rebuild, so a slot cleared while the dialog is open dereferences null (derived; not reproduced in normal play).\n\n**Done when:** those modes check the slot and close or go back to the list when it is empty, with no crash in a forced test.\n\nSource: HH-0066 batch 6 agent report and review, 2026-11-24.\n\n**Committed, 2026-11-26:** cbdb0aba (review passed; m_progress widened to int per review). G3 forced test still to run live.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T09:01:52Z",
+      "body": "**G3 forced test, 2026-11-27** (client editor): not run yet; I found no way to force it.\n- The done mode (6) is entered only from the server's build notifications, `crafting_manager::handle_build_item_success` and `handle_build_item_fail`, via `enable_dialog_box(Manufacture, 6, ...)`. The agent bridge has no command to open a dialog with chosen values or to clear a build_item_manager slot. A character without recipes cannot reach the waiting mode, so it cannot send a build request either. Both steps need a Debug-only test hook: for example bridge commands that call enable_dialog_box(Manufacture, 6, flag, value) with an `m_slot_1`, and that null one display-list slot while the dialog is open. That is a code change (Debug only), so it waits for the PM.\n- A possible gap in cbdb0aba (derived, code read, not reproduced): in the done mode `m_slot_1` holds the packet's `item_count` (handle_build_item_success sets `m_slot_1 = v2`), not an inventory slot. When the done mode meets an empty recipe slot, `leave_recipe_mode_if_slot_empty()` calls `reset_item_slots()`. That indexes `player().m_item_list[m_slot_1]` (a std::array of MaxItems) with no range check. A value of MaxItems or more is out of range (in a Debug build, the STL assert), and a smaller one unlocks an unrelated inventory slot. draw_manufacture_done range-checks m_slot_1; reset_item_slots does not. That is exactly the S1 scenario (the done state, made-up values, no recipes)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T09:19:12Z",
+      "body": "**G3 forced test, 2026-11-27** (client editor), Tz4423, Debug client on bridge 8897. A new Debug-only bridge command, `manufacture_test` (open / success / fail / clear / status), feeds made-up build results through the real `crafting_manager` handlers.\n\n- **S1 confirmed the out-of-range read first (measured).** On a build without the fix, `success {item_count: 30000}` on a character with no recipes raised the MSVC Debug assertion \"array subscript out of range\" (`<array>` line 531). The client froze on the assert dialog; `item_count: 3` did not assert. The call path is derived: done state, empty recipe slot, `leave_recipe_mode_if_slot_empty()`, `reset_item_slots()`, `m_item_list[m_slot_1]`. No stack trace was taken.\n- **Root cause (original source checked).** The packet's `item_count` field carries the built item's type: the server sends `item->m_item_type`. Original 3.82 Game.cpp:38378 compares `sV1 == DEF_ITEMTYPE_MATERIAL` directly. Our port stored it in `m_slot_1` (an inventory index) and its draw indexed the inventory with it.\n- **Fix (uncommitted, awaiting review).**\n  - A named member, `DialogBox_Manufacture::m_done_item_type`, is set by `handle_build_item_success` instead of `m_slot_1`.\n  - `draw_manufacture_done` compares it with `item_type::material`.\n  - `m_slot_1` now only ever holds an inventory index.\n- **S1 after the fix (measured): pass.** `success` with item_count 30000, -32768 and 3, and `fail`, on the no-recipe character: each enters mode 6, falls back to mode 3 on the next frame, `slot_1` stays -1, no assert window, client responding.\n- **S2 after the fix (measured): pass.** 97 recipes were listed through the hook.\n  - In the waiting mode (progress 1), clearing that slot went to the list on the next frame.\n  - In the done mode (progress 0, and progress 2 with item_count 30000), the same.\n  - No assert window, client responding.\n- **New finding (code read, measured for this client).** `build_item_manager::load_recipes()` is never called anywhere in the client, so the manufacture list is always empty in normal play (0 recipes on Tz4423 and q7724). The hook's `open {skill}` loads the file for the test only. Needs its own ticket."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -73,21 +85,21 @@
     {
       "id": "G3",
       "title": "Forced test",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Force the done state on a character with no recipes: no crash",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T09:19:12Z",
+          "done": "2026-11-27T09:19:12Z"
         },
         {
           "id": "S2",
           "title": "Clear a slot while the dialog is open: no crash",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T09:19:12Z",
+          "done": "2026-11-27T09:19:12Z"
         }
       ]
     }
