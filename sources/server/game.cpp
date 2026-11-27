@@ -239,7 +239,6 @@ CGame::CGame()
 	BuildMoveLocTables();
 
 	m_is_game_started = false;
-	_lsock = 0;
 	g_login = new LoginServer;
 
 	// initialize configurable settings with defaults
@@ -482,133 +481,6 @@ CGame::~CGame()
 	}
 }
 
-bool CGame::accept_login(hb::shared::net::ASIOSocket* sock)
-{
-	if (m_is_game_started == false)
-	{
-		hb::logger::log("Connection closed (not initialized)");
-	}
-	else
-	{
-		for(int i = 0; i < MaxClientLoginSock; i++)
-		{
-			auto& p = _lclients[i];
-			if (!p)
-			{
-				p = new LoginClient(G_pIOPool->get_context());
-				p->connection_id = ++m_last_connection_id;
-				sock->accept(p->sock);  // MODERNIZED: Removed WM_USER_BOT_ACCEPT message ID
-				std::memset(p->ip, 0, sizeof(p->ip));
-				p->sock->get_peer_address(p->ip);
-				return true;
-			}
-		}
-	}
-
-	// MODERNIZED: Removed m_hWnd parameter
-	auto tmp_sock = new hb::shared::net::ASIOSocket(G_pIOPool->get_context(), ServerSocketBlockLimit);
-	sock->accept(tmp_sock);
-	delete tmp_sock;
-
-	return false;
-}
-
-bool CGame::accept(class hb::shared::net::ASIOSocket* x_sock)
-{
-	int totalip = 0, a;
-	class hb::shared::net::ASIOSocket* tmp_sock;
-	char i_pto_ban[21];
-	bool close_conn = false;
-
-	if (m_is_game_started == false)
-	{
-		// Fall through to CLOSE_ANYWAY
-	}
-	else
-	{
-		for(int i = 1; i < MaxClients; i++)
-			if (m_client_list[i] == 0) {
-
-				m_client_list[i] = new class CClient(G_pIOPool->get_context());
-				add_client_short_cut(i);
-				m_client_list[i]->m_sp_time = m_client_list[i]->m_mp_time =
-					m_client_list[i]->m_hp_time = m_client_list[i]->m_auto_save_time =
-					m_client_list[i]->m_time = m_client_list[i]->m_hunger_time = m_client_list[i]->m_exp_stock_time =
-					m_client_list[i]->m_recent_attack_time = m_client_list[i]->m_auto_exp_time = m_client_list[i]->m_speed_hack_check_time =
-					m_client_list[i]->m_afk_activity_time = GameClock::GetTimeMS();
-
-				m_client_list[i]->m_connection_id = ++m_last_connection_id;
-				x_sock->accept(m_client_list[i]->m_socket.get());
-
-				std::memset(m_client_list[i]->m_ip_address, 0, sizeof(m_client_list[i]->m_ip_address));
-				m_client_list[i]->m_socket->get_peer_address(m_client_list[i]->m_ip_address);
-
-				a = i;
-
-				for(int v = 0; v < MaxBanned; v++)
-				{
-					if (strcmp(m_banned_list[v].banned_ip_address, m_client_list[i]->m_ip_address) == 0)
-					{
-						close_conn = true;
-						break;
-					}
-				}
-				if (!close_conn) {
-					//centu: Anti-Downer
-					for(int j = 0; j < MaxClients; j++) {
-						if (m_client_list[j] != 0) {
-							if (strcmp(m_client_list[j]->m_ip_address, m_client_list[i]->m_ip_address) == 0) totalip++;
-						}
-					}
-					if (totalip > 9) {
-						std::memset(i_pto_ban, 0, sizeof(i_pto_ban));
-						strcpy(i_pto_ban, m_client_list[i]->m_ip_address);
-						hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
-						// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
-						add_banned_ip(hb::server::db::open_player_database(), i_pto_ban);
-
-						// the first free slot of the live list
-						for(int x = 0; x < MaxBanned; x++)
-							if (strlen(m_banned_list[x].banned_ip_address) == 0)
-							{
-								strcpy(m_banned_list[x].banned_ip_address, i_pto_ban);
-								break;
-							}
-
-						close_conn = true;
-					}
-				}
-
-				if (close_conn) {
-					delete m_client_list[a];
-					m_client_list[a] = 0;
-					remove_client_short_cut(a);
-					return false;
-				}
-
-				hb::logger::log("Client {}: connected from {}", i, m_client_list[i]->m_ip_address);
-
-				m_total_clients++;
-
-				if (m_total_clients > m_max_clients) {
-					m_max_clients = m_total_clients;
-					//m_max_user_sys_time = hb::time::local_time::now();
-					//std::snprintf(txt, sizeof(txt), "Maximum Players: %d", m_max_clients);
-					//PutLogFileList(txt);
-				}
-
-				// m_client_list[client_h]->m_is_init_complete   .
-				return true;
-			}
-	}
-
-	tmp_sock = new class hb::shared::net::ASIOSocket(G_pIOPool->get_context(), ServerSocketBlockLimit);
-	x_sock->accept(tmp_sock);
-	delete tmp_sock;
-
-	return false;
-}
-
 bool CGame::accept_login_from_async(asio::ip::tcp::socket&& peer)
 {
 	if (m_is_game_started == false) return false;
@@ -764,65 +636,6 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 	return false;
 }
 
-// MODERNIZED: No longer uses window messages, directly polls socket
-void CGame::on_client_socket_event(int client_h)
-{
-	int ret;
-	uint32_t time = GameClock::GetTimeMS();
-
-	if (client_h <= 0) return;
-
-	if (m_client_list[client_h] == 0) return;
-
-	ret = m_client_list[client_h]->m_socket->Poll();  // MODERNIZED: Poll() instead of on_socket_event()
-
-	switch (ret) {
-	case sock::Event::ReadComplete:
-		on_client_read(client_h);
-		m_client_list[client_h]->m_time = GameClock::GetTimeMS();
-		break;
-
-	case sock::Event::Block:
-		hb::logger::log("Client {}: socket blocked (send buffer full)", client_h);
-		break;
-
-	case sock::Event::ConfirmCodeNotMatch:
-		hb::logger::log("Client {}: confirm code mismatch", client_h);
-		delete_client(client_h, false, true);
-		break;
-
-	case sock::Event::MsgSizeTooLarge:
-		hb::logger::log("Client {}: disconnected, message too large ({})", client_h, m_client_list[client_h]->m_ip_address);
-		delete_client(client_h, true, true);
-		break;
-
-	case sock::Event::SocketError:
-		hb::logger::log("Client {}: disconnected, socket error ({}) WSA={} last_msg=0x{:08X} age={}ms size={} char={}", client_h, m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_socket->m_WSAErr, m_client_list[client_h]->m_last_msg_id, time - m_client_list[client_h]->m_last_msg_time, m_client_list[client_h]->m_last_msg_size, m_client_list[client_h]->m_char_name);
-		delete_client(client_h, true, true);
-		break;
-
-	case sock::Event::SocketClosed:
-		hb::logger::log("Client {}: disconnected, socket closed ({}) WSA={} idle={}ms last_msg=0x{:08X} age={}ms size={} char={}", client_h, m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_socket->m_WSAErr, time - m_client_list[client_h]->m_time, m_client_list[client_h]->m_last_msg_id, time - m_client_list[client_h]->m_last_msg_time, m_client_list[client_h]->m_last_msg_size, m_client_list[client_h]->m_char_name);
-		if ((time - m_client_list[client_h]->m_logout_hack_check) < 1000) {
-			try
-			{
-				hb::logger::warn<log_channel::security>("Logout hack: IP={} player={}, disconnected within 10s of last damage", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name);
-			}
-			catch (...)
-			{
-			}
-		}
-
-		delete_client(client_h, true, true);
-		break;
-
-	case sock::Event::CriticalError:
-		hb::logger::log("Client {}: disconnected, critical error ({}) WSA={} last_msg=0x{:08X} age={}ms size={} char={}", client_h, m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_socket->m_WSAErr, m_client_list[client_h]->m_last_msg_id, time - m_client_list[client_h]->m_last_msg_time, m_client_list[client_h]->m_last_msg_size, m_client_list[client_h]->m_char_name);
-		delete_client(client_h, true, true);
-		break;
-	}
-}
-
 bool CGame::init()
 {
 	hb::time::local_time SysTime{};
@@ -836,9 +649,6 @@ bool CGame::init()
 
 	for(int i = 0; i < MaxClients + 1; i++)
 		m_client_shortcut[i] = 0;
-
-	if (_lsock != 0)
-		delete _lsock;
 
 	for(int i = 0; i < MaxClients; i++)
 	{
@@ -912,8 +722,6 @@ bool CGame::init()
 	m_npc_construction_point[51] = 1500; // Catapult
 
 	m_is_game_started = false;
-
-	_lsock = 0;
 
 	for(int i = 0; i < MaxClients; i++)
 		m_client_list[i] = 0;
@@ -1081,10 +889,6 @@ bool CGame::init()
 		m_level_exp_table[i] = get_level_exp(i);
 
 	srand((unsigned)std::time(0));
-
-	_lsock = new class hb::shared::net::ASIOSocket(G_pIOPool->get_context(), ServerSocketBlockLimit);
-	_lsock->connect(m_login_listen_ip, m_login_listen_port);
-	_lsock->init_buffer_size(hb::shared::limits::MsgBufferSize);
 
 	m_on_exit_process = false;
 	m_shutdown_start_time = 0;
@@ -1334,35 +1138,6 @@ bool CGame::init()
 	compute_config_hashes();
 
 	return true;
-}
-
-void CGame::on_client_read(int client_h)
-{
-	char* data, key;
-	size_t  msg_size;
-
-	if (m_client_list[client_h] == 0) return;
-
-	data = m_client_list[client_h]->m_socket->get_rcv_data_pointer(&msg_size, &key); // v1.4
-
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-		data, sizeof(hb::net::PacketHeader));
-	if (header) {
-		m_client_list[client_h]->m_last_msg_id = header->msg_id;
-		m_client_list[client_h]->m_last_msg_time = GameClock::GetTimeMS();
-		m_client_list[client_h]->m_last_msg_size = msg_size;
-
-		// Fast-track ping responses: bypass the message queue (which only drains every 300ms)
-		// so latency measurement reflects actual round-trip time
-		if (header->msg_id == MsgId::CommandCheckConnection) {
-			check_connection_handler(client_h, data);
-			return;
-		}
-	}
-
-	if (put_msg_queue(Source::Client, data, msg_size, client_h, key, m_client_list[client_h]->m_connection_id) == false) {
-		hb::logger::error("Critical error in message queue");
-	}
 }
 
 void CGame::client_motion_handler(int client_h, char* data)
@@ -5843,7 +5618,7 @@ void CGame::msg_process()
 			// the new client, its timeout tracking included
 			if (m_client_list[client_h] == nullptr || m_client_list[client_h]->m_connection_id != connection_id) break;
 
-			// Update activity tracking (async reads bypass on_client_socket_event)
+			// Update activity tracking (client messages arrive only through this queue)
 			m_client_list[client_h]->m_time = time;
 
 			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
@@ -9181,8 +8956,6 @@ void CGame::quit()
 	
 
 
-
-	if (_lsock != 0) delete _lsock;
 
 	for(int i = 0; i < MaxClients; i++)
 		if (m_client_list[i] != 0) delete m_client_list[i];

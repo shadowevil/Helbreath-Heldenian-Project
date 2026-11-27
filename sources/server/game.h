@@ -269,7 +269,6 @@ public:
 
 	LoginClient* _lclients[hb::server::config::MaxClientLoginSock];
 
-	bool accept_login(hb::shared::net::ASIOSocket* sock);
 	bool accept_from_async(asio::ip::tcp::socket&& peer);
 	bool accept_login_from_async(asio::ip::tcp::socket&& peer);
 
@@ -468,10 +467,7 @@ public:
 
 	int client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type);
 	void client_motion_handler(int client_h, char * data);
-	void on_client_read(int client_h);
 	bool init();
-	void on_client_socket_event(int client_h);  // MODERNIZED: Polls socket instead of handling window messages
-	bool accept(class hb::shared::net::ASIOSocket * x_sock);
 
 	// New 06/05/2004
 	// Upgrades
@@ -586,8 +582,6 @@ public:
 	uint8_t m_secondary_min_value[16]{};
 	uint8_t m_secondary_max_value[16]{};
 	void build_multiplier_lookup();
-
-	class hb::shared::net::ASIOSocket* _lsock;
 
 	class PartyManager* m_party_manager;
 

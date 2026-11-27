@@ -420,6 +420,8 @@ Server internals (HH-0177): the player store's record types are snake_case (acco
 
 Login server (HH-0190): queued login messages carry their connection's id, so a request from a login connection that closed before it was handled is dropped rather than answered on (and then closing) a new connection in the same slot. Such a request is now not carried out at all: a character delete, password change, character creation or enter-game kick whose connection closed before the tick processed it no longer happens.
 
+Server internals (HH-0195): removed the unused log socket the server opened to its own login port at startup, and the dead synchronous accept and socket-event paths (about 230 lines). No behaviour change.
+
 Login server (HH-0192, HH-0194): a login connection that closes without sending anything is now noticed and freed (before, 2000 such connections would have filled every login slot), and polling login sockets no longer runs or restarts the shared network thread pool on the main thread. A peer that half-closes after sending a request no longer gets a reply; the game client never does this.
 
 Login server (HH-0191): a closed login connection is freed at once; before, every one was kept in memory, socket included, for the life of the server.
