@@ -1,7 +1,7 @@
 {
   "id": "HH-0074",
   "summary": "Kit: stat table on the level-up dialogs from kit pieces",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,26 @@
   ],
   "author": "pm",
   "created": "2026-11-25T03:46:52Z",
-  "updated": "2026-11-26T20:28:00Z",
+  "updated": "2026-11-27T04:49:26Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d57716d8",
+      "782a47c8"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0066"
     ]
   },
-  "body": "The level-up and majestic stat dialogs still draw the old stat-table sprite (InterfaceNdGame4 frame 4 at 16,100) over the kit panel. It has its own lighter cloth, so it shows as a box and runs about 4 px past the panel's right edge (measured from a screenshot, build/screenshots/hh0066_b6_level_up.jpg). Replacing it needs kit value boxes and +/- button art.\n\n**Done when:** the stat rows draw from kit pieces with no sprite box, and the buttons and values work as before.\n\nSource: HH-0066 batch 6, 2026-11-24.\n",
+  "body": "The level-up and majestic stat dialogs still draw the old stat-table sprite (InterfaceNdGame4 frame 4 at 16,100) over the kit panel. It has its own lighter cloth, so it shows as a box and runs about 4 px past the panel's right edge (measured from a screenshot, build/screenshots/hh0066_b6_level_up.jpg). Replacing it needs kit value boxes and +/- button art.\n\n**Done when:** the stat rows draw from kit pieces with no sprite box, and the buttons and values work as before.\n\nSource: HH-0066 batch 6, 2026-11-24.\n\n**Closed, 2026-11-26:** superseded by HH-0094 (d57716d8) and HH-0111 (782a47c8): the stat table and value boxes draw only from the panel kit, InterfaceNdGame4 has no references. Verified live by the client editor on q7724: level-up dialog has no sprite box and nothing past the panel edge; +/- and Ctrl+Shift+ spend points correctly; majestic dialog applies (build/screenshots/hh0074/).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T04:33:38Z",
+      "body": "**Already done by HH-0094 (d57716d8) and HH-0111 (782a47c8); propose closing as superseded, 2026-11-26 (client editor).**\n\nEvidence:\n- `IDialogBox::draw_stat_table` (sources/client/dialog_box.cpp) draws only the kit pieces `btn_sq_plus_dark` / `btn_sq_minus_dark`; `draw_stat_value` draws each value box as a standard kit inset (`stone_field`, d-037). The lit +/- are the kit `btn_sq_plus` / `btn_sq_minus`.\n- `InterfaceNdGame4` has 0 references in sources/client (grep, verified); game_dialogs sprite 3 is an empty manifest placeholder and 003.png is gone from staged.\n- Live, 2026-11-26, bin/client/Debug exe built 22:28 (after both commits), character q7724: level-up dialog shows no sprite box and nothing past the panel edge (build/screenshots/hh0074/06_levelup_crop.jpg). Clicks: + twice and - once on Strength, + on Vitality -> 15 / 13, points 30 -> 28 (07); ctrl+shift + on Charisma spends all 30 (08); Ok applied it. Majestic dialog (100 majestic points from the tester menu): same table, - twice and + once on Charisma -> 40 -> 37, points 100 -> 99 (13, 14); cancelled.\n\nNot done by this pass: no code changed, so no build was run for this ticket.\n\nFinding (not fixed): a one- or two-digit points value draws at text_x 73, one pixel left of its 18 px box at x 74, so \"0\" and \"99\" sit on or outside the box's left bevel (09_points_zoom.png, 14). Centring the points value in its box would fix it; a small follow-up if wanted."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -39,49 +49,49 @@
     {
       "id": "G2",
       "title": "Kit pieces for the stat rows",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Design kit value boxes and +/- button art",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:33:37Z",
+          "done": "2026-11-27T04:33:37Z"
         },
         {
           "id": "S2",
           "title": "Add them to the panel kit build and staged kit",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:33:37Z",
+          "done": "2026-11-27T04:33:37Z"
         },
         {
           "id": "S3",
           "title": "Draw the stat rows from the kit pieces on level-up and majestic dialogs",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:33:37Z",
+          "done": "2026-11-27T04:33:37Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Remove the sprite and verify",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Remove the InterfaceNdGame4 frame 4 draw",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:33:38Z",
+          "done": "2026-11-27T04:33:38Z"
         },
         {
           "id": "S2",
           "title": "Buttons and values work as before; no box and no overhang past the panel edge",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:33:38Z",
+          "done": "2026-11-27T04:33:38Z"
         },
         {
           "id": "S3",

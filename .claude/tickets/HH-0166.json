@@ -1,0 +1,24 @@
+{
+  "id": "HH-0166",
+  "summary": "Level-up points value sits on its box edge",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T04:49:32Z",
+  "updated": "2026-11-27T04:49:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0074"
+    ]
+  },
+  "body": "In the level-up and majestic stat dialogs, a one- or two-digit points value sits on or left of its value box edge (client editor live check, 2026-11-26, build/screenshots/hh0074/09_points_zoom.png, measured from the screenshot). Likely cause (unverified, read from constants): the text x is 1 px left of the box.\n\n**Done when:** the points value is centred in its box at every scale, checked on a screenshot against 3.82 if 3.82 draws the same box.\n\nSource: HH-0074 live check, 2026-11-26.\n"
+}
