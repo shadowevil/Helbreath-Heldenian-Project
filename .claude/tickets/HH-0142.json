@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:17:27Z",
-  "updated": "2026-11-26T20:28:45Z",
+  "updated": "2026-11-27T05:17:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -137,21 +137,21 @@
     {
       "id": "G5",
       "title": "HH-0147 P4 gamedata database",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "War state into the gamedata model",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:17:48Z",
+          "done": "2026-11-27T05:17:48Z"
         },
         {
           "id": "S2",
           "title": "Seed from GUID files; regenerates when missing",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:17:48Z",
+          "done": "2026-11-27T05:17:48Z"
         }
       ]
     },
