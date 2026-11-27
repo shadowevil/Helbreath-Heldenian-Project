@@ -1,7 +1,7 @@
 {
   "id": "HH-0171",
   "summary": "HUD gauge values not vertically centred in their bars",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T06:19:02Z",
-  "updated": "2026-11-27T06:30:58Z",
+  "updated": "2026-11-27T07:10:31Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,32 +21,39 @@
     ]
   },
   "body": "User, 2026-11-27: \"Also vertically center the gauge values\". Screenshot (.claude/scratch/pm/gauges/user_gauges.png, 302x62 crop): the HP (765), MP (820) and SP/experience (390) numbers on the HUD gauges sit off vertical centre in their bars.\n\n**Done when:** each gauge value is vertically centred in its bar at 1x and at a scaled window, measured on crops (ink top and bottom gaps equal within 1 px).\n\nSource: user in chat, 2026-11-27.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T07:10:30Z",
+      "body": "Client editor, 2026-11-27 (uncommitted; checkpoint c96c7d43): each HP / MP / SP number is centred on its glyph ink inside its gauge fill (hud_kit::tube_fill_rect / stamina_fill_rect; text_lib::draw_pixel_text_centred, ITextRenderer::measure_pixel_ink from the 1:1 masks trimmed to inked rows). A half-unit leftover stays fractional, so a scaled UI lands it on the output grid; at 1x it is floored (extra pixel below).\n\nMeasured ink gaps (top / bottom, output px, fill rects from hud_kit.json):\n- 1x: HP 3/4, MP 3/4, SP 0/1 (odd leftovers: 7 px and 1 px)\n- 1.28x: HP 5/4, MP 5/4, SP 1/0\n- 1.6x: HP 6/5, MP 6/5, SP 1/1\n- 1.75x: HP 6/6, MP 6/6, SP 1/1\nAll within 1 px. Crops: build/screenshots/hh0170/hud_gauges_1x.png, _1_28x, _1_6x, _1_75x."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Gauge values centred on their glyph ink in the gauge fill",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "ink box of a pixel-font run (text renderer, text_lib)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:10:30Z",
+          "done": "2026-11-27T07:10:30Z"
         },
         {
           "id": "S2",
           "title": "HUD kit exposes the HP/MP/SP fill rects; numbers centred in them",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:10:30Z",
+          "done": "2026-11-27T07:10:30Z"
         },
         {
           "id": "S3",
           "title": "crops at 1x and scaled: ink top/bottom gaps equal within 1 px",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:10:31Z",
+          "done": "2026-11-27T07:10:31Z"
         }
       ]
     }

@@ -11,12 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-27T06:42:15Z",
+  "updated": "2026-11-27T07:27:20Z",
   "links": {
     "commits": [
       "11aef10a",
       "0885a9f5",
-      "4870d7c8"
+      "4870d7c8",
+      "80847342"
     ],
     "files": [],
     "tickets": [],
@@ -30,6 +31,11 @@
       "author": "client",
       "at": "2026-11-27T06:42:15Z",
       "body": "**Cycle 3 traces, 2026-11-27** (editor; own client run from .claude/scratch/editor/client_run with its own settings.json and junctions to the game/client assets; vsync 60 Hz, 1024x768; other clients running, present gaps 16-31 ms; the tree also held HH-0170's uncommitted client edits; measured):\n- Run, 26 steps: 0 still hand-offs, carry 1.74-4.0 px flat, old step progress at unlock 0.875-0.946, cadence 312.1 ms mean (table 312), arrival within the frame.\n- Walk, 21 steps: 0 still hand-offs, carry 1.7-3.0 px flat, cadence 559.6 ms mean (table 560), arrival 18 ms after the last step.\n\n**Cycle 4 (NPC slide = move clip, 3.82), 2026-11-27** (editor, checkpoint ba3c0987 layered on cycle 3's d4ce641b; not committed):\n- 3.82 source (Original-Helbreath/History, community/3.82-bundle/Sources/Client): Game.cpp CGame::DrawObject_OnMove (from line 11846) draws every owner type's walk offset from the clip frame, `dy = 28 - (_tmp_cFrame<<2)` and the like at lines 12043-12053 (4 px a frame, 28 to 0). MapData.cpp lines 2044-2075 advance the frame every m_sFrameTime (plus 1/4 when frozen). So an NPC crosses its tile in its move clip: frames x frame time.\n- Change: map_data.cpp slide_duration(). An NPC's Move slide is (max_frame + 1) x animation_frame_time_ms(Move, ...), the same frame time and modifiers its clip plays with. Players and every other moving action keep the shared slide time, so action_controller timing is unchanged (d-040).\n- Live (measured): Rabbit 16592, 5 steps: slide 221-237 ms (clip 8 x 30 = 240), 0 stop-clip frames while sliding (was 26-27 of about 50), 0 backward jumps. Local walk afterwards: 0 still hand-offs, cadence 559.7 ms.\n- Builds: Windows Debug passes, 0 errors and 0 warnings (measured). Linux: see the report.\n\n**Data finding (needs a decision):** our NPC clip table (animations.json, generated from this repo's map_data.cpp at ed38569e; the \"1800 of 1800 cells equal the 3.82 tables\" check compares against that) does not match the History 3.82 client. 75 of the 78 owner types with an explicit 3.82 move frame time differ, all faster in ours: Slime 63 vs 120 ms, Cat 60 vs 100, Bunny 30 vs 70, Guard 60 vs 80, Dragon 70 vs 90 (.claude/scratch/editor/hh0141_measure/compare_move.py). With the History values a rabbit walks a tile in 560 ms, not 240. Re-baselining the table changes every NPC's walk feel and the server's step spacing interplay, so it is the user's and the Coordinator's call. Only move was compared; other actions are likely to differ too."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T07:27:19Z",
+      "body": "**Mover test, 2026-11-27** (editor; cycles 3+4 with F1/F2, commit 80847342 code; two muted clients of mine from scratch copies: Tz4423 observing on 8897, new account hhtest2985 / warrior Mv2985 on 8891, both on elvfarm; Mv2985 tracked as object 4; 60 Hz vsync; measured):\n\n| trace | steps | gap between step arrivals | drawn speed p5 / p50 / p95 | stops between steps | backward jumps | offset at each arrival | stand-clip frames while sliding |\n|---|---|---|---|---|---|---|---|\n| remote walk, 24 tiles | 24 | 514-600 ms, median 563 (slide 560) | 0.0571 / 0.0571 / 0.0572 px/ms | 0 | 0 | 30.9-33.7 px (at most 1.7 px behind) | 0 |\n| remote run, 20 run + 4 walk steps (SP ran out) | 24 | run 280-350, median 313 (slide 312); walk 527-568 | 0.0571 (walk part) / 0.1026 / 0.1026 | 0 | 0 | 30.3-34.3 px | 0 |\n\n- The chain absorbs normal packet jitter: arrivals up to 40 ms later than the slide (600 vs 560) caused no stop, and the drawn speed stays constant from p5 to p95. This is the latency buffer's job; a separate buffer is not needed at this jitter. Only 3 of 1306 moving frames ran over 1.5x the median speed.\n- The run-to-walk change mid-path was seamless.\n- Chasing NPC (F1 evenness over a long chase): still unmeasured. No NPC kept chasing (scorpions 2 steps).\n- I1 is now verified in practice: remote players arrive on the nearby-offset path, and the slide carries with 0 backward jumps.\n- Ports: the shared helbreath-client MCP server (agent_mcp.py PID 12424) had a stale tester registration ('t135') on 8891 holding the client's only bridge connection; I forgot it with hb_clients. An hb_clients discover from any session would grab 8891/8897 again.\n\n**G3 S2 measurement (render interpolation at any frame rate), 2026-11-27** (measured; scratch timebase.py): against the game time the frame samples (m_cur_time), the slide is exact (per-frame speed 99.9-100.1%). Against the real present moment it is not: per-frame speed spreads 87-112% uncapped (~100 fps) and 77-126% at 60 Hz vsync. The sampled time lands -5.3..+5.0 ms (p5..p95) off the present-to-present time at 60 Hz, -1.25..+1.22 uncapped. Cause (derived): m_cur_time is read at the start of the update, a varying work time before the present (inflated here by other clients sharing the machine). Integer-ms rounding is only +-0.5 ms of it. Proposed cycle: interpolate with the expected display time (the previous present plus the frame period under vsync, render start when uncapped) for the render's motion update and camera."
     }
   ],
   "goals": [
@@ -104,8 +110,8 @@
         {
           "id": "S2",
           "title": "Render interpolation smooth at any frame rate",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-27T07:27:20Z",
           "done": null
         }
       ]
@@ -139,9 +145,9 @@
         {
           "id": "S4",
           "title": "NPC walk slide follows its move clip, as 3.82 drew it (HH-0141 cycle 4)",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-27T06:42:15Z",
-          "done": null
+          "done": "2026-11-27T07:16:33Z"
         }
       ]
     },
