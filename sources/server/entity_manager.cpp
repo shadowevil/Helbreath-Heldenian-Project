@@ -290,7 +290,7 @@ int CEntityManager::create_entity(
             // Set entity properties
             m_npc_list[i]->m_map_index = (char)map_index;
             m_npc_list[i]->m_time = GameClock::GetTimeMS() + (rand() % 10000);
-			m_npc_list[i]->m_action_time += (rand() % (300 * GameTickMultiplier));
+			m_npc_list[i]->m_action_time += (rand() % 300); // ms jitter, as 3.82 (action_time is milliseconds, not ticks)
             m_npc_list[i]->m_mp_up_time = GameClock::GetTimeMS();
             m_npc_list[i]->m_hp_up_time = m_npc_list[i]->m_mp_up_time;
             m_npc_list[i]->m_behavior_turn_count = 0;
@@ -1114,16 +1114,12 @@ void CEntityManager::process_entities()
         }
 
         if (m_npc_list[i]->m_behavior == Behavior::Attack) {
-            switch (m_game->dice(1, 7)) {
-            case 1: action_time = m_npc_list[i]->m_action_time; break;
-            case 2: action_time = m_npc_list[i]->m_action_time - (100 * GameTickMultiplier); break;
-            case 3: action_time = m_npc_list[i]->m_action_time - (150 * GameTickMultiplier); break;
-            case 4: action_time = m_npc_list[i]->m_action_time - (250 * GameTickMultiplier); break;
-            case 5: action_time = m_npc_list[i]->m_action_time - (350 * GameTickMultiplier); break;
-            case 6: action_time = m_npc_list[i]->m_action_time - (450 * GameTickMultiplier); break;
-            case 7: action_time = m_npc_list[i]->m_action_time - (550 * GameTickMultiplier); break;
-            }
-            if (action_time < (100 * GameTickMultiplier)) action_time = (100 * GameTickMultiplier);
+            // 3.82 values in milliseconds; subtract only when it cannot wrap (uint32_t), then floor
+            static constexpr uint32_t attack_reduction_ms[7] = { 0, 100, 200, 300, 400, 600, 700 };
+            static constexpr uint32_t attack_floor_ms = 600;
+            const uint32_t reduction = attack_reduction_ms[m_game->dice(1, 7) - 1];
+            const uint32_t base_time = m_npc_list[i]->m_action_time;
+            action_time = (base_time > reduction + attack_floor_ms) ? (base_time - reduction) : attack_floor_ms;
         }
         else {
             action_time = m_npc_list[i]->m_action_time;
