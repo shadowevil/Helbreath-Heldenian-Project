@@ -136,13 +136,15 @@ public:
     virtual int load_face(const char* path, bool smooth = true) { (void)path; (void)smooth; return -1; }
     virtual ink_box measure_run(const char* text, const text_run& run) const { (void)text; (void)run; return {}; }
     // The run with its origin at (x, y): the whole part snapped to an output pixel, the fractional part
-    // kept, so with a smooth face a +0.5 faux-bold copy blends between pixels. color.a is the opacity;
-    // additive adds the glyphs to the target.
-    virtual void draw_run(float x, float y, const char* text, const text_run& run,
+    // kept, so with a smooth face a +0.5 faux-bold copy blends between pixels. (dx, dy) moves a copy (a
+    // shadow or an emboss) by logical px from that snapped origin, as draw_text_offset does: a whole
+    // number of output pixels, round(d * scale), so every copy sits the same distance from the text at
+    // any UI scale. color.a is the opacity; additive adds the glyphs to the target.
+    virtual void draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
                           const hb::shared::render::Color& color,
                           hb::shared::render::BlendMode blend = hb::shared::render::BlendMode::Alpha)
     {
-        (void)x; (void)y; (void)text; (void)run; (void)color; (void)blend;
+        (void)x; (void)y; (void)dx; (void)dy; (void)text; (void)run; (void)color; (void)blend;
     }
     // The run rasterised once into a display texture, for art drawn like a sprite label: run.pixel_size is
     // in texture pixels, the texture is the ink box plus pad pixels on every side, every pixel is color

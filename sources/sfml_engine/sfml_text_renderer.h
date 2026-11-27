@@ -57,8 +57,8 @@ public:
     // Styled runs in extra faces
     int load_face(const char* path, bool smooth = true) override;
     ink_box measure_run(const char* text, const text_run& run) const override;
-    void draw_run(float x, float y, const char* text, const text_run& run, const hb::shared::render::Color& color,
-                  hb::shared::render::BlendMode blend) override;
+    void draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
+                  const hb::shared::render::Color& color, hb::shared::render::BlendMode blend) override;
     hb::shared::render::ITexture* bake_run(const char* text, const text_run& run,
                                            const hb::shared::render::Color& color, int pad = 2) override;
     hb::shared::render::ITexture* bake_glow(const char* text, const text_run& run,

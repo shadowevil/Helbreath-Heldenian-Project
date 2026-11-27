@@ -70,7 +70,7 @@ namespace hb::client::dialog_text
 	inline void draw(const hb::client::panel_kit& kit, std::string_view recipe, std::string_view text, int x, int y,
 		hb::client::text_anchor::type anchor, role::type r, float alpha = 1.0f)
 	{
-		kit.text_recolored(recipe, text, x + 1, y + 1, anchor, shadow_color, alpha);
+		kit.text_recolored(recipe, text, x, y, anchor, shadow_color, alpha, hb::client::kit_point{1, 1});
 		kit.text_recolored(recipe, text, x, y, anchor, color(r), alpha);
 	}
 }

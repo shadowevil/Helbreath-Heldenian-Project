@@ -383,9 +383,11 @@ namespace hb::client
 			return *r.inks.emplace(std::move(key), rect).first;
 		}
 
-		// recolor: every draw in fill, its own colour or "fill x k" ignored (panel_kit::text_recolored)
+		// recolor: every draw in fill, its own colour or "fill x k" ignored (panel_kit::text_recolored). Each
+		// draw's dx, dy plus shift (a caller's copy, such as a drop shadow) go to draw_run as an offset from the
+		// origin, so they stay whole output pixels from the text at any UI scale (HH-0162)
 		void passes(const text_recipe& r, const std::string& s, int ox, int oy, const Color& fill, float alpha,
-			bool recolor = false) const
+			bool recolor, kit_point shift) const
 		{
 			const hb::shared::text::text_run run{r.face, r.px, r.tracking};
 			for (const text_draw& d : r.draws)
@@ -399,11 +401,13 @@ namespace hb::client
 					a = d.additive ? a * 0.5f : 1.0f - std::sqrt(1.0f - a);
 				c.a = static_cast<uint8_t>(a * 255.0f);
 				const auto blend = d.additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha;
-				const float x = static_cast<float>(ox + d.dx);
-				const float y = static_cast<float>(oy + d.dy);
-				text->draw_run(x, y, s.c_str(), run, c, blend);
+				const float x = static_cast<float>(ox);
+				const float y = static_cast<float>(oy);
+				const int dx = d.dx + shift.x;
+				const int dy = d.dy + shift.y;
+				text->draw_run(x, y, dx, dy, s.c_str(), run, c, blend);
 				if (d.bold)
-					text->draw_run(x + r.bold_dx, y, s.c_str(), run, c, blend);
+					text->draw_run(x + r.bold_dx, y, dx, dy, s.c_str(), run, c, blend);
 			}
 		}
 
@@ -436,7 +440,7 @@ namespace hb::client
 		}
 
 		void draw_text(const text_recipe& r, std::string_view s, int x, int y, text_anchor::type anchor,
-			const Color& fill, float alpha, bool recolor = false) const
+			const Color& fill, float alpha, bool recolor = false, kit_point shift = {}) const
 		{
 			if (!text || s.empty())
 				return;
@@ -446,7 +450,7 @@ namespace hb::client
 				const auto& [run, i] = ink(r, s);
 				const int ox = anchor == text_anchor::lcap ? x - i.left
 					: anchor == text_anchor::rcap ? x - i.right : x - floor_div(i.left + i.right, 2);
-				passes(r, run, ox, origin_y(r, i, y, anchor), fill, alpha, recolor);
+				passes(r, run, ox, origin_y(r, i, y, anchor), fill, alpha, recolor, shift);
 				return;
 			}
 
@@ -457,7 +461,7 @@ namespace hb::client
 			for_each_word(s, [&](std::string_view w)
 			{
 				const auto& [word, i] = ink(r, w);
-				passes(r, word, cx - i.left, oy, fill, alpha, recolor);
+				passes(r, word, cx - i.left, oy, fill, alpha, recolor, shift);
 				cx += i.right - i.left + r.word_gap;
 			});
 		}
@@ -1014,12 +1018,12 @@ namespace hb::client
 	}
 
 	void panel_kit::text_recolored(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-		const Color& color, float alpha) const
+		const Color& color, float alpha, kit_point shift) const
 	{
 		if (!m_data)
 			return;
 		if (const kit_data::text_recipe* r = m_data->recipe(recipe))
-			m_data->draw_text(*r, text, x, y, anchor, color, alpha, true);
+			m_data->draw_text(*r, text, x, y, anchor, color, alpha, true, shift);
 	}
 
 	Color panel_kit::recipe_fill(std::string_view recipe, bool hover) const

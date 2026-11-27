@@ -225,9 +225,11 @@ namespace hb::client
 		// ---- Text recipes. fill replaces the recipe's "fill" colour (pass the recipe's own via recipe_fill)
 		void text(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
 			const hb::shared::render::Color& fill, float alpha = 1.0f) const;
-		// The same with every draw in color (a recipe with fixed colours, such as field_label, recoloured)
+		// The same with every draw in color (a recipe with fixed colours, such as field_label, recoloured).
+		// shift draws a copy (a drop shadow) that far from the text, laid out at x, y and moved by whole
+		// output pixels, so it keeps the same distance at any UI scale
 		void text_recolored(std::string_view recipe, std::string_view text, int x, int y, text_anchor::type anchor,
-			const hb::shared::render::Color& color, float alpha = 1.0f) const;
+			const hb::shared::render::Color& color, float alpha = 1.0f, kit_point shift = {}) const;
 		hb::shared::render::Color recipe_fill(std::string_view recipe, bool hover = false) const;
 		// Ink width of text in a recipe (faux bold included), for auto-sized buttons and flourish gaps
 		int text_width(std::string_view recipe, std::string_view text) const;

@@ -279,7 +279,7 @@ ink_box SFMLTextRenderer::measure_run(const char* text, const text_run& run) con
     return {bounds.position.x, bounds.position.y, bounds.position.x + bounds.size.x, bounds.position.y + bounds.size.y};
 }
 
-void SFMLTextRenderer::draw_run(float x, float y, const char* text, const text_run& run,
+void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
                                 const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
 {
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
@@ -291,11 +291,13 @@ void SFMLTextRenderer::draw_run(float x, float y, const char* text, const text_r
     sf_text.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
     const sf::RenderStates states(blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
     // The whole-pixel part is snapped; the fractional part stays, so a faux-bold copy at +0.5 falls
-    // between pixels and blends (the face's glyph texture is smooth), as in text_fx.py
+    // between pixels and blends (the face's glyph texture is smooth), as in text_fx.py. A copy's offset
+    // is added after the snap in whole output pixels: snapping x + 1 on its own moved it 1 or 2 output
+    // px from the text line by line at a non-integer UI scale (HH-0162)
     const float base_x = std::floor(x);
     const float base_y = std::floor(y);
     draw_at_output_resolution(*target, sf_text, sf_text.getCharacterSize(), base_x, base_y, states,
-                              {x - base_x, y - base_y});
+                              sf::Vector2f{x - base_x, y - base_y} + output_shift(dx, dy));
 }
 
 namespace
