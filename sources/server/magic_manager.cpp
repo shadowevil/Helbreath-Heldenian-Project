@@ -139,6 +139,7 @@ bool MagicManager::send_client_magic_configs(int client_h)
 int MagicManager::client_motion_magic_handler(int client_h, short sX, short sY, direction dir)
 {
 	if (m_game->m_client_list[client_h] == 0) return 0;
+	if ((dir <= 0) || (dir > 8))       return 0;
 	if (m_game->m_client_list[client_h]->m_is_killed) return 0;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return 0;
 

@@ -143,7 +143,16 @@ bool load_map_teleport_locations(hb::server::db::content_source& db, const char*
 		CopyColumnText(*stmt, 3, tele->m_dest_map_name, sizeof(tele->m_dest_map_name));
 		tele->m_dest_x = static_cast<short>(stmt->column_int(4));
 		tele->m_dest_y = static_cast<short>(stmt->column_int(5));
-		tele->m_dir = static_cast<direction>(stmt->column_int(6));
+		const int dir_value = stmt->column_int(6);
+		if (dir_value < 1 || dir_value > 8)
+		{
+			hb::logger::warn("database: map {} teleport {} has direction {} (want 1-8); using south", map_name, idx, dir_value);
+			tele->m_dir = direction::south;
+		}
+		else
+		{
+			tele->m_dir = static_cast<direction>(dir_value);
+		}
 	}
 
 	stmt.reset();
@@ -649,7 +658,16 @@ bool load_map_heldenian_gate_doors(hb::server::db::content_source& db, const cha
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxHeldenianDoor) continue;
 
-		map->m_heldenian_gate_door[idx].dir = static_cast<direction>(stmt->column_int(1));
+		const int dir_value = stmt->column_int(1);
+		if (dir_value < 1 || dir_value > 8)
+		{
+			hb::logger::warn("database: map {} heldenian gate door {} has direction {} (want 1-8); using south", map_name, idx, dir_value);
+			map->m_heldenian_gate_door[idx].dir = direction::south;
+		}
+		else
+		{
+			map->m_heldenian_gate_door[idx].dir = static_cast<direction>(dir_value);
+		}
 		map->m_heldenian_gate_door[idx].x = static_cast<short>(stmt->column_int(2));
 		map->m_heldenian_gate_door[idx].y = static_cast<short>(stmt->column_int(3));
 	}
