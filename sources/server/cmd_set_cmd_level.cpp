@@ -75,7 +75,7 @@ void CmdSetCmdLevel::execute(CGame* game, const char* args)
 	}
 
 	// Save to DB
-	SaveCommandPermissions(hb::server::db::open_player_database(), game);
+	save_command_permissions(hb::server::db::open_player_database(), game);
 
 	hb::console::success("Command '/{}' now requires admin level {}", cmd_name, level);
 	hb::logger::log<hb::log_channel::commands>("setcmdlevel: /{} set to level {}", cmd_name, level);

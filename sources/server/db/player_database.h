@@ -18,7 +18,7 @@ namespace schemata::driver
 namespace hb::server::db
 {
 	// player.db (paths.databases.player; HH-0146): accounts, characters and the operator tables, on database_set's
-	// player connection. The stores that read and write it (account_sqlite_store, operator_store) were written
+	// player connection. The stores that read and write it (player_store, operator_store) were written
 	// against the sqlite3_* API, so this keeps its semantics over the Schemata connection: result codes instead of
 	// exceptions, 1-based binds, NULL reading as 0 / nullptr, column text valid until the next step. A statement is
 	// owned by the std::unique_ptr prepare() returns. Main thread only, as is everything on database_set's

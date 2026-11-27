@@ -20,7 +20,7 @@ endif()
 # Server sources (63 .cpp files)
 # ---------------------------------------------------------------------------
 set(SERVER_SOURCES
-    account_sqlite_store.cpp
+    db/player_store.cpp
     operator_store.cpp
     action/action_pipeline.cpp
     action/action_state.cpp
@@ -72,7 +72,7 @@ set(SERVER_SOURCES
     game_cmd_spawn.cpp
     game_cmd_unblock.cpp
     game_cmd_whisper.cpp
-    game_config_sqlite_store.cpp
+    db/world_loaders.cpp
     formula_files.cpp
     server_config.cpp
     guild_manager.cpp
@@ -81,7 +81,7 @@ set(SERVER_SOURCES
     loot_manager.cpp
     magic_manager.cpp
     map.cpp
-    map_info_sqlite_store.cpp
+    db/map_loaders.cpp
     mining_manager.cpp
     network_msg.cpp
     npc.cpp

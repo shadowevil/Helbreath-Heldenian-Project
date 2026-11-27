@@ -9,7 +9,7 @@
 #include "fishing_manager.h"
 #include "packet/shared_packets.h"
 #include "skill.h"
-#include "game_config_sqlite_store.h"
+#include "db/world_loaders.h"
 #include "db/world_content.h"
 #include "log.h"
 
@@ -640,7 +640,7 @@ void SkillManager::reload_skill_configs()
 		}
 	}
 
-	if (!LoadSkillConfigs(configDb, m_game))
+	if (!load_skill_configs(configDb, m_game))
 	{
 		hb::logger::log("Skill config reload failed");
 		return;

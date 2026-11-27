@@ -51,7 +51,7 @@ extern bool G_bRunning;
 #include "concurrent_msg_queue.h"
 #include "server_config.h"
 #include "formula_engine.h"
-#include "game_config_sqlite_store.h"
+#include "db/world_loaders.h"
 
 namespace hb::server::config
 {

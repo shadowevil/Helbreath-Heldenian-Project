@@ -1,6 +1,6 @@
 #pragma once
 
-#include "db/content_reader.h"
+#include "content_reader.h"
 
 #include <cstdint>
 #include <string>
@@ -47,25 +47,25 @@ struct attribute_secondary_type_entry
 
 // The content loaders: every function reads world.db through the content_source it is given
 // (hb::server::db::open_world_content(), db/world_content.h).
-bool LoadItemConfigs(hb::server::db::content_source& db, CItem** itemList, int maxItems);
-bool LoadActiveMaps(hb::server::db::content_source& db, CGame* game);
-bool LoadNpcConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadDropTables(hb::server::db::content_source& db, CGame* game);
-bool LoadShopConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadSummonThresholds(hb::server::db::content_source& db, CGame* game);
-bool LoadMagicConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadSkillConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadQuestConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadPortionConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadBuildItemConfigs(hb::server::db::content_source& db, CGame* game);
-bool LoadCrusadeConfig(hb::server::db::content_source& db, CGame* game);
-bool LoadCreationItems(hb::server::db::content_source& db, std::vector<creation_item_entry>& out_items);
-bool LoadColorPalette(hb::server::db::content_source& db, std::vector<color_palette_entry>& out_entries);
-bool LoadAttributePrefixTypes(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out);
-bool LoadAttributeSecondaryTypes(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out);
-bool HasGameConfigRows(hb::server::db::content_source& db, const char* tableName);
+bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int maxItems);
+bool load_active_maps(hb::server::db::content_source& db, CGame* game);
+bool load_npc_configs(hb::server::db::content_source& db, CGame* game);
+bool load_drop_tables(hb::server::db::content_source& db, CGame* game);
+bool load_shop_configs(hb::server::db::content_source& db, CGame* game);
+bool load_summon_thresholds(hb::server::db::content_source& db, CGame* game);
+bool load_magic_configs(hb::server::db::content_source& db, CGame* game);
+bool load_skill_configs(hb::server::db::content_source& db, CGame* game);
+bool load_quest_configs(hb::server::db::content_source& db, CGame* game);
+bool load_portion_configs(hb::server::db::content_source& db, CGame* game);
+bool load_build_item_configs(hb::server::db::content_source& db, CGame* game);
+bool load_crusade_config(hb::server::db::content_source& db, CGame* game);
+bool load_creation_items(hb::server::db::content_source& db, std::vector<creation_item_entry>& out_items);
+bool load_color_palette(hb::server::db::content_source& db, std::vector<color_palette_entry>& out_entries);
+bool load_attribute_prefix_types(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out);
+bool load_attribute_secondary_types(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out);
+bool has_game_config_rows(hb::server::db::content_source& db, const char* tableName);
 
 namespace hb::shared { class formula_engine; }
 // Adds the scaling_profiles rows to the engine (world content); call after hb::server::load_formula_files
 // (formula_files.h), before validate().
-bool LoadScalingProfiles(hb::server::db::content_source& db, hb::shared::formula_engine& engine);
+bool load_scaling_profiles(hb::server::db::content_source& db, hb::shared::formula_engine& engine);

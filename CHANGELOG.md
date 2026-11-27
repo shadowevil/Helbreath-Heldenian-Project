@@ -379,3 +379,5 @@ The client loads the manufacture recipes at startup, as 3.82 did (HH-0179), so t
 Fixed a server crash when a client timed out (HH-0178): a cancelled network read or write could finish after its connection was freed. Sockets are now kept alive by their pending operations, closed on their own network thread, and an error from an old connection can no longer remove the player who took its slot.
 
 Testing builds: a dialog_test bridge command opens the item-upgrade, majestic, level-up, crusade and manufacture dialogs in set states for screenshots (HH-0092). The old game_dialogs sheets are fully retired for the panel kit.
+
+Server internals (HH-0149): the player, world and map stores moved to sources/server/db/ as player_store, world_loaders and map_loaders, with snake_case function names. Behaviour is unchanged.

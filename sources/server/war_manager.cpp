@@ -14,7 +14,7 @@
 #include "packet/shared_packets.h"
 #include "object_id_range.h"
 #include "skill.h"
-#include "game_config_sqlite_store.h"
+#include "db/world_loaders.h"
 #include "db/war_state.h"
 #include "teleport_loc.h"
 #include "log.h"

@@ -43,7 +43,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 		strcpy(game->m_admin_list[idx].approved_ip, "0.0.0.0");
 
-		SaveAdminConfig(hb::server::db::open_player_database(), game);
+		save_admin_config(hb::server::db::open_player_database(), game);
 
 		hb::console::success("Admin IP reset for character: {}", char_name);
 		hb::logger::log<hb::log_channel::commands>("setadmin: IP reset for {}", char_name);
@@ -82,7 +82,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 	// If not found online, search account DB files
 	if (!found)
 	{
-		if (ResolveCharacterToAccount(char_name, account_name, sizeof(account_name)))
+		if (resolve_character_to_account(char_name, account_name, sizeof(account_name)))
 		{
 			found = true;
 		}
@@ -111,7 +111,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 			}
 		}
 
-		SaveAdminConfig(hb::server::db::open_player_database(), game);
+		save_admin_config(hb::server::db::open_player_database(), game);
 
 		hb::console::success("Admin level updated: {} (account: {}) -> level {}", char_name, account_name, admin_level);
 		hb::logger::log<hb::log_channel::commands>("setadmin: {} (account: {}) updated to level {}", char_name, account_name, admin_level);
@@ -148,7 +148,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 	}
 
 	// Save to DB
-	SaveAdminConfig(hb::server::db::open_player_database(), game);
+	save_admin_config(hb::server::db::open_player_database(), game);
 
 	hb::console::success("Admin added: {} (account: {}, level: {})", char_name, account_name, admin_level);
 	hb::logger::log<hb::log_channel::commands>("setadmin: added {} (account: {}, level: {})", char_name, account_name, admin_level);

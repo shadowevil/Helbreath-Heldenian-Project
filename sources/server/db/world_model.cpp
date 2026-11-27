@@ -6,8 +6,8 @@
 
 // The world model (HH-0144). Generated once from the CREATE TABLEs in sources/database/{gamedata,mapinfo}/ and kept
 // by hand from here on: a column missing here does not exist in world.db. Tables are as before, column for column
-// (names, types, NOT NULL, defaults, CHECKs, keys, indexes), so the loaders in game_config_sqlite_store.cpp and
-// map_info_sqlite_store.cpp read world.db as they read the old files. One change: summon_thresholds lost its key to
+// (names, types, NOT NULL, defaults, CHECKs, keys, indexes), so the loaders in world_loaders.cpp and
+// map_loaders.cpp read world.db as they read the old files. One change: summon_thresholds lost its key to
 // npc_configs_old, a table that no longer exists anywhere.
 
 namespace hb::server::db

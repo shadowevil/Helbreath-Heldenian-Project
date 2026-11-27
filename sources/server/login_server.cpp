@@ -11,7 +11,7 @@
 using namespace std;
 
 #include "shared_calculations.h"
-#include "account_sqlite_store.h"
+#include "db/player_store.h"
 #include "password_hash.h"
 #include "../../dependencies/shared/packet/shared_packets.h"
 #include "log.h"
@@ -159,7 +159,7 @@ bool IsValidName(char* str)
 // The player database when the account is in it; nullptr otherwise.
 account_db* OpenAccountDatabaseIfExists(const char* account_name)
 {
-	if (!AccountNameExists(account_name)) {
+	if (!account_name_exists(account_name)) {
 		return nullptr;
 	}
 	return hb::server::db::open_player_database();
@@ -262,7 +262,7 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCh
 	}
 
 	AccountDbAccountData account = {};
-	if (!LoadAccountRecord(db, acc.c_str(), account)) {
+	if (!load_account_record(db, acc.c_str(), account)) {
 		return LogIn::NoAcc;
 	}
 
@@ -271,14 +271,14 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCh
 	}
 
 	chars.clear();
-	if (!ListCharacterSummaries(db, acc.c_str(), chars)) {
+	if (!list_character_summaries(db, acc.c_str(), chars)) {
 		return LogIn::NoAcc;
 	}
 
 	// Compute equipment appearance from equipped items for each character
 	for (auto& entry : chars) {
 		std::vector<AccountDbEquippedItem> equippedItems;
-		if (LoadEquippedItemAppearances(db, entry.character_name, equippedItems)) {
+		if (load_equipped_item_appearances(db, entry.character_name, equippedItems)) {
 			for (const auto& item : equippedItems) {
 				if (item.item_id > 0 && item.item_id < MaxItemTypes && G_pGame->m_item_config_list[item.item_id] != nullptr) {
 					auto* config = G_pGame->m_item_config_list[item.item_id];
@@ -414,7 +414,7 @@ void LoginServer::response_character(int h, char* data)
 		return;
 
 	// Check if character name already exists globally (across all accounts)
-	if (CharacterNameExistsGlobally(name)) {
+	if (character_name_exists_globally(name)) {
 		hb::logger::log("Character name '{}' already exists globally", name);
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
@@ -447,7 +447,7 @@ void LoginServer::response_character(int h, char* data)
 	// Read the actual stored account_name so the FK constraint matches exactly.
 	// acc was lowercased (line 210) but the accounts table may store original case.
 	AccountDbAccountData storedAccount = {};
-	if (!LoadAccountRecord(db, acc, storedAccount)) {
+	if (!load_account_record(db, acc, storedAccount)) {
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
 	}
@@ -637,13 +637,13 @@ void LoginServer::response_character(int h, char* data)
 	// One transaction, so a failed create leaves no partial character behind
 	bool ok = hb::server::db::player_begin(db);
 	if (ok) {
-		ok = InsertCharacterState(db, state)
-			&& InsertCharacterItems(db, name, items)
-			&& InsertCharacterItemPositions(db, name, positionsX, positionsY)
-			&& InsertCharacterItemEquips(db, name, equips)
-			&& InsertCharacterMagicMastery(db, name, magicMastery)
-			&& InsertCharacterSkillMastery(db, name, skillMastery)
-			&& InsertCharacterSkillSSN(db, name, skillSsn);
+		ok = insert_character_state(db, state)
+			&& insert_character_items(db, name, items)
+			&& insert_character_item_positions(db, name, positionsX, positionsY)
+			&& insert_character_item_equips(db, name, equips)
+			&& insert_character_magic_mastery(db, name, magicMastery)
+			&& insert_character_skill_mastery(db, name, skillMastery)
+			&& insert_character_skill_ssn(db, name, skillSsn);
 		if (ok)
 			ok = hb::server::db::player_commit(db);
 		else
@@ -712,7 +712,7 @@ void LoginServer::delete_character(int h, char* data)
 		return;
 	}
 
-	if (!DeleteCharacterData(db, acc, name)) {
+	if (!delete_character_data(db, acc, name)) {
 		return;
 	}
 
@@ -775,7 +775,7 @@ void LoginServer::change_password(int h, char* data)
 		return;
 	}
 
-	if (UpdateAccountPassword(db, acc, newHash, newSalt)) {
+	if (update_account_password(db, acc, newHash, newSalt)) {
 		send_login_msg(LogResMsg::PasswordChangeSuccess, LogResMsg::PasswordChangeSuccess, 0, 0, h);
 	}
 	else {
@@ -809,7 +809,7 @@ void LoginServer::create_new_account(int h, char* data)
 	if (!IsValidName(name) || !IsValidName(password))
 		return;
 
-	if (AccountNameExists(name)) {
+	if (account_name_exists(name)) {
 		hb::logger::log("Account creation failed: '{}' already exists", name);
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
@@ -841,7 +841,7 @@ void LoginServer::create_new_account(int h, char* data)
 	hb::time::format_timestamp(sysTime, acct_data.password_changed_at, sizeof(acct_data.password_changed_at));
 	std::snprintf(acct_data.last_ip, sizeof(acct_data.last_ip), "%s", G_pGame->_lclients[h]->ip);
 
-	if (!InsertAccountRecord(db, acct_data)) {
+	if (!insert_account_record(db, acct_data)) {
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
 	}
@@ -1067,11 +1067,11 @@ void LoginServer::local_save_player_data(int h)
 	account_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) return;
 
-	if (!SaveCharacterSnapshot(db, G_pGame->m_client_list[h])) {
-		hb::logger::error("SaveCharacterSnapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, db->last_error());
+	if (!save_character_snapshot(db, G_pGame->m_client_list[h])) {
+		hb::logger::error("save_character_snapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, db->last_error());
 	}
 	if (G_pGame->m_client_list[h]->m_block_list_dirty) {
-		if (SaveBlockList(db, G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {
+		if (save_block_list(db, G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {
 			G_pGame->m_client_list[h]->m_block_list_dirty = false;
 		}
 	}

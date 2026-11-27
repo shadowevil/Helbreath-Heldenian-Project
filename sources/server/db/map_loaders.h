@@ -1,31 +1,31 @@
 #pragma once
 
-#include "db/content_reader.h"
+#include "content_reader.h"
 
 class CMap;
 
 // The map tables are world content: the source is hb::server::db::open_world_content() (db/world_content.h)
 
 // Load complete map configuration from database into CMap object
-bool LoadMapConfig(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_config(hb::server::db::content_source& db, const char* map_name, CMap* map);
 
-// Individual loaders (used internally by LoadMapConfig)
-bool LoadMapBaseSettings(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapTeleportLocations(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapInitialPoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapWaypoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapNoAttackAreas(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapNpcAvoidRects(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapSpotMobGenerators(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapFishPoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapMineralPoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapStrategicPoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapEnergySphereCreationPoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapEnergySphereGoalPoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapStrikePoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapItemEvents(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapHeldenianTowers(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapHeldenianGateDoors(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapNpcs(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapApocalypseBoss(hb::server::db::content_source& db, const char* map_name, CMap* map);
-bool LoadMapDynamicGate(hb::server::db::content_source& db, const char* map_name, CMap* map);
+// Individual loaders (used internally by load_map_config)
+bool load_map_base_settings(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_teleport_locations(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_initial_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_waypoints(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_no_attack_areas(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_npc_avoid_rects(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_spot_mob_generators(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_fish_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_mineral_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_strategic_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_energy_sphere_creation_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_energy_sphere_goal_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_strike_points(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_item_events(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_heldenian_towers(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_heldenian_gate_doors(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_npcs(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_apocalypse_boss(hb::server::db::content_source& db, const char* map_name, CMap* map);
+bool load_map_dynamic_gate(hb::server::db::content_source& db, const char* map_name, CMap* map);

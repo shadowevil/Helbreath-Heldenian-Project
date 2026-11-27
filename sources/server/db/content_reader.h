@@ -13,7 +13,7 @@ namespace schemata::driver
 
 namespace hb::server::db
 {
-	// One prepared query of the static-content loaders (game_config_sqlite_store, map_info_sqlite_store) on the world
+	// One prepared query of the static-content loaders (world_loaders, map_loaders) on the world
 	// connection, with the sqlite3_* semantics those loaders were written against: errors are false rather than
 	// exceptions, NULL or an absent column reads as 0 / nullptr, and text stays valid until the next step().
 	class content_statement

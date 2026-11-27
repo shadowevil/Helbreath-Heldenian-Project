@@ -24,10 +24,10 @@
 #include "entity_manager.h"
 #include "fishing_manager.h"
 #include "mining_manager.h"
-#include "account_sqlite_store.h"
+#include "db/player_store.h"
 #include "operator_store.h"
-#include "game_config_sqlite_store.h"
-#include "map_info_sqlite_store.h"
+#include "db/world_loaders.h"
+#include "db/map_loaders.h"
 #include "db/logistics_log.h"
 #include "db/world_content.h"
 #include "formula_files.h"
@@ -563,7 +563,7 @@ bool CGame::accept(class hb::shared::net::ASIOSocket* x_sock)
 						strcpy(i_pto_ban, m_client_list[i]->m_ip_address);
 						hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
 						// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
-						AddBannedIp(hb::server::db::open_player_database(), i_pto_ban);
+						add_banned_ip(hb::server::db::open_player_database(), i_pto_ban);
 
 						// the first free slot of the live list
 						for(int x = 0; x < MaxBanned; x++)
@@ -673,7 +673,7 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 					strcpy(i_pto_ban, m_client_list[i]->m_ip_address);
 					hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
 					// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
-					AddBannedIp(hb::server::db::open_player_database(), i_pto_ban);
+					add_banned_ip(hb::server::db::open_player_database(), i_pto_ban);
 
 					// the first free slot of the live list
 					for(int x = 0; x < MaxBanned; x++)
@@ -1042,12 +1042,12 @@ bool CGame::init()
 			hb::logger::error("Cannot start server: the player database is unavailable");
 			return false;
 		}
-		if (!LoadBannedListConfig(operator_db, this)) {
+		if (!load_banned_list_config(operator_db, this)) {
 			hb::logger::error("Cannot start server: banned list unavailable in {}", hb::server::db::player_database_file());
 			return false;
 		}
-		LoadAdminConfig(operator_db, this);
-		LoadCommandPermissions(operator_db, this);
+		load_admin_config(operator_db, this);
+		load_command_permissions(operator_db, this);
 	}
 
 	// The static content: world.db, through database_set's world connection
@@ -1059,7 +1059,7 @@ bool CGame::init()
 	const std::string& configDbPath = hb::server::db::world_content_file();
 	hb::logger::log("Loading game data from {}", configDbPath);
 
-	if (!LoadScalingProfiles(configDb, m_formula_engine))
+	if (!load_scaling_profiles(configDb, m_formula_engine))
 	{
 		hb::logger::error("Cannot start server: scaling_profiles unreadable in {}", configDbPath);
 		return false;
@@ -1131,8 +1131,8 @@ bool CGame::init()
 
 	int msg_size = 0;
 	m_is_item_available = false;
-	if (HasGameConfigRows(configDb, "items")) {
-		m_is_item_available = LoadItemConfigs(configDb, m_item_config_list, MaxItemTypes);
+	if (has_game_config_rows(configDb, "items")) {
+		m_is_item_available = load_item_configs(configDb, m_item_config_list, MaxItemTypes);
 	}
 	if (!m_is_item_available) {
 		hb::logger::error("Cannot start server: item configs missing in world.db");
@@ -1140,33 +1140,33 @@ bool CGame::init()
 	}
 
 	// Load character creation items (optional — empty table means no starter items)
-	if (HasGameConfigRows(configDb, "character_creation_items")) {
-		LoadCreationItems(configDb, m_creation_items);
+	if (has_game_config_rows(configDb, "character_creation_items")) {
+		load_creation_items(configDb, m_creation_items);
 	}
 	if (m_creation_items.empty()) {
 		hb::logger::warn("No character creation items configured in world.db");
 	}
 
 	// Load color palette (optional — migration script seeds the table)
-	if (HasGameConfigRows(configDb, "color_palette")) {
-		LoadColorPalette(configDb, m_color_palette);
+	if (has_game_config_rows(configDb, "color_palette")) {
+		load_color_palette(configDb, m_color_palette);
 	}
 	if (m_color_palette.empty()) {
 		hb::logger::warn("No color palette entries found in world.db");
 	}
 
 	// Load attribute type multipliers (optional — migration script seeds the tables)
-	if (HasGameConfigRows(configDb, "attribute_prefix_types")) {
-		LoadAttributePrefixTypes(configDb, m_attribute_prefix_types);
+	if (has_game_config_rows(configDb, "attribute_prefix_types")) {
+		load_attribute_prefix_types(configDb, m_attribute_prefix_types);
 	}
-	if (HasGameConfigRows(configDb, "attribute_secondary_types")) {
-		LoadAttributeSecondaryTypes(configDb, m_attribute_secondary_types);
+	if (has_game_config_rows(configDb, "attribute_secondary_types")) {
+		load_attribute_secondary_types(configDb, m_attribute_secondary_types);
 	}
 	build_multiplier_lookup();
 
 	m_is_build_item_available = false;
-	if (HasGameConfigRows(configDb, "builditem_configs")) {
-		m_is_build_item_available = LoadBuildItemConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "builditem_configs")) {
+		m_is_build_item_available = load_build_item_configs(configDb, this);
 	}
 	if (!m_is_build_item_available) {
 		hb::logger::error("Cannot start server: build item configs missing in world.db");
@@ -1176,8 +1176,8 @@ bool CGame::init()
 	build_magic_manual_index();
 
 	m_is_npc_available = false;
-	if (HasGameConfigRows(configDb, "npc_configs")) {
-		m_is_npc_available = LoadNpcConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "npc_configs")) {
+		m_is_npc_available = load_npc_configs(configDb, this);
 	}
 	if (!m_is_npc_available) {
 		hb::logger::error("Cannot start server: NPC configs missing in world.db");
@@ -1185,8 +1185,8 @@ bool CGame::init()
 	}
 
 	m_is_drop_table_available = false;
-	if (HasGameConfigRows(configDb, "drop_tables") && HasGameConfigRows(configDb, "drop_entries")) {
-		m_is_drop_table_available = LoadDropTables(configDb, this);
+	if (has_game_config_rows(configDb, "drop_tables") && has_game_config_rows(configDb, "drop_entries")) {
+		m_is_drop_table_available = load_drop_tables(configDb, this);
 	}
 	if (!m_is_drop_table_available) {
 		hb::logger::error("Cannot start server: drop tables missing in world.db");
@@ -1212,8 +1212,8 @@ bool CGame::init()
 	}
 
 	m_is_magic_available = false;
-	if (HasGameConfigRows(configDb, "magic_configs")) {
-		m_is_magic_available = LoadMagicConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "magic_configs")) {
+		m_is_magic_available = load_magic_configs(configDb, this);
 	}
 	if (!m_is_magic_available) {
 		hb::logger::error("Cannot start server: magic configs missing in world.db");
@@ -1221,8 +1221,8 @@ bool CGame::init()
 	}
 
 	m_is_skill_available = false;
-	if (HasGameConfigRows(configDb, "skill_configs")) {
-		m_is_skill_available = LoadSkillConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "skill_configs")) {
+		m_is_skill_available = load_skill_configs(configDb, this);
 	}
 	if (!m_is_skill_available) {
 		hb::logger::error("Cannot start server: skill configs missing in world.db");
@@ -1230,8 +1230,8 @@ bool CGame::init()
 	}
 
 	m_is_quest_available = false;
-	if (HasGameConfigRows(configDb, "quest_configs")) {
-		m_is_quest_available = LoadQuestConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "quest_configs")) {
+		m_is_quest_available = load_quest_configs(configDb, this);
 	}
 	if (!m_is_quest_available) {
 		hb::logger::error("Cannot start server: quest configs missing in world.db");
@@ -1239,8 +1239,8 @@ bool CGame::init()
 	}
 
 	m_is_portion_available = false;
-	if (HasGameConfigRows(configDb, "potion_configs") || HasGameConfigRows(configDb, "crafting_configs")) {
-		m_is_portion_available = LoadPortionConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "potion_configs") || has_game_config_rows(configDb, "crafting_configs")) {
+		m_is_portion_available = load_portion_configs(configDb, this);
 	}
 	if (!m_is_portion_available) {
 		hb::logger::error("Cannot start server: potion/crafting configs missing in world.db");
@@ -1280,16 +1280,16 @@ bool CGame::init()
 
 	// Load shop configurations (optional - server works without shops)
 	m_is_shop_data_available = false;
-	if (HasGameConfigRows(configDb, "npc_shop_mapping") || HasGameConfigRows(configDb, "shop_items")) {
-		LoadShopConfigs(configDb, this);
+	if (has_game_config_rows(configDb, "npc_shop_mapping") || has_game_config_rows(configDb, "shop_items")) {
+		load_shop_configs(configDb, this);
 	}
 	if (!m_is_shop_data_available) {
 		hb::logger::warn("Shop data not configured, NPCs will not have shop inventories");
 	}
 
 	// Load summon creature thresholds (optional)
-	if (HasGameConfigRows(configDb, "summon_thresholds")) {
-		LoadSummonThresholds(configDb, this);
+	if (has_game_config_rows(configDb, "summon_thresholds")) {
+		load_summon_thresholds(configDb, this);
 	}
 	if (m_summon_thresholds.empty()) {
 		hb::logger::warn("Summon thresholds not configured, Summon spell will have no creature pool");
@@ -1300,7 +1300,7 @@ bool CGame::init()
 
 	// Load active maps (must be before map config loading below)
 	hb::logger::log("Loading active maps from world.db");
-	if (!HasGameConfigRows(configDb, "active_maps") || !LoadActiveMaps(configDb, this)) {
+	if (!has_game_config_rows(configDb, "active_maps") || !load_active_maps(configDb, this)) {
 		hb::logger::error("Cannot start server: active_maps missing in world.db");
 		return false;
 	}
@@ -1317,7 +1317,7 @@ bool CGame::init()
 				if (memcmp(m_map_list[i]->m_name, "icebound", 8) == 0)
 					m_map_list[i]->m_is_snow_enabled = true;
 
-				if (LoadMapConfig(configDb, m_map_list[i]->m_name, m_map_list[i])) {
+				if (load_map_config(configDb, m_map_list[i]->m_name, m_map_list[i])) {
 					m_map_list[i]->setup_no_attack_area();
 					spawn_map_npcs_from_database(configDb, i);
 				}
@@ -1732,7 +1732,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key)
 			m_admin_list[admin_idx].approved_ip[20] = '\0';
 			hb::logger::log("Admin IP auto-set: account={} ip={}", account_name, m_client_list[client_h]->m_ip_address);
 
-			SaveAdminConfig(hb::server::db::open_player_database(), this);
+			save_admin_config(hb::server::db::open_player_database(), this);
 
 			m_client_list[client_h]->m_admin_index = admin_idx;
 			m_client_list[client_h]->m_admin_level = m_admin_list[admin_idx].m_admin_level;
@@ -3146,8 +3146,8 @@ void CGame::reload_attribute_types()
 
 	m_attribute_prefix_types.clear();
 	m_attribute_secondary_types.clear();
-	LoadAttributePrefixTypes(configDb, m_attribute_prefix_types);
-	LoadAttributeSecondaryTypes(configDb, m_attribute_secondary_types);
+	load_attribute_prefix_types(configDb, m_attribute_prefix_types);
+	load_attribute_secondary_types(configDb, m_attribute_secondary_types);
 	build_multiplier_lookup();
 	compute_attribute_types_hash();
 }
@@ -4515,7 +4515,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	AccountDbCharacterState state = {};
-	if (!LoadCharacterState(db, m_client_list[client_h]->m_char_name, state)) {
+	if (!load_character_state(db, m_client_list[client_h]->m_char_name, state)) {
 		return false;
 	}
 	// player.db holds every account's characters: only the logged-in account's character loads
@@ -4624,7 +4624,7 @@ bool CGame::load_player_data_from_db(int client_h)
 
 	std::vector<AccountDbIndexedValue> positionsX;
 	std::vector<AccountDbIndexedValue> positionsY;
-	LoadCharacterItemPositions(db, m_client_list[client_h]->m_char_name, positionsX, positionsY);
+	load_character_item_positions(db, m_client_list[client_h]->m_char_name, positionsX, positionsY);
 	for (size_t i = 0; i < positionsX.size(); i++) {
 		int slot = positionsX[i].index;
 		if (slot >= 0 && slot < hb::shared::limits::MaxItems) {
@@ -4634,7 +4634,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbItemRow> items;
-	LoadCharacterItems(db, m_client_list[client_h]->m_char_name, items);
+	load_character_items(db, m_client_list[client_h]->m_char_name, items);
 	for (const auto& item : items) {
 		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxItems) {
 			continue;
@@ -4671,7 +4671,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbBankItemRow> bankItems;
-	LoadCharacterBankItems(db, m_client_list[client_h]->m_char_name, bankItems);
+	load_character_bank_items(db, m_client_list[client_h]->m_char_name, bankItems);
 	for (const auto& item : bankItems) {
 		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxBankItems) {
 			continue;
@@ -4706,7 +4706,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbIndexedValue> equips;
-	LoadCharacterItemEquips(db, m_client_list[client_h]->m_char_name, equips);
+	load_character_item_equips(db, m_client_list[client_h]->m_char_name, equips);
 	for (const auto& equip : equips) {
 		if (equip.index >= 0 && equip.index < hb::shared::limits::MaxItems) {
 			m_client_list[client_h]->m_is_item_equipped[equip.index] = (equip.value != 0);
@@ -4768,7 +4768,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_magic_mastery[i] = 0;
 	}
 	std::vector<AccountDbIndexedValue> magicMastery;
-	LoadCharacterMagicMastery(db, m_client_list[client_h]->m_char_name, magicMastery);
+	load_character_magic_mastery(db, m_client_list[client_h]->m_char_name, magicMastery);
 	for (const auto& entry : magicMastery) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxMagicType) {
 			m_client_list[client_h]->m_magic_mastery[entry.index] = (char)entry.value;
@@ -4780,7 +4780,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_skill_progress[i] = 0;
 	}
 	std::vector<AccountDbIndexedValue> skillMastery;
-	LoadCharacterSkillMastery(db, m_client_list[client_h]->m_char_name, skillMastery);
+	load_character_skill_mastery(db, m_client_list[client_h]->m_char_name, skillMastery);
 	for (const auto& entry : skillMastery) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxSkillType) {
 			m_client_list[client_h]->m_skill_mastery[entry.index] = (unsigned char)entry.value;
@@ -4788,7 +4788,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbIndexedValue> skillSsn;
-	LoadCharacterSkillSSN(db, m_client_list[client_h]->m_char_name, skillSsn);
+	load_character_skill_ssn(db, m_client_list[client_h]->m_char_name, skillSsn);
 	for (const auto& entry : skillSsn) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxSkillType) {
 			m_client_list[client_h]->m_skill_progress[entry.index] = entry.value;
@@ -4839,7 +4839,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	m_client_list[client_h]->m_blocked_accounts_list.clear();
 	m_client_list[client_h]->m_block_list_dirty = false;
 	std::vector<std::pair<std::string, std::string>> blocks;
-	if (LoadBlockList(db, m_client_list[client_h]->m_account_name, blocks)) {
+	if (load_block_list(db, m_client_list[client_h]->m_account_name, blocks)) {
 		for (const auto& entry : blocks) {
 			m_client_list[client_h]->m_blocked_accounts.insert(entry.first);
 			m_client_list[client_h]->m_blocked_accounts_list.push_back(entry);
@@ -12333,8 +12333,8 @@ void CGame::on_start_game_signal()
 	bool loaded_crusade = false;
 	{
 		hb::server::db::content_source configDb = hb::server::db::open_world_content();
-		if (configDb && HasGameConfigRows(configDb, "crusade_structures")) {
-			loaded_crusade = LoadCrusadeConfig(configDb, this);
+		if (configDb && has_game_config_rows(configDb, "crusade_structures")) {
+			loaded_crusade = load_crusade_config(configDb, this);
 		}
 	}
 
@@ -12348,7 +12348,7 @@ void CGame::on_start_game_signal()
 
 	hb::logger::log("Game server activated");
 
-	auto stats = CountAccountStats();
+	auto stats = count_account_stats();
 	hb::logger::log("- Max level: {}, Max stat: {}, Stat/level: {}", m_max_level, m_max_stat_value, m_levelup_stat_gain);
 	hb::logger::log("- Accounts: {}, Characters: {}", stats.accounts, stats.characters);
 	for (const auto& [name, count] : stats.over_limit)
@@ -12599,7 +12599,7 @@ void CGame::local_update_configs(char config_type)
 	}
 
 	if (config_type == 3) {
-		if (LoadBannedListConfig(configDb, this)) hb::logger::log("BannedList updated successfully!");
+		if (load_banned_list_config(configDb, this)) hb::logger::log("BannedList updated successfully!");
 		else hb::logger::error("BannedList reload failed!");
 	}
 }
@@ -12622,7 +12622,7 @@ void CGame::reload_npc_configs()
 		}
 	}
 
-	if (!LoadNpcConfigs(configDb, this))
+	if (!load_npc_configs(configDb, this))
 	{
 		hb::logger::log("NPC config reload failed");
 		return;
@@ -12645,9 +12645,9 @@ void CGame::reload_shop_configs()
 	m_shop_data.clear();
 	m_is_shop_data_available = false;
 
-	if (HasGameConfigRows(configDb, "npc_shop_mapping") || HasGameConfigRows(configDb, "shop_items"))
+	if (has_game_config_rows(configDb, "npc_shop_mapping") || has_game_config_rows(configDb, "shop_items"))
 	{
-		LoadShopConfigs(configDb, this);
+		load_shop_configs(configDb, this);
 	}
 
 	if (m_is_shop_data_available)
@@ -12704,7 +12704,7 @@ void CGame::reload_color_palette()
 	if (!configDb) return;
 
 	m_color_palette.clear();
-	LoadColorPalette(configDb, m_color_palette);
+	load_color_palette(configDb, m_color_palette);
 	compute_color_palette_hash();
 }
 
@@ -14400,7 +14400,7 @@ bool CGame::reload_formulas()
 	if (ok)
 	{
 		hb::server::db::content_source content_db = hb::server::db::open_world_content();
-		ok = content_db && LoadScalingProfiles(content_db, temp_engine);
+		ok = content_db && load_scaling_profiles(content_db, temp_engine);
 	}
 
 	if (!ok)

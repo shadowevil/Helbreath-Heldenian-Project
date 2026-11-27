@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:45Z",
-  "updated": "2026-11-27T09:03:46Z",
+  "updated": "2026-11-27T11:05:41Z",
   "links": {
     "commits": [],
     "files": [],
@@ -28,27 +28,32 @@
       "author": "server",
       "at": "2026-11-27T08:21:34Z",
       "body": "**2026-11-27 (server-editor, from the HH-0146 Opus review, notes 4 and 5):** Also in scope here:\n- Replace player_database.h's sqlite3-shaped adapter (raw `player_stmt*` with `player_finalize` = delete) with RAII statements (`std::unique_ptr`).\n- Move operator_store.cpp's legacy style to the project standard (snake_case, no C buffers).\n- Remove what HH-0146 left with no callers: `EnsureGameConfigDatabase`, the database_gate pieces, and the schema-only branches of extract/verify."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T11:05:41Z",
+      "body": "C4 scratch testing, 2026-11-27 (measured): CTRL_C sent into a scratch Server.exe's own console (AttachConsole + GenerateConsoleCtrlEvent) did not stop it - no shutdown logged in 90 s. CTRL_BREAK to the same console stopped it gracefully every time: \"Saving all player data before shutdown... Saved 1 player(s)\", I/O threads exited, \"database: closed\", exit code 0 in 0.1 s (3 trials with a measured exit code, client in the world each time). Cause of CTRL_C being dropped: unverified (likely the server inherited \"ignore CTRL+C\" from its launching process chain; CTRL_BREAK is never ignored). Tool: .claude/scratch/editor/hh-0149/tools/srv_ctl.py (CTRL_BREAK by default; SRV_CTL_EVENT=ctrl_c for CTRL_C)."
     }
   ],
   "goals": [
     {
       "id": "G1",
       "title": "Retire legacy stores",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T10:58:01Z",
+          "done": "2026-11-27T10:58:01Z"
         },
         {
           "id": "S2",
           "title": "Retire database_gate's read-only rule",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T10:58:01Z",
+          "done": "2026-11-27T10:58:01Z"
         },
         {
           "id": "S3",
@@ -74,22 +79,22 @@
         {
           "id": "S6",
           "title": "C4: renames to db/world_loaders, db/map_loaders, db/player_store (+ reformat step)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T10:27:25Z",
+          "done": "2026-11-27T10:58:01Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Build script",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Shrink build_databases.py to seed and migration export",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-27T10:58:02Z",
           "done": null
         }
       ]

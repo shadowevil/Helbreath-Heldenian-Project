@@ -1,6 +1,6 @@
 #include "game_cmd_come.h"
 #include "game.h"
-#include "account_sqlite_store.h"
+#include "db/player_store.h"
 #include <cstring>
 #include <cstdio>
 
@@ -42,7 +42,7 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	// Offline path: update saved position in DB
 	char account_name[12];
 	std::memset(account_name, 0, sizeof(account_name));
-	if (!ResolveCharacterToAccount(args, account_name, sizeof(account_name)))
+	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found.");
 		return true;
@@ -56,7 +56,7 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	}
 
 	AccountDbCharacterState state{};
-	bool loaded = LoadCharacterState(db, args, state);
+	bool loaded = load_character_state(db, args, state);
 	if (!loaded)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to load character data.");
@@ -69,7 +69,7 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	state.map_x = gmX;
 	state.map_y = gmY;
 
-	InsertCharacterState(db, state);
+	insert_character_state(db, state);
 
 	char buf[80];
 	std::snprintf(buf, sizeof(buf), "Updated %s's saved location (takes effect on next login).", state.character_name);

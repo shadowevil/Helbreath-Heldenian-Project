@@ -182,7 +182,7 @@
     </ResourceCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="account_sqlite_store.h" />
+    <ClInclude Include="db\player_store.h" />
     <ClInclude Include="operator_store.h" />
     <ClInclude Include="action_id_server.h" />
     <ClInclude Include="build_item.h" />
@@ -208,11 +208,11 @@
     <ClInclude Include="regen_manager.h" />
     <ClInclude Include="fish.h" />
     <ClInclude Include="game.h" />
-    <ClInclude Include="game_config_sqlite_store.h" />
+    <ClInclude Include="db\world_loaders.h" />
     <ClInclude Include="formula_files.h" />
     <ClInclude Include="server_config.h" />
     <ClInclude Include="global_def.h" />
-    <ClInclude Include="map_info_sqlite_store.h" />
+    <ClInclude Include="db\map_loaders.h" />
 
     <ClInclude Include="item.h" />
     <ClInclude Include="login_server.h" />
@@ -347,7 +347,7 @@
     <ClInclude Include="config\key_table.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="account_sqlite_store.cpp" />
+    <ClCompile Include="db\player_store.cpp" />
     <ClCompile Include="operator_store.cpp" />
     <ClCompile Include="client.cpp" />
     <ClCompile Include="common_types.cpp" />
@@ -374,10 +374,10 @@
     <ClCompile Include="status_effect_manager.cpp" />
     <ClCompile Include="regen_manager.cpp" />
     <ClCompile Include="game.cpp" />
-    <ClCompile Include="game_config_sqlite_store.cpp" />
+    <ClCompile Include="db\world_loaders.cpp" />
     <ClCompile Include="formula_files.cpp" />
     <ClCompile Include="server_config.cpp" />
-    <ClCompile Include="map_info_sqlite_store.cpp" />
+    <ClCompile Include="db\map_loaders.cpp" />
     <ClCompile Include="login_server.cpp" />
     <ClCompile Include="map.cpp" />
     <ClCompile Include="network_msg.cpp" />

@@ -17,7 +17,7 @@
 #include "packet/shared_packets.h"
 #include "object_id_range.h"
 #include "skill.h"
-#include "game_config_sqlite_store.h"
+#include "db/world_loaders.h"
 #include "db/world_content.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
@@ -5499,7 +5499,7 @@ void ItemManager::reload_item_configs()
 		}
 	}
 
-	if (!LoadItemConfigs(configDb, m_game->m_item_config_list, MaxItemTypes))
+	if (!load_item_configs(configDb, m_game->m_item_config_list, MaxItemTypes))
 	{
 		hb::logger::log("Item config reload failed");
 		return;

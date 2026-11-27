@@ -1,12 +1,12 @@
-#include "map_info_sqlite_store.h"
+#include "map_loaders.h"
 
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 
-#include "map.h"
-#include "teleport_loc.h"
-#include "strategic_point.h"
+#include "../map.h"
+#include "../teleport_loc.h"
+#include "../strategic_point.h"
 #include "log.h"
 
 namespace
@@ -44,7 +44,7 @@ namespace
 	}
 }
 
-bool LoadMapBaseSettings(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_base_settings(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -101,7 +101,7 @@ bool LoadMapBaseSettings(hb::server::db::content_source& db, const char* map_nam
 	return ok;
 }
 
-bool LoadMapTeleportLocations(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_teleport_locations(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -139,7 +139,7 @@ bool LoadMapTeleportLocations(hb::server::db::content_source& db, const char* ma
 	return true;
 }
 
-bool LoadMapInitialPoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_initial_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -167,7 +167,7 @@ bool LoadMapInitialPoints(hb::server::db::content_source& db, const char* map_na
 	return true;
 }
 
-bool LoadMapWaypoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_waypoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -195,7 +195,7 @@ bool LoadMapWaypoints(hb::server::db::content_source& db, const char* map_name, 
 	return true;
 }
 
-bool LoadMapNoAttackAreas(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_no_attack_areas(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -227,7 +227,7 @@ bool LoadMapNoAttackAreas(hb::server::db::content_source& db, const char* map_na
 	return true;
 }
 
-bool LoadMapNpcAvoidRects(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_npc_avoid_rects(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -259,7 +259,7 @@ bool LoadMapNpcAvoidRects(hb::server::db::content_source& db, const char* map_na
 	return true;
 }
 
-bool LoadMapSpotMobGenerators(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_spot_mob_generators(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -306,7 +306,7 @@ bool LoadMapSpotMobGenerators(hb::server::db::content_source& db, const char* ma
 	return true;
 }
 
-bool LoadMapFishPoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_fish_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -335,7 +335,7 @@ bool LoadMapFishPoints(hb::server::db::content_source& db, const char* map_name,
 	return true;
 }
 
-bool LoadMapMineralPoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_mineral_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -364,7 +364,7 @@ bool LoadMapMineralPoints(hb::server::db::content_source& db, const char* map_na
 	return true;
 }
 
-bool LoadMapStrategicPoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_strategic_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -399,7 +399,7 @@ bool LoadMapStrategicPoints(hb::server::db::content_source& db, const char* map_
 	return true;
 }
 
-bool LoadMapEnergySphereCreationPoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_energy_sphere_creation_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -430,7 +430,7 @@ bool LoadMapEnergySphereCreationPoints(hb::server::db::content_source& db, const
 	return true;
 }
 
-bool LoadMapEnergySphereGoalPoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_energy_sphere_goal_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -463,7 +463,7 @@ bool LoadMapEnergySphereGoalPoints(hb::server::db::content_source& db, const cha
 	return true;
 }
 
-bool LoadMapStrikePoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_strike_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -507,7 +507,7 @@ bool LoadMapStrikePoints(hb::server::db::content_source& db, const char* map_nam
 	return true;
 }
 
-bool LoadMapItemEvents(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_item_events(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -543,7 +543,7 @@ bool LoadMapItemEvents(hb::server::db::content_source& db, const char* map_name,
 	return true;
 }
 
-bool LoadMapHeldenianTowers(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_heldenian_towers(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -574,7 +574,7 @@ bool LoadMapHeldenianTowers(hb::server::db::content_source& db, const char* map_
 	return true;
 }
 
-bool LoadMapHeldenianGateDoors(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_heldenian_gate_doors(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -604,14 +604,14 @@ bool LoadMapHeldenianGateDoors(hb::server::db::content_source& db, const char* m
 	return true;
 }
 
-bool LoadMapNpcs(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_npcs(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	// NPCs are handled differently - they are spawned by CGame, not stored in CMap directly
 	// This function is a placeholder for future NPC spawning from database
 	return true;
 }
 
-bool LoadMapApocalypseBoss(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_apocalypse_boss(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -641,7 +641,7 @@ bool LoadMapApocalypseBoss(hb::server::db::content_source& db, const char* map_n
 	return true;
 }
 
-bool LoadMapDynamicGate(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_dynamic_gate(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
@@ -675,37 +675,37 @@ bool LoadMapDynamicGate(hb::server::db::content_source& db, const char* map_name
 	return true;
 }
 
-bool LoadMapConfig(hb::server::db::content_source& db, const char* map_name, CMap* map)
+bool load_map_config(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {
 		return false;
 	}
 
 	// Load all components
-	if (!LoadMapBaseSettings(db, map_name, map)) {
+	if (!load_map_base_settings(db, map_name, map)) {
 		hb::logger::log("MapInfo SQLite: failed to load base settings for map {}", map_name);
 		return false;
 	}
 
 	// Load child tables - these are non-critical, log but don't fail
-	LoadMapTeleportLocations(db, map_name, map);
-	LoadMapInitialPoints(db, map_name, map);
-	LoadMapWaypoints(db, map_name, map);
-	LoadMapNoAttackAreas(db, map_name, map);
-	LoadMapNpcAvoidRects(db, map_name, map);
-	LoadMapSpotMobGenerators(db, map_name, map);
-	LoadMapFishPoints(db, map_name, map);
-	LoadMapMineralPoints(db, map_name, map);
-	LoadMapStrategicPoints(db, map_name, map);
-	LoadMapEnergySphereCreationPoints(db, map_name, map);
-	LoadMapEnergySphereGoalPoints(db, map_name, map);
-	LoadMapStrikePoints(db, map_name, map);
-	LoadMapItemEvents(db, map_name, map);
-	LoadMapHeldenianTowers(db, map_name, map);
-	LoadMapHeldenianGateDoors(db, map_name, map);
-	LoadMapNpcs(db, map_name, map);
-	LoadMapApocalypseBoss(db, map_name, map);
-	LoadMapDynamicGate(db, map_name, map);
+	load_map_teleport_locations(db, map_name, map);
+	load_map_initial_points(db, map_name, map);
+	load_map_waypoints(db, map_name, map);
+	load_map_no_attack_areas(db, map_name, map);
+	load_map_npc_avoid_rects(db, map_name, map);
+	load_map_spot_mob_generators(db, map_name, map);
+	load_map_fish_points(db, map_name, map);
+	load_map_mineral_points(db, map_name, map);
+	load_map_strategic_points(db, map_name, map);
+	load_map_energy_sphere_creation_points(db, map_name, map);
+	load_map_energy_sphere_goal_points(db, map_name, map);
+	load_map_strike_points(db, map_name, map);
+	load_map_item_events(db, map_name, map);
+	load_map_heldenian_towers(db, map_name, map);
+	load_map_heldenian_gate_doors(db, map_name, map);
+	load_map_npcs(db, map_name, map);
+	load_map_apocalypse_boss(db, map_name, map);
+	load_map_dynamic_gate(db, map_name, map);
 
 	return true;
 }

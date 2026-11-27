@@ -143,6 +143,6 @@ void GameChatCommandManager::seed_command_permissions()
 
 	if (changed)
 	{
-		SaveCommandPermissions(hb::server::db::open_player_database(), m_game);
+		save_command_permissions(hb::server::db::open_player_database(), m_game);
 	}
 }

@@ -1,6 +1,6 @@
 #include "game_cmd_block.h"
 #include "game.h"
-#include "account_sqlite_store.h"
+#include "db/player_store.h"
 #include <cstring>
 #include "string_compat.h"
 
@@ -39,7 +39,7 @@ bool GameCmdBlock::execute(CGame* game, int client_h, const char* args)
 
 	// Resolve character name to account name
 	char account_name[11] = {};
-	if (!ResolveCharacterToAccount(char_name, account_name, sizeof(account_name)))
+	if (!resolve_character_to_account(char_name, account_name, sizeof(account_name)))
 	{
 		char msg[64] = {};
 		std::snprintf(msg, sizeof(msg), "Character '%s' not found.", char_name);

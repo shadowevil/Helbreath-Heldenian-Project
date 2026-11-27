@@ -57,7 +57,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="account_sqlite_store.h">
+    <ClInclude Include="db\player_store.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="operator_store.h">
@@ -175,7 +175,7 @@
     <ClInclude Include="game_cmd_whisper.h">
       <Filter>Game Chat\Commands</Filter>
     </ClInclude>
-    <ClInclude Include="game_config_sqlite_store.h">
+    <ClInclude Include="db\world_loaders.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="formula_files.h">
@@ -201,7 +201,7 @@
     <ClInclude Include="map.h">
       <Filter>World</Filter>
     </ClInclude>
-    <ClInclude Include="map_info_sqlite_store.h">
+    <ClInclude Include="db\map_loaders.h">
       <Filter>Database</Filter>
     </ClInclude>
     <ClInclude Include="message_index.h">
@@ -493,7 +493,7 @@
     <ClInclude Include="status_effect_manager.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="account_sqlite_store.cpp">
+    <ClCompile Include="db\player_store.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="operator_store.cpp">
@@ -614,7 +614,7 @@
     <ClCompile Include="game_cmd_whisper.cpp">
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
-    <ClCompile Include="game_config_sqlite_store.cpp">
+    <ClCompile Include="db\world_loaders.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="formula_files.cpp">
@@ -632,7 +632,7 @@
     <ClCompile Include="map.cpp">
       <Filter>World</Filter>
     </ClCompile>
-    <ClCompile Include="map_info_sqlite_store.cpp">
+    <ClCompile Include="db\map_loaders.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="network_msg.cpp">

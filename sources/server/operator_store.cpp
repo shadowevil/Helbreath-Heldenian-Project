@@ -34,7 +34,7 @@ namespace
 	}
 }
 
-bool LoadBannedListConfig(account_db* db, CGame* game)
+bool load_banned_list_config(account_db* db, CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -67,7 +67,7 @@ bool LoadBannedListConfig(account_db* db, CGame* game)
 	return true;
 }
 
-bool SaveAdminConfig(account_db* db, const CGame* game)
+bool save_admin_config(account_db* db, const CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -110,7 +110,7 @@ bool SaveAdminConfig(account_db* db, const CGame* game)
 	return player_commit(db);
 }
 
-bool LoadAdminConfig(account_db* db, CGame* game)
+bool load_admin_config(account_db* db, CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -150,7 +150,7 @@ bool LoadAdminConfig(account_db* db, CGame* game)
 	return true;
 }
 
-bool SaveCommandPermissions(account_db* db, const CGame* game)
+bool save_command_permissions(account_db* db, const CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -188,7 +188,7 @@ bool SaveCommandPermissions(account_db* db, const CGame* game)
 	return player_commit(db);
 }
 
-bool LoadCommandPermissions(account_db* db, CGame* game)
+bool load_command_permissions(account_db* db, CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -221,7 +221,7 @@ bool LoadCommandPermissions(account_db* db, CGame* game)
 	return true;
 }
 
-bool AddBannedIp(account_db* db, const char* ip_address)
+bool add_banned_ip(account_db* db, const char* ip_address)
 {
 	if (db == nullptr || ip_address == nullptr || ip_address[0] == 0)
 	{

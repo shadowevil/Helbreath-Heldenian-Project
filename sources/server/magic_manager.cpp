@@ -13,7 +13,7 @@
 #include "packet/shared_packets.h"
 #include "object_id_range.h"
 #include "skill.h"
-#include "game_config_sqlite_store.h"
+#include "db/world_loaders.h"
 #include "db/world_content.h"
 #include "log.h"
 #include "server_log_channels.h"
@@ -2992,7 +2992,7 @@ void MagicManager::reload_magic_configs()
 		}
 	}
 
-	if (!LoadMagicConfigs(configDb, m_game))
+	if (!load_magic_configs(configDb, m_game))
 	{
 		hb::logger::log("Magic config reload failed");
 		return;
