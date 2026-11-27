@@ -339,3 +339,5 @@ War state moved into the server's gamedata database (HH-0147): the crusade, apoc
 A normal Direction-Bow shot uses one arrow, as in 3.82 (HH-0165): before, only critical shots used arrows. Every shot hits the aimed tile once with its arrow; the tiles along the way are hit without using arrows.
 
 Walking and running no longer drift behind (HH-0141, HH-0140): each step's slide now ends where the step timeline says, so the drawn character keeps up with its real tile (before, it fell about 1.7 tiles behind after 30 run steps at 60 Hz and froze for a frame at every step), with the 3.82 step timing unchanged.
+
+Testing builds: the frame trace can follow one chosen creature or player and record how it is drawn each frame (HH-0141), to measure how smoothly other entities move.
