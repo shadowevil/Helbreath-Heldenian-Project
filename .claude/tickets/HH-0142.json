@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:17:27Z",
-  "updated": "2026-11-27T06:16:16Z",
+  "updated": "2026-11-27T16:04:36Z",
   "links": {
     "commits": [],
     "files": [],
@@ -109,28 +109,28 @@
     {
       "id": "G4",
       "title": "HH-0146 P3 player database",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Read-only importer with dry-run and verify",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T16:04:35Z",
+          "done": "2026-11-27T16:04:35Z"
         },
         {
           "id": "S2",
           "title": "Cut over by config; operator tables; sql_release bump",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T16:04:35Z",
+          "done": "2026-11-27T16:04:35Z"
         },
         {
           "id": "S3",
           "title": "Every account and character logs in from player.db",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T16:04:36Z",
+          "done": "2026-11-27T16:04:36Z"
         }
       ]
     },
@@ -179,21 +179,21 @@
     {
       "id": "G7",
       "title": "HH-0149 P6 retire legacy stores",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Retire legacy stores and database_gate read-only rule",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T16:04:36Z",
+          "done": "2026-11-27T16:04:36Z"
         },
         {
           "id": "S2",
           "title": "Port tools to the new files",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T16:04:36Z",
+          "done": "2026-11-27T16:04:36Z"
         }
       ]
     },

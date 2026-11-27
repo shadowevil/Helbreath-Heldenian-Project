@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T16:03:02Z",
-  "updated": "2026-11-27T16:03:02Z",
+  "updated": "2026-11-27T16:04:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0151"
     ]
   },
-  "body": "User, 2026-11-27, with a screenshot of the Skills dialog: \"The skills dialog can we switch back to the original font coloring/selection?\" Since HH-0151 (40b55f3d, d-046) dialog_box_skill.cpp draws rows with the unified roles body / selected / disabled (dialog_box_skill.cpp:56-76, as of 2026-11-27). Restore the 3.82 colours and the hover/selection look for this dialog, measured against the Original-Helbreath 3.82 client source and the pre-HH-0151 code.\n\n**Done when:** the Skills dialog rows (normal, hovered/selected, unavailable, the percent column) use the 3.82 colours, checked by screenshot against the source values, client builds.\n\nSource: user, 2026-11-27.\n"
+  "body": "User, 2026-11-27, with a screenshot of the Skills dialog: \"The skills dialog can we switch back to the original font coloring/selection?\" Since HH-0151 (40b55f3d, d-046) dialog_box_skill.cpp draws rows with the unified roles body / selected / disabled (dialog_box_skill.cpp:56-76, as of 2026-11-27). Restore the 3.82 colours and the hover/selection look for this dialog, measured against the Original-Helbreath 3.82 client source and the pre-HH-0151 code.\n\n**Done when:** the Skills dialog rows (normal, hovered/selected, unavailable, the percent column) use the 3.82 colours, checked by screenshot against the source values, client builds.\n\nSource: user, 2026-11-27.\n\n**2026-11-27 (client editor):** Restored the 3.82 skill-row colours in `sources/client/dialog_box_skill.cpp` (checkpoint f65fd8de). Source: Original-Helbreath/History community/3.82-bundle Sources/Client/Game.cpp DrawDialogBox_Skill (lines 37813-37895): hovered usable row RGB(255,255,255); usable row at rest RGB(34,30,120); unusable (not useable or level 0) RGB(5,5,5) whether hovered or not; the percent column uses the same colour as the name. Selection/hover logic unchanged (hover rect x+25..166, same 3.82). 3.82 draws these with plain PutString (no drop shadow), so the unified roles and shadow were dropped for these rows; TTF font kept. Colours are local constexpr in the dialog; shared roles untouched. Not built or screenshotted yet.\n"
 }

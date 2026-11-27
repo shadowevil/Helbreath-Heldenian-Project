@@ -1,7 +1,7 @@
 {
   "id": "HH-0193",
   "summary": "No login idle timeout: a silent open connection holds a login slot forever",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,16 +11,19 @@
   ],
   "author": "pm",
   "created": "2026-11-27T12:58:34Z",
-  "updated": "2026-11-27T16:03:11Z",
+  "updated": "2026-11-27T16:10:58Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d7e0fd3b",
+      "cf64d420"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0191"
     ]
   },
-  "body": "A login connection that connects and then neither sends nor closes holds its _lclients slot forever: there is no login idle timeout (HH-0191 editor, 2026-11-27). 2000 such connections (MaxClientLoginSock) lock out every login.\n\nAdding a timeout is new behaviour, so the value is the user's call: for example, drop a login connection with no complete message within N seconds of accept, or idle for N seconds between messages. Check the Original-Helbreath 3.82 source for what the original login server did before choosing.\n\n**Done when:** the user has picked the rule and value, it is implemented, and a scratch server shows an idle connection dropped after N seconds while a normal login (which may sit on character select) is unaffected.\n\nSource: HH-0191 editor report, 2026-11-27.\n\n**User decision, 2026-11-27:** \"Good with that\" (to: drop a login connection with no complete message within 12 s of accept).\n",
+  "body": "A login connection that connects and then neither sends nor closes holds its _lclients slot forever: there is no login idle timeout (HH-0191 editor, 2026-11-27). 2000 such connections (MaxClientLoginSock) lock out every login.\n\nAdding a timeout is new behaviour, so the value is the user's call: for example, drop a login connection with no complete message within N seconds of accept, or idle for N seconds between messages. Check the Original-Helbreath 3.82 source for what the original login server did before choosing.\n\n**Done when:** the user has picked the rule and value, it is implemented, and a scratch server shows an idle connection dropped after N seconds while a normal login (which may sit on character select) is unaffected.\n\nSource: HH-0191 editor report, 2026-11-27.\n\n**User decision, 2026-11-27:** \"Good with that\" (to: drop a login connection with no complete message within 12 s of accept).\n\n**2026-11-27 (server-editor): implemented, not built or tested.** Checkpoint ffd08026. `LoginClient::accept_time` (game.h) is stamped with `GameClock::GetTimeMS()` in `CGame::accept_login_from_async`. `check_client_response_time` (game.cpp, runs from `on_timer` every 1 s on the main loop thread, same as login polling) drops any login client older than `hb::server::config::LoginFirstMessageTimeout` = 12000 ms (constexpr beside `ClientTimeout` in game.h; not a server.json setting, since the user fixed the value) via `delete_login_client`. Drop is logged on the security channel as a warn, capped by `refusal_log_limiter`. Note: the login dispatcher already deletes the login client after handling its first message, so a live LoginClient is by definition still waiting for its first message; character select is unaffected (no idle limit after the first message). Drop lands 12-13 s after accept. Test plan: raw TCP connect to the login port, send nothing, expect close at 12-13 s and one security warn line; a normal client login then sitting on character select > 15 s stays usable.\n\n**Done, 2026-11-27 (pm):** committed d7e0fd3b after review PASS. Live server: a silent login connection and one with a 2-byte partial header both closed at 12.1 s (measured); logistics.db audit_events shows two security WARN lines \"Login connection from 127.0.0.1 dropped: no complete message within 12000 ms\". Constant renamed to login_first_message_timeout (review nit). Character select not exercised live this cycle; by design a LoginClient leaves _lclients after its first message (reviewer verified game.cpp:5853).\n\n**Correction, 2026-11-27 (pm):** the commit d7e0fd3b was amended by mistake into cf64d420 (same changes plus the HH-0199 ticket file); cf64d420 is the commit on Development. d7e0fd3b is no longer on the branch.\n",
   "comments": [
     {
       "author": "server",

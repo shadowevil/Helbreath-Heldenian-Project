@@ -1,7 +1,7 @@
 {
   "id": "HH-0196",
   "summary": "Logout-hack warning has been dead since async sockets; revive or remove",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,17 @@
   ],
   "author": "pm",
   "created": "2026-11-27T13:33:08Z",
-  "updated": "2026-11-27T16:03:11Z",
+  "updated": "2026-11-27T16:10:58Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d7e0fd3b",
+      "cf64d420"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0195"
     ]
   },
-  "body": "The 'Logout hack' security warning (a player disconnecting within a short window after being hit, to dodge death) lived only in on_client_socket_event, which had no callers since the switch to async sockets, so it has not run for a long time; HH-0195 removed that dead function. CClient::m_logout_hack_check is now write-only (set at client.cpp:55, combat_manager.cpp:487, :954, :2520; declared client.h:327). The old check compared against 1000 ms while its message said 10 s.\n\n**Needs your decision:** revive the warning on the live disconnect path (wmain.cpp around :101, delete_client) with a chosen window, or remove the field and its four writes. Check the 3.82 source for the original rule first.\n\n**Done when:** the chosen option is implemented and verified on a scratch server (a hit-then-disconnect logs the warning, or the field is gone and the server builds).\n\nSource: HH-0195 editor and review, 2026-11-27.\n\n**User decision, 2026-11-27:** \"remove it\" (remove m_logout_hack_check and its writes).\n"
+  "body": "The 'Logout hack' security warning (a player disconnecting within a short window after being hit, to dodge death) lived only in on_client_socket_event, which had no callers since the switch to async sockets, so it has not run for a long time; HH-0195 removed that dead function. CClient::m_logout_hack_check is now write-only (set at client.cpp:55, combat_manager.cpp:487, :954, :2520; declared client.h:327). The old check compared against 1000 ms while its message said 10 s.\n\n**Needs your decision:** revive the warning on the live disconnect path (wmain.cpp around :101, delete_client) with a chosen window, or remove the field and its four writes. Check the 3.82 source for the original rule first.\n\n**Done when:** the chosen option is implemented and verified on a scratch server (a hit-then-disconnect logs the warning, or the field is gone and the server builds).\n\nSource: HH-0195 editor and review, 2026-11-27.\n\n**User decision, 2026-11-27:** \"remove it\" (remove m_logout_hack_check and its writes).\n\n**2026-11-27 (server-editor): implemented, not built.** Checkpoint 8bfcde2f. Removed `CClient::m_logout_hack_check` (client.h), its init (client.cpp) and its three writes in combat_manager.cpp (effect_damage_spot, effect_damage_spot_damage_move, attack_target). Re-grep of sources/ finds no remaining reference. The `time` locals in those functions are still used elsewhere.\n\n**Done, 2026-11-27 (pm):** committed d7e0fd3b after review PASS; grep finds no logout_hack_check in sources/; server builds with 0 errors and is live.\n\n**Correction, 2026-11-27 (pm):** the commit d7e0fd3b was amended by mistake into cf64d420 (same changes plus the HH-0199 ticket file); cf64d420 is the commit on Development. d7e0fd3b is no longer on the branch.\n"
 }
