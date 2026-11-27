@@ -445,3 +445,5 @@ Server internals (HH-0134 C1-C2): motion rejects go through one motion_reply mod
 Server internals (HH-0134 C3): motion confirms are sent by the action pipeline instead of each handler, and a motion request the server used to ignore silently (an unknown action, a bad direction, a target off the map) now gets a MotionReject, so the client is never left waiting. Normal play is unchanged.
 
 Build (HH-0205): the SFML engine's Release configuration compiles as C++20 like everything else, so client Release builds work again.
+
+Server (HH-0201): fixed 13 places that read the wrong map tile on non-square maps (arejail, elvjail, bisle): movement blocking, the map and movement data sent to players, player counts and Heldenian occupy flags now use the right tile.

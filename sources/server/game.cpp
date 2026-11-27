@@ -1323,7 +1323,7 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 			}
 		}
 
-		tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + dX + dY * m_map_list[m_client_list[client_h]->m_map_index]->m_size_y);
+		tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + dX + dY * m_map_list[m_client_list[client_h]->m_map_index]->m_size_x);
 		pkt->occupy_status = static_cast<std::uint8_t>(tile->m_occupy_status);
 		pkt->hp = m_client_list[client_h]->m_hp;
 
@@ -2970,7 +2970,7 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 			if (((sX + ix) == 100) && ((sY + iy) == 100))
 				sX = sX;
 
-			tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * m_map_list[m_client_list[client_h]->m_map_index]->m_size_y);
+			tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * m_map_list[m_client_list[client_h]->m_map_index]->m_size_x);
 
 			//If player not same side and is invied (Beholder Hack)
 			/*if ((m_client_list[tile->m_owner] != 0) && (tile->m_owner != client_h))
@@ -3762,7 +3762,7 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 
 		index++;
 
-		tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * m_map_list[m_client_list[client_h]->m_map_index]->m_size_y);
+		tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * m_map_list[m_client_list[client_h]->m_map_index]->m_size_x);
 
 		//If player not same side and is invied (Beholder Hack)
 		// there is another person on the tiles, and the owner is not the player
@@ -10270,7 +10270,7 @@ int CGame::calc_player_num(char map_index, short dX, short dY, char radius)
 				(iy < 0) || (iy >= m_map_list[map_index]->m_size_y)) {
 			}
 			else {
-				tile = (class CTile*)(m_map_list[map_index]->m_tile + ix + iy * m_map_list[map_index]->m_size_y);
+				tile = (class CTile*)(m_map_list[map_index]->m_tile + ix + iy * m_map_list[map_index]->m_size_x);
 				if ((tile->m_owner != 0) && (tile->m_owner_class == hb::shared::owner_class::Player))
 					ret++;
 			}

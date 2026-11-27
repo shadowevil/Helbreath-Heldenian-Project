@@ -1624,7 +1624,7 @@ bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
 				tY = m_game->m_client_list[attacker_h]->m_y;
 				if ((tX < 0) || (tX >= m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_size_x) ||
 					(tY < 0) || (tY >= m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_size_y)) return 0;
-				tile = (class CTile*)(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_size_y);
+				tile = (class CTile*)(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_size_x);
 				if (tile == 0) return 0;
 				if (tile->m_occupy_status != 0) {
 					if (tile->m_occupy_status < 0) {
@@ -1644,7 +1644,7 @@ bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
 			if ((m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index] != 0) && (map_index != -1) && (m_game->m_npc_list[attacker_h]->m_side > 0)) {
 				tX = m_game->m_npc_list[attacker_h]->m_x;
 				tY = m_game->m_npc_list[attacker_h]->m_y;
-				tile = (class CTile*)(m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_y);
+				tile = (class CTile*)(m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x);
 				if (tile == 0) return 0;
 				if (tile->m_occupy_status != 0) {
 					if (tile->m_occupy_status < 0) {
@@ -1712,7 +1712,7 @@ void WarManager::remove_occupy_flags(int map_index)
 		if (m_game->m_map_list[map_index]->m_occupy_flag[i]) {
 			dX = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_x;
 			dY = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_y;
-			tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_y);
+			tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
 			m_game->m_map_list[map_index]->m_total_occupy_flags--;
 			dynamic_object_index = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_dynamic_object_index;
 			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) return;
@@ -1728,7 +1728,7 @@ void WarManager::remove_occupy_flags(int map_index)
 			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) {
 				for(int ix = dX - 2; ix <= dX + 2; ix++)
 					for(int iy = dY - 2; iy <= dY + 2; iy++) {
-						tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_y);
+						tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_x);
 						tile->m_owner = 0;
 					}
 			}
@@ -2160,7 +2160,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 	if ((m_game->m_heldenian_type == 1) && (m_game->m_bt_field_map_index == -1)) return false;
 	if ((m_game->m_heldenian_type == 2) && (m_game->m_godh_map_index == -1)) return false;
 
-	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_y);
+	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
 	if (tile->m_attribute != 0) return false;
 	side = m_game->m_last_heldenian_winner;
 	if ((dX < 25) || (dX >= m_game->m_map_list[map_index]->m_size_x - 25) ||
@@ -2170,7 +2170,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 		if (m_game->m_client_list[client_h]->m_side != side) return false;
 	}
 
-	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_y);
+	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
 	if (tile->m_occupy_flag_index != 0) return false;
 	if (tile->m_is_move_allowed == false)  return false;
 
@@ -2180,7 +2180,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 
 			}
 			else {
-				tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_y);
+				tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_x);
 				if ((tile->m_occupy_flag_index != 0) && (tile->m_occupy_flag_index > 0) &&
 					(tile->m_occupy_flag_index < smap::MaxOccupyFlag) && (m_game->m_map_list[map_index]->m_occupy_flag[tile->m_occupy_flag_index] != 0)) {
 					if (m_game->m_map_list[map_index]->m_occupy_flag[tile->m_occupy_flag_index]->m_side == side) return false;
@@ -2205,7 +2205,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 			return true;
 	}
 
-	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_y);
+	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
 	tile->m_occupy_flag_index = index;
 
 	m_game->m_map_list[map_index]->m_total_occupy_flags++;
@@ -2217,7 +2217,7 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 					(iy < 0) || (iy >= m_game->m_map_list[map_index]->m_size_y)) {
 				}
 				else {
-					tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_y);
+					tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_x);
 					switch (side) {
 					case 1:
 						tile->m_occupy_status -= ek_num;
