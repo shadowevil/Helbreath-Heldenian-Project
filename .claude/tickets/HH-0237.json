@@ -1,0 +1,24 @@
+{
+  "id": "HH-0237",
+  "summary": "Entity stays invisible when its full-data reply lands off the map window",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T22:46:13Z",
+  "updated": "2026-11-27T22:46:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0207"
+    ]
+  },
+  "body": "Pre-existing, made visible by the HH-0207 E5 client review (2026-11-27, verified by reading): when the full-object reply arrives while its tile is outside the client's map window (e.g. the pivot lags during the player's own run), the placement branch (map_data.cpp ~443) drops it; further body-less entries within 2 s send no new request (should_request_full_data, map_data.cpp ~46-56, ~896), so an idle creature stays invisible until its next action. Not permanent.\n\n**Done when:** a suppressed id is retried once its 2 s window ends (a per-frame retry pass), reviewed, and a live check shows the entity appears without acting.\n\nSource: HH-0207 E5 client review, 2026-11-27."
+}
