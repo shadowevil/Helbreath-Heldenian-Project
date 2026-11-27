@@ -46,3 +46,10 @@
 - Decided: agents finish every ticket they can without the user. A ticket, or the part of one, that needs the user's look or decision moves to `user_review`, with a comment saying what to look at. The work does not stop to wait for the user.
 - Recorded in: `.claude/docs/ticket-workflow.md` "Status".
 - Narrowed 2026-11-24: "Also the tickets that are in user review - the only things that need to go into user review are things that you could not independently verify yourself via screenshot or agents". Before parking a ticket, verify it yourself (bridge screenshots, builds, agents). Only what cannot be verified that way, or a decision only the user can make, goes to `user_review`. Tickets already there are re-checked on the same test. Threshold (same day): "If you can confirm with at least 90% accuracy that it is done. It doesn't need a user review"; "Screenshots are helpful but not always needed". No hook: "It doesn't really need to be a hook - it should just be a standard to follow".
+
+## d-051 Only the coordinator runs servers; agents run clients
+
+- Date: 2026-11-27.
+- Quote: "Also you need to stop running multiple servers or letting agents run their own server. You control and manage servers. Agents run the clients".
+- Decided: the coordinator (main session) is the only one that starts, stops, redeploys or restarts a game server, and only one runs at a time (the local server in game/server/). Agents never start a server of their own, scratch or WSL included; they run clients against the coordinator's server and ask the coordinator for any server change (a redeploy with their build, a restart, a stopped server for a database write).
+- Recorded in: CLAUDE.md "Testing"; memory local-server-is-mine.

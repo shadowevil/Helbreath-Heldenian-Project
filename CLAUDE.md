@@ -89,3 +89,4 @@ Follow the coordinator/wing model (`.claude/docs/agents.md`). **The Coordinator 
 ## Testing
 
 No automated tests. Manual: deploy, run the server from `game/server/` and the client from `game/client/`; rebuild both for network changes.
+- **Only the Coordinator runs servers, one at a time; agents run clients** (user, 2026-11-27, d-051: "You control and manage servers. Agents run the clients"). No agent starts a server, scratch or WSL included; an agent that needs a redeploy, a restart or a stopped server asks the Coordinator.
