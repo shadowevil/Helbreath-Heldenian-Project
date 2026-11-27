@@ -1,7 +1,7 @@
 {
   "id": "HH-0219",
   "summary": "PlayerProfile always sends empty text (struct ends in text[1])",
-  "status": "user_review",
+  "status": "wont_do",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T18:49:10Z",
-  "updated": "2026-11-27T19:00:36Z",
+  "updated": "2026-11-27T20:04:34Z",
   "links": {
     "commits": [
-      "895347b3"
+      "895347b3",
+      "13d59e5c"
     ],
     "files": [],
     "tickets": [],
@@ -22,7 +23,7 @@
       "HH-0211"
     ]
   },
-  "body": "The PlayerProfile notify struct ends in text[1], so the server always sends an empty profile text. Check 3.82 for the profile length and send the real text.\n\n**Done when:** a player's profile text reaches another client, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Sender fixed, 2026-11-27 (pm):** 895347b3 (text capped at 100 as in 3.82). Sonnet review PASS; server Debug build 0 errors. Nothing calls it: /setpf and /pf were 3.82 chat commands our server never registered, while contents10.txt still documents them. Asked the user whether to restore the 3.82 chat commands.\n",
+  "body": "The PlayerProfile notify struct ends in text[1], so the server always sends an empty profile text. Check 3.82 for the profile length and send the real text.\n\n**Done when:** a player's profile text reaches another client, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Sender fixed, 2026-11-27 (pm):** 895347b3 (text capped at 100 as in 3.82). Sonnet review PASS; server Debug build 0 errors. Nothing calls it: /setpf and /pf were 3.82 chat commands our server never registered, while contents10.txt still documents them. Asked the user whether to restore the 3.82 chat commands.\n\n**Won't do, 2026-11-27 (pm):** user ruling \"Leave them out\" (d-054): the 3.82 chat commands /join, /fi, /setpf, /pf, the reputation and summon commands are not restored. The sender fix in 895347b3 stays; the help text for the missing commands is removed in 13d59e5c.\n",
   "comments": [
     {
       "author": "server",

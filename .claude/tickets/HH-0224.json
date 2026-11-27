@@ -1,0 +1,39 @@
+{
+  "id": "HH-0224",
+  "summary": "Water elemental damage bonus (m_iAddDamageWater) missing",
+  "status": "wont_do",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-27T19:57:20Z",
+  "updated": "2026-11-27T20:19:30Z",
+  "links": {
+    "commits": [
+      "c4ede1b5",
+      "9eacc0d6"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0215"
+    ]
+  },
+  "body": "3.82 gives players a water damage bonus (m_iAddDamageWater) from item 259 wand/shield variants (Game.cpp:35105-35148) and uses it for the ice attack ratio (iIceAtkRatio = m_iAddDamageWater * 4) in the ice resist roll. Our server has no such field, so the ratio is always 0 (the 3.82 value for anyone without those items).\n\n**Done when:** compared with 3.82; the bonus is read from the items and feeds ice_atk_ratio, measured live with and without the item; reviewed.\n\nSource: HH-0215 editor report, 2026-11-27 (3.82 = Original-Helbreath History/community/3.82-bundle/Sources/Server/Game.cpp).\n\n**Committed, 2026-11-27 (pm):** c4ede1b5. Sonnet review PASS line by line against the org 3.82-bundle Game.cpp (reset 35027-35030, item 259 block 35100-35152, cases 7-10 value3 lines, ice ratio 18272). Its files compiled (objs newer; a full server build was failing only in HH-0202's in-progress files). Live check (wand 259 with a water-positive touch value, ice freeze rate with and without) pending. Left out, filed separately: purity bonuses, item_effect_value6 absorption, element damage in magic damage, wands 982/984.\n\n**Won't do, reverted 2026-11-27 (pm):** Per d-055 (user, 2026-11-27: \"Yes, use 2.20\"): the source used, History/community/3.82-bundle, is a 2020 private-server bundle the org labels not official; the official 2.20 game server (Original-Helbreath/2.20-Game-Server-Source) has no m_iAddDamage* fields at all. c4ede1b5 reverted in 9eacc0d6 (item 259's mana save went with it).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T20:03:43Z",
+      "body": "Design note (no code changed). 3.82 sets m_iAddDamageWater in CalcTotalItemEffect (org copy Game.cpp:35030 clear; 35105-35148 item 259; 35545-35568 add-effect 7..10). Our equivalent (item_manager.cpp ~3125 reset, ~3350 add_effect) is structurally smaller, so a faithful water bonus is more than a one-field add:\n1. Item 259 sits in 3.82's per-item-id block (MS15 mana save + element swing by touch_effect_value1 % 16). Our calc has no per-id block (no 259, 982, 984, 873/936 abs, 997); porting only the water lines would leave 259 half ported, porting the case also changes mana save for 259.\n2. Water also comes from add_effect 9 (-value3, fire protection) and 10 (+value3 + purity (attribute>>28) bonus); our cases 7..10 do only abs += value2, missing value3 damage, purity bonuses and the cross-element abs (value6).\n3. Earth/air/fire/water damage fields (m_add_damage_*) do not exist on client.h, and 3.82 also uses them in magic damage (Game.cpp:31540, 32042: iAttr 1..4 adds the field). Wiring them only into the ice ratio would be correct for the ratio but leaves that bonus absent from damage.\nProposed: one ticket \"elemental item effects\" (fields, clear, per-id block, add_effect 7..10 value3/purity/value6, damage use for attr 1..4, then ice_atk_ratio = add_damage_water * 4 in magic_manager.cpp:682), server only, no DB fields (derived from equipped items on every calc). Estimate over 150 lines across client.h/.cpp, item_manager.cpp, combat_manager.cpp, magic_manager.cpp; combat balance effect, needs the user's go. Until then ice_atk_ratio stays 0 (the 3.82 value without those items)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T20:10:38Z",
+      "body": "Implemented (checkpoint a96afefb, not built, not run). Server only, no DB fields: m_add_damage_air/earth/fire/water on the client, reset in the total-item-effect calc, set from equipped items.\n- Item 259 per-id block ported from 3.82 Game.cpp:35106-35152 (MS15 capped at 80, then element swing by touch_effect_value1 % 16, cases 0-7).\n- add_effect 7..10: value3 damage and the opposite-element -value3 ported (3.82 35530/35537, 35541/35548, 35552/35559, 35563/35570).\n- magic_manager.cpp: ice_atk_ratio = add_damage_water * 4 (3.82 Game.cpp:18272).\nLeft out: the purity (attribute >> 28) bonuses and value6 cross-element abs of add_effect 7..10 (our items have no purity attribute word), and using the element damage fields in magic damage (3.82 31540, 32042)."
+    }
+  ]
+}

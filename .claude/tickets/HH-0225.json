@@ -1,0 +1,33 @@
+{
+  "id": "HH-0225",
+  "summary": "NPCs cannot cast the ice spell (no ice case in npc_magic_handler)",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T19:57:20Z",
+  "updated": "2026-11-27T20:19:31Z",
+  "links": {
+    "commits": [
+      "e9c4822f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0215"
+    ]
+  },
+  "body": "3.82's NpcMagicHandler (Game.cpp:20654-20975) lets NPCs cast the ice spell with iIceAtkRatio = iResult/8; our npc_magic_handler in sources/server/entity_manager.cpp has no ice case, so NPC ice casts never freeze.\n\n**Done when:** npc_magic_handler handles the ice spell as 3.82 does, an NPC ice cast freezes a player live, reviewed.\n\nSource: HH-0215 editor report, 2026-11-27 (3.82 = Original-Helbreath History/community/3.82-bundle/Sources/Server/Game.cpp).\n\n**Committed, 2026-11-27 (pm):** e9c4822f. Ice (23) and IceLinear (26) in npc_magic_handler per org 3.82-bundle Game.cpp 20932-20979 and 21024-21314. First review FAIL (line step hit one tile instead of five), fixed; re-review PASS on the whole case. Server build 0 errors. Live NPC ice cast pending the deploy.\n\n**Re-check against 2.20, 2026-11-27 (pm):** this port used the community 3.82 bundle, which d-055 rules out. Being re-checked against the official 2.20-Game-Server-Source; community-only parts will be reverted.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T20:01:50Z",
+      "body": "Ported 3.82 NpcMagicHandler ice cases to entity_manager.cpp: Ice (23) and IceLinear (26), plus npc_magic_freeze_owner helper, ice_atk_ratio = magic_hit_ratio/8, dir -1. Not built or run yet."
+    }
+  ]
+}

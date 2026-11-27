@@ -1,0 +1,24 @@
+{
+  "id": "HH-0227",
+  "summary": "Rest of 3.82 elemental item effects: purity, absorption, magic damage, wands 982/984",
+  "status": "wont_do",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T20:13:16Z",
+  "updated": "2026-11-27T20:19:31Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0224"
+    ]
+  },
+  "body": "Left out of HH-0224, 2026-11-27 (review-verified against the org 3.82-bundle Game.cpp): (1) the purity bonus (attribute >> 28) on elemental items and the item_effect_value6 cross-element absorption in add-effect cases 7-10; (2) the elemental damage fields adding to magic damage (Game.cpp 31540, 32042) - today only the ice ratio reads them; (3) per-item-id handling for wands 982 and 984 (MS40, MS10) in the item-effect calc. Our items have no purity attribute word yet, so (1) may need item data.\n\n**Done when:** each part matches 3.82 by source or is recorded as out of scope, measured live, reviewed.\n\nSource: HH-0224 editor and reviewer reports, 2026-11-27.\n\n**Won't do, 2026-11-27 (pm):** Per d-055 (user, 2026-11-27: \"Yes, use 2.20\"): the source used, History/community/3.82-bundle, is a 2020 private-server bundle the org labels not official; the official 2.20 game server (Original-Helbreath/2.20-Game-Server-Source) has no m_iAddDamage* fields at all.\n"
+}

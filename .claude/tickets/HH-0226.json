@@ -1,0 +1,33 @@
+{
+  "id": "HH-0226",
+  "summary": "Ice weapon freezes missing: ice GBH (766) and ice weapon vs NPC",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T19:59:52Z",
+  "updated": "2026-11-27T20:19:31Z",
+  "links": {
+    "commits": [
+      "e9c4822f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0215"
+    ]
+  },
+  "body": "Found by the HH-0215 review, 2026-11-27 (by search; unverified live): three 3.82 ice-weapon freezes have no counterpart in our server: the ice GBH (item 766) freezing a player or NPC target (org 3.82-bundle Game.cpp:61931, 61941) and the ice special-ability weapon freezing an NPC target (Game.cpp:62457). Our NPC-target attack path has no special-ability freeze; only a type-7 damage bonus (sources/server/combat_manager.cpp:3318 as of 2026-11-27).\n\n**Done when:** each is ported as 3.82 (gated by check_resisting_ice_success with dir 0 and ratio 50), seen live, reviewed.\n\nSource: HH-0215 reviewer and editor reports, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** e9c4822f. Ice GBH (766) freeze at the end of attack_landed_bonuses (player level 1 10 s + notify, NPC level 2 5 s; 3.82 61923-61949) and the ice special-ability weapon vs NPC (level 2 20 s; 3.82 62445-62464), both via check_resisting_ice_success(0, ..., 50). Review PASS. Other NPC-target special abilities and NPC poisoning remain unported (noted in code). Live check pending the deploy.\n\n**Re-check against 2.20, 2026-11-27 (pm):** this port used the community 3.82 bundle, which d-055 rules out. Being re-checked against the official 2.20-Game-Server-Source; community-only parts will be reverted.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T20:02:58Z",
+      "body": "Ported (not built or run yet): Ice GBH 766 freeze on landed hit, player 10 s lvl 1 + notify, NPC 5 s lvl 2 (combat_manager.cpp attack_landed_bonuses, 3.82 Game.cpp:61927-61950 in the org copy), and the ice special-ability weapon vs an NPC target, 20 s lvl 2 (new attack_attacker_ability_npc, 3.82 :62456). All gated by check_resisting_ice_success(dir 0, ratio 50). Not ported, out of scope: the other 3.82 NPC-target abilities (case 1 double dmg, 3 Medusa hold, 4 double, 5 vampiric) and NPC poisoning."
+    }
+  ]
+}

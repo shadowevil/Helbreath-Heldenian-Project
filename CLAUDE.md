@@ -20,7 +20,7 @@ Docs: `.claude/docs/` (standard: `~/.claude/docs/documentation_standards.md`). *
 
 (All under `.claude/docs/`.)
 
-**Helbreath source of truth** (user, 2026-11-23): the Original-Helbreath GitHub organization (<https://github.com/orgs/Original-Helbreath/repositories>) is the source of truth for all of Helbreath. Consult it before guessing at original game behaviour, protocol, data or formulas.
+**Helbreath source of truth** (user, 2026-11-23): the Original-Helbreath GitHub organization (<https://github.com/orgs/Original-Helbreath/repositories>) is the source of truth for all of Helbreath. Consult it before guessing at original game behaviour, protocol, data or formulas. **Only its official 2.20 sources count** (d-055, user 2026-11-27: "Yes, use 2.20"); `History/community/` (the 3.82 bundle) and any private-server code are never the reference.
 
 ## Build and deploy
 
