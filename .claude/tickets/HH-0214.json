@@ -1,7 +1,7 @@
 {
   "id": "HH-0214",
   "summary": "Ice slow on NPCs applies once; 3.82 applies it twice at level 2+",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:53:26Z",
-  "updated": "2026-11-27T17:56:28Z",
+  "updated": "2026-11-27T18:54:22Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "6b2f7414"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0212"
     ]
   },
-  "body": "Found by the HH-0212 review, 2026-11-27: the 3.82 server applies the ice slow (x1.5 to the NPC action time) a second time when the ice effect level is >= 2; ours applies it once (sources/server/entity_manager.cpp ~1128-1129 as of 2026-11-27). Source: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp NpcProcess.\n\n**Done when:** compared with 3.82 by source and matched, reviewed, a frozen NPC measured live.\n\nSource: HH-0212 review, 2026-11-27.\n",
+  "body": "Found by the HH-0212 review, 2026-11-27: the 3.82 server applies the ice slow (x1.5 to the NPC action time) a second time when the ice effect level is >= 2; ours applies it once (sources/server/entity_manager.cpp ~1128-1129 as of 2026-11-27). Source: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp NpcProcess.\n\n**Done when:** compared with 3.82 by source and matched, reviewed, a frozen NPC measured live.\n\nSource: HH-0212 review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** 6b2f7414. Review passed; the reviewer's should-fix (Frost/Nizie end with break, no swing) applied. Live check pending the joint deploy.\n\n**Done, 2026-11-27 (pm), live partly verified:** /spawn Frost (config 32): 'You have been frozen!' with the ice effect, step time 317 -> 383 ms while frozen, a single Frost at range 2-3 never dealt melee damage in ~20 s. Ice Golem (19) swings (10-40 per hit); no freeze seen in ~13 hits (resist rolls, unconfirmed). Beholder (20): a freeze was released after death, so it applied, but melee vs spell could not be told apart. Code matches 3.82 by review. Evidence: .claude/scratch/tester/deploy_1127/.\n",
   "comments": [
     {
       "author": "server",
@@ -36,6 +38,11 @@
       "author": "server",
       "at": "2026-11-27T17:56:28Z",
       "body": "Resist-check args matched to 3.82 (same checkpoint da4c251a): all four NPC melee ice call sites in entity_manager.cpp (Frost/Nizie and Beholder/IceGolem, player and NPC target) now pass direction -1 and m_magic_hit_ratio / 8, as 3.82 Game.cpp NpcBehavior_Attack ~11630-11695 does (bCheckResistingIceSuccess(-1, target, type, m_iMagicHitRatio/8)).\nFINDING (scale): our CombatManager::check_resisting_ice_success (combat_manager.cpp:1474) IGNORES both attacker_dir and hit_ratio, so the /8 and -1 change nothing at runtime. 3.82 bCheckResistingIceSuccess (Game.cpp:33030) rolls dice(1, 100 + iHitRatio) against the resist and floors the resist at 10; ours rolls dice(1,100), floors at 1, and for NPCs uses resist_magic - resist_magic/3 (3.82: resist_magic/2); 3.82 also returns true for admin players. All spell ice paths share this function. Porting the function to 3.82 is a separate ticket (affects every ice cast); not done here.\nIce Elemental (99) has no NPC row in our world data (npc_configs has Beholder id 20 and Ice Golem id 19 type 65 only), so it was not added."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:58:30Z",
+      "body": "Frost/Nizie no longer fall through (checkpoint da4c251a). 3.82 Game.cpp NpcBehavior_Attack: case 63/79 at 11625, inner target switch closes ~11659 and `break;` at 11660; no swing, no second resist roll. Ours entity_manager.cpp: 63/79 now end with break after their level-1 freeze; the 53/65 block sets level 2 directly (melee_ice_level removed) and keeps its npc_swing(20). Frost/Nizie lose the melee swing they had here (as in 3.82). Not built or run."
     }
   ]
 }

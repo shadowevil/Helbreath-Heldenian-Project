@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-27T17:32:10Z",
+  "updated": "2026-11-27T18:54:22Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0130"
     ]
   },
-  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n",
+  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n\n**C6 live check, 2026-11-27 (pm, tester on the deployed Debug pair):** about 150 walk steps all MoveConfirm (17-38 ms, ~316 ms/step), no snaps; melee attack confirmed (seq 154); Magic Missile cast confirmed (seq 10, on an empty tile; an NPC-target cast not done). motion_test bridge: step into a wall -> reject blocked_terrain; into a Slime (allow_occupied) -> reject blocked_entity; 6-step walk burst -> 1 confirm, then too_fast, then bad_origin x4 for the stale requests, one snap back to the server's tile. wait_ms 0 in each, which is by design for these: the burst was caught by the 3.82 client-clock check, not the budget (action_pipeline.cpp budget_wait_ms comment). Evidence: .claude/scratch/tester/deploy_1127/.\n",
   "comments": [
     {
       "author": "server",

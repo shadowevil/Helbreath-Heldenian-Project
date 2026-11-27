@@ -1,0 +1,33 @@
+{
+  "id": "HH-0216",
+  "summary": "Apply anti-aliasing strengths at CGame::on_start, not in the splash screen",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:12:27Z",
+  "updated": "2026-11-27T19:05:44Z",
+  "links": {
+    "commits": [
+      "c4277e54"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0206"
+    ]
+  },
+  "body": "Follow-up from the HH-0206 review (S3), 2026-11-27: the stored anti-aliasing strengths are applied at startup in Screen_Splash::on_initialize (sources/client/screen_splash.cpp), so they depend on the splash being the first screen. Move the call to CGame::on_start (sources/client/game.cpp, after m_sprite_factory is set up) and drop the config_manager.h include from screen_splash.cpp. Waits for HH-0210 to release game.cpp.\n\n**Done when:** the strengths are applied from CGame::on_start, the splash no longer applies them, the client builds, and a stored non-default strength shows on start; reviewed.\n\nSource: HH-0206 Opus review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** c4277e54. Opus review: set_anti_aliasing runs in CGame::on_start after renderer init and the sprite factory, before any screen draws. Live check (non-default strength on start) pending the deploy.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T18:44:34Z",
+      "body": "Done, guard 3bf1a2a2, not built. set_anti_aliasing(config_manager::get().get_anti_aliasing()) moved from Screen_Splash::on_initialize into CGame::on_start right after the sprite factory is set; screen_splash.cpp lost its config_manager.h include (nothing else used it). game.cpp also carries HH-0211 checkpoint a536c3e5 edits, so stage the on_start hunk alone when committing."
+    }
+  ]
+}

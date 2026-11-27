@@ -1,0 +1,33 @@
+{
+  "id": "HH-0222",
+  "summary": "Remove eight uncalled server handlers",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:52:56Z",
+  "updated": "2026-11-27T19:00:36Z",
+  "links": {
+    "commits": [
+      "895347b3"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0217"
+    ]
+  },
+  "body": "Found in HH-0217, 2026-11-27 (verified by search, Sonnet review): eight server handlers have no caller anywhere in sources/ - chat_msg_handler_gsm, check_and_notify_player_connection, set_player_profile, get_player_profile, set_player_reputation, request_join_party_handler (sources/server/game.h:338, 382, 386-388, 502 as of 2026-11-27) and manual_start_heldenian_mode, set_summon_mob_action (war_manager.h:67, 91). The war_manager two also call strtok(NULL) with no first strtok and leave target_name unterminated. Per d-049 (no parallel paths), remove them, or record why one must stay.\n\n**Done when:** each is deleted (definition and declaration) or kept with a reason, the server builds Windows and Linux, reviewed.\n\nSource: HH-0217 editor and reviewer reports, 2026-11-27.\n\n**Done, 2026-11-27 (pm):** 895347b3. Sonnet review PASS; server Debug build 0 errors. Note: in 3.82 these backed chat commands (/join, connection check, /setpf, /pf, reputation, summon, manual Heldenian) that our command manager never registered; whether to restore them is asked of the user (bodies stay in git history before 895347b3).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:55:25Z",
+      "body": "Deleted the eight uncalled handlers (definition and declaration) in checkpoint 001c8037; re-verified no caller anywhere in sources/ outside client. Not built."
+    }
+  ]
+}

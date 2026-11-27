@@ -1,0 +1,33 @@
+{
+  "id": "HH-0219",
+  "summary": "PlayerProfile always sends empty text (struct ends in text[1])",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:49:10Z",
+  "updated": "2026-11-27T19:00:36Z",
+  "links": {
+    "commits": [
+      "895347b3"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0211"
+    ]
+  },
+  "body": "The PlayerProfile notify struct ends in text[1], so the server always sends an empty profile text. Check 3.82 for the profile length and send the real text.\n\n**Done when:** a player's profile text reaches another client, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Sender fixed, 2026-11-27 (pm):** 895347b3 (text capped at 100 as in 3.82). Sonnet review PASS; server Debug build 0 errors. Nothing calls it: /setpf and /pf were 3.82 chat commands our server never registered, while contents10.txt still documents them. Asked the user whether to restore the 3.82 chat commands.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:57:43Z",
+      "body": "Sender fixed (checkpoint a4c67ac8, game.cpp send_notify_msg case Notify::PlayerProfile): the text is built in a local buffer, up to 100 chars as in 3.82 (classic HGServer/Game.cpp:15234), instead of the one-byte pkt.text. The shared struct is untouched.\nFinding: nothing calls send_notify_msg(Notify::PlayerProfile) now. In 3.82 it was reached only from the /setpf and /pf chat commands (classic Game.cpp:9448 and 9459; SetPlayerProfile 31922, GetPlayerProfile 31945). Our GameChatCommandManager (game_chat_command.cpp register_built_in_commands) has no such commands, though the in-game help (staged/client/contents/contents10.txt:358-362) still documents them and m_profile is loaded and saved (player_store.cpp). set/get_player_profile were deleted in HH-0222 (original bodies: git HEAD sources/server/game.cpp:9647-9700).\nProposed follow-up: add GameCmdSetProfile (/setpf) and GameCmdProfile (/pf) in the chat command manager (about 70 lines), or wont_do and drop the help text. User decision."
+    }
+  ]
+}

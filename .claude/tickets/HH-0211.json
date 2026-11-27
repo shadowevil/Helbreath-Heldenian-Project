@@ -1,7 +1,7 @@
 {
   "id": "HH-0211",
   "summary": "Network handlers cast packets with sizeof instead of the received size (48+ sites)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,44 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:51:18Z",
-  "updated": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T19:05:44Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "acf30fb5",
+      "c4277e54"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0209"
     ]
   },
-  "body": "Found by the HH-0209 editor, 2026-11-27: after HH-0209 fixed the motion packets, a search for single-line casts passing sizeof( found 48 more (measured; two-line casts not counted): client game.cpp 27, network_message_manager.cpp 1, screen_login.cpp 2, screen_select_character.cpp 1; server game.cpp 11, item_manager.cpp 2, login_server.cpp 4. Many client handlers in on_game_msg get no size at all (common_event_handler, motion_event_handler, log_event_handler, chat_msg_handler, init_item_list, response_panning_handler), and read_map_data has no size (panning and init-data over-read). Server: client_common_handler, request_panning_map_data_request, set_item_pos, request_full_object_data, request_retrieve_item_handler, request_civil_right_handler, the teleport handlers, request_init_player_handler.\n\n**Done when:** every handler on both sides casts with the real received size and refuses a short message; read_map_data takes a size; reviewed; forged short messages refused live.\n\nSource: HH-0209 editor report, 2026-11-27."
+  "body": "Found by the HH-0209 editor, 2026-11-27: after HH-0209 fixed the motion packets, a search for single-line casts passing sizeof( found 48 more (measured; two-line casts not counted): client game.cpp 27, network_message_manager.cpp 1, screen_login.cpp 2, screen_select_character.cpp 1; server game.cpp 11, item_manager.cpp 2, login_server.cpp 4. Many client handlers in on_game_msg get no size at all (common_event_handler, motion_event_handler, log_event_handler, chat_msg_handler, init_item_list, response_panning_handler), and read_map_data has no size (panning and init-data over-read). Server: client_common_handler, request_panning_map_data_request, set_item_pos, request_full_object_data, request_retrieve_item_handler, request_civil_right_handler, the teleport handlers, request_init_player_handler.\n\n**Done when:** every handler on both sides casts with the real received size and refuses a short message; read_map_data takes a size; reviewed; forged short messages refused live.\n\nSource: HH-0209 editor report, 2026-11-27.\n\n**Coordinator, 2026-11-27 (pm):** checkpoints 1-2 (dispatcher + server handlers) built Debug server and client with 0 errors; Opus review running. Client half re-measured by the editor at 174 sizeof casts in 25 files plus 163 notify handlers with no size: Mode 2 (scripted signature and simple swaps with --dry-run and --verify; by-hand for handlers reading past their struct and read_map_data). Starts after checkpoints 1-2 are reviewed and committed.\n\n**Server half committed, 2026-11-27 (pm):** acf30fb5 (23 handlers, packet_or_refuse<T>, static_asserts; Opus review verified CommandCommon's four client layouts are still accepted and the 27-byte layout's empty text / v4=0 changes no feature). Client half (Mode 2) next.\n\n**Client half committed, 2026-11-27 (pm):** c4277e54. Mode 2 script .claude/tools/scripts/client_msg_size.py (dry-run 775 edits/45 files/0 problems, verify 0 issues) plus by-hand handlers. Opus review PASS WITH FIXES: all 165 notifies and 14 other senders matched against what the client requires, no false refusal; fixes applied (party type 5 at offsetof(names) so count 0 is accepted, four handlers check before changing state, nits). Client Debug build 0 errors. Left as is: a refused login-screen character list leaves the client on Connecting (no error path there; only forged traffic reaches it). Live login/play check pending the deploy.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:08:36Z",
+      "body": "Editor progress, 2026-11-27 - server side done (checkpoint 7a58ccd9; not built, not reviewed):\n\n- 23 server handlers now cast with `msg_size` and refuse a short message through `CGame::refuse_short_packet` (game) or `LoginServer::refuse_short_request` (login): init player, init data (+ the Ex hashes via PacketCast), chat, CommandCommon (+ its Magic cast), state change, level-up settings, full object data, panning, shop contents, check connection, angel, config data; item_manager retrieve item, set item pos, build item, sell item list, create slate; crafting portion and crafting; login create character, delete character, change password, create account.\n- **Variable-length CommandCommon:** the client sends four layouts (WithTime 27, WithString 69, Items 18, Build 59 bytes, derived). Only the base (11) is required; fields are read from a zeroed WithString copy of the bytes received, text and v4 only from a whole WithString, text always terminated. The Items/Build sub-handlers cast their own layout with `msg_size`.\n- **Chat:** requires at least one text byte (the client always sends the terminator) and now terminates at the last byte received before the command parser runs (it was done after).\n- Not changed: civil right and the two teleport handlers read nothing past the header (now guaranteed by the dispatcher); `response_player_data_handler`, `response_save_player_data_reply_handler`, `request_noticement_handler(data)` and `request_check_account_password_handler` have no network caller.\n- static_asserts (derived, need the compile check): the five CommandCommon layout sizes and WithTime/WithString agreeing up to the text, in `packet_request.h`.\n\nClient side (checkpoint 3) measured larger than the ticket's count: 174 `PacketCast(..., sizeof)` sites across 25 client files (multi-line casts counted), plus about 190 `NetworkMessageHandlers` taking `(CGame*, char*)` with no size. Held for the Coordinator's go (Mode 2 scale)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T18:08:45Z",
+      "body": "Correction to the comment above: the `NetworkMessageHandlers` declared `(CGame*, [bool,] char*)` with no size number 163 (measured, network_message_manager.cpp), not about 190."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T18:13:21Z",
+      "body": "Follow-up, 2026-11-27: the 19 cast-and-refuse blocks (HH-0209 motion included) now go through a `CGame::packet_or_refuse<T>` template (game.h). More static_asserts (derived, unbuilt): Panning 7, SetItemPos 11, CheckConnection 17, LevelUpSettings 18, StateChange 18, SellItemList entry 5 and list 70, RetrieveItem 7, plus Angel, InitPlayer and ChatMsgHeader written in terms of their name limits. Checked: every client sender of the refused structs sends the whole struct (`send_game_packet<T>` sends sizeof(T); shop and panning included); no CommandCommon sub-handler reads its string past 42 bytes (study magic copies 30); `request_teleport_auth_handler` never reads `data`."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T18:44:26Z",
+      "body": "Checkpoint 3 (client half), guard a536c3e5, not built.\n\nMode 2 script `.claude/tools/scripts/client_msg_size.py`: dry-run 775 edits (154 casts) across 45 files, 0 problems; verify 775 edits, 0 issues, 21 by-hand handlers; applied. Every client handler and on_net_response now takes `uint32_t msg_size` and casts with it.\n\nBy hand, all ignore a short message before applying any of it:\n- read_map_data takes the block size; its casts use the remaining bytes. map_data_fits moved above it; MoveConfirm, panning (before the camera moves) and init data (before the header's fields apply) check their block with it first.\n- chat text, noticement text, NoticeMsg, IpAccountInfo, PlayerProfile, QueryJoinParty name: bounded by strnlen to the message end.\n- init_item_list (item and bank counts vs the lists and the message, mastery data), map status (index + total vs the structure list and the message), RepairAllPrices, shop ids, teleport lists (heldenian forwards to the teleport list), the three login-screen character lists.\n\nLeft at sizeof for a decision: HandleParty, HandlePlayerStatus, HandleGrandMagicResult (legitimately shorter than the struct they cast)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T18:50:54Z",
+      "body": "Approved follow-ups applied in a536c3e5, not built:\n- HandleGrandMagicResult casts the 27-byte header with msg_size and reads min(value_count, values that arrived, 4).\n- HandlePlayerStatus casts PlayerNotOnGame (28) for the not-on-game case, the full PlayerStatus otherwise.\n- HandleParty reads type/v2 from the 10-byte prefix; types 4/6 cast PartyName with msg_size (the server sends the full struct); type 5 casts PartyList (13) and refuses a list shorter than its clamped count of names. Names are still read at offset 12; the server appends them at 13 (server bug, left for the server side).\n- HandleStatusText bounds text[32] with strnlen.\nNo PacketCast with sizeof remains in sources/client."
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0213",
   "summary": "NPC attack-interval subtraction can underflow",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:51:18Z",
-  "updated": "2026-11-27T17:53:37Z",
+  "updated": "2026-11-27T18:54:22Z",
   "links": {
     "commits": [
       "2f193d3f"
@@ -19,7 +19,7 @@
     "files": [],
     "tickets": []
   },
-  "body": "Found by the HH-0207 planning researcher, 2026-11-27 (unverified): the attack-interval subtraction in sources/server/entity_manager.cpp:1119-1126 (as of 2026-11-27) can underflow.\n\n**Done when:** the arithmetic is checked; if it can underflow, fixed so it cannot, reviewed.\n\nSource: .claude/design/plans/hh-0207-entity-updates.md side findings.\n\n**Committed 2026-11-27 (pm):** 2f193d3f after review PASS (reviewer re-read the 3.82 lines via gh api). Live check pending the next server deploy.\n",
+  "body": "Found by the HH-0207 planning researcher, 2026-11-27 (unverified): the attack-interval subtraction in sources/server/entity_manager.cpp:1119-1126 (as of 2026-11-27) can underflow.\n\n**Done when:** the arithmetic is checked; if it can underflow, fixed so it cannot, reviewed.\n\nSource: .claude/design/plans/hh-0207-entity-updates.md side findings.\n\n**Committed 2026-11-27 (pm):** 2f193d3f after review PASS (reviewer re-read the 3.82 lines via gh api). Live check pending the next server deploy.\n\n**Done, 2026-11-27 (pm):** reviewed and committed in 2f193d3f; the subtraction can no longer wrap (floor 600). Live: NPC attack bursts on the tester repeated at 4.55-4.78 s per source over 6 gaps (sources not told apart, small sample); no runaway attack rate seen. Evidence: .claude/scratch/tester/deploy_1127/.\n",
   "comments": [
     {
       "author": "server",

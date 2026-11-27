@@ -1,0 +1,33 @@
+{
+  "id": "HH-0218",
+  "summary": "Party list names sent one byte after where the client reads them",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T18:49:10Z",
+  "updated": "2026-11-27T19:05:44Z",
+  "links": {
+    "commits": [
+      "895347b3"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0211"
+    ]
+  },
+  "body": "The server appends party member names after the 13-byte PartyList struct, but the client reads names at offset 12, so names are off by one byte. Decide which side is right against 3.82 (Original-Helbreath org) and fix that side.\n\n**Done when:** party list names show correctly in a two-character party, reviewed.\n\nSource: HH-0211 client-half editor report, 2026-11-27 (found by reading; unverified live).\n\n**Server side committed, 2026-11-27 (pm):** 895347b3. Sonnet review PASS; server Debug build 0 errors. Names at offset 12, 12 + count*11 bytes, per classic 3.82 Game.cpp:14474-14490. Left: the client's new type-5 check requires the 13-byte struct, so a count-0 list (12 bytes) would be dropped; fix it to require offsetof(names) and update its comment, with the HH-0211 client commit. Then a two-character party live check.\n\n**Client side committed, 2026-11-27 (pm):** c4277e54 (type 5 requires 12 + count*11, count 0 accepted). Party live check pending.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T18:58:16Z",
+      "body": "3.82 evidence: classic HGServer/Game.cpp:14474-14490 (DEF_NOTIFY_PARTY case 5) writes type, v2, count as three 2-byte values after the 6-byte header and then the names, sending 12 + count*11 bytes: names at offset 12. The server was appending after the 13-byte struct (offset 13). Fixed on the server (checkpoint faf695f4, game.cpp send_notify_msg party case 5): the head is appended up to offsetof(names), so names start at 12 and the message is 12 + count*11 bytes. The client is already correct (network_messages_party.cpp case 5), no client change needed. Not built; unverified live."
+    }
+  ]
+}
