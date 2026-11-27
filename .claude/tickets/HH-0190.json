@@ -1,0 +1,24 @@
+{
+  "id": "HH-0190",
+  "summary": "Login-server queued messages keyed by slot only (same shape as HH-0180)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:31:37Z",
+  "updated": "2026-11-27T12:31:37Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0180"
+    ]
+  },
+  "body": "Source::LogServer entries in the server's message queue are keyed by the _lclients slot only (pushed in on_client_login_read, sources/server/game.cpp:10837 as of 2026-11-27), the same shape HH-0180 fixed for Source::Client. A login client deleted and a new login connection accepted into the same slot between the push and the drain would have the old message handled for the new connection. Both the push and the drain run on the main thread, so the window is one main-loop pass; whether the wmain.cpp loop order allows it is unverified.\n\n**Done when:** LogServer queue entries carry a per-login-client id (the connection_id argument HH-0180 added) and the drain drops a mismatch, or a trace of the main loop shows the interleaving cannot happen, recorded here.\n\nSource: HH-0180 Opus review, 2026-11-27.\n"
+}
