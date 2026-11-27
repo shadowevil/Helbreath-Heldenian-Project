@@ -1,7 +1,7 @@
 {
   "id": "HH-0216",
   "summary": "Apply anti-aliasing strengths at CGame::on_start, not in the splash screen",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T18:12:27Z",
-  "updated": "2026-11-27T19:05:44Z",
+  "updated": "2026-11-27T19:21:34Z",
   "links": {
     "commits": [
       "c4277e54"
@@ -22,7 +22,7 @@
       "HH-0206"
     ]
   },
-  "body": "Follow-up from the HH-0206 review (S3), 2026-11-27: the stored anti-aliasing strengths are applied at startup in Screen_Splash::on_initialize (sources/client/screen_splash.cpp), so they depend on the splash being the first screen. Move the call to CGame::on_start (sources/client/game.cpp, after m_sprite_factory is set up) and drop the config_manager.h include from screen_splash.cpp. Waits for HH-0210 to release game.cpp.\n\n**Done when:** the strengths are applied from CGame::on_start, the splash no longer applies them, the client builds, and a stored non-default strength shows on start; reviewed.\n\nSource: HH-0206 Opus review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** c4277e54. Opus review: set_anti_aliasing runs in CGame::on_start after renderer init and the sprite factory, before any screen draws. Live check (non-default strength on start) pending the deploy.\n",
+  "body": "Follow-up from the HH-0206 review (S3), 2026-11-27: the stored anti-aliasing strengths are applied at startup in Screen_Splash::on_initialize (sources/client/screen_splash.cpp), so they depend on the splash being the first screen. Move the call to CGame::on_start (sources/client/game.cpp, after m_sprite_factory is set up) and drop the config_manager.h include from screen_splash.cpp. Waits for HH-0210 to release game.cpp.\n\n**Done when:** the strengths are applied from CGame::on_start, the splash no longer applies them, the client builds, and a stored non-default strength shows on start; reviewed.\n\nSource: HH-0206 Opus review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** c4277e54. Opus review: set_anti_aliasing runs in CGame::on_start after renderer init and the sprite factory, before any screen draws. Live check (non-default strength on start) pending the deploy.\n\n**Done, 2026-11-27 (pm):** live: World AA 50% saved, client killed and relaunched; System Menu shows 50% and the first world frame differs from a 0% frame in ~14% of ground pixels (smoothing from the start). Restored to 0/50. Evidence: .claude/scratch/tester/deploy_1127/r3_*.png.\n",
   "comments": [
     {
       "author": "client",
