@@ -1,7 +1,7 @@
 {
   "id": "HH-0240",
   "summary": "After /invis off, observers hold the GM with an empty name and draw nothing",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,9 +12,11 @@
   ],
   "author": "client",
   "created": "2026-11-27T23:29:31Z",
-  "updated": "2026-11-27T23:50:57Z",
+  "updated": "2026-11-27T23:53:39Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "94242e79"
+    ],
     "files": [
       "sources/client/map_data.cpp",
       "sources/server/game_cmd_invis.cpp"
@@ -24,7 +26,7 @@
       "HH-0207"
     ]
   },
-  "body": "Round 11 live test (2026-11-27, deploy 97169886): GM toggled `/invis` on, the observer's entity list emptied as expected; after `/invis` off the observer held the GM as an entity with an empty name and nothing drawn, for 12 s+ and through 3 tiles of walking.\n\n## Cause (code trace)\n\n- Server `/invis` off (`sources/server/game_cmd_invis.cpp`) re-introduces the player with a `state` entry (NullAction). The body is full (name included); that part is right.\n- Client `set_owner` (`sources/client/map_data.cpp`): a real id with NullAction takes the \"update an entity I hold\" branch, which takes the name from the cell, not from the body.\n- The earlier `leave` (on `/invis` on) cleared the cell's owner type and name but kept its `m_object_id`. So the state entry finds that stale cell, places the entity there with the cell's empty name, and later bodiless moves keep the empty name. `holds_owner` is then true, so the HH-0237 retry never asks for full data.\n\nPre-existing: the pre-E5 client (3e8cc2c2~1) used the same NullAction real-id path and the same leave path, and the server sent the same Reject / NullAction pair. Derived from code; no pre-E5 build was live-tested.\n\n## Fix\n\n- Server: become-visible sends `appear` (full body, same as entering view), then `state` (the owner's own status refresh).\n- Client: leave clears the cell's `m_object_id`, so no stale cell can be resurrected without a body.\n",
+  "body": "Round 11 live test (2026-11-27, deploy 97169886): GM toggled `/invis` on, the observer's entity list emptied as expected; after `/invis` off the observer held the GM as an entity with an empty name and nothing drawn, for 12 s+ and through 3 tiles of walking.\n\n## Cause (code trace)\n\n- Server `/invis` off (`sources/server/game_cmd_invis.cpp`) re-introduces the player with a `state` entry (NullAction). The body is full (name included); that part is right.\n- Client `set_owner` (`sources/client/map_data.cpp`): a real id with NullAction takes the \"update an entity I hold\" branch, which takes the name from the cell, not from the body.\n- The earlier `leave` (on `/invis` on) cleared the cell's owner type and name but kept its `m_object_id`. So the state entry finds that stale cell, places the entity there with the cell's empty name, and later bodiless moves keep the empty name. `holds_owner` is then true, so the HH-0237 retry never asks for full data.\n\nPre-existing: the pre-E5 client (3e8cc2c2~1) used the same NullAction real-id path and the same leave path, and the server sent the same Reject / NullAction pair. Derived from code; no pre-E5 build was live-tested.\n\n## Fix\n\n- Server: become-visible sends `appear` (full body, same as entering view), then `state` (the owner's own status refresh).\n- Client: leave clears the cell's `m_object_id`, so no stale cell can be resurrected without a body.\n\n**Committed, 2026-11-27 (pm):** 94242e79. Root cause pre-dates E5 (same leave/state pair and client handling at 3e8cc2c2~1): a leave kept the tile's m_object_id, so the later state found the stale id and placed a typeless, nameless owner; holds_owner also matched it. Fix: entity_stream::reintroduce_player (appear with body to every viewer allowed, then state; no appear to the GM itself) on both /invis toggles; the client's leave clears m_object_id (departs from 2.20, which keeps it; every other reader also checks owner type). Opus review PASS (two low notes: higher admins see a brief stop on invis off; an appear body always says alive). Windows and Linux builds 0 errors. Live check pending the deploy.\n",
   "comments": [
     {
       "author": "client",
