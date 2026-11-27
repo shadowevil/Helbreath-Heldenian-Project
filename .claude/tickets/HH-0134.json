@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-27T16:03:11Z",
+  "updated": "2026-11-27T16:22:59Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0130"
     ]
   },
-  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n",
+  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n",
   "goals": [
     {
       "id": "G1",

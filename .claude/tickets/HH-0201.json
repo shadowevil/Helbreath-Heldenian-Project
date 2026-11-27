@@ -1,0 +1,21 @@
+{
+  "id": "HH-0201",
+  "summary": "Server indexes map tiles with m_size_y where the layout uses m_size_x (4 sites)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T16:22:50Z",
+  "updated": "2026-11-27T16:22:50Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Found by the HH-0134 planning researcher, 2026-11-27 (unverified aside): server game.cpp indexes map tiles with m_size_y where map.cpp:287 uses m_size_x, at game.cpp:1326, 2996, 3788 and 10352 (as of 2026-11-27). On a non-square map that reads the wrong tile.\n\n**Done when:** each site checked against the map tile layout; wrong ones fixed, reviewed, and a non-square map tested (or the finding disproved with evidence).\n\nSource: .claude/design/plans/hh-0134-protocol.md, Risks.\n"
+}

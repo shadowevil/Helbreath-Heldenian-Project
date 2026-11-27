@@ -1,0 +1,27 @@
+{
+  "id": "HH-0202",
+  "summary": "Server-clock action cooldowns instead of client time_ms checks",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T16:22:51Z",
+  "updated": "2026-11-27T16:22:59Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0134"
+    ],
+    "blocks": [
+      "HH-0130"
+    ]
+  },
+  "body": "The action overhaul plan (.claude/design/plans/action-system-overhaul.md, P3 line) includes replacing the client-clock time_ms checks with server-clock cooldowns, but HH-0134's goals do not. Split out so HH-0134 stays scoped (plan: .claude/design/plans/hh-0134-protocol.md section 9).\n\n**Done when:** action timing checks on the server use server-clock cooldowns instead of client-supplied time_ms, reviewed and tested live.\n\nSource: HH-0134 plan, 2026-11-27.\n"
+}

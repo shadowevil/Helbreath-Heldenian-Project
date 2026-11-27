@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:32Z",
-  "updated": "2026-11-26T20:47:48Z",
+  "updated": "2026-11-27T16:22:59Z",
   "links": {
     "commits": [],
     "files": [],
@@ -24,7 +24,8 @@
       "HH-0133",
       "HH-0134",
       "HH-0135",
-      "HH-0140"
+      "HH-0140",
+      "HH-0202"
     ]
   },
   "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\").",
