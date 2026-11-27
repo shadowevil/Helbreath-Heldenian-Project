@@ -173,14 +173,14 @@ public:
 	hb::client::panel_kit& get_panel_kit();
 	hb::client::copyright_notice& get_copyright_notice();   // the front-end screens' copyright lines (HH-0088)
 	hb::client::hud_kit& get_hud_kit();
-	void add_map_status_info(const char* data, bool is_last_data);
+	void add_map_status_info(const char* data, uint32_t msg_size, bool is_last_data);
 	void request_map_status(const char* map_name, int mode);
 	// draw_dialog_boxs REMOVED — use get_dialog_box_manager().draw_all()
 	std::string format_comma_number(uint64_t value);
 
-	void response_panning_handler(char * data);
+	void response_panning_handler(char* data, uint32_t msg_size);
 	void set_ilusion_effect(int owner_h);
-	void noticement_handler(char * data);
+	void noticement_handler(char* data, uint32_t msg_size);
 	CItem* get_item_config(int item_id) const;
 	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
 	short find_item_id_by_name(const char* item_name);
@@ -196,7 +196,7 @@ public:
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 	void update_holiday_tiles();  // Swap holiday tile variants based on current month
 
-	void npc_talk_handler(char * packet_data);
+	void npc_talk_handler(char* packet_data, uint32_t msg_size);
 	void set_camera_shaking_effect(short dist, int mul = 0);
 	void clear_skill_using_status();
 	bool check_ex_id(const char* name);
@@ -206,24 +206,24 @@ public:
 	uint32_t get_level_exp(int level);
 	void draw_version();
 	bool is_item_on_hand();
-	void dynamic_object_handler(char * data);
+	void dynamic_object_handler(char* data, uint32_t msg_size);
 	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
 	void load_text_dlg_contents(int type);
 	int  load_text_dlg_contents2(int type);
 	void request_full_object_data(uint16_t object_id);
-	void retrieve_item_handler(char * data);
-	void civil_right_admission_handler(char * data);
+	void retrieve_item_handler(char* data, uint32_t msg_size);
+	void civil_right_admission_handler(char* data, uint32_t msg_size);
 	void request_teleport_and_wait_data();
 	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
 	// shift_guild_operation_list / put_guild_operation_list REMOVED — use DialogBox_GuildOperation
 	// init_player_characteristics MOVED to network_messages_player.cpp
-	void common_event_handler(char * data);
+	void common_event_handler(char* data, uint32_t msg_size);
 	// get_top_dialog_box_index, enable_dialog_box, disable_dialog_box REMOVED
 	// — use get_dialog_box_manager().get_top_id(), enable_dialog_box(), disable_dialog_box()
-	void init_item_list(char * packet_data);
+	void init_item_list(char* packet_data, uint32_t msg_size);
 	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
-	void chat_msg_handler(char * packet_data);
+	void chat_msg_handler(char* packet_data, uint32_t msg_size);
 	void release_unused_sprites();
 	// Pin the current map's tile and object sprites against release_unused_sprites and preload the ones
 	// around the player's start (HH-0141); call after the map file and pivot are set
@@ -234,11 +234,11 @@ public:
 	void log_response_handler(char * packet_data, uint32_t msg_size);
 	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
-	void log_event_handler(char * data);
-	void read_map_data(short pivot_x, short pivot_y, const char* packet_data);
-	void motion_event_handler(char * packet_data);
-	void init_data_response_handler(char * packet_data);
-	void init_player_response_handler(char * data);
+	void log_event_handler(char* data, uint32_t msg_size);
+	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
+	void motion_event_handler(char* packet_data, uint32_t msg_size);
+	void init_data_response_handler(char* packet_data, uint32_t msg_size);
+	void init_player_response_handler(char* data, uint32_t msg_size);
 	void connection_establish_handler(char where);
 	void motion_response_handler(char* packet_data, std::size_t msg_size);
 	void game_recv_msg_handler(uint32_t msg_size, char * data);

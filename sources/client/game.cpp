@@ -28,6 +28,7 @@
 #include <vector>
 #include <charconv>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -35,6 +36,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "platform_headers.h"
 #include "embedded_icon.h"
@@ -133,7 +135,7 @@ using namespace hb::client::config;
 using namespace hb::client::sprite_id;
 
 namespace NetworkMessageHandlers {
-	void HandleServerConfigUpdate(CGame* game, char* data);
+	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
 }
 
 // Drawing order arrays moved to render_helpers.cpp (declared extern in render_helpers.h)
@@ -367,6 +369,10 @@ bool CGame::on_start()
 	// initialize sprite factory and register it globally
 	m_sprite_factory.reset(hb::shared::render::CreateSpriteFactory(m_Renderer));
 	hb::shared::sprite::Sprites::set_factory(m_sprite_factory.get());
+
+	// The saved anti-aliasing strengths reach the renderer before any scaled draw (HH-0206, HH-0216); the system
+	// menu applies later changes itself
+	m_Renderer->set_anti_aliasing(config_manager::get().get_anti_aliasing());
 
 	// The display model was applied at realize (and mirrored into the renderer when it linked). Persist
 	// what took effect (a folded mode, an exclusive rate), but keep the saved size: the start-up snap and
@@ -1459,8 +1465,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 	switch (header->msg_id) {
 	case MSGID_RESPONSE_CONFIGCACHESTATUS:
 	{
-		const auto* cachePkt = hb::net::PacketCast<hb::net::PacketResponseConfigCacheStatus>(
-			data, sizeof(hb::net::PacketResponseConfigCacheStatus));
+		const auto* cachePkt = hb::net::PacketCast<hb::net::PacketResponseConfigCacheStatus>(data, msg_size);
 		if (!cachePkt) break;
 
 		struct ReplayCtx { CGame* game; };
@@ -1655,8 +1660,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 
 	case MsgId::NotifyConfigReload:
 	{
-		const auto* reloadPkt = hb::net::PacketCast<hb::net::PacketNotifyConfigReload>(
-			data, sizeof(hb::net::PacketNotifyConfigReload));
+		const auto* reloadPkt = hb::net::PacketCast<hb::net::PacketNotifyConfigReload>(data, msg_size);
 		if (!reloadPkt) break;
 
 		if (reloadPkt->reloadItems)
@@ -1727,17 +1731,16 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		cache_process_attribute_types(data, msg_size);
 		break;
 	case MsgId::ResponseInitPlayer:
-		init_player_response_handler(data);
+		init_player_response_handler(data, msg_size);
 		break;
 
 	case MsgId::ResponseInitData:
-		init_data_response_handler(data);
+		init_data_response_handler(data, msg_size);
 		break;
 
 	case MsgId::CommandCheckConnection:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCheckConnection>(
-			data, sizeof(hb::net::PacketCommandCheckConnection));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCheckConnection>(data, msg_size);
 		if (!pkt) return;
 		uint32_t recv_time = m_last_net_recv_time;   // this packet's arrival, stamped on the network thread
 		if (recv_time == 0) recv_time = GameClock::get_time_ms();
@@ -1750,8 +1753,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 
 	case MsgId::ResponseServerTime:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseServerTime>(
-			data, sizeof(hb::net::PacketResponseServerTime));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseServerTime>(data, msg_size);
 		if (!pkt) return;
 		uint32_t recv_time = m_last_net_recv_time;   // the same receive stamp the ping uses
 		if (recv_time == 0) recv_time = GameClock::get_time_ms();
@@ -1797,10 +1799,9 @@ void CGame::connection_establish_handler(char where)
 	}
 }
 
-void CGame::init_player_response_handler(char* data)
+void CGame::init_player_response_handler(char* data, uint32_t msg_size)
 {
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-		data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return;
 	switch (header->msg_type) {
 	case MsgType::Confirm:
@@ -1909,13 +1910,13 @@ void CGame::on_timer()
 	}
 }
 
-void CGame::common_event_handler(char* data)
+void CGame::common_event_handler(char* data, uint32_t msg_size)
 {
 	uint16_t event_type;
 	short sX, sY, v1, v2, v3;
 	uint32_t dw_v4;
 
-	const auto* base = hb::net::PacketCast<hb::net::PacketEventCommonBase>(data, sizeof(hb::net::PacketEventCommonBase));
+	const auto* base = hb::net::PacketCast<hb::net::PacketEventCommonBase>(data, msg_size);
 	if (!base) return;
 	event_type = base->header.msg_type;
 	sX = base->x;
@@ -1928,8 +1929,7 @@ void CGame::common_event_handler(char* data)
 	case CommonType::ItemDrop:
 	case CommonType::SetItem:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventGroundItem>(
-			data, sizeof(hb::net::PacketEventGroundItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventGroundItem>(data, msg_size);
 		if (!pkt) return;
 		auto idata = hb::shared::item::item_instance_data::from_ground_item_packet(*pkt);
 		short item_id = pkt->item_id;
@@ -1942,7 +1942,7 @@ void CGame::common_event_handler(char* data)
 
 	case CommonType::Magic:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventCommonMagic>(data, sizeof(hb::net::PacketEventCommonMagic));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventCommonMagic>(data, msg_size);
 		if (!pkt) return;
 		dw_v4 = pkt->v4;
 	}
@@ -1976,7 +1976,39 @@ void CGame::request_full_object_data(uint16_t object_id)
 }
 
 
-void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
+namespace
+{
+	// Whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its
+	// flags name. Each caller checks its block with this before applying any of its message, so a short message is
+	// ignored whole (HH-0211).
+	bool map_data_fits(const char* data, std::size_t size)
+	{
+		std::size_t used = sizeof(hb::net::PacketMapDataHeader);
+		const auto* header = hb::net::PacketCast<hb::net::PacketMapDataHeader>(data, size);
+		if (!header) return false;
+		const auto take = [&](std::size_t bytes) { used += bytes; return used <= size; };
+		const auto take_object = [&]()
+		{
+			const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
+			if (!base) return false;
+			return take(hb::shared::object_id::is_player_id(base->object_id)
+				? sizeof(hb::net::PacketMapDataObjectPlayer) : sizeof(hb::net::PacketMapDataObjectNpc));
+		};
+		for (int i = 0; i < header->total; i++)
+		{
+			const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(data + used, size - used);
+			if (!entry || !take(sizeof(hb::net::PacketMapDataEntryHeader))) return false;
+			const auto flags = entry->flags;
+			if ((flags & 0x01) && !take_object()) return false;
+			if ((flags & 0x02) && !take_object()) return false;
+			if ((flags & 0x04) && !take(sizeof(hb::net::PacketMapDataItem))) return false;
+			if ((flags & 0x08) && !take(sizeof(hb::net::PacketMapDataDynamicObject))) return false;
+		}
+		return true;
+	}
+}
+
+void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size)
 {
 	char header_byte = 0;
 	direction move_dir = direction{};
@@ -1989,16 +2021,18 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 	uint16_t dynamic_object_id = 0;
 
 	const char* cursor = packet_data;
+	// Each cast below advances cursor only past bytes it has already fit, so cursor never passes size.
+	const auto remaining = [&]() { return size - static_cast<std::size_t>(cursor - packet_data); };
 	m_vdl_x = pivot_x; // Valid Data Loc-X
 	m_vdl_y = pivot_y;
 
-	const auto* mapHeader = hb::net::PacketCast<hb::net::PacketMapDataHeader>(cursor, sizeof(hb::net::PacketMapDataHeader));
+	const auto* mapHeader = hb::net::PacketCast<hb::net::PacketMapDataHeader>(cursor, remaining());
 	if (!mapHeader) return;
 	total_entries = mapHeader->total;
 	cursor += sizeof(hb::net::PacketMapDataHeader);
 	for (int i = 1; i <= total_entries; i++)
 	{
-		const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(cursor, sizeof(hb::net::PacketMapDataEntryHeader));
+		const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(cursor, remaining());
 		if (!entry) return;
 		map_x = entry->x;
 		map_y = entry->y;
@@ -2006,11 +2040,11 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 		cursor += sizeof(hb::net::PacketMapDataEntryHeader);
 		if (header_byte & 0x01) // object ID
 		{
-			const auto* objBase = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(cursor, sizeof(hb::net::PacketMapDataObjectBase));
+			const auto* objBase = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(cursor, remaining());
 			if (!objBase) return;
 			if (hb::shared::object_id::is_player_id(objBase->object_id))
 			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectPlayer>(cursor, sizeof(hb::net::PacketMapDataObjectPlayer));
+				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectPlayer>(cursor, remaining());
 				if (!obj) return;
 				object_id = obj->base.object_id;
 				owner_type = obj->type;
@@ -2023,7 +2057,7 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 			}
 			else // NPC
 			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectNpc>(cursor, sizeof(hb::net::PacketMapDataObjectNpc));
+				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectNpc>(cursor, remaining());
 				if (!obj) return;
 				object_id = obj->base.object_id;
 				npc_config_id = obj->config_id;
@@ -2041,11 +2075,11 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 		}
 		if (header_byte & 0x02) // object ID
 		{
-			const auto* objBase = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(cursor, sizeof(hb::net::PacketMapDataObjectBase));
+			const auto* objBase = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(cursor, remaining());
 			if (!objBase) return;
 			if (hb::shared::object_id::is_player_id(objBase->object_id))
 			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectPlayer>(cursor, sizeof(hb::net::PacketMapDataObjectPlayer));
+				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectPlayer>(cursor, remaining());
 				if (!obj) return;
 				object_id = obj->base.object_id;
 				owner_type = obj->type;
@@ -2058,7 +2092,7 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 			}
 			else // NPC
 			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectNpc>(cursor, sizeof(hb::net::PacketMapDataObjectNpc));
+				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectNpc>(cursor, remaining());
 				if (!obj) return;
 				object_id = obj->base.object_id;
 				npc_config_id = obj->config_id;
@@ -2074,7 +2108,7 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 		}
 		if (header_byte & 0x04)
 		{
-			const auto* item = hb::net::PacketCast<hb::net::PacketMapDataItem>(cursor, sizeof(hb::net::PacketMapDataItem));
+			const auto* item = hb::net::PacketCast<hb::net::PacketMapDataItem>(cursor, remaining());
 			if (!item) return;
 			hb::shared::item::item_instance_data idata;
 			short map_item_id = item->item_id;
@@ -2091,7 +2125,7 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 		}
 		if (header_byte & 0x08) // Dynamic object
 		{
-			const auto* dyn = hb::net::PacketCast<hb::net::PacketMapDataDynamicObject>(cursor, sizeof(hb::net::PacketMapDataDynamicObject));
+			const auto* dyn = hb::net::PacketCast<hb::net::PacketMapDataDynamicObject>(cursor, remaining());
 			if (!dyn) return;
 			dynamic_object_id = dyn->object_id;
 			dynamic_type = dyn->type;
@@ -2101,7 +2135,7 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data)
 	}
 }
 
-void CGame::log_event_handler(char* data)
+void CGame::log_event_handler(char* data, uint32_t msg_size)
 {
 	uint16_t event_type, object_id;
 	short sX, sY, type;
@@ -2111,7 +2145,7 @@ void CGame::log_event_handler(char* data)
 	std::string name;
 	hb::shared::entity::PlayerAppearance playerAppearance;
 
-	const auto* base = hb::net::PacketCast<hb::net::PacketEventLogBase>(data, sizeof(hb::net::PacketEventLogBase));
+	const auto* base = hb::net::PacketCast<hb::net::PacketEventLogBase>(data, msg_size);
 	if (!base) return;
 	event_type = base->header.msg_type;
 	object_id = base->object_id;
@@ -2120,7 +2154,7 @@ void CGame::log_event_handler(char* data)
 	name.clear();
 	if (hb::shared::object_id::is_player_id(object_id))
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogPlayer>(data, sizeof(hb::net::PacketEventLogPlayer));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogPlayer>(data, msg_size);
 		if (!pkt) return;
 		type = pkt->type;
 		dir = static_cast<direction>(pkt->dir);
@@ -2130,7 +2164,7 @@ void CGame::log_event_handler(char* data)
 	}
 	else 	// NPC
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogNpc>(data, sizeof(hb::net::PacketEventLogNpc));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogNpc>(data, msg_size);
 		if (!pkt) return;
 		npcConfigId = pkt->config_id;
 		type = resolve_npc_type(npcConfigId);
@@ -2211,7 +2245,7 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 
 	// Route to the active screen — all log responses are handled by screens
 	IGameScreen* screen = GameModeManager::get_active_screen();
-	if (screen && screen->on_net_response(response, packet_data)) {
+	if (screen && screen->on_net_response(response, packet_data, msg_size)) {
 		login_link().close();
 		return;
 	}
@@ -2253,7 +2287,7 @@ void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
 	// Intercept server config — sent before login response
 	if (header && header->msg_id == MsgId::ServerConfigUpdate)
 	{
-		NetworkMessageHandlers::HandleServerConfigUpdate(this, data);
+		NetworkMessageHandlers::HandleServerConfigUpdate(this, data, msg_size);
 		return;
 	}
 
@@ -2510,7 +2544,7 @@ void CGame::pin_map_tile_sprites()
 		ms(start, scanned), preloaded, ms(scanned, std::chrono::steady_clock::now()));
 }
 
-void CGame::chat_msg_handler(char* packet_data)
+void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 {
 	int object_id = 0, location = 0;
 	short map_x = 0, map_y = 0;
@@ -2526,8 +2560,7 @@ void CGame::chat_msg_handler(char* packet_data)
 	std::memset(text1, 0, sizeof(text1));
 	std::memset(message, 0, sizeof(message));
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandChatMsgHeader>(
-		packet_data, sizeof(hb::net::PacketCommandChatMsgHeader));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandChatMsgHeader>(packet_data, msg_size);
 	if (!pkt) return;
 	object_id = static_cast<int>(pkt->header.msg_type);
 	map_x = pkt->x;
@@ -2538,7 +2571,10 @@ void CGame::chat_msg_handler(char* packet_data)
 
 	if (check_ex_id(name.c_str()) == true) return;
 
-	std::snprintf(temp, sizeof(temp), "%s", packet_data + sizeof(hb::net::PacketCommandChatMsgHeader));
+	// The text follows the header, bounded by the message: one without its NUL is cut at its end.
+	const char* chat_text = packet_data + sizeof(hb::net::PacketCommandChatMsgHeader);
+	const std::size_t chat_length = strnlen(chat_text, msg_size - sizeof(hb::net::PacketCommandChatMsgHeader));
+	std::snprintf(temp, sizeof(temp), "%.*s", static_cast<int>(chat_length), chat_text);
 
 	if ((msg_type == 0) || (msg_type == 2) || (msg_type == 3))
 	{
@@ -2607,11 +2643,11 @@ void CGame::chat_msg_handler(char* packet_data)
 
 	get_floating_text().remove_by_object_id(object_id);
 
-	const char* cp = packet_data + sizeof(hb::net::PacketCommandChatMsgHeader);
-	int chat_slot = get_floating_text().add_chat_text(cp, current_time, object_id, m_map_data.get(), map_x, map_y);
+	const std::string_view chat_line(chat_text, chat_length);
+	int chat_slot = get_floating_text().add_chat_text(chat_line, current_time, object_id, m_map_data.get(), map_x, map_y);
 	if (chat_slot != 0 || msg_type == 20 || msg_type == 10) {
 		if ((msg_type != 0) && (get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {
-			head_msg = std::format("{}:{}", name, cp);
+			head_msg = std::format("{}:{}", name, chat_line);
 			if (msg_type == 10) {
 				event_list_manager::get().add_event_top(head_msg.c_str(), msg_type);
 			}
@@ -2800,10 +2836,25 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 
 // draw_background moved to screen_on_game_draw_objects.cpp
 
-void CGame::init_item_list(char* packet_data)
+void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 {
 	int angel_value = 0;
 	uint16_t total_items = 0;
+
+	const auto* header = hb::net::PacketCast<hb::net::PacketResponseItemListHeader>(packet_data, msg_size);
+	if (!header) return;
+	total_items = header->item_count;
+
+	// The layout is the header, item_count entries, the bank header, bank_item_count entries and the mastery data. A
+	// message too short for it, or with more items than the lists hold, is ignored before any of it applies.
+	const std::size_t bank_offset = sizeof(hb::net::PacketResponseItemListHeader)
+		+ std::size_t{total_items} * sizeof(hb::net::PacketResponseItemListEntry);
+	if (total_items > hb::shared::limits::MaxItems || msg_size < bank_offset) return;
+	const auto* bank_check = hb::net::PacketCast<hb::net::PacketResponseBankItemListHeader>(packet_data + bank_offset, msg_size - bank_offset);
+	if (!bank_check || bank_check->bank_item_count > hb::shared::limits::MaxBankItems) return;
+	const std::size_t mastery_offset = bank_offset + sizeof(hb::net::PacketResponseBankItemListHeader)
+		+ std::size_t{bank_check->bank_item_count} * sizeof(hb::net::PacketResponseBankItemEntry);
+	if (msg_size < mastery_offset + sizeof(hb::net::PacketResponseMasteryData)) return;
 
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		m_item_order[i] = -1;
@@ -2812,11 +2863,6 @@ void CGame::init_item_list(char* packet_data)
 		m_item_equipment_status[i] = -1;
 
 	inventory_manager::get().unlock_all();
-
-	const auto* header = hb::net::PacketCast<hb::net::PacketResponseItemListHeader>(
-		packet_data, sizeof(hb::net::PacketResponseItemListHeader));
-	if (!header) return;
-	total_items = header->item_count;
 
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		if (m_player->m_item_list[i] != 0)
@@ -3017,19 +3063,22 @@ void CGame::request_map_status(const char* map_name, int mode)
 	}
 }
 
-void CGame::add_map_status_info(const char* data, bool is_last_data)
+void CGame::add_map_status_info(const char* data, uint32_t msg_size, bool is_last_data)
 {
-	char total;
+	int total;
 	short index;
 	int i;
 
 
-	const auto* header = hb::net::PacketCast<hb::net::PacketNotifyMapStatusHeader>(
-		data, sizeof(hb::net::PacketNotifyMapStatusHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketNotifyMapStatusHeader>(data, msg_size);
 	if (!header) return;
-	m_status_map_name.assign(header->map_name, strnlen(header->map_name, sizeof(header->map_name)));
 	index = header->index;
 	total = header->total;
+	// total entries follow the header and fill the structure list from index: a message too short for them, or whose
+	// run leaves the list, is ignored.
+	if (index < 0 || index + total > hb::shared::limits::MaxCrusadeStructures
+		|| msg_size < sizeof(hb::net::PacketNotifyMapStatusHeader) + static_cast<std::size_t>(total) * sizeof(hb::net::PacketNotifyMapStatusEntry)) return;
+	m_status_map_name.assign(header->map_name, strnlen(header->map_name, sizeof(header->map_name)));
 
 	const auto* entries = reinterpret_cast<const hb::net::PacketNotifyMapStatusEntry*>(header + 1);
 
@@ -3473,11 +3522,10 @@ void CGame::crusade_war_result(int winner_side)
 
 // _Draw_UpdateScreen_OnCreateNewAccount removed - migrated to Screen_CreateAccount
 
-void CGame::civil_right_admission_handler(char* data)
+void CGame::civil_right_admission_handler(char* data, uint32_t msg_size)
 {
 	uint16_t result;
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-		data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return;
 	result = header->msg_type;
 
@@ -3488,8 +3536,7 @@ void CGame::civil_right_admission_handler(char* data)
 
 	case 1:
 		get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_success;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(
-			data, sizeof(hb::net::PacketResponseCivilRight));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, msg_size);
 		if (!pkt) return;
 		m_location.assign(pkt->location, strnlen(pkt->location, 10));
 		if (m_location.starts_with("aresden"))
@@ -3538,11 +3585,10 @@ bool CGame::has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_typ
 	return false;
 }
 
-void CGame::dynamic_object_handler(char* data)
+void CGame::dynamic_object_handler(char* data, uint32_t msg_size)
 {
 	short sX, sY, v1, v2, v3;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseDynamicObject>(
-		data, sizeof(hb::net::PacketResponseDynamicObject));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseDynamicObject>(data, msg_size);
 	if (!pkt) return;
 	sX = pkt->x;
 	sY = pkt->y;
@@ -3841,21 +3887,20 @@ short CGame::find_item_id_by_name(const char* item_name)
 	return 0; // Not found
 }
 
-void CGame::noticement_handler(char* data)
+void CGame::noticement_handler(char* data, uint32_t msg_size)
 {
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-		data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return;
 	switch (header->msg_type) {
 	case MsgType::Confirm:
 	case MsgType::Reject:
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseNoticementText>(
-			data, sizeof(hb::net::PacketResponseNoticementText));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseNoticementText>(data, msg_size);
 		if (!pkt) return;
 		{
 			std::ofstream file("contents/contents1000.txt");
 			if (!file) return;
-			file << pkt->text;
+			// The text runs to its NUL or the message's end, whichever comes first.
+			file << std::string_view(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text)));
 		}
 		get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_x = 20;
 		get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_y = 65;
@@ -3877,13 +3922,16 @@ void CGame::set_ilusion_effect(int owner_h)
 	(void)nameBuf_IE; // Unused
 }
 
-void CGame::response_panning_handler(char* data)
+void CGame::response_panning_handler(char* data, uint32_t msg_size)
 {
 	direction dir;
 	short sX, sY;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePanningHeader>(
-		data, sizeof(hb::net::PacketResponsePanningHeader));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePanningHeader>(data, msg_size);
 	if (!pkt) return;
+	// The map data follows the header: a reply whose block does not fit is ignored before the camera moves.
+	const char* map_data = data + sizeof(hb::net::PacketResponsePanningHeader);
+	const std::size_t map_data_size = msg_size - sizeof(hb::net::PacketResponsePanningHeader);
+	if (!map_data_fits(map_data, map_data_size)) return;
 	sX = pkt->x;
 	sY = pkt->y;
 	dir = static_cast<direction>(pkt->dir);
@@ -3901,8 +3949,7 @@ void CGame::response_panning_handler(char* data)
 	}
 
 	m_map_data->shift_map_data(dir);
-	const char* mapData = reinterpret_cast<const char*>(data) + sizeof(hb::net::PacketResponsePanningHeader);
-	read_map_data(sX, sY, mapData);
+	read_map_data(sX, sY, map_data, map_data_size);
 
 	on_game()->m_is_observer_commanded = false;
 }
@@ -3987,19 +4034,17 @@ void CGame::handle_key_down(KeyCode _key)
 
 // UpdateScreen_OnLogResMsg removed - replaced by Overlay_LogResMsg
 
-void CGame::retrieve_item_handler(char* data)
+void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 {
 	std::string txt;
 
 	char bank_item_index, item_index;
 	int j;
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-		data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return;
 	if (header->msg_type != MsgType::Reject)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(
-			data, sizeof(hb::net::PacketResponseRetrieveItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(data, msg_size);
 		if (!pkt) return;
 		bank_item_index = static_cast<char>(pkt->bank_index);
 		item_index = static_cast<char>(pkt->item_index);
@@ -4487,7 +4532,7 @@ void CGame::clear_skill_using_status()
 	on_game()->m_skill_using_status = false;
 }
 
-void CGame::npc_talk_handler(char* packet_data)
+void CGame::npc_talk_handler(char* packet_data, uint32_t msg_size)
 {
 	std::string text;
 
@@ -4495,8 +4540,7 @@ void CGame::npc_talk_handler(char* packet_data)
 	char target_name[21]{};
 	char temp[21]{};
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNpcTalk>(
-		packet_data, sizeof(hb::net::PacketNotifyNpcTalk));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNpcTalk>(packet_data, msg_size);
 	if (!pkt) return;
 
 	short npc_type = pkt->type;
@@ -4818,33 +4862,6 @@ namespace
 			|| reason == motion_reject::held;
 	}
 
-	// Whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its
-	// flags name. read_map_data takes no size, so a MoveConfirm checks its block with this before applying anything.
-	bool map_data_fits(const char* data, std::size_t size)
-	{
-		std::size_t used = sizeof(hb::net::PacketMapDataHeader);
-		const auto* header = hb::net::PacketCast<hb::net::PacketMapDataHeader>(data, size);
-		if (!header) return false;
-		const auto take = [&](std::size_t bytes) { used += bytes; return used <= size; };
-		const auto take_object = [&]()
-		{
-			const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
-			if (!base) return false;
-			return take(hb::shared::object_id::is_player_id(base->object_id)
-				? sizeof(hb::net::PacketMapDataObjectPlayer) : sizeof(hb::net::PacketMapDataObjectNpc));
-		};
-		for (int i = 0; i < header->total; i++)
-		{
-			const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(data + used, size - used);
-			if (!entry || !take(sizeof(hb::net::PacketMapDataEntryHeader))) return false;
-			const auto flags = entry->flags;
-			if ((flags & 0x01) && !take_object()) return false;
-			if ((flags & 0x02) && !take_object()) return false;
-			if ((flags & 0x04) && !take(sizeof(hb::net::PacketMapDataItem))) return false;
-			if ((flags & 0x08) && !take(sizeof(hb::net::PacketMapDataDynamicObject))) return false;
-		}
-		return true;
-	}
 }
 
 void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
@@ -4974,7 +4991,7 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 			}
 		}
 		m_map_data->shift_map_data(move_dir);
-		read_map_data(map_x, map_y, map_data);
+		read_map_data(map_x, map_y, map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm));
 		controller.retire(pkt->seq);
 	}
 	break;
@@ -5994,7 +6011,7 @@ void CGame::request_teleport_and_wait_data()
 	teleport_manager::get().request_auth(m_player->m_player_x, m_player->m_player_y);
 }
 
-void CGame::init_data_response_handler(char* packet_data)
+void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 {
 	short pivot_x = 0, pivot_y = 0;
 	std::string text, prev_location;
@@ -6002,6 +6019,13 @@ void CGame::init_data_response_handler(char* packet_data)
 	char map_filename[32]{};
 	bool is_observer = false;
 	uint32_t file_size = 0;
+
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
+	if (!pkt) return;
+	// The map data follows the header: a reply whose block does not fit is ignored before any of it applies.
+	const char* cursor = packet_data + sizeof(hb::net::PacketResponseInitDataHeader);
+	const std::size_t map_data_size = msg_size - sizeof(hb::net::PacketResponseInitDataHeader);
+	if (!map_data_fits(cursor, map_data_size)) return;
 
 	m_player->m_paralyze = false;
 	m_map_data->init();
@@ -6032,9 +6056,6 @@ void CGame::init_data_response_handler(char* packet_data)
 
 	get_floating_text().clear_all();
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(
-		packet_data, sizeof(hb::net::PacketResponseInitDataHeader));
-	if (!pkt) return;
 	m_player->m_player_object_id = pkt->player_object_id;
 	pivot_x = pkt->pivot_x;
 	pivot_y = pkt->pivot_y;
@@ -6092,8 +6113,6 @@ void CGame::init_data_response_handler(char* packet_data)
 	is_observer = pkt->observer_mode != 0;
 	m_player->m_hp = pkt->hp;
 	m_discount = static_cast<char>(pkt->discount);
-
-	const char* cursor = reinterpret_cast<const char*>(packet_data) + sizeof(hb::net::PacketResponseInitDataHeader);
 
 	{
 		char ws = weather_manager::get().get_weather_status();
@@ -6158,7 +6177,7 @@ void CGame::init_data_response_handler(char* packet_data)
 	}
 
 	m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
-	read_map_data(pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor);
+	read_map_data(pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor, map_data_size);
 	// ------------------------------------------------------------------------+
 	text = std::format(INITDATA_RESPONSE_HANDLER1, m_map_message);
 	add_event_list(text.c_str(), 10);
@@ -6204,7 +6223,7 @@ void CGame::init_data_response_handler(char* packet_data)
 	}
 }
 
-void CGame::motion_event_handler(char* packet_data)
+void CGame::motion_event_handler(char* packet_data, uint32_t msg_size)
 {
 	uint16_t event_type = 0, object_id = 0;
 	short map_x = -1, map_y = -1, owner_type = 0;
@@ -6219,11 +6238,11 @@ void CGame::motion_event_handler(char* packet_data)
 	bool prev_combat_mode = false;
 	std::string text;
 
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
 	if (!header) return;
 	event_type = header->msg_type;
 
-	const auto* baseId = hb::net::PacketCast<hb::net::PacketEventMotionBaseId>(packet_data, sizeof(hb::net::PacketEventMotionBaseId));
+	const auto* baseId = hb::net::PacketCast<hb::net::PacketEventMotionBaseId>(packet_data, msg_size);
 	if (!baseId) return;
 	object_id = baseId->object_id;
 
@@ -6235,7 +6254,7 @@ void CGame::motion_event_handler(char* packet_data)
 	{
 		if (hb::shared::object_id::is_player_id(object_id)) 	// Player
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionPlayer>(packet_data, sizeof(hb::net::PacketEventMotionPlayer));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionPlayer>(packet_data, msg_size);
 			if (!pkt) return;
 			map_x = pkt->x;
 			map_y = pkt->y;
@@ -6248,7 +6267,7 @@ void CGame::motion_event_handler(char* packet_data)
 		}
 		else 	// Npc or mob
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionNpc>(packet_data, sizeof(hb::net::PacketEventMotionNpc));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionNpc>(packet_data, msg_size);
 			if (!pkt) return;
 			map_x = pkt->x;
 			map_y = pkt->y;
@@ -6267,7 +6286,7 @@ void CGame::motion_event_handler(char* packet_data)
 		case Type::Move:
 		case Type::Run:
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, sizeof(hb::net::PacketEventMotionDirOnly));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
 			if (!pkt) return;
 			move_dir = static_cast<direction>(pkt->dir);
 			map_x = -1;
@@ -6279,7 +6298,7 @@ void CGame::motion_event_handler(char* packet_data)
 		case Type::Damage:
 		case Type::DamageMove:
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionShort>(packet_data, sizeof(hb::net::PacketEventMotionShort));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionShort>(packet_data, msg_size);
 			if (!pkt) return;
 			move_dir = static_cast<direction>(pkt->dir);
 			value1 = pkt->v1; // Damage or 0
@@ -6291,7 +6310,7 @@ void CGame::motion_event_handler(char* packet_data)
 
 		case Type::Dying:
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionMove>(packet_data, sizeof(hb::net::PacketEventMotionMove));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionMove>(packet_data, msg_size);
 			if (!pkt) return;
 			move_dir = static_cast<direction>(pkt->dir);
 			value1 = pkt->v1;
@@ -6304,7 +6323,7 @@ void CGame::motion_event_handler(char* packet_data)
 		case Type::Attack:
 		case Type::AttackMove:
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionAttack>(packet_data, sizeof(hb::net::PacketEventMotionAttack));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionAttack>(packet_data, msg_size);
 			if (!pkt) return;
 			move_dir = static_cast<direction>(pkt->dir);
 			value1 = pkt->v1;
@@ -6315,7 +6334,7 @@ void CGame::motion_event_handler(char* packet_data)
 
 		default:
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, sizeof(hb::net::PacketEventMotionDirOnly));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
 			if (!pkt) return;
 			move_dir = static_cast<direction>(pkt->dir);
 		}

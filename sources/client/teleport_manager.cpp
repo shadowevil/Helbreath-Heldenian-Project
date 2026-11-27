@@ -5,6 +5,8 @@
 #include "packet/packet_helpers.h"
 #include "lan_eng.h"
 #include "packet/shared_packets.h"
+#include <algorithm>
+#include <cstddef>
 
 using namespace hb::shared::net;
 using namespace hb::client::net;
@@ -141,20 +143,21 @@ void teleport_manager::update()
 	}
 }
 
-void teleport_manager::handle_teleport_list(char* data)
+void teleport_manager::handle_teleport_list(char* data, uint32_t msg_size)
 {
 	int i;
 #ifdef _DEBUG
 	m_game->add_event_list("Teleport ???", 10);
 #endif
-	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(
-		data, sizeof(hb::net::PacketResponseTeleportListHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(data, msg_size);
 	if (!header) return;
 	const auto* entries = reinterpret_cast<const hb::net::PacketResponseTeleportListEntry*>(
 		data + sizeof(hb::net::PacketResponseTeleportListHeader));
-	m_map_count = header->count;
-	if (m_map_count < 0) m_map_count = 0;
-	if (m_map_count > static_cast<int>(m_list.size())) m_map_count = static_cast<int>(m_list.size());
+	// The entries the list holds follow the header: a message too short for them is ignored (HH-0211).
+	const int count = std::clamp(static_cast<int>(header->count), 0, static_cast<int>(m_list.size()));
+	if (msg_size < sizeof(hb::net::PacketResponseTeleportListHeader)
+		+ static_cast<std::size_t>(count) * sizeof(hb::net::PacketResponseTeleportListEntry)) return;
+	m_map_count = count;
 	for (i = 0; i < m_map_count; i++)
 	{
 		m_list[i].index = entries[i].index;
@@ -165,11 +168,10 @@ void teleport_manager::handle_teleport_list(char* data)
 	}
 }
 
-void teleport_manager::handle_charged_teleport(char* data)
+void teleport_manager::handle_charged_teleport(char* data, uint32_t msg_size)
 {
 	short reject_reason = 0;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseChargedTeleport>(
-		data, sizeof(hb::net::PacketResponseChargedTeleport));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseChargedTeleport>(data, msg_size);
 	if (!pkt) return;
 	reject_reason = pkt->reason;
 
@@ -201,26 +203,8 @@ void teleport_manager::handle_charged_teleport(char* data)
 	}
 }
 
-void teleport_manager::handle_heldenian_teleport_list(char* data)
+void teleport_manager::handle_heldenian_teleport_list(char* data, uint32_t msg_size)
 {
-	int i;
-#ifdef _DEBUG
-	m_game->add_event_list("Teleport ???", 10);
-#endif
-	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(
-		data, sizeof(hb::net::PacketResponseTeleportListHeader));
-	if (!header) return;
-	const auto* entries = reinterpret_cast<const hb::net::PacketResponseTeleportListEntry*>(
-		data + sizeof(hb::net::PacketResponseTeleportListHeader));
-	m_map_count = header->count;
-	if (m_map_count < 0) m_map_count = 0;
-	if (m_map_count > static_cast<int>(m_list.size())) m_map_count = static_cast<int>(m_list.size());
-	for (i = 0; i < m_map_count; i++)
-	{
-		m_list[i].index = entries[i].index;
-		m_list[i].mapname.assign(entries[i].map_name, strnlen(entries[i].map_name, 10));
-		m_list[i].x = entries[i].x;
-		m_list[i].y = entries[i].y;
-		m_list[i].cost = entries[i].cost;
-	}
+	// The same layout as the teleport list
+	handle_teleport_list(data, msg_size);
 }

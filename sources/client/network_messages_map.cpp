@@ -11,22 +11,21 @@
 #include <string>
 
 namespace NetworkMessageHandlers {
-	void HandleMapStatusNext(CGame* game, char* data)
+	void HandleMapStatusNext(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_map_status_info(data, false);
+		game->add_map_status_info(data, msg_size, false);
 	}
 
-	void HandleMapStatusLast(CGame* game, char* data)
+	void HandleMapStatusLast(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_map_status_info(data, true);
+		game->add_map_status_info(data, msg_size, true);
 	}
 
-	void HandleLockedMap(CGame* game, char* data)
+	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1;
 		char temp[120], txt[120]{};
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLockedMap>(
-			data, sizeof(hb::net::PacketNotifyLockedMap));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLockedMap>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->seconds_left;
 		std::memset(temp, 0, sizeof(temp));
@@ -39,11 +38,10 @@ namespace NetworkMessageHandlers {
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
-	void HandleShowMap(CGame* game, char* data)
+	void HandleShowMap(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint16_t w1, w2;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyShowMap>(
-			data, sizeof(hb::net::PacketNotifyShowMap));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyShowMap>(data, msg_size);
 		if (!pkt) return;
 		w1 = pkt->map_id;
 		w2 = pkt->map_type;

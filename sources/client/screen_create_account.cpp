@@ -323,7 +323,7 @@ void Screen_CreateAccount::submit_create_account()
     std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "01");
 }
 
-bool Screen_CreateAccount::on_net_response(uint16_t response_type, char* data)
+bool Screen_CreateAccount::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::NewAccountCreated:

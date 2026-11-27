@@ -8,7 +8,6 @@
 #include "screen_splash.h"
 #include "screen_loading.h"
 #include "game.h"
-#include "config_manager.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "game_fonts.h"
@@ -39,10 +38,6 @@ Screen_Splash::Screen_Splash(CGame* game)
 
 void Screen_Splash::on_initialize()
 {
-	// The first screen, once per run: the saved anti-aliasing strengths reach the renderer before any scaled draw
-	// (HH-0206); the system menu applies later changes itself
-	m_game->m_Renderer->set_anti_aliasing(config_manager::get().get_anti_aliasing());
-
 	const std::string logo_path = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/front_end/splash_logo.png";
 	m_logo.reset(m_game->m_Renderer->create_texture_from_file(logo_path.c_str()));
 	if (!m_logo)

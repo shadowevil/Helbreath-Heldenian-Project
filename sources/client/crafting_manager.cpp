@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <cstring>
 
-void crafting_manager::handle_crafting_success(char* data)
+void crafting_manager::handle_crafting_success(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->m_player->m_contribution -= m_game->m_contribution_price;
@@ -33,14 +33,13 @@ void crafting_manager::handle_crafting_success(char* data)
 	}
 }
 
-void crafting_manager::handle_crafting_fail(char* data)
+void crafting_manager::handle_crafting_fail(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	int v1;
 	m_game->m_contribution_price = 0;
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCraftingFail>(
-			data, sizeof(hb::net::PacketNotifyCraftingFail));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCraftingFail>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->reason; // Error reason
 	}
@@ -61,14 +60,13 @@ void crafting_manager::handle_crafting_fail(char* data)
 	}
 }
 
-void crafting_manager::handle_build_item_success(char* data)
+void crafting_manager::handle_build_item_success(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	short v1, v2;
 	m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Manufacture);
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyBuildItemResult>(
-			data, sizeof(hb::net::PacketNotifyBuildItemResult));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyBuildItemResult>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->item_id;
 		v2 = pkt->item_count;
@@ -97,7 +95,7 @@ void crafting_manager::handle_build_item_success(char* data)
 	}
 }
 
-void crafting_manager::handle_build_item_fail(char* data)
+void crafting_manager::handle_build_item_fail(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Manufacture);
@@ -106,25 +104,25 @@ void crafting_manager::handle_build_item_fail(char* data)
 	audio_manager::get().play_game_sound(sound_type::effect, 24, 5);
 }
 
-void crafting_manager::handle_portion_success(char* data)
+void crafting_manager::handle_portion_success(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER46, 10);
 }
 
-void crafting_manager::handle_portion_fail(char* data)
+void crafting_manager::handle_portion_fail(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER47, 10);
 }
 
-void crafting_manager::handle_low_portion_skill(char* data)
+void crafting_manager::handle_low_portion_skill(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER48, 10);
 }
 
-void crafting_manager::handle_no_matching_portion(char* data)
+void crafting_manager::handle_no_matching_portion(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER49, 10);

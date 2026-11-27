@@ -23,7 +23,9 @@
 #include "audio_manager.h"
 #include "sprite_factory.h"
 #include "log.h"
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <string>
 
@@ -413,15 +415,18 @@ bool Screen_SelectCharacter::enter_game()
     return true;
 }
 
-bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data)
+bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::CharacterDeleted:
     {
-        const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(
-            data, sizeof(hb::net::PacketLogCharacterListHeader));
+        const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(data, msg_size);
         if (!list) return true;
-        m_game->m_total_char = std::min(static_cast<int>(list->total_chars), 4);
+        // The listed entries follow the header: a list too short for them is ignored (HH-0211).
+        const int total_chars = std::clamp(static_cast<int>(list->total_chars), 0, 4);
+        if (msg_size < sizeof(hb::net::PacketLogCharacterListHeader)
+            + static_cast<std::size_t>(total_chars) * sizeof(hb::net::PacketLogCharacterEntry)) return true;
+        m_game->m_total_char = total_chars;
         for (int i = 0; i < 4; i++)
             if (m_game->m_char_list[i] != 0)
                 m_game->m_char_list[i].reset();
@@ -450,8 +455,7 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data)
 
     case EnterGameRes::Confirm:
     {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogEnterGameConfirm>(
-            data, sizeof(hb::net::PacketLogEnterGameConfirm));
+        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogEnterGameConfirm>(data, msg_size);
         if (!pkt) return true;
         m_game->m_game_server_name.assign(pkt->game_server_name, strnlen(pkt->game_server_name, sizeof(pkt->game_server_name)));
         GameModeManager::set_screen<Screen_OnGame>();
@@ -460,7 +464,7 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data)
 
     case EnterGameRes::Reject:
     {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, sizeof(hb::net::PacketLogResponseCode));
+        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, msg_size);
         if (!pkt) return true;
         std::memset(m_game->m_msg, 0, sizeof(m_game->m_msg));
         switch (pkt->code) {

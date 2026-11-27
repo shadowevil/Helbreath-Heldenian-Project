@@ -11,26 +11,24 @@
 #include <cstdio>
 #include <cstring>
 
-void fishing_manager::handle_fish_chance(char* data)
+void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	int fish_chance;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyFishChance>(
-		data, sizeof(hb::net::PacketNotifyFishChance));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyFishChance>(data, msg_size);
 	if (!pkt) return;
 	fish_chance = pkt->chance;
 	auto* fish_dlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Fishing>(DialogBoxId::Fishing);
 	if (fish_dlg) fish_dlg->m_catch_chance = fish_chance;
 }
 
-void fishing_manager::handle_event_fish_mode(char* data)
+void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	char name[hb::shared::limits::ItemNameLen]{};
 	uint16_t price;
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEventFishMode>(
-		data, sizeof(hb::net::PacketNotifyEventFishMode));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEventFishMode>(data, msg_size);
 	if (!pkt) return;
 
 	price = pkt->price;
@@ -44,11 +42,10 @@ void fishing_manager::handle_event_fish_mode(char* data)
 	m_game->add_event_list(NOTIFYMSG_EVENTFISHMODE1, 10);
 }
 
-void fishing_manager::handle_fish_canceled(char* data)
+void fishing_manager::handle_fish_canceled(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyFishCanceled>(
-		data, sizeof(hb::net::PacketNotifyFishCanceled));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyFishCanceled>(data, msg_size);
 	if (!pkt) return;
 	switch (pkt->reason) {
 	case 0:
@@ -66,7 +63,7 @@ void fishing_manager::handle_fish_canceled(char* data)
 	}
 }
 
-void fishing_manager::handle_fish_success(char* data)
+void fishing_manager::handle_fish_success(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER55, 10);
@@ -86,7 +83,7 @@ void fishing_manager::handle_fish_success(char* data)
 	}
 }
 
-void fishing_manager::handle_fish_fail(char* data)
+void fishing_manager::handle_fish_fail(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER56, 10);

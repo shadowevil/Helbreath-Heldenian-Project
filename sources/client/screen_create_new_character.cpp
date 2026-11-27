@@ -28,6 +28,7 @@
 #include "log.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <memory>
 #include <string>
@@ -457,16 +458,19 @@ void Screen_CreateNewCharacter::submit_create_character()
     std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "22");
 }
 
-bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* data)
+bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::NewCharacterCreated:
     {
-        const auto* list = hb::net::PacketCast<hb::net::PacketLogNewCharacterCreatedHeader>(
-            data, sizeof(hb::net::PacketLogNewCharacterCreatedHeader));
+        const auto* list = hb::net::PacketCast<hb::net::PacketLogNewCharacterCreatedHeader>(data, msg_size);
         if (!list) return true;
+        // The listed entries follow the header: a list too short for them is ignored (HH-0211).
+        const int total_chars = std::clamp(static_cast<int>(list->total_chars), 0, 4);
+        if (msg_size < sizeof(hb::net::PacketLogNewCharacterCreatedHeader)
+            + static_cast<std::size_t>(total_chars) * sizeof(hb::net::PacketLogCharacterEntry)) return true;
 
-        m_game->m_total_char = std::min(static_cast<int>(list->total_chars), 4);
+        m_game->m_total_char = total_chars;
         for (int i = 0; i < 4; i++)
             if (m_game->m_char_list[i] != 0) m_game->m_char_list[i].reset();
 

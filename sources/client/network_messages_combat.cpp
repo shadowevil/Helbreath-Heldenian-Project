@@ -21,7 +21,7 @@ using namespace hb::shared::action;
 using namespace hb::shared::direction;
 
 namespace NetworkMessageHandlers {
-	void HandleKilled(CGame* game, char* data)
+	void HandleKilled(CGame* game, char* data, uint32_t msg_size)
 	{
 		char attacker_name[21]{};
 		game->m_player->m_Controller.action().on_killed();
@@ -31,22 +31,20 @@ namespace NetworkMessageHandlers {
 		// Restart
 		game->on_game()->m_item_using_status = false;
 		game->clear_skill_using_status();
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(
-			data, sizeof(hb::net::PacketNotifyKilled));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;
 		memcpy(attacker_name, pkt->attacker_name, sizeof(pkt->attacker_name));
 		game->add_event_list(NOTIFYMSG_KILLED1, 10);
 		game->add_event_list(NOTIFYMSG_KILLED3, 10);
 	}
 
-	void HandlePKcaptured(CGame* game, char* data)
+	void HandlePKcaptured(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint32_t exp, reward_gold;
 		int     p_kcount, level;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPKcaptured>(
-			data, sizeof(hb::net::PacketNotifyPKcaptured));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPKcaptured>(data, msg_size);
 		if (!pkt) return;
 		p_kcount = pkt->pk_count;
 		level = pkt->victim_pk_count;
@@ -64,13 +62,12 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandlePKpenalty(CGame* game, char* data)
+	void HandlePKpenalty(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint32_t exp;
 		int     p_kcount, str, vit, dex, iInt, mag, chr;
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPKpenalty>(
-			data, sizeof(hb::net::PacketNotifyPKpenalty));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPKpenalty>(data, msg_size);
 		if (!pkt) return;
 		exp = pkt->exp;
 		str = pkt->str;
@@ -97,28 +94,25 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_pk_count = p_kcount;
 	}
 
-	void HandleEnemyKills(CGame* game, char* data)
+	void HandleEnemyKills(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnemyKills>(
-			data, sizeof(hb::net::PacketNotifyEnemyKills));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnemyKills>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_enemy_kill_count = pkt->count;
 	}
 
-	void HandleContribution(CGame* game, char* data)
+	void HandleContribution(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySimpleInt>(
-			data, sizeof(hb::net::PacketNotifySimpleInt));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySimpleInt>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_contribution = pkt->value;
 	}
 
 #ifdef TESTER_ONLY
 	// TESTER MENU — notification handlers (tester builds only)
-	void HandleTesterItemSearchResult(CGame* game, char* data)
+	void HandleTesterItemSearchResult(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTesterItemSearchResult>(
-			data, sizeof(hb::net::PacketNotifyTesterItemSearchResult));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTesterItemSearchResult>(data, msg_size);
 		if (!pkt) return;
 
 		auto* dlg = dynamic_cast<DialogBox_ItemCreator*>(
@@ -126,10 +120,9 @@ namespace NetworkMessageHandlers {
 		if (dlg) dlg->receive_search_results(pkt);
 	}
 
-	void HandleTesterMapListResult(CGame* game, char* data)
+	void HandleTesterMapListResult(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTesterMapListResult>(
-			data, sizeof(hb::net::PacketNotifyTesterMapListResult));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTesterMapListResult>(data, msg_size);
 		if (!pkt) return;
 
 		auto* dlg = dynamic_cast<DialogBox_TesterMenu*>(
@@ -138,15 +131,14 @@ namespace NetworkMessageHandlers {
 	}
 #endif // TESTER_ONLY
 
-	void HandleEnemyKillReward(CGame* game, char* data)
+	void HandleEnemyKillReward(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint32_t exp;
 		std::string txt;
 
 		int   enemy_kill_count, war_contribution;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnemyKillReward>(
-			data, sizeof(hb::net::PacketNotifyEnemyKillReward));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnemyKillReward>(data, msg_size);
 		if (!pkt) return;
 
 		exp = pkt->exp;
@@ -192,10 +184,9 @@ namespace NetworkMessageHandlers {
 		game->create_screen_shot();
 	}
 
-	void HandleGlobalAttackMode(CGame* game, char* data)
+	void HandleGlobalAttackMode(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGlobalAttackMode>(
-			data, sizeof(hb::net::PacketNotifyGlobalAttackMode));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGlobalAttackMode>(data, msg_size);
 		if (!pkt) return;
 		switch (pkt->mode) {
 		case 0:
@@ -209,19 +200,17 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleDamageMove(CGame* game, char* data)
+	void HandleDamageMove(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDamageMove>(
-			data, sizeof(hb::net::PacketNotifyDamageMove));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDamageMove>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_damage_move = pkt->dir;
 		game->m_player->m_damage_move_amount = pkt->amount;
 	}
 
-	void HandleObserverMode(CGame* game, char* data)
+	void HandleObserverMode(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyObserverMode>(
-			data, sizeof(hb::net::PacketNotifyObserverMode));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyObserverMode>(data, msg_size);
 		if (!pkt) return;
 		if (pkt->enabled == 1)
 		{
@@ -239,18 +228,16 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleSuperAttackLeft(CGame* game, char* data)
+	void HandleSuperAttackLeft(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySuperAttackLeft>(
-			data, sizeof(hb::net::PacketNotifySuperAttackLeft));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySuperAttackLeft>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_super_attack_left = pkt->left;
 	}
 
-	void HandleSafeAttackMode(CGame* game, char* data)
+	void HandleSafeAttackMode(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySafeAttackMode>(
-			data, sizeof(hb::net::PacketNotifySafeAttackMode));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySafeAttackMode>(data, msg_size);
 		if (!pkt) return;
 		switch (pkt->enabled) {
 		case 1:
@@ -264,7 +251,7 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleSpellInterrupted(CGame* game, char* data)
+	void HandleSpellInterrupted(CGame* game, char* data, uint32_t msg_size)
 	{
 		if (game->m_player->m_Controller.get_command() == Type::Magic)
 			game->m_player->m_Controller.set_command(Type::stop);

@@ -10,7 +10,7 @@
 #include <cstdio>
 
 namespace NetworkMessageHandlers {
-	void HandleExchangeItemComplete(CGame* game, char* data)
+	void HandleExchangeItemComplete(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->add_event_list(NOTIFYMSG_EXCHANGEITEM_COMPLETE1, 10);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Exchange);
@@ -19,7 +19,7 @@ namespace NetworkMessageHandlers {
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 5);
 	}
 
-	void HandleCancelExchangeItem(CGame* game, char* data)
+	void HandleCancelExchangeItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		audio_manager::get().play_game_sound(sound_type::effect, 24, 5);
 		game->add_event_list(NOTIFYMSG_CANCEL_EXCHANGEITEM1, 10);

@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -283,21 +284,24 @@ void Screen_Login::submit_login()
     std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "11");
 }
 
-bool Screen_Login::on_net_response(uint16_t response_type, char* data)
+bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::Confirm:
     {
-        const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(
-            data, sizeof(hb::net::PacketLogCharacterListHeader));
+        const auto* list = hb::net::PacketCast<hb::net::PacketLogCharacterListHeader>(data, msg_size);
         if (!list) return true;
+        // The listed entries follow the header: a list too short for them is ignored (HH-0211).
+        const int total_chars = std::clamp(static_cast<int>(list->total_chars), 0, 4);
+        if (msg_size < sizeof(hb::net::PacketLogCharacterListHeader)
+            + static_cast<std::size_t>(total_chars) * sizeof(hb::net::PacketLogCharacterEntry)) return true;
         m_game->m_accnt_year = 0;
         m_game->m_accnt_month = 0;
         m_game->m_accnt_day = 0;
         m_game->m_ip_year = 0;
         m_game->m_ip_month = 0;
         m_game->m_ip_day = 0;
-        m_game->m_total_char = std::min(static_cast<int>(list->total_chars), 4);
+        m_game->m_total_char = total_chars;
         for (int i = 0; i < 4; i++)
             if (m_game->m_char_list[i] != 0)
                 m_game->m_char_list[i].reset();
@@ -322,7 +326,7 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data)
 
     case LogResMsg::Reject:
     {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseReject>(data, sizeof(hb::net::PacketLogResponseReject));
+        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseReject>(data, msg_size);
         if (!pkt) return true;
         m_game->m_block_year = pkt->block_year;
         m_game->m_block_month = pkt->block_month;
@@ -374,7 +378,7 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data)
 
     case LogResMsg::InputKeyCode:
     {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, sizeof(hb::net::PacketLogResponseCode));
+        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, msg_size);
         if (!pkt) return true;
         std::memset(m_game->m_msg, 0, sizeof(m_game->m_msg));
         switch (pkt->code) {

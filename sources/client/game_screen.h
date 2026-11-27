@@ -81,7 +81,7 @@ public:
     // Called when a server response arrives in log_response_handler.
     // Return true if this screen handled the response (stops further processing),
     // false to fall through to default handling. Optional — not all screens need this.
-    virtual bool on_net_response(uint16_t response_type, char* data) { return false; }
+    virtual bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) { return false; }
 
     // Called when a game server message arrives in game_recv_msg_handler.
     // Return true if this screen handled the message (stops further processing),

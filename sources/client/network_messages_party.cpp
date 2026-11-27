@@ -6,6 +6,7 @@
 
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
+#include <cstddef>
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
@@ -16,29 +17,19 @@
 using namespace hb::shared::net;
 namespace NetworkMessageHandlers {
 
-void HandleParty(CGame* game, char* data)
+void HandleParty(CGame* game, char* data, uint32_t msg_size)
 {
-	int v1, v2, v3, v4;
+	int v1, v2;
 	char txt[120];
 
-	const auto* basic = hb::net::PacketCast<hb::net::PacketNotifyPartyBasic>(
-		data, sizeof(hb::net::PacketNotifyPartyBasic));
-
-	// If it's a basic packet, extract values. If not, v1 will be 0 and handled or overwritten later.
-	// But mostly this handler handles multiple packet types by casting differently based on type.
-	// We should be careful. The original code unconditionally casts to PartyBasic first.
-	// PacketNotifyPartyBasic is: header, type(16), v2(16), v3(16), v4(16).
-	// This seems to be a common header for party messages.
-
-	if (basic) {
-		v1 = basic->type;
-		v2 = basic->v2;
-		v3 = basic->v3;
-		v4 = basic->v4;
-	} else {
-		// Should not happen if dispatch logic is correct and packet size is sufficient
-		return;
-	}
+	// Every party message opens with the header, type and v2 (10 bytes): the dispatch reads only that prefix, and each
+	// case checks its own layout. PartyBasic itself (14 bytes) is longer than an empty type 5 list (12 bytes) (HH-0211).
+	if (msg_size < offsetof(hb::net::PacketNotifyPartyBasic, v3)) return;
+	int16_t type = 0, sub_type = 0;
+	std::memcpy(&type, data + offsetof(hb::net::PacketNotifyPartyBasic, type), sizeof(type));
+	std::memcpy(&sub_type, data + offsetof(hb::net::PacketNotifyPartyBasic, v2), sizeof(sub_type));
+	v1 = type;
+	v2 = sub_type;
 
 	switch (v1) {
 	case 1: //
@@ -72,8 +63,7 @@ void HandleParty(CGame* game, char* data)
 
 	case 4:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyName>(
-			data, sizeof(hb::net::PacketNotifyPartyName));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyName>(data, msg_size);
 		if (!pkt) return;
 		std::memset(txt, 0, sizeof(txt));
 		memcpy(txt, pkt->name, sizeof(pkt->name));
@@ -107,23 +97,24 @@ void HandleParty(CGame* game, char* data)
 	break;
 
 	case 5: //
-		game->on_game()->m_total_party_member = 0;
-
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyList>(
-				data, sizeof(hb::net::PacketNotifyPartyList));
-			if (!pkt) return;
-			const char* names = pkt->names;
-			game->on_game()->m_total_party_member = (std::min)(static_cast<int>(pkt->count), hb::shared::limits::MaxPartyMembers);
+			// count 11-byte names follow at offset 12, as 3.82 sends them; an empty list is 12 bytes and resets the list.
+			// A list too short for its names is ignored (HH-0211).
+			constexpr std::size_t names_offset = offsetof(hb::net::PacketNotifyPartyList, names);
+			if (msg_size < names_offset) return;
+			int16_t listed = 0;
+			std::memcpy(&listed, data + offsetof(hb::net::PacketNotifyPartyList, count), sizeof(listed));
+			const int count = std::clamp(static_cast<int>(listed), 0, hb::shared::limits::MaxPartyMembers);
+			if (msg_size < names_offset + static_cast<std::size_t>(count) * hb::shared::limits::CharNameLen) return;
+			game->on_game()->m_total_party_member = count;
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->set_name_list(
-				pkt->count, names, hb::shared::limits::CharNameLen);
+				count, data + names_offset, hb::shared::limits::CharNameLen);
 		}
 		break;
 
 	case 6:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyName>(
-			data, sizeof(hb::net::PacketNotifyPartyName));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyName>(data, msg_size);
 		if (!pkt) return;
 		std::memset(txt, 0, sizeof(txt));
 		memcpy(txt, pkt->name, sizeof(pkt->name));
@@ -164,23 +155,23 @@ void HandleParty(CGame* game, char* data)
 	}
 }
 
-void HandleQueryJoinParty(CGame* game, char* data)
+void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size)
 {
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQueryJoinParty>(data, msg_size);
+	if (!pkt) return;
 	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 	auto* party_dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party);
 	if (!party_dlg) return;
 	party_dlg->m_mode = DialogBox_Party::mode::invited;
 	std::memset(party_dlg->m_leader_name, 0, sizeof(party_dlg->m_leader_name));
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQueryJoinParty>(
-		data, sizeof(hb::net::PacketNotifyQueryJoinParty));
-	if (!pkt) return;
-	std::snprintf(party_dlg->m_leader_name, sizeof(party_dlg->m_leader_name), "%s", pkt->name);
+	// The name runs to its NUL or the message's end, whichever comes first (HH-0211).
+	const std::size_t name_length = strnlen(pkt->name, msg_size - offsetof(hb::net::PacketNotifyQueryJoinParty, name));
+	std::snprintf(party_dlg->m_leader_name, sizeof(party_dlg->m_leader_name), "%.*s", static_cast<int>(name_length), pkt->name);
 }
 
-void HandleResponseCreateNewParty(CGame* game, char* data)
+void HandleResponseCreateNewParty(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyResponseCreateNewParty>(
-		data, sizeof(hb::net::PacketNotifyResponseCreateNewParty));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyResponseCreateNewParty>(data, msg_size);
 	if (!pkt) return;
 	if ((bool)pkt->result == true)
 	{

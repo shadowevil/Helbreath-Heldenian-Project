@@ -11,7 +11,7 @@
 
 
 namespace NetworkMessageHandlers {
-	void HandleItemToBank(CGame* game, char* data)
+	void HandleItemToBank(CGame* game, char* data, uint32_t msg_size)
 	{
 		int index;
 		uint64_t count;
@@ -20,8 +20,7 @@ namespace NetworkMessageHandlers {
 		short level_limit, item_effect_value2, item_spec_effect_value2;
 		uint16_t weight, cur_durability;
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemToBank>(
-			data, sizeof(hb::net::PacketNotifyItemToBank));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemToBank>(data, msg_size);
 		if (!pkt) return;
 
 		index = static_cast<int>(pkt->bank_index);
@@ -79,7 +78,7 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleCannotItemToBank(CGame* game, char* data)
+	void HandleCannotItemToBank(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->add_event_list(NOTIFY_MSG_HANDLER63, 10);
 	}

@@ -4,6 +4,7 @@
 #include "packet/packet_helpers.h"
 #include "log.h"
 #include "agent_journal.h"
+#include <cstddef>
 
 using namespace hb::shared::net;
 
@@ -55,15 +56,18 @@ void shop_manager::send_request(int16_t npc_config_id)
 	m_game->send_game_packet_raw(data, sizeof(hb::net::PacketShopRequest), false);
 }
 
-void shop_manager::handle_response(char* data)
+void shop_manager::handle_response(char* data, uint32_t msg_size)
 {
-	const auto* resp = hb::net::PacketCast<hb::net::PacketShopResponseHeader>(
-		data, sizeof(hb::net::PacketShopResponseHeader));
+	const auto* resp = hb::net::PacketCast<hb::net::PacketShopResponseHeader>(data, msg_size);
 	if (!resp) {
 		return;
 	}
 
 	uint16_t itemCount = resp->itemCount;
+	// itemCount int16 ids follow the header: a message too short for them is ignored (HH-0211).
+	if (msg_size < sizeof(hb::net::PacketShopResponseHeader) + std::size_t{itemCount} * sizeof(int16_t)) {
+		return;
+	}
 
 	if (itemCount > game_limits::max_menu_items) {
 		itemCount = game_limits::max_menu_items;

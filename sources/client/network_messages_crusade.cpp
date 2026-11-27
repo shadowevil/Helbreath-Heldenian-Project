@@ -4,6 +4,8 @@
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -13,11 +15,10 @@
 #include "audio_manager.h"
 
 namespace NetworkMessageHandlers {
-	void HandleCrusade(CGame* game, char* data)
+	void HandleCrusade(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1, v2, v3, v4;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusade>(
-			data, sizeof(hb::net::PacketNotifyCrusade));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusade>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->crusade_mode;
 		v2 = pkt->crusade_duty;
@@ -78,40 +79,46 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleGrandMagicResult(CGame* game, char* data)
+	void HandleGrandMagicResult(CGame* game, char* data, uint32_t msg_size)
 	{
 		char txt[120]{};
 		int v1, v2, v3, v4, v5, v6, v7, v8, v9;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGrandMagicResult>(
-			data, sizeof(hb::net::PacketNotifyGrandMagicResult));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGrandMagicResultHeader>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->crashed_structures;
 		v2 = pkt->structure_damage;
 		v3 = pkt->casualities;
 		memcpy(txt, pkt->map_name, sizeof(pkt->map_name));
 		v4 = pkt->active_structure;
-		v5 = pkt->value_count;
-		v6 = v7 = v8 = v9 = 0;
-		if (v5 > 0) v6 = pkt->values[0];
-		if (v5 > 1) v7 = pkt->values[1];
-		if (v5 > 2) v8 = pkt->values[2];
-		if (v5 > 3) v9 = pkt->values[3];
+		// value_count uint16 values follow the header; only those that arrived are read (HH-0211).
+		const std::size_t arrived = (msg_size - sizeof(hb::net::PacketNotifyGrandMagicResultHeader)) / sizeof(uint16_t);
+		v5 = static_cast<int>(std::min<std::size_t>(pkt->value_count, arrived));
+		int values[4]{};
+		for (int i = 0; i < v5 && i < 4; i++)
+		{
+			uint16_t value = 0;
+			memcpy(&value, data + sizeof(hb::net::PacketNotifyGrandMagicResultHeader) + i * sizeof(uint16_t), sizeof(value));
+			values[i] = value;
+		}
+		v6 = values[0];
+		v7 = values[1];
+		v8 = values[2];
+		v9 = values[3];
 
 		game->grand_magic_result(txt, v1, v2, v3, v4, v6, v7, v8, v9);
 	}
 
-	void HandleMeteorStrikeComing(CGame* game, char* data)
+	void HandleMeteorStrikeComing(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMeteorStrikeComing>(
-			data, sizeof(hb::net::PacketNotifyMeteorStrikeComing));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMeteorStrikeComing>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->phase;
 		game->meteor_strike_coming(v1);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
-	void HandleMeteorStrikeHit(CGame* game, char* data)
+	void HandleMeteorStrikeHit(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i;
 		if (game->m_game_msg_list[17]) game->set_top_msg(game->m_game_msg_list[17]->m_pMsg, 5);
@@ -119,21 +126,19 @@ namespace NetworkMessageHandlers {
 			game->m_effect_manager->add_effect(EffectType::METEOR_FLYING, game->m_Camera.get_x() + (rand() % LOGICAL_MAX_X()), game->m_Camera.get_y() + (rand() % LOGICAL_MAX_Y()), 0, 0, -(rand() % 80));
 	}
 
-	void HandleCannotConstruct(CGame* game, char* data)
+	void HandleCannotConstruct(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotConstruct>(
-			data, sizeof(hb::net::PacketNotifyCannotConstruct));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotConstruct>(data, msg_size);
 		if (!pkt) return;
 		v1 = static_cast<short>(pkt->reason);
 		game->cannot_construct(v1);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
-	void HandleTCLoc(CGame* game, char* data)
+	void HandleTCLoc(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTCLoc>(
-			data, sizeof(hb::net::PacketNotifyTCLoc));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTCLoc>(data, msg_size);
 		if (!pkt) return;
 		teleport_manager::get().set_location(pkt->dest_x, pkt->dest_y);
 		teleport_manager::get().set_map_name(pkt->teleport_map, sizeof(pkt->teleport_map));
@@ -142,12 +147,11 @@ namespace NetworkMessageHandlers {
 		game->m_construct_map_name.assign(pkt->construct_map, strnlen(pkt->construct_map, sizeof(pkt->construct_map)));
 	}
 
-	void HandleConstructionPoint(CGame* game, char* data)
+	void HandleConstructionPoint(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1, v2, v3;
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyConstructionPoint>(
-			data, sizeof(hb::net::PacketNotifyConstructionPoint));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyConstructionPoint>(data, msg_size);
 		if (!pkt) return;
 		v1 = static_cast<short>(pkt->construction_point);
 		v2 = static_cast<short>(pkt->war_contribution);
@@ -203,19 +207,18 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_war_contribution = v2;
 	}
 
-	void HandleNoMoreCrusadeStructure(CGame* game, char* data)
+	void HandleNoMoreCrusadeStructure(CGame* game, char* data, uint32_t msg_size)
 	{
 		if (game->m_game_msg_list[12]) game->set_top_msg(game->m_game_msg_list[12]->m_pMsg, 5);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
-	void HandleEnergySphereGoalIn(CGame* game, char* data)
+	void HandleEnergySphereGoalIn(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1, v2, v3;
 		char name[120]{};
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereGoalIn>(
-			data, sizeof(hb::net::PacketNotifyEnergySphereGoalIn));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereGoalIn>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->result;
 		v2 = pkt->side;
@@ -275,12 +278,11 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleEnergySphereCreated(CGame* game, char* data)
+	void HandleEnergySphereCreated(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1, v2;
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereCreated>(
-			data, sizeof(hb::net::PacketNotifyEnergySphereCreated));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereCreated>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->x;
 		v2 = pkt->y;

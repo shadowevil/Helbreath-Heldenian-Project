@@ -10,6 +10,8 @@
 #include "dialog_box_item_upgrade.h"
 #include "dialog_box_sell_or_repair.h"
 #include "dialog_box_exchange.h"
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -23,7 +25,7 @@ using namespace hb::shared::net;
 using namespace hb::shared::item;
 
 namespace NetworkMessageHandlers {
-	void HandleItemPurchased(CGame* game, char* data)
+	void HandleItemPurchased(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i, j;
 		uint64_t count;
@@ -35,8 +37,7 @@ namespace NetworkMessageHandlers {
 
 		char item_color;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemPurchased>(
-			data, sizeof(hb::net::PacketNotifyItemPurchased));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemPurchased>(data, msg_size);
 		if (!pkt) return;
 
 		memcpy(name, pkt->name, sizeof(pkt->name));
@@ -114,7 +115,7 @@ namespace NetworkMessageHandlers {
 			}
 	}
 
-	void HandleItemObtained(CGame* game, char* data)
+	void HandleItemObtained(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i, j;
 		uint64_t count;
@@ -126,8 +127,7 @@ namespace NetworkMessageHandlers {
 		char gender_limit, item_color;
 		uint16_t weight, cur_durability, max_durability;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemObtained>(
-			data, sizeof(hb::net::PacketNotifyItemObtained));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemObtained>(data, msg_size);
 		if (!pkt) return;
 
 		memcpy(name, pkt->name, sizeof(pkt->name));
@@ -226,10 +226,9 @@ namespace NetworkMessageHandlers {
 			}
 	}
 
-	void HandleItemObtainedBulk(CGame* game, char* data)
+	void HandleItemObtainedBulk(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemObtained>(
-			data, sizeof(hb::net::PacketNotifyItemObtained));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemObtained>(data, msg_size);
 		if (!pkt) return;
 
 		char name[hb::shared::limits::ItemNameLen]{};
@@ -322,13 +321,12 @@ namespace NetworkMessageHandlers {
 			build_item_manager::get().update_available_recipes();
 	}
 
-	void HandleItemDurabilityEnd(CGame* game, char* data)
+	void HandleItemDurabilityEnd(CGame* game, char* data, uint32_t msg_size)
 	{
 		short equip_pos, item_index;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemDurabilityEnd>(
-			data, sizeof(hb::net::PacketNotifyItemDurabilityEnd));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemDurabilityEnd>(data, msg_size);
 		if (!pkt) return;
 		equip_pos = static_cast<short>(pkt->equip_pos);
 		item_index = static_cast<short>(pkt->item_index);
@@ -345,13 +343,12 @@ namespace NetworkMessageHandlers {
 		audio_manager::get().play_game_sound(sound_type::effect, 10, 0);
 	}
 
-	void HandleItemReleased(CGame* game, char* data)
+	void HandleItemReleased(CGame* game, char* data, uint32_t msg_size)
 	{
 		short equip_pos, item_index;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemReleased>(
-			data, sizeof(hb::net::PacketNotifyItemReleased));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemReleased>(data, msg_size);
 		if (!pkt) return;
 		equip_pos = static_cast<short>(pkt->equip_pos);
 		item_index = static_cast<short>(pkt->item_index);
@@ -374,13 +371,12 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleSetItemCount(CGame* game, char* data)
+	void HandleSetItemCount(CGame* game, char* data, uint32_t msg_size)
 	{
 		short  item_index;
 		uint64_t count;
 		bool   is_item_use_response;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySetItemCount>(
-			data, sizeof(hb::net::PacketNotifySetItemCount));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySetItemCount>(data, msg_size);
 		if (!pkt) return;
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -393,14 +389,13 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleItemDepleted_EraseItem(CGame* game, char* data)
+	void HandleItemDepleted_EraseItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		short  item_index;
 		bool   is_use_item_result;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemDepletedEraseItem>(
-			data, sizeof(hb::net::PacketNotifyItemDepletedEraseItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemDepletedEraseItem>(data, msg_size);
 		if (!pkt) return;
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -454,14 +449,13 @@ namespace NetworkMessageHandlers {
 		build_item_manager::get().update_available_recipes();
 	}
 
-	void HandleDropItemFin_EraseItem(CGame* game, char* data)
+	void HandleDropItemFin_EraseItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		int amount;
 		short  item_index;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinEraseItem>(
-			data, sizeof(hb::net::PacketNotifyDropItemFinEraseItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinEraseItem>(data, msg_size);
 		if (!pkt) return;
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -495,7 +489,7 @@ namespace NetworkMessageHandlers {
 		build_item_manager::get().update_available_recipes();
 	}
 
-	void HandleGiveItemFin_EraseItem(CGame* game, char* data)
+	void HandleGiveItemFin_EraseItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		int amount;
 		short  item_index;
@@ -503,8 +497,7 @@ namespace NetworkMessageHandlers {
 
 		char name[hb::shared::limits::ItemNameLen]{};
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinEraseItem>(
-			data, sizeof(hb::net::PacketNotifyGiveItemFinEraseItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinEraseItem>(data, msg_size);
 		if (!pkt) return;
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -540,13 +533,12 @@ namespace NetworkMessageHandlers {
 		build_item_manager::get().update_available_recipes();
 	}
 
-	void HandleItemRepaired(CGame* game, char* data)
+	void HandleItemRepaired(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 		uint32_t item_id, life;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRepaired>(
-			data, sizeof(hb::net::PacketNotifyItemRepaired));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRepaired>(data, msg_size);
 		if (!pkt) return;
 		item_id = pkt->item_id;
 		if (item_id >= static_cast<uint32_t>(hb::shared::limits::MaxItems)) return;
@@ -563,12 +555,11 @@ namespace NetworkMessageHandlers {
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 	}
 
-	void HandleRepairItemPrice(CGame* game, char* data)
+	void HandleRepairItemPrice(CGame* game, char* data, uint32_t msg_size)
 	{
 		char name[hb::shared::limits::ItemNameLen]{};
 		uint32_t v1, v2, v3, v4;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRepairItemPrice>(
-			data, sizeof(hb::net::PacketNotifyRepairItemPrice));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRepairItemPrice>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->v1;
 		v2 = pkt->v2;
@@ -580,17 +571,20 @@ namespace NetworkMessageHandlers {
 			dlg->m_secondary_price = v3;
 	}
 
-	void HandleRepairAllPrices(CGame* game, char* data)
+	void HandleRepairAllPrices(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i;
 
-		game->totalPrice = 0;
-		const auto* header = hb::net::PacketCast<hb::net::PacketNotifyRepairAllPricesHeader>(
-			data, sizeof(hb::net::PacketNotifyRepairAllPricesHeader));
+		const auto* header = hb::net::PacketCast<hb::net::PacketNotifyRepairAllPricesHeader>(data, msg_size);
 		if (!header) return;
 		const auto* entries = reinterpret_cast<const hb::net::PacketNotifyRepairAllPricesEntry*>(
 			data + sizeof(hb::net::PacketNotifyRepairAllPricesHeader));
-		game->totalItemRepair = (std::min)(static_cast<int>(header->total), hb::shared::limits::MaxItems);
+		// The listed entries follow the header: a list too short for them is ignored (HH-0211).
+		const int total = std::clamp(static_cast<int>(header->total), 0, hb::shared::limits::MaxItems);
+		if (msg_size < sizeof(hb::net::PacketNotifyRepairAllPricesHeader)
+			+ static_cast<std::size_t>(total) * sizeof(hb::net::PacketNotifyRepairAllPricesEntry)) return;
+		game->totalPrice = 0;
+		game->totalItemRepair = total;
 
 		for (i = 0; i < game->totalItemRepair; i++)
 		{
@@ -605,12 +599,11 @@ namespace NetworkMessageHandlers {
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::RepairAll, 0, 0, 0);
 	}
 
-	void HandleSellItemPrice(CGame* game, char* data)
+	void HandleSellItemPrice(CGame* game, char* data, uint32_t msg_size)
 	{
 		char name[hb::shared::limits::ItemNameLen]{};
 		uint32_t v1, v2, v3, v4;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySellItemPrice>(
-			data, sizeof(hb::net::PacketNotifySellItemPrice));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySellItemPrice>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->v1;
 		v2 = pkt->v2;
@@ -625,13 +618,12 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleCannotRepairItem(CGame* game, char* data)
+	void HandleCannotRepairItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRepairItem>(
-			data, sizeof(hb::net::PacketNotifyCannotRepairItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRepairItem>(data, msg_size);
 		if (!pkt) return;
 		const auto v1 = pkt->item_index;
 		const auto v2 = pkt->reason;
@@ -652,13 +644,12 @@ namespace NetworkMessageHandlers {
 		inventory_manager::get().unlock_item(v1);
 	}
 
-	void HandleCannotSellItem(CGame* game, char* data)
+	void HandleCannotSellItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotSellItem>(
-			data, sizeof(hb::net::PacketNotifyCannotSellItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotSellItem>(data, msg_size);
 		if (!pkt) return;
 		const auto v1 = pkt->item_index;
 		const auto v2 = pkt->reason;
@@ -692,14 +683,13 @@ namespace NetworkMessageHandlers {
 		inventory_manager::get().unlock_item(v1);
 	}
 
-	void HandleCannotGiveItem(CGame* game, char* data)
+	void HandleCannotGiveItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 
 		char name[hb::shared::limits::ItemNameLen]{};
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotGiveItem>(
-			data, sizeof(hb::net::PacketNotifyCannotGiveItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotGiveItem>(data, msg_size);
 		if (!pkt) return;
 		const auto item_index = pkt->item_index;
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -714,13 +704,12 @@ namespace NetworkMessageHandlers {
 		inventory_manager::get().unlock_item(item_index);
 	}
 
-	void HandleItemColorChange(CGame* game, char* data)
+	void HandleItemColorChange(CGame* game, char* data, uint32_t msg_size)
 	{
 		short item_index, item_color;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemColorChange>(
-			data, sizeof(hb::net::PacketNotifyItemColorChange));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemColorChange>(data, msg_size);
 		if (!pkt) return;
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -740,12 +729,11 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleDropItemFin_CountChanged(CGame* game, char* data)
+	void HandleDropItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinCountChanged>(
-			data, sizeof(hb::net::PacketNotifyDropItemFinCountChanged));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDropItemFinCountChanged>(data, msg_size);
 		if (!pkt) return;
 		const auto item_index = pkt->item_index;
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
@@ -758,7 +746,7 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandleGiveItemFin_CountChanged(CGame* game, char* data)
+	void HandleGiveItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 
@@ -766,8 +754,7 @@ namespace NetworkMessageHandlers {
 		uint16_t item_index;
 		int amount;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinCountChanged>(
-			data, sizeof(hb::net::PacketNotifyGiveItemFinCountChanged));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinCountChanged>(data, msg_size);
 		if (!pkt) return;
 		item_index = pkt->item_index;
 		if (item_index >= hb::shared::limits::MaxItems) return;
@@ -782,15 +769,14 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandleSetExchangeItem(CGame* game, char* data)
+	void HandleSetExchangeItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		short dir, cur_durability, max_durability, performance, item_id;
 		int amount, i;
 		char color, item_name[hb::shared::limits::ItemNameLen], char_name[12];
 		std::memset(item_name, 0, sizeof(item_name));
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeItem>(
-			data, sizeof(hb::net::PacketNotifyExchangeItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeItem>(data, msg_size);
 		if (!pkt) return;
 		dir = static_cast<short>(pkt->dir);
 		amount = pkt->amount;
@@ -840,15 +826,14 @@ namespace NetworkMessageHandlers {
 		exDlg->m_slots[i].item_data.enchant_bonus = pkt->enchant_bonus;
 	}
 
-	void HandleOpenExchangeWindow(CGame* game, char* data)
+	void HandleOpenExchangeWindow(CGame* game, char* data, uint32_t msg_size)
 	{
 		short dir, cur_durability, max_durability, performance, item_id;
 		int amount;
 		char color, item_name[hb::shared::limits::ItemNameLen], char_name[12];
 		std::memset(item_name, 0, sizeof(item_name));
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeItem>(
-			data, sizeof(hb::net::PacketNotifyExchangeItem));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeItem>(data, msg_size);
 		if (!pkt) return;
 		dir = static_cast<short>(pkt->dir);
 		amount = pkt->amount;
@@ -910,10 +895,9 @@ namespace NetworkMessageHandlers {
 		exDlg->m_slots[i].item_data.enchant_bonus = pkt->enchant_bonus;
 	}
 
-	void HandleCurDurability(CGame* game, char* data)
+	void HandleCurDurability(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCurDurability>(
-			data, sizeof(hb::net::PacketNotifyCurDurability));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCurDurability>(data, msg_size);
 
 		if (!pkt)
 			return;
@@ -927,19 +911,18 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_item_list[item_index]->m_instance.cur_durability = static_cast<uint16_t>(pkt->cur_durability);
 	}
 
-	void HandleNotEnoughGold(CGame* game, char* data)
+	void HandleNotEnoughGold(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 		game->add_event_list(NOTIFY_MSG_HANDLER67, 10);
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNotEnoughGold>(
-			data, sizeof(hb::net::PacketNotifyNotEnoughGold));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNotEnoughGold>(data, msg_size);
 		if (!pkt) return;
 		if (pkt->item_index >= 0 && pkt->item_index < hb::shared::limits::MaxItems) {
 			inventory_manager::get().unlock_item(pkt->item_index);
 		}
 	}
 
-	void HandleCannotCarryMoreItem(CGame* game, char* data)
+	void HandleCannotCarryMoreItem(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->add_event_list(NOTIFY_MSG_HANDLER65, 10);
 		game->add_event_list(NOTIFY_MSG_HANDLER66, 10);
@@ -947,11 +930,10 @@ namespace NetworkMessageHandlers {
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 
-	void HandleItemAttributeChange(CGame* game, char* data)
+	void HandleItemAttributeChange(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemAttributeChange>(
-			data, sizeof(hb::net::PacketNotifyItemAttributeChange));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemAttributeChange>(data, msg_size);
 		if (!pkt) return;
 		v1 = static_cast<short>(pkt->item_index);
 		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
@@ -993,11 +975,10 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleItemUpgradeFail(CGame* game, char* data)
+	void HandleItemUpgradeFail(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemUpgradeFail>(
-			data, sizeof(hb::net::PacketNotifyItemUpgradeFail));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemUpgradeFail>(data, msg_size);
 		if (!pkt) return;
 		v1 = static_cast<short>(pkt->reason);
 		if (game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemUpgrade) == false) return;
@@ -1015,10 +996,9 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleGizonItemUpgradeLeft(CGame* game, char* data)
+	void HandleGizonItemUpgradeLeft(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGizonItemUpgradeLeft>(
-			data, sizeof(hb::net::PacketNotifyGizonItemUpgradeLeft));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGizonItemUpgradeLeft>(data, msg_size);
 		if (!pkt) return;
 		game->on_game()->m_gizon_item_upgrade_left = pkt->left;
 		switch (pkt->reason) {
@@ -1028,11 +1008,10 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleGizonItemChange(CGame* game, char* data)
+	void HandleGizonItemChange(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGizonItemChange>(
-			data, sizeof(hb::net::PacketNotifyGizonItemChange));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGizonItemChange>(data, msg_size);
 		if (!pkt) return;
 		v1 = static_cast<short>(pkt->item_index);
 		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
@@ -1062,12 +1041,11 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleItemPosList(CGame* game, char* data)
+	void HandleItemPosList(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i;
 		short sX, sY;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemPosList>(
-			data, sizeof(hb::net::PacketNotifyItemPosList));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemPosList>(data, msg_size);
 		if (!pkt) return;
 		for (i = 0; i < hb::shared::limits::MaxItems; i++) {
 			sX = pkt->positions[i * 2];
@@ -1084,7 +1062,7 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleItemSold(CGame* game, char* data)
+	void HandleItemSold(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 	}

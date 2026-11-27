@@ -9,20 +9,21 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <cmath>
 #include <format>
 #include <string>
+#include <string_view>
 #include "screen_on_game.h"
 
 using namespace hb::shared::net;
 namespace NetworkMessageHandlers {
 
-void HandleWeatherChange(CGame* game, char* data)
+void HandleWeatherChange(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhetherChange>(
-		data, sizeof(hb::net::PacketNotifyWhetherChange));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhetherChange>(data, msg_size);
 	if (!pkt) return;
 	char weather_status = static_cast<char>(pkt->status);
 	weather_manager::get().set_weather_status(weather_status);
@@ -36,10 +37,9 @@ void HandleWeatherChange(CGame* game, char* data)
 	else weather_manager::get().set_weather(false, 0);
 }
 
-void HandleTimeChange(CGame* game, char* data)
+void HandleTimeChange(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTimeChange>(
-		data, sizeof(hb::net::PacketNotifyTimeChange));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTimeChange>(data, msg_size);
 	if (!pkt) return;
 	weather_manager::get().set_ambient_light(static_cast<char>(pkt->sprite_alpha));
 	switch (weather_manager::get().get_ambient_light()) {
@@ -54,31 +54,32 @@ void HandleTimeChange(CGame* game, char* data)
 	}
 }
 
-void HandleNoticeMsg(CGame* game, char* data)
+void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 {
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(data, msg_size);
+	if (!pkt) return;
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
 		teleport_manager::get().on_auth_rejected();
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(
-		data, sizeof(hb::net::PacketNotifyNoticeMsg));
-	if (!pkt) return;
-	game->add_event_list(pkt->text, 10);
+	// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
+	const std::string text(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketNotifyNoticeMsg, text)));
+	game->add_event_list(text.c_str(), 10);
 }
 
-void HandleStatusText(CGame* game, char* data)
+void HandleStatusText(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatusText>(
-		data, sizeof(hb::net::PacketNotifyStatusText));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatusText>(data, msg_size);
 	if (!pkt) return;
 
-	// Display floating text above the local player's head (like "* Failed! *")
-	game->get_floating_text().add_damage_text(damage_text_type::Medium, pkt->text, game->m_cur_time,
+	// Display floating text above the local player's head (like "* Failed! *"); the text stops at its NUL or the end of
+	// its 32-byte field (HH-0211)
+	const std::string_view text(pkt->text, strnlen(pkt->text, sizeof(pkt->text)));
+	game->get_floating_text().add_damage_text(damage_text_type::Medium, text, game->m_cur_time,
 		game->m_player->m_player_object_id, game->m_map_data.get());
 }
 
-void HandleForceDisconn(CGame* game, char* data)
+void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyForceDisconn>(
-		data, sizeof(hb::net::PacketNotifyForceDisconn));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyForceDisconn>(data, msg_size);
 	if (!pkt) return;
 	const auto wpCount = pkt->seconds;
 	game->m_force_disconn = true;
@@ -90,13 +91,12 @@ void HandleForceDisconn(CGame* game, char* data)
 	game->add_event_list(NOTIFYMSG_FORCE_DISCONN1, 10);
 }
 
-void HandleSettingSuccess(CGame* game, char* data)
+void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size)
 {
 	int prev_level;
 	std::string txt;
 	prev_level = game->m_player->m_level;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(
-		data, sizeof(hb::net::PacketNotifyLevelUp));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(data, msg_size);
 	if (!pkt) return;
 	game->m_player->m_level = pkt->level;
 	game->m_player->m_str = pkt->str;
@@ -111,15 +111,14 @@ void HandleSettingSuccess(CGame* game, char* data)
 	game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 }
 
-void HandleServerChange(CGame* game, char* data)
+void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 {
 	if (game->m_is_server_changing) return;
 
 	char world_server_addr[16]{};
 	int world_server_port;
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyServerChange>(
-		data, sizeof(hb::net::PacketNotifyServerChange));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyServerChange>(data, msg_size);
 	if (!pkt) return;
 
 	game->m_is_server_changing = true;
@@ -152,22 +151,20 @@ void HandleServerChange(CGame* game, char* data)
 	std::snprintf(game->m_msg, sizeof(game->m_msg), "%s", "55");
 }
 
-void HandleTotalUsers(CGame* game, char* data)
+void HandleTotalUsers(CGame* game, char* data, uint32_t msg_size)
 {
 	int total;
 	std::string txt;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTotalUsers>(
-		data, sizeof(hb::net::PacketNotifyTotalUsers));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTotalUsers>(data, msg_size);
 	if (!pkt) return;
 	total = pkt->total;
 	txt = std::format(NOTIFYMSG_TOTAL_USER1, total);
 	game->add_event_list(txt.c_str(), 10);
 }
 
-void HandleChangePlayMode(CGame* game, char* data)
+void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyChangePlayMode>(
-		data, sizeof(hb::net::PacketNotifyChangePlayMode));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyChangePlayMode>(data, msg_size);
 	if (!pkt) return;
 	game->m_location.assign(pkt->location, strnlen(pkt->location, sizeof(pkt->location)));
 
@@ -204,12 +201,11 @@ void HandleChangePlayMode(CGame* game, char* data)
 	game->add_event_list(DEF_MSG_GAMEMODE_CHANGED, 10);
 }
 
-void HandleForceRecallTime(CGame* game, char* data)
+void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
 {
 	short v1;
 	std::string txt;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyForceRecallTime>(
-		data, sizeof(hb::net::PacketNotifyForceRecallTime));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyForceRecallTime>(data, msg_size);
 	if (!pkt) return;
 	v1 = static_cast<short>(pkt->seconds_left);
 	if (static_cast<int>(v1 / 20) > 0)
@@ -219,7 +215,7 @@ void HandleForceRecallTime(CGame* game, char* data)
 	game->add_event_list(txt.c_str(), 10);
 }
 
-void HandleNoRecall(CGame* game, char* data)
+void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 {
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
 		teleport_manager::get().on_auth_rejected();
@@ -228,32 +224,32 @@ void HandleNoRecall(CGame* game, char* data)
 
 // HandleFightZoneReserve removed with guild/fightzone system
 
-void HandleLoteryLost(CGame* game, char* data)
+void HandleLoteryLost(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(DEF_MSG_NOTIFY_LOTERY_LOST, 10);
 }
 
-void HandleNotFlagSpot(CGame* game, char* data)
+void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFY_MSG_HANDLER45, 10);
 }
 
-void HandleNpcTalk(CGame* game, char* data)
+void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
 {
-	game->npc_talk_handler(data);
+	game->npc_talk_handler(data, msg_size);
 }
 
-void HandleTravelerLimitedLevel(CGame* game, char* data)
+void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFY_MSG_HANDLER64, 10);
 }
 
-void HandleLimitedLevel(CGame* game, char* data)
+void HandleLimitedLevel(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFYMSG_LIMITED_LEVEL1, 10);
 }
 
-void HandleToBeRecalled(CGame* game, char* data)
+void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFY_MSG_HANDLER62, 10);
 }

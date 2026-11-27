@@ -29,7 +29,7 @@ public:
     void on_uninitialize() override;
     void on_update() override;
     void on_render() override;
-    bool on_net_response(uint16_t response_type, char* data) override;
+    bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) override;
 #ifdef DEF_CLAUDE_TESTING
     cc::control_collection* agent_controls() override { return &m_controls; }
     std::span<const agent_control_name> agent_control_names() const override

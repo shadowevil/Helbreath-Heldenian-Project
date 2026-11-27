@@ -15,14 +15,13 @@
 
 
 namespace NetworkMessageHandlers {
-	void HandleHP(CGame* game, char* data)
+	void HandleHP(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_hp;
 		std::string txt;
 
 		prev_hp = game->m_player->m_hp;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHP>(
-			data, sizeof(hb::net::PacketNotifyHP));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHP>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_hp = static_cast<int>(pkt->hp);
 
@@ -56,13 +55,12 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleMP(CGame* game, char* data)
+	void HandleMP(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_mp;
 		std::string txt;
 		prev_mp = game->m_player->m_mp;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMP>(
-			data, sizeof(hb::net::PacketNotifyMP));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMP>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_mp = static_cast<int>(pkt->mp);
 
@@ -82,13 +80,12 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleSP(CGame* game, char* data)
+	void HandleSP(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_sp;
 		std::string txt;
 		prev_sp = game->m_player->m_sp;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySP>(
-			data, sizeof(hb::net::PacketNotifySP));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySP>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_sp = static_cast<int>(pkt->sp);
 
@@ -102,14 +99,13 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleExp(CGame* game, char* data)
+	void HandleExp(CGame* game, char* data, uint32_t msg_size)
 	{
 		uint32_t prev_exp;
 		std::string txt;
 
 		prev_exp = game->m_player->m_exp;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExp>(
-			data, sizeof(hb::net::PacketNotifyExp));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExp>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_exp = pkt->exp;
 
@@ -125,14 +121,13 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleLevelUp(CGame* game, char* data)
+	void HandleLevelUp(CGame* game, char* data, uint32_t msg_size)
 	{
 		int prev_level;
 		std::string txt;
 
 		prev_level = game->m_player->m_level;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(
-			data, sizeof(hb::net::PacketNotifyLevelUp));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(data, msg_size);
 		if (!pkt) return;
 
 		game->m_player->m_level = pkt->level;
@@ -169,18 +164,16 @@ namespace NetworkMessageHandlers {
 			game->m_player->m_player_object_id, game->m_map_data.get());
 		return;
 	}
-	void HandleLevelUpPoints(CGame* game, char* data)
+	void HandleLevelUpPoints(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUpPoints>(
-			data, sizeof(hb::net::PacketNotifyLevelUpPoints));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUpPoints>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_lu_point = pkt->lu_point;
 	}
 
-	void HandleForceStatRefresh(CGame* game, char* data)
+	void HandleForceStatRefresh(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(
-			data, sizeof(hb::net::PacketNotifyLevelUp));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(data, msg_size);
 		if (!pkt) return;
 
 		game->m_player->m_level = pkt->level;

@@ -14,18 +14,16 @@
 #include "screen_on_game.h"
 #include "audio_manager.h"
 
-void quest_manager::handle_quest_counter(char* data)
+void quest_manager::handle_quest_counter(char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestCounter>(
-		data, sizeof(hb::net::PacketNotifyQuestCounter));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestCounter>(data, msg_size);
 	if (!pkt) return;
 	m_game->on_game()->m_quest.current_count = static_cast<short>(pkt->current_count);
 }
 
-void quest_manager::handle_quest_contents(char* data)
+void quest_manager::handle_quest_contents(char* data, uint32_t msg_size)
 {
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestContents>(
-		data, sizeof(hb::net::PacketNotifyQuestContents));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestContents>(data, msg_size);
 	if (!pkt) return;
 	m_game->on_game()->m_quest.who = pkt->who;
 	m_game->on_game()->m_quest.quest_type = pkt->quest_type;
@@ -39,15 +37,14 @@ void quest_manager::handle_quest_contents(char* data)
 	m_game->on_game()->m_quest.target_name.assign(pkt->target_name, strnlen(pkt->target_name, 20));
 }
 
-void quest_manager::handle_quest_reward(char* data)
+void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 {
 	short who, flag;
 	std::string txt;
 
 	char reward_name[hb::shared::limits::ItemNameLen]{};
 	int amount, index, pre_con;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestReward>(
-		data, sizeof(hb::net::PacketNotifyQuestReward));
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestReward>(data, msg_size);
 	if (!pkt) return;
 	who = pkt->who;
 	flag = pkt->flag;
@@ -96,7 +93,7 @@ void quest_manager::handle_quest_reward(char* data)
 	else m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 120, 0);
 }
 
-void quest_manager::handle_quest_completed(char* data)
+void quest_manager::handle_quest_completed(char* data, uint32_t msg_size)
 {
 	m_game->on_game()->m_quest.is_quest_completed = true;
 	m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Quest);
@@ -117,7 +114,7 @@ void quest_manager::handle_quest_completed(char* data)
 	m_game->add_event_list(NOTIFY_MSG_HANDLER44, 10);
 }
 
-void quest_manager::handle_quest_aborted(char* data)
+void quest_manager::handle_quest_aborted(char* data, uint32_t msg_size)
 {
 	m_game->on_game()->m_quest.quest_type = 0;
 	m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Quest);

@@ -3256,11 +3256,11 @@ namespace hb::client
 			hb::net::PacketNotifyBuildItemResult packet{};
 			packet.item_id = static_cast<int16_t>(item_id);
 			packet.item_count = static_cast<int16_t>(item_count);
-			on_game->get_crafting_manager().handle_build_item_success(reinterpret_cast<char*>(&packet));
+			on_game->get_crafting_manager().handle_build_item_success(reinterpret_cast<char*>(&packet), sizeof(packet));
 		}
 		else if (name == "fail")
 		{
-			on_game->get_crafting_manager().handle_build_item_fail(nullptr);
+			on_game->get_crafting_manager().handle_build_item_fail(nullptr, 0);
 		}
 		else if (name == "clear")
 		{

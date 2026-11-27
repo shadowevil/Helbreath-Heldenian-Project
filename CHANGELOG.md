@@ -471,3 +471,6 @@ Server hardening (HH-0217): eight old server handlers that copied a received mes
 Server fixes (HH-0218 to HH-0222): party member names are sent where 3.82 and the client put them; the Heldenian teleport reply carries its message id so the client can read it; a player profile is sent with its text; eight server handlers that nothing called are removed.
 
 NPCs act on 3.82's 300 ms rhythm (HH-0223): monsters step and attack at their action time rounded up to 300 ms, as in 3.82 (Slime every 2.4 s, Orc every 1.5 s), instead of up to 10% faster; the rest of the server still runs every 20 ms.
+
+Client packet size checks (HH-0211): every client message handler reads only what actually arrived and ignores a message too short for it before changing anything; map data, item lists, party lists and text tails are bounded by the received size. Party member names now read correctly, and an empty party list clears the list.
+Anti-aliasing strengths are applied when the game starts rather than by the splash screen (HH-0216).

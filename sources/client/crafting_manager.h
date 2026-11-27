@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 class CGame;
 
 class crafting_manager
@@ -14,14 +16,14 @@ public:
 	void set_game(CGame* game) { m_game = game; }
 
 	// Network message handlers
-	void handle_crafting_success(char* data);
-	void handle_crafting_fail(char* data);
-	void handle_build_item_success(char* data);
-	void handle_build_item_fail(char* data);
-	void handle_portion_success(char* data);
-	void handle_portion_fail(char* data);
-	void handle_low_portion_skill(char* data);
-	void handle_no_matching_portion(char* data);
+	void handle_crafting_success(char* data, uint32_t msg_size);
+	void handle_crafting_fail(char* data, uint32_t msg_size);
+	void handle_build_item_success(char* data, uint32_t msg_size);
+	void handle_build_item_fail(char* data, uint32_t msg_size);
+	void handle_portion_success(char* data, uint32_t msg_size);
+	void handle_portion_fail(char* data, uint32_t msg_size);
+	void handle_low_portion_skill(char* data, uint32_t msg_size);
+	void handle_no_matching_portion(char* data, uint32_t msg_size);
 
 private:
 	CGame* m_game = nullptr;

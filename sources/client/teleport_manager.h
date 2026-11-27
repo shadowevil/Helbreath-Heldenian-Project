@@ -32,9 +32,9 @@ public:
 	void reset();
 
 	// Response handlers (moved from CGame)
-	void handle_teleport_list(char* data);
-	void handle_charged_teleport(char* data);
-	void handle_heldenian_teleport_list(char* data);
+	void handle_teleport_list(char* data, uint32_t msg_size);
+	void handle_charged_teleport(char* data, uint32_t msg_size);
+	void handle_heldenian_teleport_list(char* data, uint32_t msg_size);
 
 	// Teleport list access
 	int get_map_count() const { return m_map_count; }

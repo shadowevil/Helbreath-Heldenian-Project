@@ -6,11 +6,10 @@
 #include <cstring>
 
 namespace NetworkMessageHandlers {
-	void HandleAngelFailed(CGame* game, char* data)
+	void HandleAngelFailed(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyAngelFailed>(
-			data, sizeof(hb::net::PacketNotifyAngelFailed));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyAngelFailed>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->reason;
 		switch (v1) {
@@ -26,15 +25,14 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleAngelReceived(CGame* game, char* data)
+	void HandleAngelReceived(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->add_event_list(DEF_MSG_NOTIFY_ANGEL_RECEIVED, 10);
 	}
 
-	void HandleAngelicStats(CGame* game, char* data)
+	void HandleAngelicStats(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyAngelicStats>(
-			data, sizeof(hb::net::PacketNotifyAngelicStats));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyAngelicStats>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_angelic_str = pkt->str;
 		game->m_player->m_angelic_int = pkt->intel;

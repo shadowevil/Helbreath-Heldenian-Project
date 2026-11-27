@@ -6,6 +6,7 @@
 #include "lan_eng.h"
 #include "audio_manager.h"
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string_view>
@@ -14,14 +15,13 @@
 #include <string>
 
 namespace NetworkMessageHandlers {
-	void HandleCharisma(CGame* game, char* data)
+	void HandleCharisma(CGame* game, char* data, uint32_t msg_size)
 	{
 		int  prev_char;
 		std::string txt;
 
 		prev_char = game->m_player->m_charisma;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCharisma>(
-			data, sizeof(hb::net::PacketNotifyCharisma));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCharisma>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_charisma = static_cast<int>(pkt->charisma);
 
@@ -38,11 +38,10 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleHunger(CGame* game, char* data)
+	void HandleHunger(CGame* game, char* data, uint32_t msg_size)
 	{
 		char h_lv;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHunger>(
-			data, sizeof(hb::net::PacketNotifyHunger));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHunger>(data, msg_size);
 		if (!pkt) return;
 		game->m_player->m_hunger_status = pkt->hunger;
 
@@ -54,46 +53,51 @@ namespace NetworkMessageHandlers {
 		if ((h_lv <= 10) && (h_lv >= 0)) game->add_event_list(NOTIFYMSG_HUNGER5, 10);
 	}
 
-	void HandlePlayerProfile(CGame* game, char* data)
+	void HandlePlayerProfile(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string temp;
 		int i;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerProfile>(
-			data, sizeof(hb::net::PacketNotifyPlayerProfile));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerProfile>(data, msg_size);
 		if (!pkt) return;
-		temp = pkt->text;
+		// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
+		temp.assign(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketNotifyPlayerProfile, text)));
 		for (i = 0; i < static_cast<int>(temp.size()); i++)
 			if (temp[i] == '_') temp[i] = ' ';
 		game->add_event_list(temp.c_str(), 10);
 	}
 
-	void HandlePlayerStatus(CGame* game, bool on_game, char* data)
+	void HandlePlayerStatus(CGame* game, bool on_game, char* data, uint32_t msg_size)
 	{
 		char name[12]{}, map_name[12]{};
 		std::string txt;
 		uint16_t dx = 1, dy = 1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerStatus>(
-			data, sizeof(hb::net::PacketNotifyPlayerStatus));
+		// The not-on-game reply is the 28-byte PlayerNotOnGame and carries only the name (HH-0211).
+		if (!on_game)
+		{
+			const auto* not_on_game = hb::net::PacketCast<hb::net::PacketNotifyPlayerNotOnGame>(data, msg_size);
+			if (!not_on_game) return;
+			memcpy(name, not_on_game->name, sizeof(not_on_game->name));
+			txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
+			game->add_event_list(txt.c_str(), 10);
+			return;
+		}
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerStatus>(data, msg_size);
 		if (!pkt) return;
 		memcpy(name, pkt->name, sizeof(pkt->name));
 		memcpy(map_name, pkt->map_name, sizeof(pkt->map_name));
 		dx = pkt->x;
 		dy = pkt->y;
-		if (on_game == true) {
-			if (map_name[0] == 0)
-				txt = std::format(NOTIFYMSG_PLAYER_STATUS1, name);
-			else txt = std::format(NOTIFYMSG_PLAYER_STATUS2, name, map_name, dx, dy);
-		}
-		else txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
+		if (map_name[0] == 0)
+			txt = std::format(NOTIFYMSG_PLAYER_STATUS1, name);
+		else txt = std::format(NOTIFYMSG_PLAYER_STATUS2, name, map_name, dx, dy);
 		game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandleWhisperMode(CGame* game, bool active, char* data)
+	void HandleWhisperMode(CGame* game, bool active, char* data, uint32_t msg_size)
 	{
 		char name[12]{};
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhisperMode>(
-			data, sizeof(hb::net::PacketNotifyWhisperMode));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhisperMode>(data, msg_size);
 		if (!pkt) return;
 		memcpy(name, pkt->name, sizeof(pkt->name));
 		if (active == true)
@@ -106,13 +110,12 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandlePlayerShutUp(CGame* game, char* data)
+	void HandlePlayerShutUp(CGame* game, char* data, uint32_t msg_size)
 	{
 		char name[12]{};
 		std::string txt;
 		uint16_t time;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerShutUp>(
-			data, sizeof(hb::net::PacketNotifyPlayerShutUp));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerShutUp>(data, msg_size);
 		if (!pkt) return;
 		time = pkt->time;
 		memcpy(name, pkt->name, sizeof(pkt->name));
@@ -123,13 +126,12 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandleRatingPlayer(CGame* game, char* data)
+	void HandleRatingPlayer(CGame* game, char* data, uint32_t msg_size)
 	{
 		char name[12]{};
 		std::string txt;
 		uint16_t value;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRatingPlayer>(
-			data, sizeof(hb::net::PacketNotifyRatingPlayer));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRatingPlayer>(data, msg_size);
 		if (!pkt) return;
 		value = pkt->result;
 		memcpy(name, pkt->name, sizeof(pkt->name));
@@ -150,12 +152,11 @@ namespace NetworkMessageHandlers {
 		if (!txt.empty()) game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandleCannotRating(CGame* game, char* data)
+	void HandleCannotRating(CGame* game, char* data, uint32_t msg_size)
 	{
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRating>(
-			data, sizeof(hb::net::PacketNotifyCannotRating));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRating>(data, msg_size);
 		if (!pkt) return;
 		const auto time = pkt->time_left;
 
@@ -164,16 +165,15 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(txt.c_str(), 10);
 	}
 
-	void HandlePlayerCharacterContents(CGame* game, char* data)
+	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size)
 	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(data, msg_size);
+		if (!pkt) return;
+
 		game->m_player->m_angelic_str = 0;
 		game->m_player->m_angelic_dex = 0;
 		game->m_player->m_angelic_int = 0;
 		game->m_player->m_angelic_mag = 0;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePlayerCharacterContents>(
-			data, sizeof(hb::net::PacketResponsePlayerCharacterContents));
-		if (!pkt) return;
 
 		game->m_player->m_hp = pkt->hp;
 		game->m_player->m_mp = pkt->mp;
@@ -232,10 +232,9 @@ namespace NetworkMessageHandlers {
 		game->m_max_bank_items = pkt->max_bank_items;
 	}
 
-	void HandleServerConfigUpdate(CGame* game, char* data)
+	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketServerConfigUpdate>(
-			data, sizeof(hb::net::PacketServerConfigUpdate));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketServerConfigUpdate>(data, msg_size);
 		if (!pkt) return;
 
 		game->m_max_stats = pkt->max_stats;
