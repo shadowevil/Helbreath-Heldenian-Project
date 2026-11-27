@@ -1,0 +1,45 @@
+# World tables in seed order (parents first): <folder>/<table>, one per line.
+# build_world_seed.py writes 0001 in this order from <folder>/<table>.data.sql; extract_databases.py checks it
+# against world.db's foreign keys and rewrites it when they differ. A new world table is added here by hand,
+# under the folder its sidecar lives in.
+gamedata/active_maps
+gamedata/attribute_pools
+gamedata/attribute_prefix_types
+gamedata/attribute_secondary_types
+gamedata/builditem_configs
+gamedata/character_creation_items
+gamedata/color_palette
+gamedata/crafting_configs
+gamedata/crusade_structures
+gamedata/drop_entries
+gamedata/drop_tables
+gamedata/items
+gamedata/magic_configs
+gamedata/npc_configs
+gamedata/npc_shop_mapping
+gamedata/potion_configs
+gamedata/quest_configs
+gamedata/scaling_profiles
+gamedata/shop_items
+gamedata/skill_configs
+gamedata/summon_thresholds
+mapinfo/maps
+gamedata/attribute_pool_entries
+mapinfo/map_apocalypse_boss
+mapinfo/map_dynamic_gate
+mapinfo/map_energy_sphere_creation
+mapinfo/map_energy_sphere_goal
+mapinfo/map_fish_points
+mapinfo/map_heldenian_gate_doors
+mapinfo/map_heldenian_towers
+mapinfo/map_initial_points
+mapinfo/map_item_events
+mapinfo/map_mineral_points
+mapinfo/map_no_attack_areas
+mapinfo/map_npc_avoid_rects
+mapinfo/map_npcs
+mapinfo/map_spot_mob_generators
+mapinfo/map_strategic_points
+mapinfo/map_strike_points
+mapinfo/map_teleport_locations
+mapinfo/map_waypoints

@@ -1,27 +1,24 @@
 #!/usr/bin/env python
-"""Generate the world database's seed migration from the SQL source directory (HH-0144).
+"""Generate the world database's seed migration from the SQL source directory (HH-0144, HH-0149).
 
 Writes sources/database/world/data/0001_seed_world_content.sql: every row of the world tables, taken byte for
 byte from the <table>.data.sql sidecars of sources/database/gamedata/ and sources/database/mapinfo/. The world
 database's structure is the Schemata model in code (sources/server/db/world_model.cpp, d-044 item 1); the
 server's ensure creates the tables and then runs this file once, recording its hash.
 
-World tables: every gamedata and mapinfo table except those that are not world content (d-044):
-  admins, admin_command_permissions, banned_list   operator state, in player.db (gone from gamedata/, HH-0146)
-  formulas                                         external files (d-044 amendment)
-  event_schedule                                   server.json events.* (HH-0145; gone from gamedata/, HH-0157)
-  meta                                             Schemata keeps its own __schemata_meta
-The list here must match the model's tables; compare_world.py checks both sides against each other.
-Which tables exist is read from the folders themselves, as build_databases.py does: every <table>.sql in
-gamedata/ and mapinfo/ (except the names above and _sqlite_sequence) is a world table, so a new table file
-there joins the seed (and must join the model) without a change here.
+The tables and their order come from world/tables.txt (<folder>/<table> per line, parents first: a table after
+every table its foreign keys name). This script takes that order as written and does not check it against any
+foreign keys (it has no database to read them from); extract_databases.py, given a world.db, computes the order
+from its foreign keys and rewrites the list when the two differ. A new world table is added to the list by hand,
+under the folder of its sidecar.
+Every <table>.data.sql in gamedata/ and mapinfo/ must be listed, and every listed table must have one. Each
+table's rows go in the sidecar's own order. Nothing else is written: no timestamps, so an unchanged source
+regenerates an identical file.
 
-Rows are inserted parents first (a table after every table its foreign keys name), each table's rows in the
-sidecar's own order. Nothing else is written: no timestamps, so an unchanged source regenerates an identical file.
-
-Until the per-table sidecars retire (HH-0149) they stay the edit point: edit them, then run this script. A
-world.db that already ran an older 0001 refuses the changed file (its recorded hash differs); in DEV, stop the
-server and delete that world.db (static content, rebuilt at the next start). Never put player data here.
+The sidecars are the edit point (or world.db, written back with build_databases.py). A world.db that already ran
+an older 0001 refuses the changed file (its recorded hash differs); in DEV, stop the server and delete that
+world.db (static content, rebuilt at the next start); build_databases.py does that for you. Never put player
+data here.
 
 Usage:
     python build_world_seed.py            write the file (only when its bytes change)
@@ -32,12 +29,11 @@ Exit status: 0 ok, 1 refusal or out of date.
 import argparse
 import os
 import re
-import sqlite3
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE_KINDS = ["gamedata", "mapinfo"]
-NOT_WORLD = {"admins", "admin_command_permissions", "banned_list", "formulas", "event_schedule", "meta"}
+MANIFEST = os.path.join(HERE, "world", "tables.txt")
 OUTPUT = os.path.join(HERE, "world", "data", "0001_seed_world_content.sql")
 
 HEADER = (
@@ -49,45 +45,60 @@ HEADER = (
 
 # Used with match(data, pos), which anchors at pos itself (a '^' would only match at 0).
 INSERT_PREFIX = re.compile(rb'INSERT INTO "?([A-Za-z0-9_]+)"? ')
+MANIFEST_LINE = re.compile(r"^([a-z]+)/([A-Za-z0-9_]+)$")
 
 
 class SeedError(Exception):
     pass
 
 
-def world_tables():
-    """[(kind, table)] for every world table, in name order within each kind."""
+def sidecar_path(kind, table):
+    return os.path.join(HERE, kind, table + ".data.sql")
+
+
+def read_manifest():
+    """[(kind, table)] in seed order, as world/tables.txt lists them (comments and blank lines skipped)."""
     tables = []
-    seen = {}
-    for kind in SOURCE_KINDS:
-        folder = os.path.join(HERE, kind)
-        for name in sorted(os.listdir(folder)):
-            if not name.endswith(".sql") or name.endswith(".data.sql") or name.startswith("_"):
+    seen = set()
+    with open(MANIFEST, "r", encoding="ascii", newline="") as f:
+        for number, line in enumerate(f, 1):
+            line = line.rstrip("\r\n")
+            if not line or line.startswith("#"):
                 continue
-            table = name[:-len(".sql")]
-            if table in NOT_WORLD:
-                continue
-            if table in seen:
-                raise SeedError("table %s is in both %s/ and %s/" % (table, seen[table], kind))
-            seen[table] = kind
-            tables.append((kind, table))
+            match = MANIFEST_LINE.match(line)
+            if match is None or match.group(1) not in SOURCE_KINDS:
+                raise SeedError("%s:%d: expected <%s>/<table>, got %r" % (MANIFEST, number, "|".join(SOURCE_KINDS), line))
+            if match.group(2) in seen:
+                raise SeedError("%s:%d: table %s is listed twice" % (MANIFEST, number, match.group(2)))
+            seen.add(match.group(2))
+            tables.append((match.group(1), match.group(2)))
     return tables
 
 
-def parents_first(tables):
-    """The tables ordered so each comes after every table its foreign keys reference (read from the .sql)."""
-    con = sqlite3.connect(":memory:")
-    try:
-        for kind, table in tables:
-            with open(os.path.join(HERE, kind, table + ".sql"), "r", encoding="utf-8", newline="") as f:
-                con.executescript(f.read())
-        names = {table for _, table in tables}
-        parents = {}
-        for _, table in tables:
-            refs = {row[2] for row in con.execute('PRAGMA foreign_key_list("%s")' % table)}
-            parents[table] = sorted(r for r in refs if r in names and r != table)
-    finally:
-        con.close()
+def world_tables():
+    """The manifest, checked against the folders: every listed table has a sidecar and every sidecar is listed."""
+    tables = read_manifest()
+    listed = set(tables)
+    for kind, table in tables:
+        if not os.path.isfile(sidecar_path(kind, table)):
+            raise SeedError("%s/%s is listed in world/tables.txt but %s/%s.data.sql does not exist" % (kind, table, kind, table))
+    for kind in SOURCE_KINDS:
+        for name in sorted(os.listdir(os.path.join(HERE, kind))):
+            if name.endswith(".data.sql") and (kind, name[:-len(".data.sql")]) not in listed:
+                raise SeedError("%s/%s is not listed in world/tables.txt (add it under its folder, parents first)" % (kind, name))
+    return tables
+
+
+def parents_first(con, tables):
+    """The tables ordered so each comes after every table its foreign keys reference in the database `con`:
+    repeated passes over `tables` in their given order, each pass placing every table whose parents are already
+    placed. The result depends on the input order; extract_databases.py feeds it the tables sorted by folder,
+    then name."""
+    names = {table for _, table in tables}
+    parents = {}
+    for _, table in tables:
+        refs = {row[2] for row in con.execute('PRAGMA foreign_key_list("%s")' % table)}
+        parents[table] = sorted(r for r in refs if r in names and r != table)
 
     ordered = []
     placed = set()
@@ -105,11 +116,13 @@ def parents_first(tables):
     return ordered
 
 
-def table_rows(kind, table):
-    """The sidecar's bytes, each statement checked to be an INSERT into this table. Ends with a newline."""
-    path = os.path.join(HERE, kind, table + ".data.sql")
-    with open(path, "rb") as f:
-        data = f.read()
+def table_rows(kind, table, data=None):
+    """A table's rows for the seed: `data` (the bytes a sidecar would hold) or else the sidecar's bytes, each
+    statement checked to be an INSERT into this table. Ends with a newline."""
+    path = sidecar_path(kind, table)
+    if data is None:
+        with open(path, "rb") as f:
+            data = f.read()
     if not data:
         return b""
     # Statements are one per line, but a literal may hold an embedded CR or LF: check line starts outside
@@ -133,12 +146,65 @@ def table_rows(kind, table):
     return data
 
 
-def seed_bytes():
+def seed_bytes(tables=None, overrides=None):
+    """The 0001 bytes for `tables` (default: world_tables(), the list as checked against the folders), each
+    table's rows from overrides[(kind, table)] when given, else from its sidecar on disk. Nothing is written."""
+    overrides = overrides or {}
     out = [HEADER.encode("ascii")]
-    for kind, table in parents_first(world_tables()):
+    for kind, table in (world_tables() if tables is None else tables):
         out.append(("-- %s (%s/)\n" % (table, kind)).encode("ascii"))
-        out.append(table_rows(kind, table))
+        out.append(table_rows(kind, table, overrides.get((kind, table))))
     return b"".join(out)
+
+
+SEED_ID = os.path.basename(OUTPUT)[:-len(".sql")]
+_FNV_OFFSET = 1469598103934665603  # Schemata's own FNV-1a 64 (schemata/core/hash.h): not the standard offset basis
+_FNV_PRIME = 1099511628211
+_MASK = (1 << 64) - 1
+
+
+def _schemata_fnv(*pieces):
+    """schemata::detail::Fnv1a: each add() hashes the bytes, then a 0xFF separator byte."""
+    value = _FNV_OFFSET
+    for piece in pieces:
+        for byte in piece:
+            value = ((value ^ byte) * _FNV_PRIME) & _MASK
+        value = ((value ^ 0xFF) * _FNV_PRIME) & _MASK
+    return "%016x" % value
+
+
+def schemata_checksum(data):
+    """The checksum Schemata records in __schemata_migrations for 0001 with these bytes: migration_checksum() of a
+    file migration is Fnv1a("content:", id, content_hash), content_hash = Fnv1a(file bytes) (Schemata v0.1.0-rc.28,
+    src/schema/migrate.cpp and migration_files.cpp; measured equal on two world.dbs, HH-0149)."""
+    content_hash = _schemata_fnv(data).encode("ascii")
+    return _schemata_fnv(b"content:", SEED_ID.encode("ascii"), content_hash)
+
+
+def current_bytes():
+    if not os.path.isfile(OUTPUT):
+        return None
+    with open(OUTPUT, "rb") as f:
+        return f.read()
+
+
+def write_seed(dry_run=False):
+    """Regenerate 0001. Returns 'unchanged', 'written' or 'would write'. Raises SeedError / OSError."""
+    wanted = seed_bytes()
+    if current_bytes() == wanted:
+        return "unchanged"
+    if dry_run:
+        return "would write"
+    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+    tmp = OUTPUT + ".tmp%d" % os.getpid()
+    with open(tmp, "wb") as f:
+        f.write(wanted)
+    os.replace(tmp, OUTPUT)
+    return "written"
+
+
+def output_name():
+    return os.path.relpath(OUTPUT, os.path.join(HERE, "..", "..")).replace("\\", "/")
 
 
 def main():
@@ -146,31 +212,18 @@ def main():
     ap.add_argument("--check", action="store_true", help="exit 1 when the file is missing or out of date")
     args = ap.parse_args()
     try:
-        wanted = seed_bytes()
-    except (SeedError, OSError, sqlite3.Error) as error:
+        if args.check:
+            current = current_bytes()
+            if current != seed_bytes():
+                print("build_world_seed: %s is %s; run build_world_seed.py" % (output_name(), "missing" if current is None else "out of date"))
+                return 1
+            print("build_world_seed: %s is current (%d bytes)" % (output_name(), len(current)))
+            return 0
+        status = write_seed()
+    except (SeedError, OSError) as error:
         print("build_world_seed: %s" % error)
         return 1
-
-    current = None
-    if os.path.isfile(OUTPUT):
-        with open(OUTPUT, "rb") as f:
-            current = f.read()
-    rel = os.path.relpath(OUTPUT, os.path.join(HERE, "..", ".."))
-    if args.check:
-        if current != wanted:
-            print("build_world_seed: %s is %s; run build_world_seed.py" % (rel, "missing" if current is None else "out of date"))
-            return 1
-        print("build_world_seed: %s is current (%d bytes)" % (rel, len(wanted)))
-        return 0
-    if current == wanted:
-        print("build_world_seed: %s unchanged (%d bytes)" % (rel, len(wanted)))
-        return 0
-    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    tmp = OUTPUT + ".tmp%d" % os.getpid()
-    with open(tmp, "wb") as f:
-        f.write(wanted)
-    os.replace(tmp, OUTPUT)
-    print("build_world_seed: wrote %s (%d bytes)" % (rel, len(wanted)))
+    print("build_world_seed: %s %s (%d bytes)" % ("wrote" if status == "written" else "unchanged", output_name(), len(current_bytes())))
     return 0
 
 

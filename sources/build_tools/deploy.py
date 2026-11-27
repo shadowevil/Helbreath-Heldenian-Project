@@ -3,7 +3,7 @@
 Usage:
 	python deploy.py --target client|server|all --config Debug|Release|ReleaseWithDebugInfo
 	                 [--platform windows|linux] [--dry-run] [--no-prune] [--full-check]
-	                 [--game-root <dir>] [--build-databases]
+	                 [--game-root <dir>]
 
 Run by sources/build.ps1 and the build_*_linux.sh scripts after a successful build.
 
@@ -15,7 +15,7 @@ Sources, per target (relative to the repo root):
 	        staged/server/**              -> game/server/**
 	        staged/shared/mapdata/**      -> game/server/mapdata/**   (map.cpp loads "mapdata/<map>.amd")
 	        sources/database/world/data/*.sql -> game/server/migrations/world/  (Schemata seed, HH-0144)
-	        generated DBs                -> game/server/              (hook, disabled until Phase E lands)
+	Deploy never builds, copies or touches a *.db: the server creates its databases (world.db from the seed).
 
 Safety rules - game/ also holds runtime state that a deploy must never lose:
 	* Only files planned from bin/, staged/ or sources/database/world/data/ are ever written. Anything else in game/ is never touched.
@@ -52,7 +52,6 @@ import os
 import re
 import shutil
 import stat as stat_mod
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -74,15 +73,6 @@ MANIFEST_GROUPS = ("staged", "bin-windows", "bin-linux")
 
 CONFIGS = ("Debug", "Release", "ReleaseWithDebugInfo")
 PLATFORMS = ("windows", "linux")
-
-# ---------------------------------------------------------------------------------------------------------
-# DATABASE HOOK (Phase E). Disabled until sources/database/build_databases.py is finished and reviewed.
-# To enable: set DATABASE_HOOK_ENABLED = True; then `--build-databases` runs the generator into game/server.
-# The generator has its own guard against overwriting a DB that changed since it generated it; deploy
-# never passes --force, so that guard always applies. Deploy itself never copies or touches a *.db file.
-DATABASE_HOOK_ENABLED = False
-DATABASE_SCRIPT = REPO_ROOT / "sources" / "database" / "build_databases.py"
-# ---------------------------------------------------------------------------------------------------------
 
 # Paths are matched case-insensitively, relative to game/<target>/, with forward slashes.
 # Whole top-level folders that hold runtime state.
@@ -738,20 +728,6 @@ def report(plan, dry_run, verbose):
 		say("  %-13s %s%s" % (kind, rel, ("  - " + detail) if detail else ""))
 
 
-def run_database_hook(game_root, channel, dry_run):
-	"""Phase E hook point: generate gamedata.db / mapinfo.db into game/server. Disabled by default."""
-	if not DATABASE_HOOK_ENABLED:
-		say("database hook: disabled (DATABASE_HOOK_ENABLED = False in deploy.py); DBs left as they are")
-		return 0
-	command = [sys.executable, str(DATABASE_SCRIPT), "--db", "all", "--channel", channel,
-		"--output-dir", str(game_root / "server")]
-	if dry_run:
-		say("database hook (dry run): would run " + " ".join(command))
-		return 0
-	say("database hook: " + " ".join(command))
-	return subprocess.call(command)
-
-
 # ---------------------------------------------------------------------------------------------------------
 # Locking
 # ---------------------------------------------------------------------------------------------------------
@@ -799,9 +775,6 @@ def main():
 	ap.add_argument("--verbose", action="store_true", help="also list unchanged files")
 	ap.add_argument("--game-root", type=Path, default=DEFAULT_GAME_ROOT, help="default: <repo>/game")
 	ap.add_argument("--bin-root", type=Path, default=DEFAULT_BIN_ROOT, help="default: <repo>/bin")
-	ap.add_argument("--build-databases", action="store_true",
-		help="server: run the DB generator hook (currently disabled in code)")
-	ap.add_argument("--channel", default="DEV", choices=("DEV", "TEST", "PROD"), help="for the DB hook")
 	args = ap.parse_args()
 
 	game_root = args.game_root.resolve()
@@ -859,11 +832,6 @@ def main():
 				lock.unlink()
 			except OSError:
 				say("deploy: WARNING: could not remove %s" % lock)
-
-	if "server" in targets and args.build_databases:
-		if run_database_hook(game_root, args.channel, args.dry_run) != 0:
-			say("deploy: ERROR: the database hook failed")
-			failed = True
 
 	say("deploy: %s" % ("FAILED" if failed else ("dry run complete" if args.dry_run else "done")))
 	return 1 if failed else 0

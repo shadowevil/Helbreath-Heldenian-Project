@@ -1,82 +1,117 @@
 #!/usr/bin/env python
-"""Extract the server SQLite databases into the SQL source directory.
+"""Write world.db's rows back into the SQL source directory (HH-0149).
 
-Layout written (relative to this script):
-    <db>/<table>.sql         CREATE TABLE + its indexes/triggers, verbatim from sqlite_master
-    <db>/<table>.data.sql    one INSERT per row, sorted by primary key
-    <db>/_sqlite_sequence.data.sql   AUTOINCREMENT counters
+world.db (the Schemata world database the server builds from 0001) -> <folder>/<table>.data.sql, one sidecar per
+world table, in the folder world/tables.txt names. Only data is written: the structure is the model in code
+(sources/server/db/world_model.cpp). A sidecar is rewritten only when its bytes change; an unchanged world.db
+reproduces every sidecar byte for byte.
 
-Databases are opened read-only and immutable; this script never writes a .db.
-Player data (player.db, the per-account files it replaced in HH-0146) is never extracted: its structure is the
-Schemata model in sources/server/db/player_schema.cpp.
+Format of a sidecar: one `INSERT INTO "<t>" (<columns>) VALUES (...);` per line, sorted by primary key (rowid if
+there is none), columns in table order, blobs as X'hex', floats via repr(), newlines inside text rebuilt with
+char(). An empty table has an empty sidecar. Other readers rely on this shape (tools/parchment_map,
+sources/build_tools/gen_client_recipes.py): keep it.
+
+Checks, before anything is written:
+  - world.db holds exactly the tables world/tables.txt lists (besides Schemata's own __schemata_*, the
+    database_environment stamp and sqlite_sequence). A table that is new in the model must be added to the list
+    by hand, under its folder.
+  - The list's order is compared with the one computed from world.db's foreign keys (parents_first over the
+    tables sorted by folder, then name); when they differ, the list is rewritten in the computed order.
+  - The sidecars still give the current 0001. When they do not, a hand edit to a sidecar has not reached 0001
+    yet, and writing world.db's rows over it would lose it: the run refuses. build_databases.py settles which
+    side wins.
+
+world.db is opened read-only: immutable when nothing is beside it, mode=ro when a -wal is (so rows still in the
+-wal are read). A -journal beside it (an interrupted write) is refused. This script never writes a .db.
+Player data (player.db) is never extracted. The default world.db is game/server's (paths.databases.world in
+server.json, or server.local.json when it sets it); pass --world to use another.
 
 Usage:
-    python extract_databases.py [--db gamedata|mapinfo|all] [--dry-run]
+    python extract_databases.py [--world FILE] [--dry-run]
+    python extract_databases.py --check [--world FILE]     exit 1 when a sidecar or the list differs from world.db
+build_databases.py uses its Plan (the same comparison, nothing written) to decide, with the sidecars and 0001,
+what to write. Exit status: 0 ok (with --check: nothing differs), 1 otherwise.
 """
 
 import argparse
+import json
 import os
 import sqlite3
 import sys
 import urllib.parse
 
+import build_world_seed as seed
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "game", "server"))
+NOT_CONTENT = {"sqlite_sequence", "database_environment"}
 
-# name -> (path relative to game/server, sidecars left empty)
-DB_DEFS = {
-	"gamedata": ("gamedata.db", False),
-	"mapinfo": ("mapinfo.db", False),
-}
 
-SEQUENCE_TABLE = "sqlite_sequence"
-SEQUENCE_FILE = "_sqlite_sequence.data.sql"
+class ExtractError(Exception):
+	pass
+
+
+def strip_json_comments(text):
+	"""server.json allows // and /* */ comments; drop them outside string literals."""
+	out = []
+	i, n = 0, len(text)
+	in_string = False
+	while i < n:
+		c = text[i]
+		if in_string:
+			out.append(c)
+			if c == "\\" and i + 1 < n:
+				out.append(text[i + 1])
+				i += 1
+			elif c == '"':
+				in_string = False
+		elif c == '"':
+			in_string = True
+			out.append(c)
+		elif text.startswith("//", i):
+			while i < n and text[i] not in "\r\n":
+				i += 1
+			continue
+		elif text.startswith("/*", i):
+			end = text.find("*/", i + 2)
+			i = n if end < 0 else end + 2
+			continue
+		else:
+			out.append(c)
+		i += 1
+	return "".join(out)
+
+
+def configured_world(server_dir=SERVER_DIR):
+	"""paths.databases.world from server.local.json, else server.json, resolved against the server folder."""
+	for name in ("server.local.json", "server.json"):
+		path = os.path.join(server_dir, name)
+		if not os.path.isfile(path):
+			continue
+		with open(path, "r", encoding="utf-8") as f:
+			config = json.loads(strip_json_comments(f.read()) or "{}")
+		value = config.get("paths", {}).get("databases", {}).get("world")
+		if value:
+			return os.path.normpath(os.path.join(server_dir, value))
+	raise ExtractError("no paths.databases.world in %s/server.json; pass --world" % server_dir)
 
 
 def open_ro(path):
-	"""Open a database read-only and immutable (never touches the file).
-
-	immutable=1 ignores any write-ahead log, so a -wal file beside the database
-	means the main file may be stale; refuse rather than extract old data.
-	"""
-	if os.path.exists(path + "-wal"):
-		sys.exit("ERROR: %s-wal exists; the database has uncommitted WAL data and immutable "
-			"mode would read stale rows. Stop the server and checkpoint it first." % path)
-	uri = "file:" + urllib.parse.quote(path.replace("\\", "/"), safe="/:") + "?mode=ro&immutable=1"
+	"""Read-only. Without a -wal beside it the file is complete, so it opens immutable, which creates nothing; with
+	one, mode=ro reads the rows still in the -wal (immutable would skip them) and SQLite keeps the -wal/-shm.
+	A -journal (a hot rollback journal: an interrupted write) needs a writer to recover it: refused."""
+	if not os.path.isfile(path) or os.path.getsize(path) == 0:
+		raise ExtractError("world database missing or empty: %s" % path)
+	if os.path.exists(path + "-journal"):
+		raise ExtractError("%s-journal exists (an interrupted write): start and stop the server, or open the database"
+			" once with sqlite3, so SQLite recovers it; then run this again" % path)
+	query = "mode=ro" if os.path.exists(path + "-wal") else "mode=ro&immutable=1"
+	uri = "file:" + urllib.parse.quote(path.replace("\\", "/"), safe="/:") + "?" + query
 	return sqlite3.connect(uri, uri=True)
 
 
 def qident(name):
 	return '"' + name.replace('"', '""') + '"'
-
-
-def read_schema(conn):
-	"""Return (tables, views).
-
-	tables: list of dicts {name, sql, extras:[(type, name, sql)]} sorted by name.
-	Auto-indexes (sql IS NULL) and sqlite_* internals are skipped.
-	"""
-	rows = conn.execute(
-		"SELECT type, name, tbl_name, sql FROM sqlite_master "
-		"WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' "
-		"ORDER BY type, name").fetchall()
-	tables = {}
-	views = {}
-	for typ, name, tbl, sql in rows:
-		if typ == "table":
-			tables[name] = {"name": name, "sql": sql, "extras": []}
-		elif typ == "view":
-			views[name] = {"name": name, "sql": sql, "extras": []}
-	for typ, name, tbl, sql in rows:
-		if typ in ("index", "trigger"):
-			# A trigger on a view goes into that view's file.
-			(tables.get(tbl) or views[tbl])["extras"].append((typ, name, sql))
-	return [tables[k] for k in sorted(tables)], [views[k] for k in sorted(views)]
-
-
-def schema_text(obj):
-	parts = [obj["sql"]] + [sql for (_t, _n, sql) in obj["extras"]]
-	return "\n\n".join(p + ";" for p in parts) + "\n"
 
 
 def sql_literal(value):
@@ -102,152 +137,199 @@ def sql_literal(value):
 	raise TypeError("unsupported value type %r" % type(value))
 
 
-def table_columns(conn, table):
+def data_bytes(conn, table):
+	"""The sidecar text of one table, encoded, and its row count."""
 	info = conn.execute("PRAGMA table_info(%s)" % qident(table)).fetchall()
 	cols = [r[1] for r in info]
 	pk = [r[1] for r in sorted((r for r in info if r[5]), key=lambda r: r[5])]
-	return cols, pk
-
-
-def order_clause(pk):
-	if pk:
-		return " ORDER BY " + ", ".join(qident(c) for c in pk)
-	return " ORDER BY rowid"
-
-
-def data_text(conn, table, notes):
-	cols, pk = table_columns(conn, table)
 	collist = ", ".join(qident(c) for c in cols)
-	cur = conn.execute("SELECT %s FROM %s%s" % (collist, qident(table), order_clause(pk)))
+	order = (" ORDER BY " + ", ".join(qident(c) for c in pk)) if pk else " ORDER BY rowid"
 	prefix = "INSERT INTO %s (%s) VALUES (" % (qident(table), collist)
-	lines = []
-	blob_cols = set()
-	nl_text = False
-	for row in cur:
-		for i, v in enumerate(row):
-			if isinstance(v, bytes):
-				blob_cols.add(cols[i])
-			elif isinstance(v, str) and ("\n" in v or "\r" in v):
-				nl_text = True
-		lines.append(prefix + ", ".join(sql_literal(v) for v in row) + ");")
-	if blob_cols:
-		notes.append("%s: blob columns %s" % (table, ", ".join(sorted(blob_cols))))
-	if nl_text:
-		notes.append("%s: text values containing CR/LF (written via char())" % table)
-	return ("\n".join(lines) + "\n") if lines else "", len(lines)
+	lines = [prefix + ", ".join(sql_literal(v) for v in row) + ");"
+		for row in conn.execute("SELECT %s FROM %s%s" % (collist, qident(table), order))]
+	return (("\n".join(lines) + "\n") if lines else "").encode("utf-8"), len(lines)
 
 
-def sequence_text(conn):
-	rows = conn.execute("SELECT name, seq FROM sqlite_sequence ORDER BY name").fetchall()
-	# sqlite_sequence has no unique key and loading AUTOINCREMENT rows already
-	# creates entries, so the file clears the table first.
-	lines = ["DELETE FROM sqlite_sequence;"]
-	for name, seq in rows:
-		lines.append("INSERT INTO sqlite_sequence (name, seq) VALUES (%s, %s);" % (sql_literal(name), sql_literal(seq)))
-	return "\n".join(lines) + "\n", len(rows)
+def content_tables(conn):
+	return sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+		if not r[0].startswith("__schemata_") and not r[0].startswith("sqlite_") and r[0] not in NOT_CONTENT)
 
 
-def has_sequence(conn):
-	return conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (SEQUENCE_TABLE,)).fetchone() is not None
+def manifest_text(tables):
+	"""world/tables.txt with its comment header kept and the table lines replaced."""
+	with open(seed.MANIFEST, "r", encoding="ascii", newline="") as f:
+		header = [l for l in f.read().split("\n") if l.startswith("#")]
+	return "\n".join(header + ["%s/%s" % t for t in tables]) + "\n"
 
 
-def write_if_changed(path, text, dry_run):
-	"""Return 'new', 'changed' or 'same'."""
-	status = "new"
-	if os.path.exists(path):
-		with open(path, "r", encoding="utf-8", newline="") as f:
-			status = "same" if f.read() == text else "changed"
-	if status != "same" and not dry_run:
-		os.makedirs(os.path.dirname(path), exist_ok=True)
-		with open(path, "w", encoding="utf-8", newline="\n") as f:
-			f.write(text)
-	return status
+def compare(conn):
+	"""Everything that differs between world.db and the source directory, written nowhere.
+	Returns (the computed table order, or None when world/tables.txt lists exactly that order,
+	{(kind, table): (bytes, rows)} of differing sidecars, counts)."""
+	listed = seed.read_manifest()
+	names = content_tables(conn)
+	listed_names = [t for _, t in listed]
+	missing = sorted(set(listed_names) - set(names))
+	new = sorted(set(names) - set(listed_names))
+	if missing or new:
+		raise ExtractError("world.db and world/tables.txt list different tables: only in world.db %s; only in the list %s"
+			" (a new model table goes into the list by hand, under its folder)" % (new or "-", missing or "-"))
+	# parents_first over the tables sorted by folder, then name: the order today's list was made in, so an unchanged
+	# world.db reproduces it (measured, HH-0149).
+	by_name = sorted(listed, key=lambda t: (seed.SOURCE_KINDS.index(t[0]), t[1]))
+	order = seed.parents_first(conn, by_name)
+	changed = {}
+	counts = {}
+	for kind, table in listed:
+		wanted, rows = data_bytes(conn, table)
+		counts[table] = rows
+		path = seed.sidecar_path(kind, table)
+		current = None
+		if os.path.isfile(path):
+			with open(path, "rb") as f:
+				current = f.read()
+		if current != wanted:
+			changed[(kind, table)] = (wanted, rows)
+	return (order if order != listed else None), changed, counts
 
 
-def extract(key, dry_run):
-	rel, empty_data = DB_DEFS[key]
-	src = os.path.join(SERVER_DIR, rel)
-	out_dir = os.path.join(HERE, key)
-	if not os.path.isfile(src) or os.path.getsize(src) == 0:
-		print("[%s] ERROR: source database missing or empty: %s" % (key, src))
-		return False
-	conn = open_ro(src)
+def write_bytes(path, data):
+	tmp = path + ".tmp%d" % os.getpid()
 	try:
-		tables, views = read_schema(conn)
-		names = [t["name"] for t in tables] + [v["name"] for v in views]
-		lower = {}
-		for n in names:
-			lower.setdefault(n.lower(), []).append(n)
-		clash = [v for v in lower.values() if len(v) > 1]
-		if clash:
-			print("[%s] ERROR: names that collide on a case-insensitive filesystem: %s" % (key, clash))
-			return False
+		with open(tmp, "wb") as f:
+			f.write(data)
+		os.replace(tmp, path)
+	except BaseException:
+		if os.path.exists(tmp):
+			os.remove(tmp)
+		raise
 
-		notes = []
-		expected = set()
-		counts = {}
-		stats = {"new": 0, "changed": 0, "same": 0}
-		print("[%s] source: %s" % (key, rel.replace("\\", "/")))
-		for obj in tables + views:
-			name = obj["name"]
-			is_view = obj in views
-			sql_name = name + ".sql"
-			expected.add(sql_name)
-			stats[write_if_changed(os.path.join(out_dir, sql_name), schema_text(obj), dry_run)] += 1
-			if is_view:
-				continue
-			cols, pk = table_columns(conn, name)
-			if "WITHOUT ROWID" in obj["sql"].upper():
-				notes.append("%s: WITHOUT ROWID" % name)
-			if not pk:
-				notes.append("%s: no primary key (ordered by rowid)" % name)
-			data_name = name + ".data.sql"
-			expected.add(data_name)
-			if empty_data:
-				text, n = "", 0
-				counts[name] = conn.execute("SELECT COUNT(*) FROM %s" % qident(name)).fetchone()[0]
-			else:
-				text, n = data_text(conn, name, notes)
-				counts[name] = n
-			stats[write_if_changed(os.path.join(out_dir, data_name), text, dry_run)] += 1
-		if has_sequence(conn):
-			expected.add(SEQUENCE_FILE)
-			if empty_data:
-				text, n = "DELETE FROM sqlite_sequence;\n", 0
-			else:
-				text, n = sequence_text(conn)
-			stats[write_if_changed(os.path.join(out_dir, SEQUENCE_FILE), text, dry_run)] += 1
-			counts[SEQUENCE_TABLE] = n
 
-		width = max(len(n) for n in counts)
-		for name in sorted(counts):
-			tag = " (source rows; sidecar left empty)" if empty_data and name != SEQUENCE_TABLE else ""
-			print("  %-*s %6d%s" % (width, name, counts[name], tag))
-		idx = sum(len(t["extras"]) for t in tables)
-		print("[%s] tables=%d views=%d indexes/triggers=%d files: new=%d changed=%d same=%d%s" % (
-			key, len(tables), len(views), idx, stats["new"], stats["changed"], stats["same"],
-			" (dry run, nothing written)" if dry_run else ""))
-		for n in notes:
-			print("  note: " + n)
-		if os.path.isdir(out_dir):
-			stale = sorted(f for f in os.listdir(out_dir) if f.endswith(".sql") and f not in expected)
-			for f in stale:
-				print("  WARNING: stale file not produced by this extraction: %s/%s" % (key, f))
-	finally:
-		conn.close()
-	return True
+def recorded_seed_checksum(conn):
+	"""The checksum world.db recorded for the 0001 it ran (complete), or None when it has no such record."""
+	try:
+		row = conn.execute("SELECT checksum, complete FROM __schemata_migrations WHERE id = ?", (seed.SEED_ID,)).fetchone()
+	except sqlite3.Error:
+		return None
+	return row[0] if row is not None and row[1] == 1 else None
+
+
+class Plan:
+	"""What world.db would write into the source directory, computed without writing anything.
+	order: the rewritten table list, or None when it already matches; changed: {(kind, table): (bytes, rows)} of the
+	sidecars that differ; counts: {table: rows}; tables: the list the seed is then written in (world.db's foreign
+	key order); recorded: the checksum of the 0001 world.db ran (None without a record); stale: that is not the
+	current 0001's, so world.db predates it."""
+
+	def __init__(self, world):
+		conn = open_ro(world)
+		try:
+			self.order, self.changed, self.counts = compare(conn)
+			self.recorded = recorded_seed_checksum(conn)
+		finally:
+			conn.close()
+		self.world = world
+		self.tables = self.order if self.order is not None else seed.read_manifest()
+		current = seed.current_bytes()
+		self.stale = current is None or self.recorded != seed.schemata_checksum(current)
+
+	def sidecar_seed_bytes(self):
+		"""The 0001 the sidecars on disk give, in world.db's table order (the S of build_databases.py)."""
+		seed.world_tables()  # the list checked against the folders
+		return seed.seed_bytes(self.tables)
+
+	def stale_message(self):
+		return ("world.db (%s) predates the current %s: it ran a 0001 with checksum %s, the current one has %s. Its rows"
+			" differ from the sidecars, and an edit made in world.db cannot be told apart from newer source content."
+			" Nothing written. If world.db holds edits to keep, run this from the source it was built from (that 0001);"
+			" if it holds none, it is out of date and the server rebuilds it once it is removed (DEV)"
+			% (self.world, seed.output_name(), self.recorded or "(none recorded)",
+				seed.schemata_checksum(seed.current_bytes() or b"")))
+
+	def files(self):
+		"""[(label, path, bytes)] of every file the plan writes, list first."""
+		out = []
+		if self.order is not None:
+			out.append(("world/tables.txt (order by foreign keys)", seed.MANIFEST, manifest_text(self.order).encode("ascii")))
+		for (kind, table), (data, rows) in sorted(self.changed.items()):
+			out.append(("%s/%s.data.sql (%d rows)" % (kind, table, rows), seed.sidecar_path(kind, table), data))
+		return out
+
+	def seed_bytes(self):
+		"""The 0001 that world.db's rows give (the W of build_databases.py)."""
+		return seed.seed_bytes(self.tables, {k: v[0] for k, v in self.changed.items()})
+
+
+def apply_files(files):
+	"""Write every file, in order. If one fails, every file already written gets its original bytes back (held in
+	memory; one that did not exist is removed), so a failed run leaves the source as it was."""
+	done = []
+	try:
+		for _label, path, data in files:
+			original = None
+			if os.path.isfile(path):
+				with open(path, "rb") as f:
+					original = f.read()
+			write_bytes(path, data)
+			done.append((path, original))
+	except BaseException as error:
+		lost = []
+		for path, original in reversed(done):
+			try:
+				if original is None:
+					os.remove(path)
+				else:
+					write_bytes(path, original)
+			except OSError as restore_error:
+				lost.append("%s (%s)" % (path, restore_error))
+		if lost:
+			raise ExtractError("a write failed (%s) and these files could not be put back as they were: %s"
+				% (error, "; ".join(lost))) from error
+		raise
+
+
+def extract(world, dry_run=False, check=False, say=print):
+	"""Bring the sidecars and the list in line with world.db. Returns the number of files that differ(ed).
+	Refuses, before writing, a sidecar write when world.db predates the current 0001, or when the sidecars hold an
+	edit that is not in 0001 yet (compared in world.db's table order, so a reordered list alone is no edit)."""
+	plan = Plan(world)
+	files = plan.files()
+	say("extract: %s, %d tables, %d rows" % (world, len(plan.counts), sum(plan.counts.values())))
+	if plan.changed and not check:
+		if plan.stale:
+			raise ExtractError(plan.stale_message())
+		if seed.current_bytes() != plan.sidecar_seed_bytes():
+			raise ExtractError("the sidecars hold an edit that is not in %s yet, and world.db differs too: writing"
+				" world.db over them would lose it. Nothing written. Run build_databases.py, which settles which side"
+				" wins" % seed.output_name())
+	verb = "differs" if check else ("would write" if dry_run else "wrote")
+	for label, _path, _data in files:
+		say("  %s %s" % (verb, label))
+	differing = len(files)
+	if check and plan.stale:
+		say("  differs: world.db ran a 0001 with checksum %s, not the current one" % (plan.recorded or "(none recorded)"))
+		differing += 1
+	if not (dry_run or check):
+		apply_files(files)
+	if not differing:
+		say("  every sidecar and world/tables.txt already match world.db, and it ran the current 0001")
+	return differing
 
 
 def main():
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument("--db", default="all", choices=sorted(DB_DEFS) + ["all"])
-	ap.add_argument("--dry-run", action="store_true", help="report only; write nothing")
+	ap.add_argument("--world", help="the world.db to read (default: game/server's, from server.json)")
+	mode = ap.add_mutually_exclusive_group()
+	mode.add_argument("--dry-run", action="store_true", help="report what would be written; write nothing")
+	mode.add_argument("--check", action="store_true", help="exit 1 when anything differs; write nothing")
 	args = ap.parse_args()
-	keys = sorted(DB_DEFS) if args.db == "all" else [args.db]
-	ok = True
-	for k in keys:
-		ok = extract(k, args.dry_run) and ok
-	return 0 if ok else 1
+	try:
+		world = os.path.abspath(args.world) if args.world else configured_world()
+		differing = extract(world, args.dry_run, args.check)
+	except (ExtractError, seed.SeedError, OSError, sqlite3.Error, ValueError, TypeError) as error:
+		print("extract_databases: ERROR: %s" % error)
+		return 1
+	return 1 if args.check and differing else 0
 
 
 if __name__ == "__main__":
