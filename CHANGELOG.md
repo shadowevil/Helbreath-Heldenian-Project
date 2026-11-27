@@ -335,3 +335,5 @@ The unspent points value in the level-up and majestic dialogs sits centred in it
 A client missing one of its sprite folders now names the folder in the log and shows an error, then quits (HH-0167), instead of hanging on a crash dialog at startup.
 
 War state moved into the server's gamedata database (HH-0147): the crusade, apocalypse and Heldenian war numbers and winners are saved in `db/gamedata.db`, which the server rebuilds when it is missing, instead of in text files. Existing war files are imported once at the first boot. The last Heldenian winner now survives a restart, as it did in 3.82; an old file-format bug had dropped it.
+
+A normal Direction-Bow shot uses one arrow, as in 3.82 (HH-0165): before, only critical shots used arrows. Every shot hits the aimed tile once with its arrow; the tiles along the way are hit without using arrows.
