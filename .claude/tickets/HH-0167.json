@@ -1,7 +1,7 @@
 {
   "id": "HH-0167",
   "summary": "Client hangs at startup when a sprite folder is missing",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-27T04:58:35Z",
-  "updated": "2026-11-27T04:58:35Z",
+  "updated": "2026-11-27T05:03:30Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "1f822103"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0085"
     ]
   },
-  "body": "A Debug client started from game\\client with stale assets (no interface/magic_numerals folder, the old sprite font still present) stalled at startup twice: the main thread sat idle and the agent bridge never answered (client editor, 2026-11-26, before a full deploy; measured: no bridge reply, idle main thread). A full deploy fixed it. A missing sprite folder should fail loudly (a logged error naming the folder, and an error screen or exit), not hang. Where the loader waits is not known (unverified; start at screen_loading.cpp and sprite_folder.cpp).\n\n**Done when:** a client started with one listed sprite folder missing logs the missing folder and shows an error or exits within a few seconds, measured.\n\nSource: HH-0166 editor report, 2026-11-26.\n"
+  "body": "A Debug client started from game\\client with stale assets (no interface/magic_numerals folder, the old sprite font still present) stalled at startup twice: the main thread sat idle and the agent bridge never answered (client editor, 2026-11-26, before a full deploy; measured: no bridge reply, idle main thread). A full deploy fixed it. A missing sprite folder should fail loudly (a logged error naming the folder, and an error screen or exit), not hang. Where the loader waits is not known (unverified; start at screen_loading.cpp and sprite_folder.cpp).\n\n**Done when:** a client started with one listed sprite folder missing logs the missing folder and shows an error or exits within a few seconds, measured.\n\nSource: HH-0166 editor report, 2026-11-26.\n\n**Committed, 2026-11-26:** 1f822103 (review PASS; includes added). Measured on a scratch copy without interface/magic_numerals: log line and ERROR dialog about 1 s after launch, exit 0.73 s after the dialog closed; a complete copy starts normally. Linux show_error unverified.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T05:02:22Z",
+      "body": "Root cause (measured): Screen_Loading::on_update ran LoadStage_Interface, whose SpriteLoader::open(\"interface/magic_numerals\") throws std::runtime_error (load_sprite_folder, sprite_folder.cpp:291) when the manifest is missing. Nothing in the frame loop catches (application.cpp run), so std::terminate -> abort; a Debug build sits in a modal \"Microsoft Visual C++ Runtime Library\" dialog (window enumerated on the stalled PID), main thread idle, bridge unanswered.\n\nFix: screen_loading.cpp on_update wraps the stage switch in try/catch(std::exception): hb::logger::error naming the failing manifest path, Window::show_error, change_game_mode(Null) (quit). Covers every unguarded SpriteLoader::open stage.\n\nMeasured: before, stalled idle in the CRT dialog (CPU flat over 3 s). After, log line \"Loading stage 0 failed: Failed to open sprite manifest: sprites/interface/magic_numerals/manifest.json\" about 1 s after start, an ERROR dialog; after dismissing it the client exits in 0.7 s. Complete copy starts normally (CPU active, no error). Build succeeded."
+    }
+  ]
 }
