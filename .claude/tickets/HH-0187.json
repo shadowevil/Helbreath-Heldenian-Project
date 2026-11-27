@@ -1,0 +1,24 @@
+{
+  "id": "HH-0187",
+  "summary": "RequestInitData accepted from a connection with no loaded character",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:45:00Z",
+  "updated": "2026-11-27T11:45:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0176"
+    ]
+  },
+  "body": "request_init_data_handler (sources/server/game.cpp:1846-1874, as of 2026-11-27) never checks m_is_init_complete. Its name check passes when the client's name and the packet's name are both blank, so a connection that never logged in can go on into sending init data. Since HH-0176 any save for such a client is skipped, but the path itself should refuse.\n\nFound by reading, in the HH-0176 Opus review. Not reproduced.\n\n**Done when:** request_init_data_handler refuses a client whose character is not loaded, and a raw-socket test on a scratch server shows that it is refused.\n\nSource: HH-0176 review, 2026-11-27.\n"
+}

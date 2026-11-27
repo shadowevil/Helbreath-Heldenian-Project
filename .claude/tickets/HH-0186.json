@@ -1,0 +1,24 @@
+{
+  "id": "HH-0186",
+  "summary": "Character load ignores part-load failures: a later save can wipe items/bank/skills",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:45:00Z",
+  "updated": "2026-11-27T11:45:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0176"
+    ]
+  },
+  "body": "load_player_data_from_db (sources/server/game.cpp, as of 2026-11-27; item, bank, equip, magic and skill loads near lines 4627, 4637, 4674, 4709, 4771, 4783, 4791) ignores the return value of each part-load. If one read fails, the load still counts as a success with that part empty, and the next autosave or logout writes the empty part over the real rows (save_character_snapshot rewrites the child tables).\n\nFound by reading, in the HH-0176 Opus review. Not reproduced; the impact is unverified.\n\n**Done when:** every part-load returns bool, any failure fails the whole load (the client is deleted unsaved), and a scratch test with a forced read failure shows the player.db rows unchanged.\n\nSource: HH-0176 review, 2026-11-27.\n"
+}
