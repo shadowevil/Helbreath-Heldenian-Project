@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:41:03Z",
-  "updated": "2026-11-27T17:41:03Z",
+  "updated": "2026-11-27T17:46:19Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0134"
     ]
   },
-  "body": "Found by the HH-0134 C6 review, 2026-11-27: neither side checks the received length of a motion packet. Server: client_motion_handler (sources/server/game.cpp ~1150-1175) passes sizeof(T) to every PacketCast, and PacketCast (packet_helpers.h:20-24) only compares the size it is given, so a short Attack (25 bytes), Magic (19) or base (17) packet is read past its real end, into leftover bytes of the previous message in m_msg_buffer (memory-safe, data-wrong). msg_size exists at the call site (~5705) but is not passed. Client: motion_response_handler (sources/client/game.cpp ~4821-4913) has the same gap. Also pin the wire sizes with static_asserts (Base 17, Motion 17, Attack 25, Magic 19, Confirm 8, Reject 16, MoveConfirm 19 + map data).\n\n**Done when:** both handlers pass the real received size to each cast and refuse (and log, rate-limited on the server security channel) a packet shorter than its struct; static_asserts pin the sizes; both build; reviewed; a short forged packet is refused live.\n\nSource: HH-0134 C6 review, 2026-11-27.\n"
+  "body": "Found by the HH-0134 C6 review, 2026-11-27: neither side checks the received length of a motion packet. Server: client_motion_handler (sources/server/game.cpp ~1150-1175) passes sizeof(T) to every PacketCast, and PacketCast (packet_helpers.h:20-24) only compares the size it is given, so a short Attack (25 bytes), Magic (19) or base (17) packet is read past its real end, into leftover bytes of the previous message in m_msg_buffer (memory-safe, data-wrong). msg_size exists at the call site (~5705) but is not passed. Client: motion_response_handler (sources/client/game.cpp ~4821-4913) has the same gap. Also pin the wire sizes with static_asserts (Base 17, Motion 17, Attack 25, Magic 19, Confirm 8, Reject 16, MoveConfirm 19 + map data).\n\n**Done when:** both handlers pass the real received size to each cast and refuse (and log, rate-limited on the server security channel) a packet shorter than its struct; static_asserts pin the sizes; both build; reviewed; a short forged packet is refused live.\n\nSource: HH-0134 C6 review, 2026-11-27.\n",
+  "comments": [
+    {
+      "author": "shared",
+      "at": "2026-11-27T17:46:19Z",
+      "body": "Editor progress, 2026-11-27 (checkpoint 319e22b9, not built, not committed).\n\n- PacketCast already takes and checks a size; the gap was the call sites passing sizeof(T). PacketCast left unchanged.\n- Server: client_motion_handler now takes msg_size (dispatch passes it). A base, Attack or Magic request shorter than its struct is dropped with no reply (it never reaches the pipeline, the documented one-reply contract starts there, and a short base has no trustworthy seq), and a security-channel warn line is written through the player's refusal_log() limiter (5 a minute per player): IP, player, action, size, expected.\n- Client: motion_response_handler takes msg_size (screen_on_game_network.cpp passes it); all five casts use it, the two journal casts included. A MoveConfirm is ignored whole, before hp/sp/shift_map_data, unless its map data block fits (new map_data_fits walker, mirrors read_map_data's walk).\n- static_asserts pin Base 17, Motion 17, Attack 25, Magic 19 (packet_request.h) and MoveConfirm 19, Confirm 8, Reject 16 (packet_motion.h); sizes derived from the structs, unverified until built.\n- Same gap left open (not in scope): read_map_data has no size (panning and init-data callers); the server dispatcher casts PacketHeader with sizeof, not msg_size, and an async header-only message queues nullptr/0 so the header is read from the previous message's bytes.\n- Remaining: build, review, live short-packet test (needs the Coordinator's build and redeploy)."
+    }
+  ]
 }

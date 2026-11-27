@@ -1,0 +1,21 @@
+{
+  "id": "HH-0213",
+  "summary": "NPC attack-interval subtraction can underflow",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T17:51:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Found by the HH-0207 planning researcher, 2026-11-27 (unverified): the attack-interval subtraction in sources/server/entity_manager.cpp:1119-1126 (as of 2026-11-27) can underflow.\n\n**Done when:** the arithmetic is checked; if it can underflow, fixed so it cannot, reviewed.\n\nSource: .claude/design/plans/hh-0207-entity-updates.md side findings."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "HH-0212",
+  "summary": "NPC wander jitter scaled by GameTickMultiplier (may be slower than 3.82)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T17:51:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Found by the HH-0207 planning researcher, 2026-11-27 (unverified against 3.82): NPC spawn jitter is scaled by GameTickMultiplier (sources/server/entity_manager.cpp:293 as of 2026-11-27), so NPCs may wander up to 4.5 s slower than 3.82. Check the Original-Helbreath 3.82 server source for the original rule.\n\n**Done when:** compared with 3.82 by source; if different, matched and measured live; reviewed.\n\nSource: .claude/design/plans/hh-0207-entity-updates.md side findings."
+}

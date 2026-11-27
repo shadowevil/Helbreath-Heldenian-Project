@@ -1,0 +1,24 @@
+{
+  "id": "HH-0211",
+  "summary": "Network handlers cast packets with sizeof instead of the received size (48+ sites)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T17:51:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0209"
+    ]
+  },
+  "body": "Found by the HH-0209 editor, 2026-11-27: after HH-0209 fixed the motion packets, a search for single-line casts passing sizeof( found 48 more (measured; two-line casts not counted): client game.cpp 27, network_message_manager.cpp 1, screen_login.cpp 2, screen_select_character.cpp 1; server game.cpp 11, item_manager.cpp 2, login_server.cpp 4. Many client handlers in on_game_msg get no size at all (common_event_handler, motion_event_handler, log_event_handler, chat_msg_handler, init_item_list, response_panning_handler), and read_map_data has no size (panning and init-data over-read). Server: client_common_handler, request_panning_map_data_request, set_item_pos, request_full_object_data, request_retrieve_item_handler, request_civil_right_handler, the teleport handlers, request_init_player_handler.\n\n**Done when:** every handler on both sides casts with the real received size and refuses a short message; read_map_data takes a size; reviewed; forged short messages refused live.\n\nSource: HH-0209 editor report, 2026-11-27."
+}

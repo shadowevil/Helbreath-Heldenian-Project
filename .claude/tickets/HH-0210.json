@@ -1,0 +1,24 @@
+{
+  "id": "HH-0210",
+  "summary": "Server dispatcher reads a stale header for an empty-body message",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T17:51:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0209"
+    ]
+  },
+  "body": "Found by the HH-0209 editor, 2026-11-27 (unverified): the server dispatcher casts PacketHeader with sizeof, not msg_size, and the socket's async path hands a message with an empty body to the queue as nullptr with size 0; with the message buffer cleared only once per loop, the header is then read from the previous message's bytes.\n\n**Done when:** the dispatcher checks msg_size against sizeof(PacketHeader) and refuses empty or short messages, verified by a forged empty message; reviewed.\n\nSource: HH-0209 editor report, 2026-11-27."
+}
