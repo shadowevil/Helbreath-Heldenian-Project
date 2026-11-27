@@ -1,0 +1,31 @@
+{
+  "id": "HH-0180",
+  "summary": "Queued client messages are keyed by slot only; a reused slot can receive a stale message",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-27T09:50:39Z",
+  "updated": "2026-11-27T09:53:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0178"
+    ]
+  },
+  "body": "Messages read on the I/O thread are queued for the main thread by slot index only: the server's message callback (`game.cpp` `accept_from_async`) calls `put_msg_queue(Source::Client, data, size, idx, key)`, and the main thread later processes the entry for whatever client is in slot `idx` at that moment. If a client is deleted (timeout, kick, disconnect) while one of its messages is still in the queue, and a new connection takes the same slot before the queue drains, that message is handled as if the new client had sent it.\n\n| item | status |\n|---|---|\n| queue entries carry only the slot index, no connection identity | measured (read in code, 2026-11-27) |\n| HH-0178 narrows it: a read cancelled by `cancel_async()` now delivers no message (`m_async_mode` checked first in the read handlers) | measured (code) |\n| a message already past that check when the timeout fires can still be queued | derived (code reading) |\n| the race has ever happened, or can be triggered on purpose | unverified (not reproduced; needs a message in flight at the exact moment of a delete plus an immediate reconnect into the same slot) |\n| predates HH-0146 / HH-0178 | measured (the queue shape is unchanged by both) |\n\nSame class of race as the stale socket-error event that HH-0178 fixed with a per-connection id (`CClient::m_connection_id`, carried by `SocketErrorEvent`). The same approach would fit here: queue the connection id with each message and drop an entry whose id no longer matches the slot's client.\n\n**Done when:** each queued client message carries its connection's id, the main thread drops an entry whose id does not match the client now in that slot, and a normal session (login, play, timeout, disconnect save) still works on a scratch server.\n\nSource: HH-0178 fix review (server-editor), 2026-11-27.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T09:53:46Z",
+      "body": "**2026-11-27 (server-editor), from the HH-0178 Opus review:** raised to medium. The window is wider than the in-flight read: messages already sitting in `m_msgQueue` when `delete_client` runs can be processed for a reused slot, because `PollAllSockets` runs `DrainAcceptQueues` (new connections take free slots) before the queued messages are processed (`wmain.cpp`, the main loop around line 128), and the login/init handlers do not gate on `m_is_init_complete`. Derived from code reading; not reproduced."
+    }
+  ]
+}
