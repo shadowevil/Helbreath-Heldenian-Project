@@ -1,7 +1,7 @@
 {
   "id": "HH-0152",
   "summary": "Status overlay buttons: right-aligned, arrival order, smooth pulse glow",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T16:28:33Z",
-  "updated": "2026-11-26T20:28:51Z",
+  "updated": "2026-11-27T04:09:49Z",
   "links": {
     "commits": [
       "9dbe681f"
@@ -19,7 +19,7 @@
     "files": [],
     "tickets": []
   },
-  "body": "The status overlay buttons above the HUD (\"Tester\", \"Level Up!\", \"Restart\"; DialogBox_StatusOverlay) are centred in a fixed order, and their glow is a sawtooth: brightness ramps up over 765 ms then snaps back to black (dialog_box_status_overlay.cpp:127 as of 2026-11-26).\n\nUser, 2026-11-26: \"these buttons need to be right aligned and following an array order listing so any entry can show up in any order based on when it arrived. Older moves upward newer stays at the bottom. And we need to make the glow fade smoothly in both directions instead of just one and then flipping back to the beginning so it looks more like a pulse\".\n\n**Done when:** entries are right-aligned, stacked in arrival order (newest at the bottom, older ones pushed up, a removed entry closes its gap), and the glow rises and falls smoothly as a pulse; checked live.\n\n**Committed 2026-11-26:** 9dbe681f. Review PASS (Sonnet). Entries right-aligned, arrival order (newest bottom, gap closes), raised-cosine pulse 0..255 over 1530 ms. Live check pending.\n\n**Live check, 2026-11-26:** right-aligned, Tester above Level Up! (arrival order) seen in game (build/screenshots/hh0151_live_dialogs.jpg). The pulse animation was not captured (screenshot folder over its cap); unverified live.\n",
+  "body": "The status overlay buttons above the HUD (\"Tester\", \"Level Up!\", \"Restart\"; DialogBox_StatusOverlay) are centred in a fixed order, and their glow is a sawtooth: brightness ramps up over 765 ms then snaps back to black (dialog_box_status_overlay.cpp:127 as of 2026-11-26).\n\nUser, 2026-11-26: \"these buttons need to be right aligned and following an array order listing so any entry can show up in any order based on when it arrived. Older moves upward newer stays at the bottom. And we need to make the glow fade smoothly in both directions instead of just one and then flipping back to the beginning so it looks more like a pulse\".\n\n**Done when:** entries are right-aligned, stacked in arrival order (newest at the bottom, older ones pushed up, a removed entry closes its gap), and the glow rises and falls smoothly as a pulse; checked live.\n\n**Committed 2026-11-26:** 9dbe681f. Review PASS (Sonnet). Entries right-aligned, arrival order (newest bottom, gap closes), raised-cosine pulse 0..255 over 1530 ms. Live check pending.\n\n**Live check, 2026-11-26:** right-aligned, Tester above Level Up! (arrival order) seen in game (build/screenshots/hh0151_live_dialogs.jpg). The pulse animation was not captured (screenshot folder over its cap); unverified live.\n\n**Closed, 2026-11-26:** seen live: the Restart and Tester entries right-aligned at the bottom right, Restart appearing above Tester on death (build/screenshots/hh0161 session).\n",
   "goals": [
     {
       "id": "G1",

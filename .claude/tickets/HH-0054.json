@@ -1,7 +1,7 @@
 {
   "id": "HH-0054",
   "summary": "Rebuild game dialogs from the panel_building kit (prototype)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,13 +11,15 @@
   ],
   "author": "client",
   "created": "2026-11-24T18:27:53Z",
-  "updated": "2026-11-26T20:27:14Z",
+  "updated": "2026-11-27T04:26:24Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "761b2178"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "Goal (user, 2026-11-24): \"Using this set of sheets, can you reconstruct some of the dialogs in the game such as the character dialog, chat history etc...\"\n\nPrototype only, in `.claude/scratch/panel_kit/`. Kit sheet: `working/sprite_work/panel_building.png` (read only).\n\nSteps:\n1. Slice the kit into named parts by alpha bounding boxes -> `panel_kit.json` + `parts/<name>.png` + labelled contact sheet.\n2. Composer `compose.py`: panel of any size from (style, width, height, background, parts placed): background tile, border and corners per style, optional title divider, inner frames, buttons.\n3. Reconstruct the character dialog and chat history dialog at in-game size and layout (plus one more if quick).\n4. `<dialog>_compare.png` (original left, reconstruction right, same scale) plus each reconstruction at 1x and 2x, reviewed by eye.\n\nDone when: the slice JSON, the composer and the compare images for the character dialog and chat history exist, and they have been reviewed by eye. No game code or staged art changes.\n\n**Status, 2026-11-24:** The user approved the kit (\"It looks significantly better - ship it\") and chose to draw it in the client now. Shipping the kit and the client plan are under way, so this moves out of user_review.\n",
+  "body": "Goal (user, 2026-11-24): \"Using this set of sheets, can you reconstruct some of the dialogs in the game such as the character dialog, chat history etc...\"\n\nPrototype only, in `.claude/scratch/panel_kit/`. Kit sheet: `working/sprite_work/panel_building.png` (read only).\n\nSteps:\n1. Slice the kit into named parts by alpha bounding boxes -> `panel_kit.json` + `parts/<name>.png` + labelled contact sheet.\n2. Composer `compose.py`: panel of any size from (style, width, height, background, parts placed): background tile, border and corners per style, optional title divider, inner frames, buttons.\n3. Reconstruct the character dialog and chat history dialog at in-game size and layout (plus one more if quick).\n4. `<dialog>_compare.png` (original left, reconstruction right, same scale) plus each reconstruction at 1x and 2x, reviewed by eye.\n\nDone when: the slice JSON, the composer and the compare images for the character dialog and chat history exist, and they have been reviewed by eye. No game code or staged art changes.\n\n**Status, 2026-11-24:** The user approved the kit (\"It looks significantly better - ship it\") and chose to draw it in the client now. Shipping the kit and the client plan are under way, so this moves out of user_review.\n\n**Closed, 2026-11-26:** the prototype (slicer, composer, compare images) led to the in-game panel kit (HH-0059 and its sub-tasks, all done); its goal is met and superseded by the shipped kit.\n",
   "comments": [
     {
       "author": "client",
