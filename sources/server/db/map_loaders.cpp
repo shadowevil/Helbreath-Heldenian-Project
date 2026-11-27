@@ -14,8 +14,10 @@ namespace
 	void CopyColumnText(const hb::server::db::content_statement& stmt, int col, char* dest, size_t destSize)
 	{
 		const unsigned char* text = stmt.column_text(col);
-		if (text == nullptr) {
-			if (destSize > 0) {
+		if (text == nullptr)
+		{
+			if (destSize > 0)
+			{
 				dest[0] = 0;
 			}
 			return;
@@ -27,7 +29,8 @@ namespace
 	void ParseWaypointList(const char* waypointStr, char* waypointArray, int maxWaypoints)
 	{
 		std::memset(waypointArray, -1, maxWaypoints);
-		if (waypointStr == nullptr || waypointStr[0] == '\0') {
+		if (waypointStr == nullptr || waypointStr[0] == '\0')
+		{
 			return;
 		}
 
@@ -37,7 +40,8 @@ namespace
 
 		int idx = 0;
 		char* token = std::strtok(buffer, ",");
-		while (token != nullptr && idx < maxWaypoints) {
+		while (token != nullptr && idx < maxWaypoints)
+		{
 			waypointArray[idx++] = static_cast<char>(std::atoi(token));
 			token = std::strtok(nullptr, ",");
 		}
@@ -46,7 +50,8 @@ namespace
 
 bool load_map_base_settings(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -61,14 +66,16 @@ bool load_map_base_settings(hb::server::db::content_source& db, const char* map_
 		" FROM maps WHERE map_name = ? COLLATE NOCASE;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
 	bool ok = false;
-	if (stmt->step()) {
+	if (stmt->step())
+	{
 		int col = 0;
 		CopyColumnText(*stmt, col++, map->m_location_name, sizeof(map->m_location_name));
 		map->m_maximum_object = stmt->column_int(col++);
@@ -103,7 +110,8 @@ bool load_map_base_settings(hb::server::db::content_source& db, const char* map_
 
 bool load_map_teleport_locations(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -112,17 +120,20 @@ bool load_map_teleport_locations(hb::server::db::content_source& db, const char*
 		" FROM map_teleport_locations WHERE map_name = ? COLLATE NOCASE ORDER BY teleport_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxTeleportLoc) continue;
 
-		if (map->m_teleport_loc[idx] == nullptr) {
+		if (map->m_teleport_loc[idx] == nullptr)
+		{
 			map->m_teleport_loc[idx] = new CTeleportLoc;
 		}
 
@@ -141,7 +152,8 @@ bool load_map_teleport_locations(hb::server::db::content_source& db, const char*
 
 bool load_map_initial_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -149,13 +161,15 @@ bool load_map_initial_points(hb::server::db::content_source& db, const char* map
 		"SELECT point_index, x, y FROM map_initial_points WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxInitialPoint) continue;
 
@@ -169,7 +183,8 @@ bool load_map_initial_points(hb::server::db::content_source& db, const char* map
 
 bool load_map_waypoints(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -177,13 +192,15 @@ bool load_map_waypoints(hb::server::db::content_source& db, const char* map_name
 		"SELECT waypoint_index, x, y FROM map_waypoints WHERE map_name = ? COLLATE NOCASE ORDER BY waypoint_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxWaypointCfg) continue;
 
@@ -197,7 +214,8 @@ bool load_map_waypoints(hb::server::db::content_source& db, const char* map_name
 
 bool load_map_no_attack_areas(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -206,13 +224,15 @@ bool load_map_no_attack_areas(hb::server::db::content_source& db, const char* ma
 		" FROM map_no_attack_areas WHERE map_name = ? COLLATE NOCASE ORDER BY area_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxNmr) continue;
 
@@ -229,7 +249,8 @@ bool load_map_no_attack_areas(hb::server::db::content_source& db, const char* ma
 
 bool load_map_npc_avoid_rects(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -238,13 +259,15 @@ bool load_map_npc_avoid_rects(hb::server::db::content_source& db, const char* ma
 		" FROM map_npc_avoid_rects WHERE map_name = ? COLLATE NOCASE ORDER BY rect_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxMgar) continue;
 
@@ -261,7 +284,8 @@ bool load_map_npc_avoid_rects(hb::server::db::content_source& db, const char* ma
 
 bool load_map_spot_mob_generators(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -271,13 +295,15 @@ bool load_map_spot_mob_generators(hb::server::db::content_source& db, const char
 		" FROM map_spot_mob_generators WHERE map_name = ? COLLATE NOCASE ORDER BY generator_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxSpotMobGenerator) continue;
 
@@ -308,7 +334,8 @@ bool load_map_spot_mob_generators(hb::server::db::content_source& db, const char
 
 bool load_map_fish_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -316,13 +343,15 @@ bool load_map_fish_points(hb::server::db::content_source& db, const char* map_na
 		"SELECT point_index, x, y FROM map_fish_points WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxFishPoint) continue;
 
@@ -337,7 +366,8 @@ bool load_map_fish_points(hb::server::db::content_source& db, const char* map_na
 
 bool load_map_mineral_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -345,13 +375,15 @@ bool load_map_mineral_points(hb::server::db::content_source& db, const char* map
 		"SELECT point_index, x, y FROM map_mineral_points WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxMineralPoint) continue;
 
@@ -366,7 +398,8 @@ bool load_map_mineral_points(hb::server::db::content_source& db, const char* map
 
 bool load_map_strategic_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -375,17 +408,20 @@ bool load_map_strategic_points(hb::server::db::content_source& db, const char* m
 		" FROM map_strategic_points WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxStrategicPoints) continue;
 
-		if (map->m_strategic_point_list[idx] == nullptr) {
+		if (map->m_strategic_point_list[idx] == nullptr)
+		{
 			map->m_strategic_point_list[idx] = new CStrategicPoint;
 		}
 
@@ -401,7 +437,8 @@ bool load_map_strategic_points(hb::server::db::content_source& db, const char* m
 
 bool load_map_energy_sphere_creation_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -410,13 +447,15 @@ bool load_map_energy_sphere_creation_points(hb::server::db::content_source& db, 
 		" FROM map_energy_sphere_creation WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxEnergySpheres) continue;
 
@@ -432,7 +471,8 @@ bool load_map_energy_sphere_creation_points(hb::server::db::content_source& db, 
 
 bool load_map_energy_sphere_goal_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -441,13 +481,15 @@ bool load_map_energy_sphere_goal_points(hb::server::db::content_source& db, cons
 		" FROM map_energy_sphere_goal WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxEnergySpheres) continue;
 
@@ -465,7 +507,8 @@ bool load_map_energy_sphere_goal_points(hb::server::db::content_source& db, cons
 
 bool load_map_strike_points(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -475,13 +518,15 @@ bool load_map_strike_points(hb::server::db::content_source& db, const char* map_
 		" FROM map_strike_points WHERE map_name = ? COLLATE NOCASE ORDER BY point_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxStrikePoints) continue;
 
@@ -509,7 +554,8 @@ bool load_map_strike_points(hb::server::db::content_source& db, const char* map_
 
 bool load_map_item_events(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -518,13 +564,15 @@ bool load_map_item_events(hb::server::db::content_source& db, const char* map_na
 		" FROM map_item_events WHERE map_name = ? COLLATE NOCASE ORDER BY event_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxItemEvents) continue;
 
@@ -545,7 +593,8 @@ bool load_map_item_events(hb::server::db::content_source& db, const char* map_na
 
 bool load_map_heldenian_towers(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -554,13 +603,15 @@ bool load_map_heldenian_towers(hb::server::db::content_source& db, const char* m
 		" FROM map_heldenian_towers WHERE map_name = ? COLLATE NOCASE ORDER BY tower_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxHeldenianTower) continue;
 
@@ -576,7 +627,8 @@ bool load_map_heldenian_towers(hb::server::db::content_source& db, const char* m
 
 bool load_map_heldenian_gate_doors(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -585,13 +637,15 @@ bool load_map_heldenian_gate_doors(hb::server::db::content_source& db, const cha
 		" FROM map_heldenian_gate_doors WHERE map_name = ? COLLATE NOCASE ORDER BY door_index;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	while (stmt->step()) {
+	while (stmt->step())
+	{
 		int idx = stmt->column_int(0);
 		if (idx < 0 || idx >= hb::server::map::MaxHeldenianDoor) continue;
 
@@ -613,7 +667,8 @@ bool load_map_npcs(hb::server::db::content_source& db, const char* map_name, CMa
 
 bool load_map_apocalypse_boss(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -622,13 +677,15 @@ bool load_map_apocalypse_boss(hb::server::db::content_source& db, const char* ma
 		" FROM map_apocalypse_boss WHERE map_name = ? COLLATE NOCASE;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	if (stmt->step()) {
+	if (stmt->step())
+	{
 		map->m_apocalypse_boss_mob_npc_id = stmt->column_int(0);
 		map->m_apocalypse_boss_mob = hb::shared::geometry::GameRectangle(
 			stmt->column_int(1),
@@ -643,7 +700,8 @@ bool load_map_apocalypse_boss(hb::server::db::content_source& db, const char* ma
 
 bool load_map_dynamic_gate(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
@@ -652,13 +710,15 @@ bool load_map_dynamic_gate(hb::server::db::content_source& db, const char* map_n
 		" FROM map_dynamic_gate WHERE map_name = ? COLLATE NOCASE;";
 
 	auto stmt = db.prepare(sql);
-	if (!stmt) {
+	if (!stmt)
+	{
 		return false;
 	}
 
 	stmt->bind_text(1, map_name);
 
-	if (stmt->step()) {
+	if (stmt->step())
+	{
 		map->m_dynamic_gate_type = static_cast<char>(stmt->column_int(0));
 		map->m_dynamic_gate_coord = hb::shared::geometry::GameRectangle(
 			stmt->column_int(1),
@@ -677,12 +737,14 @@ bool load_map_dynamic_gate(hb::server::db::content_source& db, const char* map_n
 
 bool load_map_config(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	if (!db || map_name == nullptr || map == nullptr) {
+	if (!db || map_name == nullptr || map == nullptr)
+	{
 		return false;
 	}
 
 	// Load all components
-	if (!load_map_base_settings(db, map_name, map)) {
+	if (!load_map_base_settings(db, map_name, map))
+	{
 		hb::logger::log("MapInfo SQLite: failed to load base settings for map {}", map_name);
 		return false;
 	}

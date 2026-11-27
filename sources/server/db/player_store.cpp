@@ -962,7 +962,6 @@ bool insert_account_record(account_db* db, const AccountDbAccountData& data)
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: account insert prepare failed: {}", db->last_error());
 		return false;
 	}
@@ -983,7 +982,6 @@ bool insert_account_record(account_db* db, const AccountDbAccountData& data)
 
 	if (!ok)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: account insert failed: {}", db->last_error());
 	}
 
@@ -1009,7 +1007,6 @@ bool insert_character_record(account_db* db, const AccountDbCharacterData& data)
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: character insert prepare failed: {}", db->last_error());
 		return false;
 	}
@@ -1050,7 +1047,6 @@ bool insert_character_record(account_db* db, const AccountDbCharacterData& data)
 
 	if (!ok)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: character insert failed: {}", db->last_error());
 	}
 
@@ -1091,7 +1087,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	// Helper: capture the real SQLite error before ROLLBACK clears it
 	auto FailAndRollback = [&](const char* stage)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: save snapshot failed at [{}]: {}", stage, db->last_error());
 		player_rollback(db);
 	};
@@ -1125,7 +1120,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	auto stmt = db->prepare(upsertSql);
 	if (!stmt)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: save snapshot upsert prepare failed: {}", db->last_error());
 		player_rollback(db);
 		return false;
@@ -1202,7 +1196,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 
 	if (!ok)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: save snapshot upsert bind failed at idx {}: {}", idx - 1, db->last_error());
 		stmt.reset();
 		player_rollback(db);
@@ -1212,7 +1205,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	int stepRc = stmt->step();
 	if (stepRc != player_done)
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: save snapshot upsert step failed (rc={}): {}", stepRc, db->last_error());
 		stmt.reset();
 		player_rollback(db);
@@ -1237,7 +1229,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	{
 		if (!(stmt = db->prepare(deleteSql)))
 		{
-			char logMsg[512] = {};
 			hb::logger::error("SQLite: save snapshot delete prepare failed: {} | SQL: {}", db->last_error(), deleteSql);
 			player_rollback(db);
 			return false;
@@ -1247,7 +1238,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 		stmt.reset();
 		if (rc != player_done)
 		{
-			char logMsg[512] = {};
 			hb::logger::error("SQLite: save snapshot delete step failed (rc={}): {} | SQL: {}", rc, db->last_error(), deleteSql);
 			player_rollback(db);
 			return false;
@@ -1264,7 +1254,6 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 
 	if (!(stmt = db->prepare(insertItemSql)))
 	{
-		char logMsg[512] = {};
 		hb::logger::error("SQLite: save snapshot item insert prepare failed: {}", db->last_error());
 		player_rollback(db);
 		return false;
@@ -1308,13 +1297,11 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 			ok = rc == player_done;
 			if (!ok)
 			{
-				char logMsg[512] = {};
 				hb::logger::error("SQLite: save snapshot item[{}] step failed (rc={}): {}", i, rc, db->last_error());
 			}
 		}
 		else
 		{
-			char logMsg[256] = {};
 			hb::logger::error("SQLite: save snapshot item[{}] bind failed", i);
 		}
 		if (!ok)

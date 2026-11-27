@@ -1,0 +1,21 @@
+{
+  "id": "HH-0183",
+  "summary": "hb_driver db snapshot step calls extract_databases.py with arguments it never supported",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:13:32Z",
+  "updated": "2026-11-27T11:13:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The hb_driver tooling points its database-snapshot step at the wrong script. `.claude/tools/agent_mcp/hb_driver/common.py:26` (as of 2026-11-27) sets `db_snapshot_script` to `sources/database/extract_databases.py` and calls it with `save --label ... --schemas`, arguments that script has never supported. It looks like a stale or wrong path to a separate db_snapshot script.\n\n| item | value |\n|---|---|\n| reference | `.claude/tools/agent_mcp/hb_driver/common.py:26` (code read, HH-0149 editor) |\n| arguments passed | `save --label ... --schemas` (code read) |\n| extract_databases.py supports them | no (code read) |\n| does any flow call it today | unverified |\n| a db_snapshot.py anywhere | unverified |\n\n**Done when:** the snapshot step points at a script that exists and takes those arguments (or the step is removed if nothing uses it), and the flow that calls it runs once without error.\n\nSource: HH-0149 editor report, 2026-11-27.\n"
+}
