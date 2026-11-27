@@ -1,4 +1,5 @@
 #include "action_controller.h"
+#include "reconcile.h"
 
 #include "game/action/action_def.h"
 #include "game/action/action_timing.h"
@@ -166,17 +167,38 @@ bool action_controller::is_in_flight(uint16_t seq) const
 	return find(seq) >= 0;
 }
 
-bool action_controller::retire(uint16_t seq)
+std::optional<in_flight_request> action_controller::retire(uint16_t seq)
 {
 	const int position = find(seq);
 	if (position < 0)
 	{
-		return false;
+		return std::nullopt;
 	}
+	const in_flight_request request = m_ring[(m_ring_head + position) % in_flight_capacity];
 	for (int retired = 0; retired <= position; ++retired)
 	{
 		pop_oldest();
 	}
+	return request;
+}
+
+bool action_controller::on_confirm(uint16_t seq)
+{
+	if (!retire(seq))
+	{
+		return false;
+	}
+	reset_retries();
+	return true;
+}
+
+bool action_controller::use_retry()
+{
+	if (m_retries >= max_reject_retries)
+	{
+		return false;
+	}
+	m_retries++;
 	return true;
 }
 
@@ -201,15 +223,34 @@ void action_controller::pop_oldest()
 	}
 }
 
-void action_controller::on_reject()
+void action_controller::on_reject(uint32_t now, uint32_t wait_ms)
 {
 	clear_in_flight();
 	m_motion_end = 0;
+	if (m_state == controller_state::locked)
+	{
+		return;
+	}
 	if (m_state == controller_state::acting)
 	{
 		m_action = Type::stop;
 		m_ends_at = m_sent_at + turn_floor_ms;
+		if (wait_ms > 0)
+		{
+			m_ends_at = later(m_ends_at, now + wait_ms);
+		}
+		return;
 	}
+	if (wait_ms == 0)
+	{
+		return;
+	}
+	// Free by time, but the server wants a wait: a lock of its own, with no hold after it (a swing's hold already
+	// running is kept).
+	m_action = Type::stop;
+	m_hold_ms = 0;
+	m_ends_at = now + wait_ms;
+	m_state = controller_state::acting;
 }
 
 void action_controller::on_damaged(int reaction, uint32_t now, const timing_status& status, bool while_walking)

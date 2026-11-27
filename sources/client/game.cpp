@@ -57,6 +57,7 @@
 #include "item_name_formatter.h"
 #include "combat_system.h"
 #include "action/intent_resolver.h"
+#include "action/reconcile.h"
 #include "inventory_manager.h"
 #include "magic_casting_system.h"
 #include "build_item_manager.h"
@@ -4842,24 +4843,41 @@ namespace
 		}
 	}
 
-	// A reject moved the local player from its predicted tile to the server's (HH-0134: a snap until C7).
-	void journal_reconcile(short predicted_x, short predicted_y, short server_x, short server_y)
+	// A matched reject put the local player from its predicted tile on the server's (HH-0134 reconcile): how it was
+	// drawn there (mode; offset_x/y = the drawn position from the server tile's centre, in px; tiles = that distance)
+	// and what the walk does next (then; retries = re-path or wait follow-ups since the last confirm).
+	void journal_reconcile(short predicted_x, short predicted_y, short server_x, short server_y, uint8_t reason,
+		hb::client::action::correction::type mode, float offset_x, float offset_y, hb::client::action::follow_up::type then,
+		uint32_t wait_ms, uint8_t retries)
 	{
 		hb::client::journal_record(hb::client::journal_channel::state_player, "reconcile", [&](hb::client::journal_fields& fields)
 		{
-			fields.add("mode", "snap").add("from_x", predicted_x).add("from_y", predicted_y)
-				.add("to_x", server_x).add("to_y", server_y)
-				.add("tiles", std::max(std::abs(predicted_x - server_x), std::abs(predicted_y - server_y)));
+			fields.add("mode", hb::client::action::to_string(mode))
+				.add("reason", hb::shared::action::to_string(static_cast<motion_reject::type>(reason)))
+				.add("from_x", predicted_x).add("from_y", predicted_y).add("to_x", server_x).add("to_y", server_y)
+				.add("offset_x", offset_x).add("offset_y", offset_y)
+				.add("tiles", hb::client::action::correction_tiles(offset_x, offset_y))
+				.add("then", hb::client::action::to_string(then)).add("wait_ms", wait_ms).add("retries", retries);
 		});
 	}
 #endif
 
-	// A refused step into a tile the player cannot enter now: 3.82's MoveReject (the bump sound, the blocked-move
-	// memory the path finder steers around).
-	bool is_blocked_step(uint8_t reason)
+	// The 3.82 MoveReject sound of a refused step.
+	void play_bump_sound(short player_type)
 	{
-		return reason == motion_reject::blocked_entity || reason == motion_reject::blocked_terrain
-			|| reason == motion_reject::held;
+		switch (player_type)
+		{
+		case 1:
+		case 2:
+		case 3:
+			audio_manager::get().play_game_sound(sound_type::character, 12, 0);
+			break;
+		case 4:
+		case 5:
+		case 6:
+			audio_manager::get().play_game_sound(sound_type::character, 13, 0);
+			break;
+		}
 	}
 
 }
@@ -4902,7 +4920,7 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 
 	switch (response) {
 	case Confirm::MotionConfirm:
-		controller.retire(reply->seq);
+		controller.on_confirm(reply->seq);
 		break;
 
 	case Confirm::MotionReject:
@@ -4912,43 +4930,79 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 		if (!pkt) return;
 		// Stale: the answer to a request already given up (sent before an earlier reject or a teleport). The
 		// earlier reject has placed the player; this one must not move it again.
-		if (!controller.retire(pkt->seq)) return;
+		const std::optional<hb::client::action::in_flight_request> rejected = controller.retire(pkt->seq);
+		if (!rejected) return;
+		namespace action = hb::client::action;
+
+		// The drawn position, from the server tile's centre: the predicted tile plus its slide at the map's frame time
+		// (as set_owner carries a slide), read before set_owner moves the player and resets the vacated tile's slide.
+		const uint32_t frame_time = m_map_data->m_frame_time;
+		const short predicted_x = m_player->m_player_x;
+		const short predicted_y = m_player->m_player_y;
+		float offset_x = static_cast<float>((predicted_x - pkt->x) * 32);
+		float offset_y = static_cast<float>((predicted_y - pkt->y) * 32);
+		const int cell_x = predicted_x - m_map_data->m_pivot_x;
+		const int cell_y = predicted_y - m_map_data->m_pivot_y;
+		if (cell_x >= 0 && cell_x < MapDataSizeX && cell_y >= 0 && cell_y < MapDataSizeY)
+		{
+			EntityMotion slide = m_map_data->m_data[cell_x][cell_y].m_motion;
+			slide.update(frame_time);
+			offset_x += slide.m_current_offset_x;
+			offset_y += slide.m_current_offset_y;
+		}
+		const action::correction::type mode = action::correction_for(predicted_x == pkt->x && predicted_y == pkt->y,
+			offset_x, offset_y);
+		action::reject_plan plan = action::plan_reject(pkt->reason, pkt->wait_ms);
+		if (plan.then != action::follow_up::stop && !controller.use_retry())
+		{
+			plan.then = action::follow_up::stop;
+		}
 #ifdef DEF_CLAUDE_TESTING
-		journal_reconcile(m_player->m_player_x, m_player->m_player_y, pkt->x, pkt->y);
+		journal_reconcile(predicted_x, predicted_y, pkt->x, pkt->y, pkt->reason, mode, offset_x, offset_y, plan.then,
+			plan.wait_ms, controller.retries());
 #endif
-		const bool blocked = is_blocked_step(pkt->reason);
+
 		m_player->m_player_x = pkt->x;
 		m_player->m_player_y = pkt->y;
 		if (pkt->dir >= 1 && pkt->dir <= 8)
 		{
 			m_player->m_player_dir = static_cast<direction>(pkt->dir); // the server's facing
 		}
-		m_player->m_Controller.set_command(Type::stop);
-		m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
+		// Re-path and wait keep the command and destination: the walk goes on from the server tile once the lock ends.
+		if (plan.then == action::follow_up::stop)
+		{
+			m_player->m_Controller.set_command(Type::stop);
+			m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
+			controller.reset_retries();
+		}
 		// The server follows a blocked step with a NullAction broadcast carrying the player's appearance and status.
-		m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+		const bool placed = m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 			m_player->m_playerAppearance,
 			m_player->m_playerStatus, m_player->m_player_name,
 			Type::stop, 0, 0, 0,
-			0, blocked ? 7 : 0);
-		controller.on_reject();
-		on_game()->m_is_get_pointing_mode = false;
-		m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
-		if (blocked)
+			0, plan.bump ? 7 : 0);
+		// The camera follows the player's slide every frame (Screen_OnGame), so a glide moves it smoothly too. none: the
+		// predicted tile is the server's and its own slide ends there.
+		if (placed && mode != action::correction::none)
 		{
-			m_player->m_Controller.set_prev_move_blocked(true);
-			switch (m_player->m_player_type) {
-			case 1:
-			case 2:
-			case 3:
-				audio_manager::get().play_game_sound(sound_type::character, 12, 0);
-				break;
-			case 4:
-			case 5:
-			case 6:
-				audio_manager::get().play_game_sound(sound_type::character, 13, 0);
-				break;
+			EntityMotion& motion = m_map_data->m_data[pkt->x - m_map_data->m_pivot_x][pkt->y - m_map_data->m_pivot_y].m_motion;
+			if (mode == action::correction::glide)
+			{
+				motion.glide_from(offset_x, offset_y, frame_time, action::glide_ms);
 			}
+			else
+			{
+				motion.bump();
+			}
+		}
+		controller.on_reject(GameClock::get_time_ms(), plan.wait_ms);
+		on_game()->m_is_get_pointing_mode = false;
+		if (plan.bump)
+		{
+			// The refused tile, which the path finder steers around on the next step.
+			m_player->m_Controller.set_prev_move(rejected->to_x, rejected->to_y);
+			m_player->m_Controller.set_prev_move_blocked(true);
+			play_bump_sound(m_player->m_player_type);
 		}
 		break;
 	}
@@ -4992,7 +5046,7 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 		}
 		m_map_data->shift_map_data(move_dir);
 		read_map_data(map_x, map_y, map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm));
-		controller.retire(pkt->seq);
+		controller.on_confirm(pkt->seq);
 	}
 	break;
 	}
@@ -5229,6 +5283,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 				}
 				// Left click while moving: update destination immediately
 				m_player->m_Controller.set_destination(tile_x, tile_y);
+				m_player->m_Controller.action().reset_retries();
 			}
 			else if (right_button != 0)
 			{
@@ -5335,6 +5390,7 @@ namespace
 			action_type = static_cast<uint16_t>(intent.attack_type);
 		}
 		controller.set_destination(dest_x, dest_y);
+		controller.action().reset_retries(); // a new move or attack command
 		if (intent.plan_turn)
 		{
 			controller.calculate_player_turn(game.m_player->m_player_x, game.m_player->m_player_y, game.m_map_data.get());

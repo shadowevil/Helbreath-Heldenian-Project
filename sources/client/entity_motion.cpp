@@ -57,6 +57,28 @@ void EntityMotion::start_move_with_offset(direction dir, uint32_t currentTime, u
 }
 
 //=============================================================================
+// glide_from - Slide from a correction offset to the tile centre (no direction)
+//=============================================================================
+void EntityMotion::glide_from(float off_x, float off_y, uint32_t now, uint32_t duration)
+{
+    if (duration == 0)
+    {
+        bump();
+        return;
+    }
+    m_direction = direction{};
+    m_start_time = now;
+    m_duration = duration;
+    m_progress = 0.0f;
+    m_is_moving = true;
+    m_start_offset_x = off_x;
+    m_start_offset_y = off_y;
+    m_current_offset_x = off_x;
+    m_current_offset_y = off_y;
+    m_has_pending = false;
+}
+
+//=============================================================================
 // queue_move - Queue a follow-up movement for seamless chaining
 //=============================================================================
 void EntityMotion::queue_move(direction dir, uint32_t duration)

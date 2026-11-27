@@ -141,15 +141,16 @@ namespace
 		// Seamless tile transition. Cardinal directions (N/S/E/W) only move ONE axis: when changing from diagonal to
 		// cardinal, the unused axis has a residual offset that would cause unwanted lateral movement, so only the axes
 		// the new direction uses keep their offset. This may cause a small instant jump (1-3 pixels) but prevents the
-		// sliding effect during cardinal movement.
+		// sliding effect during cardinal movement. A reconcile glide (direction 0, EntityMotion::glide_from) keeps both:
+		// its offset is a correction toward this step's origin, not a sideways drift.
 		int16_t std_start_x, std_start_y;
 		EntityMotion::get_direction_start_offset(dir, std_start_x, std_start_y);
-		const bool same_dir = (old.dir == dir);
+		const bool keep_both = (old.dir == dir) || (old.dir == 0);
 		const bool uses_x = (std_start_x != 0);
 		const bool uses_y = (std_start_y != 0);
-		const float new_offset_x = (same_dir || uses_x) ? (old.offset_x + static_cast<float>(std_start_x))
+		const float new_offset_x = (keep_both || uses_x) ? (old.offset_x + static_cast<float>(std_start_x))
 			: static_cast<float>(std_start_x);
-		const float new_offset_y = (same_dir || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
+		const float new_offset_y = (keep_both || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
 			: static_cast<float>(std_start_y);
 		motion.start_move_with_offset(dir, time, ends_at, new_offset_x, new_offset_y);
 	}

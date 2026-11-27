@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace hb::client::action
 {
@@ -97,13 +98,24 @@ public:
 	[[nodiscard]] bool is_in_flight(uint16_t seq) const;
 
 	// A reply (confirm or reject) to the request with this seq: retires that entry and every older one (replies come
-	// in send order on one stream, so an older unanswered request was dropped). False, retiring nothing, when the seq
-	// is not in flight (stale).
-	bool retire(uint16_t seq);
+	// in send order on one stream, so an older unanswered request was dropped) and returns the request. Empty,
+	// retiring nothing, when the seq is not in flight (stale).
+	std::optional<in_flight_request> retire(uint16_t seq);
 
-	// The server refused a request (already retired) and snapped the player back: the ring is cleared, the slide is
-	// gone, and a running lock ends turn_floor_ms after the last send (the swing floor still holds).
-	void on_reject();
+	// A confirm: retire(seq), and a matched one starts the reject retry count again. False when stale.
+	bool on_confirm(uint16_t seq);
+
+	// The server refused a request (already retired) and the player was put on its tile: the ring is cleared, the
+	// slide is gone, and a running lock ends turn_floor_ms after the last send (the swing floor still holds). wait_ms
+	// > 0 (the server's wait, too_fast) also locks until at least now + wait_ms, from any state but dead.
+	void on_reject(uint32_t now, uint32_t wait_ms);
+
+	// A reject wants to re-path or wait: true, counting it, while fewer than max_reject_retries (reconcile.h) ran in a
+	// row since the last confirm, stop or new command; false once they are spent (the walk stops).
+	bool use_retry();
+
+	// Start the retry count again: a reject ended the walk, or the user gave a new move or attack command.
+	void reset_retries() { m_retries = 0; }
 
 	// The local player was hit (Damage or DamageMove): locked until that reaction has played. An interruptible action
 	// (Magic) is cut short; any other keeps its own end if that is later. A swing's or cast's move hold still follows the
@@ -130,6 +142,8 @@ public:
 
 	[[nodiscard]] uint8_t in_flight() const { return m_in_flight; }
 
+	[[nodiscard]] uint8_t retries() const { return m_retries; }
+
 	// Client ms the last step's slide ends (0 = none): the drawn slide of the next step chains from it (HH-0141).
 	[[nodiscard]] uint32_t motion_end() const { return m_motion_end; }
 
@@ -146,6 +160,7 @@ private:
 	uint8_t m_ring_head = 0;
 	uint8_t m_in_flight = 0;   // entries in m_ring
 	uint16_t m_next_seq = 0;   // the seq the next request gets
+	uint8_t m_retries = 0;     // re-path or wait follow-ups since the last confirm
 
 	// The ring position (0 = oldest) of the request with this seq, or -1.
 	[[nodiscard]] int find(uint16_t seq) const;

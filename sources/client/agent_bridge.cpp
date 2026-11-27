@@ -221,7 +221,7 @@ namespace hb::client
 		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
-		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied dx dy"},
+		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3507,9 +3507,10 @@ namespace hb::client
 	// reconcile in the journal (state.player: motion_sent, motion_reply, reconcile).
 	//   step {dir, run, allow_occupied}: one predicted step toward dir (1-8), skipping the client's tile gate, as the
 	//     walk sends it
-	//   burst {dir, n, run, allow_occupied}: n predicted steps (1..in_flight_capacity) back to back, ignoring the
-	//     lock: the later ones are over the server's budget. One burst per 10 s; an early one is refused, the
-	//     error naming the cooldown_ms left
+	//   burst {dir, n, run, allow_occupied, resume}: n predicted steps (1..in_flight_capacity) back to back, ignoring
+	//     the lock: the later ones are over the server's budget. One burst per 10 s; an early one is refused, the
+	//     error naming the cooldown_ms left. resume: true leaves the walk commanded to the last step's tile (Move or
+	//     Run), so a too_fast wait or a re-path resumes it (step takes resume too)
 	//   forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction
 	//   status: the reply fields only
 	// step and burst refuse a path with an entity on it unless allow_occupied is true (the entity-bump test). The
@@ -3576,8 +3577,10 @@ namespace hb::client
 			{
 				int steps = 1;
 				bool allow_occupied = false;
+				bool resume = false;
 				if ((name == "burst" && !read_int(args, "n", true, 1, motion_test_max_burst, steps, error))
-					|| !read_bool(args, "allow_occupied", allow_occupied, error))
+					|| !read_bool(args, "allow_occupied", allow_occupied, error)
+					|| !read_bool(args, "resume", resume, error))
 				{
 					return true;
 				}
@@ -3609,6 +3612,13 @@ namespace hb::client
 				for (int step = 0; step < steps; ++step)
 				{
 					active_game.send_step(step_action, move_dir);
+				}
+				if (resume)
+				{
+					// Walk on to the last step's tile: a re-path or wait reconcile keeps this command and goes on
+					// from the server tile once the lock ends
+					player.m_Controller.set_command(static_cast<char>(step_action));
+					player.m_Controller.set_destination(static_cast<short>(end_x), static_cast<short>(end_y));
 				}
 			}
 		}

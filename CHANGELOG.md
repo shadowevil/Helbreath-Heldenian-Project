@@ -476,3 +476,5 @@ Client packet size checks (HH-0211): every client message handler reads only wha
 Anti-aliasing strengths are applied when the game starts rather than by the splash screen (HH-0216).
 
 Party member list works (HH-0218): the server answers the client's member-list request again, so the party dialog lists every member (as in 3.82, it fills in when the party forms and on Members).
+
+Smooth corrections (HH-0134 C7): when the server refuses a step, the player glides back to the server's tile over 200 ms instead of snapping (a snap only beyond 1.5 tiles); late replies to steps already moved past are ignored. Walking into a player or monster bumps and walks around it, a wall stops you, and moving too fast waits briefly and carries on.

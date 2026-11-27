@@ -80,6 +80,11 @@ struct EntityMotion {
     // offsetX, offsetY: The starting offset (can be outside normal [-32, 0] range for seamless transitions)
     void start_move_with_offset(direction dir, uint32_t currentTime, uint32_t end_time, float offsetX, float offsetY);
 
+    // Slide from offset (off_x, off_y) to the tile centre over duration ms from now, with no direction: a correction
+    // to the server's tile (HH-0134 reconcile). A queued move is dropped. Direction 0 tells a step that chains from it
+    // to keep both axes of the offset (map_data.cpp start_tile_slide). duration 0 is drawn at the centre at once.
+    void glide_from(float off_x, float off_y, uint32_t now, uint32_t duration);
+
     // Queue a follow-up move (called when move arrives while still interpolating)
     void queue_move(direction dir, uint32_t duration);
 
