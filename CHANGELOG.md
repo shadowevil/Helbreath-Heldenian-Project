@@ -425,3 +425,9 @@ Server internals (HH-0195): removed the unused log socket the server opened to i
 Login server (HH-0192, HH-0194): a login connection that closes without sending anything is now noticed and freed (before, 2000 such connections would have filled every login slot), and polling login sockets no longer runs or restarts the shared network thread pool on the main thread. A peer that half-closes after sending a request no longer gets a reply; the game client never does this.
 
 Login server (HH-0191): a closed login connection is freed at once; before, every one was kept in memory, socket included, for the life of the server.
+
+Login server (HH-0193): a login connection that sends no complete message within 12 s of connecting is dropped and logged on the security channel (rate-limited), so silent connections can no longer fill the login slots. Character select is unaffected.
+
+Server internals (HH-0196): removed the logout-hack check field, which nothing had read since the switch to async sockets. No behaviour change.
+
+Skills dialog (HH-0198): rows use the original 3.82 colours again: dark blue for usable skills, white when hovered, near-black for unusable ones, with no drop shadow.

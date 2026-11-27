@@ -52,7 +52,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_player_kill_count = 0;
 	m_reward_gold = 0;
 	m_cur_weight_load = 0;
-	m_logout_hack_check = 0;
 
 	// Charges
 	m_add_trans_mana = 0;

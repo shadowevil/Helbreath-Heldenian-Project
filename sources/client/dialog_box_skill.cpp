@@ -40,6 +40,10 @@ void DialogBox_Skill::on_draw()
 	// original sprite frame and title bar
 	draw_tall_frame(tall_frame::stone, sX, sY, 1, tall_panel::scrollbar);
 
+	static constexpr hb::shared::render::Color row_normal{34, 30, 120};
+	static constexpr hb::shared::render::Color row_hover{255, 255, 255};
+	static constexpr hb::shared::render::Color row_unusable{5, 5, 5};
+
 	switch (m_mode) {
 	case 0:
 		for (i = 0; i < 17; i++)
@@ -48,34 +52,13 @@ void DialogBox_Skill::on_draw()
 				std::snprintf(temp, sizeof(temp), "%s", m_game->m_skill_cfg_list[i + m_scroll_position]->m_name.c_str());
 				CMisc::replace_string(temp, '-', ' ');
 				temp2 = std::format("{:3}%", m_game->m_skill_cfg_list[i + m_scroll_position]->m_level);
-				if ((mouse_x >= sX + 25) && (mouse_x <= sX + 166) && (mouse_y >= sY + 45 + i * 15) && (mouse_y <= sY + 59 + i * 15))
-				{
-					if ((m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable == true)
-						&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0))
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::selected);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::selected);
-					}
-					else
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::disabled);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::disabled);
-					}
-				}
-				else
-				{
-					if ((m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable == true)
-						&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0))
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::body);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::body);
-					}
-					else
-					{
-						put_string(sX + 30, sY + 45 + i * 15, temp, hb::client::dialog_text::role::disabled);
-						put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), hb::client::dialog_text::role::disabled);
-					}
-				}
+				// The 3.82 row colours (Game.cpp DrawDialogBox_Skill): white under the cursor, dark blue at rest, near-black when unusable
+				const bool hovered = (mouse_x >= sX + 25) && (mouse_x <= sX + 166) && (mouse_y >= sY + 45 + i * 15) && (mouse_y <= sY + 59 + i * 15);
+				const bool usable = m_game->m_skill_cfg_list[i + m_scroll_position]->m_is_useable
+					&& (m_game->m_skill_cfg_list[i + m_scroll_position]->m_level != 0);
+				const auto& row_color = !usable ? row_unusable : (hovered ? row_hover : row_normal);
+				put_string(sX + 30, sY + 45 + i * 15, temp, row_color);
+				put_string(sX + 183, sY + 45 + i * 15, temp2.c_str(), row_color);
 
 				// The kit's white-mask arrows, tinted as the sprite frames were
 				static constexpr hb::shared::render::Color arrow_dark{1, 1, 1};

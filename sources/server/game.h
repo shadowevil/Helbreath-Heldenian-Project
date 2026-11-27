@@ -74,6 +74,7 @@ constexpr int MaxRewardGold             = 99999999;
 
 // Timing constants (milliseconds)
 constexpr int ClientTimeout             = 30000;
+constexpr int login_first_message_timeout = 12000;	// a login connection with no complete message this long after accept is dropped (HH-0193)
 constexpr int SpUpTime                  = 10000;
 constexpr int PoisonTime                = 12000;
 constexpr int HpUpTime                  = 15000;
@@ -241,6 +242,7 @@ struct LoginClient
 
 	// Never reused, so a queued message from a deleted login client is told apart from one in the same slot (HH-0190)
 	std::uint64_t connection_id = 0;
+	std::uint32_t accept_time = 0;	// GameClock ms at accept; bounds the wait for the first message (HH-0193)
 	~LoginClient();
 	hb::shared::net::ASIOSocket* sock;
 	char ip[21];

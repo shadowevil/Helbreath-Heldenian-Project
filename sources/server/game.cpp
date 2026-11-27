@@ -492,6 +492,7 @@ bool CGame::accept_login_from_async(asio::ip::tcp::socket&& peer)
 		{
 			p = new LoginClient(G_pIOPool->get_context());
 			p->connection_id = ++m_last_connection_id;
+			p->accept_time = GameClock::GetTimeMS();
 			p->sock->accept_from_socket(std::move(peer));
 			std::memset(p->ip, 0, sizeof(p->ip));
 			p->sock->get_peer_address(p->ip);
@@ -3957,6 +3958,26 @@ void CGame::check_client_response_time()
 	   */
 
 	time = GameClock::GetTimeMS();
+
+	// A login connection is closed after its first message is handled, so any live one is still waiting for it
+	// (HH-0193). The drop log is capped: a flood of silent connections must not flood the log.
+	static hb::server::refusal_log_limiter login_timeout_log;
+	for (int i = 0; i < MaxClientLoginSock; i++) {
+		const LoginClient* lc = _lclients[i];
+		if (lc == nullptr || (time - lc->accept_time) <= static_cast<uint32_t>(login_first_message_timeout)) continue;
+
+		const hb::server::refusal_log_limiter::verdict logged = login_timeout_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<log_channel::security>("{} further login timeout(s) not logged", logged.suppressed);
+		}
+		if (logged.log)
+		{
+			hb::logger::warn<log_channel::security>("Login connection from {} dropped: no complete message within {} ms",
+				lc->ip, login_first_message_timeout);
+		}
+		delete_login_client(i);
+	}
 
 	for(int i = 1; i < MaxClients; i++) {
 		if (m_client_list[i] != 0) {

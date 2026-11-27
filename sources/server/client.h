@@ -324,7 +324,6 @@ public:
 
 	uint32_t m_speed_hack_check_time;
 	int   m_speed_hack_check_exp;		
-	uint32_t m_logout_hack_check;
 
 	uint32_t m_initial_check_time_received;
 	uint32_t m_initial_check_time;

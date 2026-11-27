@@ -484,7 +484,6 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		if ((m_game->m_map_list[m_game->m_client_list[target_h]->m_map_index]->m_is_attack_enabled == false)) return;
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0)) return;
 		if ((m_game->m_client_list[target_h]->m_party_id != 0) && (party_id == m_game->m_client_list[target_h]->m_party_id)) return;
-		m_game->m_client_list[target_h]->m_logout_hack_check = time;
 
 		if (attacker_type == hb::shared::owner_class::Player) {
 			if (m_game->m_client_list[attacker_h]->m_is_safe_attack_mode) {
@@ -951,7 +950,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 
 		// 01-12-17
 		if ((m_game->m_client_list[target_h]->m_party_id != 0) && (party_id == m_game->m_client_list[target_h]->m_party_id)) return;
-		m_game->m_client_list[target_h]->m_logout_hack_check = time;
 
 		if (attacker_type == hb::shared::owner_class::Player) {
 
@@ -2517,7 +2515,6 @@ bool CombatManager::attack_target(attack_context& c)
 
 		c.target_dir = m_game->m_client_list[c.target_h]->m_dir;
 		c.target_defense_ratio = m_game->m_client_list[c.target_h]->m_defense_ratio;
-		m_game->m_client_list[c.target_h]->m_logout_hack_check = c.time;
 		if ((c.attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.attacker_h]->m_is_safe_attack_mode)) {
 			if (c.attacker_h == c.target_h) return false;
 			c.side_condition = get_player_relationship_raw(c.attacker_h, c.target_h);
