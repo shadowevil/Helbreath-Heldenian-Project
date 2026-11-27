@@ -83,4 +83,4 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 
 ## Gameplay scope against 3.82 (`decisions/gameplay-scope.md`)
 - d-054 The 3.82 chat commands the server never registered (/join, /fi, /setpf, /pf, /rep+, /rep-, /hold, /free, /tgt, manual Heldenian start) stay out. Read before restoring a 3.82 chat command.
-- d-055 Original behaviour comes from the official 2.20 sources in the Original-Helbreath org, never the community 3.82 bundle or private-server code (refines d-015). Read before porting any original formula or rule.
+- d-055 Baseline is the official 2.20 sources; where the 3.82 bundle updates a 2.20 mechanism use 3.82, where it adds a whole new feature the user evaluates first (refines d-015). Read before porting any original formula or rule.
