@@ -415,3 +415,5 @@ Security (HH-0189): the Heldenian teleport request copied the packet's NPC name 
 A character save updates the character row in place (HH-0185) instead of deleting and re-inserting it, so the delete no longer cascades through every table that references the character.
 
 Server internals (HH-0180): each queued client message carries its connection's id, and a message from a connection that has since been replaced in its slot is dropped instead of being handled for the new client.
+
+Server internals (HH-0177): the player store's record types are snake_case (account_record, character_record, character_summary, character_state, item_row, bank_item_row, indexed_value, equipped_item) and the account_db alias is gone. No behaviour change.

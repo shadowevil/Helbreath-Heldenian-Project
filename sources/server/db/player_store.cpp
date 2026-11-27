@@ -25,7 +25,7 @@ namespace
 	// True when the query, given one text parameter, returns a row; the first column copied to out when given.
 	bool QueryOneText(const char* sql, const char* value, char* out = nullptr, size_t outSize = 0)
 	{
-		account_db* db = open_player_database();
+		hb::server::db::player_db* db = open_player_database();
 		if (db == nullptr || value == nullptr || value[0] == '\0')
 		{
 			return false;
@@ -50,7 +50,7 @@ namespace
 	}
 } // end anonymous namespace
 
-bool load_account_record(account_db* db, const char* account_name, AccountDbAccountData& outData)
+bool load_account_record(hb::server::db::player_db* db, const char* account_name, account_record& outData)
 {
 	if (db == nullptr || account_name == nullptr)
 	{
@@ -86,7 +86,7 @@ bool load_account_record(account_db* db, const char* account_name, AccountDbAcco
 	return ok;
 }
 
-bool update_account_password(account_db* db, const char* account_name, const char* passwordHash, const char* passwordSalt)
+bool update_account_password(hb::server::db::player_db* db, const char* account_name, const char* passwordHash, const char* passwordSalt)
 {
 	if (db == nullptr || account_name == nullptr || passwordHash == nullptr || passwordSalt == nullptr)
 	{
@@ -122,7 +122,7 @@ bool update_account_password(account_db* db, const char* account_name, const cha
 	return ok;
 }
 
-bool list_character_summaries(account_db* db, const char* account_name, std::vector<AccountDbCharacterSummary>& outChars)
+bool list_character_summaries(hb::server::db::player_db* db, const char* account_name, std::vector<character_summary>& outChars)
 {
 	if (db == nullptr || account_name == nullptr)
 	{
@@ -143,7 +143,7 @@ bool list_character_summaries(account_db* db, const char* account_name, std::vec
 	outChars.clear();
 	while (stmt->step() == player_row)
 	{
-		AccountDbCharacterSummary row = {};
+		character_summary row = {};
 		player_copy_text(*stmt, 0, row.character_name, sizeof(row.character_name));
 		row.appearance.underwear_type = static_cast<uint8_t>(stmt->column_int(1));
 		row.appearance.hair_color = static_cast<uint8_t>(stmt->column_int(2));
@@ -161,7 +161,7 @@ bool list_character_summaries(account_db* db, const char* account_name, std::vec
 	return true;
 }
 
-bool load_character_state(account_db* db, const char* character_name, AccountDbCharacterState& outState)
+bool load_character_state(hb::server::db::player_db* db, const char* character_name, character_state& outState)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -264,7 +264,7 @@ bool load_character_state(account_db* db, const char* character_name, AccountDbC
 	return ok;
 }
 
-bool load_character_items(account_db* db, const char* character_name, std::vector<AccountDbItemRow>& outItems)
+bool load_character_items(hb::server::db::player_db* db, const char* character_name, std::vector<item_row>& outItems)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -292,7 +292,7 @@ bool load_character_items(account_db* db, const char* character_name, std::vecto
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbItemRow row = {};
+		item_row row = {};
 		int col = 0;
 		row.slot = stmt->column_int(col++);
 		row.item_id = stmt->column_int(col++);
@@ -323,7 +323,7 @@ bool load_character_items(account_db* db, const char* character_name, std::vecto
 	return step == player_done;
 }
 
-bool load_character_bank_items(account_db* db, const char* character_name, std::vector<AccountDbBankItemRow>& outItems)
+bool load_character_bank_items(hb::server::db::player_db* db, const char* character_name, std::vector<bank_item_row>& outItems)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -351,7 +351,7 @@ bool load_character_bank_items(account_db* db, const char* character_name, std::
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbBankItemRow row = {};
+		bank_item_row row = {};
 		int col = 0;
 		row.slot = stmt->column_int(col++);
 		row.item_id = stmt->column_int(col++);
@@ -379,7 +379,7 @@ bool load_character_bank_items(account_db* db, const char* character_name, std::
 	return step == player_done;
 }
 
-bool load_character_item_positions(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outPositionsX, std::vector<AccountDbIndexedValue>& outPositionsY)
+bool load_character_item_positions(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outPositionsX, std::vector<indexed_value>& outPositionsY)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -404,8 +404,8 @@ bool load_character_item_positions(account_db* db, const char* character_name, s
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbIndexedValue pos_x = {};
-		AccountDbIndexedValue pos_y = {};
+		indexed_value pos_x = {};
+		indexed_value pos_y = {};
 		pos_x.index = stmt->column_int(0);
 		pos_x.value = stmt->column_int(1);
 		pos_y.index = pos_x.index;
@@ -419,7 +419,7 @@ bool load_character_item_positions(account_db* db, const char* character_name, s
 	return step == player_done;
 }
 
-bool load_character_item_equips(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outEquips)
+bool load_character_item_equips(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outEquips)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -443,7 +443,7 @@ bool load_character_item_equips(account_db* db, const char* character_name, std:
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbIndexedValue equip = {};
+		indexed_value equip = {};
 		equip.index = stmt->column_int(0);
 		equip.value = stmt->column_int(1);
 		outEquips.push_back(equip);
@@ -454,7 +454,7 @@ bool load_character_item_equips(account_db* db, const char* character_name, std:
 	return step == player_done;
 }
 
-bool load_character_magic_mastery(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery)
+bool load_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -478,7 +478,7 @@ bool load_character_magic_mastery(account_db* db, const char* character_name, st
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbIndexedValue row = {};
+		indexed_value row = {};
 		row.index = stmt->column_int(0);
 		row.value = stmt->column_int(1);
 		outMastery.push_back(row);
@@ -489,7 +489,7 @@ bool load_character_magic_mastery(account_db* db, const char* character_name, st
 	return step == player_done;
 }
 
-bool load_character_skill_mastery(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery)
+bool load_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -513,7 +513,7 @@ bool load_character_skill_mastery(account_db* db, const char* character_name, st
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbIndexedValue row = {};
+		indexed_value row = {};
 		row.index = stmt->column_int(0);
 		row.value = stmt->column_int(1);
 		outMastery.push_back(row);
@@ -524,7 +524,7 @@ bool load_character_skill_mastery(account_db* db, const char* character_name, st
 	return step == player_done;
 }
 
-bool load_character_skill_ssn(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outValues)
+bool load_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outValues)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -548,7 +548,7 @@ bool load_character_skill_ssn(account_db* db, const char* character_name, std::v
 	int step;
 	while ((step = stmt->step()) == player_row)
 	{
-		AccountDbIndexedValue row = {};
+		indexed_value row = {};
 		row.index = stmt->column_int(0);
 		row.value = stmt->column_int(1);
 		outValues.push_back(row);
@@ -559,7 +559,7 @@ bool load_character_skill_ssn(account_db* db, const char* character_name, std::v
 	return step == player_done;
 }
 
-bool load_equipped_item_appearances(account_db* db, const char* character_name, std::vector<AccountDbEquippedItem>& outItems)
+bool load_equipped_item_appearances(hb::server::db::player_db* db, const char* character_name, std::vector<equipped_item>& outItems)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -577,7 +577,7 @@ bool load_equipped_item_appearances(account_db* db, const char* character_name, 
 	outItems.clear();
 	while (stmt->step() == player_row)
 	{
-		AccountDbEquippedItem item = {};
+		equipped_item item = {};
 		item.item_id = stmt->column_int(0);
 		item.item_color = stmt->column_int(1);
 		outItems.push_back(item);
@@ -587,7 +587,7 @@ bool load_equipped_item_appearances(account_db* db, const char* character_name, 
 	return true;
 }
 
-bool insert_character_state(account_db* db, const AccountDbCharacterState& state)
+bool insert_character_state(hb::server::db::player_db* db, const character_state& state)
 {
 	if (db == nullptr)
 	{
@@ -696,7 +696,7 @@ bool insert_character_state(account_db* db, const AccountDbCharacterState& state
 	return ok;
 }
 
-bool insert_character_items(account_db* db, const char* character_name, const std::vector<AccountDbItemRow>& items)
+bool insert_character_items(hb::server::db::player_db* db, const char* character_name, const std::vector<item_row>& items)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -755,7 +755,7 @@ bool insert_character_items(account_db* db, const char* character_name, const st
 	return true;
 }
 
-bool insert_character_bank_items(account_db* db, const char* character_name, const std::vector<AccountDbBankItemRow>& items)
+bool insert_character_bank_items(hb::server::db::player_db* db, const char* character_name, const std::vector<bank_item_row>& items)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -811,7 +811,7 @@ bool insert_character_bank_items(account_db* db, const char* character_name, con
 	return true;
 }
 
-bool insert_character_item_positions(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& positionsX, const std::vector<AccountDbIndexedValue>& positionsY)
+bool insert_character_item_positions(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& positionsX, const std::vector<indexed_value>& positionsY)
 {
 	if (db == nullptr || character_name == nullptr || positionsX.size() != positionsY.size())
 	{
@@ -846,7 +846,7 @@ bool insert_character_item_positions(account_db* db, const char* character_name,
 	return true;
 }
 
-bool insert_character_item_equips(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& equips)
+bool insert_character_item_equips(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& equips)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -880,7 +880,7 @@ bool insert_character_item_equips(account_db* db, const char* character_name, co
 	return true;
 }
 
-bool insert_character_magic_mastery(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& mastery)
+bool insert_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& mastery)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -914,7 +914,7 @@ bool insert_character_magic_mastery(account_db* db, const char* character_name, 
 	return true;
 }
 
-bool insert_character_skill_mastery(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& mastery)
+bool insert_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& mastery)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -948,7 +948,7 @@ bool insert_character_skill_mastery(account_db* db, const char* character_name, 
 	return true;
 }
 
-bool insert_character_skill_ssn(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& values)
+bool insert_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& values)
 {
 	if (db == nullptr || character_name == nullptr)
 	{
@@ -982,7 +982,7 @@ bool insert_character_skill_ssn(account_db* db, const char* character_name, cons
 	return true;
 }
 
-bool insert_account_record(account_db* db, const AccountDbAccountData& data)
+bool insert_account_record(hb::server::db::player_db* db, const account_record& data)
 {
 	if (db == nullptr)
 	{
@@ -1024,7 +1024,7 @@ bool insert_account_record(account_db* db, const AccountDbAccountData& data)
 	return ok;
 }
 
-bool insert_character_record(account_db* db, const AccountDbCharacterData& data)
+bool insert_character_record(hb::server::db::player_db* db, const character_record& data)
 {
 	if (db == nullptr)
 	{
@@ -1089,7 +1089,7 @@ bool insert_character_record(account_db* db, const AccountDbCharacterData& data)
 	return ok;
 }
 
-bool delete_character_data(account_db* db, const char* account_name, const char* character_name)
+bool delete_character_data(hb::server::db::player_db* db, const char* account_name, const char* character_name)
 {
 	if (db == nullptr || account_name == nullptr || character_name == nullptr)
 	{
@@ -1111,7 +1111,7 @@ bool delete_character_data(account_db* db, const char* account_name, const char*
 	return ok;
 }
 
-bool save_character_snapshot(account_db* db, const CClient* client)
+bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client)
 {
 	if (db == nullptr || client == nullptr)
 	{
@@ -1593,7 +1593,7 @@ bool account_name_exists(const char* account_name)
 	return QueryOneText("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name);
 }
 
-bool load_block_list(account_db* db, const char* account_name, std::vector<std::pair<std::string, std::string>>& outBlocks)
+bool load_block_list(hb::server::db::player_db* db, const char* account_name, std::vector<std::pair<std::string, std::string>>& outBlocks)
 {
 	outBlocks.clear();
 	if (db == nullptr || account_name == nullptr)
@@ -1618,7 +1618,7 @@ bool load_block_list(account_db* db, const char* account_name, std::vector<std::
 	return ok && rc == player_done;
 }
 
-bool save_block_list(account_db* db, const char* account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
+bool save_block_list(hb::server::db::player_db* db, const char* account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
 {
 	if (db == nullptr || account_name == nullptr)
 		return false;
@@ -1671,7 +1671,7 @@ bool resolve_character_to_account(const char* character_name, char* outAccountNa
 account_stats count_account_stats()
 {
 	account_stats stats{0, 0};
-	account_db* db = open_player_database();
+	hb::server::db::player_db* db = open_player_database();
 	if (db == nullptr)
 		return stats;
 

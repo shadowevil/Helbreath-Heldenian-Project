@@ -48,14 +48,14 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	account_db* db = hb::server::db::open_player_database();
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to open the player database.");
 		return true;
 	}
 
-	AccountDbCharacterState state{};
+	character_state state{};
 	bool loaded = load_character_state(db, args, state);
 	if (!loaded)
 	{

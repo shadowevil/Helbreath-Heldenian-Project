@@ -157,7 +157,7 @@ bool IsValidName(char* str)
 	return true;
 }
 // The player database when the account is in it; nullptr otherwise.
-account_db* OpenAccountDatabaseIfExists(const char* account_name)
+hb::server::db::player_db* OpenAccountDatabaseIfExists(const char* account_name)
 {
 	if (!account_name_exists(account_name)) {
 		return nullptr;
@@ -200,7 +200,7 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 
 	hb::logger::log("Account Request Login: {}", name);
 
-	std::vector<AccountDbCharacterSummary> chars;
+	std::vector<character_summary> chars;
 	auto status = AccountLogIn(name, password, chars);
 	switch (status)
 	{
@@ -231,7 +231,7 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 	}
 }
 
-void LoginServer::get_char_list(string acc, char*& cp2, const std::vector<AccountDbCharacterSummary>& chars)
+void LoginServer::get_char_list(string acc, char*& cp2, const std::vector<character_summary>& chars)
 {
 	for (const auto& entry : chars)
 	{
@@ -248,7 +248,7 @@ void LoginServer::get_char_list(string acc, char*& cp2, const std::vector<Accoun
 	}
 }
 
-LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCharacterSummary>& chars)
+LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_summary>& chars)
 {
 	if (acc.size() == 0)
 		return LogIn::NoAcc;
@@ -256,12 +256,12 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCh
 	if (pass.size() == 0)
 		return LogIn::NoPass;
 
-	account_db* db = OpenAccountDatabaseIfExists(acc.c_str());
+	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc.c_str());
 	if (db == nullptr) {
 		return LogIn::NoAcc;
 	}
 
-	AccountDbAccountData account = {};
+	account_record account = {};
 	if (!load_account_record(db, acc.c_str(), account)) {
 		return LogIn::NoAcc;
 	}
@@ -277,7 +277,7 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCh
 
 	// Compute equipment appearance from equipped items for each character
 	for (auto& entry : chars) {
-		std::vector<AccountDbEquippedItem> equippedItems;
+		std::vector<equipped_item> equippedItems;
 		if (load_equipped_item_appearances(db, entry.character_name, equippedItems)) {
 			for (const auto& item : equippedItems) {
 				if (item.item_id > 0 && item.item_id < MaxItemTypes && G_pGame->m_item_config_list[item.item_id] != nullptr) {
@@ -402,7 +402,7 @@ void LoginServer::response_character(int h, char* data)
 
 	hb::logger::log("Request create new Character: {}", name);
 
-	std::vector<AccountDbCharacterSummary> chars;
+	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
 	if (status != LogIn::Ok)
 		return;
@@ -438,7 +438,7 @@ void LoginServer::response_character(int h, char* data)
 		return;
 	}
 
-	account_db* db = hb::server::db::open_player_database();
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
@@ -446,13 +446,13 @@ void LoginServer::response_character(int h, char* data)
 
 	// Read the actual stored account_name so the FK constraint matches exactly.
 	// acc was lowercased (line 210) but the accounts table may store original case.
-	AccountDbAccountData storedAccount = {};
+	account_record storedAccount = {};
 	if (!load_account_record(db, acc, storedAccount)) {
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
 	}
 
-	AccountDbCharacterState state = {};
+	character_state state = {};
 	std::snprintf(state.account_name, sizeof(state.account_name), "%s", storedAccount.name);
 	std::snprintf(state.character_name, sizeof(state.character_name), "%s", name);
 	std::snprintf(state.profile, sizeof(state.profile), "__________");
@@ -526,7 +526,7 @@ void LoginServer::response_character(int h, char* data)
 	state.appearance.skin_color = static_cast<uint8_t>(state.skin);
 
 	// Collect creation items for this class + gender
-	std::vector<AccountDbItemRow> items;
+	std::vector<item_row> items;
 	for (const auto& entry : G_pGame->m_creation_items)
 	{
 		// Skip if not for this class (and not "all")
@@ -546,7 +546,7 @@ void LoginServer::response_character(int h, char* data)
 			continue;
 		}
 
-		AccountDbItemRow item = {};
+		item_row item = {};
 		item.slot = static_cast<int>(items.size());
 		item.item_id = entry.item_id;
 		item.count = entry.count;
@@ -573,13 +573,13 @@ void LoginServer::response_character(int h, char* data)
 		items.push_back(item);
 	}
 
-	std::vector<AccountDbIndexedValue> positionsX;
-	std::vector<AccountDbIndexedValue> positionsY;
-	std::vector<AccountDbIndexedValue> equips;
+	std::vector<indexed_value> positionsX;
+	std::vector<indexed_value> positionsY;
+	std::vector<indexed_value> equips;
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++) {
-		AccountDbIndexedValue pos_x = {};
-		AccountDbIndexedValue pos_y = {};
-		AccountDbIndexedValue equip = {};
+		indexed_value pos_x = {};
+		indexed_value pos_y = {};
+		indexed_value equip = {};
 		pos_x.index = i;
 		pos_y.index = i;
 		equip.index = i;
@@ -598,23 +598,23 @@ void LoginServer::response_character(int h, char* data)
 		equips.push_back(equip);
 	}
 
-	std::vector<AccountDbIndexedValue> magicMastery;
+	std::vector<indexed_value> magicMastery;
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++) {
-		AccountDbIndexedValue entry = {};
+		indexed_value entry = {};
 		entry.index = i;
 		entry.value = 0;
 		magicMastery.push_back(entry);
 	}
 
-	std::vector<AccountDbIndexedValue> skillMastery;
-	std::vector<AccountDbIndexedValue> skillSsn;
+	std::vector<indexed_value> skillMastery;
+	std::vector<indexed_value> skillSsn;
 	const char* skillSeed = "0 0 0 3 20 24 0 24 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0";
 	char skillBuf[512] = {};
 	std::snprintf(skillBuf, sizeof(skillBuf), "%s", skillSeed);
 	char* token = std::strtok(skillBuf, " " );
 	int skillIndex = 0;
 	while (token != nullptr && skillIndex < hb::shared::limits::MaxSkillType) {
-		AccountDbIndexedValue entry = {};
+		indexed_value entry = {};
 		entry.index = skillIndex;
 		entry.value = std::atoi(token);
 		skillMastery.push_back(entry);
@@ -622,13 +622,13 @@ void LoginServer::response_character(int h, char* data)
 		token = std::strtok(nullptr, " " );
 	}
 	for (; skillIndex < hb::shared::limits::MaxSkillType; skillIndex++) {
-		AccountDbIndexedValue entry = {};
+		indexed_value entry = {};
 		entry.index = skillIndex;
 		entry.value = 0;
 		skillMastery.push_back(entry);
 	}
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++) {
-		AccountDbIndexedValue entry = {};
+		indexed_value entry = {};
 		entry.index = i;
 		entry.value = 0;
 		skillSsn.push_back(entry);
@@ -655,7 +655,7 @@ void LoginServer::response_character(int h, char* data)
 		return;
 	}
 
-	AccountDbCharacterSummary summary = {};
+	character_summary summary = {};
 	std::snprintf(summary.character_name, sizeof(summary.character_name), "%s", name);
 	summary.appearance = state.appearance;
 	summary.sex = static_cast<uint16_t>(state.sex);
@@ -691,13 +691,13 @@ void LoginServer::delete_character(int h, char* data)
 
 	hb::logger::log("Request delete Character: {}", name);
 
-	std::vector<AccountDbCharacterSummary> chars;
+	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
 	if (status != LogIn::Ok)
 		return;
 
 	// Only a character of this account: player.db holds every account's characters in one table.
-	const bool owned = std::any_of(chars.begin(), chars.end(), [&](const AccountDbCharacterSummary& entry)
+	const bool owned = std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry)
 		{ return hb_strnicmp(entry.character_name, name, hb::shared::limits::CharNameLen - 1) == 0; });
 	if (!owned) {
 		hb::logger::warn<hb::log_channel::security>(
@@ -707,7 +707,7 @@ void LoginServer::delete_character(int h, char* data)
 		return;
 	}
 
-	account_db* db = OpenAccountDatabaseIfExists(acc);
+	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
 	if (db == nullptr) {
 		return;
 	}
@@ -749,7 +749,7 @@ void LoginServer::change_password(int h, char* data)
 
 	hb::logger::log("Request change password: {}", acc);
 
-	std::vector<AccountDbCharacterSummary> chars;
+	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
 	if (status != LogIn::Ok) {
 		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
@@ -761,7 +761,7 @@ void LoginServer::change_password(int h, char* data)
 		return;
 	}
 
-	account_db* db = OpenAccountDatabaseIfExists(acc);
+	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
 	if (db == nullptr) {
 		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
 		return;
@@ -815,13 +815,13 @@ void LoginServer::create_new_account(int h, char* data)
 		return;
 	}
 
-	account_db* db = hb::server::db::open_player_database();
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
 	}
 
-	AccountDbAccountData acct_data = {};
+	account_record acct_data = {};
 	std::snprintf(acct_data.name, sizeof(acct_data.name), "%s", name);
 
 	char salt[PasswordHash::SaltHexLen] = {};
@@ -1004,7 +1004,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 
 	hb::logger::log("Request enter Game: {}", name);
 
-	std::vector<AccountDbCharacterSummary> chars;
+	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, pass, chars);
 	if (status != LogIn::Ok)
 		return;
@@ -1016,7 +1016,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 
 	// Only a character of this account may be entered; `chars` is the account's own list, loaded after the
 	// password verified. Refused like the other enter-game failures above: no reply, the connection closes.
-	const bool owns_character = std::any_of(chars.begin(), chars.end(), [&](const AccountDbCharacterSummary& entry) {
+	const bool owns_character = std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry) {
 		const std::string_view owned(entry.character_name, strnlen(entry.character_name, sizeof(entry.character_name)));
 		return owned.size() == character_view.size()
 			&& hb_strnicmp(owned.data(), character_view.data(), owned.size()) == 0;
@@ -1069,7 +1069,7 @@ void LoginServer::local_save_player_data(int h)
 	if (client->m_account_name[0] == '\0' || client->m_char_name[0] == '\0') return;
 
 	// open_player_database logs when there is no player database
-	account_db* db = hb::server::db::open_player_database();
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) return;
 
 	if (!save_character_snapshot(db, G_pGame->m_client_list[h])) {

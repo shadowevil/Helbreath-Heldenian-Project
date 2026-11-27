@@ -14,7 +14,7 @@ namespace
 {
 	// Starts a Save: an open transaction with the table emptied, or false with nothing left open.
 	// table is spliced into the SQL: pass only a fixed internal table name, never caller or player input.
-	bool begin_replace(account_db* db, std::string_view table)
+	bool begin_replace(hb::server::db::player_db* db, std::string_view table)
 	{
 		if (!player_begin(db))
 		{
@@ -34,7 +34,7 @@ namespace
 	}
 }
 
-bool load_banned_list_config(account_db* db, CGame* game)
+bool load_banned_list_config(hb::server::db::player_db* db, CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -67,7 +67,7 @@ bool load_banned_list_config(account_db* db, CGame* game)
 	return true;
 }
 
-bool save_admin_config(account_db* db, const CGame* game)
+bool save_admin_config(hb::server::db::player_db* db, const CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -110,7 +110,7 @@ bool save_admin_config(account_db* db, const CGame* game)
 	return player_commit(db);
 }
 
-bool load_admin_config(account_db* db, CGame* game)
+bool load_admin_config(hb::server::db::player_db* db, CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -150,7 +150,7 @@ bool load_admin_config(account_db* db, CGame* game)
 	return true;
 }
 
-bool save_command_permissions(account_db* db, const CGame* game)
+bool save_command_permissions(hb::server::db::player_db* db, const CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -188,7 +188,7 @@ bool save_command_permissions(account_db* db, const CGame* game)
 	return player_commit(db);
 }
 
-bool load_command_permissions(account_db* db, CGame* game)
+bool load_command_permissions(hb::server::db::player_db* db, CGame* game)
 {
 	if (db == nullptr || game == nullptr)
 	{
@@ -221,7 +221,7 @@ bool load_command_permissions(account_db* db, CGame* game)
 	return true;
 }
 
-bool add_banned_ip(account_db* db, const char* ip_address)
+bool add_banned_ip(hb::server::db::player_db* db, const char* ip_address)
 {
 	if (db == nullptr || ip_address == nullptr || ip_address[0] == 0)
 	{

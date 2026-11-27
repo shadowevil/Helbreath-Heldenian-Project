@@ -1038,7 +1038,7 @@ bool CGame::init()
 
 	// The operator tables: player.db, through database_set's player connection (HH-0146)
 	{
-		account_db* operator_db = hb::server::db::open_player_database();
+		hb::server::db::player_db* operator_db = hb::server::db::open_player_database();
 		if (operator_db == nullptr) {
 			hb::logger::error("Cannot start server: the player database is unavailable");
 			return false;
@@ -4525,12 +4525,12 @@ bool CGame::load_player_data_from_db(int client_h)
 {
 	if (m_client_list[client_h] == 0) return false;
 
-	account_db* db = hb::server::db::open_player_database();
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
 		return false;
 	}
 
-	AccountDbCharacterState state = {};
+	character_state state = {};
 	if (!load_character_state(db, m_client_list[client_h]->m_char_name, state)) {
 		return false;
 	}
@@ -4645,8 +4645,8 @@ bool CGame::load_player_data_from_db(int client_h)
 		}
 	}
 
-	std::vector<AccountDbIndexedValue> positionsX;
-	std::vector<AccountDbIndexedValue> positionsY;
+	std::vector<indexed_value> positionsX;
+	std::vector<indexed_value> positionsY;
 	if (!load_character_item_positions(db, m_client_list[client_h]->m_char_name, positionsX, positionsY)) {
 		return part_failed("item positions");
 	}
@@ -4658,7 +4658,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		}
 	}
 
-	std::vector<AccountDbItemRow> items;
+	std::vector<item_row> items;
 	if (!load_character_items(db, m_client_list[client_h]->m_char_name, items)) {
 		return part_failed("items");
 	}
@@ -4697,7 +4697,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_item_manager->check_and_convert_plus_weapon_item(client_h, item.slot);
 	}
 
-	std::vector<AccountDbBankItemRow> bankItems;
+	std::vector<bank_item_row> bankItems;
 	if (!load_character_bank_items(db, m_client_list[client_h]->m_char_name, bankItems)) {
 		return part_failed("bank items");
 	}
@@ -4734,7 +4734,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		}
 	}
 
-	std::vector<AccountDbIndexedValue> equips;
+	std::vector<indexed_value> equips;
 	if (!load_character_item_equips(db, m_client_list[client_h]->m_char_name, equips)) {
 		return part_failed("item equips");
 	}
@@ -4798,7 +4798,7 @@ bool CGame::load_player_data_from_db(int client_h)
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++) {
 		m_client_list[client_h]->m_magic_mastery[i] = 0;
 	}
-	std::vector<AccountDbIndexedValue> magicMastery;
+	std::vector<indexed_value> magicMastery;
 	if (!load_character_magic_mastery(db, m_client_list[client_h]->m_char_name, magicMastery)) {
 		return part_failed("magic mastery");
 	}
@@ -4812,7 +4812,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_skill_mastery[i] = 0;
 		m_client_list[client_h]->m_skill_progress[i] = 0;
 	}
-	std::vector<AccountDbIndexedValue> skillMastery;
+	std::vector<indexed_value> skillMastery;
 	if (!load_character_skill_mastery(db, m_client_list[client_h]->m_char_name, skillMastery)) {
 		return part_failed("skill mastery");
 	}
@@ -4822,7 +4822,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		}
 	}
 
-	std::vector<AccountDbIndexedValue> skillSsn;
+	std::vector<indexed_value> skillSsn;
 	if (!load_character_skill_ssn(db, m_client_list[client_h]->m_char_name, skillSsn)) {
 		return part_failed("skill ssn");
 	}
@@ -12631,7 +12631,7 @@ void CGame::global_update_configs(char config_type)
 
 void CGame::local_update_configs(char config_type)
 {
-	account_db* configDb = hb::server::db::open_player_database();
+	hb::server::db::player_db* configDb = hb::server::db::open_player_database();
 	if (configDb == nullptr) {
 		hb::logger::error("the player database is unavailable, cannot reload configs");
 		return;
@@ -14188,7 +14188,7 @@ void CGame::enforce_max_level(int new_max)
 
 	// Offline characters — every character in player.db
 	int offline_count = 0;
-	if (account_db* db = hb::server::db::open_player_database())
+	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
 	{
 		const char* sql =
 			"UPDATE characters SET "
@@ -14253,7 +14253,7 @@ void CGame::enforce_max_stat_value(int new_max)
 
 	// Offline characters — every character in player.db
 	int offline_count = 0;
-	if (account_db* db = hb::server::db::open_player_database())
+	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
 	{
 		const char* sql =
 			"UPDATE characters SET "
@@ -14313,7 +14313,7 @@ void CGame::enforce_base_stat_value()
 
 	// Offline characters — every character in player.db
 	int offline_count = 0;
-	if (account_db* db = hb::server::db::open_player_database())
+	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
 	{
 		const char* sql =
 			"UPDATE characters SET "

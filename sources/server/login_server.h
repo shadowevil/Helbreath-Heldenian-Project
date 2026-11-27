@@ -23,8 +23,8 @@ public:
 	~LoginServer();
 
 	void request_login(int h, char* data, size_t msg_size);
-	void get_char_list(string acc, char*& cp2, const std::vector<AccountDbCharacterSummary>& chars);
-	LogIn AccountLogIn(string name, string pass, std::vector<AccountDbCharacterSummary>& chars);
+	void get_char_list(string acc, char*& cp2, const std::vector<character_summary>& chars);
+	LogIn AccountLogIn(string name, string pass, std::vector<character_summary>& chars);
 	void response_character(int h, char* data);
 	void delete_character(int h, char* data);
 	void change_password(int h, char* data);
