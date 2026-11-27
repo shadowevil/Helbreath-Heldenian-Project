@@ -54,7 +54,7 @@
 - Date: 2026-11-27.
 - Quotes: "Use bold and raster scaled smooth" (choosing from the HH-0170 render options); "We shouldn't need to be using nearest neighbor scaling anywhere" / "At least UI/screen scale wise".
 - Corrected the same day: "The text should not be scaled at all - we should be adjusting font sizes to fit the same space for all resolutions".
-- Decided: UI text uses the bold Tahoma face (`wine_tahoma_bold.ttf`) instead of the regular face. Text is never scaled as an image: it is rasterised at the window's output resolution with the font size chosen so the text fills the same logical space at every resolution. No UI or screen scaling path uses nearest-neighbour filtering: whatever scales the UI or the whole screen to the window filters smoothly. Measurement method (nearest-neighbour downsampling to compare against 3.82 at native size) is not rendering and is unaffected.
+- Decided: UI text uses the bold Tahoma face (`wine_tahoma_bold.ttf`) instead of the regular face. Text is never scaled as an image: it is rasterised at the window's output resolution with the font size chosen so the text fills the same logical space at every resolution. No UI or screen scaling path uses nearest-neighbour filtering: whatever scales the UI or the whole screen to the window filters smoothly. Measurement method (nearest-neighbour downsampling to compare against 3.82 at native size) is not rendering and is unaffected. Exception: "The top bar can remain the thin tahoma font" - the top status bar (FPS / PING / FRAME) keeps the regular face. Baked lettering in art stays as it is ("Leave the art - fix the drawn font text we draw").
 - Recorded in: HH-0170.
 
 ## d-039 No bitmap fonts; every font is a TrueType font

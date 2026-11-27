@@ -1,0 +1,21 @@
+{
+  "id": "HH-0172",
+  "summary": "Character Info dialog 10% wider, room for the right-hand value boxes",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T06:46:26Z",
+  "updated": "2026-11-27T06:47:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-11-27: \"Increase the width of the character dialog by 10% and give more room to the right hand side text boxes - keep everything relative positioned\". Screenshot (.claude/scratch/pm/charinfo/user_charinfo.png, 421x501): the Character Info dialog value boxes on the right (Level, EXP, Next EXP, Health, Mana, Stamina, Max.Load, EK.Count) are tight; \"132.55/1100\" fills its box to the edge.\n\n**Done when:** the dialog is 10% wider, the extra width goes to the right-hand value boxes, every other element keeps its relative position, the long values (Max.Load, Next EXP) fit with padding, and drag/clamp and hit-testing still match, shown on crops at 1x and a scaled window.\n\nSource: user in chat, 2026-11-27.\n"
+}
