@@ -55,9 +55,9 @@ int ASIOSocket::Poll()
 {
 	if (m_type == 0) return sock::Event::NotInitialized;
 
-	// Process any pending async operations (connect completion)
-	m_ioContext.poll();
-	m_ioContext.restart();
+	// Never polls or restarts m_ioContext: on the server it is the shared pool context that the I/O threads run(),
+	// and polling it here ran game sockets' handlers on the caller's thread (HH-0194). Those threads also complete
+	// an async connect.
 
 	// --- Handle async connect completion ---
 	if (m_connectResultReady) {
@@ -108,6 +108,16 @@ int ASIOSocket::Poll()
 	// Check if socket has been closed by peer
 	asio::error_code ec;
 	size_t avail = m_socket.available(ec);
+	// available() reports 0 with no error after the peer closes, so a peer that closed without sending was never
+	// noticed (HH-0192). Peek one byte: a live peer would block, a closed one reports EOF; nothing is consumed.
+	// Only on a non-blocking socket, where the peek cannot stall the caller.
+	if (!ec && avail == 0 && m_socket.non_blocking()) {
+		char peek_byte;
+		m_socket.receive(asio::buffer(&peek_byte, 1), asio::socket_base::message_peek, ec);
+		if (ec == asio::error::would_block) {
+			ec.clear();
+		}
+	}
 	if (ec) {
 		if (ec == asio::error::eof || ec == asio::error::connection_reset ||
 			ec == asio::error::connection_aborted) {
