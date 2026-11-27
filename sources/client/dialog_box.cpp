@@ -170,8 +170,9 @@ void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, c
 	// A standard inset on the frame's cloth grid (d-037)
 	m_game->get_panel_kit().inset({x + box_x, y + text_y - 1, box_w, 17}, "stone_field", 0.0f, 1.0f,
 		hb::client::kit_point{x + 1, y + 1});
-	// A value at its base box keeps the old text place; a widened box centres it across, at the same height
-	const int text_x = fits ? b.text_x : box_x + (box_w - text_w) / 2;
+	// A left-aligned box's value at its base box keeps the old text place; the points box (3.82 draws its text at
+	// x 73, 1 px left of the box's edge) and any widened box centre the value across, at the same height
+	const int text_x = (fits && !b.centred) ? b.text_x : box_x + (box_w - text_w) / 2;
 	put_string(x + text_x, y + text_y, text, role);
 }
 

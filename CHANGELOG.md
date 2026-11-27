@@ -329,3 +329,5 @@ Server formulas now live in plain files (HH-0144): the 14 level, stat and regen 
 The magic dialogs' circle strip and I-X highlights have their own sheet (HH-0085): they moved unchanged from the old sprite font file to `interface/magic_numerals`, and the client no longer loads `sprite_fonts`.
 
 Four unused frames are cleared from the crusade and inventory dialog sheets (HH-0079), with no frame renumbered; the original sheets are archived.
+
+The unspent points value in the level-up and majestic dialogs sits centred in its box (HH-0166) instead of on its left edge.

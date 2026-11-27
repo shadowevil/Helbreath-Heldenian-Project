@@ -1,7 +1,7 @@
 {
   "id": "HH-0166",
   "summary": "Level-up points value sits on its box edge",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T04:49:32Z",
-  "updated": "2026-11-27T04:49:32Z",
+  "updated": "2026-11-27T04:57:57Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,35 @@
       "HH-0074"
     ]
   },
-  "body": "In the level-up and majestic stat dialogs, a one- or two-digit points value sits on or left of its value box edge (client editor live check, 2026-11-26, build/screenshots/hh0074/09_points_zoom.png, measured from the screenshot). Likely cause (unverified, read from constants): the text x is 1 px left of the box.\n\n**Done when:** the points value is centred in its box at every scale, checked on a screenshot against 3.82 if 3.82 draws the same box.\n\nSource: HH-0074 live check, 2026-11-26.\n"
+  "body": "In the level-up and majestic stat dialogs, a one- or two-digit points value sits on or left of its value box edge (client editor live check, 2026-11-26, build/screenshots/hh0074/09_points_zoom.png, measured from the screenshot). Likely cause (unverified, read from constants): the text x is 1 px left of the box.\n\n**Done when:** the points value is centred in its box at every scale, checked on a screenshot against 3.82 if 3.82 draws the same box.\n\nSource: HH-0074 live check, 2026-11-26.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Centre the points value in its box",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare with 3.82 (Game.cpp:35059 draws at x 73)",
+          "status": "done",
+          "started": "2026-11-27T04:57:56Z",
+          "done": "2026-11-27T04:57:56Z"
+        },
+        {
+          "id": "S2",
+          "title": "Centre in draw_stat_value",
+          "status": "done",
+          "started": "2026-11-27T04:57:56Z",
+          "done": "2026-11-27T04:57:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build and live crop",
+          "status": "done",
+          "started": "2026-11-27T04:57:57Z",
+          "done": "2026-11-27T04:57:57Z"
+        }
+      ]
+    }
+  ]
 }
