@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:53:26Z",
-  "updated": "2026-11-27T17:53:26Z",
+  "updated": "2026-11-27T17:55:44Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,17 @@
       "HH-0212"
     ]
   },
-  "body": "Found by the HH-0212 review, 2026-11-27: the 3.82 server applies the ice slow (x1.5 to the NPC action time) a second time when the ice effect level is >= 2; ours applies it once (sources/server/entity_manager.cpp ~1128-1129 as of 2026-11-27). Source: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp NpcProcess.\n\n**Done when:** compared with 3.82 by source and matched, reviewed, a frozen NPC measured live.\n\nSource: HH-0212 review, 2026-11-27.\n"
+  "body": "Found by the HH-0212 review, 2026-11-27: the 3.82 server applies the ice slow (x1.5 to the NPC action time) a second time when the ice effect level is >= 2; ours applies it once (sources/server/entity_manager.cpp ~1128-1129 as of 2026-11-27). Source: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp NpcProcess.\n\n**Done when:** compared with 3.82 by source and matched, reviewed, a frozen NPC measured live.\n\nSource: HH-0212 review, 2026-11-27.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T17:54:15Z",
+      "body": "3.82 (Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp, CGame::NpcProcess, lines 9422-9426): after the behaviour action time is set (all behaviours, not only attack), `if (m_cMagicEffectStatus[ICE] >= 1) { dwActionTime += dwActionTime/2; if (m_cMagicEffectStatus[ICE] >= 2) dwActionTime += dwActionTime/2; }`.\nWhere the level is stored: NPC m_cMagicEffectStatus[DEF_MAGICTYPE_ICE]. Level 2 is set only by the NPC melee-ice attack group `case 53 Beholder / 65 IceGolem / 99 Ice Elemental` (Game.cpp ~11660-11695, NpcBehavior_Attack); Frost 63 / Nizie 79 and every player or magic path set 1.\nChange: sources/server/entity_manager.cpp process_entities now matches (>=1 once, >=2 twice, all behaviours).\nFINDING: our server never writes level 2 (case 53 sets 1; no case 65/99 exist in entity_manager.cpp), so the change is inert until the Beholder/IceGolem/IceElemental attack sets level 2 as in 3.82. That is a separate behaviour gap; file a ticket if wanted. Live check not run (no server control; level 2 unreachable)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:55:44Z",
+      "body": "Gap closed (checkpoint da4c251a). 3.82 Game.cpp ~11668-11705: case 53 Beholder / 65 IceGolem / 99 Ice Elemental set m_cMagicEffectStatus[ICE] = 2 (player and NPC targets), notify ON sends 1, release delay 5 s; Frost 63 / Nizie 79 set 1 (~11620-11660).\nOurs: sources/server/entity_manager.cpp npc melee ice block (case 53, now also case 65) sets melee_ice_level: 2 for 53/65, 1 for 63/79 (they fall through into this block, so they must stay at 1). Ice Elemental (99) is not added: no npc_configs row and no owner_type constant in our world data; only Beholder (id 20) and Ice Golem (id 19, type 65) exist.\nExpiry: delay_event_manager.cpp:113+ MagicRelease resets status to 0 and clears the frozen flag for any level (player: sends MagicEffectOff with the stored level; client HandleMagicEffectOff for Ice ignores the value, network_messages_skills.cpp:331). No stuck freeze. Note: Warm potion cure (item_manager.cpp:1907) tests == 1 only, same as 3.82 line 30686, so a level-2 freeze cannot be cured early (matches original).\nLive check: not run (no server control, no build by editor)."
+    }
+  ]
 }
