@@ -15,6 +15,9 @@ Writes:
                                                     compare at load
 
 --check: regenerate in memory and compare with the files on disk (exit 1 on any difference).
+Since b1968d99 (HH-0173, d-052) the NPC frame times on disk are retuned, so --check reports both files as differing
+and running this script would undo that retune. The NPC frame times now follow the official 2.20 client (d-061); the
+check for that is hh0140_match_220.py --dry-run.
 The JSON is also re-read and every cell and its events compared with the replayed tables (an independent decode).
 """
 import json
