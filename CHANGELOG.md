@@ -500,3 +500,4 @@ Internal (HH-0207 E3-E4): the server's entity broadcast moved into one entity_st
 Test tooling (HH-0235): the Debug client bridge can send a burst of attacks (motion_test action=attack_burst) to check the server's attack limit.
 Security (HH-0234): a request for one player's or monster's details is answered only when the requester could see them anyway (same map, in view range); invisible admins are no longer revealed to other players.
 Test tooling (HH-0207): Debug servers take /traffic <char> from a GM in game chat, the same report as the console command; admins the GM could not see answer "not found".
+Test tooling: the Debug bridge no longer lists the empty cell a departed player leaves behind (it was never drawn).

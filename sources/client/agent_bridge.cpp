@@ -2523,8 +2523,11 @@ namespace hb::client
 		const CTile& cell = active_game.m_map_data->m_data[cell_x][cell_y];
 		const int tile_x = active_game.m_map_data->m_pivot_x + cell_x;
 		const int tile_y = active_game.m_map_data->m_pivot_y + cell_y;
-		const bool has_object = cell.m_object_id != 0 && cell.m_object_id != active_game.m_player->m_player_object_id;
-		const bool has_dead = cell.m_dead_object_id != 0;
+		// A cell a departed owner left keeps its object id with owner type 0 (map_data's leave path); it is not drawn,
+		// so it is not listed either (as the debug menu).
+		const bool has_object = cell.m_object_id != 0 && cell.m_owner_type != 0
+			&& cell.m_object_id != active_game.m_player->m_player_object_id;
+		const bool has_dead = cell.m_dead_object_id != 0 && cell.m_dead_owner_type != 0;
 		const bool has_item = cell.m_item_id > 0 && cell.m_item_id < static_cast<short>(active_game.m_item_config_list.size());
 		if (!has_object && !has_dead && !has_item)
 		{
