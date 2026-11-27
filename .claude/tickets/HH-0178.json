@@ -1,0 +1,24 @@
+{
+  "id": "HH-0178",
+  "summary": "Live server segfault on a client timeout (first timeout on the player.db binary)",
+  "status": "in_progress",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T09:08:03Z",
+  "updated": "2026-11-27T09:08:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0146"
+    ]
+  },
+  "body": "The live game server crashed with a segmentation fault (bash exit 139) at 03:07:19 on 2026-11-27, right after logging `Client timeout: 127.0.0.1` for Tz4423. The binary was commit efa18e03 (the player.db cutover, HH-0146), deployed at 02:26. The client had gone silent (five `[NET] IDLE` lines from 03:06:54, idle 5.5 s to 27.6 s, last message 0x03203203) before the timeout fired. No crash dump was written.\n\n| item | value |\n|---|---|\n| crash time | 03:07:19.797, immediately after the timeout line (measured, server.log line 6532) |\n| earlier client timeouts | 20:58:29 and 22:38:30 on 2026-11-26, older binary, no crash (measured, server.log) |\n| player.db after the crash | integrity ok, no FK problems, 10 accounts, 15 characters; Tz4423 row and child rows present (measured, read-only) |\n| player.db-wal | 865232 bytes at 03:07 (measured); recovered on restart |\n| cause | unknown; first timeout seen on the player.db binary, so the timeout -> delete_client -> save path is the first suspect (unverified) |\n\n**Done when:** the cause is found and fixed, and a forced client timeout (a client that stops sending for longer than the timeout) on a scratch server with a copy of player.db no longer crashes and still saves the character.\n\nSource: live server output and game/server/gamelogs/server.log, 2026-11-27.\n"
+}

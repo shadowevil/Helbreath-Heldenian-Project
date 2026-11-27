@@ -1,0 +1,24 @@
+{
+  "id": "HH-0177",
+  "summary": "Account store types to snake_case; retire the account_db alias",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-27T09:07:09Z",
+  "updated": "2026-11-27T09:07:09Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0149"
+    ]
+  },
+  "body": "The account store's public types are still PascalCase with an `AccountDb` prefix, against the project standard (snake_case, no prefixes): `AccountDbAccountData`, `AccountDbCharacterData`, `AccountDbCharacterSummary`, `AccountDbCharacterState`, `AccountDbItemRow`, `AccountDbBankItemRow`, `AccountDbIndexedValue`, `AccountDbEquippedItem`, plus the `account_db` alias for `hb::server::db::player_db`. They also hold fixed `char[]` buffers where `std::string` would do.\n\nLeft out of HH-0149 C4 on purpose (coordinator ruling 2026-11-27): C4 renames the files to `db/player_store.*` and the public functions to snake_case, and keeps the types as they are so the rename stays reviewable. They are used across `login_server.cpp`, `game.cpp` and the `game_cmd_*.cpp` files.\n\n**Done when:** the types are snake_case without the prefix (for example `account_record`, `character_summary`, `character_state`, `item_row`), the `account_db` alias is replaced by `player_db` at its uses, and the build passes on Windows and Linux.\n\nSource: HH-0149 C4 scope ruling, 2026-11-27.\n"
+}

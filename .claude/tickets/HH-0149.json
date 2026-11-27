@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:45Z",
-  "updated": "2026-11-27T08:54:41Z",
+  "updated": "2026-11-27T09:03:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -67,9 +67,9 @@
         {
           "id": "S5",
           "title": "C3: operator_store.cpp to tabs/Allman, snake_case, std::string",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T08:58:03Z",
+          "done": "2026-11-27T09:03:46Z"
         },
         {
           "id": "S6",

@@ -369,3 +369,5 @@ Server internals (HH-0149): the legacy gamedata/mapinfo database gate, the old g
 Testing builds: the system menu has an Animation tab (HH-0140) to drive the animation tuning view: pick a creature, action, facing and speed, pause, loop, step frames, reload the timings and release. Release builds keep the four usual tabs.
 
 Server internals (HH-0149): player database statements now free themselves, and a few database updates that ignored a failed parameter bind (level and stat caps, command permissions) now skip the write instead of saving an empty value. Gameplay is unchanged.
+
+Server internals (HH-0149): the admin, command-permission and ban-list store is tidied (project style, simpler transactions, an unused save removed). Behaviour is unchanged.
