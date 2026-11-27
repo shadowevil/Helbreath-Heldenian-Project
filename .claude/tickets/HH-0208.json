@@ -1,0 +1,24 @@
+{
+  "id": "HH-0208",
+  "summary": "Debug Menu: left-hand tab column like the System Menu",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:36:42Z",
+  "updated": "2026-11-27T17:36:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0204"
+    ]
+  },
+  "body": "User, 2026-11-27: \"The debug menu should behave like the system menu allowing for endless left hand side tabs\". The Debug Menu (HH-0204, dialog_box_debug_menu.cpp) is a single page; give it the System Menu's left-hand tab column, able to hold any number of tabs, with Animation Tuning as the first tab. The reviewer of HH-0204 noted the row helpers are duplicated from dialog_box_sys_menu.cpp: share the tab column and row helpers between the two menus instead of copying them.\n\n**Done when:** the Debug Menu has a left tab column like the System Menu, adding a tab is one registration, Animation is a tab, the System Menu is unchanged, Debug-only still, client builds Debug and Release, reviewed, screenshot.\n\nSource: user, 2026-11-27.\n"
+}
