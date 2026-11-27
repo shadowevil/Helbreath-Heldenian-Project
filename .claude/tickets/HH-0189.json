@@ -1,7 +1,7 @@
 {
   "id": "HH-0189",
   "summary": "Heldenian teleport request: unbounded strcpy of packet name into a stack buffer",
-  "status": "open",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-27T12:10:15Z",
-  "updated": "2026-11-27T12:10:15Z",
+  "updated": "2026-11-27T12:23:17Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "2c36a68e"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0187"
     ]
   },
-  "body": "WarManager::request_heldenian_teleport (sources/server/war_manager.cpp:1520-1532, as of 2026-11-27) copies the packet body into a stack buffer with strcpy(tmp_name, cp), where tmp_name is char[NpcNameLen]. The copy runs before any heldenian-mode, side or init check. A packet whose body has no NUL within NpcNameLen bytes overflows the stack buffer; any connection can send it, logged in or not.\n\n| item | value |\n|---|---|\n| code | war_manager.cpp:1522 buffer, :1532 strcpy (read by PM and the HH-0187 editor) |\n| reachable before login | yes, no init check before the copy (read) |\n| reproduced | no (unverified) |\n\n**Done when:** the name is copied with a length bound taken from msg_size and NpcNameLen (or the packet struct), the handler refuses a client whose character is not loaded, and a raw over-long packet on a scratch server leaves the server up.\n\nSource: HH-0187 editor's pre-login handler scan, 2026-11-27.\n"
+  "body": "WarManager::request_heldenian_teleport (sources/server/war_manager.cpp:1520-1532, as of 2026-11-27) copies the packet body into a stack buffer with strcpy(tmp_name, cp), where tmp_name is char[NpcNameLen]. The copy runs before any heldenian-mode, side or init check. A packet whose body has no NUL within NpcNameLen bytes overflows the stack buffer; any connection can send it, logged in or not.\n\n| item | value |\n|---|---|\n| code | war_manager.cpp:1522 buffer, :1532 strcpy (read by PM and the HH-0187 editor) |\n| reachable before login | yes, no init check before the copy (read) |\n| reproduced | no (unverified) |\n\n**Done when:** the name is copied with a length bound taken from msg_size and NpcNameLen (or the packet struct), the handler refuses a client whose character is not loaded, and a raw over-long packet on a scratch server leaves the server up.\n\nSource: HH-0187 editor's pre-login handler scan, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (no underflow, the length-bound string_view needs no NUL, the only sender is the in-game command hall menu sending 'Gail'). gdb before: stack smashing, return address 0x41... After: refused with 0 bytes, server up, audit rows written; a normal login works. Allman nit fixed by PM. Not tested: a real heldenian teleport (mode only starts on schedule). Commit 2c36a68e.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T12:21:39Z",
+      "body": "Fix applied, uncommitted (checkpoint 79578671, war_manager.cpp only).\n\n**Before** (measured, Linux Debug under gdb): a never-logged-in raw connection sent 0x0EA03206 with a 4000-byte name and no terminator. Result: `*** stack smashing detected ***`, SIGABRT in `WarManager::request_heldenian_teleport` (war_manager.cpp:1585, msg_size=4006). The frames above it are 0x4141414141414141, so the name overwrote the return address.\n\n**Fix**\n- An init gate: a client whose `m_is_init_complete` is false gets a rate-limited security warning (its own `refusal_log_limiter`) and `delete_client(client_h, false, false, false)`.\n- A bounded name read in place of `strcpy`: `std::string_view(name_field, strnlen(name_field, min(msg_size - header, NpcNameLen - 1)))`. A packet shorter than the header is dropped. `tmp_name` is gone.\n\n**Checks**\n- Bound alone (scratch-only build without the gate, measured): two 4000-byte requests got the normal 40-byte reply, the connection stayed open and the server stayed up.\n- Full fix (measured): two 4000-byte requests and one 20-byte request were each refused with 0 bytes and the connection closed. The server stayed up. Three audit rows read \"Heldenian teleport refused: no character loaded on client 1 from 127.0.0.1\".\n- Normal login against the fixed Linux server (muted client): character select, then in world at default (140,39) (measured).\n- Builds: Windows Debug succeeded with 0 compile warnings (1 linker LNK4098, libcmt default-lib conflict). Linux GCC: exit 0, 0 warnings, war_manager.cpp recompiled (measured).\n- The Linux test binary also carried other agents' uncommitted changes (game.h, player_store.cpp, concurrent_msg_queue.h) and the HH-0187 change.\n\n**Not tested: a real heldenian teleport.** No cheap way into heldenian mode on a scratch server: `manual_start_heldenian_mode` has no callers, so it only starts on its schedule. The request is also sent only from the city hall command menu (an NPC dialog). The logged-in \"Gail\" path is unchanged apart from the bounded read, which the bound-only run exercised."
+    }
+  ]
 }
