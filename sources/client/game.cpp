@@ -2138,63 +2138,42 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data,
 
 void CGame::log_event_handler(char* data, uint32_t msg_size)
 {
-	uint16_t event_type, object_id;
-	short sX, sY, type;
-	short npcConfigId = -1;
-	hb::shared::entity::PlayerStatus status;
-	direction dir;
-	std::string name;
-	hb::shared::entity::PlayerAppearance playerAppearance;
+	entity_event ev;
 
 	const auto* base = hb::net::PacketCast<hb::net::PacketEventLogBase>(data, msg_size);
 	if (!base) return;
-	event_type = base->header.msg_type;
-	object_id = base->object_id;
-	sX = base->x;
-	sY = base->y;
-	name.clear();
-	if (hb::shared::object_id::is_player_id(object_id))
+	ev.event_type = base->header.msg_type;
+	ev.object_id = base->object_id;
+	ev.map_x = base->x;
+	ev.map_y = base->y;
+	if (hb::shared::object_id::is_player_id(ev.object_id))
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogPlayer>(data, msg_size);
 		if (!pkt) return;
-		type = pkt->type;
-		dir = static_cast<direction>(pkt->dir);
-		name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-		playerAppearance = pkt->appearance;
-		status = pkt->status;
+		ev.owner_type = pkt->type;
+		ev.dir = static_cast<direction>(pkt->dir);
+		ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
+		ev.appearance = pkt->appearance;
+		ev.status = pkt->status;
 	}
 	else 	// NPC
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogNpc>(data, msg_size);
 		if (!pkt) return;
-		npcConfigId = pkt->config_id;
-		type = resolve_npc_type(npcConfigId);
-		dir = static_cast<direction>(pkt->dir);
-		name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-		playerAppearance.SetFromNpcAppearance(pkt->appearance);
-		status.SetFromEntityStatus(pkt->status);
+		ev.npc_config_id = pkt->config_id;
+		ev.owner_type = resolve_npc_type(ev.npc_config_id);
+		ev.dir = static_cast<direction>(pkt->dir);
+		ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
+		ev.appearance.SetFromNpcAppearance(pkt->appearance);
+		ev.status.SetFromEntityStatus(pkt->status);
 	}
 
-	switch (event_type) {
-	case MsgType::Confirm:
-	{ m_map_data->set_owner(object_id, sX, sY, type, dir, playerAppearance, status, name, Type::stop, 0, 0, 0, 0, 0, npcConfigId); }
-	switch (type) {
-	case hb::shared::owner::LightWarBeetle: // LWB
-	case hb::shared::owner::GodsHandKnight: // GHK
-	case hb::shared::owner::GodsHandKnightCK: // GHKABS
-	case hb::shared::owner::TempleKnight: // TK
-	case hb::shared::owner::BattleGolem: // BG
-		m_effect_manager->add_effect(EffectType::WHITE_HALO, (sX) * 32, (sY) * 32, 0, 0, 0);
-		break;
+	switch (ev.event_type) {
+	case MsgType::Confirm: ev.what = entity_event::kind::appear; break;
+	case MsgType::Reject: ev.what = entity_event::kind::leave; break;
+	default: ev.what = entity_event::kind::remove_only; break;
 	}
-	break;
-
-	case MsgType::Reject:
-	{ m_map_data->set_owner(object_id, -1, -1, type, dir, playerAppearance, status, name, Type::stop, 0, 0, 0, 0, 0, npcConfigId); }
-	break;
-	}
-
-	get_floating_text().remove_by_object_id(object_id);
+	apply_entity_event(ev);
 }
 
 bool CGame::retry_login_with_server_window(uint32_t server_window)
@@ -6274,129 +6253,62 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	}
 }
 
-void CGame::motion_event_handler(char* packet_data, uint32_t msg_size)
+void CGame::apply_entity_event(entity_event& ev)
 {
-	uint16_t event_type = 0, object_id = 0;
-	short map_x = -1, map_y = -1, owner_type = 0;
-	int value1 = 0;
-	short value2 = 0, value3 = 0;
-	short npc_config_id = -1;
-	hb::shared::entity::PlayerStatus status;
-	direction move_dir = direction{};
-	std::string name;
-	int location = 0;
-	hb::shared::entity::PlayerAppearance appearance;
-	bool prev_combat_mode = false;
+	const auto object_id = ev.object_id;
+	const auto event_type = ev.event_type;
+	auto& name = ev.name;
+	const auto& appearance = ev.appearance;
+	const auto& status = ev.status;
+	const auto owner_type = ev.owner_type;
+	const auto move_dir = ev.dir;
+	const auto npc_config_id = ev.npc_config_id;
+	const auto value1 = ev.value1;
+	const auto value2 = ev.value2;
+	const auto value3 = ev.value3;
 	std::string text;
 
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
-	if (!header) return;
-	event_type = header->msg_type;
+	switch (ev.what) {
+	case entity_event::kind::appear:
+		m_map_data->set_owner(object_id, ev.map_x, ev.map_y, owner_type, move_dir, appearance, status, name, Type::stop, 0, 0, 0, 0, 0, npc_config_id);
+		switch (owner_type) {
+		case hb::shared::owner::LightWarBeetle: // LWB
+		case hb::shared::owner::GodsHandKnight: // GHK
+		case hb::shared::owner::GodsHandKnightCK: // GHKABS
+		case hb::shared::owner::TempleKnight: // TK
+		case hb::shared::owner::BattleGolem: // BG
+			m_effect_manager->add_effect(EffectType::WHITE_HALO, (ev.map_x) * 32, (ev.map_y) * 32, 0, 0, 0);
+			break;
+		}
+		get_floating_text().remove_by_object_id(object_id);
+		return;
 
-	const auto* baseId = hb::net::PacketCast<hb::net::PacketEventMotionBaseId>(packet_data, msg_size);
-	if (!baseId) return;
-	object_id = baseId->object_id;
+	case entity_event::kind::leave:
+		m_map_data->set_owner(object_id, -1, -1, owner_type, move_dir, appearance, status, name, Type::stop, 0, 0, 0, 0, 0, npc_config_id);
+		get_floating_text().remove_by_object_id(object_id);
+		return;
+
+	case entity_event::kind::remove_only:
+		get_floating_text().remove_by_object_id(object_id);
+		return;
+
+	case entity_event::kind::motion:
+		break;
+	}
+
+	// Motion
+	const auto map_x = ev.map_x;
+	const auto map_y = ev.map_y;
+	const auto location = ev.location;
 
 	if (hb::shared::object_id::IsNpcID(object_id)) {
 		m_last_npc_event_time = GameClock::get_time_ms();
 	}
 
-	if (!hb::shared::object_id::IsNearbyOffset(object_id))
-	{
-		if (hb::shared::object_id::is_player_id(object_id)) 	// Player
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionPlayer>(packet_data, msg_size);
-			if (!pkt) return;
-			map_x = pkt->x;
-			map_y = pkt->y;
-			owner_type = pkt->type;
-			move_dir = static_cast<direction>(pkt->dir);
-			name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-			appearance = pkt->appearance;
-			status = pkt->status;
-			location = pkt->loc;
-		}
-		else 	// Npc or mob
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionNpc>(packet_data, msg_size);
-			if (!pkt) return;
-			map_x = pkt->x;
-			map_y = pkt->y;
-			npc_config_id = pkt->config_id;
-			owner_type = resolve_npc_type(npc_config_id);
-			move_dir = static_cast<direction>(pkt->dir);
-			name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-			appearance.SetFromNpcAppearance(pkt->appearance);
-			status.SetFromEntityStatus(pkt->status);
-			location = pkt->loc;
-		}
-	}
-	else
-	{
-		switch (event_type) {
-		case Type::Move:
-		case Type::Run:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
-			if (!pkt) return;
-			move_dir = static_cast<direction>(pkt->dir);
-			map_x = -1;
-			map_y = -1;
-		}
-		break;
-
-		case Type::Magic:
-		case Type::Damage:
-		case Type::DamageMove:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionShort>(packet_data, msg_size);
-			if (!pkt) return;
-			move_dir = static_cast<direction>(pkt->dir);
-			value1 = pkt->v1; // Damage or 0
-			value2 = pkt->v2;
-			map_x = -1;
-			map_y = -1;
-		}
-		break;
-
-		case Type::Dying:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionMove>(packet_data, msg_size);
-			if (!pkt) return;
-			move_dir = static_cast<direction>(pkt->dir);
-			value1 = pkt->v1;
-			value2 = pkt->v2;
-			map_x = pkt->x;
-			map_y = pkt->y;
-		}
-		break;
-
-		case Type::Attack:
-		case Type::AttackMove:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionAttack>(packet_data, msg_size);
-			if (!pkt) return;
-			move_dir = static_cast<direction>(pkt->dir);
-			value1 = pkt->v1;
-			value2 = pkt->v2;
-			value3 = pkt->v3;
-		}
-		break;
-
-		default:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
-			if (!pkt) return;
-			move_dir = static_cast<direction>(pkt->dir);
-		}
-		break;
-		}
-	}
-
 	if ((event_type == Type::NullAction) && (name == m_player->m_player_name))
 	{
 		m_player->m_player_type = owner_type;
-		prev_combat_mode = m_player->m_playerAppearance.is_walking;
+		const bool prev_combat_mode = m_player->m_playerAppearance.is_walking;
 		m_player->m_playerAppearance = appearance;
 		m_player->m_playerStatus = status;
 		m_player->m_is_gm_mode = m_player->m_playerStatus.gm_mode;
@@ -6471,6 +6383,112 @@ void CGame::motion_event_handler(char* packet_data, uint32_t msg_size)
 		}
 		break;
 	}
+}
+
+void CGame::motion_event_handler(char* packet_data, uint32_t msg_size)
+{
+	entity_event ev;
+
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
+	if (!header) return;
+	ev.event_type = header->msg_type;
+
+	const auto* baseId = hb::net::PacketCast<hb::net::PacketEventMotionBaseId>(packet_data, msg_size);
+	if (!baseId) return;
+	ev.object_id = baseId->object_id;
+
+	if (!hb::shared::object_id::IsNearbyOffset(ev.object_id))
+	{
+		if (hb::shared::object_id::is_player_id(ev.object_id)) 	// Player
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionPlayer>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.map_x = pkt->x;
+			ev.map_y = pkt->y;
+			ev.owner_type = pkt->type;
+			ev.dir = static_cast<direction>(pkt->dir);
+			ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
+			ev.appearance = pkt->appearance;
+			ev.status = pkt->status;
+			ev.location = pkt->loc;
+		}
+		else 	// Npc or mob
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionNpc>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.map_x = pkt->x;
+			ev.map_y = pkt->y;
+			ev.npc_config_id = pkt->config_id;
+			ev.owner_type = resolve_npc_type(ev.npc_config_id);
+			ev.dir = static_cast<direction>(pkt->dir);
+			ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
+			ev.appearance.SetFromNpcAppearance(pkt->appearance);
+			ev.status.SetFromEntityStatus(pkt->status);
+			ev.location = pkt->loc;
+		}
+	}
+	else
+	{
+		switch (ev.event_type) {
+		case Type::Move:
+		case Type::Run:
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.dir = static_cast<direction>(pkt->dir);
+			ev.map_x = -1;
+			ev.map_y = -1;
+		}
+		break;
+
+		case Type::Magic:
+		case Type::Damage:
+		case Type::DamageMove:
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionShort>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.dir = static_cast<direction>(pkt->dir);
+			ev.value1 = pkt->v1; // Damage or 0
+			ev.value2 = pkt->v2;
+			ev.map_x = -1;
+			ev.map_y = -1;
+		}
+		break;
+
+		case Type::Dying:
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionMove>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.dir = static_cast<direction>(pkt->dir);
+			ev.value1 = pkt->v1;
+			ev.value2 = pkt->v2;
+			ev.map_x = pkt->x;
+			ev.map_y = pkt->y;
+		}
+		break;
+
+		case Type::Attack:
+		case Type::AttackMove:
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionAttack>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.dir = static_cast<direction>(pkt->dir);
+			ev.value1 = pkt->v1;
+			ev.value2 = pkt->v2;
+			ev.value3 = pkt->v3;
+		}
+		break;
+
+		default:
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
+			if (!pkt) return;
+			ev.dir = static_cast<direction>(pkt->dir);
+		}
+		break;
+		}
+	}
+	apply_entity_event(ev);
 }
 
 void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)

@@ -108,6 +108,9 @@
     <ClInclude Include="entity_manager.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="entity_stream.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="fishing_manager.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -536,6 +539,9 @@
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="entity_manager.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="entity_stream.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="fishing_manager.cpp">

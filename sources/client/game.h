@@ -98,6 +98,34 @@ struct char_creation_data
 	int8_t stat_int = 10, stat_mag = 10, stat_chr = 10;
 };
 
+// One parsed entity update (HH-0207 E4). The wire handlers only fill it; apply_entity_event holds every side effect.
+struct entity_event
+{
+	enum class kind
+	{
+		motion,      // event_type is a Type::* value (stop, move, attack, damage, ...)
+		appear,      // entity enters view (EventLog Confirm)
+		leave,       // entity leaves view (EventLog Reject)
+		remove_only  // unknown EventLog subtype: only the floating text is dropped
+	};
+
+	kind what = kind::motion;
+	uint16_t event_type = 0;
+	uint16_t object_id = 0;
+	short map_x = -1;
+	short map_y = -1;
+	short owner_type = 0;
+	short npc_config_id = -1;
+	int value1 = 0;
+	short value2 = 0;
+	short value3 = 0;
+	int location = 0;
+	direction dir = direction{};
+	std::string name;
+	hb::shared::entity::PlayerAppearance appearance;
+	hb::shared::entity::PlayerStatus status;
+};
+
 namespace hb { namespace net { struct packet_base; } }
 
 class floating_text_manager;
@@ -235,6 +263,7 @@ public:
 	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
 	void log_event_handler(char* data, uint32_t msg_size);
+	void apply_entity_event(entity_event& ev);
 	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
 	void motion_event_handler(char* packet_data, uint32_t msg_size);
 	void init_data_response_handler(char* packet_data, uint32_t msg_size);

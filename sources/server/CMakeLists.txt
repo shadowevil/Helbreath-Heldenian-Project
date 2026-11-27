@@ -59,6 +59,7 @@ set(SERVER_SOURCES
     delay_event_manager.cpp
     dynamic_object_manager.cpp
     entity_manager.cpp
+    entity_stream.cpp
     fishing_manager.cpp
     game.cpp
     game_chat_command.cpp

@@ -496,3 +496,4 @@ Cleanup (HH-0229): the server's old client-clock timing fields and checks are re
 Attack burst tightened (HH-0202): from standing still the server now accepts at most 2 quick swings at once (was 3); walking, running and casting are unchanged.
 Network (HH-0207): the server now sends a player's queued messages in one write instead of one write each; Debug servers get a `traffic <char>` console command that shows that player's message rates.
 Haste removed (d-056): the Haste spell was not in the original game; the spell, its status and its speed-up are gone.
+Internal (HH-0207 E3-E4): the server's entity broadcast moved into one entity_stream module and the client parses entity messages into one event before applying them; no gameplay change. Send-failure log lines now cover every send under one 5 s throttle.

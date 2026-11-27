@@ -191,6 +191,7 @@
     <ClInclude Include="delay_event.h" />
     <ClInclude Include="dynamic_object.h" />
     <ClInclude Include="entity_manager.h" />
+    <ClInclude Include="entity_stream.h" />
     <ClInclude Include="fishing_manager.h" />
     <ClInclude Include="mining_manager.h" />
     <ClInclude Include="crafting_manager.h" />
@@ -354,6 +355,7 @@
     <ClCompile Include="client.cpp" />
     <ClCompile Include="common_types.cpp" />
     <ClCompile Include="entity_manager.cpp" />
+    <ClCompile Include="entity_stream.cpp" />
     <ClCompile Include="fishing_manager.cpp" />
     <ClCompile Include="mining_manager.cpp" />
     <ClCompile Include="crafting_manager.cpp" />
