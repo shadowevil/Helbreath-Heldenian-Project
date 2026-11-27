@@ -1,7 +1,7 @@
 {
   "id": "HH-0164",
   "summary": "Above-head texts at their 3.82 heights and rises, from DrawChatMsgBox",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -13,7 +13,9 @@
   "created": "2026-11-27T03:03:46Z",
   "updated": "2026-11-27T03:21:16Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d9b9ccc4"
+    ],
     "files": [],
     "tickets": []
   },
