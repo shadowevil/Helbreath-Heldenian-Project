@@ -1,7 +1,7 @@
 {
   "id": "HH-0228",
   "summary": "Repeated UI spell casts stop landing after the first",
-  "status": "open",
+  "status": "wont_do",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T20:19:32Z",
-  "updated": "2026-11-27T20:58:10Z",
+  "updated": "2026-11-27T21:26:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0134"
     ]
   },
-  "body": "Found live, 2026-11-27 (tester round 5, deployed Debug pair at 942d3e7c, mage Mg0135): the first UI cast (F7 list, click the spell, click an adjacent Slime) landed; later UI casts the same way did not land. The tester suspects the combat-mode toggle in begin_cast; not confirmed. Bridge casts with the new PacketCommandCastMagic landed every time (spells 1 and 2). Spell 0 cast via the bridge was ignored (likely not learned).\n\n**Done when:** the cause is found from the journal/code, repeated UI casts land, reviewed, seen live.\n\nSource: tester report round 5, 2026-11-27, .claude/scratch/tester/deploy_1127/r5_cast_*.png.",
+  "body": "Found live, 2026-11-27 (tester round 5, deployed Debug pair at 942d3e7c, mage Mg0135): the first UI cast (F7 list, click the spell, click an adjacent Slime) landed; later UI casts the same way did not land. The tester suspects the combat-mode toggle in begin_cast; not confirmed. Bridge casts with the new PacketCommandCastMagic landed every time (spells 1 and 2). Spell 0 cast via the bridge was ignored (likely not learned).\n\n**Done when:** the cause is found from the journal/code, repeated UI casts land, reviewed, seen live.\n\nSource: tester report round 5, 2026-11-27, .claude/scratch/tester/deploy_1127/r5_cast_*.png.\n\n**Not a bug, 2026-11-27 (pm):** round 7 (tester) verified the research: inside Elvine no-attack area 6 Magic Missile is sent but never lands and costs no MP; at (158,261), outside, bridge casts and 6 of 6 UI casts (each waiting for the target cursor) dropped MP by 8. The no-cast rule on safe tiles, the hit cancelling pointing mode and the dropped early click all match the official 2.20 client and server. No code change.\n",
   "comments": [
     {
       "author": "pm",

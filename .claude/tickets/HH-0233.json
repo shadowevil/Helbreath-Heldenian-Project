@@ -1,7 +1,7 @@
 {
   "id": "HH-0233",
   "summary": "Remove the Haste spell and haste status (not in 2.20, d-056)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T20:47:58Z",
-  "updated": "2026-11-27T21:10:24Z",
+  "updated": "2026-11-27T21:26:49Z",
   "links": {
     "commits": [
       "45fe214e"
@@ -19,7 +19,7 @@
     "files": [],
     "tickets": []
   },
-  "body": "User, 2026-11-27: \"Also haste is not an original spell so if it still exists we need to remove it\" (d-056). Haste does not appear in the 2.20 server sources (hg220 Game.cpp and Client.h, no match, checked 2026-11-27).\n\nIt still exists: magic 78 'Haste' (magic type 45) in `sources/database/gamedata/magic_configs.data.sql`, and a haste term in 26 files (measured with grep, 2026-11-27): client action_controller, animator, effect_add/draw/type, entity_motion, game.cpp, map_data, player_renderer, spell_aoe; shared player_status_data.h, action_timing.h, magic_types.h; server action_pipeline, combat_manager, delay_event_manager, magic_manager, status_effect_manager; staged/client/contents/animations.json.\n\n**Done when:** no haste spell, status or timing term remains (d-049, no switches); the spell row and anything that only references it are gone from the world data and 0001 is regenerated; both sides build on Windows and Linux; reviewed; a live cast list no longer offers Haste.\n\nSource: user message, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** 45fe214e. Opus review PASS WITH FIXES: 0001 regenerated with build_databases.py (server stopped), the old generator script's wording fixed. Live world.db has no magic 78 (0 rows, 64 spells). Windows Debug All 0 errors, Linux both pass; deployed and the server restarted. Live check that the magic book no longer offers Haste pending.\n",
+  "body": "User, 2026-11-27: \"Also haste is not an original spell so if it still exists we need to remove it\" (d-056). Haste does not appear in the 2.20 server sources (hg220 Game.cpp and Client.h, no match, checked 2026-11-27).\n\nIt still exists: magic 78 'Haste' (magic type 45) in `sources/database/gamedata/magic_configs.data.sql`, and a haste term in 26 files (measured with grep, 2026-11-27): client action_controller, animator, effect_add/draw/type, entity_motion, game.cpp, map_data, player_renderer, spell_aoe; shared player_status_data.h, action_timing.h, magic_types.h; server action_pipeline, combat_manager, delay_event_manager, magic_manager, status_effect_manager; staged/client/contents/animations.json.\n\n**Done when:** no haste spell, status or timing term remains (d-049, no switches); the spell row and anything that only references it are gone from the world data and 0001 is regenerated; both sides build on Windows and Linux; reviewed; a live cast list no longer offers Haste.\n\nSource: user message, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** 45fe214e. Opus review PASS WITH FIXES: 0001 regenerated with build_databases.py (server stopped), the old generator script's wording fixed. Live world.db has no magic 78 (0 rows, 64 spells). Windows Debug All 0 errors, Linux both pass; deployed and the server restarted. Live check that the magic book no longer offers Haste pending.\n\n**Live, 2026-11-27 (round 7 tester):** all 10 magic book circle pages opened, no Haste, 0 client or net errors. Done.\n",
   "goals": [
     {
       "id": "G1",
