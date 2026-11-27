@@ -536,6 +536,7 @@ bool CGame::accept(class hb::shared::net::ASIOSocket* x_sock)
 					m_client_list[i]->m_recent_attack_time = m_client_list[i]->m_auto_exp_time = m_client_list[i]->m_speed_hack_check_time =
 					m_client_list[i]->m_afk_activity_time = GameClock::GetTimeMS();
 
+				m_client_list[i]->m_connection_id = ++m_last_connection_id;
 				x_sock->accept(m_client_list[i]->m_socket.get());
 
 				std::memset(m_client_list[i]->m_ip_address, 0, sizeof(m_client_list[i]->m_ip_address));
@@ -710,7 +711,7 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 				// The callbacks run on an I/O thread and may outlive this client: they hold no owning reference
 				std::weak_ptr<hb::shared::net::ASIOSocket> weak_sock = m_client_list[i]->m_socket;
 				m_client_list[i]->m_socket->set_callbacks(
-					[this, weak_sock](int idx, const char* data, size_t size, char key) {
+					[this, weak_sock, connection_id](int idx, const char* data, size_t size, char key) {
 						const auto sock = weak_sock.lock();
 						if (!sock)
 						{
@@ -745,7 +746,7 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 								sock->send_msg(reinterpret_cast<char*>(&resp), sizeof(resp));
 							}
 						}
-						put_msg_queue(Source::Client, (char*)data, size, idx, key);
+						put_msg_queue(Source::Client, (char*)data, size, idx, key, connection_id);
 					},
 					[connection_id](int idx, int err) {
 						extern hb::shared::net::ConcurrentQueue<hb::shared::net::SocketErrorEvent> G_errorQueue;
@@ -1357,7 +1358,7 @@ void CGame::on_client_read(int client_h)
 		}
 	}
 
-	if (put_msg_queue(Source::Client, data, msg_size, client_h, key) == false) {
+	if (put_msg_queue(Source::Client, data, msg_size, client_h, key, m_client_list[client_h]->m_connection_id) == false) {
 		hb::logger::error("Critical error in message queue");
 	}
 }
@@ -5821,13 +5822,14 @@ void CGame::msg_process()
 	char* data, cFrom, key;
 	size_t    msg_size;
 	int      client_h;
+	std::uint64_t connection_id;
 	uint32_t time = GameClock::GetTimeMS();
 
 	std::memset(m_msg_buffer, 0, hb::shared::limits::MsgBufferSize + 1);
 	data = (char*)m_msg_buffer;
 
 	m_cur_msgs = 0;
-	while (get_msg_queue(&cFrom, data, &msg_size, &client_h, &key)) {
+	while (get_msg_queue(&cFrom, data, &msg_size, &client_h, &key, &connection_id)) {
 
 		//v1.31
 		m_cur_msgs++;
@@ -5835,7 +5837,9 @@ void CGame::msg_process()
 
 		switch (cFrom) {
 		case Source::Client: {
-			if (m_client_list[client_h] == nullptr) break;
+			// Sent by an earlier connection whose slot a new client now holds (HH-0180): drop it before it touches
+			// the new client, its timeout tracking included
+			if (m_client_list[client_h] == nullptr || m_client_list[client_h]->m_connection_id != connection_id) break;
 
 			// Update activity tracking (async reads bypass on_client_socket_event)
 			m_client_list[client_h]->m_time = time;
@@ -6051,14 +6055,14 @@ void CGame::msg_process()
 	}
 }
 
-bool CGame::put_msg_queue(char cFrom, char* data, size_t msg_size, int index, char key)
+bool CGame::put_msg_queue(char cFrom, char* data, size_t msg_size, int index, char key, std::uint64_t connection_id)
 {
-	return m_msgQueue.push(cFrom, data, msg_size, index, key);
+	return m_msgQueue.push(cFrom, data, msg_size, index, key, connection_id);
 }
 
-bool CGame::get_msg_queue(char* pFrom, char* data, size_t* msg_size, int* index, char* key)
+bool CGame::get_msg_queue(char* pFrom, char* data, size_t* msg_size, int* index, char* key, std::uint64_t* connection_id)
 {
-	return m_msgQueue.pop(pFrom, data, msg_size, index, key);
+	return m_msgQueue.pop(pFrom, data, msg_size, index, key, connection_id);
 }
 
 void CGame::client_common_handler(int client_h, char* data)

@@ -412,9 +412,10 @@ public:
 
 	
 	void client_common_handler(int client_h, char * data);
-	bool get_msg_queue(char * pFrom, char * data, size_t* msg_size, int * index, char * key);
+	bool get_msg_queue(char * pFrom, char * data, size_t* msg_size, int * index, char * key, std::uint64_t* connection_id);
 	void msg_process();
-	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key);
+	// connection_id: the sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180)
+	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key, std::uint64_t connection_id = 0);
 	//int  calculate_attack_effect(short target_h, char target_type, short attacker_h, char attacker_type, int tdX, int tdY, int attack_mode, bool near_attack = false);
 	bool get_empty_position(short * pX, short * pY, char map_index);
 	direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
