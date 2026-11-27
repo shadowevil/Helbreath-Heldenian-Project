@@ -1,0 +1,24 @@
+{
+  "id": "HH-0188",
+  "summary": "hb_driver position-write: no real logout proof since the SQLite server (log lines gone)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    8,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:00:36Z",
+  "updated": "2026-11-27T12:07:27Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0183"
+    ]
+  },
+  "body": "hb_driver's position-write flow (.claude/tools/agent_mcp/hb_flow.py, player_db.write_position) requires a logout proof read from the server log: a 'save queued' or 'persistence: batch' line carrying the saved position. Since HH-0143 the server logs none of the lines server_logs matches, game/server/gamelogs/server.log stamps lines with the time only (line_pattern does not parse it), and the disconnect line carries no position. So no real proof can be made, and the guarded write cannot run against a real logout (measured by the HH-0183 editor, 2026-11-27). The guard is kept strict; only a synthetic proof on a copy ran.\n\n**Done when:** a real proof source exists, either a server log line on save carrying the character name and the saved map/x/y with a parseable timestamp, or the proof check re-designed to read player.db's row after logout; server_logs parses it, and position-write runs once against a scratch server after a real logout.\n\nSource: HH-0183 editor report, 2026-11-27.\n\n**Carried from the HH-0183 review, 2026-11-27:** player_db.py:99-100 ROLLBACK raising hides the original error (wrap it); :111 require_unused opens the file before an isfile check (a wrong path raises FileNotFoundError, not a refusal); :82-85 docstring should name BEGIN EXCLUSIVE as the main guard and -shm as backstop.\n"
+}
