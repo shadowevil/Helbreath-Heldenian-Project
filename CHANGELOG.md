@@ -341,3 +341,5 @@ A normal Direction-Bow shot uses one arrow, as in 3.82 (HH-0165): before, only c
 Walking and running no longer drift behind (HH-0141, HH-0140): each step's slide now ends where the step timeline says, so the drawn character keeps up with its real tile (before, it fell about 1.7 tiles behind after 30 run steps at 60 Hz and froze for a frame at every step), with the 3.82 step timing unchanged.
 
 Testing builds: the frame trace can follow one chosen creature or player and record how it is drawn each frame (HH-0141), to measure how smoothly other entities move.
+
+The Direction-Bow reaches as far as in 3.82 (HH-0168): its line now runs 11 tiles from the shooter instead of 2 to 9, and a critical shot also hits the four tiles beside each step, as 3.82 does. Each creature is hit at most once per shot, and the shooter never hits themself.

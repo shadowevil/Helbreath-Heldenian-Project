@@ -17,6 +17,7 @@
 #include <span>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 #include "login_server.h"
 #include "refusal_log.h"
@@ -5672,21 +5673,36 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 				item_index = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
 				if (item_index != -1 && m_client_list[client_h]->m_item_list[item_index] != 0) {
 					if (m_client_list[client_h]->m_item_list[item_index]->m_id_num == 874) { // Directional bow
-						// The tiles on the way are hit without using an arrow; the aim tile is hit once after the walk and
-						// uses the one arrow of the shot, normal (type 2) or critical, at any distance. 3.82 uses it on the
-						// walk's pass over the aim tile (bDirArrowNotTgt FALSE); this walk starts at step 2 and never reaches
-						// an aim tile one step away, so the aim tile is hit apart from it.
-						// GetPoint2 stops stepping past the aim point, so later passes repeat the overshoot tile: hit each tile once.
-						int prev_x = -1, prev_y = -1;
-						for(int i = 2; i < 10; i++) {
+						// As 3.82 (iClientMotion_Attack_Handler): the walk covers steps 1 to 11 along the aim line and, on a
+						// critical shot (type 20 and up), the four tiles beside each step (x +- 1, y +- 1). Those tiles are hit
+						// without using an arrow; the aim tile is hit once after the walk and uses the one arrow of the shot,
+						// normal or critical, at any distance. Unlike 3.82, each tile is hit once per shot: GetPoint2 repeats
+						// the overshoot tile past the aim point, and side tiles of neighbouring steps overlap the line. The
+						// shooter's own tile is never hit.
+						constexpr int walk_steps = 11;
+						std::array<std::pair<int, int>, walk_steps * 5> walked{};
+						std::size_t walked_count = 0;
+						const auto walk = [&](int x, int y)
+						{
+							if (((x == dX) && (y == dY)) || ((x == sX) && (y == sY))) return;
+							const auto end = walked.begin() + walked_count;
+							if (std::find(walked.begin(), end, std::pair{x, y}) == end) walked[walked_count++] = {x, y};
+						};
+						for (int i = 1; i <= walk_steps; i++) {
 							err = 0;
 							CMisc::GetPoint2(sX, sY, dX, dY, &tX, &tY, &err, i);
-							if ((tX == prev_x) && (tY == prev_y)) continue;
-							prev_x = tX;
-							prev_y = tY;
-							if ((tX == dX) && (tY == dY)) continue;
-							m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, tX, tY);
-							exp += m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, tX, tY, type, near_attack, is_dash, true);
+							walk(tX, tY);
+							if (type >= 20) {
+								walk(tX + 1, tY);
+								walk(tX - 1, tY);
+								walk(tX, tY + 1);
+								walk(tX, tY - 1);
+							}
+						}
+						for (std::size_t i = 0; i < walked_count; i++) {
+							const auto [x, y] = walked[i];
+							m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, x, y);
+							exp += m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, x, y, type, near_attack, is_dash, true);
 						}
 						m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
 						exp += m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
