@@ -1,0 +1,24 @@
+{
+  "id": "HH-0189",
+  "summary": "Heldenian teleport request: unbounded strcpy of packet name into a stack buffer",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:10:15Z",
+  "updated": "2026-11-27T12:10:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0187"
+    ]
+  },
+  "body": "WarManager::request_heldenian_teleport (sources/server/war_manager.cpp:1520-1532, as of 2026-11-27) copies the packet body into a stack buffer with strcpy(tmp_name, cp), where tmp_name is char[NpcNameLen]. The copy runs before any heldenian-mode, side or init check. A packet whose body has no NUL within NpcNameLen bytes overflows the stack buffer; any connection can send it, logged in or not.\n\n| item | value |\n|---|---|\n| code | war_manager.cpp:1522 buffer, :1532 strcpy (read by PM and the HH-0187 editor) |\n| reachable before login | yes, no init check before the copy (read) |\n| reproduced | no (unverified) |\n\n**Done when:** the name is copied with a length bound taken from msg_size and NpcNameLen (or the packet struct), the handler refuses a client whose character is not loaded, and a raw over-long packet on a scratch server leaves the server up.\n\nSource: HH-0187 editor's pre-login handler scan, 2026-11-27.\n"
+}
