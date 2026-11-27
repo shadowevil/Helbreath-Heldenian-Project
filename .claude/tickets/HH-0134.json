@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-27T16:48:07Z",
+  "updated": "2026-11-27T17:16:38Z",
   "links": {
     "commits": [],
     "files": [],
@@ -36,6 +36,31 @@
       "author": "pm",
       "at": "2026-11-27T16:48:07Z",
       "body": "**C3 committed, 2026-11-27 (pm):** Opus review PASS. Accepted: an invalid reject sets m_is_move_blocked, so the next 3.82 client-clock move check is skipped (same as the existing desync reject; the server budget still applies and failed steps are charged). Wire layouts unchanged; deploy and smoke test pending (the NPC timing test client is on the live server)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T16:53:36Z",
+      "body": "**Progress, 2026-11-27 (client editor): C4 edited, awaiting build/review/commit.** Checkpoint 8f89e691 (action_controller h/cpp, game.cpp/h). Wire unchanged.\n- `action_controller`: the bare count becomes a ring of `in_flight_request {action, from, to, sent_at}` (max_in_flight = 6, no seq until C6). `note_sent(request)` is the only counting point; `begin()` and `begin_turn_while_locked()` no longer count. `on_confirm` retires the oldest; `on_reject`, `clear_in_flight` (teleport) and `reset` clear it.\n- `CGame::send_motion(action, dir, dx, dy, type, target_id)`: the one CommandMotion send path (all 8 sites). It builds the packet from the player's tile, predicts the to-tile from the shared table's `moves` flag, and records the ring entry.\n- Small behaviour differences: a quick turn sent with 6 unanswered now evicts the oldest entry, so the count caps at 6 where it used to reach 7+. A send while dead is now counted (the old `begin()` skipped it; `reset()` clears it on restart)."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:04:51Z",
+      "body": "**Smoke test, 2026-11-27 (tester): PARTIAL, C1-C3 not contradicted, bumps and fights untested.** Two muted scratch clients on the live server (Mv2985 on elvine, Bd5686 on default).\n- Walk: 40+ tiles on elvine (170,145 -> 190,145 -> 190,125 and back), walk_to arrived each time, never stuck. Pass.\n- Wall/water bump: the client refuses blocked tiles itself (step into the Elvine pool did not leave the client, no motion packet), so the server reject path is unreachable from an unmodified client except by a race. Not exercised.\n- Turn in place 8 times (blocked-direction steps): player stayed at (180,130), never stuck, still moved afterwards. Weak evidence only.\n- Attacks, dash-attack, item pickup, full inventory, spell: NOT done. Elvine has only friendly guards (a click opens the talk dialog); level-1 characters have no spells and there is no monster in reach. Needs a hunting map and a stronger character.\n- server.log: 0 lines matching reject or invalid. The reject lines are logger::debug, so this proves nothing unless the server runs with debug logging on.\n- Odd: server log says \"Client Bd5686 runs Build 46659+38163, server is Build 42756+18680 (notice only)\": the server was not rebuilt from the same tree as the client, or the deploy is older.\nNeeds from the Coordinator: admin level for Mv2985 (see HH-0201 note) plus a monster map or spawn for the attack steps."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T17:05:07Z",
+      "body": "**Progress, 2026-11-27 (client editor): C4 S1 fixed and C5 edited, awaiting build/review/commit.** Wire unchanged.\n- **C4 S1 (checkpoint 8f89e691):** the ring has `in_flight_capacity = max_in_flight + 2` slots; gates and `settle()` stay on `max_in_flight`. A quick turn at 6 in flight gives 7 entries, as in HEAD; only a send past 8 evicts the oldest. This corrects my earlier comment (\"caps at 6\"). Correction too: a send while dead cannot happen in practice. The quick turn needs the acting state, and the other paths return on hp 0.\n- **C5 (checkpoint 30049422, layered over 8f89e691 for game.cpp/h):**\n  - Journal events on `state.player` (Debug only):\n    - `motion_sent`: action, dir, from, to, in_flight after.\n    - `motion_reply`: kind, msg_type, in_flight_before, matched, ignored, and the server x, y when the reply carries one. It is recorded before the dead-player returns.\n    - `reconcile`: mode `snap`, predicted -> server tile, `tiles`.\n  - `CGame::send_step(action, dir)` is the walk's predicted-step sequence, moved out of `process_motion_commands` with the order unchanged. The Move/Run/DamageMove site and the bridge share it.\n  - Bridge command `motion_test` (Debug only) takes `step {dir, run}`, `burst {dir, n<=8, run}`, `forge_origin {dir, dx, dy}` (send only) and `status`. It refuses unless the player is alive, standing and not teleporting, and refuses a step outside the loaded map window. Leave 10 s between bursts.\n  - It has no MCP tool yet. It is reachable as a raw bridge line `{\"id\":1,\"cmd\":\"motion_test\",\"args\":{...}}`."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T17:15:36Z",
+      "body": "**Progress, 2026-11-27 (client editor): C5 review fixes in checkpoint 30049422.** `motion_test`:\n- `step` and `burst` refuse a path with an entity on it (`get_owner`, owner type != 0) unless `allow_occupied: true`. With it, the entity's cell is overwritten locally until the server resends it (documented in the command comment).\n- `burst` allows one call per 10 s; an early one is refused with the remaining `cooldown_ms` in the error text (an error reply carries no result).\n- `forge_origin` rejects `run`.\n\nJournal: `motion_reply.ignored` also covers a MoveReject dropped for naming another object. Braces added on the one-line if in `read_reply_tile`."
+    },
+    {
+      "author": "peer",
+      "at": "2026-11-27T17:16:38Z",
+      "body": "**Smoke test, 2026-11-27 (tester, round 2 with admin): PASS on what could be driven; spell and full-inventory pickup not done.** Muted scratch clients Mv2985 (level 19 via Tester menu, all skills maxed) and Bd5686; server log has debug lines (confirmed).\n- Walk 40+ tiles on elvine, 100+ rows on bisle: never stuck, no reject lines.\n- Entity bump (pass): hb_parallel, A at (132,45) and B at (134,45) both stepped into (133,45) with 0.15 ms dispatch skew. B arrived; A stayed at (132,45) and the server logged `[11:11:38.776] [DEBUG] Motion rejected (blocked_entity): player=Mv2985 at 132,45`. A then moved normally afterwards (a further step into the now-standing B was refused by the client itself, no packet).\n- Wall/water bump: the client never sends a step into water or a wall, so blocked_terrain was not provoked.\n- Turn in place 8 times, 10+ attacks on Slimes (bare hands, Slimes died), dash-attack (ctrl-click on a Slime 2 tiles straight down; the player moved (130,41) -> (130,43)), drop and pick up a Short Sword (ground item on the tile, click on own tile picked it up): all proceeded as before, player never stuck.\n- server.log: exactly 1 \"Motion rejected\" line (the blocked_entity above), 0 lines containing \"(invalid)\".\n- Not done: targeted spell (no spell available to the character), full-inventory pickup.\n- Odd: two players spawned on the same tile (134,37) on default and neither listed the other until one moved; the Slimes spawned by /spawn were listed by hb_entities on both clients but I could not see them in screenshots (unchecked). Chat commands other than /gm on were not needed: the Tester menu (click \"Tester\" above the HUD) does set level, skills, create item and teleport."
     }
   ],
   "goals": [

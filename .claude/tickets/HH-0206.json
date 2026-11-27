@@ -1,0 +1,21 @@
+{
+  "id": "HH-0206",
+  "summary": "Restore anti-aliasing the way the SDL version does it",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:11:51Z",
+  "updated": "2026-11-27T17:11:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-11-27: \"It also seems we removed anti-aliasing? I would like to add that back in the way that the SDL version does it\". Research first: what anti-aliasing this client had and when it was removed, and how the SDL version (Helbreath-SDL) does it; then implement to match.\n\n**Done when:** anti-aliasing works the way the SDL version does it (same option(s), default and scope), checked by screenshot comparison on and off; client builds Debug and Release; reviewed.\n\nSource: user, 2026-11-27.\n"
+}
