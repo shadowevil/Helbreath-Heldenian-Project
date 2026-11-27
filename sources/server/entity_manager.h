@@ -252,6 +252,7 @@ private:
     void npc_magic_sp_down_area(npc_cast_context& c);
     void npc_magic_sp_up_area(npc_cast_context& c);
     void npc_magic_ice(npc_cast_context& c);
+    void npc_magic_ice_linear(npc_cast_context& c);
     bool npc_magic_freeze_owner(npc_cast_context& c);
     void npc_magic_pay_and_show(npc_cast_context& c);
 
