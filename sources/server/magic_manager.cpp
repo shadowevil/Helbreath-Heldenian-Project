@@ -677,9 +677,8 @@ bool MagicManager::player_magic_power(player_cast_context& c)
 	c.result += m_game->m_client_list[c.client_h]->m_add_attack_ratio;
 	if (c.result <= 0) c.result = 1;
 
-	// 3.82: iIceAtkRatio = m_iAddDamageWater * 4, taken before the +10000 bonuses below. The server has no
-	// elemental damage bonus (m_iAddDamageWater, set by item 259 wand shields) yet, so it is 0 here.
-	c.ice_atk_ratio = 0;
+	// 3.82: iIceAtkRatio = m_iAddDamageWater * 4, taken before the +10000 bonuses below.
+	c.ice_atk_ratio = m_game->m_client_list[c.client_h]->m_add_damage_water * 4;
 
 	if (c.type >= 80) c.result += 10000;
 

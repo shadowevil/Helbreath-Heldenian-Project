@@ -305,7 +305,13 @@ public:
 	int   m_add_abs_earth;
 	int   m_add_abs_fire;
 	int   m_add_abs_water;
-	
+
+	// Elemental damage bonuses derived from equipment on every total-item-effect calc (never persisted).
+	int   m_add_damage_air;
+	int   m_add_damage_earth;
+	int   m_add_damage_fire;
+	int   m_add_damage_water;
+
 	int   m_last_damage;
 
 	int   m_move_msg_recv_count, m_attack_msg_recv_count, m_run_msg_recv_count, m_skill_msg_recv_count;

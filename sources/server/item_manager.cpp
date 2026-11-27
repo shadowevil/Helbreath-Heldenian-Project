@@ -3136,6 +3136,10 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 	m_game->m_client_list[client_h]->m_add_abs_earth = 0;
 	m_game->m_client_list[client_h]->m_add_abs_fire = 0;
 	m_game->m_client_list[client_h]->m_add_abs_water = 0;
+	m_game->m_client_list[client_h]->m_add_damage_air = 0;
+	m_game->m_client_list[client_h]->m_add_damage_earth = 0;
+	m_game->m_client_list[client_h]->m_add_damage_fire = 0;
+	m_game->m_client_list[client_h]->m_add_damage_water = 0;
 
 	m_game->m_client_list[client_h]->m_custom_item_value_attack = 0;
 	m_game->m_client_list[client_h]->m_custom_item_value_defense = 0;
@@ -3183,6 +3187,54 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 			(m_game->m_client_list[client_h]->m_is_item_equipped[item_index])) {
 
 			equip_pos = m_game->m_client_list[client_h]->m_item_list[item_index]->get_equip_pos();
+
+			// 3.82 CalcTotalItemEffect per-item-id block: item 259 (Magic Wand M.Shield) gives MS15 and swings
+			// the element damage bonuses by the item's touch_effect_value1 % 16.
+			if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 259) {
+				auto& client = *m_game->m_client_list[client_h];
+				client.m_mana_save_ratio += 15;
+				if (client.m_mana_save_ratio > 80) client.m_mana_save_ratio = 80;
+				switch (client.m_item_list[item_index]->m_instance.touch_effect_value1 % 16) {
+				case 0:
+					client.m_add_damage_earth -= 5;
+					client.m_add_damage_air += 5;
+					break;
+				case 1:
+					client.m_add_damage_earth += 5;
+					client.m_add_damage_air -= 5;
+					break;
+				case 2:
+					client.m_add_damage_fire += 5;
+					client.m_add_damage_water -= 5;
+					break;
+				case 3:
+					client.m_add_damage_fire -= 5;
+					client.m_add_damage_water += 5;
+					break;
+				case 4:
+					client.m_add_damage_earth -= 10;
+					client.m_add_damage_air += 10;
+					client.m_add_damage_water -= 4;
+					break;
+				case 5:
+					client.m_add_damage_earth += 10;
+					client.m_add_damage_air -= 10;
+					client.m_add_damage_fire -= 4;
+					break;
+				case 6:
+					client.m_add_damage_earth -= 4;
+					client.m_add_damage_fire += 10;
+					client.m_add_damage_water -= 10;
+					break;
+				case 7:
+					client.m_add_damage_air -= 4;
+					client.m_add_damage_fire -= 10;
+					client.m_add_damage_water += 10;
+					break;
+				default:
+					break;
+				}
+			}
 
 			switch (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_effect_type()) {
 
@@ -3378,19 +3430,28 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 
 				case 7:
 					m_game->m_client_list[client_h]->m_add_abs_air += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
+					// 3.82: value3 is a damage bonus to the item's element and a penalty to its opposite
+					m_game->m_client_list[client_h]->m_add_damage_air += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
+					m_game->m_client_list[client_h]->m_add_damage_earth -= m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
 					break;
 
 				case 8:
 					m_game->m_client_list[client_h]->m_add_abs_earth += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
+					m_game->m_client_list[client_h]->m_add_damage_earth += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
+					m_game->m_client_list[client_h]->m_add_damage_air -= m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
 					break;
 
 				case 9:
 					m_game->m_client_list[client_h]->m_add_abs_fire += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
+					m_game->m_client_list[client_h]->m_add_damage_fire += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
+					m_game->m_client_list[client_h]->m_add_damage_water -= m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
 					break;
 
 				case 10:
 					// . (2  )
 					m_game->m_client_list[client_h]->m_add_abs_water += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
+					m_game->m_client_list[client_h]->m_add_damage_water += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
+					m_game->m_client_list[client_h]->m_add_damage_fire -= m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
 					break;
 
 				case 11:
