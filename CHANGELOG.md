@@ -435,3 +435,5 @@ Skills dialog (HH-0198): rows use the original 3.82 colours again: dark blue for
 Front-end (HH-0199): the client version text is anchored to the bottom-left corner of the window at every resolution and aspect, on the copyright line row.
 
 HUD (HH-0200): the EXP bar and its leather bar snap every edge to whole window pixels (including the UI area's window offset), so the bar rows have a constant height and the fill a clean edge at any window size; the copyright notice uses the same snap.
+
+NPC animation (HH-0173, d-052): NPC walk frame times now use the value every Original-Helbreath client source agrees on (3.51, 2.20, 3.82 and others) instead of the faster values inherited from the project's base source; for example a Slime takes 960 ms per tile instead of 504. 77 cells changed; player timings unchanged.

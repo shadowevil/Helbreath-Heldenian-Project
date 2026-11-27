@@ -5,6 +5,8 @@
 // the per-frame sound and effect switches object_frame_counter held, decoded by hh0140_frame_events.py.
 // The clip library starts from these tables, so a missing or malformed animations.json still animates NPCs and plays
 // their sounds; Debug builds also compare every cell of the loaded data against them.
+// HH-0173 (d-052): the NPC stop, move and attack frame times are the value the Original-Helbreath client sources agree
+// on (.claude/metrics/npc-frame-times-by-source.csv), not the faster base-source values this file was generated with.
 
 #include "animation_data.h"
 
@@ -32,7 +34,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 
 	frames[hb::shared::owner::Slime][Type::stop].frame_time = 240;
 	frames[hb::shared::owner::Slime][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Slime][Type::Move].frame_time = 63;
+	frames[hb::shared::owner::Slime][Type::Move].frame_time = 120;
 	frames[hb::shared::owner::Slime][Type::Attack].frame_time = 90;
 	frames[hb::shared::owner::Slime][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Slime][Type::Damage].frame_time = 150;
@@ -41,7 +43,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Slime][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Skeleton][Type::stop].frame_time = 150;
 	frames[hb::shared::owner::Skeleton][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Skeleton][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Skeleton][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Skeleton][Type::Attack].frame_time = 90;
 	frames[hb::shared::owner::Skeleton][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Skeleton][Type::Damage].frame_time = 150;
@@ -50,7 +52,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Skeleton][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::StoneGolem][Type::stop].frame_time = 210;
 	frames[hb::shared::owner::StoneGolem][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::StoneGolem][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::StoneGolem][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::StoneGolem][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::StoneGolem][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::StoneGolem][Type::Damage].frame_time = 150;
@@ -59,7 +61,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::StoneGolem][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Cyclops][Type::stop].frame_time = 210;
 	frames[hb::shared::owner::Cyclops][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Cyclops][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Cyclops][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::Cyclops][Type::Attack].frame_time = 90;
 	frames[hb::shared::owner::Cyclops][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Cyclops][Type::Damage].frame_time = 150;
@@ -68,7 +70,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Cyclops][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::OrcMage][Type::stop].frame_time = 180;
 	frames[hb::shared::owner::OrcMage][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::OrcMage][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::OrcMage][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::OrcMage][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::OrcMage][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::OrcMage][Type::Damage].frame_time = 150;
@@ -77,7 +79,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::OrcMage][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::ShopKeeper][Type::stop].frame_time = 180;
 	frames[hb::shared::owner::ShopKeeper][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::ShopKeeper][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::ShopKeeper][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::ShopKeeper][Type::Attack].frame_time = 150;
 	frames[hb::shared::owner::ShopKeeper][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::ShopKeeper][Type::Damage].frame_time = 180;
@@ -86,7 +88,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::ShopKeeper][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::GiantAnt][Type::stop].frame_time = 120;
 	frames[hb::shared::owner::GiantAnt][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::GiantAnt][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::GiantAnt][Type::Move].frame_time = 60;
 	frames[hb::shared::owner::GiantAnt][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::GiantAnt][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::GiantAnt][Type::Damage].frame_time = 150;
@@ -95,7 +97,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GiantAnt][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Scorpion][Type::stop].frame_time = 120;
 	frames[hb::shared::owner::Scorpion][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Scorpion][Type::Move].frame_time = 40;
+	frames[hb::shared::owner::Scorpion][Type::Move].frame_time = 45;
 	frames[hb::shared::owner::Scorpion][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Scorpion][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Scorpion][Type::Damage].frame_time = 150;
@@ -104,7 +106,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Scorpion][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Zombie][Type::stop].frame_time = 210;
 	frames[hb::shared::owner::Zombie][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Zombie][Type::Move].frame_time = 90;
+	frames[hb::shared::owner::Zombie][Type::Move].frame_time = 130;
 	frames[hb::shared::owner::Zombie][Type::Attack].frame_time = 150;
 	frames[hb::shared::owner::Zombie][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Zombie][Type::Damage].frame_time = 150;
@@ -113,7 +115,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Zombie][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Gandalf][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Gandalf][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Gandalf][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Gandalf][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Gandalf][Type::Attack].frame_time = 150;
 	frames[hb::shared::owner::Gandalf][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Gandalf][Type::Damage].frame_time = 180;
@@ -122,7 +124,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Gandalf][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Howard][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Howard][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Howard][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Howard][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Howard][Type::Attack].frame_time = 150;
 	frames[hb::shared::owner::Howard][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Howard][Type::Damage].frame_time = 180;
@@ -131,7 +133,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Howard][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Guard][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Guard][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Guard][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Guard][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::Guard][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Guard][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Guard][Type::Damage].frame_time = 150;
@@ -140,7 +142,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Guard][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Amphis][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Amphis][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Amphis][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Amphis][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::Amphis][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Amphis][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Amphis][Type::Damage].frame_time = 150;
@@ -149,7 +151,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Amphis][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::ClayGolem][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::ClayGolem][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::ClayGolem][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::ClayGolem][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::ClayGolem][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::ClayGolem][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::ClayGolem][Type::Damage].frame_time = 150;
@@ -173,7 +175,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Hellhound][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::Troll][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Troll][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Troll][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Troll][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Troll][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::Troll][Type::Attack].max_frame = 5;
 	frames[hb::shared::owner::Troll][Type::Damage].frame_time = 120;
@@ -182,7 +184,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Troll][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::Ogre][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Ogre][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Ogre][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Ogre][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Ogre][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Ogre][Type::Attack].max_frame = 5;
 	frames[hb::shared::owner::Ogre][Type::Damage].frame_time = 120;
@@ -191,7 +193,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Ogre][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::Liche][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Liche][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Liche][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Liche][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Liche][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Liche][Type::Attack].max_frame = 5;
 	frames[hb::shared::owner::Liche][Type::Damage].frame_time = 120;
@@ -200,7 +202,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Liche][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::Demon][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Demon][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Demon][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Demon][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Demon][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Demon][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Demon][Type::Damage].frame_time = 120;
@@ -209,7 +211,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Demon][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::Unicorn][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Unicorn][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Unicorn][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Unicorn][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Unicorn][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Unicorn][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Unicorn][Type::Damage].frame_time = 120;
@@ -218,7 +220,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Unicorn][Type::Dying].max_frame = 11;
 	frames[hb::shared::owner::WereWolf][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::WereWolf][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::WereWolf][Type::Move].frame_time = 80;
+	frames[hb::shared::owner::WereWolf][Type::Move].frame_time = 120;
 	frames[hb::shared::owner::WereWolf][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::WereWolf][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::WereWolf][Type::Damage].frame_time = 120;
@@ -227,7 +229,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::WereWolf][Type::Dying].max_frame = 11;
 	frames[hb::shared::owner::Dummy][Type::stop].frame_time = 240;
 	frames[hb::shared::owner::Dummy][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Dummy][Type::Move].frame_time = 80;
+	frames[hb::shared::owner::Dummy][Type::Move].frame_time = 120;
 	frames[hb::shared::owner::Dummy][Type::Attack].frame_time = 90;
 	frames[hb::shared::owner::Dummy][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Dummy][Type::Damage].frame_time = 150;
@@ -246,7 +248,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::EnergySphere][Type::Dying].max_frame = 7;
 	frames[hb::shared::owner::ArrowGuardTower][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::ArrowGuardTower][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::ArrowGuardTower][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::ArrowGuardTower][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::ArrowGuardTower][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::ArrowGuardTower][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::ArrowGuardTower][Type::Attack].max_frame = 3;
@@ -256,7 +258,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::ArrowGuardTower][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::CannonGuardTower][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::CannonGuardTower][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::CannonGuardTower][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::CannonGuardTower][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::CannonGuardTower][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::CannonGuardTower][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::CannonGuardTower][Type::Attack].max_frame = 3;
@@ -266,7 +268,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::CannonGuardTower][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::ManaCollector][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::ManaCollector][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::ManaCollector][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::ManaCollector][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::ManaCollector][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::ManaCollector][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::ManaCollector][Type::Attack].max_frame = 3;
@@ -276,7 +278,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::ManaCollector][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::Detector][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Detector][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::Detector][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Detector][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::Detector][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::Detector][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Detector][Type::Attack].max_frame = 3;
@@ -286,7 +288,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Detector][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::EnergyShield][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::EnergyShield][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::EnergyShield][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::EnergyShield][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::EnergyShield][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::EnergyShield][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::EnergyShield][Type::Attack].max_frame = 3;
@@ -296,7 +298,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::EnergyShield][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::GrandMagicGenerator][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::GrandMagicGenerator][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::GrandMagicGenerator][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::GrandMagicGenerator][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::GrandMagicGenerator][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::GrandMagicGenerator][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::GrandMagicGenerator][Type::Attack].max_frame = 3;
@@ -306,7 +308,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GrandMagicGenerator][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::ManaStone][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::ManaStone][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::ManaStone][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::ManaStone][Type::Move].frame_time = 80;
 	frames[hb::shared::owner::ManaStone][Type::Move].max_frame = 0;
 	frames[hb::shared::owner::ManaStone][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::ManaStone][Type::Attack].max_frame = 3;
@@ -316,7 +318,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::ManaStone][Type::Dying].max_frame = 0;
 	frames[hb::shared::owner::LightWarBeetle][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::LightWarBeetle][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::LightWarBeetle][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::LightWarBeetle][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::LightWarBeetle][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::LightWarBeetle][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::LightWarBeetle][Type::Damage].frame_time = 120;
@@ -325,7 +327,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::LightWarBeetle][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::GodsHandKnight][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::GodsHandKnight][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::GodsHandKnight][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::GodsHandKnight][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::GodsHandKnight][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::GodsHandKnight][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::GodsHandKnight][Type::Damage].frame_time = 120;
@@ -334,7 +336,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GodsHandKnight][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::GodsHandKnightCK][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::GodsHandKnightCK][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::GodsHandKnightCK][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::GodsHandKnightCK][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::GodsHandKnightCK][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::GodsHandKnightCK][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::GodsHandKnightCK][Type::Damage].frame_time = 120;
@@ -343,7 +345,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GodsHandKnightCK][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::TempleKnight][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::TempleKnight][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::TempleKnight][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::TempleKnight][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::TempleKnight][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::TempleKnight][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::TempleKnight][Type::Damage].frame_time = 120;
@@ -352,7 +354,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::TempleKnight][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::BattleGolem][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::BattleGolem][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::BattleGolem][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::BattleGolem][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::BattleGolem][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::BattleGolem][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::BattleGolem][Type::Damage].frame_time = 120;
@@ -361,7 +363,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::BattleGolem][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::Stalker][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Stalker][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Stalker][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Stalker][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Stalker][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::Stalker][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Stalker][Type::Damage].frame_time = 120;
@@ -370,7 +372,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Stalker][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::HellClaw][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::HellClaw][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::HellClaw][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::HellClaw][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::HellClaw][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::HellClaw][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::HellClaw][Type::Damage].frame_time = 120;
@@ -379,7 +381,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::HellClaw][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::TigerWorm][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::TigerWorm][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::TigerWorm][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::TigerWorm][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::TigerWorm][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::TigerWorm][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::TigerWorm][Type::Damage].frame_time = 120;
@@ -388,7 +390,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::TigerWorm][Type::Dying].max_frame = 9;
 	frames[hb::shared::owner::Catapult][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Catapult][Type::stop].max_frame = 0;
-	frames[hb::shared::owner::Catapult][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Catapult][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Catapult][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::Catapult][Type::Attack].max_frame = 4;
 	frames[hb::shared::owner::Catapult][Type::Damage].frame_time = 120;
@@ -397,7 +399,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Catapult][Type::Dying].max_frame = 6;
 	frames[hb::shared::owner::Gargoyle][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Gargoyle][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Gargoyle][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Gargoyle][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Gargoyle][Type::Attack].frame_time = 70;
 	frames[hb::shared::owner::Gargoyle][Type::Attack].max_frame = 9;
 	frames[hb::shared::owner::Gargoyle][Type::Damage].frame_time = 120;
@@ -406,7 +408,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Gargoyle][Type::Dying].max_frame = 11 + 3;
 	frames[hb::shared::owner::Beholder][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Beholder][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Beholder][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Beholder][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Beholder][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::Beholder][Type::Attack].max_frame = 12;
 	frames[hb::shared::owner::Beholder][Type::Damage].frame_time = 120;
@@ -415,7 +417,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Beholder][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::DarkElf][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::DarkElf][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::DarkElf][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::DarkElf][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::DarkElf][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::DarkElf][Type::Attack].max_frame = 9;
 	frames[hb::shared::owner::DarkElf][Type::Damage].frame_time = 120;
@@ -424,7 +426,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::DarkElf][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Bunny][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Bunny][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Bunny][Type::Move].frame_time = 30;
+	frames[hb::shared::owner::Bunny][Type::Move].frame_time = 70;
 	frames[hb::shared::owner::Bunny][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Bunny][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Bunny][Type::Damage].frame_time = 100;
@@ -433,7 +435,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Bunny][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Cat][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Cat][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Cat][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::Cat][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::Cat][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::Cat][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Cat][Type::Damage].frame_time = 100;
@@ -442,7 +444,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Cat][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::GiantFrog][Type::stop].frame_time = 300;
 	frames[hb::shared::owner::GiantFrog][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::GiantFrog][Type::Move].frame_time = 60;
+	frames[hb::shared::owner::GiantFrog][Type::Move].frame_time = 100;
 	frames[hb::shared::owner::GiantFrog][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::GiantFrog][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::GiantFrog][Type::Damage].frame_time = 100;
@@ -451,7 +453,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GiantFrog][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::MountainGiant][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::MountainGiant][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::MountainGiant][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::MountainGiant][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::MountainGiant][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::MountainGiant][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::MountainGiant][Type::Damage].frame_time = 100;
@@ -460,7 +462,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::MountainGiant][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Ettin][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Ettin][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Ettin][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Ettin][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Ettin][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Ettin][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Ettin][Type::Damage].frame_time = 100;
@@ -469,7 +471,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Ettin][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::CannibalPlant][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::CannibalPlant][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::CannibalPlant][Type::Move].frame_time = 80;
+	frames[hb::shared::owner::CannibalPlant][Type::Move].frame_time = 120;
 	frames[hb::shared::owner::CannibalPlant][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::CannibalPlant][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::CannibalPlant][Type::Damage].frame_time = 100;
@@ -478,7 +480,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::CannibalPlant][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Rudolph][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::Rudolph][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Rudolph][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Rudolph][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Rudolph][Type::Attack].frame_time = 120;
 	frames[hb::shared::owner::Rudolph][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Rudolph][Type::Damage].frame_time = 60;
@@ -487,7 +489,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Rudolph][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::DireBoar][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::DireBoar][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::DireBoar][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::DireBoar][Type::Move].frame_time = 60;
 	frames[hb::shared::owner::DireBoar][Type::Attack].frame_time = 60;
 	frames[hb::shared::owner::DireBoar][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::DireBoar][Type::Damage].frame_time = 60;
@@ -496,7 +498,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::DireBoar][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Frost][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::Frost][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Frost][Type::Move].frame_time = 55;
+	frames[hb::shared::owner::Frost][Type::Move].frame_time = 60;
 	frames[hb::shared::owner::Frost][Type::Attack].frame_time = 80;
 	frames[hb::shared::owner::Frost][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Frost][Type::Damage].frame_time = 60;
@@ -505,7 +507,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Frost][Type::Dying].max_frame = 5 + 3;
 	frames[hb::shared::owner::Crops][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::Crops][Type::stop].max_frame = 40;
-	frames[hb::shared::owner::Crops][Type::Move].frame_time = 160;
+	frames[hb::shared::owner::Crops][Type::Move].frame_time = 200;
 	frames[hb::shared::owner::Crops][Type::Attack].frame_time = 200;
 	frames[hb::shared::owner::Crops][Type::Attack].max_frame = 3;
 	frames[hb::shared::owner::Crops][Type::Damage].frame_time = 200;
@@ -514,7 +516,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Crops][Type::Dying].max_frame = 3;
 	frames[hb::shared::owner::IceGolem][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::IceGolem][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::IceGolem][Type::Move].frame_time = 100;
+	frames[hb::shared::owner::IceGolem][Type::Move].frame_time = 140;
 	frames[hb::shared::owner::IceGolem][Type::Attack].frame_time = 105;
 	frames[hb::shared::owner::IceGolem][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::IceGolem][Type::Damage].frame_time = 60;
@@ -532,7 +534,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Wyvern][Type::Dying].max_frame = 15 + 3;
 	frames[hb::shared::owner::McGaffin][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::McGaffin][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::McGaffin][Type::Move].frame_time = 80;
+	frames[hb::shared::owner::McGaffin][Type::Move].frame_time = 120;
 	frames[hb::shared::owner::Perry][Type::Move].max_frame = 3;
 	frames[hb::shared::owner::McGaffin][Type::Attack].frame_time = 80;
 	frames[hb::shared::owner::McGaffin][Type::Attack].max_frame = 3;
@@ -542,7 +544,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::McGaffin][Type::Dying].max_frame = 3 + 3;
 	frames[hb::shared::owner::Perry][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::Perry][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Perry][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Perry][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Perry][Type::Move].max_frame = 3;
 	frames[hb::shared::owner::Perry][Type::Attack].frame_time = 80;
 	frames[hb::shared::owner::Perry][Type::Attack].max_frame = 3;
@@ -552,7 +554,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Perry][Type::Dying].max_frame = 3 + 3;
 	frames[hb::shared::owner::Devlin][Type::stop].frame_time = 200;
 	frames[hb::shared::owner::Devlin][Type::stop].max_frame = 3;
-	frames[hb::shared::owner::Devlin][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Devlin][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Perry][Type::Move].max_frame = 3;
 	frames[hb::shared::owner::Devlin][Type::Attack].frame_time = 80;
 	frames[hb::shared::owner::Devlin][Type::Attack].max_frame = 3;
@@ -562,7 +564,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Devlin][Type::Dying].max_frame = 3 + 3;
 	frames[hb::shared::owner::Dragon][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Dragon][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Dragon][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Dragon][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Dragon][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Dragon][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Dragon][Type::Damage].frame_time = 100;
@@ -571,7 +573,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Dragon][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Centaur][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Centaur][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Centaur][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Centaur][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Centaur][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Centaur][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Centaur][Type::Damage].frame_time = 100;
@@ -580,7 +582,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Centaur][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::ClawTurtle][Type::stop].frame_time = 100;
 	frames[hb::shared::owner::ClawTurtle][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::ClawTurtle][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::ClawTurtle][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::ClawTurtle][Type::Attack].frame_time = 80;
 	frames[hb::shared::owner::ClawTurtle][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::ClawTurtle][Type::Damage].frame_time = 60;
@@ -589,7 +591,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::ClawTurtle][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::FireWyvern][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::FireWyvern][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::FireWyvern][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::FireWyvern][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::FireWyvern][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::FireWyvern][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::FireWyvern][Type::Damage].frame_time = 100;
@@ -598,7 +600,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::FireWyvern][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::GiantCrayfish][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::GiantCrayfish][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::GiantCrayfish][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::GiantCrayfish][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::GiantCrayfish][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::GiantCrayfish][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::GiantCrayfish][Type::Damage].frame_time = 100;
@@ -607,7 +609,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GiantCrayfish][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::GiLizard][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::GiLizard][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::GiLizard][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::GiLizard][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::GiLizard][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::GiLizard][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::GiLizard][Type::Damage].frame_time = 100;
@@ -616,7 +618,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GiLizard][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::GiTree][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::GiTree][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::GiTree][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::GiTree][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::GiTree][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::GiTree][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::GiTree][Type::Damage].frame_time = 100;
@@ -625,7 +627,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::GiTree][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::MasterOrc][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::MasterOrc][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::MasterOrc][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::MasterOrc][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::MasterOrc][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::MasterOrc][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::MasterOrc][Type::Damage].frame_time = 100;
@@ -634,7 +636,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::MasterOrc][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Minaus][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Minaus][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Minaus][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Minaus][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Minaus][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Minaus][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Minaus][Type::Damage].frame_time = 100;
@@ -643,7 +645,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Minaus][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Nizie][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Nizie][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Nizie][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Nizie][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Nizie][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Nizie][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Nizie][Type::Damage].frame_time = 100;
@@ -652,7 +654,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Nizie][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Tentocle][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Tentocle][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Tentocle][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Tentocle][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Tentocle][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Tentocle][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Tentocle][Type::Damage].frame_time = 100;
@@ -661,7 +663,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Tentocle][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Abaddon][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Abaddon][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Abaddon][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Abaddon][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Abaddon][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Abaddon][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Abaddon][Type::Damage].frame_time = 100;
@@ -670,7 +672,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Abaddon][Type::Dying].max_frame = 15 + 3;
 	frames[hb::shared::owner::Sorceress][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Sorceress][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Sorceress][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Sorceress][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Sorceress][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Sorceress][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Sorceress][Type::Damage].frame_time = 100;
@@ -679,7 +681,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Sorceress][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::ATK][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::ATK][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::ATK][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::ATK][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::ATK][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::ATK][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::ATK][Type::Damage].frame_time = 100;
@@ -688,7 +690,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::ATK][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::MasterElf][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::MasterElf][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::MasterElf][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::MasterElf][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::MasterElf][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::MasterElf][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::MasterElf][Type::Damage].frame_time = 100;
@@ -697,7 +699,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::MasterElf][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::DSK][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::DSK][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::DSK][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::DSK][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::DSK][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::DSK][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::DSK][Type::Damage].frame_time = 100;
@@ -706,7 +708,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::DSK][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::HBT][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::HBT][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::HBT][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::HBT][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::HBT][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::HBT][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::HBT][Type::Damage].frame_time = 100;
@@ -715,7 +717,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::HBT][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::CT][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::CT][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::CT][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::CT][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::CT][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::CT][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::CT][Type::Damage].frame_time = 100;
@@ -724,7 +726,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::CT][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::Barbarian][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::Barbarian][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::Barbarian][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::Barbarian][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::Barbarian][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::Barbarian][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::Barbarian][Type::Damage].frame_time = 100;
@@ -733,7 +735,7 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Barbarian][Type::Dying].max_frame = 10;
 	frames[hb::shared::owner::AGC][Type::stop].frame_time = 250;
 	frames[hb::shared::owner::AGC][Type::stop].max_frame = 7;
-	frames[hb::shared::owner::AGC][Type::Move].frame_time = 70;
+	frames[hb::shared::owner::AGC][Type::Move].frame_time = 90;
 	frames[hb::shared::owner::AGC][Type::Attack].frame_time = 100;
 	frames[hb::shared::owner::AGC][Type::Attack].max_frame = 7;
 	frames[hb::shared::owner::AGC][Type::Damage].frame_time = 100;
@@ -748,10 +750,10 @@ void fill_legacy_frame_table(legacy_frame_table& frames)
 	frames[hb::shared::owner::Gate][Type::Damage].max_frame = 7;
 	frames[hb::shared::owner::Gate][Type::Dying].frame_time = 180;
 	frames[hb::shared::owner::Gate][Type::Dying].max_frame = 10;
-	frames[99][Type::stop].frame_time = 250;
+	frames[99][Type::stop].frame_time = 150;
 	frames[99][Type::stop].max_frame = 3;
-	frames[99][Type::Move].frame_time = 80;
-	frames[99][Type::Attack].frame_time = 120;
+	frames[99][Type::Move].frame_time = 100;
+	frames[99][Type::Attack].frame_time = 100;
 	frames[99][Type::Attack].max_frame = 7;
 	frames[99][Type::Damage].frame_time = 120;
 	frames[99][Type::Damage].max_frame = 7;
