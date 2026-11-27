@@ -211,7 +211,7 @@ namespace hb::client
 		{"walk_to", &agent_bridge::run_walk_to, "x y timeout_ms wait"},
 		{"close_window", &agent_bridge::run_close_window, "name dialog_id"},
 		{"set_audio", &agent_bridge::run_set_audio, "master music effects"},
-		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max"},
+		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max object_id"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -2953,8 +2953,11 @@ namespace hb::client
 			std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0;
 			int unlock[4] = {};
 			int world = 0, moving = 0, still_while_moving = 0, still_while_moving_fractional = 0;
+			int tracked = 0, tracked_moving = 0;
 			for (const frame_sample& sample : samples)
 			{
+				tracked += sample.tracked_found;
+				tracked_moving += sample.tracked_found && sample.tracked_moving;
 				present.push_back(sample.present_ms);
 				work_total += sample.work_ms;
 				work_max = std::max(work_max, sample.work_ms);
@@ -3010,6 +3013,8 @@ namespace hb::client
 			summary["moving_frames"] = moving;
 			summary["still_while_moving"] = still_while_moving;  // whole-pixel camera
 			summary["still_while_moving_fractional"] = still_while_moving_fractional;  // with the sub-pixel remainder
+			summary["tracked_frames"] = tracked;  // frames the tracked entity was on a loaded cell
+			summary["tracked_moving_frames"] = tracked_moving;
 			if (world > 0)
 			{
 				summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
@@ -3033,13 +3038,15 @@ namespace hb::client
 		if (name == "arm")
 		{
 			int capacity = static_cast<int>(frame_trace::default_capacity);
-			if (!read_int(args, "capacity", false, 1, static_cast<int>(frame_trace::max_capacity), capacity, error))
+			int object_id = 0;
+			if (!read_int(args, "capacity", false, 1, static_cast<int>(frame_trace::max_capacity), capacity, error)
+				|| !read_int(args, "object_id", false, 0, UINT16_MAX, object_id, error))
 			{
 				return true;
 			}
 			const hb::shared::render::IRenderer* renderer = active_game.m_Renderer;
 			trace.arm(static_cast<std::size_t>(capacity), renderer ? renderer->get_texture_load_count() : 0,
-				renderer ? renderer->get_texture_load_ms() : 0.0);
+				renderer ? renderer->get_texture_load_ms() : 0.0, static_cast<std::uint16_t>(object_id));
 		}
 		else if (name == "read")
 		{
@@ -3059,7 +3066,10 @@ namespace hb::client
 			result["columns"] = {"frame", "at_ms", "present_ms", "work_ms", "present_call_ms", "updates", "unlock",
 				"in_world", "time_sample", "camera_x", "camera_y", "camera_dx", "camera_dy", "camera_fx", "camera_fy",
 				"camera_fdx", "camera_fdy", "moving", "progress", "offset_x", "offset_y", "draw_objects_ms", "texture_loads",
-				"texture_ms", "resident_gpu_mb", "resident_cpu_mb"};
+				"texture_ms", "resident_gpu_mb", "resident_cpu_mb", "tracked_found", "tracked_tile_x", "tracked_tile_y",
+				"tracked_moving", "tracked_progress", "tracked_offset_x", "tracked_offset_y", "tracked_action",
+				"tracked_anim_frame"};
+			result["tracked_id"] = trace.tracked_id();
 			json rows = json::array();
 			const std::size_t first = held.size() - std::min(held.size(), static_cast<std::size_t>(max));
 			for (std::size_t i = first; i < held.size(); ++i)
@@ -3069,7 +3079,9 @@ namespace hb::client
 					s.updates, s.unlock, s.in_world, s.time_sample, s.camera_x, s.camera_y, s.camera_dx, s.camera_dy,
 					round_ms(s.camera_fx), round_ms(s.camera_fy), round_ms(s.camera_fdx), round_ms(s.camera_fdy), s.moving,
 					round_ms(s.progress), round_ms(s.offset_x), round_ms(s.offset_y), round_ms(s.draw_objects_ms),
-					s.texture_loads, round_ms(s.texture_ms), to_mb(s.resident_gpu_bytes), to_mb(s.resident_cpu_bytes)});
+					s.texture_loads, round_ms(s.texture_ms), to_mb(s.resident_gpu_bytes), to_mb(s.resident_cpu_bytes),
+					s.tracked_found, s.tracked_tile_x, s.tracked_tile_y, s.tracked_moving, round_ms(s.tracked_progress),
+					round_ms(s.tracked_offset_x), round_ms(s.tracked_offset_y), s.tracked_action, s.tracked_anim_frame});
 			}
 			result["rows"] = std::move(rows);
 		}

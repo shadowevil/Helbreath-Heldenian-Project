@@ -660,6 +660,26 @@ void Screen_OnGame::on_render()
         const hb::shared::render::world_subpixel applied = m_game->m_Renderer->get_world_subpixel();
         hb::client::frame_trace::get().note_world(time, m_game->m_Camera.get_x(), m_game->m_Camera.get_y(),
             applied.x, applied.y, motion.m_is_moving, motion.m_progress, motion.m_current_offset_x, motion.m_current_offset_y);
+
+        // the tracked entity: the loaded cell holding it, whichever path (absolute or nearby offset) placed it
+        if (const uint16_t tracked = hb::client::frame_trace::get().tracked_id(); tracked != 0)
+        {
+            // the first cell holding the id is recorded (an id lives in one cell)
+            bool found = false;
+            for (int x = 0; x < MapDataSizeX && !found; x++)
+            {
+                for (int y = 0; y < MapDataSizeY && !found; y++)
+                {
+                    const CTile& cell = m_game->m_map_data->m_data[x][y];
+                    if (cell.m_object_id != tracked)
+                        continue;
+                    hb::client::frame_trace::get().note_tracked(m_game->m_map_data->m_pivot_x + x, m_game->m_map_data->m_pivot_y + y,
+                        cell.m_motion.m_is_moving, cell.m_motion.m_progress, cell.m_motion.m_current_offset_x,
+                        cell.m_motion.m_current_offset_y, cell.m_animation.m_action, cell.m_animation.m_current_frame);
+                    found = true;
+                }
+            }
+        }
     }
 #endif
 

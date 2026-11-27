@@ -1844,6 +1844,9 @@ TOOLS = [
 				"action": {"type": "string", "enum": ["arm", "read", "clear"]},
 				"capacity": {"type": "integer", "minimum": 1, "maximum": 20000,
 				             "description": "arm: rows held (default 600)"},
+				"object_id": {"type": "integer", "minimum": 0, "maximum": 65535,
+				              "description": "arm: also record this entity's drawn state each frame (the id "
+				                             "hb_entities reports; tracked_* in the summary)"},
 				"max": {"type": "integer", "minimum": 0, "maximum": 20000,
 				        "description": "read: most recent rows returned (default 0 = summary only; 600 rows ~60 KB)"},
 			},
@@ -3251,7 +3254,7 @@ WORLD_TOOL_KEYS = {
 	"hb_walk_to": ("client", "x", "y", "wait", "timeout_ms"),
 	"hb_set_time_of_day": ("client", "t01"),
 	"hb_set_audio": ("client", "master", "music", "effects"),
-	"hb_frame_trace": ("client", "action", "capacity", "max"),
+	"hb_frame_trace": ("client", "action", "capacity", "object_id", "max"),
 	"hb_light_clock": ("client", "seconds"),
 	"hb_reload_lights": ("client",),
 	"hb_set_god": ("client", "on"),
@@ -3375,7 +3378,7 @@ def world_tool_problem(tool, arguments):
 	if tool == "hb_frame_trace":
 		if arguments.get("action") not in ("arm", "read", "clear"):
 			return "hb_frame_trace 'action' must be arm, read or clear (got {!r})".format(arguments.get("action"))
-		for key in ("capacity", "max"):
+		for key in ("capacity", "object_id", "max"):
 			if key in arguments and parse_int(arguments[key]) is None:
 				return "hb_frame_trace {} must be a whole number (got {!r})".format(key, arguments[key])
 	if tool == "hb_set_audio":
@@ -4343,7 +4346,7 @@ def run_world_tool(name, arguments, target):
 
 	if name == "hb_frame_trace":
 		args = {"action": arguments["action"]}
-		for key in ("capacity", "max"):
+		for key in ("capacity", "object_id", "max"):
 			if key in arguments:
 				args[key] = parse_int(arguments[key])
 		if args["action"] == "read":

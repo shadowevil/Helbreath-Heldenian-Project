@@ -8,6 +8,8 @@
 // into the pending sample and committed with the drawn frame at its present. Texture loads are counted by the
 // renderer as running totals (IRenderer::get_texture_load_count / get_texture_load_ms); a sample holds the
 // difference since the previous present, so loads fired from updates and draws alike are counted.
+// One other entity can be followed (arm's object_id): its tile, slide and animation frame as each frame draws them,
+// for remote motion (stop-and-go between steps).
 // Header-only: one recorder for the process, used from the main thread only.
 #include "claude_testing.h"
 
@@ -60,6 +62,17 @@ namespace hb::client
 		float offset_y = 0.0f;
 		double draw_objects_ms = 0.0;
 
+		// the tracked entity (arm's object_id) as drawn this frame; found false leaves the rest zero
+		bool tracked_found = false;
+		int tracked_tile_x = 0;           // map tile its slide ends on
+		int tracked_tile_y = 0;
+		bool tracked_moving = false;
+		float tracked_progress = 0.0f;
+		float tracked_offset_x = 0.0f;    // slide offset from that tile's centre
+		float tracked_offset_y = 0.0f;
+		std::int8_t tracked_action = 0;   // the animator's clip and frame
+		std::int8_t tracked_anim_frame = 0;
+
 		std::uint32_t texture_loads = 0;  // since the previous present
 		double texture_ms = 0.0;
 		std::uint64_t resident_gpu_bytes = 0;  // loaded sprite textures at the present
@@ -82,10 +95,13 @@ namespace hb::client
 		std::size_t capacity() const { return m_ring.size(); }
 		std::size_t held() const { return m_count; }
 		std::uint64_t recorded() const { return m_next_frame; }
+		// The entity followed per frame (0 = none); the world screen looks it up only while armed
+		std::uint16_t tracked_id() const { return m_armed ? m_tracked_id : 0; }
 
 		// Start recording into an empty ring; the texture totals are the renderer's at this moment
-		void arm(std::size_t capacity, std::uint64_t texture_loads, double texture_ms)
+		void arm(std::size_t capacity, std::uint64_t texture_loads, double texture_ms, std::uint16_t tracked_id)
 		{
+			m_tracked_id = tracked_id;
 			m_ring.assign(std::clamp<std::size_t>(capacity, 1, max_capacity), frame_sample{});
 			m_head = 0;
 			m_count = 0;
@@ -102,6 +118,7 @@ namespace hb::client
 		void clear()
 		{
 			m_armed = false;
+			m_tracked_id = 0;
 			m_ring.clear();
 			m_ring.shrink_to_fit();
 			m_head = 0;
@@ -146,6 +163,25 @@ namespace hb::client
 			m_pending.progress = progress;
 			m_pending.offset_x = offset_x;
 			m_pending.offset_y = offset_y;
+		}
+
+		// The tracked entity's tile and slide as the frame draws them
+		void note_tracked(int tile_x, int tile_y, bool moving, float progress, float offset_x, float offset_y,
+			std::int8_t action, std::int8_t anim_frame)
+		{
+			if (!m_armed)
+			{
+				return;
+			}
+			m_pending.tracked_found = true;
+			m_pending.tracked_tile_x = tile_x;
+			m_pending.tracked_tile_y = tile_y;
+			m_pending.tracked_moving = moving;
+			m_pending.tracked_progress = progress;
+			m_pending.tracked_offset_x = offset_x;
+			m_pending.tracked_offset_y = offset_y;
+			m_pending.tracked_action = action;
+			m_pending.tracked_anim_frame = anim_frame;
 		}
 
 		void note_draw_objects(double ms)
@@ -237,6 +273,7 @@ namespace hb::client
 		}
 
 		bool m_armed = false;
+		std::uint16_t m_tracked_id = 0;
 		std::vector<frame_sample> m_ring;
 		std::size_t m_head = 0;
 		std::size_t m_count = 0;
