@@ -6244,6 +6244,7 @@ void CGame::apply_entity_event(entity_event& ev)
 		return;
 
 	case entity_event::kind::leave:
+		m_map_data->cancel_full_data_retry(object_id);
 		m_map_data->set_owner(object_id, -1, -1, owner_type, move_dir, appearance, status, name, Type::stop, 0, 0, 0, 0, 0, npc_config_id);
 		get_floating_text().remove_by_object_id(object_id);
 		return;

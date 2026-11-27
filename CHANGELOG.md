@@ -503,3 +503,4 @@ Test tooling (HH-0207): Debug servers take /traffic <char> from a GM in game cha
 Test tooling: the Debug bridge no longer lists the empty cell a departed player leaves behind (it was never drawn).
 Network (HH-0207 E5): every player and monster update now travels in one batched message per player, sent once per server pass, instead of one packet per event; the old per-event packets are gone. Client and server must be updated together.
 Server (HH-0236): a spell request with an invalid facing direction is refused like an invalid move; teleport and Heldenian gate rows with an invalid direction are logged at load and face south.
+Client (HH-0237): a player or monster whose details arrive while it is just off screen is asked for again (up to 3 times, 2 s apart) instead of staying invisible until it moves.

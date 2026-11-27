@@ -53,9 +53,12 @@ public:
 	bool is_teleport_loc(short sX, short sY);
 	bool get_is_locatable(short sX, short sY);
 	bool set_item(short sX, short sY, short item_id, const hb::shared::item::item_instance_data& data, bool drop_effect = true);
+	void cancel_full_data_retry(uint16_t object_id); // the entity left: drop its queued full-data retry (HH-0237)
 	int  object_frame_counter(const std::string& player_name, short view_point_x, short view_point_y);
 
 private:
+	void retry_full_data_requests();
+	bool holds_owner(uint16_t object_id) const; // a live or dead body of the id is on a tile
 	// The frame events of the tile's clip on the frames its last update crossed (HH-0140).
 	void fire_frame_events(int dX, int dY, int dist, long pan);
 	// One frame event of the tile (dX, dY); it reads its own frame, not the frame the update landed on.

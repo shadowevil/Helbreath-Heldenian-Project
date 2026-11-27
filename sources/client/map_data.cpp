@@ -44,6 +44,35 @@ namespace
 	// An update without a body for an id this client does not hold asks for the entity's full data, at most once per
 	// 2 s per id: most EntityUpdates entries name a tile now, and an id whose reply cannot be placed must not ask on
 	// every step.
+	// Every throttled request is checked when its window ends (HH-0237): the reply can land while its tile is outside
+	// the map window and be dropped, and an idle entity then sends no update to ask again. An id still unplaced is
+	// asked again, up to full_data_retry_attempts requests in all; a new throttled request starts the count over.
+	// One entry per id, a fixed table; when it is full the id is not checked (the entity is then seen at its next
+	// action, as before).
+	constexpr size_t full_data_retry_capacity = 32;
+	constexpr int full_data_retry_attempts = 3;
+	struct full_data_retry
+	{
+		uint16_t object_id = 0;
+		int attempts = 0;
+	};
+	std::array<full_data_retry, full_data_retry_capacity> g_full_data_retries{};
+	size_t g_full_data_retry_count = 0;
+
+	void queue_full_data_retry(uint16_t object_id)
+	{
+		if (object_id == 0) return; // holds_owner(0) would match every empty tile
+		const auto end = g_full_data_retries.begin() + g_full_data_retry_count;
+		const auto it = std::find_if(g_full_data_retries.begin(), end, [object_id](const full_data_retry& r) { return r.object_id == object_id; });
+		if (it != end)
+		{
+			it->attempts = 1;
+			return;
+		}
+		if (g_full_data_retry_count < full_data_retry_capacity)
+			g_full_data_retries[g_full_data_retry_count++] = { object_id, 1 };
+	}
+
 	bool should_request_full_data(uint16_t object_id)
 	{
 		if (hb::shared::object_id::IsNearbyOffset(object_id)) return false;
@@ -51,6 +80,7 @@ namespace
 		const uint32_t now = GameClock::get_time_ms();
 		if (now - g_last_full_data_request_ms[object_id] < full_data_request_interval_ms) return false;
 		g_last_full_data_request_ms[object_id] = now;
+		queue_full_data_retry(object_id);
 		return true;
 	}
 
@@ -196,9 +226,57 @@ void CMapData::init()
 		m_object_id_cache_loc_x[x] = 0;
 		m_object_id_cache_loc_y[x] = 0;
 	}
+	g_full_data_retry_count = 0; // the ids belonged to the old map
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::animation::tuning::get().forget(); // the tiles it held are gone with the map
 #endif
+}
+
+void CMapData::cancel_full_data_retry(uint16_t object_id)
+{
+	if (hb::shared::object_id::IsNearbyOffset(object_id)) object_id = hb::shared::object_id::ToRealID(object_id);
+	const auto end = g_full_data_retries.begin() + g_full_data_retry_count;
+	const auto it = std::find_if(g_full_data_retries.begin(), end, [object_id](const full_data_retry& r) { return r.object_id == object_id; });
+	if (it == end) return;
+	*it = g_full_data_retries[--g_full_data_retry_count];
+}
+
+bool CMapData::holds_owner(uint16_t object_id) const
+{
+	for (int x = 0; x < MapDataSizeX; x++)
+		for (int y = 0; y < MapDataSizeY; y++)
+			if ((m_data[x][y].m_object_id == object_id) || (m_data[x][y].m_dead_object_id == object_id)) return true;
+	return false;
+}
+
+// Per frame: a queued id whose 2 s window has ended is dropped when it is placed (or out of attempts), else asked
+// for again and kept for the next window. At most one request per id per window, full_data_retry_attempts in all.
+void CMapData::retry_full_data_requests()
+{
+	if (g_full_data_retry_count == 0) return;
+	if ((m_pivot_x == -1) || (m_pivot_y == -1)) return;
+
+	const uint32_t now = GameClock::get_time_ms();
+	size_t i = 0;
+	while (i < g_full_data_retry_count)
+	{
+		full_data_retry& retry = g_full_data_retries[i];
+		const uint16_t object_id = retry.object_id;
+		if (now - g_last_full_data_request_ms[object_id] < full_data_request_interval_ms)
+		{
+			i++;
+			continue;
+		}
+		if (holds_owner(object_id) || (retry.attempts >= full_data_retry_attempts))
+		{
+			retry = g_full_data_retries[--g_full_data_retry_count];
+			continue;
+		}
+		retry.attempts++;
+		g_last_full_data_request_ms[object_id] = now;
+		m_game->request_full_object_data(object_id);
+		i++;
+	}
 }
 
 CMapData::~CMapData()
@@ -1051,6 +1129,7 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	long  lPan;
 
 	ret = 0;
+	retry_full_data_requests();
 	time = real_time = GameClock::get_time_ms();
 	if ((time - m_frame_time) >= 1)
 		m_frame_time = time;
