@@ -1,7 +1,7 @@
 {
   "id": "HH-0170",
   "summary": "UI Tahoma reads far too thin; consider the bold face",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T06:05:02Z",
-  "updated": "2026-11-27T06:05:02Z",
+  "updated": "2026-11-27T06:11:24Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "User, 2026-11-27: \"I am also noticing that the thin Tahoma font for most UI is waaay too thin - we might want to look into using the bold version\". Most UI text uses the Wine Tahoma TTF (d-039, no bitmap fonts) at regular weight; it reads thinner than 3.82. What 3.82 drew is not measured yet: 3.82 used GDI Tahoma (weight and antialiasing unknown, unverified); our renderer, scale and antialiasing settings may thin it as much as the weight does.\n\n**Done when:** UI Tahoma text matches 3.82 stroke weight by measurement (stem width in px at 1x, nearest-neighbour compare per the nearest-neighbour memory), using the bold face or a weight/rendering change, with the user agreeing it reads right.\n\nSource: user in chat, 2026-11-27.\n"
+  "body": "User, 2026-11-27: \"I am also noticing that the thin Tahoma font for most UI is waaay too thin - we might want to look into using the bold version\". Most UI text uses the Wine Tahoma TTF (d-039, no bitmap fonts) at regular weight; it reads thinner than 3.82. What 3.82 drew is not measured yet: 3.82 used GDI Tahoma (weight and antialiasing unknown, unverified); our renderer, scale and antialiasing settings may thin it as much as the weight does.\n\n**Done when:** UI Tahoma text matches 3.82 stroke weight by measurement (stem width in px at 1x, nearest-neighbour compare per the nearest-neighbour memory), using the bold face or a weight/rendering change, with the user agreeing it reads right.\n\nSource: user in chat, 2026-11-27.\n\n**User example, 2026-11-27:** screenshot of the character creation screen (labels Character Name, Gender, Skin Color, Strength..., Hit Point; copy at .claude/scratch/researcher/hh0170/user_create_char.webp, 802x529 crop). User: \"Example font is super thin here which makes it difficult to see - using bold or some kind of additional depth or not using nearest neighbor font scaling might help\". Options to measure: bold face; added depth (the standard +1 px black drop shadow, d-034); smooth instead of nearest-neighbour scaling of text at non-1x window sizes.\n\n**Decided, 2026-11-27 (d-050):** user: \"Use bold and raster scaled smooth\"; \"We shouldn't need to be using nearest neighbor scaling anywhere\" / \"At least UI/screen scale wise\". So: UI text in the bold face, rasterised at 1x and scaled smooth (replacing output-size rasterising); every UI/screen scaling path filters smoothly (no nearest-neighbour), including the world/screen upscale setting.\n"
 }

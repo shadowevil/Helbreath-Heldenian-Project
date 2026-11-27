@@ -64,6 +64,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Read before colouring or styling any dialog text.
 - d-047 VSync on by default; the frame cap is the fallback. Read before changing display defaults.
 - d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046 (which covers the default font). Read before styling Bitmap1 text.
+- d-050 UI text uses the bold Tahoma face, rasterised at 1x and scaled smooth; no nearest-neighbour filtering on any UI or screen scaling. Read before changing fonts, text rendering or any scaling filter.
 
 ## Action system and time (`decisions/action-system.md`)
 - d-040 Action/reaction overhaul keeps today's feel and frame timings, takes SDL's structure, adopts the 100 ms post-action hold. Read before changing actions, combat timing or the action plan.

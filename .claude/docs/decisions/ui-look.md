@@ -49,6 +49,13 @@
 - Decided: d-046's unified styles apply to the default font face. Text in Black Chancery (Bitmap1, the old sprite font 000) is the exception: it keeps its original 3.82 colouring and highlight, the spell names included.
 - Recorded in: HH-0161.
 
+## d-050 Bold UI Tahoma, smooth scaling for UI and screen
+
+- Date: 2026-11-27.
+- Quotes: "Use bold and raster scaled smooth" (choosing from the HH-0170 render options); "We shouldn't need to be using nearest neighbor scaling anywhere" / "At least UI/screen scale wise".
+- Decided: UI text uses the bold Tahoma face (`wine_tahoma_bold.ttf`) instead of the regular face, rasterised at the 1x logical size and scaled to the window with smooth (bilinear) filtering, which replaces rasterising at the output size. No UI or screen scaling path uses nearest-neighbour filtering: whatever scales the UI or the whole screen to the window filters smoothly. Measurement method (nearest-neighbour downsampling to compare against 3.82 at native size) is not rendering and is unaffected.
+- Recorded in: HH-0170.
+
 ## d-039 No bitmap fonts; every font is a TrueType font
 
 - Date: 2026-11-26.
