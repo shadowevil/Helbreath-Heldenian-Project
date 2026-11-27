@@ -563,6 +563,9 @@
     <ClInclude Include="agent_bridge.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="server_address_flags.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\vendor\picosha2.h">
       <Filter>Shared</Filter>
     </ClInclude>

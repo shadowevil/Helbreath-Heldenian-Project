@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include "benchmark.h"
+#include "server_address_flags.h"
 
 // --------------------------------------------------------------
 // Platform-independent core
@@ -51,6 +52,17 @@ int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resourc
 #ifdef DEF_CLAUDE_TESTING
     // Parsed after initialize() so a bad value reaches the log; the bridge starts inside run()
     game->m_agent_bridge_config = hb::client::parse_agent_bridge_flags(cmd_line);
+
+    // HH-0169: scratch-server address; initialize() set the built-in defaults, a flag overrides one field
+    const auto address = hb::client::parse_server_address_flags(cmd_line);
+    if (address.login_host) game->m_log_server_addr = *address.login_host;
+    if (address.login_port) game->m_log_server_port = *address.login_port;
+    if (address.game_port) game->m_game_server_port = *address.game_port;
+    if (address.login_host || address.login_port || address.game_port)
+    {
+        hb::logger::log("server address override: {}:{} (login), game port {}",
+            game->m_log_server_addr, game->m_log_server_port, game->m_game_server_port);
+    }
 #endif
 
     // Run the main loop (realizes window, creates renderer, loops, shuts down)

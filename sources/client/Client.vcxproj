@@ -234,6 +234,7 @@
     <ClInclude Include="action_id_client.h" />
     <ClInclude Include="agent_bridge.h" />
     <ClInclude Include="agent_bridge_config.h" />
+    <ClInclude Include="server_address_flags.h" />
     <ClInclude Include="agent_journal.h" />
     <ClInclude Include="client_log_observer.h" />
     <ClInclude Include="benchmark.h" />

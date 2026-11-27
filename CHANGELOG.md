@@ -349,3 +349,5 @@ Chat and the audit logs moved into the server's logistics database (HH-0148): de
 The Character Info dialog is 10% wider (HH-0172): the extra room goes to the right-hand value boxes, so long values such as Next EXP and Max.Load fit, and the stat columns and buttons spread evenly across the new width.
 
 Other players and creatures move smoothly between tiles (HH-0141, HH-0140): each step carries on from where the last one was drawn instead of restarting a tile back, bunched steps catch up evenly instead of jumping, and a creature crosses a tile in the time its own walk animation takes, as in 3.82, so rabbits and the like no longer slide in their standing pose.
+
+Testing builds: the client takes `--login-host=`, `--login-port=` and `--game-port=` to connect to a test server on other ports (HH-0169); without them nothing changes.
