@@ -6,7 +6,6 @@
 #include "renderer.h"
 #include "text_renderer.h"
 #include "log.h"
-#include <cmath>
 #include <cstddef>
 
 namespace
@@ -26,12 +25,6 @@ constexpr float bottom_margin = 12.0f;      // from the bottom of the visible ar
 constexpr float text_alpha = 0.75f;
 constexpr float shadow_alpha = 0.6f;
 constexpr hb::shared::render::Color text_color{176, 166, 148};   // muted, so it reads on the dark art
-
-// A UI position snapped to a whole window pixel, so the baked texels land 1:1
-float snap(float value, float scale)
-{
-	return std::round(value * scale) / scale;
-}
 
 } // namespace
 
@@ -72,6 +65,7 @@ void copyright_notice::draw(hb::shared::render::IRenderer& renderer, bool show_c
 	// Until a rebake lands (a live resize), the baked textures draw at the scale they were baked for
 
 	const hb::shared::render::screen_extent extent = renderer.get_screen_extent();
+	const hb::shared::render::pixel_origin origin = renderer.ui_origin();
 	const std::size_t first = show_company ? 0 : 1;
 	const float bottom = extent.y + extent.height - bottom_margin;
 	for (std::size_t i = first; i < m_lines.size(); i++)
@@ -83,9 +77,9 @@ void copyright_notice::draw(hb::shared::render::IRenderer& renderer, bool show_c
 		const float height = static_cast<float>(texture->get_height());
 		const float w = width / m_scale;
 		const float h = height / m_scale;
-		const float x = snap(extent.x + (extent.width - w) / 2.0f, scale);
+		const float x = hb::shared::render::snap_to_pixel(extent.x + (extent.width - w) / 2.0f, origin.x, scale);
 		const float line_top = bottom - line_height * static_cast<float>(m_lines.size() - i);
-		const float y = snap(line_top + (line_height - h) / 2.0f, scale);
+		const float y = hb::shared::render::snap_to_pixel(line_top + (line_height - h) / 2.0f, origin.y, scale);
 		renderer.draw_texture_region(texture, 0.0f, 0.0f, width, height, x + 1.0f, y + 1.0f, w, h, shadow_alpha,
 			hb::shared::render::draw_tint{hb::shared::render::Color::Black()});
 		renderer.draw_texture_region(texture, 0.0f, 0.0f, width, height, x, y, w, h, text_alpha,

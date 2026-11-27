@@ -40,6 +40,21 @@ namespace hb::client
 		}
 
 		constexpr int menu_count = 6;
+
+		// The rect (left, top, width, height in UI units) with its edges on whole window pixels
+		struct snapped_rect
+		{
+			float x, y, w, h;
+		};
+
+		snapped_rect snap_rect(const hb::shared::render::IRenderer& renderer, float left, float top, float width, float height)
+		{
+			using hb::shared::render::snap_to_pixel;
+			const float scale = renderer.ui_scale();
+			const hb::shared::render::pixel_origin o = renderer.ui_origin();
+			const float x0 = snap_to_pixel(left, o.x, scale), y0 = snap_to_pixel(top, o.y, scale);
+			return {x0, y0, snap_to_pixel(left + width, o.x, scale) - x0, snap_to_pixel(top + height, o.y, scale) - y0};
+		}
 	}
 
 	struct hud_kit::kit_data
@@ -202,8 +217,10 @@ namespace hb::client
 
 	void hud_kit::bar(float left, float top, float width, float height) const
 	{
-		if (m_data)
-			m_data->stretched(m_data->bar, 0, 0, m_data->bar.w, m_data->bar.h, left, top, width, height);
+		if (!m_data)
+			return;
+		const snapped_rect r = snap_rect(*m_data->renderer, left, top, width, height);
+		m_data->stretched(m_data->bar, 0, 0, m_data->bar.w, m_data->bar.h, r.x, r.y, r.w, r.h);
 	}
 
 	void hud_kit::exp(float left, int top, float width, uint64_t value, uint64_t max) const
@@ -214,8 +231,10 @@ namespace hb::client
 		// the value, drawn over the same share of the stretched width
 		const auto& f = m_data->exp_fill;
 		const int shown = clipped(f.w, value, max);
-		m_data->stretched(f, 0, 0, shown, f.h, left, static_cast<float>(top),
+		// Edges on whole window pixels, the same snap the bar's trough rows get, so fill and trough line up
+		const snapped_rect r = snap_rect(*m_data->renderer, left, static_cast<float>(top),
 			width * static_cast<float>(shown) / static_cast<float>(f.w), static_cast<float>(f.h));
+		m_data->stretched(f, 0, 0, shown, f.h, r.x, r.y, r.w, r.h);
 	}
 
 	void hud_kit::message_frame(int x, int top) const

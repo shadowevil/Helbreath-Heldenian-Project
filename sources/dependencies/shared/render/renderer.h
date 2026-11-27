@@ -68,6 +68,8 @@ public:
     virtual void fill_output(const Color& color) = 0;
     // Window pixels per UI unit (the UI rect's uniform scale).
     virtual float ui_scale() const = 0;
+    // Window pixel of UI unit (0, 0); with ui_scale, what snap_to_pixel needs to put an edge on a whole pixel.
+    virtual pixel_origin ui_origin() const = 0;
     // The whole window in UI units, for screen-space draws: 0,0 to the logical size when the UI fills
     // the window or is letterboxed; wider (or taller) when the window extends past the UI rect (stretch,
     // a widescreen window), e.g. about -133..933 x 0..600 in a 16:9 window.

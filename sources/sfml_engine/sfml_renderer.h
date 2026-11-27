@@ -49,6 +49,7 @@ public:
     }
     void fill_output(const hb::shared::render::Color& color) override;
     float ui_scale() const override;
+    hb::shared::render::pixel_origin ui_origin() const override;
     hb::shared::render::screen_extent get_screen_extent() const override;
     void push_world_rect_view() override;
     void pop_world_rect_view() override;

@@ -433,3 +433,5 @@ Server internals (HH-0196): removed the logout-hack check field, which nothing h
 Skills dialog (HH-0198): rows use the original 3.82 colours again: dark blue for usable skills, white when hovered, near-black for unusable ones, with no drop shadow.
 
 Front-end (HH-0199): the client version text is anchored to the bottom-left corner of the window at every resolution and aspect, on the copyright line row.
+
+HUD (HH-0200): the EXP bar and its leather bar snap every edge to whole window pixels (including the UI area's window offset), so the bar rows have a constant height and the fill a clean edge at any window size; the copyright notice uses the same snap.

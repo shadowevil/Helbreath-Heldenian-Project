@@ -821,6 +821,11 @@ float SFMLRenderer::ui_scale() const
     return rect_scale(m_ui_rect);
 }
 
+hb::shared::render::pixel_origin SFMLRenderer::ui_origin() const
+{
+    return {m_ui_rect.position.x, m_ui_rect.position.y};
+}
+
 hb::shared::render::screen_extent SFMLRenderer::get_screen_extent() const
 {
     // The UI view widened to the whole window (the same region screen-space draws reach)

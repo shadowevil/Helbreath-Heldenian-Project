@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace hb::shared::render {
@@ -53,6 +54,20 @@ struct screen_extent
 	float width = 0.0f;
 	float height = 0.0f;
 };
+
+// Window pixel of UI unit 0 (IRenderer::ui_origin); fractional when the UI rect is centred on an odd leftover
+struct pixel_origin
+{
+	float x = 0.0f;
+	float y = 0.0f;
+};
+
+// A UI position (unit) snapped to a whole window pixel: a unit lands at origin + unit * scale, so round that
+// sum, not the unit alone. origin is ui_origin().x or .y, scale is ui_scale().
+inline float snap_to_pixel(float unit, float origin, float scale)
+{
+	return (std::round(origin + unit * scale) - origin) / scale;
+}
 
 // A source image of art_w x art_h pixels fitted to cover an extent, centred (the overflow is cropped):
 // UI units = origin + art pixels * scale
