@@ -48,13 +48,15 @@ namespace
 		return true;
 	}
 
-	// The slide an entity was in when it left its old tile.
+	// The slide an entity was in when it left its old tile, as it stands at set_owner's time (not at the last
+	// render, a frame earlier), and when it reaches (or reached) its tile centre.
 	struct carried_slide
 	{
 		bool moving = false;
 		int8_t dir = 0;
 		float offset_x = 0.0f;
 		float offset_y = 0.0f;
+		uint32_t ends_at = 0;
 	};
 
 	// The tile slide of a moving action, as set_owner started it before HH-0140 (G3 replaces it with motion clocks).
@@ -72,9 +74,15 @@ namespace
 			motion.queue_move(dir, duration);
 			return;
 		}
-		if (!old.moving)
+		// The slide ends where the action controller ends it (HH-0141): a step (Move, Run) one duration after the
+		// old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further behind on every
+		// tile, and a slide that ended since the last render is caught up within this step; a knockback or a dash
+		// one duration from now, whatever the old slide had left.
+		const bool chains = action == Type::Move || action == Type::Run;
+		const uint32_t ends_at = (chains ? old.ends_at : time) + duration;
+		if (!old.moving || static_cast<int32_t>(ends_at - time) <= 0)
 		{
-			// No previous motion: use standard start offset
+			// No previous motion, or its chain already over: use standard start offset
 			motion.start_move(dir, time, duration);
 			return;
 		}
@@ -92,7 +100,7 @@ namespace
 			: static_cast<float>(std_start_x);
 		const float new_offset_y = (same_dir || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
 			: static_cast<float>(std_start_y);
-		motion.start_move_with_offset(dir, time, duration, new_offset_x, new_offset_y);
+		motion.start_move_with_offset(dir, time, ends_at, new_offset_x, new_offset_y);
 	}
 }
 
@@ -488,10 +496,13 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				effect_frame = m_data[iX][iY].m_effect_frame;
 				effect_total_frame = m_data[iX][iY].m_effect_total_frame;
 
-				// Capture old motion offset and direction for seamless continuous movement
+				// Capture old motion offset and direction for seamless continuous movement, advanced to this
+				// update's time: the stored offset is the last render's (HH-0141)
 				if (m_data[iX][iY].m_motion.m_is_moving) {
-					old_slide = { true, static_cast<int8_t>(m_data[iX][iY].m_motion.m_direction),
-						m_data[iX][iY].m_motion.m_current_offset_x, m_data[iX][iY].m_motion.m_current_offset_y };
+					EntityMotion slide = m_data[iX][iY].m_motion;
+					slide.update(time);
+					old_slide = { true, static_cast<int8_t>(slide.m_direction), slide.m_current_offset_x,
+						slide.m_current_offset_y, slide.m_start_time + slide.m_duration };
 				}
 				// The slide is carried in old_slide: a vacated tile keeps none, so its next occupant
 				// does not inherit it through queue_move (HH-0141). Landing back on the same tile keeps it.

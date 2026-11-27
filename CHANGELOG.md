@@ -337,3 +337,5 @@ A client missing one of its sprite folders now names the folder in the log and s
 War state moved into the server's gamedata database (HH-0147): the crusade, apocalypse and Heldenian war numbers and winners are saved in `db/gamedata.db`, which the server rebuilds when it is missing, instead of in text files. Existing war files are imported once at the first boot. The last Heldenian winner now survives a restart, as it did in 3.82; an old file-format bug had dropped it.
 
 A normal Direction-Bow shot uses one arrow, as in 3.82 (HH-0165): before, only critical shots used arrows. Every shot hits the aimed tile once with its arrow; the tiles along the way are hit without using arrows.
+
+Walking and running no longer drift behind (HH-0141, HH-0140): each step's slide now ends where the step timeline says, so the drawn character keeps up with its real tile (before, it fell about 1.7 tiles behind after 30 run steps at 60 Hz and froze for a frame at every step), with the 3.82 step timing unchanged.

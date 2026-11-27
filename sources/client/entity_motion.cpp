@@ -5,8 +5,6 @@
 #include "entity_motion.h"
 #include "action_id.h"
 #include "game/action/action_timing.h"
-#include <cmath>
-#include <algorithm>
 
 
 using namespace hb::shared::action;
@@ -36,32 +34,20 @@ void EntityMotion::start_move(direction dir, uint32_t currentTime, uint32_t dura
 }
 
 //=============================================================================
-// start_move_with_offset - Begin movement with custom initial offset
+// start_move_with_offset - Begin movement with custom initial offset, ending at end_time
 // Used for seamless tile transitions during continuous movement
 // The starting offset can be outside normal [-32, 0] range to ensure visual continuity
 //=============================================================================
-void EntityMotion::start_move_with_offset(direction dir, uint32_t currentTime, uint32_t duration, float offsetX, float offsetY)
+void EntityMotion::start_move_with_offset(direction dir, uint32_t currentTime, uint32_t end_time, float offsetX, float offsetY)
 {
     m_direction = dir;
     m_start_time = currentTime;
+    m_duration = end_time - currentTime;
     m_is_moving = true;
 
     // Use custom start offsets (allows values like -33.6 for seamless transitions)
     m_start_offset_x = offsetX;
     m_start_offset_y = offsetY;
-
-    // Adjust duration proportionally to the extra distance
-    // If covering 33.6 pixels instead of 32, take proportionally longer
-    float normalDist = 32.0f;
-    float actualDistX = std::abs(offsetX);
-    float actualDistY = std::abs(offsetY);
-    float actualDist = std::max(actualDistX, actualDistY);
-    if (actualDist > 0.0f && actualDist != normalDist) {
-        float scale = actualDist / normalDist;
-        m_duration = static_cast<uint32_t>(duration * scale);
-    } else {
-        m_duration = duration;
-    }
 
     m_progress = 0.0f;
 
@@ -92,7 +78,9 @@ void EntityMotion::update(uint32_t currentTime)
         return;
     }
 
-    // Calculate elapsed time
+    // Calculate elapsed time. A step started this update can be a millisecond ahead of the render's time
+    // (m_cur_time is read before the frame counter): that is 0 elapsed, not a wrapped one that ends the slide
+    if (static_cast<int32_t>(currentTime - m_start_time) < 0) return;
     uint32_t elapsed = currentTime - m_start_time;
 
     // Calculate m_progress (0.0 to 1.0)

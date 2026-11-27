@@ -75,10 +75,10 @@ struct EntityMotion {
     // duration: time to complete movement in milliseconds
     void start_move(direction dir, uint32_t currentTime, uint32_t duration);
 
-    // start movement with a custom initial offset (for seamless tile transitions)
-    // This allows continuing from where a previous motion left off
+    // start movement with a custom initial offset (for seamless tile transitions), reaching the tile centre at
+    // end_time: a chained step ends where the step timeline says, not a full duration after it was received
     // offsetX, offsetY: The starting offset (can be outside normal [-32, 0] range for seamless transitions)
-    void start_move_with_offset(direction dir, uint32_t currentTime, uint32_t duration, float offsetX, float offsetY);
+    void start_move_with_offset(direction dir, uint32_t currentTime, uint32_t end_time, float offsetX, float offsetY);
 
     // Queue a follow-up move (called when move arrives while still interpolating)
     void queue_move(direction dir, uint32_t duration);
