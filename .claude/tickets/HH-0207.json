@@ -1,0 +1,24 @@
+{
+  "id": "HH-0207",
+  "summary": "Adopt SDL's minimal, batched NPC/player update protocol",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:30:17Z",
+  "updated": "2026-11-27T17:30:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0134"
+    ]
+  },
+  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n"
+}
