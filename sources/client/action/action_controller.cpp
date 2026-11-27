@@ -63,7 +63,6 @@ void action_controller::begin(int action, uint32_t now, const timing_status& sta
 	{
 		return;
 	}
-	note_sent();
 	m_action = action;
 	m_sent_at = now;
 	m_state = controller_state::acting;
@@ -112,12 +111,14 @@ void action_controller::begin(int action, uint32_t now, const timing_status& sta
 	}
 }
 
-void action_controller::note_sent()
+void action_controller::note_sent(const in_flight_request& request)
 {
-	if (m_in_flight < UINT8_MAX)
+	if (m_in_flight == in_flight_capacity)
 	{
-		m_in_flight++;
+		on_confirm(); // true overflow: evict the oldest
 	}
+	m_ring[(m_ring_head + m_in_flight) % in_flight_capacity] = request;
+	m_in_flight++;
 }
 
 bool action_controller::can_turn_while_locked() const
@@ -132,7 +133,6 @@ bool action_controller::can_turn_while_locked() const
 
 void action_controller::begin_turn_while_locked(uint32_t now)
 {
-	note_sent();
 	m_sent_at = now;
 	m_ends_at = later(m_ends_at, now + turn_floor_ms);
 }
@@ -161,13 +161,14 @@ void action_controller::on_confirm()
 {
 	if (m_in_flight > 0)
 	{
+		m_ring_head = static_cast<uint8_t>((m_ring_head + 1) % in_flight_capacity);
 		m_in_flight--;
 	}
 }
 
 void action_controller::on_reject()
 {
-	m_in_flight = 0;
+	clear_in_flight();
 	m_motion_end = 0;
 	if (m_state == controller_state::acting)
 	{
@@ -210,6 +211,7 @@ void action_controller::on_killed()
 
 void action_controller::clear_in_flight()
 {
+	m_ring_head = 0;
 	m_in_flight = 0;
 }
 

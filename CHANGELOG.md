@@ -449,3 +449,5 @@ Build (HH-0205): the SFML engine's Release configuration compiles as C++20 like 
 Server (HH-0201): fixed 13 places that read the wrong map tile on non-square maps (arejail, elvjail, bisle): movement blocking, the map and movement data sent to players, player counts and Heldenian occupy flags now use the right tile.
 
 Sprites (HH-0203): transparent pixels next to the art take the colour of the neighbouring art when a sheet loads, so sprites, items and dialog frames drawn smoothly at a scaled size no longer show a light (or dark) outline. Alpha is unchanged.
+
+Client internals (HH-0134 C4-C5): the client tracks each unanswered motion request in a small ring and sends every motion request through one path; Debug builds journal sent requests, replies and corrections, and the agent bridge gains a Debug-only motion_test command for testing rejected moves. Normal play is unchanged.

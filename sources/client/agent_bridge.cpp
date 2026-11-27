@@ -221,6 +221,7 @@ namespace hb::client
 		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
+		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied dx dy"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3458,6 +3459,163 @@ namespace hb::client
 		result["lu_str"] = player.m_lu_str;
 		result["majestic_points"] = on_game->m_gizon_item_upgrade_left;
 		result["holding"] = g_dialog_test_held.held;
+		return true;
+	}
+
+	namespace
+	{
+		// The most steps one motion_test burst sends: the ring's capacity. Each timing refusal adds 1000 to a level
+		// the server drains 1 per ms and disconnects above 10000, so leave 10 s between bursts.
+		constexpr int motion_test_max_burst = hb::client::action::in_flight_capacity;
+		// The time a burst waits after the last one, so the refusals never add up to a disconnect.
+		constexpr std::chrono::milliseconds motion_test_burst_cooldown{10000};
+		// How far forge_origin may shift the claimed origin, per axis.
+		constexpr int motion_test_max_forge = 3;
+
+		std::optional<std::chrono::steady_clock::time_point> g_motion_test_last_burst;
+
+		// Is the tile in the loaded map window (where set_owner can place the player)?
+		bool in_map_window(const CMapData& map, int x, int y)
+		{
+			return x >= map.m_pivot_x && x < map.m_pivot_x + hb::client::config::MapDataSizeX
+				&& y >= map.m_pivot_y && y < map.m_pivot_y + hb::client::config::MapDataSizeY;
+		}
+
+		// Does any entity stand on the steps-tile path from (x, y) toward dir?
+		bool path_occupied(CMapData& map, int x, int y, int dir, int steps)
+		{
+			std::string name;
+			short owner_type = 0;
+			hb::shared::entity::PlayerStatus owner_status{};
+			uint16_t object_id = 0;
+			for (int step = 1; step <= steps; ++step)
+			{
+				const int tile_x = x + hb::shared::direction::OffsetX[dir] * step;
+				const int tile_y = y + hb::shared::direction::OffsetY[dir] * step;
+				owner_type = 0;
+				if (map.get_owner(static_cast<short>(tile_x), static_cast<short>(tile_y), name, &owner_type, &owner_status, &object_id)
+					&& owner_type != 0)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+	}
+
+	// motion_test (HH-0134): motion requests a click cannot make, to observe the server's replies and the client's
+	// reconcile in the journal (state.player: motion_sent, motion_reply, reconcile).
+	//   step {dir, run, allow_occupied}: one predicted step toward dir (1-8), skipping the client's tile gate, as the
+	//     walk sends it
+	//   burst {dir, n, run, allow_occupied}: n predicted steps (1..in_flight_capacity) back to back, ignoring the
+	//     lock: the later ones are over the server's budget. One burst per 10 s; an early one is refused, the
+	//     error naming the cooldown_ms left
+	//   forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction
+	//   status: the reply fields only
+	// step and burst refuse a path with an entity on it unless allow_occupied is true (the entity-bump test). The
+	// predicted step then puts the player in that entity's map cell, so the entity vanishes locally until the server
+	// next sends it. step, burst and forge_origin need the player alive, standing (command stop) and not teleporting.
+	// Every reply carries the player's tile, the requests in flight and the controller state.
+	bool agent_bridge::run_motion_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		if (!in_world(active_game))
+		{
+			error = "motion_test needs the world (not logged in)";
+			return true;
+		}
+		CPlayer& player = *active_game.m_player;
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		if (name != "status")
+		{
+			if (name != "step" && name != "burst" && name != "forge_origin")
+			{
+				error = "'action' must be \"step\", \"burst\", \"forge_origin\" or \"status\"";
+				return true;
+			}
+			if (player.m_hp <= 0 || teleport_manager::get().is_requested() || teleport_manager::get().is_active()
+				|| player.m_Controller.get_command() != hb::shared::action::Type::stop)
+			{
+				error = "motion_test needs the player alive, standing and not teleporting";
+				return true;
+			}
+			int dir = 0;
+			bool run = false;
+			if (!read_int(args, "dir", true, 1, 8, dir, error) || !read_bool(args, "run", run, error))
+			{
+				return true;
+			}
+			const auto move_dir = static_cast<hb::shared::direction::direction>(dir);
+			if (name == "forge_origin")
+			{
+				if (run)
+				{
+					error = "forge_origin sends a Move: 'run' does not apply";
+					return true;
+				}
+				int dx = 1;
+				int dy = 0;
+				if (!read_int(args, "dx", false, -motion_test_max_forge, motion_test_max_forge, dx, error)
+					|| !read_int(args, "dy", false, -motion_test_max_forge, motion_test_max_forge, dy, error))
+				{
+					return true;
+				}
+				if (dx == 0 && dy == 0)
+				{
+					error = "forge_origin needs a nonzero 'dx' or 'dy'";
+					return true;
+				}
+				// send_motion reads the origin from the player's tile: claim the forged one for this send only
+				player.m_player_x = static_cast<short>(player.m_player_x + dx);
+				player.m_player_y = static_cast<short>(player.m_player_y + dy);
+				active_game.send_motion(hb::shared::action::Type::Move, move_dir);
+				player.m_player_x = static_cast<short>(player.m_player_x - dx);
+				player.m_player_y = static_cast<short>(player.m_player_y - dy);
+			}
+			else
+			{
+				int steps = 1;
+				bool allow_occupied = false;
+				if ((name == "burst" && !read_int(args, "n", true, 1, motion_test_max_burst, steps, error))
+					|| !read_bool(args, "allow_occupied", allow_occupied, error))
+				{
+					return true;
+				}
+				const auto now = std::chrono::steady_clock::now();
+				if (name == "burst" && g_motion_test_last_burst && now - *g_motion_test_last_burst < motion_test_burst_cooldown)
+				{
+					const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+						motion_test_burst_cooldown - (now - *g_motion_test_last_burst));
+					error = std::format("one burst per {} ms: cooldown_ms {}", motion_test_burst_cooldown.count(), left.count());
+					return true;
+				}
+				const int end_x = player.m_player_x + hb::shared::direction::OffsetX[dir] * steps;
+				const int end_y = player.m_player_y + hb::shared::direction::OffsetY[dir] * steps;
+				if (!in_map_window(*active_game.m_map_data, end_x, end_y))
+				{
+					error = std::format("the last step's tile ({}, {}) is outside the loaded map window", end_x, end_y);
+					return true;
+				}
+				if (!allow_occupied && path_occupied(*active_game.m_map_data, player.m_player_x, player.m_player_y, dir, steps))
+				{
+					error = "an entity stands on the path (allow_occupied: true sends it anyway)";
+					return true;
+				}
+				if (name == "burst")
+				{
+					g_motion_test_last_burst = now;
+				}
+				const uint16_t step_action = run ? hb::shared::action::Type::Run : hb::shared::action::Type::Move;
+				for (int step = 0; step < steps; ++step)
+				{
+					active_game.send_step(step_action, move_dir);
+				}
+			}
+		}
+		result["x"] = player.m_player_x;
+		result["y"] = player.m_player_y;
+		result["in_flight"] = player.m_Controller.get_command_count();
+		result["state"] = static_cast<int>(player.m_Controller.action().state());
 		return true;
 	}
 }

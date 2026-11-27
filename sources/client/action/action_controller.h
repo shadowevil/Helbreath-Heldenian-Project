@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace hb::client::action
@@ -46,6 +47,22 @@ struct timing_status
 // Requests without a confirm the client lets pile up (3.82).
 constexpr uint8_t max_in_flight = 6;
 
+// Ring slots: a quick turn is not held back at max_in_flight, so the ring keeps room past it. The gates stay on
+// max_in_flight; only a send past the capacity evicts.
+constexpr uint8_t in_flight_capacity = max_in_flight + 2;
+
+// A motion request sent and not yet answered (HH-0134): what it asked for, the tile it left and the tile it predicts
+// (the same tile for an action that does not step).
+struct in_flight_request
+{
+	int action = -1; // hb::shared::action::Type
+	int16_t from_x = 0;
+	int16_t from_y = 0;
+	int16_t to_x = 0;
+	int16_t to_y = 0;
+	uint32_t sent_at = 0; // client ms
+};
+
 // A turn in place, a refused request or a spell target click: the next command waits this long after the last send.
 // The server's failed_move_cost_ms is 95% of it.
 constexpr uint32_t turn_floor_ms = 100;
@@ -56,27 +73,28 @@ public:
 	// Idle, nothing in flight: a new map, a restart.
 	void reset();
 
-	// A request was sent (Move, Run, Attack, AttackMove, DamageMove, GetItem, Magic, or stop for a turn): counts it and
-	// locks until the action ends.
+	// A request was sent (Move, Run, Attack, AttackMove, DamageMove, GetItem, Magic, or stop for a turn): locks until
+	// the action ends. The request itself is recorded by note_sent.
 	void begin(int action, uint32_t now, const timing_status& status);
 
-	// A request was sent that does not lock: the turn toward a pending direction at the end of a walk.
-	void note_sent();
+	// Every motion request sent, from CGame::send_motion only: joins the in-flight ring as its newest entry. A send
+	// with in_flight_capacity unanswered evicts the oldest (the count then undercounts until the ring empties).
+	void note_sent(const in_flight_request& request);
 
 	// True while a quick turn may be sent although the player is locked: the lock is for a turn or a step.
 	[[nodiscard]] bool can_turn_while_locked() const;
 
-	// A quick turn sent while locked: counts it and keeps the lock at least turn_floor_ms from now.
+	// A quick turn sent while locked: keeps the lock at least turn_floor_ms from now.
 	void begin_turn_while_locked(uint32_t now);
 
 	// The spell target click (no motion request): locks at least turn_floor_ms from now, keeping a longer lock.
 	void begin_point_command(uint32_t now);
 
-	// A confirm frees one in-flight slot.
+	// A confirm retires the oldest request in flight (replies come in send order on one stream).
 	void on_confirm();
 
-	// The server refused a request and snapped the player back: nothing is in flight any more, the slide is gone, and
-	// a running lock ends turn_floor_ms after the last send (the swing floor still holds).
+	// The server refused a request and snapped the player back: the ring is cleared, the slide is gone, and a running
+	// lock ends turn_floor_ms after the last send (the swing floor still holds).
 	void on_reject();
 
 	// The local player was hit (Damage or DamageMove): locked until that reaction has played. An interruptible action
@@ -88,7 +106,7 @@ public:
 	// The local player died: locked until reset().
 	void on_killed();
 
-	// Forget the requests in flight (a teleport is requested).
+	// Forget the requests in flight: clears the ring (a teleport is requested).
 	void clear_in_flight();
 
 	// Per frame: ends a finished action and starts its hold.
@@ -116,7 +134,9 @@ private:
 	uint32_t m_motion_end = 0; // client ms the slide of the last step ends, where a chained step's slide starts
 	uint32_t m_hold_until = 0; // client ms walking may start again; 0 = no hold
 	uint16_t m_hold_ms = 0;    // the hold the current lock starts when it ends (its action's post_action_hold_ms)
-	uint8_t m_in_flight = 0;
+	std::array<in_flight_request, in_flight_capacity> m_ring{}; // requests in flight, oldest at m_ring_head
+	uint8_t m_ring_head = 0;
+	uint8_t m_in_flight = 0;   // entries in m_ring
 
 	// When the current lock ends: its own end, never before the swing floor.
 	[[nodiscard]] uint32_t unlock_at() const;

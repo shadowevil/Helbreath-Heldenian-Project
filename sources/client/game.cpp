@@ -16,6 +16,7 @@
 
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include "game/action/action_def.h"
 #include "game/action/action_timing.h"
 #include "log.h"
 #include "client_log_channels.h"
@@ -4778,6 +4779,58 @@ namespace
 		status.quick_actions = config_manager::get().is_quick_actions_enabled();
 		return status;
 	}
+
+#ifdef DEF_CLAUDE_TESTING
+	// motion_reply's name for a motion reply code.
+	const char* motion_reply_kind(uint16_t response)
+	{
+		switch (response)
+		{
+		case Confirm::MotionConfirm: return "confirm";
+		case Confirm::MotionAttackConfirm: return "attack_confirm";
+		case Confirm::MotionReject: return "reject";
+		case Confirm::MoveConfirm: return "move_confirm";
+		case Confirm::MoveReject: return "move_reject";
+		default: return "other";
+		}
+	}
+
+	template <typename packet_type>
+	bool read_reply_tile(const char* packet_data, int16_t& x, int16_t& y)
+	{
+		const auto* pkt = hb::net::PacketCast<packet_type>(packet_data, sizeof(packet_type));
+		if (pkt == nullptr)
+		{
+			return false;
+		}
+		x = pkt->x;
+		y = pkt->y;
+		return true;
+	}
+
+	// The tile a reply names, for the replies that carry one.
+	bool motion_reply_tile(const char* packet_data, uint16_t response, int16_t& x, int16_t& y)
+	{
+		switch (response)
+		{
+		case Confirm::MoveConfirm: return read_reply_tile<hb::net::PacketResponseMotionMoveConfirm>(packet_data, x, y);
+		case Confirm::MotionReject: return read_reply_tile<hb::net::PacketResponseMotionReject>(packet_data, x, y);
+		case Confirm::MoveReject: return read_reply_tile<hb::net::PacketResponseMotionMoveReject>(packet_data, x, y);
+		default: return false;
+		}
+	}
+
+	// A reject moved the local player from its predicted tile to the server's (HH-0134 baseline: a snap until C7).
+	void journal_reconcile(short predicted_x, short predicted_y, short server_x, short server_y)
+	{
+		hb::client::journal_record(hb::client::journal_channel::state_player, "reconcile", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("mode", "snap").add("from_x", predicted_x).add("from_y", predicted_y)
+				.add("to_x", server_x).add("to_y", server_y)
+				.add("tiles", std::max(std::abs(predicted_x - server_x), std::abs(predicted_y - server_y)));
+		});
+	}
+#endif
 }
 
 void CGame::motion_response_handler(char* packet_data)
@@ -4793,6 +4846,30 @@ void CGame::motion_response_handler(char* packet_data)
 		packet_data, sizeof(hb::net::PacketHeader));
 	if (!header) return;
 	response = header->msg_type;
+#ifdef DEF_CLAUDE_TESTING
+	// Before the dead-player returns below, so a reply the client ignores is still on record (ignored: true).
+	hb::client::journal_record(hb::client::journal_channel::state_player, "motion_reply", [&](hb::client::journal_fields& fields)
+	{
+		const int in_flight = m_player->m_Controller.get_command_count();
+		const bool is_reject = response == Confirm::MotionReject || response == Confirm::MoveReject;
+		bool ignored = is_reject && m_player->m_hp <= 0;
+		if (response == Confirm::MoveReject)
+		{
+			// the handler also drops a MoveReject that names another object
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionMoveReject>(
+				packet_data, sizeof(hb::net::PacketResponseMotionMoveReject));
+			ignored = ignored || pkt == nullptr || pkt->object_id != m_player->m_player_object_id;
+		}
+		fields.add("kind", motion_reply_kind(response)).add("msg_type", response)
+			.add("in_flight_before", in_flight).add("matched", in_flight > 0)
+			.add("ignored", ignored);
+		int16_t x = 0, y = 0;
+		if (motion_reply_tile(packet_data, response, x, y))
+		{
+			fields.add("x", x).add("y", y);
+		}
+	});
+#endif
 
 	switch (response) {
 	case Confirm::MotionConfirm:
@@ -4806,6 +4883,9 @@ void CGame::motion_response_handler(char* packet_data)
 			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(
 				packet_data, sizeof(hb::net::PacketResponseMotionReject));
 			if (!pkt) return;
+#ifdef DEF_CLAUDE_TESTING
+			journal_reconcile(m_player->m_player_x, m_player->m_player_y, pkt->x, pkt->y);
+#endif
 			m_player->m_player_x = pkt->x;
 			m_player->m_player_y = pkt->y;
 		}
@@ -4869,6 +4949,9 @@ void CGame::motion_response_handler(char* packet_data)
 				packet_data, sizeof(hb::net::PacketResponseMotionMoveReject));
 			if (!pkt) return;
 			if (m_player->m_player_object_id != pkt->object_id) return;
+#ifdef DEF_CLAUDE_TESTING
+			journal_reconcile(m_player->m_player_x, m_player->m_player_y, pkt->x, pkt->y);
+#endif
 			m_player->m_player_x = pkt->x;
 			m_player->m_player_y = pkt->y;
 			m_player->m_player_type = pkt->type;
@@ -5165,7 +5248,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 			if (move_dir != 0 && m_player->m_player_dir != move_dir)
 			{
 				m_player->m_player_dir = move_dir;
-				send_game_packet(hb::net::make_motion(Type::stop, m_player->m_player_x, m_player->m_player_y, move_dir));
+				send_motion(Type::stop, move_dir);
 				m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
 					m_player->m_player_type, move_dir, m_player->m_playerAppearance,
 					m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
@@ -5543,7 +5626,7 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 			if (m_player->m_player_dir == move_dir) return true;
 			clear_skill_using_status();
 			m_player->m_player_dir = move_dir;
-			send_game_packet(hb::net::make_motion(Type::stop, m_player->m_player_x, m_player->m_player_y, m_player->m_player_dir));
+			send_motion(Type::stop, m_player->m_player_dir);
 
 			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 				m_player->m_playerAppearance,
@@ -5555,6 +5638,53 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 		}
 	} // close else block for "not clicking on self"
 	return false;
+}
+
+void CGame::send_motion(uint16_t action, direction dir, int16_t dx, int16_t dy, int16_t type, uint16_t target_id)
+{
+	hb::client::action::in_flight_request request{};
+	request.action = action;
+	request.from_x = m_player->m_player_x;
+	request.from_y = m_player->m_player_y;
+	request.to_x = request.from_x;
+	request.to_y = request.from_y;
+	request.sent_at = GameClock::get_time_ms();
+	if (const hb::shared::action::action_def* row = hb::shared::action::find_def(action); row != nullptr && row->moves)
+	{
+		ApplyOffset(dir, request.to_x, request.to_y);
+	}
+
+	if (action == Type::Attack || action == Type::AttackMove)
+	{
+		send_game_packet(hb::net::make_motion_attack(action, request.from_x, request.from_y, dir, dx, dy, type, target_id));
+	}
+	else
+	{
+		send_game_packet(hb::net::make_motion(action, request.from_x, request.from_y, dir, dx, dy, type));
+	}
+	m_player->m_Controller.action().note_sent(request);
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::state_player, "motion_sent", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("action", static_cast<int>(action)).add("dir", static_cast<int>(dir))
+			.add("from_x", request.from_x).add("from_y", request.from_y)
+			.add("to_x", request.to_x).add("to_y", request.to_y)
+			.add("in_flight", static_cast<int>(m_player->m_Controller.get_command_count()));
+	});
+#endif
+}
+
+void CGame::send_step(uint16_t action, direction dir)
+{
+	m_player->m_player_dir = dir;
+	send_motion(action, dir);
+	ApplyOffset(dir, m_player->m_player_x, m_player->m_player_y);
+	m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+		m_player->m_playerAppearance, // v1.4
+		m_player->m_playerStatus, m_player->m_player_name,
+		static_cast<short>(action), 0, 0, 0);
+	m_player->m_Controller.action().begin(action, GameClock::get_time_ms(), action_timing(*m_player));
+	m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
 }
 
 void CGame::process_motion_commands(uint16_t action_type)
@@ -5647,8 +5777,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 				if (pending_dir != 0)
 				{
 					m_player->m_player_dir = pending_dir;
-					send_game_packet(hb::net::make_motion(Type::stop, m_player->m_player_x, m_player->m_player_y, pending_dir));
-					m_player->m_Controller.action().note_sent();
+					send_motion(Type::stop, pending_dir);
 					m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
 						m_player->m_player_type, pending_dir, m_player->m_playerAppearance,
 						m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
@@ -5693,25 +5822,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 						add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
 					}
 
-					m_player->m_player_dir = move_dir;
-					send_game_packet(hb::net::make_motion(m_player->m_Controller.get_command(), m_player->m_player_x, m_player->m_player_y, move_dir));
-					switch (move_dir) {
-					case direction::north:	m_player->m_player_y--; break;
-					case direction::northeast:	m_player->m_player_y--; m_player->m_player_x++;	break;
-					case direction::east:	m_player->m_player_x++; break;
-					case direction::southeast:	m_player->m_player_x++; m_player->m_player_y++;	break;
-					case direction::south:	m_player->m_player_y++; break;
-					case direction::southwest:	m_player->m_player_x--; m_player->m_player_y++;	break;
-					case direction::west:	m_player->m_player_x--; break;
-					case direction::northwest:	m_player->m_player_x--; m_player->m_player_y--;	break;
-					default: break;
-					}
-					m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-						m_player->m_playerAppearance, // v1.4
-						m_player->m_playerStatus, m_player->m_player_name,
-						m_player->m_Controller.get_command(), 0, 0, 0);
-					m_player->m_Controller.action().begin(m_player->m_Controller.get_command(), GameClock::get_time_ms(), action_timing(*m_player));
-					m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
+					send_step(m_player->m_Controller.get_command(), move_dir);
 				}
 			}
 
@@ -5748,7 +5859,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 				}
 				m_player->m_player_dir = move_dir;
 				m_last_attack_target_id = m_comm_object_id;
-				send_game_packet(hb::net::make_motion_attack(Type::Attack, m_player->m_player_x, m_player->m_player_y, move_dir, static_cast<int16_t>(m_player->m_Controller.get_destination_x()), static_cast<int16_t>(m_player->m_Controller.get_destination_y()), static_cast<int16_t>(action_type), static_cast<uint16_t>(m_comm_object_id)));
+				send_motion(Type::Attack, move_dir, static_cast<int16_t>(m_player->m_Controller.get_destination_x()), static_cast<int16_t>(m_player->m_Controller.get_destination_y()), static_cast<int16_t>(action_type), static_cast<uint16_t>(m_comm_object_id));
 				m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 					m_player->m_playerAppearance,
 					m_player->m_playerStatus, m_player->m_player_name,
@@ -5786,7 +5897,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 
 					m_player->m_player_dir = move_dir;
 					m_last_attack_target_id = m_comm_object_id;
-					send_game_packet(hb::net::make_motion_attack(Type::AttackMove, m_player->m_player_x, m_player->m_player_y, move_dir, static_cast<int16_t>(m_player->m_Controller.get_destination_x()), static_cast<int16_t>(m_player->m_Controller.get_destination_y()), static_cast<int16_t>(action_type), static_cast<uint16_t>(m_comm_object_id)));
+					send_motion(Type::AttackMove, move_dir, static_cast<int16_t>(m_player->m_Controller.get_destination_x()), static_cast<int16_t>(m_player->m_Controller.get_destination_y()), static_cast<int16_t>(action_type), static_cast<uint16_t>(m_comm_object_id));
 					switch (move_dir) {
 					case direction::north:	m_player->m_player_y--; break;
 					case direction::northeast:	m_player->m_player_y--; m_player->m_player_x++;	break;
@@ -5818,7 +5929,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
 			}
 
-			send_game_packet(hb::net::make_motion(Type::GetItem, m_player->m_player_x, m_player->m_player_y, m_player->m_player_dir));
+			send_motion(Type::GetItem, m_player->m_player_dir);
 			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 				m_player->m_playerAppearance,
 				m_player->m_playerStatus, m_player->m_player_name,
@@ -5835,7 +5946,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
 			}
 
-			send_game_packet(hb::net::make_motion(Type::Magic, m_player->m_player_x, m_player->m_player_y, m_player->m_player_dir, static_cast<int16_t>(m_casting_magic_type)));
+			send_motion(Type::Magic, m_player->m_player_dir, static_cast<int16_t>(m_casting_magic_type));
 			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
 				m_player->m_playerAppearance,
 				m_player->m_playerStatus, m_player->m_player_name,

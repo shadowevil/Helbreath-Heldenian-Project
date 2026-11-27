@@ -255,6 +255,13 @@ public:
 
 	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
 	bool send_chat_message(const char* text);
+	// The one path for a CommandMotion request (HH-0134): sends it from the player's tile and records it in the action
+	// controller's in-flight ring. Attack and AttackMove carry the target tile in (dx, dy), the attack type and the
+	// target id; Magic carries the spell id in dx. Call it before the player's tile is moved for a step.
+	void send_motion(uint16_t action, direction dir, int16_t dx = 0, int16_t dy = 0, int16_t type = 0, uint16_t target_id = 0);
+	// A predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks
+	// for the step. The caller has already decided the step may be taken.
+	void send_step(uint16_t action, direction dir);
 
 	void set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size);
 

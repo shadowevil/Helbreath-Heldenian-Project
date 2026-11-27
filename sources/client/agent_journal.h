@@ -45,7 +45,8 @@ namespace hb::client
 	// four are DIAGNOSTIC, by origin and severity, so "everything that went wrong" is one subscription.
 	enum class journal_channel : std::uint8_t
 	{
-		state_player,     // player_moved, player_stat_changed, stance_changed
+		state_player,     // player_moved, player_stat_changed, stance_changed; motion_sent, motion_reply and reconcile
+		                  // (the local player's motion requests and the server's answers, HH-0134)
 		state_map,        // map_changed
 		state_entity,     // entity_appeared, entity_left
 		state_entity_motion, // entity_moved, entity_stopped: a monster field floods them, so they switch off alone
