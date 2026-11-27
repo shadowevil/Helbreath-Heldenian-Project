@@ -105,6 +105,11 @@
    "manifest": "interface/intermediate_screens/manifest.json",
    "sprite_count": 7
   },
+  "interface/magic_numerals": {
+   "dir": "interface/magic_numerals",
+   "manifest": "interface/magic_numerals/manifest.json",
+   "sprite_count": 1
+  },
   "interface/sprite_fonts": {
    "dir": "interface/sprite_fonts",
    "manifest": "interface/sprite_fonts/manifest.json",

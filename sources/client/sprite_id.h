@@ -4,7 +4,7 @@ namespace hb::client::sprite_id
 {
 
 // Interface sprite IDs
-constexpr int InterfaceSprFonts             = 22;
+constexpr int InterfaceMagicNumerals        = 22;   // interface/magic_numerals: the magic dialogs' circle strip and numerals
 
 constexpr int InterfaceNdInventory          = 67;
 constexpr int InterfaceNdCrusade            = 72;

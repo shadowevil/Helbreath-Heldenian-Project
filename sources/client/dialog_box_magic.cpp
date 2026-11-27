@@ -134,20 +134,20 @@ void DialogBox_Magic::on_draw()
 	}
 
 	// Circle selector bar
-	m_game->m_sprite[InterfaceSprFonts]->draw(sX + 30, sY + 250, 19);
+	m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 30, sY + 250, 19);
 
 	// Circle selector highlight
 	switch (m_circle_view) {
-	case 0: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 30, sY + 250, 20); break;
-	case 1: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 43, sY + 250, 21); break;
-	case 2: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 61, sY + 250, 22); break;
-	case 3: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 86, sY + 250, 23); break;
-	case 4: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 106, sY + 250, 24); break;
-	case 5: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 121, sY + 250, 25); break;
-	case 6: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 142, sY + 250, 26); break;
-	case 7: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 169, sY + 250, 27); break;
-	case 8: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 202, sY + 250, 28); break;
-	case 9: m_game->m_sprite[InterfaceSprFonts]->draw(sX + 222, sY + 250, 29); break;
+	case 0: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 30, sY + 250, 20); break;
+	case 1: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 43, sY + 250, 21); break;
+	case 2: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 61, sY + 250, 22); break;
+	case 3: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 86, sY + 250, 23); break;
+	case 4: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 106, sY + 250, 24); break;
+	case 5: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 121, sY + 250, 25); break;
+	case 6: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 142, sY + 250, 26); break;
+	case 7: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 169, sY + 250, 27); break;
+	case 8: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 202, sY + 250, 28); break;
+	case 9: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 222, sY + 250, 29); break;
 	}
 
 	// Calculate magic probability

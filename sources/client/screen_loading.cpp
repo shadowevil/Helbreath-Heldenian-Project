@@ -167,11 +167,10 @@ void Screen_Loading::LoadStage_Interface()
         m_game->m_sprite[InterfaceNdInventory] = loader.get_sprite(6, false);
     });
 
-    // load the sprite_fonts sprite that is left (the number font). Sprites 0, 1 and 3 are empty placeholders:
-    // their fonts became the TTF pixel fonts below (HH-0080, HH-0090); they stay in the manifest because
-    // sprites are loaded by position
-    hb::shared::sprite::SpriteLoader::open("interface/sprite_fonts", [&](hb::shared::sprite::SpriteLoader& loader) {
-        m_game->m_sprite[InterfaceSprFonts] = loader.get_sprite(2, false);
+    // interface/sprite_fonts is no longer loaded: every sprite in it is an empty placeholder (0, 1 and 3 became
+    // the TTF pixel fonts below, HH-0080, HH-0090; 2 moved to interface/magic_numerals, HH-0085)
+    hb::shared::sprite::SpriteLoader::open("interface/magic_numerals", [&](hb::shared::sprite::SpriteLoader& loader) {
+        m_game->m_sprite[InterfaceMagicNumerals] = loader.get_sprite(0, false);
     });
 
     // The interface fonts (Bitmap1, Bitmap2) and the damage-number / status fonts (SprFont3_*): TTFs laid out

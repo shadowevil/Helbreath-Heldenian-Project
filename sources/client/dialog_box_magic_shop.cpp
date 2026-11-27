@@ -112,22 +112,22 @@ void DialogBox_MagicShop::draw_page_indicator(short sX, short sY)
 	uint32_t time = m_game->m_cur_time;
 
 	// draw page number strip
-	m_game->m_sprite[InterfaceSprFonts]->draw(sX + 55, sY + 250, 19);
+	m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 55, sY + 250, 19);
 
 	// Highlight current page
 	short view = m_page;
 	switch (view)
 	{
-	case 0: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 44 + 31, sY + 250, 20); break;
-	case 1: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 57 + 31, sY + 250, 21); break;
-	case 2: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 75 + 31, sY + 250, 22); break;
-	case 3: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 100 + 31, sY + 250, 23); break;
-	case 4: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 120 + 31, sY + 250, 24); break;
-	case 5: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 135 + 31, sY + 250, 25); break;
-	case 6: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 156 + 31, sY + 250, 26); break;
-	case 7: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 183 + 31, sY + 250, 27); break;
-	case 8: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 216 + 31, sY + 250, 28); break;
-	case 9: m_game->m_sprite[InterfaceSprFonts]->draw(sX - 20 + 236 + 31, sY + 250, 29); break;
+	case 0: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 44 + 31, sY + 250, 20); break;
+	case 1: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 57 + 31, sY + 250, 21); break;
+	case 2: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 75 + 31, sY + 250, 22); break;
+	case 3: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 100 + 31, sY + 250, 23); break;
+	case 4: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 120 + 31, sY + 250, 24); break;
+	case 5: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 135 + 31, sY + 250, 25); break;
+	case 6: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 156 + 31, sY + 250, 26); break;
+	case 7: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 183 + 31, sY + 250, 27); break;
+	case 8: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 216 + 31, sY + 250, 28); break;
+	case 9: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX - 20 + 236 + 31, sY + 250, 29); break;
 	}
 }
 

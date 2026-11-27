@@ -1,7 +1,7 @@
 {
   "id": "HH-0085",
   "summary": "Move the numeral/digit sheet out of sprite_fonts",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T16:43:53Z",
-  "updated": "2026-11-26T20:28:05Z",
+  "updated": "2026-11-27T04:48:30Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,11 +21,18 @@
     ]
   },
   "body": "Move sprite_fonts sprite 2 (InterfaceSprFonts: the magic dialog numeral strip and roman numerals, the HUD HP/MP digits, the old character labels) out of interface/sprite_fonts into its own folder. User, 2026-11-25: \"Those aren't really sprite fonts - so yes it's fine to leave that - but it should probably move out of sprite fonts\".\n\nToday it loads with the others in screen_loading.cpp:127-131 (as of 2026-11-25). The move needs:\n- a new sprite folder with its manifest (keeping the HH-0083 art scale and the refit rects);\n- the loader line changed;\n- sprite 2 in sprite_fonts left as an empty placeholder (sprites load by position; HH-0067 used the same pattern), or the remaining fonts renumbered;\n- index.json regenerated.\n\nWaits on HH-0083, which is replacing that sheet now.\n\n**Done when:** the sheet loads from its own folder, the magic numerals and HUD digits draw as before, gen_sprite_index --check passes, and both builds are clean.\n\n**Digit overlay, 2026-11-26:** user: \"With the fonts we have, do an overlay of the digits to see which is the closest match\". Numbers digits (sprite_fonts 002 frames 30-39, HD) vs every font in staged/client/fonts plus two downloads; mean ink IoU at matched size (measured, .claude/scratch/coordinator/font_compare/digits.py): copperplate_cc_bold 64.0, liberation_serif_bold 63.5, deathblow 60.5, avqest 59.3, cinzel_bold 57.6, liberation_serif_bold_italic 57.1, wine_tahoma 55.7, woundcut 51.6, black_chancery_lining 50.4, others below 48. No font is close; the old digits are condensed heavy faces. Waiting on the user's pick.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T04:42:55Z",
+      "body": "**Moved, 2026-11-26 (client editor).**\n\nWhat changed since filing:\n- The digits (frames 30-39) left this sheet with HH-0128: GameFont::Numbers is Wine Tahoma (d-039). So G1 (the digit pick) and the \"HUD digits\" part of done-when no longer apply.\n- Only frames 19-29 are still live: the circle strip (19) and the I-X highlights (20-29). They are drawn 22 times in `dialog_box_magic.cpp` and `dialog_box_magic_shop.cpp`. No other ticket covers them, so the move went ahead rather than closing the ticket.\n\nDone:\n- The sheet moved byte for byte (sha256 cc941dec...) from `interface/sprite_fonts/002.png` to `interface/magic_numerals/000.png`. Its manifest record (40 frames, art_scale 4, the HH-0083 rects) moved unchanged as sprite 0. There was no trimming or renumbering.\n- `sprite_fonts` sprite 2 is now an empty placeholder. The folder is no longer loaded, as with `intermediate_screens`.\n- The sprite id `InterfaceSprFonts` was renamed `InterfaceMagicNumerals`. The loader opens `interface/magic_numerals`.\n- index.json was regenerated; `--check` passes.\n\nDead frames: 0-18 (old character labels) and 30-39 (old digits) are still in the moved sheet with no reference. A follow-up can trim them.\n\nCheckpoint 8f721917. The folder name `magic_numerals` is a proposal for the PM to confirm."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Pick the digit look",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -37,58 +44,58 @@
         {
           "id": "S2",
           "title": "Wait for HH-0083 to finish replacing the sheet",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:34:04Z",
+          "done": "2026-11-27T04:34:04Z"
         },
         {
           "id": "S3",
           "title": "User picks the digit face",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:34:04Z",
+          "done": "2026-11-27T04:34:04Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Move the sheet to its own folder",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Create the new sprite folder with its manifest (keep HH-0083 art scale and refit rects)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:34:04Z",
+          "done": "2026-11-27T04:42:53Z"
         },
         {
           "id": "S2",
           "title": "Change the loader line in screen_loading.cpp",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:42:54Z",
+          "done": "2026-11-27T04:42:54Z"
         },
         {
           "id": "S3",
           "title": "Leave sprite 2 in sprite_fonts as an empty placeholder (or renumber)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:42:54Z",
+          "done": "2026-11-27T04:42:54Z"
         },
         {
           "id": "S4",
           "title": "Regenerate index.json",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:42:54Z",
+          "done": "2026-11-27T04:42:54Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Verify",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
@@ -100,9 +107,9 @@
         {
           "id": "S2",
           "title": "gen_sprite_index --check passes; both builds clean",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:42:54Z",
+          "done": "2026-11-27T04:48:29Z"
         }
       ]
     }
