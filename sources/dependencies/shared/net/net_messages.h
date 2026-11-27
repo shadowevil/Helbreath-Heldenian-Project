@@ -31,8 +31,7 @@ namespace MsgId
 		ResponseInitData                        = 0x05080405,
 		CommandMotion                           = 0x0FA314D5,
 		ResponseMotion                          = 0x0FA314D6,
-		EventMotion                             = 0x0FA314D7,
-		EventLog                                = 0x0FA314D8,
+		EntityUpdates                           = 0x0FA314DA, // every player and creature update, batched (packet_entity.h)
 		EventCommon                             = 0x0FA314DB,
 		CommandCommon                           = 0x0FA314DC,
 		Notify                                  = 0x0FA314D0,

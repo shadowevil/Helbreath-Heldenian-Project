@@ -501,3 +501,4 @@ Test tooling (HH-0235): the Debug client bridge can send a burst of attacks (mot
 Security (HH-0234): a request for one player's or monster's details is answered only when the requester could see them anyway (same map, in view range); invisible admins are no longer revealed to other players.
 Test tooling (HH-0207): Debug servers take /traffic <char> from a GM in game chat, the same report as the console command; admins the GM could not see answer "not found".
 Test tooling: the Debug bridge no longer lists the empty cell a departed player leaves behind (it was never drawn).
+Network (HH-0207 E5): every player and monster update now travels in one batched message per player, sent once per server pass, instead of one packet per event; the old per-event packets are gone. Client and server must be updated together.

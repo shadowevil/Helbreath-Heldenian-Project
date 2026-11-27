@@ -21,7 +21,7 @@ void StatusEffectManager::set_hero_flag(short owner_h, char owner_type, bool sta
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.hero = true;
 		else m_game->m_client_list[owner_h]->m_status.hero = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -29,7 +29,7 @@ void StatusEffectManager::set_hero_flag(short owner_h, char owner_type, bool sta
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.hero = true;
 		else m_game->m_npc_list[owner_h]->m_status.hero = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -42,7 +42,7 @@ void StatusEffectManager::set_berserk_flag(short owner_h, char owner_type, bool 
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.berserk = true;
 		else m_game->m_client_list[owner_h]->m_status.berserk = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -50,7 +50,7 @@ void StatusEffectManager::set_berserk_flag(short owner_h, char owner_type, bool 
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.berserk = true;
 		else m_game->m_npc_list[owner_h]->m_status.berserk = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -63,7 +63,7 @@ void StatusEffectManager::set_poison_flag(short owner_h, char owner_type, bool s
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.poisoned = true;
 		else m_game->m_client_list[owner_h]->m_status.poisoned = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -71,7 +71,7 @@ void StatusEffectManager::set_poison_flag(short owner_h, char owner_type, bool s
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.poisoned = true;
 		else m_game->m_npc_list[owner_h]->m_status.poisoned = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -84,7 +84,7 @@ void StatusEffectManager::set_defense_shield_flag(short owner_h, char owner_type
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.defense_shield = true;
 		else m_game->m_client_list[owner_h]->m_status.defense_shield = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -92,7 +92,7 @@ void StatusEffectManager::set_defense_shield_flag(short owner_h, char owner_type
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.defense_shield = true;
 		else m_game->m_npc_list[owner_h]->m_status.defense_shield = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -105,7 +105,7 @@ void StatusEffectManager::set_magic_protection_flag(short owner_h, char owner_ty
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.magic_protection = true;
 		else m_game->m_client_list[owner_h]->m_status.magic_protection = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -113,7 +113,7 @@ void StatusEffectManager::set_magic_protection_flag(short owner_h, char owner_ty
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.magic_protection = true;
 		else m_game->m_npc_list[owner_h]->m_status.magic_protection = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -126,7 +126,7 @@ void StatusEffectManager::set_protection_from_arrow_flag(short owner_h, char own
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.protection_from_arrow = true;
 		else m_game->m_client_list[owner_h]->m_status.protection_from_arrow = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -134,7 +134,7 @@ void StatusEffectManager::set_protection_from_arrow_flag(short owner_h, char own
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.protection_from_arrow = true;
 		else m_game->m_npc_list[owner_h]->m_status.protection_from_arrow = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -147,7 +147,7 @@ void StatusEffectManager::set_illusion_movement_flag(short owner_h, char owner_t
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.illusion_movement = true;
 		else m_game->m_client_list[owner_h]->m_status.illusion_movement = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -160,7 +160,7 @@ void StatusEffectManager::set_illusion_flag(short owner_h, char owner_type, bool
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.illusion = true;
 		else m_game->m_client_list[owner_h]->m_status.illusion = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -168,7 +168,7 @@ void StatusEffectManager::set_illusion_flag(short owner_h, char owner_type, bool
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.illusion = true;
 		else m_game->m_npc_list[owner_h]->m_status.illusion = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -181,7 +181,7 @@ void StatusEffectManager::set_ice_flag(short owner_h, char owner_type, bool stat
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.frozen = true;
 		else m_game->m_client_list[owner_h]->m_status.frozen = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -189,7 +189,7 @@ void StatusEffectManager::set_ice_flag(short owner_h, char owner_type, bool stat
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.frozen = true;
 		else m_game->m_npc_list[owner_h]->m_status.frozen = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -202,7 +202,7 @@ void StatusEffectManager::set_invisibility_flag(short owner_h, char owner_type, 
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.invisibility = true;
 		else m_game->m_client_list[owner_h]->m_status.invisibility = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -210,7 +210,7 @@ void StatusEffectManager::set_invisibility_flag(short owner_h, char owner_type, 
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.invisibility = true;
 		else m_game->m_npc_list[owner_h]->m_status.invisibility = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -223,7 +223,7 @@ void StatusEffectManager::set_inhibition_casting_flag(short owner_h, char owner_
 		if (status)
 			m_game->m_client_list[owner_h]->m_status.inhibition_casting = true;
 		else m_game->m_client_list[owner_h]->m_status.inhibition_casting = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		break;
 
 	case hb::shared::owner_class::Npc:
@@ -231,7 +231,7 @@ void StatusEffectManager::set_inhibition_casting_flag(short owner_h, char owner_
 		if (status)
 			m_game->m_npc_list[owner_h]->m_status.inhibition_casting = true;
 		else m_game->m_npc_list[owner_h]->m_status.inhibition_casting = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 		break;
 	}
 }
@@ -267,7 +267,7 @@ void StatusEffectManager::set_angel_flag(short owner_h, char owner_type, int sta
 		int angelic_stars = (temp / 3) * (temp / 5);
 		m_game->m_client_list[owner_h]->m_status.angel_percent = static_cast<uint8_t>(angelic_stars);
 	}
-	m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 void StatusEffectManager::check_farming_action(short attacker_h, short target_h, bool type)

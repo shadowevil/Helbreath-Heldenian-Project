@@ -510,7 +510,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	//if ((var_874 ) && (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_is_heldenian_map ) && (m_game->m_magic_config_list[type]->m_type != 8)) return false;
 
 	if ((m_game->m_client_list[c.client_h]->m_status.inhibition_casting) && (c.item_effect != true)) {
-		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::MagicFailed, -1, 0);
+		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
 
@@ -529,7 +529,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	}
 
 	if (m_game->m_client_list[c.client_h]->m_inhibition) {
-		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::MagicFailed, -1, 0);
+		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
 
@@ -630,13 +630,13 @@ bool MagicManager::player_magic_fail_rolls(player_cast_context& c)
 	if (c.result < 100) {
 		c.dice_res = m_game->dice(1, 100);
 		if (c.result < c.dice_res) {
-			m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::MagicFailed, -1, 0);
+			m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 			return false;
 		}
 	}
 
 	if (((m_game->m_client_list[c.client_h]->m_hunger_status <= 10) || (m_game->m_client_list[c.client_h]->m_sp <= 0)) && (m_game->dice(1, 1000) <= 100)) {
-		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::MagicFailed, -1, 0);
+		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
 
@@ -792,7 +792,7 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_client_list[c.owner_h]->m_original_type = m_game->m_client_list[c.owner_h]->m_type;
 			m_game->m_client_list[c.owner_h]->m_type = 18;
-			m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+			m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			break;
 
 		case hb::shared::owner_class::Npc:
@@ -801,7 +801,7 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 			m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_npc_list[c.owner_h]->m_original_type = m_game->m_npc_list[c.owner_h]->m_type;
 			m_game->m_npc_list[c.owner_h]->m_type = 18;
-			m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+			m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 			break;
 		}
 
@@ -877,7 +877,7 @@ void MagicManager::player_magic_cancellation(player_cast_context& c)
 			c.owner_h, c.owner_type, 0, 0, 0, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
 
 		// Update Client
-		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	}
 }
 
@@ -2646,7 +2646,7 @@ bool MagicManager::player_magic_resurrection(player_cast_context& c)
 		// Make Player stand up. (Currently, by a fake damage). 
 		m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->clear_dead_owner(c.dX, c.dY);
 		m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->set_owner(c.owner_h, hb::shared::owner_class::Player, c.dX, c.dY);
-		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::Damage, 0, 0, 0);
 		m_game->send_notify_msg(0, c.owner_h, Notify::Hp, 0, 0, 0, 0);
 		break;
 		// Resurrection is not for NPC's. 
@@ -2748,7 +2748,7 @@ bool MagicManager::player_magic_delayed(player_cast_context& c)
 
 					m_game->m_client_list[c.client_h]->m_appearance.effect_type = 4;
 					m_game->send_notify_msg(0, c.client_h, Notify::SpecialAbilityStatus, 1, m_game->m_client_list[c.client_h]->m_special_ability_type, m_game->m_client_list[c.client_h]->m_special_ability_last_sec, 0);
-					m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+					m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 				}
 			}
 		}

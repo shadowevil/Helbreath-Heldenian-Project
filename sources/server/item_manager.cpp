@@ -861,7 +861,7 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 	hero_armor_type = check_hero_item_equipped(client_h);
 	if (hero_armor_type != 0x0FFFFFFFF) m_game->m_client_list[client_h]->m_hero_armour_bonus = hero_armor_type;
 
-	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	calc_total_item_effect(client_h, item_index, notify);
 	validate_equipped_items(client_h);
 	return true;
@@ -1488,7 +1488,7 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 	m_game->m_client_list[client_h]->m_item_equipment_status[to_int(equip_pos)] = -1;
 
 	if (notice)
-		m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
 	calc_total_item_effect(client_h, item_index, true);
 }
@@ -2332,7 +2332,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			}
 			}
 
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			break;
 		}
 		// *** Request Teleport Handler           .
@@ -3606,7 +3606,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 			m_game->m_client_list[client_h]->m_is_special_ability_enabled = false;
 			m_game->m_client_list[client_h]->m_special_ability_time = SpecialAbilityTimeSec;
 			m_game->m_client_list[client_h]->m_appearance.effect_type = 0;
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		}
 	}
 
@@ -3617,7 +3617,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 			m_game->m_client_list[client_h]->m_is_special_ability_enabled = false;
 			m_game->m_client_list[client_h]->m_special_ability_time = SpecialAbilityTimeSec;
 			m_game->m_client_list[client_h]->m_appearance.effect_type = 0;
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		}
 	}
 }
@@ -5385,7 +5385,7 @@ void ItemManager::set_slate_flag(int client_h, short type, bool flag)
 		}
 	}
 
-	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 void ItemManager::clear_exchange_status(int to_h)
@@ -6391,7 +6391,7 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 				default: m_game->m_npc_list[owner_h]->m_crop_skill = 100; break;
 				}
 				m_game->m_npc_list[owner_h]->m_appearance.special_frame = 1;
-				m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgId::EventLog, MsgType::Confirm, 0, 0, 0);
+				m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
 				hb::logger::log("Agriculture: skill={} type={} plant={} at ({},{}) total={}", m_game->m_npc_list[owner_h]->m_crop_skill, m_game->m_npc_list[owner_h]->m_crop_type, npc_name, tX, tY, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_agriculture);
 				return true;
 			}

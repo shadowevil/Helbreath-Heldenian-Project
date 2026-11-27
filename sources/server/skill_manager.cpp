@@ -475,7 +475,7 @@ void SkillManager::use_skill_handler(int client_h, int v1, int v2, int v3)
 			calculate_ssn_skill_index(client_h, v1, 1);
 
 			attacker_weapon = 1;
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Dying, 0, attacker_weapon, 0);
+			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::Dying, 0, attacker_weapon, 0);
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->clear_owner(14, client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_dead_owner(client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 			break;

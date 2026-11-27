@@ -29,6 +29,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <span>
 #include <vector>
 #include <string>
 #include <optional>
@@ -245,8 +246,19 @@ public:
 	// Polling (replaces WSAEventSelect + on_socket_event) - still works for client
 	int Poll();
 
-	// Sending (synchronous path for polling mode)
+	// Sending (synchronous path for polling mode). Sends the open batch first, so no message overtakes a batched entry
+	// or falls behind one.
 	int send_msg(char* data, size_t size, char key = 0);
+
+	// One open batch message (HH-0207 EntityUpdates), game thread only: a PacketHeader whose msg_type is the entry
+	// count, then the entries. append_batch_entry opens a batch of batch_msg_id or extends the open one; a batch of
+	// another id, or one this entry would push past max_bytes (header included), is sent first. The key is the one
+	// the batch is encrypted with, taken when it opens. Returns the result of a send it made, or 0 when it made none.
+	int append_batch_entry(uint32_t batch_msg_id, std::span<const uint8_t> entry, std::size_t max_bytes, char key);
+	// Sends the open batch, if any, as one message. Returns the send result, or 0 when no batch was open.
+	// Game thread only (as is send_msg, which calls it); an I/O-thread reply uses send_msg_async.
+	int close_batch();
+	bool has_open_batch() const { return !m_batch.empty(); }
 	int send_msg_blocking_mode(char* buf, int nbytes);
 
 	// Async sending (posts to strand, builds frame, chains async_write). Only on a shared_ptr-owned socket in async
@@ -289,6 +301,8 @@ public:
 private:
 	// Internal read/send helpers (synchronous polling path)
 	int on_read();
+	// send_msg's body, after the batch is closed
+	int send_payload(char* data, size_t size, char key);
 	int send(const char* data, size_t size, bool save_flag);
 	int send_for_internal_use(const char* data, size_t size);
 	int send_unsent_data();
@@ -328,6 +342,12 @@ private:
 	// Stored connection info (for reconnect)
 	char m_addr[30] = {};
 	int  m_port_num = 0;
+
+	// The open batch (append_batch_entry): empty when none is open. Game thread only: no lock guards it.
+	std::vector<char> m_batch;
+	uint32_t m_batch_msg_id = 0;
+	uint16_t m_batch_count = 0;
+	char m_batch_key = 0;
 
 	// Unsent data queue (replaces raw pointer circular buffer) - polling mode
 	std::deque<UnsentBlock> m_unsentQueue;

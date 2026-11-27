@@ -21,8 +21,8 @@ public:
 	int add_notify_text(notify_text_type eType, std::string_view msg, uint32_t time,
 	                  int object_id, CMapData* map_data);
 
-	// Damage factory (replaces CreateDamageMsg logic)
-	int add_damage_from_value(int damage, bool last_hit, uint32_t time,
+	// Damage factory (replaces CreateDamageMsg logic); flags is a damage_flag (immune, magic failed: no number)
+	int add_damage_from_value(int damage, uint8_t flags, bool last_hit, uint32_t time,
 	                       int object_id, CMapData* map_data);
 
 	void remove_by_object_id(int object_id);

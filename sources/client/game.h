@@ -98,15 +98,15 @@ struct char_creation_data
 	int8_t stat_int = 10, stat_mag = 10, stat_chr = 10;
 };
 
-// One parsed entity update (HH-0207 E4). The wire handlers only fill it; apply_entity_event holds every side effect.
+// One entity update, from one EntityUpdates entry (HH-0207). entity_updates_handler only fills it; apply_entity_event
+// holds every side effect.
 struct entity_event
 {
 	enum class kind
 	{
 		motion,      // event_type is a Type::* value (stop, move, attack, damage, ...)
-		appear,      // entity enters view (EventLog Confirm)
-		leave,       // entity leaves view (EventLog Reject)
-		remove_only  // unknown EventLog subtype: only the floating text is dropped
+		appear,      // entity enters view
+		leave,       // entity leaves view
 	};
 
 	kind what = kind::motion;
@@ -119,6 +119,7 @@ struct entity_event
 	int value1 = 0;
 	short value2 = 0;
 	short value3 = 0;
+	uint8_t damage_flags = 0; // hb::shared::action::damage_flag of a damage, damage_move or dying event
 	int location = 0;
 	direction dir = direction{};
 	std::string name;
@@ -262,10 +263,12 @@ public:
 	void log_response_handler(char * packet_data, uint32_t msg_size);
 	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
-	void log_event_handler(char* data, uint32_t msg_size);
+	// EntityUpdates: decodes the whole frame, then applies its entries in order (a refused frame applies none)
+	void entity_updates_handler(const char* data, uint32_t msg_size);
 	void apply_entity_event(entity_event& ev);
+	// The spell config at index, or nullptr when the index is out of range or the slot is empty (wire values)
+	const CMagic* magic_config(int index) const;
 	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
-	void motion_event_handler(char* packet_data, uint32_t msg_size);
 	void init_data_response_handler(char* packet_data, uint32_t msg_size);
 	void init_player_response_handler(char* data, uint32_t msg_size);
 	void connection_establish_handler(char where);

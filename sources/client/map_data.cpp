@@ -19,6 +19,7 @@
 #include "audio_manager.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdio>
 #include <cstring>
@@ -38,18 +39,18 @@ using namespace hb::shared::direction;
 namespace
 {
 	constexpr uint32_t corpse_linger_time_ms = 1000;
-	const uint32_t DEF_FULLDATA_REQUEST_INTERVAL = 2000;
-	uint32_t g_dwLastFullDataRequestTime[hb::shared::object_id::NpcMax];
-	bool ShouldRequestFullData(uint16_t object_id, int sX, int sY)
+	constexpr uint32_t full_data_request_interval_ms = 2000;
+	std::array<uint32_t, hb::shared::object_id::NpcMax> g_last_full_data_request_ms{};
+	// An update without a body for an id this client does not hold asks for the entity's full data, at most once per
+	// 2 s per id: most EntityUpdates entries name a tile now, and an id whose reply cannot be placed must not ask on
+	// every step.
+	bool should_request_full_data(uint16_t object_id)
 	{
 		if (hb::shared::object_id::IsNearbyOffset(object_id)) return false;
-		if (sX != -1 || sY != -1) return true;
 
-		uint32_t now = GameClock::get_time_ms();
-		if (now - g_dwLastFullDataRequestTime[object_id] < DEF_FULLDATA_REQUEST_INTERVAL) {
-			return false;
-		}
-		g_dwLastFullDataRequestTime[object_id] = now;
+		const uint32_t now = GameClock::get_time_ms();
+		if (now - g_last_full_data_request_ms[object_id] < full_data_request_interval_ms) return false;
+		g_last_full_data_request_ms[object_id] = now;
 		return true;
 	}
 
@@ -428,10 +429,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	tmp_name = name;
 	time = m_frame_time;
 	effect_type = effect_frame = effect_total_frame = 0;
+	// Offset-id updates that name the entity's tile (EntityUpdates pos) place it there rather than step it by dir
 	if ((hb::shared::object_id::IsNearbyOffset(object_id)) &&
-		((action == Type::Move) || (action == Type::Run) ||
+		((action == Type::stop) || (action == Type::Move) || (action == Type::Run) ||
 			(action == Type::DamageMove) || (action == Type::Damage) ||
-			(action == Type::Dying))) {
+			(action == Type::AttackMove) || (action == Type::Dying))) {
 		if ((sX >= m_pivot_x) && (sX < m_pivot_x + MapDataSizeX) &&
 			(sY >= m_pivot_y) && (sY < m_pivot_y + MapDataSizeY)) {
 			use_abs_pos = true;
@@ -890,7 +892,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		}
 		if (!found_old)
 		{
-			if (ShouldRequestFullData(object_id, sX, sY)) {
+			if (should_request_full_data(object_id)) {
 				m_game->request_full_object_data(object_id);
 			}
 			name.clear();

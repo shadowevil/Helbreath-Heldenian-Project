@@ -434,7 +434,11 @@ public:
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4 = 0);
 	void send_ground_item_event(uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
-	void send_event_to_near_client_type_a(short owner_h, char owner_type, uint32_t msg_id, uint16_t msg_type, int v1, short v2, short v3);
+	// One entity event (a Type:: action, or MsgType::Confirm / Reject for enter and leave view) to the clients near
+	// the owner, as EntityUpdates entries (entity_stream::publish).
+	void send_event_to_near_client_type_a(short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3);
+	// Sends every client's open EntityUpdates batch; once per main-loop pass (wmain), after everything that publishes.
+	void flush_entity_batches();
 	void delete_client(int client_h, bool save, bool notify, bool count_logout = true, bool force_close_conn = false);
 	int  compose_init_map_data(short sX, short sY, int client_h, char * data);
 	void fill_player_map_object(hb::net::PacketMapDataObjectPlayer& obj, short owner_h, int viewer_h);
@@ -738,6 +742,8 @@ public:
 	int m_total_middle_crusade_structures;
  
 	int m_client_shortcut[hb::server::config::MaxClients+1];
+	// Clients that opened an EntityUpdates batch since the last flush (entity_stream; a handle may repeat)
+	std::vector<int> m_entity_batch_dirty;
 
 	int m_npc_construction_point[hb::server::config::MaxNpcTypes];
 	uint32_t m_crusade_guid;

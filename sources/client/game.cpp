@@ -2136,46 +2136,6 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data,
 	}
 }
 
-void CGame::log_event_handler(char* data, uint32_t msg_size)
-{
-	entity_event ev;
-
-	const auto* base = hb::net::PacketCast<hb::net::PacketEventLogBase>(data, msg_size);
-	if (!base) return;
-	ev.event_type = base->header.msg_type;
-	ev.object_id = base->object_id;
-	ev.map_x = base->x;
-	ev.map_y = base->y;
-	if (hb::shared::object_id::is_player_id(ev.object_id))
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogPlayer>(data, msg_size);
-		if (!pkt) return;
-		ev.owner_type = pkt->type;
-		ev.dir = static_cast<direction>(pkt->dir);
-		ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-		ev.appearance = pkt->appearance;
-		ev.status = pkt->status;
-	}
-	else 	// NPC
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventLogNpc>(data, msg_size);
-		if (!pkt) return;
-		ev.npc_config_id = pkt->config_id;
-		ev.owner_type = resolve_npc_type(ev.npc_config_id);
-		ev.dir = static_cast<direction>(pkt->dir);
-		ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-		ev.appearance.SetFromNpcAppearance(pkt->appearance);
-		ev.status.SetFromEntityStatus(pkt->status);
-	}
-
-	switch (ev.event_type) {
-	case MsgType::Confirm: ev.what = entity_event::kind::appear; break;
-	case MsgType::Reject: ev.what = entity_event::kind::leave; break;
-	default: ev.what = entity_event::kind::remove_only; break;
-	}
-	apply_entity_event(ev);
-}
-
 bool CGame::retry_login_with_server_window(uint32_t server_window)
 {
 	// One retry per request: a second skew reply means the clocks cannot be reconciled.
@@ -5802,7 +5762,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 				}
 			}
 
-			get_floating_text().add_damage_from_value(m_player->m_damage_move_amount, false, m_cur_time,
+			get_floating_text().add_damage_from_value(m_player->m_damage_move_amount, damage_flag::none, false, m_cur_time,
 				m_player->m_player_object_id, m_map_data.get());
 			m_player->m_damage_move = 0;
 			m_player->m_damage_move_amount = 0;
@@ -6288,10 +6248,6 @@ void CGame::apply_entity_event(entity_event& ev)
 		get_floating_text().remove_by_object_id(object_id);
 		return;
 
-	case entity_event::kind::remove_only:
-		get_floating_text().remove_by_object_id(object_id);
-		return;
-
 	case entity_event::kind::motion:
 		break;
 	}
@@ -6335,8 +6291,9 @@ void CGame::apply_entity_event(entity_event& ev)
 	switch (event_type) {
 	case Type::Magic: // Casting
 		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
+		if (const CMagic* magic = magic_config(value1))
 		{
-			text = std::format("{}!", m_magic_cfg_list[value1]->m_name);
+			text = std::format("{}!", magic->m_name);
 			get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, m_cur_time,
 				hb::shared::object_id::ToRealID(object_id), m_map_data.get());
 		}
@@ -6344,7 +6301,7 @@ void CGame::apply_entity_event(entity_event& ev)
 
 	case Type::Dying:
 		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
-		get_floating_text().add_damage_from_value(value1, true, m_cur_time,
+		get_floating_text().add_damage_from_value(value1, ev.damage_flags, true, m_cur_time,
 			hb::shared::object_id::ToRealID(object_id), m_map_data.get());
 		break;
 
@@ -6367,7 +6324,7 @@ void CGame::apply_entity_event(entity_event& ev)
 			m_player->m_Controller.action().on_damaged(event_type, GameClock::get_time_ms(), action_timing(*m_player), while_walking);
 		}
 		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
-		get_floating_text().add_damage_from_value(value1, false, m_cur_time,
+		get_floating_text().add_damage_from_value(value1, ev.damage_flags, false, m_cur_time,
 			hb::shared::object_id::ToRealID(object_id), m_map_data.get());
 		break;
 
@@ -6375,9 +6332,9 @@ void CGame::apply_entity_event(entity_event& ev)
 	case Type::AttackMove:
 		if (object_id == m_player->m_player_object_id + hb::shared::object_id::NearbyOffset)
 		{
-			if (m_magic_cfg_list[value3] != 0)
+			if (const CMagic* magic = magic_config(value3))
 			{
-				text = m_magic_cfg_list[value3]->m_name;
+				text = magic->m_name;
 				add_event_list(text.c_str(), 10);
 			}
 		}
@@ -6385,110 +6342,130 @@ void CGame::apply_entity_event(entity_event& ev)
 	}
 }
 
-void CGame::motion_event_handler(char* packet_data, uint32_t msg_size)
+const CMagic* CGame::magic_config(int index) const
 {
-	entity_event ev;
+	if ((index < 0) || (index >= static_cast<int>(m_magic_cfg_list.size()))) return nullptr;
+	return m_magic_cfg_list[index].get();
+}
 
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
-	if (!header) return;
-	ev.event_type = header->msg_type;
-
-	const auto* baseId = hb::net::PacketCast<hb::net::PacketEventMotionBaseId>(packet_data, msg_size);
-	if (!baseId) return;
-	ev.object_id = baseId->object_id;
-
-	if (!hb::shared::object_id::IsNearbyOffset(ev.object_id))
+namespace
+{
+	// The Type:: action an entry op stands for on the client (set_owner, the animation tables).
+	short action_of(hb::net::entity_op::type op)
 	{
-		if (hb::shared::object_id::is_player_id(ev.object_id)) 	// Player
+		namespace entity_op = hb::net::entity_op;
+		switch (op)
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionPlayer>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.map_x = pkt->x;
-			ev.map_y = pkt->y;
-			ev.owner_type = pkt->type;
-			ev.dir = static_cast<direction>(pkt->dir);
-			ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-			ev.appearance = pkt->appearance;
-			ev.status = pkt->status;
-			ev.location = pkt->loc;
+		case entity_op::stop: return Type::stop;
+		case entity_op::move: return Type::Move;
+		case entity_op::run: return Type::Run;
+		case entity_op::attack: return Type::Attack;
+		case entity_op::magic: return Type::Magic;
+		case entity_op::get_item: return Type::GetItem;
+		case entity_op::damage: return Type::Damage;
+		case entity_op::damage_move: return Type::DamageMove;
+		case entity_op::attack_move: return Type::AttackMove;
+		case entity_op::dying: return Type::Dying;
+		case entity_op::state: return Type::NullAction;
+		case entity_op::appear:
+		case entity_op::leave:
+		case entity_op::count:
+			break;
 		}
-		else 	// Npc or mob
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionNpc>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.map_x = pkt->x;
-			ev.map_y = pkt->y;
-			ev.npc_config_id = pkt->config_id;
-			ev.owner_type = resolve_npc_type(ev.npc_config_id);
-			ev.dir = static_cast<direction>(pkt->dir);
-			ev.name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-			ev.appearance.SetFromNpcAppearance(pkt->appearance);
-			ev.status.SetFromEntityStatus(pkt->status);
-			ev.location = pkt->loc;
-		}
+		return Type::stop;
 	}
-	else
+
+	// A refused EntityUpdates frame: logged once per reason per process. (The E6 Debug journal hooks here.)
+	void on_entity_updates_refused(hb::net::entity_updates_refusal why, uint32_t msg_size)
 	{
-		switch (ev.event_type) {
-		case Type::Move:
-		case Type::Run:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.dir = static_cast<direction>(pkt->dir);
-			ev.map_x = -1;
-			ev.map_y = -1;
-		}
-		break;
-
-		case Type::Magic:
-		case Type::Damage:
-		case Type::DamageMove:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionShort>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.dir = static_cast<direction>(pkt->dir);
-			ev.value1 = pkt->v1; // Damage or 0
-			ev.value2 = pkt->v2;
-			ev.map_x = -1;
-			ev.map_y = -1;
-		}
-		break;
-
-		case Type::Dying:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionMove>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.dir = static_cast<direction>(pkt->dir);
-			ev.value1 = pkt->v1;
-			ev.value2 = pkt->v2;
-			ev.map_x = pkt->x;
-			ev.map_y = pkt->y;
-		}
-		break;
-
-		case Type::Attack:
-		case Type::AttackMove:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionAttack>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.dir = static_cast<direction>(pkt->dir);
-			ev.value1 = pkt->v1;
-			ev.value2 = pkt->v2;
-			ev.value3 = pkt->v3;
-		}
-		break;
-
-		default:
-		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMotionDirOnly>(packet_data, msg_size);
-			if (!pkt) return;
-			ev.dir = static_cast<direction>(pkt->dir);
-		}
-		break;
-		}
+		static std::array<bool, static_cast<std::size_t>(hb::net::entity_updates_refusal::count)> s_logged{};
+		bool& logged = s_logged[static_cast<std::size_t>(why)];
+		if (logged) return;
+		logged = true;
+		hb::logger::warn<hb::log_channel::network>("EntityUpdates frame refused ({}, {} bytes); further refusals for this reason are not logged",
+			hb::net::entity_updates_refusal_name(why), msg_size);
 	}
-	apply_entity_event(ev);
+}
+
+void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
+{
+	namespace entity_op = hb::net::entity_op;
+
+	std::vector<hb::net::entity_entry> entries;
+	const auto why = hb::net::decode_entity_updates(data, msg_size, entries);
+	if (why != hb::net::entity_updates_refusal::none)
+	{
+		on_entity_updates_refused(why, msg_size);
+		return;
+	}
+
+	for (const auto& entry : entries)
+	{
+		entity_event ev;
+		ev.what = (entry.op == entity_op::appear) ? entity_event::kind::appear
+			: (entry.op == entity_op::leave) ? entity_event::kind::leave : entity_event::kind::motion;
+		ev.event_type = static_cast<uint16_t>(action_of(entry.op));
+		ev.dir = static_cast<direction>(entry.dir);
+
+		const uint8_t parts = hb::net::entity_parts_of(entry.op);
+		if (parts & hb::net::entity_part::pos)
+		{
+			ev.map_x = entry.pos.x;
+			ev.map_y = entry.pos.y;
+		}
+		if (parts & hb::net::entity_part::attack)
+		{
+			ev.value1 = entry.attack.target_dx;
+			ev.value2 = entry.attack.target_dy;
+			ev.value3 = entry.attack.attack_type;
+		}
+		if (parts & hb::net::entity_part::magic)
+		{
+			ev.value1 = entry.magic.magic_type;
+		}
+		if (parts & hb::net::entity_part::damage)
+		{
+			ev.value1 = entry.damage.damage;
+			ev.value2 = entry.damage.attacker_weapon;
+			ev.damage_flags = entry.damage.flags;
+		}
+
+		if (entry.has_body)
+		{
+			// The whole entity: the real id places (or creates) it on its tile
+			ev.object_id = entry.object_id;
+			if (entry.kind == hb::shared::entity_kind::player)
+			{
+				const auto& body = entry.player_body;
+				ev.owner_type = body.type;
+				ev.name.assign(body.name, strnlen(body.name, sizeof(body.name)));
+				ev.appearance = body.appearance;
+				ev.status = body.status;
+				ev.location = body.dead;
+			}
+			else
+			{
+				const auto& body = entry.creature_body;
+				ev.npc_config_id = body.config_id;
+				ev.owner_type = resolve_npc_type(ev.npc_config_id);
+				ev.name.assign(body.name, strnlen(body.name, sizeof(body.name)));
+				ev.appearance.SetFromNpcAppearance(body.appearance);
+				ev.status.SetFromEntityStatus(body.status);
+				ev.location = body.dead;
+			}
+		}
+		else if (entry.op == entity_op::leave)
+		{
+			ev.object_id = entry.object_id; // the removal path takes the real id
+		}
+		else
+		{
+			// An update for an entity the client should know: set_owner finds it by the offset id, and asks for its
+			// full data (request_full_object_data) when it cannot
+			ev.object_id = static_cast<uint16_t>(entry.object_id + hb::shared::object_id::NearbyOffset);
+		}
+		apply_entity_event(ev);
+	}
 }
 
 void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)

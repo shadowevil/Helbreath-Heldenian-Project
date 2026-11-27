@@ -43,7 +43,7 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 
 	m_game->send_notify_msg(0, attacker_h, Notify::PkPenalty, 0, 0, 0, 0);
 
-	m_game->send_event_to_near_client_type_a(attacker_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	m_game->send_event_to_near_client_type_a(attacker_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
 	// std::snprintf(G_cTxt, sizeof(G_cTxt), "(!) PK-penalty: (%s)  (%d) (%d) ", m_game->m_client_list[attacker_h]->m_char_name, v1+v2, m_game->m_client_list[attacker_h]->m_exp);
 	//PutLogFileList(G_cTxt);

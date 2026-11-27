@@ -741,7 +741,7 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 			else {
 				if (damage > 0) {
 					m_game->send_notify_msg(0, i, Notify::Hp, 0, 0, 0, 0);
-					m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+					m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 
 					if (m_game->m_client_list[i]->m_skill_using_status[19] != true) {
 						m_game->m_map_list[m_game->m_client_list[i]->m_map_index]->clear_owner(0, i, hb::shared::owner_class::Player, m_game->m_client_list[i]->m_x, m_game->m_client_list[i]->m_y);
@@ -1478,7 +1478,7 @@ void WarManager::remove_heldenian_npc(int npc_h)
 	m_game->m_npc_list[npc_h]->m_target_index = 0;
 	m_game->m_npc_list[npc_h]->m_target_type = 0;
 
-	m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Dying, 0, 1, 0);
+	m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, Type::Dying, 0, 1, 0);
 	m_game->m_map_list[m_game->m_npc_list[npc_h]->m_map_index]->clear_owner(10, npc_h, hb::shared::owner_class::Npc, m_game->m_npc_list[npc_h]->m_x, m_game->m_npc_list[npc_h]->m_y);
 	m_game->m_map_list[m_game->m_npc_list[npc_h]->m_map_index]->set_dead_owner(npc_h, hb::shared::owner_class::Npc, m_game->m_npc_list[npc_h]->m_x, m_game->m_npc_list[npc_h]->m_y);
 	m_game->m_npc_list[npc_h]->m_behavior = 4;

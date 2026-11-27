@@ -332,7 +332,7 @@ int CEntityManager::create_entity(
             // Add to active entity list for efficient iteration (Performance!)
             add_to_active_list(i);
 
-            m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Npc, MsgId::EventLog, MsgType::Confirm, 0, 0, 0);
+            m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
             return i; // Return entity handle (SUCCESS)
         }
 
@@ -1013,8 +1013,7 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
         attacker_weapon = 1;
     }
 
-    m_game->send_event_to_near_client_type_a(entity_handle, hb::shared::owner_class::Npc, MsgId::EventMotion,
-        Type::Dying, damage, attacker_weapon, 0);
+    m_game->send_event_to_near_client_type_a(entity_handle, hb::shared::owner_class::Npc, Type::Dying, damage, attacker_weapon, 0);
 
     // ========================================================================
     // 4. Update map tiles
@@ -2601,7 +2600,7 @@ void CEntityManager::delete_npc_internal(int npc_h)
 
 	time = GameClock::GetTimeMS();
 
-	m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgId::EventLog, MsgType::Reject, 0, 0, 0);
+	m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgType::Reject, 0, 0, 0);
 	m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(11, npc_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y);
 
 	std::memset(tmp, 0, sizeof(tmp));

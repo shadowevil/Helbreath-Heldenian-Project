@@ -1,8 +1,9 @@
 // broadcast.h: the one broadcast of an entity's motion (HH-0132, P1b of the action-system overhaul; NPCs HH-0135).
 //
-// Every accepted player motion and every NPC AI motion goes to the clients near the actor as one EventMotion, in
-// the 3.82 layout: the action as the message type and three values whose meaning depends on the action. A player
-// action's values come from its own payload builder (actions without one send zeros); an NPC's from its request.
+// Every accepted player motion and every NPC AI motion goes to the clients near the actor as one entity event: the
+// action and three values whose meaning depends on the action (entity_stream turns them into an EntityUpdates entry).
+// A player action's values come from its own payload builder (actions without one send zeros); an NPC's from its
+// request.
 
 #pragma once
 
@@ -15,7 +16,7 @@ class CClient;
 namespace hb::server::action
 {
 
-// EventMotion's three values, in their wire types.
+// The event's three values (entity_stream::entity_event).
 struct motion_payload
 {
 	int v1 = 0;

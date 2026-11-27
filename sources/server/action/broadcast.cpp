@@ -14,9 +14,6 @@ namespace
 {
 	namespace Type = hb::shared::action::Type;
 
-	// The magic motion's second value (3.82).
-	constexpr short magic_motion_v2 = 10;
-
 	using payload_builder = motion_payload (*)(const CClient& client, const motion_request& request);
 
 	// Attack: the target tile and the attack type.
@@ -25,10 +22,10 @@ namespace
 		return {request.dx, request.dy, request.type};
 	}
 
-	// Magic: the spell and the fixed 10.
+	// Magic: the spell (3.82's fixed second value of 10 never reached the client's drawing and left the wire, HH-0207).
 	motion_payload magic_payload(const CClient&, const motion_request& request)
 	{
-		return {request.magic_type, magic_motion_v2, 0};
+		return {request.magic_type, 0, 0};
 	}
 
 	// DamageMove: the damage that knocked the player back.
@@ -65,7 +62,7 @@ motion_payload build_motion_payload(const CClient& client, const motion_request&
 void broadcast_motion(CGame& game, entity_ref actor, int action, const motion_payload& payload)
 {
 	game.send_event_to_near_client_type_a(static_cast<short>(actor.handle), actor.owner_type,
-		hb::shared::net::MsgId::EventMotion, static_cast<uint16_t>(action), payload.v1, payload.v2, payload.v3);
+		static_cast<uint16_t>(action), payload.v1, payload.v2, payload.v3);
 }
 
 } // namespace hb::server::action

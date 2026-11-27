@@ -22,7 +22,7 @@ bool GameCmdGM::execute(CGame* game, int client_h, const char* args)
 	{
 		game->m_client_list[client_h]->m_is_gm_mode = true;
 		game->m_client_list[client_h]->m_status.gm_mode = true;
-		game->send_event_to_near_client_type_a(static_cast<short>(client_h), hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		game->send_event_to_near_client_type_a(static_cast<short>(client_h), hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "GM mode enabled.");
 		return true;
 	}
@@ -30,7 +30,7 @@ bool GameCmdGM::execute(CGame* game, int client_h, const char* args)
 	{
 		game->m_client_list[client_h]->m_is_gm_mode = false;
 		game->m_client_list[client_h]->m_status.gm_mode = false;
-		game->send_event_to_near_client_type_a(static_cast<short>(client_h), hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		game->send_event_to_near_client_type_a(static_cast<short>(client_h), hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "GM mode disabled.");
 		return true;
 	}

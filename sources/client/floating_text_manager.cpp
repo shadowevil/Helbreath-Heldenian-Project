@@ -5,6 +5,7 @@
 #include "text_lib_ext.h"
 #include "config_manager.h"
 #include "action_id.h"
+#include "game/action/action_result.h"
 #include "audio_manager.h"
 #include "game_geometry.h"
 #include "world_overlay_queue.h"
@@ -89,18 +90,18 @@ int floating_text_manager::add_notify_text(notify_text_type eType, std::string_v
 	return bind_to_tile(i, object_id, map_data, -10, -10);
 }
 
-int floating_text_manager::add_damage_from_value(int damage, bool last_hit, uint32_t time,
+int floating_text_manager::add_damage_from_value(int damage, uint8_t flags, bool last_hit, uint32_t time,
                                              int object_id, CMapData* map_data)
 {
 	std::string txt;
 
-	if (damage == Sentinel::DamageImmune)
+	if (flags == damage_flag::immune)
 	{
 		txt = "* Immune *";
 		audio_manager::get().play_game_sound(sound_type::character, 17, 0, 0);
 		return add_damage_text(damage_text_type::Medium, txt, time, object_id, map_data);
 	}
-	if (damage == Sentinel::MagicFailed)
+	if (flags == damage_flag::magic_failed)
 	{
 		txt = "* Failed! *";
 		audio_manager::get().play_game_sound(sound_type::character, 17, 0, 0);

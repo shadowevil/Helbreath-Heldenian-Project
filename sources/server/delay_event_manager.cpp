@@ -161,7 +161,7 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 			// polymorph
 			if (ev.m_effect_type == hb::shared::magic::Polymorph) {
 				m_game->m_client_list[ev.m_target_handle]->m_type = m_game->m_client_list[ev.m_target_handle]->m_original_type;
-				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			}
 
 			if (ev.m_effect_type == hb::shared::magic::Ice)
@@ -184,7 +184,7 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 			// polymorph
 			if (ev.m_effect_type == hb::shared::magic::Polymorph) {
 				m_game->m_npc_list[ev.m_target_handle]->m_type = m_game->m_npc_list[ev.m_target_handle]->m_original_type;
-				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 			}
 
 			if (ev.m_effect_type == hb::shared::magic::Ice)

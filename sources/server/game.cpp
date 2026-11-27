@@ -602,7 +602,8 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 								resp.header.msg_id = MsgId::CommandCheckConnection;
 								resp.header.msg_type = MsgType::Confirm;
 								resp.time_ms = ping->time_ms;
-								sock->send_msg(reinterpret_cast<char*>(&resp), sizeof(resp));
+								// Runs on the socket's I/O thread: send_msg_async, never send_msg, which touches the game-thread batch
+								sock->send_msg_async(reinterpret_cast<char*>(&resp), sizeof(resp));
 								// Still queue it so msg_process updates m_time and timeout tracking
 							}
 						}
@@ -619,7 +620,8 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 								resp.token = req->token;
 								resp.server_unix_ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
 									std::chrono::system_clock::now().time_since_epoch()).count());
-								sock->send_msg(reinterpret_cast<char*>(&resp), sizeof(resp));
+								// Runs on the socket's I/O thread: send_msg_async, never send_msg, which touches the game-thread batch
+								sock->send_msg_async(reinterpret_cast<char*>(&resp), sizeof(resp));
 							}
 						}
 						put_msg_queue(Source::Client, (char*)data, size, idx, key, connection_id);
@@ -1933,7 +1935,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		return;
 	}
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Confirm, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 
 	// v2.13 
 	if ((memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) &&
@@ -2108,7 +2110,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	// Crusade
 	send_notify_msg(0, client_h, Notify::ConstructionPoint, m_client_list[client_h]->m_construction_point, m_client_list[client_h]->m_war_contribution, 1, 0);
 	//Fix Sprite Bug
-	//			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	//			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	//Gizon point lefT???
 	send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
@@ -3161,7 +3163,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 		m_fishing_manager->release_fish_engagement(client_h);
 
 		if (notify)
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Reject, 0, 0, 0);
+			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
 		m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 
@@ -3360,9 +3362,14 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 	remove_client_short_cut(client_h);
 }
 
-void CGame::send_event_to_near_client_type_a(short owner_h, char owner_type, uint32_t msg_id, uint16_t msg_type, int v1, short v2, short v3)
+void CGame::send_event_to_near_client_type_a(short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3)
 {
-	hb::server::entity_stream::publish(*this, {owner_h, owner_type}, {msg_id, msg_type, v1, v2, v3});
+	hb::server::entity_stream::publish(*this, {owner_h, owner_type}, {msg_type, v1, v2, v3});
+}
+
+void CGame::flush_entity_batches()
+{
+	hb::server::entity_stream::flush(*this);
 }
 
 int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir, char* data)
@@ -3610,7 +3617,7 @@ void CGame::check_client_response_time()
 				if (was_afk != now_afk) {
 					m_client_list[i]->m_status.afk = now_afk;
 					send_event_to_near_client_type_a(i, hb::shared::owner_class::Player,
-						MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						Type::NullAction, 0, 0, 0);
 				}
 
 				m_client_list[i]->m_time_left_rating--;
@@ -3684,7 +3691,7 @@ void CGame::check_client_response_time()
 						m_client_list[i]->m_is_special_ability_enabled = false;
 						m_client_list[i]->m_special_ability_time = SpecialAbilityTimeSec;
 						m_client_list[i]->m_appearance.effect_type = 0;
-						send_event_to_near_client_type_a(i, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						send_event_to_near_client_type_a(i, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 					}
 				}
 
@@ -7985,7 +7992,7 @@ void CGame::toggle_combat_mode_handler(int client_h)
 		m_client_list[client_h]->m_appearance.is_walking = false;
 	}
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
 }
 
@@ -8061,7 +8068,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		m_client_list[client_h]->m_x,
 		m_client_list[client_h]->m_y);
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Reject, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
 	sX = m_client_list[client_h]->m_x;
 	sY = m_client_list[client_h]->m_y;
@@ -8376,7 +8383,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		return;
 	}
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Confirm, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 
 	if ((memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) &&
 		(memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)) {
@@ -9024,7 +9031,7 @@ void CGame::request_civil_right_handler(int client_h, char* data)
 		delete_client(client_h, true, true);
 		return;
 	}
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 // 05/21/2004 - Hypnotoad - send player to jail
@@ -9047,7 +9054,6 @@ int CGame::calc_max_load(int client_h)
 void CGame::request_full_object_data(int client_h, char* data, std::size_t msg_size)
 {
 	uint16_t object_id;
-	int ret;
 	uint32_t time;
 
 	if (m_client_list[client_h] == 0) return;
@@ -9072,18 +9078,8 @@ void CGame::request_full_object_data(int client_h, char* data, std::size_t msg_s
 		subject = {hb::shared::object_id::ToNpcIndex(object_id), hb::shared::owner_class::Npc};
 	}
 
-	const auto sent = hb::server::entity_stream::send_full_object(*this, client_h, subject);
-	if (!sent) return;
-	ret = *sent;
-
-	switch (ret) {
-	case sock::Event::QueueFull:
-	case sock::Event::SocketError:
-	case sock::Event::CriticalError:
-	case sock::Event::SocketClosed:
-		delete_client(client_h, true, true);
-		return;
-	}
+	// An entry in the client's batch, sent at the end of the pass; a failed send is logged there like every entry's
+	hb::server::entity_stream::send_full_object(*this, client_h, subject);
 }
 
 int CGame::get_follower_number(short owner_h, char owner_type)
@@ -10562,7 +10558,7 @@ void CGame::activate_special_ability_handler(int client_h)
 	}
 
 	send_notify_msg(0, client_h, Notify::SpecialAbilityStatus, 1, m_client_list[client_h]->m_special_ability_type, m_client_list[client_h]->m_special_ability_last_sec, 0);
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 void CGame::update_map_sector_info()
@@ -10825,7 +10821,7 @@ void CGame::request_change_play_mode(int client_h)
 		else m_client_list[client_h]->m_is_player_civil = true;
 
 		send_notify_msg(0, client_h, Notify::ChangePlayMode, 0, 0, 0, m_client_list[client_h]->m_location);
-		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, 100, 0, 0, 0);
+		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, 100, 0, 0, 0);
 	}
 
 	g_login->local_save_player_data(client_h);
@@ -10950,7 +10946,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 	m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(13, client_h, hb::shared::owner_class::Player,
 		m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Reject, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
 	// Update position and map
 	m_client_list[client_h]->m_x = dest_x;
@@ -11018,7 +11014,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 		return false;
 	}
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventLog, MsgType::Confirm, 0, 0, 0);
+	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 
 	return true;
 }
@@ -11214,7 +11210,7 @@ void CGame::force_change_play_mode(int client_h, bool notify)
 
 	if (notify) {
 		send_notify_msg(0, client_h, Notify::ChangePlayMode, 0, 0, 0, m_client_list[client_h]->m_location);
-		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	}
 }
 
@@ -12675,13 +12671,13 @@ void CGame::StormBringer(int client_h, short dX, short dY)
 						m_client_list[owner]->m_is_killed = true;
 						m_client_list[owner]->m_last_damage = damage;
 						send_notify_msg(0, owner, Notify::Hp, 0, 0, 0, 0);
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Dying, damage, attacker_weapon, 0);
+						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Player, Type::Dying, damage, attacker_weapon, 0);
 						m_map_list[m_client_list[owner]->m_map_index]->clear_owner(14, owner, hb::shared::owner_class::Player, m_client_list[owner]->m_x, m_client_list[owner]->m_y);
 						m_map_list[m_client_list[owner]->m_map_index]->set_dead_owner(owner, hb::shared::owner_class::Player, m_client_list[owner]->m_x, m_client_list[owner]->m_y);
 					}
 					else{
 						send_notify_msg(0, owner, Notify::Hp, 0, 0, 0, 0);
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 					}
 				}
 				break;
@@ -12714,12 +12710,12 @@ void CGame::StormBringer(int client_h, short dX, short dY)
 						m_npc_list[owner]->m_behavior_turn_count = 0;
 						m_npc_list[owner]->m_behavior = Behavior::Dead;
 						m_npc_list[owner]->m_dead_time = GameClock::GetTimeMS();
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Dying, damage, attacker_weapon, 0);
+						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Npc, Type::Dying, damage, attacker_weapon, 0);
 						m_map_list[m_npc_list[owner]->m_map_index]->clear_owner(10, owner, hb::shared::owner_class::Npc, m_npc_list[owner]->m_x, m_npc_list[owner]->m_y);
 						m_map_list[m_npc_list[owner]->m_map_index]->set_dead_owner(owner, hb::shared::owner_class::Npc, m_npc_list[owner]->m_x, m_npc_list[owner]->m_y);
 					}
 					else{
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 					}
 				}
 				break;

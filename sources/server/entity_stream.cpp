@@ -5,16 +5,23 @@
 #include "combat_manager.h"
 #include "object_id_range.h"
 #include "packet/shared_packets.h"
+#include "game/action/action_result.h"
 #include "log.h"
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <span>
 
 namespace shared_net = hb::shared::net;
 namespace action_type = hb::shared::action::Type;
+namespace sentinel = hb::shared::action::Sentinel;
+namespace damage_flag = hb::shared::action::damage_flag;
 namespace owner_class = hb::shared::owner_class;
 namespace view = hb::shared::view;
 namespace object_id = hb::shared::object_id;
+namespace entity_kind = hb::shared::entity_kind;
+namespace entity_op = hb::net::entity_op;
 
 namespace hb::server::entity_stream
 {
@@ -27,127 +34,121 @@ bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int v
 namespace
 {
 
-// Which of the five packet layouts a viewer gets.
-enum class form
-{
-	full,     // PacketEventMotionPlayer / Npc: the whole body, so the client can create the entity
-	attack,
-	shorter,
-	move,
-	dir_only,
-};
-
-// A player's event, by msg_type. Near viewers get a direction-only packet where far ones get the full body.
-form player_form(uint16_t msg_type, bool is_near)
+// The entry op of an event. The values differ from Type:: (Dying is 10 there, state is 10 here), so it is a map.
+std::optional<entity_op::type> op_for(uint16_t msg_type)
 {
 	switch (msg_type)
 	{
-	case shared_net::MsgType::Confirm:
-	case shared_net::MsgType::Reject:
-	case action_type::NullAction:
-		return form::full;
-	case action_type::Attack:
-	case action_type::AttackMove:
-		return form::attack;
-	case action_type::Magic:
-	case action_type::Damage:
-	case action_type::DamageMove:
-		return form::shorter;
-	case action_type::Dying:
-		return form::move;
-	default:
-		return is_near ? form::dir_only : form::full;
+	case action_type::stop: return entity_op::stop;
+	case action_type::Move: return entity_op::move;
+	case action_type::Run: return entity_op::run;
+	case action_type::Attack: return entity_op::attack;
+	case action_type::Magic: return entity_op::magic;
+	case action_type::GetItem: return entity_op::get_item;
+	case action_type::Damage: return entity_op::damage;
+	case action_type::DamageMove: return entity_op::damage_move;
+	case action_type::AttackMove: return entity_op::attack_move;
+	case action_type::Dying: return entity_op::dying;
+	case action_type::NullAction: return entity_op::state;
+	case shared_net::MsgType::Confirm: return entity_op::appear;
+	case shared_net::MsgType::Reject: return entity_op::leave;
+	default: return std::nullopt;
 	}
 }
 
-// An NPC's event. Near stop, Move and Run carry the full body too (the 3.82 desync guard).
-form npc_form(uint16_t msg_type, bool is_near)
+// Whether a viewer gets the whole body with this op. state and appear always carry it; stop, move, run and
+// get_item carry it to the outer ring only, so the client can create an entity it has not seen; the rest never do.
+bool body_rides(entity_op::type op, bool is_near)
 {
-	switch (msg_type)
+	switch (op)
 	{
-	case shared_net::MsgType::Confirm:
-	case shared_net::MsgType::Reject:
-	case action_type::NullAction:
-	case action_type::stop:
-	case action_type::Move:
-	case action_type::Run:
-		return form::full;
-	case action_type::Dying:
-		return form::move;
-	case action_type::Damage:
-	case action_type::DamageMove:
-		return form::shorter;
-	case action_type::Attack:
-	case action_type::AttackMove:
-		return form::attack;
+	case entity_op::state:
+	case entity_op::appear:
+		return true;
+	case entity_op::stop:
+	case entity_op::move:
+	case entity_op::run:
+	case entity_op::get_item:
+		return !is_near;
 	default:
-		return is_near ? form::dir_only : form::full;
+		return false;
 	}
 }
 
-// The four short layouts of one event; the full body is built apart (it differs for players and NPCs).
-struct short_packets
+// Ops that move or end an entity reach one ring further out (the buffer for the client's map window).
+int viewer_range(entity_op::type op)
 {
-	hb::net::PacketEventMotionShort shorter{};
-	hb::net::PacketEventMotionMove move{};
-	hb::net::PacketEventMotionAttack attack{};
-	hb::net::PacketEventMotionDirOnly dir_only{};
-};
-
-short_packets make_short_packets(const entity_event& event, uint16_t near_id, uint8_t dir, short x, short y)
-{
-	short_packets packets;
-
-	packets.shorter.header.msg_id = event.msg_id;
-	packets.shorter.header.msg_type = event.msg_type;
-	packets.shorter.object_id = near_id;
-	packets.shorter.dir = dir;
-	packets.shorter.v1 = static_cast<std::int32_t>(event.v1);
-	packets.shorter.v2 = static_cast<std::uint8_t>(event.v2);
-
-	packets.move.header.msg_id = event.msg_id;
-	packets.move.header.msg_type = event.msg_type;
-	packets.move.object_id = near_id;
-	packets.move.dir = dir;
-	packets.move.v1 = static_cast<std::int32_t>(event.v1);
-	packets.move.v2 = static_cast<std::uint8_t>(event.v2);
-	packets.move.x = x;
-	packets.move.y = y;
-
-	packets.attack.header.msg_id = event.msg_id;
-	packets.attack.header.msg_type = event.msg_type;
-	packets.attack.object_id = near_id;
-	packets.attack.dir = dir;
-	packets.attack.v1 = static_cast<std::int8_t>(event.v1 - x);
-	packets.attack.v2 = static_cast<std::int8_t>(event.v2 - y);
-	packets.attack.v3 = static_cast<std::int16_t>(event.v3);
-
-	packets.dir_only.header.msg_id = event.msg_id;
-	packets.dir_only.header.msg_type = event.msg_type;
-	packets.dir_only.object_id = near_id;
-	packets.dir_only.dir = dir;
-
-	return packets;
+	switch (op)
+	{
+	case entity_op::appear:
+	case entity_op::leave:
+	case entity_op::move:
+	case entity_op::run:
+	case entity_op::attack_move:
+	case entity_op::damage_move:
+	case entity_op::dying:
+		return view::RangeBuffer;
+	default:
+		return 0;
+	}
 }
 
-// The full player body as every viewer shares it; status carries the raw one until a viewer's own is set.
-hb::net::PacketEventMotionPlayer make_player_full(CGame& game, int owner_h, uint32_t msg_id, uint16_t msg_type, bool dead)
+// The owner itself hears about its own idle state, damage, death and entering view.
+bool owner_receives(entity_op::type op)
+{
+	return (op == entity_op::state) || (op == entity_op::damage) || (op == entity_op::dying) || (op == entity_op::appear);
+}
+
+// The damage part: the server's damage sentinels leave the wire as flags.
+hb::net::EntityDamage make_damage(const entity_event& event)
+{
+	hb::net::EntityDamage damage{};
+	damage.attacker_weapon = static_cast<std::uint8_t>(event.v2);
+	switch (event.v1)
+	{
+	case sentinel::DamageImmune:
+		damage.flags = damage_flag::immune;
+		break;
+	case sentinel::MagicFailed:
+		damage.flags = damage_flag::magic_failed;
+		break;
+	default:
+		damage.damage = static_cast<std::int32_t>(event.v1);
+		break;
+	}
+	return damage;
+}
+
+// The entry every viewer shares, without the body. Attack values are the target tile, sent relative to the owner.
+hb::net::entity_entry make_entry(entity_op::type op, entity_kind::type kind, std::uint16_t id, direction dir, short x,
+	short y, const entity_event& event)
+{
+	hb::net::entity_entry entry;
+	entry.op = op;
+	entry.kind = kind;
+	entry.object_id = id;
+	entry.dir = static_cast<std::uint8_t>(dir);
+	entry.pos = {x, y};
+	entry.attack.target_dx = static_cast<std::int8_t>(event.v1 - x);
+	entry.attack.target_dy = static_cast<std::int8_t>(event.v2 - y);
+	entry.attack.attack_type = static_cast<std::int16_t>(event.v3);
+	entry.magic.magic_type = static_cast<std::int16_t>(event.v1);
+	entry.damage = make_damage(event);
+	return entry;
+}
+
+// The player body as every viewer shares it; status carries the raw one until a viewer's own is set.
+hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h, bool dead)
 {
 	const CClient& owner = *game.m_client_list[owner_h];
 
-	hb::net::PacketEventMotionPlayer packet{};
-	packet.header.msg_id = msg_id;
-	packet.header.msg_type = msg_type;
-	packet.object_id = static_cast<std::uint16_t>(owner_h);
-	packet.x = owner.m_x;
-	packet.y = owner.m_y;
-	packet.type = owner.m_type;
-	packet.dir = static_cast<std::uint8_t>(owner.m_dir);
-	std::memcpy(packet.name, owner.m_char_name, sizeof(packet.name));
-	packet.appearance = game.build_broadcast_appearance(owner_h);
-	packet.status = owner.m_status;
-	packet.loc = dead ? 1 : 0;
-	return packet;
+	hb::net::EntityPlayerBody body{};
+	body.type = owner.m_type;
+	std::memcpy(body.name, owner.m_char_name, sizeof(body.name));
+	body.appearance = game.build_broadcast_appearance(owner_h);
+	body.status = owner.m_status;
+	body.dead = dead ? 1 : 0;
+	return body;
 }
 
 // The owner's status as this viewer sees it: the pk / citizenship flags and the relationship are per viewer, the
@@ -176,33 +177,17 @@ hb::shared::entity::PlayerStatus player_status_for(CGame& game, int owner_h, int
 	return status;
 }
 
-hb::net::PacketEventMotionNpc make_npc_full(CGame& game, int owner_h, uint32_t msg_id, uint16_t msg_type, bool dead)
+hb::net::EntityCreatureBody make_creature_body(const CGame& game, int owner_h, bool dead)
 {
 	const CNpc& owner = *game.m_npc_list[owner_h];
 
-	hb::net::PacketEventMotionNpc packet{};
-	packet.header.msg_id = msg_id;
-	packet.header.msg_type = msg_type;
-	packet.object_id = static_cast<std::uint16_t>(owner_h + object_id::NpcMin);
-	packet.x = owner.m_x;
-	packet.y = owner.m_y;
-	packet.config_id = owner.m_npc_config_id;
-	packet.dir = static_cast<std::uint8_t>(owner.m_dir);
-	std::memcpy(packet.name, owner.m_name, sizeof(packet.name));
-	packet.appearance = owner.m_appearance;
-	packet.status = owner.m_status;
-	packet.loc = dead ? 1 : 0;
-	return packet;
-}
-
-// Events that move or end an entity reach one ring further out (the buffer for the client's map window).
-int viewer_range(const entity_event& event)
-{
-	if ((event.msg_id == shared_net::MsgId::EventLog) || (event.msg_type == action_type::Move) ||
-		(event.msg_type == action_type::Run) || (event.msg_type == action_type::AttackMove) ||
-		(event.msg_type == action_type::DamageMove) || (event.msg_type == action_type::Dying))
-		return view::RangeBuffer;
-	return 0;
+	hb::net::EntityCreatureBody body{};
+	body.config_id = owner.m_npc_config_id;
+	std::memcpy(body.name, owner.m_name, sizeof(body.name));
+	body.appearance = owner.m_appearance;
+	body.status = owner.m_status;
+	body.dead = dead ? 1 : 0;
+	return body;
 }
 
 // Whether the viewer is on the map and inside the view rectangle of (x, y), widened by range tiles on every side.
@@ -214,7 +199,7 @@ bool in_view(const CClient& viewer, int map_index, int x, int y, int range)
 }
 
 // Calls visit(viewer_h, viewer, is_near) for each client on the map within the view range of (x, y), in the order of
-// the client shortcut list. Near is the inner rectangle that gets the short packets.
+// the client shortcut list. Near is the inner rectangle whose entries mostly go without the body.
 template <typename visitor>
 void for_each_viewer(CGame& game, int map_index, int x, int y, int range, bool need_init_complete, visitor&& visit)
 {
@@ -232,112 +217,101 @@ void for_each_viewer(CGame& game, int map_index, int x, int y, int range, bool n
 	}
 }
 
-// The one place an entity packet is handed to a viewer's socket.
-void send_to_viewer(CGame& game, int viewer_h, const void* packet, std::size_t size, char key, const entity_event& event)
+// Whether a throttled log line may be written now: at most one per 5 s for each last_ms.
+bool log_due(uint32_t& last_ms)
 {
-	const int ret = game.m_client_list[viewer_h]->m_socket->send_msg(
-		reinterpret_cast<char*>(const_cast<void*>(packet)), size, key);
-	if ((ret == shared_net::socket::Event::QueueFull) || (ret == shared_net::socket::Event::SocketError) ||
-		(ret == shared_net::socket::Event::SocketClosed) || (ret == shared_net::socket::Event::CriticalError))
-	{
-		static uint32_t s_last_warn_ms = 0;
-		const uint32_t now = GameClock::GetTimeMS();
-		if (now - s_last_warn_ms > 5000)
-		{
-			hb::logger::log("entity_stream: client={} ret={} msgType=0x{:X}", viewer_h, ret, event.msg_type);
-			s_last_warn_ms = now;
-		}
-	}
+	const uint32_t now = GameClock::GetTimeMS();
+	if (now - last_ms <= 5000) return false;
+	last_ms = now;
+	return true;
 }
 
-// Sends one of the four short layouts (every form except full).
-void send_short_form(CGame& game, int viewer_h, form which, const short_packets& packets, char key, const entity_event& event)
+// Logs a failed send of a viewer's batch.
+void log_send_failure(int viewer_h, int ret)
 {
-	switch (which)
-	{
-	case form::attack:
-		send_to_viewer(game, viewer_h, &packets.attack, sizeof(packets.attack), key, event);
-		break;
-	case form::shorter:
-		send_to_viewer(game, viewer_h, &packets.shorter, sizeof(packets.shorter), key, event);
-		break;
-	case form::move:
-		send_to_viewer(game, viewer_h, &packets.move, sizeof(packets.move), key, event);
-		break;
-	case form::dir_only:
-		send_to_viewer(game, viewer_h, &packets.dir_only, sizeof(packets.dir_only), key, event);
-		break;
-	case form::full:
-		break;
-	}
+	if ((ret != shared_net::socket::Event::QueueFull) && (ret != shared_net::socket::Event::SocketError) &&
+		(ret != shared_net::socket::Event::SocketClosed) && (ret != shared_net::socket::Event::CriticalError))
+		return;
+	static uint32_t s_last_warn_ms = 0;
+	if (log_due(s_last_warn_ms)) hb::logger::log("entity_stream: client={} ret={}", viewer_h, ret);
 }
 
-void publish_player(CGame& game, int owner_h, const entity_event& event)
+// A batch key, as each 3.82 event drew one: it encrypts the batch an entry opens.
+char next_key()
+{
+	return static_cast<char>((rand() % 255) + 1);
+}
+
+// The one place an entity entry is handed to a viewer: encoded, then appended to the viewer's open batch.
+// (The E6 Debug journal hooks here.)
+void append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry, char key)
+{
+	hb::net::entity_entry_bytes bytes;
+	const std::size_t size = hb::net::encode_entity_entry(entry, bytes);
+	if (size == 0)
+	{
+		static uint32_t s_last_drop_ms = 0;
+		if (log_due(s_last_drop_ms))
+			hb::logger::log("entity_stream: entry dropped, not valid on the wire: op={} id={} dir={}",
+				static_cast<int>(entry.op), entry.object_id, static_cast<int>(entry.dir));
+		return;
+	}
+
+	auto& socket = *game.m_client_list[viewer_h]->m_socket;
+	if (!socket.has_open_batch()) game.m_entity_batch_dirty.push_back(viewer_h);
+	log_send_failure(viewer_h, socket.append_batch_entry(shared_net::MsgId::EntityUpdates,
+		std::span<const std::uint8_t>(bytes.data(), size), hb::net::entity_updates_max_bytes, key));
+}
+
+void publish_player(CGame& game, int owner_h, entity_op::type op, const entity_event& event)
 {
 	const CClient* owner = game.m_client_list[owner_h];
 	if (owner == nullptr) return;
 
-	// The owner itself hears about its own idle state, damage, death and a confirm.
-	bool owner_receives = false;
-	switch (event.msg_type)
-	{
-	case action_type::NullAction:
-	case action_type::Damage:
-	case action_type::Dying:
-	case shared_net::MsgType::Confirm:
-		owner_receives = true;
-		break;
-	default:
-		break;
-	}
+	const auto shared = make_entry(op, entity_kind::player, static_cast<std::uint16_t>(owner_h), owner->m_dir,
+		owner->m_x, owner->m_y, event);
+	const auto body = make_player_body(game, owner_h, (op == entity_op::state) && owner->m_is_killed);
+	const bool to_owner = owner_receives(op);
+	const char key = next_key();
 
-	const auto full = make_player_full(game, owner_h, event.msg_id, event.msg_type,
-		(event.msg_type == action_type::NullAction) && owner->m_is_killed);
-	const auto packets = make_short_packets(event, static_cast<uint16_t>(owner_h + object_id::NearbyOffset),
-		static_cast<uint8_t>(owner->m_dir), owner->m_x, owner->m_y);
-	const char key = static_cast<char>((rand() % 255) + 1);
-
-	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(event), true,
+	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(op), true,
 		[&](int viewer_h, const CClient& viewer, bool is_near)
 		{
 			if (hidden_from(*owner, owner_h, viewer, viewer_h)) return;
-			if (!owner_receives && viewer_h == owner_h) return;
+			if (!to_owner && viewer_h == owner_h) return;
 
-			const form which = player_form(event.msg_type, is_near);
-			if (which == form::full)
+			auto entry = shared;
+			entry.has_body = body_rides(op, is_near);
+			if (entry.has_body)
 			{
-				auto packet = full;
-				packet.status = player_status_for(game, owner_h, viewer_h);
-				send_to_viewer(game, viewer_h, &packet, sizeof(packet), key, event);
+				entry.player_body = body;
+				entry.player_body.status = player_status_for(game, owner_h, viewer_h);
 			}
-			else
-				send_short_form(game, viewer_h, which, packets, key, event);
+			append_entry(game, viewer_h, entry, key);
 		});
 }
 
-void publish_npc(CGame& game, int owner_h, const entity_event& event)
+void publish_npc(CGame& game, int owner_h, entity_op::type op, const entity_event& event)
 {
 	const CNpc* owner = game.m_npc_list[owner_h];
 	if (owner == nullptr) return;
 
-	const auto full = make_npc_full(game, owner_h, event.msg_id, event.msg_type,
-		(event.msg_type == action_type::NullAction) && owner->m_is_killed);
-	const auto packets = make_short_packets(event, static_cast<uint16_t>(owner_h + object_id::NpcMin + object_id::NearbyOffset),
-		static_cast<uint8_t>(owner->m_dir), owner->m_x, owner->m_y);
-	const char key = static_cast<char>((rand() % 255) + 1);
+	const auto shared = make_entry(op, entity_kind::creature, static_cast<std::uint16_t>(owner_h + object_id::NpcMin),
+		owner->m_dir, owner->m_x, owner->m_y, event);
+	const auto body = make_creature_body(game, owner_h, (op == entity_op::state) && owner->m_is_killed);
+	const char key = next_key();
 
-	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(event), false,
+	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(op), false,
 		[&](int viewer_h, const CClient&, bool is_near)
 		{
-			const form which = npc_form(event.msg_type, is_near);
-			if (which == form::full)
+			auto entry = shared;
+			entry.has_body = body_rides(op, is_near);
+			if (entry.has_body)
 			{
-				auto packet = full;
-				packet.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
-				send_to_viewer(game, viewer_h, &packet, sizeof(packet), key, event);
+				entry.creature_body = body;
+				entry.creature_body.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
 			}
-			else
-				send_short_form(game, viewer_h, which, packets, key, event);
+			append_entry(game, viewer_h, entry, key);
 		});
 }
 
@@ -345,41 +319,68 @@ void publish_npc(CGame& game, int owner_h, const entity_event& event)
 
 void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 {
+	const auto op = op_for(event.msg_type);
+	if (!op)
+	{
+		static uint32_t s_last_no_op_ms = 0;
+		if (log_due(s_last_no_op_ms))
+			hb::logger::log("entity_stream: event dropped, no entry op: owner={} type={} msgType={}", subject.handle,
+				static_cast<int>(subject.owner_type), event.msg_type);
+		return;
+	}
 	if (subject.owner_type == owner_class::Player)
-		publish_player(game, subject.handle, event);
+		publish_player(game, subject.handle, *op, event);
 	else
-		publish_npc(game, subject.handle, event);
+		publish_npc(game, subject.handle, *op, event);
 }
 
-std::optional<int> send_full_object(CGame& game, int viewer_h, action::entity_ref subject)
+void send_full_object(CGame& game, int viewer_h, action::entity_ref subject)
 {
 	// Never more than publish would send this viewer: off the map, out of the widest broadcast range (the move ring, so
 	// a request about an id the client has just seen at its edge still passes) or hidden, it gets nothing, as if the id
 	// did not exist. 2.20's RequestFullObjectData had no such check; it is tightened on purpose (HH-0234).
 	const CClient& viewer = *game.m_client_list[viewer_h];
+	const int owner_h = subject.handle;
 	if (subject.owner_type == owner_class::Player)
 	{
-		const int owner_h = subject.handle;
-		if ((owner_h == 0) || (owner_h >= hb::server::config::MaxClients)) return std::nullopt;
+		if ((owner_h == 0) || (owner_h >= hb::server::config::MaxClients)) return;
 		const CClient* owner = game.m_client_list[owner_h];
-		if (owner == nullptr) return std::nullopt;
-		if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return std::nullopt;
-		if (hidden_from(*owner, owner_h, viewer, viewer_h)) return std::nullopt;
+		if (owner == nullptr) return;
+		if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return;
+		if (hidden_from(*owner, owner_h, viewer, viewer_h)) return;
 
-		auto packet = make_player_full(game, owner_h, shared_net::MsgId::EventMotion, action_type::stop, owner->m_is_killed);
-		packet.status = player_status_for(game, owner_h, viewer_h);
-		return game.m_client_list[viewer_h]->m_socket->send_msg(reinterpret_cast<char*>(&packet), sizeof(packet));
+		auto entry = make_entry(entity_op::stop, entity_kind::player, static_cast<std::uint16_t>(owner_h), owner->m_dir,
+			owner->m_x, owner->m_y, {});
+		entry.has_body = true;
+		entry.player_body = make_player_body(game, owner_h, owner->m_is_killed);
+		entry.player_body.status = player_status_for(game, owner_h, viewer_h);
+		append_entry(game, viewer_h, entry, next_key());
+		return;
 	}
 
-	const int owner_h = subject.handle;
-	if ((owner_h <= 0) || (owner_h >= hb::server::config::MaxNpcs)) return std::nullopt;
+	if ((owner_h <= 0) || (owner_h >= hb::server::config::MaxNpcs)) return;
 	const CNpc* owner = game.m_npc_list[owner_h];
-	if (owner == nullptr) return std::nullopt;
-	if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return std::nullopt;
+	if (owner == nullptr) return;
+	if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return;
 
-	auto packet = make_npc_full(game, owner_h, shared_net::MsgId::EventMotion, action_type::stop, owner->m_is_killed);
-	packet.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
-	return game.m_client_list[viewer_h]->m_socket->send_msg(reinterpret_cast<char*>(&packet), sizeof(packet));
+	auto entry = make_entry(entity_op::stop, entity_kind::creature, static_cast<std::uint16_t>(owner_h + object_id::NpcMin),
+		owner->m_dir, owner->m_x, owner->m_y, {});
+	entry.has_body = true;
+	entry.creature_body = make_creature_body(game, owner_h, owner->m_is_killed);
+	entry.creature_body.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
+	append_entry(game, viewer_h, entry, next_key());
+}
+
+void flush(CGame& game)
+{
+	for (const int viewer_h : game.m_entity_batch_dirty)
+	{
+		// The handle may have been deleted, or reused by a new client with no batch, since it was listed
+		const CClient* viewer = game.m_client_list[viewer_h];
+		if ((viewer == nullptr) || (viewer->m_socket == nullptr)) continue;
+		log_send_failure(viewer_h, viewer->m_socket->close_batch());
+	}
+	game.m_entity_batch_dirty.clear();
 }
 
 } // namespace hb::server::entity_stream

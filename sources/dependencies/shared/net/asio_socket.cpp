@@ -636,6 +636,46 @@ int ASIOSocket::send_unsent_data()
 
 int ASIOSocket::send_msg(char* data, size_t size, char key)
 {
+	// A failed batch send is reported in place of the message's result: the caller acts on a dead socket either way
+	const int batch_ret = close_batch();
+	const int ret = send_payload(data, size, key);
+	return (batch_ret < 0) ? batch_ret : ret;
+}
+
+int ASIOSocket::append_batch_entry(uint32_t batch_msg_id, std::span<const uint8_t> entry, std::size_t max_bytes, char key)
+{
+	int ret = 0;
+	if (!m_batch.empty() && ((m_batch_msg_id != batch_msg_id) || (m_batch.size() + entry.size() > max_bytes) ||
+		(m_batch_count == UINT16_MAX)))
+	{
+		ret = close_batch();
+	}
+	if (m_batch.empty())
+	{
+		m_batch.resize(sizeof(uint32_t) + sizeof(uint16_t));
+		std::memcpy(m_batch.data(), &batch_msg_id, sizeof(batch_msg_id));
+		m_batch_msg_id = batch_msg_id;
+		m_batch_count = 0;
+		m_batch_key = key;
+	}
+	m_batch.insert(m_batch.end(), entry.begin(), entry.end());
+	m_batch_count++;
+	return ret;
+}
+
+int ASIOSocket::close_batch()
+{
+	if (m_batch.empty()) return 0;
+	std::memcpy(m_batch.data() + sizeof(uint32_t), &m_batch_count, sizeof(m_batch_count));
+	// send_payload copies the bytes into its frame and never closes a batch, so the buffer is reused
+	const int ret = send_payload(m_batch.data(), m_batch.size(), m_batch_key);
+	m_batch.clear();
+	m_batch_count = 0;
+	return ret;
+}
+
+int ASIOSocket::send_payload(char* data, size_t size, char key)
+{
 	if (size > m_buffer_size) return sock::Event::MsgSizeTooLarge;
 	if (m_type != sock::Type::Normal) return sock::Event::SocketMismatch;
 	if (m_type == 0) return sock::Event::NotInitialized;

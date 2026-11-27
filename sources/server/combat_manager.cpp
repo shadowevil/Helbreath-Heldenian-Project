@@ -207,7 +207,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		attacker_weapon = to_int(m_game->m_client_list[attacker_h]->get_equipped_weapon_class());
 	}
 	else attacker_weapon = 1;
-	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Dying, damage, attacker_weapon, 0);
+	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::Dying, damage, attacker_weapon, 0);
 	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->clear_owner(12, client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_dead_owner(client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 	if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_type == smap::MapType::NoPenaltyNoReward) return;
@@ -466,7 +466,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 			if (now - m_game->m_client_list[target_h]->m_last_gm_immune_notify_time > 2000)
 			{
 				m_game->m_client_list[target_h]->m_last_gm_immune_notify_time = now;
-				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::DamageImmune, 0, 0);
+				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
 			}
 			return;
 		}
@@ -632,7 +632,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 				}
 
 				m_game->send_notify_msg(0, target_h, Notify::Hp, 0, 0, 0, 0);
-				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 
 				if (m_game->m_client_list[target_h]->m_skill_using_status[19] != true) {
 					m_game->m_map_list[m_game->m_client_list[target_h]->m_map_index]->clear_owner(0, target_h, hb::shared::owner_class::Player, m_game->m_client_list[target_h]->m_x, m_game->m_client_list[target_h]->m_y);
@@ -760,7 +760,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 				break;
 			}
 
-			m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+			m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 
 			if ((m_game->dice(1, 3) == 2) && (m_game->m_npc_list[target_h]->m_action_limit == 0)) {
 				if ((attacker_type == hb::shared::owner_class::Npc) &&
@@ -932,7 +932,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 			if (now - m_game->m_client_list[target_h]->m_last_gm_immune_notify_time > 2000)
 			{
 				m_game->m_client_list[target_h]->m_last_gm_immune_notify_time = now;
-				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::DamageImmune, 0, 0);
+				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
 			}
 			return;
 		}
@@ -1125,7 +1125,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 				}
 				else {
 					m_game->send_notify_msg(0, target_h, Notify::Hp, 0, 0, 0, 0);
-					m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+					m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 				}
 
 				if (m_game->m_client_list[target_h]->m_skill_using_status[19] != true) {
@@ -1206,7 +1206,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 				break;
 			}
 
-			m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, damage, 0, 0);
+			m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 
 			if ((m_game->dice(1, 3) == 2) && (m_game->m_npc_list[target_h]->m_action_limit == 0)) {
 
@@ -2494,7 +2494,7 @@ bool CombatManager::attack_target(attack_context& c)
 			if (now - m_game->m_client_list[c.target_h]->m_last_gm_immune_notify_time > 2000)
 			{
 				m_game->m_client_list[c.target_h]->m_last_gm_immune_notify_time = now;
-				m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, Sentinel::DamageImmune, 0, 0);
+				m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
 			}
 			return false;
 		}
@@ -2567,7 +2567,7 @@ bool CombatManager::attack_target(attack_context& c)
 					switch (m_game->m_npc_list[c.target_h]->m_build_count) {
 					case 1:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 0;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						switch (m_game->m_npc_list[c.target_h]->m_type) {
 						case 36: c.construction_point = 700; c.war_contribution = 700; break;
 						case 37: c.construction_point = 700; c.war_contribution = 700; break;
@@ -2583,11 +2583,11 @@ bool CombatManager::attack_target(attack_context& c)
 						break;
 					case 5:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 1;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						break;
 					case 10:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 2;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						break;
 					}
 					break;
@@ -2609,7 +2609,7 @@ bool CombatManager::attack_target(attack_context& c)
 					switch (m_game->m_npc_list[c.target_h]->m_build_count) {
 					case 1:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 3;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						//sub_4B67E0
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 1);
@@ -2619,13 +2619,13 @@ bool CombatManager::attack_target(attack_context& c)
 						return false;
 					case 8:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 3;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 0);
 						break;
 					case 18:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 2;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
+						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 0);
 						break;
@@ -3209,7 +3209,7 @@ void CombatManager::attack_flinch_player(attack_context& c)
 		else prob = 1;
 
 		if (m_game->dice(1, 10000) >= static_cast<uint32_t>(prob))
-			m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::Damage, c.iAP_SM, c.attacker_weapon, 0);
+			m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Player, Type::Damage, c.iAP_SM, c.attacker_weapon, 0);
 	}
 }
 
@@ -3441,7 +3441,7 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 		} while (false);
 	}
 	else {
-		m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, MsgId::EventMotion, Type::Damage, c.damage, c.attacker_weapon, 0);
+		m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::Damage, c.damage, c.attacker_weapon, 0);
 	}
 	return true;
 }

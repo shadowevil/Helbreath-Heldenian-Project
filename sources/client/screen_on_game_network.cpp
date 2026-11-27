@@ -39,12 +39,8 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		m_game->common_event_handler(data, msg_size);
 		return true;
 
-	case MsgId::EventMotion:
-		m_game->motion_event_handler(data, msg_size);
-		return true;
-
-	case MsgId::EventLog:
-		m_game->log_event_handler(data, msg_size);
+	case MsgId::EntityUpdates:
+		m_game->entity_updates_handler(data, msg_size);
 		return true;
 
 	case MsgId::CommandChatMsg:
