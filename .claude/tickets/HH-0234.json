@@ -1,7 +1,7 @@
 {
   "id": "HH-0234",
   "summary": "Full-object reply reveals invisible admins to any requester",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,60 @@
   ],
   "author": "pm",
   "created": "2026-11-27T21:26:16Z",
-  "updated": "2026-11-27T21:26:16Z",
+  "updated": "2026-11-27T21:37:19Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "2be7c204"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0207"
     ]
   },
-  "body": "A player who sends a full-object request (request_full_object_data) with an invisible admin's object id gets that admin's full player packet: name and position, with no invisibility or GM flags and without the poisoned/illusion side filter that publish applies. The broadcast path (entity_stream publish_player) skips invisible admins; the reply path never did.\n\n| fact | status |\n|---|---|\n| reply has no admin-invisibility skip, no invisibility/GM flags, no side filter | verified by reading (Opus review of HH-0207 E3, 2026-11-27), old behaviour kept by the refactor |\n| entity_stream.cpp send_full_object, ~lines 290-330 (as of 2026-11-27) | located |\n| whether the stock client ever requests an id it was not sent | unverified - a modified client can |\n\n**Done when:** send_full_object applies the same admin-invisibility skip (and the flags / side filter publish uses) as publish_player, reviewed, and a live check shows a non-admin request for an invisible admin's id gets no packet.\n\nSource: HH-0207 E3 review, 2026-11-27.\n"
+  "body": "A player who sends a full-object request (request_full_object_data) with an invisible admin's object id gets that admin's full player packet: name and position, with no invisibility or GM flags and without the poisoned/illusion side filter that publish applies. The broadcast path (entity_stream publish_player) skips invisible admins; the reply path never did.\n\n| fact | status |\n|---|---|\n| reply has no admin-invisibility skip, no invisibility/GM flags, no side filter | verified by reading (Opus review of HH-0207 E3, 2026-11-27), old behaviour kept by the refactor |\n| entity_stream.cpp send_full_object, ~lines 290-330 (as of 2026-11-27) | located |\n| whether the stock client ever requests an id it was not sent | unverified - a modified client can |\n\n**Done when:** send_full_object applies the same admin-invisibility skip (and the flags / side filter publish uses) as publish_player, reviewed, and a live check shows a non-admin request for an invisible admin's id gets no packet.\n\nSource: HH-0207 E3 review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** 2be7c204. Opus review PASS: publish unchanged against cff04a8a (logic moved into in_view, hidden_from, player_status_for); self, higher-admin and NPC paths match publish; the reply range (RangeX/Y + RangeBuffer, +-15 x / +-11 y) covers every id the client can have been sent (+-12 / +-9). Server build 0 errors. Live check pending the deploy.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "send_full_object applies publish's per-viewer rules",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Extract the admin-invisibility skip and the per-viewer status (side filter, invis/GM flags) into shared helpers",
+          "status": "done",
+          "started": "2026-11-27T21:30:13Z",
+          "done": "2026-11-27T21:31:01Z"
+        },
+        {
+          "id": "S2",
+          "title": "Use them in publish_player and send_full_object; filtered subject returns nullopt",
+          "status": "done",
+          "started": "2026-11-27T21:31:02Z",
+          "done": "2026-11-27T21:31:02Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build check Server Debug",
+          "status": "done",
+          "started": "2026-11-27T21:31:02Z",
+          "done": "2026-11-27T21:31:03Z"
+        },
+        {
+          "id": "S4",
+          "title": "Review and live check (Coordinator)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "PM ruling 2026-11-27: reply also limited to same map + widest broadcast range (RangeBuffer), via shared in_view helper",
+          "status": "done",
+          "started": "2026-11-27T21:34:40Z",
+          "done": "2026-11-27T21:34:40Z"
+        }
+      ]
+    }
+  ]
 }

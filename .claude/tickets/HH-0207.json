@@ -11,11 +11,12 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:30:17Z",
-  "updated": "2026-11-27T21:26:49Z",
+  "updated": "2026-11-27T21:38:55Z",
   "links": {
     "commits": [
       "39c97dba",
-      "cff04a8a"
+      "cff04a8a",
+      "e13403bf"
     ],
     "files": [],
     "tickets": [],
@@ -23,7 +24,7 @@
       "HH-0134"
     ]
   },
-  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n\n**Plan and Coordinator rulings, 2026-11-27 (pm):** plan `.claude/design/plans/hh-0207-entity-updates.md` (Opus researcher). SDL itself batches only step/stop/turn in one message and puts the creature/player enum only on its appear message; per the user's rule (\"every NPC/player goes through a single network call\") ours goes further: one EntityUpdates message, one server path, the kind enum on every entry, batched per client per main-loop pass. Rulings: (1) HH-0207 replaces the event half of HH-0134 C8 (avoid typed event structs that E5 would delete, d-049); C8 keeps only PacketCommandCastMagic; old-struct cleanup moves from C9 into E5. (2) The wire change stays on protocol_version 3 (DEV builds only, as ruled for HH-0134). (3) Map data stays outside EntityUpdates for now. (4) Order: after HH-0134 C7 and HH-0209 land (same files).\n\n**E1-E2 committed, 2026-11-27 (pm):** 39c97dba. Opus review PASS WITH FIXES (Allman braces fixed). Windows Debug All 0 errors; Linux builds pass, but the Linux server CMake never defines _DEBUG, so the tally and the traffic command are compiled under GCC only via the client build. M1 measurement (traffic <char>) and E3-E7 next.\n\n**E3-E4 committed, 2026-11-27 (pm):** cff04a8a. E3 Opus review PASS (every old switch case maps to the same packet; viewer order, owner rule, admin skip and the rand() key unchanged; logging is the only change). E4 Sonnet review PASS. Windows and Linux builds pass. Smoke (walk, fight, spawn) and the M1 baseline pending the deploy. Review side find filed as HH-0234 (full-object reply reveals invisible admins, old behaviour).\n",
+  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n\n**Plan and Coordinator rulings, 2026-11-27 (pm):** plan `.claude/design/plans/hh-0207-entity-updates.md` (Opus researcher). SDL itself batches only step/stop/turn in one message and puts the creature/player enum only on its appear message; per the user's rule (\"every NPC/player goes through a single network call\") ours goes further: one EntityUpdates message, one server path, the kind enum on every entry, batched per client per main-loop pass. Rulings: (1) HH-0207 replaces the event half of HH-0134 C8 (avoid typed event structs that E5 would delete, d-049); C8 keeps only PacketCommandCastMagic; old-struct cleanup moves from C9 into E5. (2) The wire change stays on protocol_version 3 (DEV builds only, as ruled for HH-0134). (3) Map data stays outside EntityUpdates for now. (4) Order: after HH-0134 C7 and HH-0209 land (same files).\n\n**E1-E2 committed, 2026-11-27 (pm):** 39c97dba. Opus review PASS WITH FIXES (Allman braces fixed). Windows Debug All 0 errors; Linux builds pass, but the Linux server CMake never defines _DEBUG, so the tally and the traffic command are compiled under GCC only via the client build. M1 measurement (traffic <char>) and E3-E7 next.\n\n**E3-E4 committed, 2026-11-27 (pm):** cff04a8a. E3 Opus review PASS (every old switch case maps to the same packet; viewer order, owner rule, admin skip and the rand() key unchanged; logging is the only change). E4 Sonnet review PASS. Windows and Linux builds pass. Smoke (walk, fight, spawn) and the M1 baseline pending the deploy. Review side find filed as HH-0234 (full-object reply reveals invisible admins, old behaviour).\n\n**GM /traffic committed, 2026-11-27 (pm):** e13403bf. Opus review PASS after one fix (a hidden admin answers \"not found\", reusing entity_stream::hidden_from). Server build 0 errors. Lets an agent read the M1 tally through the bridge; live use pending the deploy.\n",
   "comments": [
     {
       "author": "shared",
@@ -148,6 +149,41 @@
           "status": "done",
           "started": "2026-11-27T21:16:23Z",
           "done": "2026-11-27T21:16:23Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "E1 follow-up: Debug-only GM chat command /traffic <char>, readable through the client bridge",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "One traffic_report function in cmd_traffic returns the lines; console and chat both call it",
+          "status": "done",
+          "started": "2026-11-27T21:31:16Z",
+          "done": "2026-11-27T21:33:13Z"
+        },
+        {
+          "id": "S2",
+          "title": "GameCmdTraffic (GameMaster, DEF_CLAUDE_TESTING) registered in game_chat_command.cpp; replies as NoticeMsg lines",
+          "status": "done",
+          "started": "2026-11-27T21:33:13Z",
+          "done": "2026-11-27T21:33:13Z"
+        },
+        {
+          "id": "S3",
+          "title": "Server Debug build check",
+          "status": "done",
+          "started": "2026-11-27T21:33:13Z",
+          "done": "2026-11-27T21:33:13Z"
+        },
+        {
+          "id": "S4",
+          "title": "Coordinator review + live read through the bridge",
+          "status": "pending",
+          "started": null,
+          "done": null
         }
       ]
     }

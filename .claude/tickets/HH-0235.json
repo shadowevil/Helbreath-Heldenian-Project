@@ -1,7 +1,7 @@
 {
   "id": "HH-0235",
   "summary": "Bridge attack burst for the live 2-swing check",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-27T21:27:02Z",
-  "updated": "2026-11-27T21:27:02Z",
+  "updated": "2026-11-27T21:31:03Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "aa4f2b59"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0202"
     ]
   },
-  "body": "The 2-swing attack burst (739505ec, HH-0202) cannot be checked live: the bridge's `motion_test burst` sends only walk/run steps, and UI clicks never clump (round 7 tester, 2026-11-27). Add an attack variant (Attack and AttackMove at a target tile) to the Debug bridge burst, then check live: idle 3 s, burst of 3 attacks -> 2 accepted, 1 too_fast with wait_ms > 0.\n\nAlso seen: 6 walk refusals produced 5 audit rows (likely the per-player refusal log cap - unverified).\n\n**Done when:** the bridge sends an attack burst, reviewed, and the live result is in this ticket.\n\nSource: round 7 report, .claude/scratch/tester/deploy_1127_r7/."
+  "body": "The 2-swing attack burst (739505ec, HH-0202) cannot be checked live: the bridge's `motion_test burst` sends only walk/run steps, and UI clicks never clump (round 7 tester, 2026-11-27). Add an attack variant (Attack and AttackMove at a target tile) to the Debug bridge burst, then check live: idle 3 s, burst of 3 attacks -> 2 accepted, 1 too_fast with wait_ms > 0.\n\nAlso seen: 6 walk refusals produced 5 audit rows (likely the per-player refusal log cap - unverified).\n\n**Done when:** the bridge sends an attack burst, reviewed, and the live result is in this ticket.\n\nSource: round 7 report, .claude/scratch/tester/deploy_1127_r7/.\n\n**Committed, 2026-11-27 (pm):** aa4f2b59. Sonnet review PASS (DEF_CLAUDE_TESTING guard, real send_motion path, fields match a click, args validated, shares the 10 s burst cooldown). Call: motion_test action=attack_burst x=<tx> y=<ty> n=3 [move=true] [attack_type=0] [target_id=N]. Live 2-swing check pending the next deploy.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T21:30:03Z",
+      "body": "Client side done (checkpoint 055205ee, sources/client/agent_bridge.cpp, Debug-only): motion_test action=attack_burst {x, y, n, move, attack_type, target_id}. Sends n Attack (move=true: AttackMove) requests at tile (x, y) through CGame::send_motion, back to back, send-only. Game Debug build: 0 errors. Not reviewed, not committed, not run live. Example: mt.py <port> attack_burst x=<tx> y=<ty> n=3 (tile 1 away, idle 3 s first)."
+    }
+  ]
 }
