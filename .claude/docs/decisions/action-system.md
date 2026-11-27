@@ -63,3 +63,10 @@
 - Quote: "Compare against 2.20 and the rest of the sources we have in the organization then we can go with what the normal is from those".
 - Decided: NPC animation frame times use the value the Original-Helbreath client sources agree on (3.51, 2.20, 3.82, base and community clients; they agree on all 83 move times). The faster move times inherited from the project's base source (`restar = 20`) are replaced. Narrows d-040's "keep our frame timings" for NPC animations.
 - Recorded in: HH-0173; table `.claude/metrics/npc-frame-times-by-source.csv` (from `.claude/tools/scripts/npc_frame_table.py`).
+
+## d-053 Animation frames are skipped only to catch up
+
+- Date: 2026-11-27.
+- Quote: "Skipping is fine only when catching up to where it should be."
+- Decided: the time-based animator plays every frame in normal play; it may advance several frames in one update only to catch up with real time after a stall (frame events of the crossed frames still fire). No other frame skipping.
+- Recorded in: `sources/client/animation/animator.cpp` (update loop); HH-0140.

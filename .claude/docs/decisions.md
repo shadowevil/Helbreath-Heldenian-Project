@@ -76,6 +76,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-049 Cut over completely: no compile switches or parallel old/new paths once the new one is verified. Read before planning any migration.
 - d-045 Schemata is an external library, vendored unedited in sources/dependencies/external/schemata/ (refresh.md pins the commit); never referenced from the local checkout. Read before wiring or refreshing Schemata.
 - d-052 NPC frame times follow what the Original-Helbreath client sources agree on (narrows d-040 for NPCs). Read before changing NPC animation timings.
+- d-053 Animation frames are skipped only to catch up with real time after a stall. Read before changing the animator's update loop.
 
 ## Graphics protocol (`decisions/graphics-protocol.md`)
 - d-038 Display capabilities (real refresh rate, window modes, mode lists) are specified in the graphics protocol and implemented by every backend, never called on SFML directly. Read before adding a display or window feature.
