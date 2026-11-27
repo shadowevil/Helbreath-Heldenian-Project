@@ -20,6 +20,8 @@
 #include "log.h"
 #include "text_renderer.h"
 #include <algorithm>
+#include <exception>
+#include <string>
 using namespace hb::client::sprite_id;
 
 namespace
@@ -75,27 +77,40 @@ void Screen_Loading::on_uninitialize()
 }
 void Screen_Loading::on_update()
 {
-    // Process one loading stage per frame
-    switch (m_iLoadingStage)
+    // Process one loading stage per frame. A stage that throws (a sprite folder listed in index.json but
+    // missing or malformed on disk) must end the client with an error: an exception escaping the frame
+    // loop reaches std::terminate, which in a Debug build sits in a modal CRT dialog (HH-0167)
+    try
     {
-    case 0:   LoadStage_Interface();    break;
-    case 4:   LoadStage_Tiles1();       break;
-    case 8:   LoadStage_Tiles2();       break;
-    case 12:  LoadStage_Tiles3();       break;
-    case 16:  LoadStage_Equipment1();   break;
-    case 20:  LoadStage_Angels();       break;
-    case 24:  LoadStage_Monsters1();    break;
-    case 28:  LoadStage_Monsters2();    break;
-    case 32:  LoadStage_Monsters3();    break;
-    case 36:  LoadStage_Monsters4();    break;
-    case 40:  LoadStage_Monsters5();    break;
-    case 44:  LoadStage_Monsters6();    break;
-    case 48:  LoadStage_CosmeticsMale();   break;
-    case 52:  LoadStage_CosmeticsFemale(); break;
-    case 56: case 60: case 64: case 68: case 72: case 76:
-    case 80: case 84: case 88: case 92: case 96:
-              LoadStage_EquipmentBatch();  break;
-    case 100: LoadStage_Effects();      break;
+        switch (m_iLoadingStage)
+        {
+        case 0:   LoadStage_Interface();    break;
+        case 4:   LoadStage_Tiles1();       break;
+        case 8:   LoadStage_Tiles2();       break;
+        case 12:  LoadStage_Tiles3();       break;
+        case 16:  LoadStage_Equipment1();   break;
+        case 20:  LoadStage_Angels();       break;
+        case 24:  LoadStage_Monsters1();    break;
+        case 28:  LoadStage_Monsters2();    break;
+        case 32:  LoadStage_Monsters3();    break;
+        case 36:  LoadStage_Monsters4();    break;
+        case 40:  LoadStage_Monsters5();    break;
+        case 44:  LoadStage_Monsters6();    break;
+        case 48:  LoadStage_CosmeticsMale();   break;
+        case 52:  LoadStage_CosmeticsFemale(); break;
+        case 56: case 60: case 64: case 68: case 72: case 76:
+        case 80: case 84: case 88: case 92: case 96:
+                  LoadStage_EquipmentBatch();  break;
+        case 100: LoadStage_Effects();      break;
+        }
+    }
+    catch (const std::exception& ex)
+    {
+        const std::string message = std::string("Unable to load game art: ") + ex.what();
+        hb::logger::error("Loading stage {} failed: {}", m_iLoadingStage, ex.what());
+        hb::shared::render::Window::show_error("ERROR", message.c_str());
+        m_iLoadingStage = -1; // no stage matches: nothing more loads before the quit takes effect
+        m_game->change_game_mode(GameMode::Null);
     }
 }
 

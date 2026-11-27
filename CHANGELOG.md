@@ -331,3 +331,5 @@ The magic dialogs' circle strip and I-X highlights have their own sheet (HH-0085
 Four unused frames are cleared from the crusade and inventory dialog sheets (HH-0079), with no frame renumbered; the original sheets are archived.
 
 The unspent points value in the level-up and majestic dialogs sits centred in its box (HH-0166) instead of on its left edge.
+
+A client missing one of its sprite folders now names the folder in the log and shows an error, then quits (HH-0167), instead of hanging on a crash dialog at startup.
