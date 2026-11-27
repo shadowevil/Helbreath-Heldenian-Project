@@ -16,7 +16,7 @@ Contents: Solution Structure - Runtime Layout - Client - Server - Shared Protoco
 
 ## Runtime Layout
 - `game/client/` — Client exe, configs, sprites, sounds, maps, fonts (assembled by deploy from `bin/client/` and `staged/`).
-- `game/server/` — Server exe, SQLite DBs (`gamedata.db`, `mapinfo.db`, generated from `sources/database/`), `accounts/`.
+- `game/server/` — Server exe, SQLite DBs in `db/` (`world.db`, built at start from the migrations deploy copies from `sources/database/`; `player.db`), `migrations/world/`, the legacy `accounts/` (imported into `player.db`).
 - Deploy and the full layout: `.claude/docs/build.md`.
 
 ---
@@ -69,9 +69,9 @@ Grid-based. Tiles track: owner entity, 12 items, dynamic objects, movement/telep
 NPC lifecycle with active entity list optimization. Movement types (waypoint, random, follow, guard), behavior states, special abilities, AI levels, summon support.
 
 ### Database (SQLite)
-- `AccountSqliteStore` — Per-account `.db` in `accounts/`. Characters, items, bank, equips, mastery.
-- `GameConfigSqliteStore` — `gamedata.db` (config files in `gameconfigs/`). Items, NPCs, magic, skills, quests, drops, shops.
-- `MapInfoSqliteStore` — `mapinfo.db`. Dimensions, teleports, spawns, waypoints, generators.
+Schemata databases under `sources/server/db/` (the old per-file stores were retired in HH-0149):
+- `world.db` — world content (items, NPCs, magic, skills, quests, drops, shops, maps), loaded at start. Model `world_model.cpp`; read through `content_source` by `world_loaders` and `map_loaders`. Built at start from the seed migration generated from `sources/database/`.
+- `player.db` — accounts, characters (items, bank, equips, mastery), block lists and operator tables. Model `player_schema.cpp`; `player_database` and `player_store`.
 
 ### Commands
 Console: `ServerCommand` + `ServerCommandManager`. In-game: `GameChatCommand` with admin levels.

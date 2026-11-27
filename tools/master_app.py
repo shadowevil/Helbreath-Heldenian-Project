@@ -75,6 +75,8 @@ def _launch_tool(tool):
         mod = __import__(tool["module"], fromlist=["main"])
         print(f"  Starting {tool['name']} on port {tool['port']}...")
         mod.main()
+    except SystemExit as exc:  # a tool that cannot start exits (e.g. world_db: no world.db configured)
+        print(f"  [ERROR] {tool['name']} stopped (exit {exc.code}); its message is above")
     except Exception as exc:
         print(f"  [ERROR] {tool['name']} failed: {exc}")
 

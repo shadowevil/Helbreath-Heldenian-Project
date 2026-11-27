@@ -31,6 +31,9 @@
 - Quote (selected answer): "Operator state, preserved".
 - Decided: `admins`, `banned_list` and `admin_command_permissions` keep their schema in the SQL directory, and their rows are carried over from the live DB on each rebuild.
 - Recorded in: `sources/database/README.md`; `build_databases.py` (`OPERATOR_TABLES`).
+- Note (2026-11-27, HH-0149): the `.db` generator and `OPERATOR_TABLES` are gone; `build_databases.py` now
+  only writes world content back into `sources/database/`. The three tables live in `player.db` (d-044), which
+  no script rebuilds, so their rows are kept by construction.
 
 
 - Superseded in part by d-044 (2026-11-26, HH-0142 database migration).

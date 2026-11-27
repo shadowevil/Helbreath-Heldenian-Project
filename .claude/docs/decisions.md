@@ -14,7 +14,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-001 SDL versioning and a SQL source directory - Helbreath-SDL's versioning adopted in full; `sources/database/` is the source of truth. Read before version or database work.
 - d-002 Clock-skew window exchange stays - the build proof keeps it. Read before touching the login proof.
 - d-008 Old versioning files removed - the INI system and build counters are gone. Read before reintroducing a counter or INI.
-- d-017 Operator-state tables preserved - `admins`, `banned_list`, `admin_command_permissions` rows carry over rebuilds. Read before changing `build_databases.py`.
+- d-017 Operator-state tables preserved - `admins`, `banned_list`, `admin_command_permissions` rows carry over rebuilds. Read before changing `build_databases.py`. (Note 2026-11-27, HH-0149: the generator and `OPERATOR_TABLES` are gone; the tables live in `player.db`, d-044.)
 - d-018 Build tools may run read-only git - the Build ID generator. Read before adding git calls to a build tool.
 - d-019 Clock-skew retry - skew-refused login gets the server window and retries once. Read before changing login retry.
 - d-020 Game-port gate bypass closed - versioned enter-game, same address and password. Read before changing the game-port gate.

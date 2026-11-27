@@ -17,9 +17,12 @@ Checks, before anything is written:
     by hand, under its folder.
   - The list's order is compared with the one computed from world.db's foreign keys (parents_first over the
     tables sorted by folder, then name); when they differ, the list is rewritten in the computed order.
-  - The sidecars still give the current 0001. When they do not, a hand edit to a sidecar has not reached 0001
-    yet, and writing world.db's rows over it would lose it: the run refuses. build_databases.py settles which
-    side wins.
+  - world.db ran the current 0001 (the checksum it recorded in __schemata_migrations). When it did not, it
+    predates the current 0001: its rows cannot be told apart from older source content, and a sidecar write is
+    refused ("predates the current 0001").
+  - The sidecars still give the current 0001 (compared in world.db's table order). When they do not, a hand
+    edit to a sidecar has not reached 0001 yet, and writing world.db's rows over it would lose it: the run
+    refuses. build_databases.py settles which side wins.
 
 world.db is opened read-only: immutable when nothing is beside it, mode=ro when a -wal is (so rows still in the
 -wal are read). A -journal beside it (an interrupted write) is refused. This script never writes a .db.
@@ -193,18 +196,6 @@ def compare(conn):
 	return (order if order != listed else None), changed, counts
 
 
-def write_bytes(path, data):
-	tmp = path + ".tmp%d" % os.getpid()
-	try:
-		with open(tmp, "wb") as f:
-			f.write(data)
-		os.replace(tmp, path)
-	except BaseException:
-		if os.path.exists(tmp):
-			os.remove(tmp)
-		raise
-
-
 def recorded_seed_checksum(conn):
 	"""The checksum world.db recorded for the 0001 it ran (complete), or None when it has no such record."""
 	try:
@@ -270,7 +261,7 @@ def apply_files(files):
 			if os.path.isfile(path):
 				with open(path, "rb") as f:
 					original = f.read()
-			write_bytes(path, data)
+			seed.write_bytes(path, data)
 			done.append((path, original))
 	except BaseException as error:
 		lost = []
@@ -279,7 +270,7 @@ def apply_files(files):
 				if original is None:
 					os.remove(path)
 				else:
-					write_bytes(path, original)
+					seed.write_bytes(path, original)
 			except OSError as restore_error:
 				lost.append("%s (%s)" % (path, restore_error))
 		if lost:

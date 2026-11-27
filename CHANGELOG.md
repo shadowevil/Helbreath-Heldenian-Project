@@ -399,3 +399,5 @@ Tools (HH-0149): the world editing tools under tools/ open world.db through tool
 A connection that closes before logging in no longer runs a character save (HH-0176), which logged foreign-key errors.
 
 Client internals (HH-0184 follow-up): the manufacture result value is held as an int, so a -100 result cannot read as 156 on platforms where char is unsigned. No visible change.
+
+Database docs (HH-0149): sources/database/README.md, the versioning, architecture and build docs, and CLAUDE.md describe world.db and player.db and the sidecar-plus-build_databases.py workflow; the seed scripts write through a temp file in the same folder.

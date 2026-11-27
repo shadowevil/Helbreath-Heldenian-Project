@@ -71,8 +71,9 @@ Do not pass anything like `--increment-version`; there is nothing to increment.
 assembles `game/client` and `game/server` from `bin/<project>/<config>/` and `staged/`. It never writes or
 deletes protected runtime state (account DBs, every `*.db`, logs, settings, `server.local.json`,
 `gameconfigs/`, ...), backs up files it did not put there, and records a manifest in `game/<target>/.deploy/`.
-Its docstring lists the full safety rules; read it there. The DB step (`--build-databases`) is behind
-`DATABASE_HOOK_ENABLED = False` in `deploy.py`, so deploy currently builds no database (`sql-source.md`).
+Its docstring lists the full safety rules; read it there. Deploy builds no database: it copies
+`sources/database/world/data/*.sql` to `game/server/migrations/world/`, and the server's Schemata ensure
+builds `world.db` from them on start (`sql-source.md`; the old DB hook was removed in HH-0149).
 
 ## Version resources
 

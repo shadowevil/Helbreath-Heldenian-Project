@@ -4,7 +4,9 @@
 The world content's source of truth is this directory: the <folder>/<table>.data.sql sidecars, which
 build_world_seed.py turns into world/data/0001_seed_world_content.sql, which deploy ships and the server's
 Schemata ensure runs once into a new world.db. An edit can be made at either end:
-  - in a sidecar, by hand: run this script (or build_world_seed.py) to regenerate 0001;
+  - in a sidecar, by hand: run this script to regenerate 0001 (not build_world_seed.py alone while a world.db
+    exists: that leaves the world.db built from the old 0001, which this script then refuses as stale unless its
+    rows equal the sidecars);
   - in world.db (tools/, or by hand): run this script, which writes world.db's rows back into the sidecars
     (extract_databases.py) and regenerates 0001.
 

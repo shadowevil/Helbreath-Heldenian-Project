@@ -101,7 +101,10 @@ This script **DELETES** all current drops before restoring.
 
 ## 📊 Database
 
-Drops are stored in `game/server/gamedata.db`:
+Drops are stored in the server's `world.db` (default `game/server/db/world.db`; the tool finds it through
+`tools/world_db.py`: `HB_WORLD_DB`, else `paths.databases.world` in `server.json`). An edit made here reaches
+`sources/database/` only when `python sources/database/build_databases.py` writes it back (stop the server
+first). The tables:
 
 | Table | Content |
 |-------|---------|
@@ -113,7 +116,7 @@ Drops are stored in `game/server/gamedata.db`:
 ### Backup
 ```bash
 # Manually create backup
-copy game\server\gamedata.db game\server\gamedata.db.bak
+copy game\server\db\world.db game\server\db\world.db.bak
 ```
 
 ---

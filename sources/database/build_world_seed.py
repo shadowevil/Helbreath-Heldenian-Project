@@ -15,10 +15,12 @@ Every <table>.data.sql in gamedata/ and mapinfo/ must be listed, and every liste
 table's rows go in the sidecar's own order. Nothing else is written: no timestamps, so an unchanged source
 regenerates an identical file.
 
-The sidecars are the edit point (or world.db, written back with build_databases.py). A world.db that already ran
-an older 0001 refuses the changed file (its recorded hash differs); in DEV, stop the server and delete that
-world.db (static content, rebuilt at the next start); build_databases.py does that for you. Never put player
-data here.
+The sidecars are the edit point (or world.db, written back with build_databases.py). After a hand edit, run
+build_databases.py, not this script: it regenerates 0001 the same way, keeps the edit, and deletes a DEV world.db
+that ran the old 0001. Run this script alone only when no world.db exists (or for --check): a world.db built
+from the old 0001 then no longer matches the current one, and build_databases.py refuses it unless its rows
+equal the sidecars (stop the server and delete that DEV world.db - static content, rebuilt at the next start -
+only if it holds no edits). Never put player data here.
 
 Usage:
     python build_world_seed.py            write the file (only when its bytes change)
@@ -196,11 +198,26 @@ def write_seed(dry_run=False):
     if dry_run:
         return "would write"
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    tmp = OUTPUT + ".tmp%d" % os.getpid()
-    with open(tmp, "wb") as f:
-        f.write(wanted)
-    os.replace(tmp, OUTPUT)
+    write_bytes(OUTPUT, wanted)
     return "written"
+
+
+def write_bytes(path, data):
+    """Replace a file through a temp file beside it (.<name>.<pid>.tmp, which .gitignore's *.tmp covers) and a
+    rename. On failure the temp file is removed; a failure to remove it never hides the original error."""
+    folder, name = os.path.split(path)
+    tmp = os.path.join(folder, ".%s.%d.tmp" % (name, os.getpid()))
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass  # the original error is the one to report
+        raise
 
 
 def output_name():

@@ -26,7 +26,7 @@ Docs: `.claude/docs/` (standard: `~/.claude/docs/documentation_standards.md`). *
 
 Commands and layout: `.claude/docs/build.md`. Windows: `powershell -ExecutionPolicy Bypass -File sources\build.ps1 -Target All -Config Debug` (`-NoDeploy` = compile check). Linux: `sources/build_{server,client}_linux.sh`.
 - **Build** writes `bin/<project>/<Config>/`; every other artifact goes to repo-root `build/`. `sources/` holds sources only.
-- **Deploy** assembles `game/client/` and `game/server/` from `bin/`, `staged/` and DBs generated from `sources/database/`; `--dry-run` first after changing it.
+- **Deploy** assembles `game/client/` and `game/server/` from `bin/`, `staged/` and the world seed migrations in `sources/database/world/data/` (deploy never builds or copies a `.db`); `--dry-run` first after changing it.
 - **`staged/` is the tracked source of truth for static files; edit them there, never in `game/`.** `game/`, `bin/` and `build/` are gitignored output.
 - **Never wipe runtime state in `game/`:** account DBs (password hashes), logs, and generated configs (client `settings.json`, server `server.local.json` and its `.imported` marker, the legacy `server_config.json`, `gameconfigs/`). Deploy must not overwrite them.
 
@@ -60,7 +60,7 @@ SDL's standard; index and sidecars `.claude/docs/versioning.md` (read before any
 - **The Build ID is generated, never edited or committed** (`sources/build_tools/gen_build_id.py`); nor are the generated headers (`*_generated.h`, `version_info.rc`). The old INI system and build counters are retired.
 - **Environments never leak:** DEV is the default. TEST and PROD need `-Config Release`, a clean tree and `-FreshSource`; the generator refuses otherwise. Do not work around a refusal.
 - **Release builds:** build the pair with `sources\build_release.ps1`, the only path that rolls the release seed. A Release server admits only a client with the same Build ID and a valid build proof; Debug admits all. Never print, log or commit the seed.
-- **Databases:** `sources/database/` is the source of truth. Extract an edited deployed `.db` back (`extract_databases.py`) before the next `build_databases.py`, which refuses to overwrite unextracted edits. Stop the server before building databases. Never put player data in it.
+- **Databases:** `sources/database/` is the source of truth for world content (`.data.sql` sidecars and `world/tables.txt`, which generate `world/data/0001_seed_world_content.sql`; table structure is the Schemata model in code). After editing a sidecar or the deployed `world.db`, run `build_databases.py`: it writes `world.db`'s edits back and regenerates 0001, and refuses when both sides were edited or `world.db` predates the current 0001. Stop the server before building databases. Never put player data in it.
 - Your builds are for compile verification only; they increment nothing.
 
 ## UI Controls (CControls)
