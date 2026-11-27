@@ -397,3 +397,5 @@ Database source (HH-0149): the old per-table schema dumps are gone; the world co
 Tools (HH-0149): the world editing tools under tools/ open world.db through tools/world_db.py (HB_WORLD_DB, else the server's configured path) instead of the retired gamedata.db/MapInfo.db, and a wrong path is an error, never a new empty database. The port fixed the creation-item tool's durability column, the item rename tool's gender column, an emoji that crashed the drops scripts on this console, and removed table-structure changes the tools made themselves.
 
 A connection that closes before logging in no longer runs a character save (HH-0176), which logged foreign-key errors.
+
+Client internals (HH-0184 follow-up): the manufacture result value is held as an int, so a -100 result cannot read as 156 on platforms where char is unsigned. No visible change.
