@@ -325,3 +325,7 @@ The manufacture dialog no longer crashes when its recipe slot empties while it i
 The client's debug console shows coloured log lines without raw escape codes, however the client was started (HH-0078): it writes to its own console directly, and drops the colour codes when that console cannot show them.
 
 Server formulas now live in plain files (HH-0144): the 14 level, stat and regen formulas load from `formulas/level.json`, `stats.json` and `regen.json` beside the server instead of gamedata.db. A bad file stops the server at startup, and `reload formulas` refuses it and keeps the current formulas. The old formulas table is gone from gamedata.db, so gamedata.db is rebuilt on the next deploy; the exp-curve tool reads `level.json` too.
+
+The magic dialogs' circle strip and I-X highlights have their own sheet (HH-0085): they moved unchanged from the old sprite font file to `interface/magic_numerals`, and the client no longer loads `sprite_fonts`.
+
+Four unused frames are cleared from the crusade and inventory dialog sheets (HH-0079), with no frame renumbered; the original sheets are archived.
