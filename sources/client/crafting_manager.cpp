@@ -4,7 +4,6 @@
 #include "crafting_manager.h"
 #include "dialog_box_manufacture.h"
 #include "game.h"
-#include "object_id_range.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
@@ -74,8 +73,11 @@ void crafting_manager::handle_build_item_success(char* data)
 		v1 = pkt->item_id;
 		v2 = pkt->item_count;
 	}
-	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1,
-		hb::shared::object_id::is_player_id(v1) ? v1 : -1 * (v1 - 10000), 0);
+	// The packet's item_id field carries the product's result value (purity, or completion - 100). 3.82 decoded it
+	// with a signed test, so a negative value sent as is stays negative and 10000 + n reads as -n (HH-0184); it is
+	// not an object id
+	const int result_value = v1 < 10000 ? v1 : -(v1 - 10000);
+	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1, result_value, 0);
 	// the packet's item_count field carries the built item's type (HH-0073)
 	m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_done_item_type = v2;
 	m_game->add_event_list(NOTIFY_MSG_HANDLER42, 10);

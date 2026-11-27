@@ -387,3 +387,5 @@ Server internals (HH-0149): map_loaders reformatted to the project brace style a
 Manufacturing works again (HH-0181): the client recipe file is generated from the server's recipe table (sources/build_tools/gen_client_recipes.py) with item ids, and the client matches ingredients by id as the server does, so recipes show their real names and can be built. The unused sprite columns are gone, and three recipes now read their correct maximum skill.
 
 The manufacture result for a material shows its purity as a number again (HH-0182), as 3.82 did, instead of a stray letter.
+
+A manufactured weapon's completion reads as 3.82 showed it (HH-0184): a -100 result shows 0% instead of 216%. The client now decodes the value as signed, as 3.82 did.
