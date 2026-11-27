@@ -431,3 +431,5 @@ Login server (HH-0193): a login connection that sends no complete message within
 Server internals (HH-0196): removed the logout-hack check field, which nothing had read since the switch to async sockets. No behaviour change.
 
 Skills dialog (HH-0198): rows use the original 3.82 colours again: dark blue for usable skills, white when hovered, near-black for unusable ones, with no drop shadow.
+
+Front-end (HH-0199): the client version text is anchored to the bottom-left corner of the window at every resolution and aspect, on the copyright line row.

@@ -4068,9 +4068,13 @@ void CGame::retrieve_item_handler(char* data)
 
 void CGame::draw_version()
 {
-	std::string G_cTxt;
-	G_cTxt = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
-	hb::shared::text::draw_text(GameFont::Default, 12, (LOGICAL_HEIGHT() - 12 - 14), G_cTxt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
+	// Anchored to the visible screen's bottom-left corner, not the logical canvas, so it stays at the left edge
+	// whatever the window's resolution or aspect
+	const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
+	const hb::shared::render::screen_extent extent = m_Renderer->get_screen_extent();
+	const int x = static_cast<int>(extent.x) + 12;
+	const int y = static_cast<int>(extent.y + extent.height) - 12 - 14;
+	hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
 }
 
 char CGame::get_official_map_name(const char* map_name, char* name)
