@@ -1,0 +1,24 @@
+{
+  "id": "HH-0239",
+  "summary": "Map drawing overhaul: map stutters with vsync off while entities stay smooth",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T23:24:00Z",
+  "updated": "2026-11-27T23:24:05Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0140"
+    ]
+  },
+  "body": "User, 2026-11-27: \"When moving with vsync off - map frames lag/stutter but the player and entities move fine - that means the map drawing needs a complete overhaul\". Earlier the same day: \"I just tested movement - vsync is much smoother - but it needs to be smooth at all frames - as much as it can be.\" (d-062).\n\nSo with vsync off the map layer (tiles / background / static objects) stutters while the player and entities, drawn in the same frame, move smoothly. That points at the map draw using a different camera position, a different time base, a cached background refreshed at another cadence, or integer/tile-quantized scrolling - not at the frame pacing as a whole (unverified until measured).\n\n| fact | status |\n|---|---|\n| map stutters with vsync off, entities smooth | user-observed, 2026-11-27 |\n| vsync on is much smoother | user-observed |\n| cause | unknown - to measure |\n\n**Plan first:** a plan in `.claude/design/plans/` (map rendering today: camera source, background cache, scroll update cadence, draw order, per frame vs per tick; what differs from the entity path; the overhaul design; measurements before and after with frame_trace at several caps, vsync off and on).\n\n**Done when:** the map scrolls as smoothly as the entities at every frame rate and cap, vsync on or off (d-062), measured with frame_trace and seen by the user.\n\nSource: user messages, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"Sorry map tiles*\" - it is the map tiles that stutter.\n"
+}

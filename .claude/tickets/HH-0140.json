@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-27T23:23:42Z",
+  "updated": "2026-11-27T23:24:14Z",
   "links": {
     "commits": [
       "11aef10a",
@@ -86,6 +86,11 @@
       "author": "pm",
       "at": "2026-11-27T17:23:42Z",
       "body": "**User ruling, 2026-11-27 (d-053):** \"Skipping is fine only when catching up to where it should be.\" The animator (animator.cpp update loop) already behaves this way: one frame per frame time in normal play, several frames in one update only after a stall, with crossed frame events still firing."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T23:24:13Z",
+      "body": "d-061 check against the official 2.20 client (Original-Helbreath/2.20-Client-Source, MapData.cpp at 0bd95d07, CMapData constructor, 530 assignments replayed in file order).\n\nResult (measured, `.claude/tools/scripts/hh0140_match_220.py --dry-run`): animations.json already equals 2.20 for every NPC owner type 2.20 tables. 60 types (10-69), 291 listed cells, 0 frame_ms differences, 0 frame-count differences, 0 cells where 2.20 has 0 ms over a non-zero of ours, 0 2.20 clips ours does not list. The re-baseline was done earlier today by b1968d99 (HH-0173, d-052); the \"Data finding\" above (Slime 63 vs 120 and so on) predates it and is stale. The built-in fallback legacy_frame_table.cpp also equals 2.20 for 10-69 (measured, one-off check), so the Debug compare stays quiet.\n\nNot in 2.20 (DEF_TOTALCHARACTERS 80, tabled only to 69), kept as ours: 70-91, 99, 110 (24 types).\n\n2.20 quirks, replayed as written: line 664 (under McGaffin, 67) and line 688 (under Devlin, 69) both set type 68's Move max frame to 3. Devlin's Move therefore keeps 8 frames in 2.20; ours lists 8, so it matches.\n\n`--apply` writes nothing (no difference). `--verify`: 87 kinds, 0 range problems. Client Debug build `-NoDeploy`: succeeded, 0 warnings, 0 errors. hh0140_gen_animations.py --check has reported both files differing since b1968d99; its docstring now says so."
     }
   ],
   "goals": [
@@ -408,6 +413,41 @@
           "status": "done",
           "started": "2026-11-26T22:32:42Z",
           "done": "2026-11-26T22:32:42Z"
+        }
+      ]
+    },
+    {
+      "id": "G9",
+      "title": "d-061: NPC frame times match the official 2.20 client",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Extract 2.20 MapData.cpp m_stFrame table (2.20-Client-Source @0bd95d07) and diff vs animations.json (hh0140_match_220.py)",
+          "status": "done",
+          "started": "2026-11-27T23:23:56Z",
+          "done": "2026-11-27T23:23:57Z"
+        },
+        {
+          "id": "S2",
+          "title": "Classify owner types: 10-69 tabled in 2.20, 70+ added after 2.20 (kept)",
+          "status": "done",
+          "started": "2026-11-27T23:23:57Z",
+          "done": "2026-11-27T23:23:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Apply 2.20 frame_ms to NPC rows (dry-run, then apply)",
+          "status": "done",
+          "started": "2026-11-27T23:23:57Z",
+          "done": "2026-11-27T23:23:58Z"
+        },
+        {
+          "id": "S4",
+          "title": "Verify loader ranges and client Debug build",
+          "status": "done",
+          "started": "2026-11-27T23:23:58Z",
+          "done": "2026-11-27T23:24:14Z"
         }
       ]
     }
