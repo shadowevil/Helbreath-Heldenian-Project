@@ -21,6 +21,7 @@ endif()
 # ---------------------------------------------------------------------------
 set(SERVER_SOURCES
     account_sqlite_store.cpp
+    operator_store.cpp
     action/action_pipeline.cpp
     action/action_state.cpp
     action/broadcast.cpp
@@ -47,6 +48,8 @@ set(SERVER_SOURCES
     db/gamedata_schema.cpp
     db/logistics_log.cpp
     db/logistics_schema.cpp
+    db/player_database.cpp
+    db/player_schema.cpp
     db/war_state.cpp
     db/world_content.cpp
     db/world_model.cpp
@@ -160,9 +163,9 @@ endif()
 # Build ID header (CMake binary dir) and release seed include dirs, regenerated before every build
 hb_add_versioning(HelbreathServer)
 
-# Schema headers from sources/database (gamedata/mapinfo fingerprints, account baseline + migrations), written
-# before every build into the same per-channel folder hb_add_versioning puts on the include path. Header
-# only: no DB is built or touched. Rewritten only when the content changes.
+# Schema header from sources/database (gamedata/mapinfo fingerprints), written before every build into the same
+# per-channel folder hb_add_versioning puts on the include path. Header only: no DB is built or touched.
+# Rewritten only when the content changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 string(TOLOWER ${HB_ACTIVE_ENVIRONMENT} HB_SERVER_CHANNEL_DIR)
 set(HB_SERVER_GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated/${HB_SERVER_CHANNEL_DIR})
@@ -170,9 +173,8 @@ add_custom_target(HelbreathServer_schema ALL
     COMMAND ${Python3_EXECUTABLE} ${HB_BUILD_TOOLS_DIR}/gen_server_schema.py
         --environment ${HB_ACTIVE_ENVIRONMENT}
         --schema-out ${HB_SERVER_GENERATED_DIR}/schema_sql_generated.h
-        --account-out ${HB_SERVER_GENERATED_DIR}/account_schema_generated.h
-    BYPRODUCTS ${HB_SERVER_GENERATED_DIR}/schema_sql_generated.h ${HB_SERVER_GENERATED_DIR}/account_schema_generated.h
-    COMMENT "Writing the schema headers for HelbreathServer"
+    BYPRODUCTS ${HB_SERVER_GENERATED_DIR}/schema_sql_generated.h
+    COMMENT "Writing the schema header for HelbreathServer"
     VERBATIM)
 add_dependencies(HelbreathServer HelbreathServer_schema)
 

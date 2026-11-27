@@ -18,7 +18,7 @@ namespace hb::server::db
 	// gamedata.db (paths.databases.gamedata) holds runtime state the server writes as it runs (HH-0147, d-044): today
 	// the war state (war_state.h). It has no migrations and no seed data: a missing file is created at the next start,
 	// empty but for the one-time import of the war files below. Not the generated gamedata.db beside the server, which
-	// still holds the operator tables until they move to player.db (HH-0146).
+	// the server no longer reads (its operator tables moved to player.db in HH-0146).
 	[[nodiscard]] const schemata::Model& gamedata_model();
 
 	// Where the server before HH-0147 kept its war state (CrusadeGUID.txt, ApocalypseGUID.txt, HeldenianGUID.txt),

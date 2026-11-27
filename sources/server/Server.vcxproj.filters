@@ -60,6 +60,9 @@
     <ClInclude Include="account_sqlite_store.h">
       <Filter>Database</Filter>
     </ClInclude>
+    <ClInclude Include="operator_store.h">
+      <Filter>Database</Filter>
+    </ClInclude>
     <ClInclude Include="database_gate.h">
       <Filter>Database</Filter>
     </ClInclude>
@@ -479,6 +482,8 @@
     <ClInclude Include="db\gamedata_schema.h" />
     <ClInclude Include="db\logistics_log.h" />
     <ClInclude Include="db\logistics_schema.h" />
+    <ClInclude Include="db\player_database.h" />
+    <ClInclude Include="db\player_schema.h" />
     <ClInclude Include="db\table_builder.h" />
     <ClInclude Include="db\war_state.h" />
     <ClInclude Include="db\world_content.h" />
@@ -492,6 +497,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="account_sqlite_store.cpp">
+      <Filter>Database</Filter>
+    </ClCompile>
+    <ClCompile Include="operator_store.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="database_gate.cpp">
@@ -660,6 +668,8 @@
     <ClCompile Include="db\gamedata_schema.cpp" />
     <ClCompile Include="db\logistics_log.cpp" />
     <ClCompile Include="db\logistics_schema.cpp" />
+    <ClCompile Include="db\player_database.cpp" />
+    <ClCompile Include="db\player_schema.cpp" />
     <ClCompile Include="db\war_state.cpp" />
     <ClCompile Include="db\world_content.cpp" />
     <ClCompile Include="db\world_model.cpp" />

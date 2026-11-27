@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:45Z",
-  "updated": "2026-11-27T04:35:28Z",
+  "updated": "2026-11-27T08:21:34Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,6 +23,13 @@
     ]
   },
   "body": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store and database_gate's read-only rule; shrink build_databases.py to seed/migration export; port the `tools/` editors to the new files.\n\n**Done when:** no code opens the old databases and the tools work on world.db.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**From HH-0144 G4, 2026-11-26:** formulas now load from staged/server/formulas/*.json. Left for this phase: drop the gamedata.db `formulas` table and sources/database/gamedata/formulas.sql + formulas.data.sql (now a second copy of the files); tools/exp_curve/app.py:58 still reads `SELECT expression FROM formulas WHERE formula_id = 'level_exp'` and must read formulas/level.json instead.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T08:21:34Z",
+      "body": "**2026-11-27 (server-editor, from the HH-0146 Opus review, notes 4 and 5):** Also in scope here:\n- Replace player_database.h's sqlite3-shaped adapter (raw `player_stmt*` with `player_finalize` = delete) with RAII statements (`std::unique_ptr`).\n- Move operator_store.cpp's legacy style to the project standard (snake_case, no C buffers).\n- Remove what HH-0146 left with no callers: `EnsureGameConfigDatabase`, the database_gate pieces, and the schema-only branches of extract/verify."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

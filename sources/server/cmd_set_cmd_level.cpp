@@ -1,7 +1,7 @@
 #include "cmd_set_cmd_level.h"
 #include "server_console.h"
 #include "game.h"
-#include "game_config_sqlite_store.h"
+#include "operator_store.h"
 #include <cstring>
 #include <cstdlib>
 #include "log.h"
@@ -75,13 +75,7 @@ void CmdSetCmdLevel::execute(CGame* game, const char* args)
 	}
 
 	// Save to DB
-	sqlite3* configDb = nullptr;
-	std::string dbPath;
-	if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-	{
-		SaveCommandPermissions(configDb, game);
-		CloseGameConfigDatabase(configDb);
-	}
+	SaveCommandPermissions(hb::server::db::open_player_database(), game);
 
 	hb::console::success("Command '/{}' now requires admin level {}", cmd_name, level);
 	hb::logger::log<hb::log_channel::commands>("setcmdlevel: /{} set to level {}", cmd_name, level);

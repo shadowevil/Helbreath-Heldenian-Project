@@ -3,13 +3,10 @@
 
 Per table: the sqlite_master sql text (table + indexes/triggers), the row count
 and a SHA-256 over the rows ordered by primary key. The originals are opened
-read-only and immutable.
-
-Account databases are compared on structure only (their sidecars are empty by
-design); the sidecars are additionally required to be empty.
+read-only and immutable. Player data (player.db) is not part of the SQL directory.
 
 Usage:
-    python verify_roundtrip.py [--db gamedata|mapinfo|account|all]
+    python verify_roundtrip.py [--db gamedata|mapinfo|all]
 Exit status is non-zero when any line is FAIL.
 """
 

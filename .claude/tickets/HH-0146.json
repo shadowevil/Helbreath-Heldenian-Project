@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-27T06:03:46Z",
+  "updated": "2026-11-27T08:21:40Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,46 +23,63 @@
     ]
   },
   "body": "Merge `accounts/<name>.db` into `player.db` with a read-only importer beside the originals: per-table row counts and digests, password hash/salt byte-equal (only equality logged), name collision check, dry-run then verify, cut over by config; operator tables move here (d-044); sql_release bump at cutover (d-044). `accounts/` retired only on the user's word.\n\n**Done when:** every account and character loads and logs in from player.db, verified.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T07:56:36Z",
+      "body": "**2026-11-27 (server-editor, Opus; checkpoints 6e59a0a8 and earlier cycle layers, 24be8441 for the simplify pass): code done, verified on copies; live cutover is the PM's step.**\n\n- Importer `sources/database/import_player_db.py` (read-only against its sources, `--dry-run`, `--verify`). On a byte-identical copy of the live data (backup `.claude/scratch/editor/hh-0146/backup-20261127-010321/`, SHA256SUMS.txt): 9 accounts, 14 characters, 150 items, 37 bank, 700 positions, 700 equips, 1400 magic, 840 skill mastery, 840 skill SSN, 0 block list, 1 admin, 12 command permissions, 1 banned IP. Every table has equal digests; password hash and salt are byte-equal for 9 of 9; 0 mismatches; 0 foreign key problems; integrity ok; source hashes unchanged (measured). 17 of 17 negative tests pass.\n- The server reads players only from player.db (`paths.databases.player`), with no dual path. The operator tables live in player.db, and a ban appends to banned_list (bannedlist.cfg is no longer written). event_schedule is dropped (HH-0157). sql_release 0.0.1 -> 0.1.0-alpha (d-044).\n- Scratch server on the imported player.db, real client (bridge 8892, scratch ports 2512/9918):\n  - hhtest5127, hhtest0135 and htest8489 (slot 3) log in and enter the world at the imported positions.\n  - A walk persisted across logout and re-login (55,61 -> 56,63).\n  - A scratch-only account was created; a character created (child rows 50/50/100/60/60/7) and deleted (all child rows gone); the password changed, the old one refused and the new one accepted.\n- Windows and Linux server builds clean (measured).\n- Still open: G2 S2 and G3 S3 on the live data, at the cutover with the server stopped (steps in the editor's report). G4 waits for the user."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T08:04:01Z",
+      "body": "**2026-11-27 follow-up (server-editor):**\n- **Save round-trip:** verify of the played scratch player.db against the source copies shows 11 mismatches, all expected:\n  - the scratch-only account;\n  - hp, mp, hunger and position on the three characters that entered the world;\n  - one item's durability;\n  - created_at on each saved character, which is pre-existing behaviour (the snapshot upsert binds the save time, as in HEAD).\n  - The other tables have equal digests (measured).\n- **Shared connection:** every BEGIN path rolls back and finalizes on every return. SaveBlockList now rolls back on a failed COMMIT (checkpoint 24be8441 layer).\n- **Final binary:** builds after the /simplify dedup boot on the scratch player.db. Schema unchanged; Accounts 10 (9 imported + the scratch one); Characters 14; config hashes unchanged. hhtest5127 entered dglv2 at the persisted (56,63). Windows and Linux builds clean (measured).\n- **Not exercised at runtime:** the ban append, the admin auto-IP save and set-cmd-level saves (code reviewed only)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T08:21:34Z",
+      "body": "**2026-11-27 review fixes (server-editor; same checkpoints 6e59a0a8 / fa6b653c / 24be8441, new files unguardable):**\n- **Must-fix 1 (cross-account delete):** `delete_character` refuses unless the name is one of the account's characters. It logs on the security channel, and the line reached `logistics.db` audit_events (measured). `DeleteCharacterData(db, account, name)` deletes `WHERE character_name = ? AND account_name = ?` (both NOCASE) and returns false unless exactly one row went.\n  - Negative test on a scratch server with the live-data import, using a forged RequestDeleteCharacter frame: account A deleting B's character gets no CharacterDeleted reply and B's 1 + 328 rows stay.\n  - Control: the same path deletes A's own character (1 + 327 rows gone).\n  - The scoped SQL on a copy changes 0 rows (measured).\n- **Should-fix 2:** `load_player_data_from_db` refuses a character whose account_name differs from the logged-in account, logging on the security channel. The normal path passes (Fx5127 entered). The refusal itself was not exercised: it needs a forged game-server enter.\n- **3:** character creation runs in one transaction, and the class check now comes before any write. A forged create with class 9 is answered NewCharacterFailed and leaves no rows; the class-1 control writes 1 + 327 rows (measured).\n- **6:** `player_db::begin()/commit()/rollback()`, with `player_begin/commit/rollback` loggers. `exec()` refuses BEGIN, COMMIT, ROLLBACK, END, SAVEPOINT and RELEASE.\n- **7:** the SaveBlockList comment is corrected (Schemata's commit() rolls back before it throws), and the redundant rollback is removed.\n- **8:** `<utility>` is included in player_database.h.\n- **10:** the importer folds ASCII only, as SQLite NOCASE does.\n- **12:** the default mode verifies `<out>.importing` and renames it only on pass.\n- **Importer tests:** 19 of 19 pass, including new ones for non-ASCII case-only names (now distinct) and a forced verify failure (leaves .importing, no player.db). The live-data copies re-import with 0 mismatches (measured).\n- **Builds:** Windows Debug has 0 errors and 1 warning, LNK4098 (LIBCMT). It comes from the prebuilt release libraries sqlite3_x64.lib / sch_core / sch_sqlite, which my link inputs do not change, and it shows on a full link (derived). Linux nodeploy is clean.\n- **Real client on the scratch server:** hhtest5127 / Fx5127 entered at the imported (55,61); a walk to (56,63) was saved on disconnect.\n- Uncommitted; nothing live."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Importer",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Read-only importer beside the originals",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:56:20Z",
+          "done": "2026-11-27T07:56:20Z"
         },
         {
           "id": "S2",
           "title": "Per-table row counts and digests",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:56:21Z",
+          "done": "2026-11-27T07:56:21Z"
         },
         {
           "id": "S3",
           "title": "Password hash and salt byte-equal; name collision check",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:56:21Z",
+          "done": "2026-11-27T07:56:21Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Dry-run and verify",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Dry-run then verify on the deployed accounts",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:56:21Z",
+          "done": "2026-11-27T07:56:21Z"
         },
         {
           "id": "S2",
@@ -76,21 +93,21 @@
     {
       "id": "G3",
       "title": "Cutover",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Cut over by config; operator tables move to player.db",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:56:21Z",
+          "done": "2026-11-27T07:56:21Z"
         },
         {
           "id": "S2",
           "title": "sql_release bump at cutover (d-044)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:56:21Z",
+          "done": "2026-11-27T07:56:21Z"
         },
         {
           "id": "S3",
@@ -98,6 +115,13 @@
           "status": "pending",
           "started": null,
           "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Opus review fixes: account-scoped delete, load ownership check, create transaction, named transactions, importer NOCASE and .importing",
+          "status": "done",
+          "started": "2026-11-27T08:21:40Z",
+          "done": "2026-11-27T08:21:40Z"
         }
       ]
     },

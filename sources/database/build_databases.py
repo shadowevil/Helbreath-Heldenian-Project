@@ -6,7 +6,9 @@ Reads sources/database/<db>/<table>.sql (structure) and <table>.data.sql (rows) 
     <header-out>  schema_sql_generated.h  (untracked; per-DB schema text + fingerprint,
                   constexpr std::string_view in hb::server::schema)
 
-Account databases are runtime state (password hashes) and are never built or touched.
+Player data (player.db: accounts, password hashes, the operator tables) is runtime state and is never built or
+touched. Since HH-0146 the server reads neither generated DB's operator or player rows; gamedata.db is kept for
+the tools and the old binary until HH-0149 retires it.
 
 STOP THE SERVER FIRST, on every OS. On Windows a DB the server holds open cannot be replaced; on Linux
 the rename succeeds and every later server write goes to the old, unlinked file and is lost. The build
@@ -17,10 +19,13 @@ The `meta` table of each DB keeps the rows from its sidecar (schema_version stay
 stops reading it, Phase F) and gains the generated keys: sql_release, schema_fingerprint, channel,
 version. All of them are deterministic, so an unchanged source rebuilds to an identical DB.
 
-Operator state: the rows of admins, banned_list and admin_command_permissions (gamedata) are carried
-over from the existing target DB on every rebuild (columns matched by name); the sidecars only seed a
-DB that does not exist yet. With --verify they are carried from the --compare-dir DB. A new schema that
-drops an operator column holding data is refused unless --force.
+Operator state: tables listed in OPERATOR_TABLES are carried over from the existing target DB on every
+rebuild (columns matched by name); the sidecars only seed a DB that does not exist yet. With --verify they
+are carried from the --compare-dir DB. A new schema that drops an operator column holding data is refused
+unless --force. None are listed since HH-0146: admins, banned_list and admin_command_permissions moved to
+player.db (sources/database/import_player_db.py), and event_schedule was dropped (HH-0157). A gamedata.db
+generated before that still holds those tables, so the guard refuses to overwrite it; after the import, pass
+--force (do NOT run extract_databases.py on it, which would write the dropped tables back into the source).
 
 Overwrite guard: after each build a sidecar <db>.generated.json records the content digest of the
 generated DB (sqlite_master text + per-table row hashes, same logic as verify_roundtrip.py, leaving out
@@ -79,8 +84,9 @@ DEFAULT_VERIFY_DIR = os.path.join(REPO_ROOT, ".claude", "scratch", "build_databa
 BUILD_KEYS = ["gamedata", "mapinfo"]
 CHANNELS = ["DEV", "TEST", "PROD"]
 GENERATED_META_KEYS = ["sql_release", "schema_fingerprint", "channel", "version"]
-# Runtime-written tables whose live rows are operator state: carried across rebuilds, not guarded.
-OPERATOR_TABLES = {"gamedata": ["admin_command_permissions", "admins", "banned_list"]}
+# Runtime-written tables whose live rows are operator state: carried across rebuilds, not guarded. Empty since
+# HH-0146 moved the operator tables to player.db.
+OPERATOR_TABLES = {}
 STATE_SUFFIX = ".generated.json"
 DIGEST_FORMAT = 2
 SQLITE_SIDECARS = ["-journal", "-wal", "-shm"]

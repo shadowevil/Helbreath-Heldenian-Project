@@ -47,19 +47,13 @@ struct attribute_secondary_type_entry
 };
 
 // Opens the generated gamedata.db (never creates it) after checking its meta against this binary; see
-// database_gate.h. *outCreated is always false; it is kept for the existing callers.
-// Only the operator tables (admins, permissions, banned list) are read from it; the content loaders
-// below (content_source) read world.db (hb::server::db::open_world_content()).
+// database_gate.h. *outCreated is always false. Nothing reads it since HH-0146 (the operator tables moved to
+// player.db, operator_store.h); it goes with the legacy stores in HH-0149. The content loaders below
+// (content_source) read world.db (hb::server::db::open_world_content()).
 bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems);
 bool LoadItemConfigs(hb::server::db::content_source& db, CItem** itemList, int maxItems);
 bool LoadActiveMaps(hb::server::db::content_source& db, CGame* game);
-bool SaveBannedListConfig(sqlite3* db, const CGame* game);
-bool LoadBannedListConfig(sqlite3* db, CGame* game);
-bool SaveAdminConfig(sqlite3* db, const CGame* game);
-bool LoadAdminConfig(sqlite3* db, CGame* game);
-bool SaveCommandPermissions(sqlite3* db, const CGame* game);
-bool LoadCommandPermissions(sqlite3* db, CGame* game);
 bool SaveNpcConfigs(sqlite3* db, const CGame* game);
 bool LoadNpcConfigs(hb::server::db::content_source& db, CGame* game);
 bool LoadDropTables(hb::server::db::content_source& db, CGame* game);

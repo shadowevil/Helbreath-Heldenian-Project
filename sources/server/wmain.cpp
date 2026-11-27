@@ -22,6 +22,7 @@
 #include "version.h"
 #include "db/database_set.h"
 #include "db/logistics_log.h"
+#include "db/player_database.h"
 #include "db/war_state.h"
 #include "db/world_content.h"
 #include "db/world_schema.h"
@@ -246,6 +247,9 @@ int main(int argc, char** argv)
 		database_files.path(hb::server::db::schema_kind::gamedata));
 	hb::server::db::set_logistics_connection(schemata_databases.connection(hb::server::db::schema_kind::logistics),
 		database_files.path(hb::server::db::schema_kind::logistics));
+	// accounts, characters and the operator tables (HH-0146)
+	hb::server::db::set_player_connection(schemata_databases.connection(hb::server::db::schema_kind::player),
+		database_files.path(hb::server::db::schema_kind::player));
 
 	// Create I/O service pool
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
@@ -257,6 +261,7 @@ int main(int argc, char** argv)
 		hb::logger::error("Server initialization failed");
 		hb::server::db::set_world_content(nullptr, {});
 		hb::server::db::set_gamedata_connection(nullptr, {});
+		hb::server::db::set_player_connection(nullptr, {});
 		hb::server::db::close_logistics();
 		schemata_databases.close();
 		hb::logger::shutdown();
@@ -340,6 +345,7 @@ int main(int argc, char** argv)
 
 	hb::server::db::set_world_content(nullptr, {});
 	hb::server::db::set_gamedata_connection(nullptr, {});
+	hb::server::db::set_player_connection(nullptr, {});
 	hb::server::db::close_logistics();
 	schemata_databases.close();
 

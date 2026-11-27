@@ -155,10 +155,6 @@ namespace hb::server::config
 	// values; a changed restart key keeps its running value and is logged as needing a restart.
 	[[nodiscard]] std::optional<loaded_server_config> reload_server_config_files(const loaded_server_config& current);
 
-	// Create gameconfigs/ and its default files (an empty bannedlist.cfg) when missing.
-	// Existing files are never touched. Returns false (and logs) when one cannot be created.
-	bool ensure_game_config_defaults();
-
 	// Write the commented template (what a missing server.json is created from) to `file` and return true; on
 	// failure fill `error`. Touches no database or socket and does not log: the `--write-config-template` flag
 	// uses it so a check can diff the result against staged/server/server.json (HH-0156).

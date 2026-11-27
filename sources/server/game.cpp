@@ -25,12 +25,12 @@
 #include "fishing_manager.h"
 #include "mining_manager.h"
 #include "account_sqlite_store.h"
+#include "operator_store.h"
 #include "game_config_sqlite_store.h"
 #include "map_info_sqlite_store.h"
 #include "db/logistics_log.h"
 #include "db/world_content.h"
 #include "formula_files.h"
-#include "sqlite3.h"
 #include "packet/shared_packets.h"
 #include "sha256.h"
 #include "shared_calculations.h"
@@ -517,7 +517,6 @@ bool CGame::accept(class hb::shared::net::ASIOSocket* x_sock)
 	int totalip = 0, a;
 	class hb::shared::net::ASIOSocket* tmp_sock;
 	char i_pto_ban[21];
-	FILE* file;
 	bool close_conn = false;
 
 	if (m_is_game_started == false)
@@ -562,25 +561,17 @@ bool CGame::accept(class hb::shared::net::ASIOSocket* x_sock)
 					if (totalip > 9) {
 						std::memset(i_pto_ban, 0, sizeof(i_pto_ban));
 						strcpy(i_pto_ban, m_client_list[i]->m_ip_address);
-						//opens cfg file
-						file = fopen("gameconfigs/bannedlist.cfg", "a");
-						//shows log
 						hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
-						//modifys cfg file
-						if (file != nullptr)
-						{
-							fprintf(file, "banned-ip = %s\n", i_pto_ban);
-							fclose(file);
-						}
-						else
-						{
-							hb::logger::error("Cannot append to gameconfigs/bannedlist.cfg");
-						}
+						// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
+						AddBannedIp(hb::server::db::open_player_database(), i_pto_ban);
 
-						//updates bannedlist.cfg on the server
+						// the first free slot of the live list
 						for(int x = 0; x < MaxBanned; x++)
 							if (strlen(m_banned_list[x].banned_ip_address) == 0)
+							{
 								strcpy(m_banned_list[x].banned_ip_address, i_pto_ban);
+								break;
+							}
 
 						close_conn = true;
 					}
@@ -640,7 +631,6 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 {
 	int totalip = 0, a;
 	char i_pto_ban[21];
-	FILE* file;
 	bool close_conn = false;
 
 	if (m_is_game_started == false) return false;
@@ -681,21 +671,17 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 				if (totalip > 9) {
 					std::memset(i_pto_ban, 0, sizeof(i_pto_ban));
 					strcpy(i_pto_ban, m_client_list[i]->m_ip_address);
-					file = fopen("gameconfigs/bannedlist.cfg", "a");
 					hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
-					if (file != nullptr)
-					{
-						fprintf(file, "banned-ip = %s\n", i_pto_ban);
-						fclose(file);
-					}
-					else
-					{
-						hb::logger::error("Cannot append to gameconfigs/bannedlist.cfg");
-					}
+					// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
+					AddBannedIp(hb::server::db::open_player_database(), i_pto_ban);
 
+					// the first free slot of the live list
 					for(int x = 0; x < MaxBanned; x++)
 						if (strlen(m_banned_list[x].banned_ip_address) == 0)
+						{
 							strcpy(m_banned_list[x].banned_ip_address, i_pto_ban);
+							break;
+						}
 
 					close_conn = true;
 				}
@@ -1033,7 +1019,6 @@ bool CGame::init()
 	}
 	m_server_config_fresh = false;
 	apply_server_config(m_loaded_server_config.values);
-	ensure_game_config_defaults();
 
 	// The formula files (d-044 amendment); the scaling profiles join them from world.db below
 	if (!hb::server::load_formula_files(std::filesystem::path(hb::server::formulas_folder), m_formula_engine))
@@ -1042,29 +1027,19 @@ bool CGame::init()
 		return false;
 	}
 
-	// the generated gamedata.db beside the server (not paths.databases.gamedata): the operator tables, until they move
-	// to player.db (HH-0146)
+	// The operator tables: player.db, through database_set's player connection (HH-0146)
 	{
-		sqlite3* operator_db = nullptr;
-		std::string operator_db_path;
-		bool operator_db_created = false;
-		if (!EnsureGameConfigDatabase(&operator_db, operator_db_path, &operator_db_created)) {
-			hb::logger::error("Cannot start server: gamedata.db unavailable");
-			return false;
-		}
-		if (operator_db_created) {
-			hb::logger::error("Cannot start server: gamedata.db missing configuration data");
-			CloseGameConfigDatabase(operator_db);
+		account_db* operator_db = hb::server::db::open_player_database();
+		if (operator_db == nullptr) {
+			hb::logger::error("Cannot start server: the player database is unavailable");
 			return false;
 		}
 		if (!LoadBannedListConfig(operator_db, this)) {
-			hb::logger::error("Cannot start server: banned list unavailable in gamedata.db");
-			CloseGameConfigDatabase(operator_db);
+			hb::logger::error("Cannot start server: banned list unavailable in {}", hb::server::db::player_database_file());
 			return false;
 		}
 		LoadAdminConfig(operator_db, this);
 		LoadCommandPermissions(operator_db, this);
-		CloseGameConfigDatabase(operator_db);
 	}
 
 	// The static content: world.db, through database_set's world connection
@@ -1343,15 +1318,6 @@ bool CGame::init()
 				}
 			}
 		}
-	}
-
-	// Only now that the gamedata gate, the world content and formula validation passed: a refused start never migrates
-	// an account DB. Every account DB is brought to the current migration level before any login.
-	const account_upgrade_stats account_dbs = upgrade_account_databases();
-	hb::logger::log("Account databases: {} ready, {} refused", account_dbs.ready, account_dbs.refused.size());
-	for (const auto& name : account_dbs.refused)
-	{
-		hb::logger::warn("- Account '{}' cannot log in until its database is fixed (see the error above)", name);
 	}
 
 	compute_config_hashes();
@@ -1758,13 +1724,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key)
 			m_admin_list[admin_idx].approved_ip[20] = '\0';
 			hb::logger::log("Admin IP auto-set: account={} ip={}", account_name, m_client_list[client_h]->m_ip_address);
 
-			sqlite3* configDb = nullptr;
-			std::string dbPath;
-			if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-			{
-				SaveAdminConfig(configDb, this);
-				CloseGameConfigDatabase(configDb);
-			}
+			SaveAdminConfig(hb::server::db::open_player_database(), this);
 
 			m_client_list[client_h]->m_admin_index = admin_idx;
 			m_client_list[client_h]->m_admin_level = m_admin_list[admin_idx].m_admin_level;
@@ -4544,15 +4504,20 @@ bool CGame::load_player_data_from_db(int client_h)
 {
 	if (m_client_list[client_h] == 0) return false;
 
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	if (!EnsureAccountDatabase(m_client_list[client_h]->m_account_name, &db, dbPath)) {
+	account_db* db = hb::server::db::open_player_database();
+	if (db == nullptr) {
 		return false;
 	}
 
 	AccountDbCharacterState state = {};
 	if (!LoadCharacterState(db, m_client_list[client_h]->m_char_name, state)) {
-		CloseAccountDatabase(db);
+		return false;
+	}
+	// player.db holds every account's characters: only the logged-in account's character loads
+	if (hb_stricmp(state.account_name, m_client_list[client_h]->m_account_name) != 0) {
+		hb::logger::warn<hb::log_channel::security>("Character load refused: '{}' belongs to another account than '{}'",
+			hb::server::escape_log_text(m_client_list[client_h]->m_char_name),
+			hb::server::escape_log_text(m_client_list[client_h]->m_account_name));
 		return false;
 	}
 
@@ -4573,7 +4538,6 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 	if (m_client_list[client_h]->m_map_index == -1) {
 		hb::logger::log("Player '{}' tried to enter unknown map: {}", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
-		CloseAccountDatabase(db);
 		return false;
 	}
 
@@ -4870,14 +4834,13 @@ bool CGame::load_player_data_from_db(int client_h)
 	m_client_list[client_h]->m_blocked_accounts_list.clear();
 	m_client_list[client_h]->m_block_list_dirty = false;
 	std::vector<std::pair<std::string, std::string>> blocks;
-	if (LoadBlockList(db, blocks)) {
+	if (LoadBlockList(db, m_client_list[client_h]->m_account_name, blocks)) {
 		for (const auto& entry : blocks) {
 			m_client_list[client_h]->m_blocked_accounts.insert(entry.first);
 			m_client_list[client_h]->m_blocked_accounts_list.push_back(entry);
 		}
 	}
 
-	CloseAccountDatabase(db);
 	return true;
 }
 
@@ -12359,78 +12322,15 @@ void CGame::on_timer(char type)
 	}
 }
 
-namespace
-{
-	// HH-0145: true when gamedata.db's (no longer read) event_schedule rows say the same as server.json's events.*,
-	// so an operator who edited the table is told it no longer applies.
-	bool event_schedule_matches(sqlite3* db, const hb::server::config::server_config& cfg)
-	{
-		struct row
-		{
-			std::string type;
-			int index, day, start_hour, start_minute, end_hour, end_minute;
-			bool operator==(const row&) const = default;
-		};
-		std::vector<row> expected;
-		for (std::size_t i = 0; i < cfg.events.crusade.size(); ++i)
-		{
-			const auto& start = cfg.events.crusade[i];
-			expected.push_back({"crusade", static_cast<int>(i), start.day, start.hour, start.minute, -1, -1});
-		}
-		for (std::size_t i = 0; i < cfg.events.apocalypse.size(); ++i)
-		{
-			const auto& window = cfg.events.apocalypse[i];
-			expected.push_back({"apocalypse", static_cast<int>(i), window.day, window.start_hour, window.start_minute,
-				window.end_hour, window.end_minute});
-		}
-
-		std::vector<row> stored;
-		sqlite3_stmt* stmt = nullptr;
-		const char* sql = "SELECT event_type, schedule_index, day, start_hour, start_minute, end_hour, end_minute "
-			"FROM event_schedule WHERE event_type <> 'heldenian';"; // nothing reads heldenian rows; the table drop waits on a sql_release decision (HH-0157)
-		if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
-			return true; // no table: nothing to disagree with
-		const auto column_or_none = [stmt](int column)
-		{
-			return sqlite3_column_type(stmt, column) == SQLITE_NULL ? -1 : sqlite3_column_int(stmt, column);
-		};
-		while (sqlite3_step(stmt) == SQLITE_ROW)
-		{
-			const auto* type = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
-			stored.push_back({type != nullptr ? type : "", sqlite3_column_int(stmt, 1), sqlite3_column_int(stmt, 2),
-				sqlite3_column_int(stmt, 3), sqlite3_column_int(stmt, 4), column_or_none(5), column_or_none(6)});
-		}
-		sqlite3_finalize(stmt);
-
-		const auto order = [](const row& a, const row& b) { return std::tie(a.type, a.index) < std::tie(b.type, b.index); };
-		std::sort(expected.begin(), expected.end(), order);
-		std::sort(stored.begin(), stored.end(), order);
-		return expected == stored;
-	}
-}
-
 void CGame::on_start_game_signal()
 {
-	// The event schedule comes from server.json (events.*, applied by apply_server_config); gamedata.db's
-	// event_schedule table is no longer read (HH-0145)
+	// The event schedule comes from server.json (events.*, applied by apply_server_config)
 	bool loaded_crusade = false;
 	{
 		hb::server::db::content_source configDb = hb::server::db::open_world_content();
 		if (configDb && HasGameConfigRows(configDb, "crusade_structures")) {
 			loaded_crusade = LoadCrusadeConfig(configDb, this);
 		}
-	}
-
-	// event_schedule never moved to world.db; it is compared in gamedata.db
-	sqlite3* legacy_db = nullptr;
-	std::string legacy_db_path;
-	bool legacy_db_created = false;
-	if (EnsureGameConfigDatabase(&legacy_db, legacy_db_path, &legacy_db_created)) {
-		if (!legacy_db_created && !event_schedule_matches(legacy_db, m_loaded_server_config.values)) {
-			hb::logger::warn("gamedata.db event_schedule differs from server.json events.* - the table is no longer read; "
-				"the schedule in server.json (and server.local.json) applies");
-		}
-		CloseGameConfigDatabase(legacy_db);
 	}
 
 	if (!loaded_crusade) {
@@ -12687,21 +12587,16 @@ void CGame::global_update_configs(char config_type)
 
 void CGame::local_update_configs(char config_type)
 {
-	sqlite3* configDb = nullptr;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	if (!EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated) {
-		hb::logger::error("gamedata.db unavailable, cannot reload configs");
+	account_db* configDb = hb::server::db::open_player_database();
+	if (configDb == nullptr) {
+		hb::logger::error("the player database is unavailable, cannot reload configs");
 		return;
 	}
 
-	bool ok = false;
 	if (config_type == 3) {
-		ok = LoadBannedListConfig(configDb, this);
-		if (ok) hb::logger::log("BannedList updated successfully!");
+		if (LoadBannedListConfig(configDb, this)) hb::logger::log("BannedList updated successfully!");
 		else hb::logger::error("BannedList reload failed!");
 	}
-	CloseGameConfigDatabase(configDb);
 }
 
 void CGame::reload_npc_configs()
@@ -14247,41 +14142,27 @@ void CGame::enforce_max_level(int new_max)
 	if (online_count > 0)
 		hb::logger::log("enforce_max_level: clamped {} online character(s) to level {}", online_count, new_max);
 
-	// Offline characters — iterate all account DBs
+	// Offline characters — every character in player.db
 	int offline_count = 0;
-	std::error_code ec;
-	for (const auto& entry : std::filesystem::directory_iterator("accounts", ec))
+	if (account_db* db = hb::server::db::open_player_database())
 	{
-		if (!entry.is_regular_file() || entry.path().extension() != ".db")
-			continue;
-
-		std::string db_path = entry.path().string();
-		sqlite3* db = nullptr;
-		if (sqlite3_open(db_path.c_str(), &db) != SQLITE_OK)
-		{
-			if (db) sqlite3_close(db);
-			continue;
-		}
-
 		const char* sql =
 			"UPDATE characters SET "
 			"level = ?1, str = ?2, intl = ?2, vit = ?2, dex = ?2, mag = ?2, chr = ?2, "
 			"lu_pool = (?1 - 1) * ?3 - (?2 * 6 - ?4) "
 			"WHERE level > ?1";
 
-		sqlite3_stmt* stmt = nullptr;
-		if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK)
+		hb::server::db::player_stmt* stmt = nullptr;
+		if (player_prepare(db, sql, &stmt) == hb::server::db::player_ok)
 		{
-			sqlite3_bind_int(stmt, 1, new_max);
-			sqlite3_bind_int(stmt, 2, base);
-			sqlite3_bind_int(stmt, 3, gain);
-			sqlite3_bind_int(stmt, 4, base_total);
-			sqlite3_step(stmt);
-			offline_count += sqlite3_changes(db);
-			sqlite3_finalize(stmt);
+			player_bind_int(stmt, 1, new_max);
+			player_bind_int(stmt, 2, base);
+			player_bind_int(stmt, 3, gain);
+			player_bind_int(stmt, 4, base_total);
+			if (player_step(stmt) == hb::server::db::player_done)
+				offline_count = player_changes(db);
+			player_finalize(stmt);
 		}
-
-		sqlite3_close(db);
 	}
 
 	if (offline_count > 0)
@@ -14326,22 +14207,10 @@ void CGame::enforce_max_stat_value(int new_max)
 	if (online_count > 0)
 		hb::logger::log("enforce_max_stat_value: clamped {} online character(s) to max stat {}", online_count, new_max);
 
-	// Offline characters — iterate all account DBs
+	// Offline characters — every character in player.db
 	int offline_count = 0;
-	std::error_code ec;
-	for (const auto& entry : std::filesystem::directory_iterator("accounts", ec))
+	if (account_db* db = hb::server::db::open_player_database())
 	{
-		if (!entry.is_regular_file() || entry.path().extension() != ".db")
-			continue;
-
-		std::string db_path = entry.path().string();
-		sqlite3* db = nullptr;
-		if (sqlite3_open(db_path.c_str(), &db) != SQLITE_OK)
-		{
-			if (db) sqlite3_close(db);
-			continue;
-		}
-
 		const char* sql =
 			"UPDATE characters SET "
 			"lu_pool = lu_pool "
@@ -14355,16 +14224,14 @@ void CGame::enforce_max_stat_value(int new_max)
 			"dex = MIN(dex, ?1), mag = MIN(mag, ?1), chr = MIN(chr, ?1) "
 			"WHERE str > ?1 OR intl > ?1 OR vit > ?1 OR dex > ?1 OR mag > ?1 OR chr > ?1";
 
-		sqlite3_stmt* stmt = nullptr;
-		if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK)
+		hb::server::db::player_stmt* stmt = nullptr;
+		if (player_prepare(db, sql, &stmt) == hb::server::db::player_ok)
 		{
-			sqlite3_bind_int(stmt, 1, new_max);
-			sqlite3_step(stmt);
-			offline_count += sqlite3_changes(db);
-			sqlite3_finalize(stmt);
+			player_bind_int(stmt, 1, new_max);
+			if (player_step(stmt) == hb::server::db::player_done)
+				offline_count = player_changes(db);
+			player_finalize(stmt);
 		}
-
-		sqlite3_close(db);
 	}
 
 	if (offline_count > 0)
@@ -14401,39 +14268,25 @@ void CGame::enforce_base_stat_value()
 	if (online_count > 0)
 		hb::logger::log("enforce_base_stat_value: reset {} online character(s) to base stat {}", online_count, base);
 
-	// Offline characters — iterate all account DBs
+	// Offline characters — every character in player.db
 	int offline_count = 0;
-	std::error_code ec;
-	for (const auto& entry : std::filesystem::directory_iterator("accounts", ec))
+	if (account_db* db = hb::server::db::open_player_database())
 	{
-		if (!entry.is_regular_file() || entry.path().extension() != ".db")
-			continue;
-
-		std::string db_path = entry.path().string();
-		sqlite3* db = nullptr;
-		if (sqlite3_open(db_path.c_str(), &db) != SQLITE_OK)
-		{
-			if (db) sqlite3_close(db);
-			continue;
-		}
-
 		const char* sql =
 			"UPDATE characters SET "
 			"str = ?1, intl = ?1, vit = ?1, dex = ?1, mag = ?1, chr = ?1, "
 			"lu_pool = MAX(0, (level - 1) * ?2 - (?1 * 6 - ?3))";
 
-		sqlite3_stmt* stmt = nullptr;
-		if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK)
+		hb::server::db::player_stmt* stmt = nullptr;
+		if (player_prepare(db, sql, &stmt) == hb::server::db::player_ok)
 		{
-			sqlite3_bind_int(stmt, 1, base);
-			sqlite3_bind_int(stmt, 2, gain);
-			sqlite3_bind_int(stmt, 3, base_total);
-			sqlite3_step(stmt);
-			offline_count += sqlite3_changes(db);
-			sqlite3_finalize(stmt);
+			player_bind_int(stmt, 1, base);
+			player_bind_int(stmt, 2, gain);
+			player_bind_int(stmt, 3, base_total);
+			if (player_step(stmt) == hb::server::db::player_done)
+				offline_count = player_changes(db);
+			player_finalize(stmt);
 		}
-
-		sqlite3_close(db);
 	}
 
 	if (offline_count > 0)

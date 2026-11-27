@@ -2,10 +2,14 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 #include "appearance.h"
+#include "db/player_database.h"
 
-struct sqlite3;
+// The accounts, characters and block lists in player.db (HH-0146). Every function below that takes an account_db
+// is given hb::server::db::open_player_database(); the global checks open it themselves.
+using account_db = hb::server::db::player_db;
 
 struct AccountDbAccountData
 {
@@ -181,56 +185,42 @@ struct AccountDbEquippedItem
 
 class CClient;
 
-// Opens accounts/<lowercase name>.db, creating it from the embedded v6 baseline schema when missing. The first
-// open in a process brings the DB to the current migration level (sources/database/account/migrations,
-// recorded in hb_migrations) in one transaction; a DB below the v6 baseline, with an edited migration or with
-// a migration this build does not know is refused (logged, left unchanged) and this returns false.
-bool EnsureAccountDatabase(const char* account_name, sqlite3** outDb, std::string& outPath);
+bool LoadAccountRecord(account_db* db, const char* account_name, AccountDbAccountData& outData);
+bool UpdateAccountPassword(account_db* db, const char* account_name, const char* passwordHash, const char* passwordSalt);
+bool ListCharacterSummaries(account_db* db, const char* account_name, std::vector<AccountDbCharacterSummary>& outChars);
+bool LoadCharacterState(account_db* db, const char* character_name, AccountDbCharacterState& outState);
+bool LoadCharacterItems(account_db* db, const char* character_name, std::vector<AccountDbItemRow>& outItems);
+bool LoadCharacterBankItems(account_db* db, const char* character_name, std::vector<AccountDbBankItemRow>& outItems);
+bool LoadCharacterItemPositions(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outPositionsX, std::vector<AccountDbIndexedValue>& outPositionsY);
+bool LoadCharacterItemEquips(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outEquips);
+bool LoadCharacterMagicMastery(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery);
+bool LoadCharacterSkillMastery(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery);
+bool LoadCharacterSkillSSN(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outValues);
+bool LoadEquippedItemAppearances(account_db* db, const char* character_name, std::vector<AccountDbEquippedItem>& outItems);
+bool InsertCharacterState(account_db* db, const AccountDbCharacterState& state);
+bool InsertCharacterItems(account_db* db, const char* character_name, const std::vector<AccountDbItemRow>& items);
+bool InsertCharacterBankItems(account_db* db, const char* character_name, const std::vector<AccountDbBankItemRow>& items);
+bool InsertCharacterItemPositions(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& positionsX, const std::vector<AccountDbIndexedValue>& positionsY);
+bool InsertCharacterItemEquips(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& equips);
+bool InsertCharacterMagicMastery(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& mastery);
+bool InsertCharacterSkillMastery(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& mastery);
+bool InsertCharacterSkillSSN(account_db* db, const char* character_name, const std::vector<AccountDbIndexedValue>& values);
+bool InsertAccountRecord(account_db* db, const AccountDbAccountData& data);
+bool InsertCharacterRecord(account_db* db, const AccountDbCharacterData& data);
+bool SaveCharacterSnapshot(account_db* db, const CClient* client);
+// Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.
+bool DeleteCharacterData(account_db* db, const char* account_name, const char* character_name);
 
-struct account_upgrade_stats
-{
-    int ready = 0;
-    std::vector<std::string> refused; // account DB names (without .db) that were refused
-};
-// Opens every existing accounts/*.db once at startup, so pending migrations run and refusals show up before
-// any login.
-account_upgrade_stats upgrade_account_databases();
-bool LoadAccountRecord(sqlite3* db, const char* account_name, AccountDbAccountData& outData);
-bool UpdateAccountPassword(sqlite3* db, const char* account_name, const char* passwordHash, const char* passwordSalt);
-bool ListCharacterSummaries(sqlite3* db, const char* account_name, std::vector<AccountDbCharacterSummary>& outChars);
-bool LoadCharacterState(sqlite3* db, const char* character_name, AccountDbCharacterState& outState);
-bool LoadCharacterItems(sqlite3* db, const char* character_name, std::vector<AccountDbItemRow>& outItems);
-bool LoadCharacterBankItems(sqlite3* db, const char* character_name, std::vector<AccountDbBankItemRow>& outItems);
-bool LoadCharacterItemPositions(sqlite3* db, const char* character_name, std::vector<AccountDbIndexedValue>& outPositionsX, std::vector<AccountDbIndexedValue>& outPositionsY);
-bool LoadCharacterItemEquips(sqlite3* db, const char* character_name, std::vector<AccountDbIndexedValue>& outEquips);
-bool LoadCharacterMagicMastery(sqlite3* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery);
-bool LoadCharacterSkillMastery(sqlite3* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery);
-bool LoadCharacterSkillSSN(sqlite3* db, const char* character_name, std::vector<AccountDbIndexedValue>& outValues);
-bool LoadEquippedItemAppearances(sqlite3* db, const char* character_name, std::vector<AccountDbEquippedItem>& outItems);
-bool InsertCharacterState(sqlite3* db, const AccountDbCharacterState& state);
-bool InsertCharacterItems(sqlite3* db, const char* character_name, const std::vector<AccountDbItemRow>& items);
-bool InsertCharacterBankItems(sqlite3* db, const char* character_name, const std::vector<AccountDbBankItemRow>& items);
-bool InsertCharacterItemPositions(sqlite3* db, const char* character_name, const std::vector<AccountDbIndexedValue>& positionsX, const std::vector<AccountDbIndexedValue>& positionsY);
-bool InsertCharacterItemEquips(sqlite3* db, const char* character_name, const std::vector<AccountDbIndexedValue>& equips);
-bool InsertCharacterMagicMastery(sqlite3* db, const char* character_name, const std::vector<AccountDbIndexedValue>& mastery);
-bool InsertCharacterSkillMastery(sqlite3* db, const char* character_name, const std::vector<AccountDbIndexedValue>& mastery);
-bool InsertCharacterSkillSSN(sqlite3* db, const char* character_name, const std::vector<AccountDbIndexedValue>& values);
-bool InsertAccountRecord(sqlite3* db, const AccountDbAccountData& data);
-bool InsertCharacterRecord(sqlite3* db, const AccountDbCharacterData& data);
-bool SaveCharacterSnapshot(sqlite3* db, const CClient* client);
-bool DeleteCharacterData(sqlite3* db, const char* character_name);
-void CloseAccountDatabase(sqlite3* db);
-
-// Block list
-bool LoadBlockList(sqlite3* db, std::vector<std::pair<std::string, std::string>>& outBlocks);
-bool SaveBlockList(sqlite3* db, const std::vector<std::pair<std::string, std::string>>& blocks);
+// Block list of one account: (blocked account, blocked character) pairs. Save replaces the account's rows.
+bool LoadBlockList(account_db* db, const char* account_name, std::vector<std::pair<std::string, std::string>>& outBlocks);
+bool SaveBlockList(account_db* db, const char* account_name, const std::vector<std::pair<std::string, std::string>>& blocks);
 bool ResolveCharacterToAccount(const char* character_name, char* outAccountName, size_t accountNameSize);
 
-// Global name checks - scan all account databases
+// Global name checks (names compare without case)
 bool CharacterNameExistsGlobally(const char* character_name);
 bool AccountNameExists(const char* account_name);
 
-// Global counts - scan all account databases
+// Global counts
 struct account_stats
 {
     int accounts;

@@ -14,7 +14,7 @@
 #include "game.h"
 #include "client.h"
 #include "admin_level.h"
-#include "game_config_sqlite_store.h"
+#include "operator_store.h"
 #include <cstring>
 #include <cstdio>
 #include "log.h"
@@ -143,12 +143,6 @@ void GameChatCommandManager::seed_command_permissions()
 
 	if (changed)
 	{
-		sqlite3* configDb = nullptr;
-		std::string dbPath;
-		if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-		{
-			SaveCommandPermissions(configDb, m_game);
-			CloseGameConfigDatabase(configDb);
-		}
+		SaveCommandPermissions(hb::server::db::open_player_database(), m_game);
 	}
 }

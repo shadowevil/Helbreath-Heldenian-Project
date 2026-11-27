@@ -1,8 +1,7 @@
 #include "cmd_set_admin.h"
 #include "server_console.h"
 #include "game.h"
-#include "game_config_sqlite_store.h"
-#include "account_sqlite_store.h"
+#include "operator_store.h"
 #include "admin_level.h"
 #include <cstring>
 #include <cstdlib>
@@ -44,13 +43,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 		strcpy(game->m_admin_list[idx].approved_ip, "0.0.0.0");
 
-		sqlite3* configDb = nullptr;
-		std::string dbPath;
-		if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-		{
-			SaveAdminConfig(configDb, game);
-			CloseGameConfigDatabase(configDb);
-		}
+		SaveAdminConfig(hb::server::db::open_player_database(), game);
 
 		hb::console::success("Admin IP reset for character: {}", char_name);
 		hb::logger::log<hb::log_channel::commands>("setadmin: IP reset for {}", char_name);
@@ -118,13 +111,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 			}
 		}
 
-		sqlite3* configDb = nullptr;
-		std::string dbPath;
-		if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-		{
-			SaveAdminConfig(configDb, game);
-			CloseGameConfigDatabase(configDb);
-		}
+		SaveAdminConfig(hb::server::db::open_player_database(), game);
 
 		hb::console::success("Admin level updated: {} (account: {}) -> level {}", char_name, account_name, admin_level);
 		hb::logger::log<hb::log_channel::commands>("setadmin: {} (account: {}) updated to level {}", char_name, account_name, admin_level);
@@ -161,13 +148,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 	}
 
 	// Save to DB
-	sqlite3* configDb = nullptr;
-	std::string dbPath;
-	if (EnsureGameConfigDatabase(&configDb, dbPath, nullptr))
-	{
-		SaveAdminConfig(configDb, game);
-		CloseGameConfigDatabase(configDb);
-	}
+	SaveAdminConfig(hb::server::db::open_player_database(), game);
 
 	hb::console::success("Admin added: {} (account: {}, level: {})", char_name, account_name, admin_level);
 	hb::logger::log<hb::log_channel::commands>("setadmin: added {} (account: {}, level: {})", char_name, account_name, admin_level);

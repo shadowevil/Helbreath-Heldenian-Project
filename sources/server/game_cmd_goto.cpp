@@ -43,17 +43,15 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	if (!EnsureAccountDatabase(account_name, &db, dbPath))
+	account_db* db = hb::server::db::open_player_database();
+	if (db == nullptr)
 	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to open account database.");
+		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to open the player database.");
 		return true;
 	}
 
 	AccountDbCharacterState state{};
 	bool loaded = LoadCharacterState(db, args, state);
-	CloseAccountDatabase(db);
 
 	if (!loaded)
 	{

@@ -60,6 +60,13 @@ namespace hb::server::db
 			return *this;
 		}
 
+		// Compare and sort this column under a collation alias the model maps (schemata::Model::collation).
+		table_builder& collate(std::string alias)
+		{
+			last().collation = std::move(alias);
+			return *this;
+		}
+
 		// A CHECK on this column, the expression alone.
 		table_builder& check(std::string expression)
 		{

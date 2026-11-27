@@ -2,6 +2,7 @@
 
 #include "gamedata_schema.h"
 #include "logistics_schema.h"
+#include "player_schema.h"
 #include "world_model.h"
 
 #include "log.h"
@@ -144,8 +145,9 @@ namespace hb::server::db
 			case schema_kind::world: return ensure_world(connection, migrations_dir(root, kind));
 			case schema_kind::gamedata: return ensure_gamedata(connection, std::filesystem::path(war_files_dir));
 			case schema_kind::logistics: return ensure_logistics(connection);
-			default: return true;
+			case schema_kind::player: return ensure_player(connection);
 			}
+			return false;
 		};
 	}
 

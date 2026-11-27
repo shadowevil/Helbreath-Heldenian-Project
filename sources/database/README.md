@@ -2,7 +2,7 @@
 
 *Assessed 2026-11-23 (docs standard sect. 1): kept whole, about 11 KB, just over the 10 KB review line. It documents one tool set next to the code it describes; the layout, operator-state, extract and build sections presuppose each other and are read together before editing a table or running a script. `.claude/docs/versioning/sql-source.md` is the index entry that points here. Paths checked against disk 2026-11-23.*
 
-Contents: Layout - Rules - Operator state - Account databases - Extract and verify - Build the databases.
+Contents: Layout - Rules - Operator state - Player database - Extract and verify - Build the databases.
 
 This directory is the single source of truth for the server databases. `gamedata.db` and
 `mapinfo.db` under `game/server/` (the deployed game) are generated from it by `build_databases.py`.
@@ -15,13 +15,13 @@ extractor before the next build, or the build refuses to overwrite it.
 sources/database/
   gamedata/   one pair of files per table of gamedata.db
   mapinfo/    one pair of files per table of mapinfo.db (lowercase name: the code opens mapinfo.db)
-  account/    structure of the per-player account databases (accounts/<name>.db)
   extract_databases.py   .db -> this directory (read-only on the .db)
   verify_roundtrip.py    this directory -> in-memory DB, compared with the originals
   build_databases.py     this directory -> gamedata.db + mapinfo.db (+ schema_sql_generated.h)
   world/data/            the Schemata world.db's data migrations (HH-0144; structure: sources/server/db/world_model.cpp)
   build_world_seed.py    gamedata/ + mapinfo/ sidecars -> world/data/0001_seed_world_content.sql (--check: is it current)
   compare_world.py       world.db vs the legacy gamedata.db + mapinfo.db: columns, keys, indexes, rows, typeof()
+  import_player_db.py    accounts/<name>.db + the operator tables -> a new player.db (HH-0146; --dry-run, --verify)
 ```
 
 World (HH-0144, transitional until HH-0149): the world tables' `.data.sql` sidecars stay the edit point; run
@@ -55,20 +55,20 @@ Load order: every `.sql`, then every `.data.sql`, then `_sqlite_sequence.data.sq
 
 ## Operator state
 
-`admins`, `banned_list` and `admin_command_permissions` (gamedata) are written at runtime by
-server commands. They have a structure file and a data sidecar like every other table, but
-their live rows are operator state: `build_databases.py` copies their rows from the existing
-target DB into every rebuild (columns matched by name), and leaves them out of the overwrite
-guard, so a server writing to them never blocks a build. If the schema here drops or renames one of
-their columns and that column holds data in the target (for example `admins.approved_ip`, which
-would fall back to `0.0.0.0` and weaken admin IP locking), the build refuses unless `--force`; an
-empty dropped column is only reported. The sidecars here only seed a DB that does not exist yet.
+`build_databases.py` can carry runtime-written tables (`OPERATOR_TABLES`) from the existing target DB into every
+rebuild and leave them out of the overwrite guard. None are listed since HH-0146: `admins`, `banned_list` and
+`admin_command_permissions` moved to player.db (d-044) and their files left `gamedata/`, as did `event_schedule`
+(HH-0157; the schedule is `events.*` in server.json). A gamedata.db generated before that still holds those
+tables, so the guard refuses to overwrite it: after the player import, rebuild it with `--force`. Never run the
+extractor on it first, which would write the dropped tables back here. The server no longer reads gamedata.db.
 
-## Account databases
+## Player database
 
-Account databases hold per-player runtime data (including password hashes). Only their
-structure is extracted (from `accounts/shadowevil.db`; every other `accounts/*.db` is
-cross-checked and the extractor fails if any schema differs). Every `account/*.data.sql` stays empty on purpose; never put player data here.
+player.db (`paths.databases.player`) holds the accounts, characters, block lists and operator tables. Its
+structure is the Schemata model `sources/server/db/player_schema.cpp`; it has no files here and no seed, and
+never any player data or password hashes. The per-account `accounts/<name>.db` files it replaced are imported
+once with `import_player_db.py`, read-only against them, into a copy of an empty player.db the server ensured;
+`--verify` compares every field (typeof and bytes) both ways. `accounts/` is kept untouched until the user retires it.
 
 ## Extract and verify
 
@@ -82,7 +82,7 @@ python sources/database/verify_roundtrip.py                     # exit code 1 on
 The extractor opens databases with `mode=ro&immutable=1` and never writes to a `.db`; it only
 rewrites a file when its content changed, and warns about files it no longer produces.
 The verifier compares, per table, the `sqlite_master` sql text, the row count and a SHA-256
-over the rows ordered by primary key (structure only for account).
+over the rows ordered by primary key.
 
 ## Build the databases (build_databases.py)
 

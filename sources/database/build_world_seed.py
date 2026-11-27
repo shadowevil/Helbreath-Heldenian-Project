@@ -7,9 +7,9 @@ database's structure is the Schemata model in code (sources/server/db/world_mode
 server's ensure creates the tables and then runs this file once, recording its hash.
 
 World tables: every gamedata and mapinfo table except those that are not world content (d-044):
-  admins, admin_command_permissions, banned_list   operator state, moving to player (HH-0146)
+  admins, admin_command_permissions, banned_list   operator state, in player.db (gone from gamedata/, HH-0146)
   formulas                                         external files (d-044 amendment)
-  event_schedule                                   server.json events.* (HH-0145)
+  event_schedule                                   server.json events.* (HH-0145; gone from gamedata/, HH-0157)
   meta                                             Schemata keeps its own __schemata_meta
 The list here must match the model's tables; compare_world.py checks both sides against each other.
 Which tables exist is read from the folders themselves, as build_databases.py does: every <table>.sql in

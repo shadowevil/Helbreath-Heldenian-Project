@@ -183,6 +183,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="account_sqlite_store.h" />
+    <ClInclude Include="operator_store.h" />
     <ClInclude Include="database_gate.h" />
     <ClInclude Include="action_id_server.h" />
     <ClInclude Include="build_item.h" />
@@ -337,6 +338,8 @@
     <ClInclude Include="db\gamedata_schema.h" />
     <ClInclude Include="db\logistics_log.h" />
     <ClInclude Include="db\logistics_schema.h" />
+    <ClInclude Include="db\player_database.h" />
+    <ClInclude Include="db\player_schema.h" />
     <ClInclude Include="db\table_builder.h" />
     <ClInclude Include="db\war_state.h" />
     <ClInclude Include="db\world_content.h" />
@@ -346,6 +349,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="account_sqlite_store.cpp" />
+    <ClCompile Include="operator_store.cpp" />
     <ClCompile Include="database_gate.cpp" />
     <ClCompile Include="client.cpp" />
     <ClCompile Include="common_types.cpp" />
@@ -389,6 +393,8 @@
     <ClCompile Include="db\gamedata_schema.cpp" />
     <ClCompile Include="db\logistics_log.cpp" />
     <ClCompile Include="db\logistics_schema.cpp" />
+    <ClCompile Include="db\player_database.cpp" />
+    <ClCompile Include="db\player_schema.cpp" />
     <ClCompile Include="db\war_state.cpp" />
     <ClCompile Include="db\world_content.cpp" />
     <ClCompile Include="db\world_model.cpp" />
@@ -441,11 +447,11 @@
   <Target Name="GenerateBuildId" BeforeTargets="ClCompile">
     <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_build_id.py&quot; --environment $(HbEnvironment) --configuration $(Configuration) --output &quot;$(HbGeneratedDir)build_id_generated.h&quot;$(HbFreshSourceSwitch)$(HbCleanVerifiedSwitch)" />
   </Target>
-  <!-- Schema headers: gamedata/mapinfo fingerprints (byte-identical to build_databases.py's header) and the
-       account baseline + migrations, from sources/database. Header only: no DB is built or touched here.
+  <!-- Schema header: gamedata/mapinfo fingerprints (byte-identical to build_databases.py's header), from
+       sources/database. Header only: no DB is built or touched here.
        Rewritten only when the content changes, so an unchanged source does not recompile. -->
   <Target Name="GenerateServerSchema" BeforeTargets="ClCompile">
-    <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_server_schema.py&quot; --environment $(HbEnvironment) --schema-out &quot;$(HbGeneratedDir)schema_sql_generated.h&quot; --account-out &quot;$(HbGeneratedDir)account_schema_generated.h&quot;" />
+    <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_server_schema.py&quot; --environment $(HbEnvironment) --schema-out &quot;$(HbGeneratedDir)schema_sql_generated.h&quot;" />
   </Target>
   <!-- Release seed: one file shared with the client. Writes a seed only when none exists, so a lone build
        reuses the current one; only build_release.ps1 rolls a new seed. Debug never reads it. -->

@@ -38,8 +38,8 @@ namespace hb::server::db
 	[[nodiscard]] bool ensure_world(schemata::driver::Connection& connection, const std::filesystem::path& migrations);
 
 	// The database_set hook: world is ensured from <root>/world/, gamedata from its model (gamedata_schema.h, seeded
-	// from the war files in war_files_dir), logistics from its model (logistics_schema.h); player has no model yet
-	// and is left as it is.
+	// from the war files in war_files_dir), logistics from its model (logistics_schema.h), player from its model
+	// (player_schema.h).
 	[[nodiscard]] ensure_schema_hook schema_hook(std::filesystem::path root = std::filesystem::path(migrations_root));
 
 } // namespace hb::server::db

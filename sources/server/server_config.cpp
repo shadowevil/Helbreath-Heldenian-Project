@@ -235,9 +235,10 @@ namespace hb::server::config
 			if (at("character.base_stat_value") > at("character.max_stat_value"))
 				faults.push_back(std::format("{}: 'character.base_stat_value' is above 'character.max_stat_value'", source));
 
-			// The four database files are distinct, and none is a legacy store (still opened by its own code).
+			// The four database files are distinct, and none is a legacy store: the generated gamedata.db / mapinfo.db,
+			// or the per-account files player.db replaced (HH-0146), kept untouched until the user retires them.
 			constexpr std::array<std::string_view, 2> legacy_stores = {"gamedata.db", "mapinfo.db"};
-			const std::string account_store = comparable_path("accounts") + "/"; // account_sqlite_store's folder
+			const std::string account_store = comparable_path("accounts") + "/";
 			for (std::size_t i = 0; i < database_keys.size(); ++i)
 			{
 				const std::string key = std::format("paths.databases.{}", database_keys[i]);
@@ -587,34 +588,5 @@ namespace hb::server::config
 	bool write_config_template(const std::filesystem::path& file, std::string& error)
 	{
 		return settings::write_text_atomic(file, table().commented_template(template_header()), error);
-	}
-
-	bool ensure_game_config_defaults()
-	{
-		const std::filesystem::path dir = "gameconfigs";
-		std::error_code ec;
-		if (!std::filesystem::is_directory(dir, ec))
-		{
-			if (!std::filesystem::create_directories(dir, ec))
-			{
-				hb::logger::error("Cannot create '{}': {}", dir.string(), ec.message());
-				return false;
-			}
-			hb::logger::warn("gameconfigs/ not found - created it with defaults");
-		}
-
-		// Appended to when the anti-flood check bans an IP; the bans themselves live in gamedata.db.
-		const std::filesystem::path banned_list = dir / "bannedlist.cfg";
-		if (!std::filesystem::exists(banned_list, ec))
-		{
-			std::ofstream file(banned_list);
-			if (!file.is_open())
-			{
-				hb::logger::error("Cannot create '{}'", banned_list.generic_string());
-				return false;
-			}
-			hb::logger::log("Created default '{}'", banned_list.generic_string());
-		}
-		return true;
 	}
 }

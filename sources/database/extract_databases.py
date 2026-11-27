@@ -7,15 +7,14 @@ Layout written (relative to this script):
     <db>/_sqlite_sequence.data.sql   AUTOINCREMENT counters
 
 Databases are opened read-only and immutable; this script never writes a .db.
-Account databases are per-player runtime data: only their structure is
-extracted, the data sidecars are written empty.
+Player data (player.db, the per-account files it replaced in HH-0146) is never extracted: its structure is the
+Schemata model in sources/server/db/player_schema.cpp.
 
 Usage:
-    python extract_databases.py [--db gamedata|mapinfo|account|all] [--dry-run]
+    python extract_databases.py [--db gamedata|mapinfo|all] [--dry-run]
 """
 
 import argparse
-import glob
 import os
 import sqlite3
 import sys
@@ -28,7 +27,6 @@ SERVER_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "game", "server"))
 DB_DEFS = {
 	"gamedata": ("gamedata.db", False),
 	"mapinfo": ("mapinfo.db", False),
-	"account": (os.path.join("accounts", "shadowevil.db"), True),
 }
 
 SEQUENCE_TABLE = "sqlite_sequence"
@@ -235,24 +233,6 @@ def extract(key, dry_run):
 			stale = sorted(f for f in os.listdir(out_dir) if f.endswith(".sql") and f not in expected)
 			for f in stale:
 				print("  WARNING: stale file not produced by this extraction: %s/%s" % (key, f))
-		if key == "account":
-			ref = [(o["name"], schema_text(o)) for o in tables + views]
-			others = sorted(p for p in glob.glob(os.path.join(SERVER_DIR, "accounts", "*.db"))
-				if os.path.abspath(p) != os.path.abspath(src))
-			for other in others:
-				label = "accounts/" + os.path.basename(other)
-				if os.path.getsize(other) == 0:
-					print("  FAIL account schema cross-check vs %s: file is empty" % label)
-					return False
-				c2 = open_ro(other)
-				try:
-					t2, v2 = read_schema(c2)
-				finally:
-					c2.close()
-				if ref != [(o["name"], schema_text(o)) for o in t2 + v2]:
-					print("  FAIL account schema cross-check vs %s: schema DIFFERS" % label)
-					return False
-				print("  account schema cross-check vs %s: identical" % label)
 	finally:
 		conn.close()
 	return True

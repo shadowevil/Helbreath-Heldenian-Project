@@ -12,7 +12,6 @@ using namespace std;
 
 #include "shared_calculations.h"
 #include "account_sqlite_store.h"
-#include "sqlite3.h"
 #include "password_hash.h"
 #include "../../dependencies/shared/packet/shared_packets.h"
 #include "log.h"
@@ -24,7 +23,6 @@ using namespace std;
 #include "game.h"
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
 #include <format>
 #include <string_view>
 
@@ -158,23 +156,13 @@ bool IsValidName(char* str)
 	}
 	return true;
 }
-bool AccountDbExists(const char* account_name)
+// The player database when the account is in it; nullptr otherwise.
+account_db* OpenAccountDatabaseIfExists(const char* account_name)
 {
-	char lower[hb::shared::limits::AccountNameLen] = {};
-	std::strncpy(lower, account_name, hb::shared::limits::AccountNameLen - 1);
-	LowercaseInPlace(lower, sizeof(lower));
-	char dbPath[256] = {};
-	std::snprintf(dbPath, sizeof(dbPath), "accounts/%s.db", lower);
-	return std::filesystem::exists(dbPath);
-}
-
-bool OpenAccountDatabaseIfExists(const char* account_name, sqlite3** outDb)
-{
-	if (!AccountDbExists(account_name)) {
-		return false;
+	if (!AccountNameExists(account_name)) {
+		return nullptr;
 	}
-	std::string dbPath;
-	return EnsureAccountDatabase(account_name, outDb, dbPath);
+	return hb::server::db::open_player_database();
 }
 
 void LoginServer::activated()
@@ -268,25 +256,22 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCh
 	if (pass.size() == 0)
 		return LogIn::NoPass;
 
-	sqlite3* db = nullptr;
-	if (!OpenAccountDatabaseIfExists(acc.c_str(), &db)) {
+	account_db* db = OpenAccountDatabaseIfExists(acc.c_str());
+	if (db == nullptr) {
 		return LogIn::NoAcc;
 	}
 
 	AccountDbAccountData account = {};
 	if (!LoadAccountRecord(db, acc.c_str(), account)) {
-		CloseAccountDatabase(db);
 		return LogIn::NoAcc;
 	}
 
 	if (!PasswordHash::VerifyPassword(pass.c_str(), account.password_salt, account.password_hash)) {
-		CloseAccountDatabase(db);
 		return LogIn::NoPass;
 	}
 
 	chars.clear();
 	if (!ListCharacterSummaries(db, acc.c_str(), chars)) {
-		CloseAccountDatabase(db);
 		return LogIn::NoAcc;
 	}
 
@@ -356,7 +341,6 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<AccountDbCh
 		}
 	}
 
-	CloseAccountDatabase(db);
 	hb::logger::log("Account login");
 	return LogIn::Ok;
 }
@@ -444,9 +428,18 @@ void LoginServer::response_character(int h, char* data)
 		}
 	}
 
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	if (!EnsureAccountDatabase(acc, &db, dbPath)) {
+	// Validated before anything is written, so an invalid request leaves no rows
+	const int player_class = static_cast<int>(req->class_type);
+	if (!hb::shared::character_class::is_valid_player_class(player_class))
+	{
+		hb::logger::warn<hb::log_channel::security>(
+			"Invalid class_type {} from account '{}'", player_class, acc);
+		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+		return;
+	}
+
+	account_db* db = hb::server::db::open_player_database();
+	if (db == nullptr) {
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
 	}
@@ -455,7 +448,6 @@ void LoginServer::response_character(int h, char* data)
 	// acc was lowercased (line 210) but the accounts table may store original case.
 	AccountDbAccountData storedAccount = {};
 	if (!LoadAccountRecord(db, acc, storedAccount)) {
-		CloseAccountDatabase(db);
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
 	}
@@ -533,19 +525,7 @@ void LoginServer::response_character(int h, char* data)
 	state.appearance.hair_style = static_cast<uint8_t>(state.hair_style);
 	state.appearance.skin_color = static_cast<uint8_t>(state.skin);
 
-	bool ok = InsertCharacterState(db, state);
-
-	// Validate and collect creation items for this class + gender
-	int player_class = static_cast<int>(req->class_type);
-	if (!hb::shared::character_class::is_valid_player_class(player_class))
-	{
-		hb::logger::warn<hb::log_channel::security>(
-			"Invalid class_type {} from account '{}'", player_class, acc);
-		CloseAccountDatabase(db);
-		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
-		return;
-	}
-
+	// Collect creation items for this class + gender
 	std::vector<AccountDbItemRow> items;
 	for (const auto& entry : G_pGame->m_creation_items)
 	{
@@ -654,16 +634,21 @@ void LoginServer::response_character(int h, char* data)
 		skillSsn.push_back(entry);
 	}
 
+	// One transaction, so a failed create leaves no partial character behind
+	bool ok = hb::server::db::player_begin(db);
 	if (ok) {
-		ok &= InsertCharacterItems(db, name, items);
-		ok &= InsertCharacterItemPositions(db, name, positionsX, positionsY);
-		ok &= InsertCharacterItemEquips(db, name, equips);
-		ok &= InsertCharacterMagicMastery(db, name, magicMastery);
-		ok &= InsertCharacterSkillMastery(db, name, skillMastery);
-		ok &= InsertCharacterSkillSSN(db, name, skillSsn);
+		ok = InsertCharacterState(db, state)
+			&& InsertCharacterItems(db, name, items)
+			&& InsertCharacterItemPositions(db, name, positionsX, positionsY)
+			&& InsertCharacterItemEquips(db, name, equips)
+			&& InsertCharacterMagicMastery(db, name, magicMastery)
+			&& InsertCharacterSkillMastery(db, name, skillMastery)
+			&& InsertCharacterSkillSSN(db, name, skillSsn);
+		if (ok)
+			ok = hb::server::db::player_commit(db);
+		else
+			hb::server::db::player_rollback(db);
 	}
-
-	CloseAccountDatabase(db);
 
 	if (!ok) {
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
@@ -711,20 +696,25 @@ void LoginServer::delete_character(int h, char* data)
 	if (status != LogIn::Ok)
 		return;
 
-	if (chars.size() == 0)
-		return;
-
-	sqlite3* db = nullptr;
-	if (!OpenAccountDatabaseIfExists(acc, &db)) {
-		return;
-	}
-
-	if (!DeleteCharacterData(db, name)) {
-		CloseAccountDatabase(db);
+	// Only a character of this account: player.db holds every account's characters in one table.
+	const bool owned = std::any_of(chars.begin(), chars.end(), [&](const AccountDbCharacterSummary& entry)
+		{ return hb_strnicmp(entry.character_name, name, hb::shared::limits::CharNameLen - 1) == 0; });
+	if (!owned) {
+		hb::logger::warn<hb::log_channel::security>(
+			"Character delete refused: account '{}' does not own character '{}'",
+			hb::server::escape_log_text(std::string_view(acc, strnlen(acc, sizeof(acc)))),
+			hb::server::escape_log_text(std::string_view(name, strnlen(name, sizeof(name)))));
 		return;
 	}
 
-	CloseAccountDatabase(db);
+	account_db* db = OpenAccountDatabaseIfExists(acc);
+	if (db == nullptr) {
+		return;
+	}
+
+	if (!DeleteCharacterData(db, acc, name)) {
+		return;
+	}
 
 	for (auto it = chars.begin(); it != chars.end();) {
 		if (hb_strnicmp(it->character_name, name, hb::shared::limits::CharNameLen - 1) == 0) {
@@ -771,8 +761,8 @@ void LoginServer::change_password(int h, char* data)
 		return;
 	}
 
-	sqlite3* db = nullptr;
-	if (!OpenAccountDatabaseIfExists(acc, &db)) {
+	account_db* db = OpenAccountDatabaseIfExists(acc);
+	if (db == nullptr) {
 		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
 		return;
 	}
@@ -782,7 +772,6 @@ void LoginServer::change_password(int h, char* data)
 	if (!PasswordHash::GenerateSalt(newSalt, sizeof(newSalt)) ||
 		!PasswordHash::HashPassword(new_pw, newSalt, newHash, sizeof(newHash))) {
 		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
-		CloseAccountDatabase(db);
 		return;
 	}
 
@@ -792,8 +781,6 @@ void LoginServer::change_password(int h, char* data)
 	else {
 		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
 	}
-
-	CloseAccountDatabase(db);
 }
 
 void LoginServer::create_new_account(int h, char* data)
@@ -822,15 +809,14 @@ void LoginServer::create_new_account(int h, char* data)
 	if (!IsValidName(name) || !IsValidName(password))
 		return;
 
-	if (AccountDbExists(name)) {
+	if (AccountNameExists(name)) {
 		hb::logger::log("Account creation failed: '{}' already exists", name);
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
 	}
 
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	if (!EnsureAccountDatabase(name, &db, dbPath)) {
+	account_db* db = hb::server::db::open_player_database();
+	if (db == nullptr) {
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
 	}
@@ -842,7 +828,6 @@ void LoginServer::create_new_account(int h, char* data)
 	char hash[PasswordHash::HashHexLen] = {};
 	if (!PasswordHash::GenerateSalt(salt, sizeof(salt)) ||
 		!PasswordHash::HashPassword(password, salt, hash, sizeof(hash))) {
-		CloseAccountDatabase(db);
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
 	}
@@ -857,12 +842,10 @@ void LoginServer::create_new_account(int h, char* data)
 	std::snprintf(acct_data.last_ip, sizeof(acct_data.last_ip), "%s", G_pGame->_lclients[h]->ip);
 
 	if (!InsertAccountRecord(db, acct_data)) {
-		CloseAccountDatabase(db);
 		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
 		return;
 	}
 
-	CloseAccountDatabase(db);
 	send_login_msg(LogResMsg::NewAccountCreated, LogResMsg::NewAccountCreated, 0, 0, h);
 }
 
@@ -1080,21 +1063,16 @@ void LoginServer::local_save_player_data(int h)
 {
 	if (G_pGame->m_client_list[h] == 0) return;
 
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	if (EnsureAccountDatabase(G_pGame->m_client_list[h]->m_account_name, &db, dbPath)) {
-		if (!SaveCharacterSnapshot(db, G_pGame->m_client_list[h])) {
-			char logMsg[256] = {};
-			hb::logger::error("SaveCharacterSnapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, sqlite3_errmsg(db));
+	// open_player_database logs when there is no player database
+	account_db* db = hb::server::db::open_player_database();
+	if (db == nullptr) return;
+
+	if (!SaveCharacterSnapshot(db, G_pGame->m_client_list[h])) {
+		hb::logger::error("SaveCharacterSnapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, player_errmsg(db));
+	}
+	if (G_pGame->m_client_list[h]->m_block_list_dirty) {
+		if (SaveBlockList(db, G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {
+			G_pGame->m_client_list[h]->m_block_list_dirty = false;
 		}
-		if (G_pGame->m_client_list[h]->m_block_list_dirty) {
-			if (SaveBlockList(db, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {
-				G_pGame->m_client_list[h]->m_block_list_dirty = false;
-			}
-		}
-		CloseAccountDatabase(db);
-	} else {
-		char logMsg[256] = {};
-		hb::logger::error("EnsureAccountDatabase failed: Account({})", G_pGame->m_client_list[h]->m_account_name);
 	}
 }

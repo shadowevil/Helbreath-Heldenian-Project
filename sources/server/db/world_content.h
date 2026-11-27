@@ -7,7 +7,7 @@
 namespace hb::server::db
 {
 	// Game content (items, NPCs, magic, skills, maps, ...) is read from world.db, created and seeded by Schemata at
-	// boot (world_schema.h). The operator tables (admins, admin_command_permissions, banned_list) stay in gamedata.db
+	// boot (world_schema.h). The operator tables (admins, admin_command_permissions, banned_list) are in player.db
 	// and the formulas are files (d-044; formula_files.h).
 
 	// Hands over database_set's world connection once its ensure has passed at boot (with world.db's path, for the
