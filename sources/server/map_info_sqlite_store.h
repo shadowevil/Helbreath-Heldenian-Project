@@ -2,14 +2,9 @@
 
 #include "db/content_reader.h"
 
-#include <string>
-
-struct sqlite3;
 class CMap;
 
-// Database management: the map tables' source, mapinfo.db or world.db by the HH-0144 switch (db/world_content.h)
-bool EnsureMapInfoDatabase(hb::server::db::content_source* outDb, std::string& outPath, bool* outCreated);
-void CloseMapInfoDatabase(hb::server::db::content_source& db);
+// The map tables are world content: the source is hb::server::db::open_world_content() (db/world_content.h)
 
 // Load all map names from database (returns count, fills mapNames array)
 int GetMapNamesFromDatabase(hb::server::db::content_source& db, char mapNames[][11], int maxMaps);
@@ -37,10 +32,3 @@ bool LoadMapHeldenianGateDoors(hb::server::db::content_source& db, const char* m
 bool LoadMapNpcs(hb::server::db::content_source& db, const char* map_name, CMap* map);
 bool LoadMapApocalypseBoss(hb::server::db::content_source& db, const char* map_name, CMap* map);
 bool LoadMapDynamicGate(hb::server::db::content_source& db, const char* map_name, CMap* map);
-
-// Save functions (for admin tools / future use)
-bool SaveMapConfig(sqlite3* db, const CMap* map);
-bool SaveAllMapConfigs(sqlite3* db, CMap** map_list, int mapCount);
-
-// Utility
-bool HasMapInfoRows(hb::server::db::content_source& db, const char* tableName);

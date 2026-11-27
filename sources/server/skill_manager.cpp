@@ -10,6 +10,7 @@
 #include "packet/shared_packets.h"
 #include "skill.h"
 #include "game_config_sqlite_store.h"
+#include "db/world_content.h"
 #include "log.h"
 
 using namespace hb::shared::net;
@@ -623,12 +624,10 @@ void SkillManager::skill_check(int target_h) {
 
 void SkillManager::reload_skill_configs()
 {
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb)
 	{
-		hb::logger::log("Skill config reload failed: {} unavailable", configDbPath);
+		hb::logger::log("Skill config reload failed: {} unavailable", hb::server::db::world_content_file());
 		return;
 	}
 
@@ -644,11 +643,9 @@ void SkillManager::reload_skill_configs()
 	if (!LoadSkillConfigs(configDb, m_game))
 	{
 		hb::logger::log("Skill config reload failed");
-		CloseGameConfigDatabase(configDb);
 		return;
 	}
 
-	CloseGameConfigDatabase(configDb);
 	m_game->compute_config_hashes();
 	hb::logger::log("Skill configs reloaded successfully");
 }

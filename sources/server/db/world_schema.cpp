@@ -1,6 +1,5 @@
 #include "world_schema.h"
 
-#include "world_content.h"
 #include "world_model.h"
 
 #include "log.h"
@@ -78,16 +77,8 @@ namespace hb::server::db
 			std::error_code ec;
 			if (!std::filesystem::is_directory(migrations, ec))
 			{
-				// Nothing reads world.db until the content switch is on, so a missing folder must not close the other
-				// three databases; with the switch on, empty world tables would be a refused start anyway.
-				if constexpr (!content_from_world)
-				{
-					hb::logger::warn("database: world migrations folder {} is missing; world.db is left unseeded "
-						"(game content still comes from gamedata.db and mapinfo.db)", migrations.generic_string());
-					return true;
-				}
-				hb::logger::error("database: world migrations folder {} is missing; the world tables would be empty",
-					migrations.generic_string());
+				hb::logger::error("database: world migrations folder {} is missing; the server cannot run without game "
+					"content (deploy copies it from sources/database/world/data)", migrations.generic_string());
 				return false;
 			}
 
@@ -95,6 +86,12 @@ namespace hb::server::db
 			directory.default_phase = schemata::MigrationPhase::after_schema;
 			const schemata::DirectoryListing listing = schemata::list_migration_directory(migrations,
 				connection.dialect(), directory);
+			if (listing.migrations.empty() && listing.superseded.empty())
+			{
+				hb::logger::error("database: world migrations folder {} has no migrations; the server cannot run without "
+					"game content (deploy copies them from sources/database/world/data)", migrations.generic_string());
+				return false;
+			}
 
 			schemata::StartupOptions startup;
 			// every .sql file is named, in the list or as superseded by a baseline: a recorded id with no file is refused

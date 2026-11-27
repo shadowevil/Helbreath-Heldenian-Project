@@ -553,10 +553,10 @@ public:
 	std::map<int, int> m_npc_shop_mappings;        // npc_config_id  shop_id
 	std::map<int, ShopData> m_shop_data;          // shop_id  ShopData
 
-	// Summon Creature thresholds (loaded from gamedata.db)
+	// Summon Creature thresholds (loaded from world.db)
 	std::vector<summon_threshold_entry> m_summon_thresholds;
 
-	// Character creation items (loaded from gamedata.db)
+	// Character creation items (loaded from world.db)
 	std::vector<creation_item_entry> m_creation_items;
 	CItem   * m_item_config_list[hb::server::config::MaxItemTypes];
 	class CNpc    * m_npc_config_list[hb::server::config::MaxNpcTypes];

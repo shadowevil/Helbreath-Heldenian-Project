@@ -48,12 +48,9 @@ struct attribute_secondary_type_entry
 
 // Opens the generated gamedata.db (never creates it) after checking its meta against this binary; see
 // database_gate.h. *outCreated is always false; it is kept for the existing callers.
+// Only formulas and the operator tables (admins, permissions, banned list) are read from it; the content loaders
+// below (content_source) read world.db (hb::server::db::open_world_content()).
 bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
-// The source the static-content loaders read (items, NPCs, magic, shops, ... and scaling_profiles): the world
-// Schemata connection when hb::server::db::content_from_world is set (HH-0144), else the same gamedata.db handle
-// EnsureGameConfigDatabase opens, owned by the source.
-// Formulas and the operator tables (admins, permissions, banned list) always go through EnsureGameConfigDatabase.
-bool EnsureWorldContentDatabase(hb::server::db::content_source* outDb, std::string& outPath, bool* outCreated);
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems);
 bool LoadItemConfigs(hb::server::db::content_source& db, CItem** itemList, int maxItems);
 bool LoadActiveMaps(hb::server::db::content_source& db, CGame* game);
@@ -87,8 +84,6 @@ bool LoadAttributePrefixTypes(hb::server::db::content_source& db, std::vector<at
 bool LoadAttributeSecondaryTypes(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out);
 bool HasGameConfigRows(hb::server::db::content_source& db, const char* tableName);
 void CloseGameConfigDatabase(sqlite3* db);
-// Closes a content source (an owned legacy handle; a borrowed world connection is only let go)
-void CloseGameConfigDatabase(hb::server::db::content_source& db);
 
 namespace hb::shared { class formula_engine; }
 // Clears the engine and loads the formulas table (gamedata.db; external files later, d-044 amendment).

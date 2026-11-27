@@ -22,6 +22,13 @@
 - Amendment, 2026-11-26: "formulas may warrant their own database or external file system", then "External files for formulas". Formulas leave the databases: they live as external files (under `staged/server/formulas/`, loaded by the server). `scaling_profiles` stays in `world` as item 5 says.
 - Recorded in: HH-0142; `.claude/design/plans/database-schemata-sqlite.md`.
 
+## d-049 Cut over completely; no switches or parallel paths
+
+- Date: 2026-11-26.
+- Quote: "Why is it a switch? Just cut it over completely?" then "Building extra functionality for no reason is not smart".
+- Decided: world content comes from world.db only. The compile-time switch, the legacy content read path and the dual-backend reader go; no parallel old/new paths are kept for a migration once the new path is verified.
+- Recorded in: HH-0144.
+
 ## d-040 Action/reaction overhaul: keep today's feel, take SDL's structure
 
 - Date: 2026-11-26.

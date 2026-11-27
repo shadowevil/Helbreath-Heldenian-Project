@@ -17,7 +17,6 @@
 #include "quest.h"
 #include "skill.h"
 #include "database_gate.h"
-#include "db/world_content.h"
 #include "schema_sql_generated.h"
 #include "sqlite3.h"
 #include "log.h"
@@ -144,28 +143,6 @@ bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCr
     outPath = "gamedata.db";
     *outDb = hb::server::database_gate::open_generated(outPath, hb::server::schema::gamedata_fingerprint);
     return *outDb != nullptr;
-}
-
-bool EnsureWorldContentDatabase(hb::server::db::content_source* outDb, std::string& outPath, bool* outCreated)
-{
-    if constexpr (!hb::server::db::content_from_world) {
-        if (outDb == nullptr) {
-            return EnsureGameConfigDatabase(nullptr, outPath, outCreated);
-        }
-        sqlite3* legacy = nullptr;
-        const bool ready = EnsureGameConfigDatabase(&legacy, outPath, outCreated);
-        *outDb = hb::server::db::content_source::adopt(legacy);
-        return ready;
-    }
-    if (outCreated != nullptr) {
-        *outCreated = false;
-    }
-    if (outDb == nullptr) {
-        return false;
-    }
-    outPath = hb::server::db::world_content_file();
-    *outDb = hb::server::db::open_world_content();
-    return static_cast<bool>(*outDb);
 }
 
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems)
@@ -826,7 +803,7 @@ bool LoadShopConfigs(hb::server::db::content_source& db, CGame* game)
     game->m_shop_data.clear();
     game->m_is_shop_data_available = false;
 
-    hb::logger::log("Loading shop configs from gamedata.db:");
+    hb::logger::log("Loading shop configs from world.db:");
 
     // Load NPC -> shop mappings
     const char* mappingSql = "SELECT npc_config_id, shop_id, description FROM npc_shop_mapping ORDER BY npc_config_id;";
@@ -1899,11 +1876,6 @@ void CloseGameConfigDatabase(sqlite3* db)
     if (db != nullptr) {
         sqlite3_close(db);
     }
-}
-
-void CloseGameConfigDatabase(hb::server::db::content_source& db)
-{
-    db.close();
 }
 
 bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine)

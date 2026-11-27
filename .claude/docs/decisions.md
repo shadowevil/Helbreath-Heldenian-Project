@@ -63,6 +63,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-039 No bitmap fonts: every font is a TTF; AvQest is cleared to ship. Read before adding or keeping any text drawn from a sprite sheet.
 - d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Read before colouring or styling any dialog text.
 - d-047 VSync on by default; the frame cap is the fallback. Read before changing display defaults.
+- d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046 (which covers the default font). Read before styling Bitmap1 text.
 
 ## Action system and time (`decisions/action-system.md`)
 - d-040 Action/reaction overhaul keeps today's feel and frame timings, takes SDL's structure, adopts the 100 ms post-action hold. Read before changing actions, combat timing or the action plan.
@@ -70,6 +71,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-042 Player and entity animations rebuilt as a structured, smooth, tweakable system. Read before changing animation tables, `set_owner` animation or entity motion.
 - d-043 SDL entity framework on SQLite; databases gamedata / player / world; server config in JSON. Read before database, schema or config work.
 - d-044 Database migration rulings: models define structure, ensure may alter, operator tables to player, JSON template + local override, table homes, sql_release bump at player cutover. Read before database, config or log-storage work.
+- d-049 Cut over completely: no compile switches or parallel old/new paths once the new one is verified. Read before planning any migration.
 - d-045 Schemata is an external library, vendored unedited in sources/dependencies/external/schemata/ (refresh.md pins the commit); never referenced from the local checkout. Read before wiring or refreshing Schemata.
 
 ## Graphics protocol (`decisions/graphics-protocol.md`)

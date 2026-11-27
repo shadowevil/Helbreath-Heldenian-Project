@@ -26,6 +26,7 @@
 #include "account_sqlite_store.h"
 #include "game_config_sqlite_store.h"
 #include "map_info_sqlite_store.h"
+#include "db/world_content.h"
 #include "sqlite3.h"
 #include "packet/shared_packets.h"
 #include "sha256.h"
@@ -1061,21 +1062,18 @@ bool CGame::init()
 		CloseGameConfigDatabase(operator_db);
 	}
 
-	// The static content: world.db or gamedata.db, by the HH-0144 switch (db/world_content.h)
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	bool configDbReady = EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated);
-	if (!configDbReady) {
+	// The static content: world.db, through database_set's world connection
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb) {
 		hb::logger::error("Cannot start server: game content unavailable");
 		return false;
 	}
+	const std::string& configDbPath = hb::server::db::world_content_file();
 	hb::logger::log("Loading game data from {}", configDbPath);
 
 	if (!LoadScalingProfiles(configDb, m_formula_engine))
 	{
 		hb::logger::error("Cannot start server: scaling_profiles unreadable in {}", configDbPath);
-		CloseGameConfigDatabase(configDb);
 		return false;
 	}
 
@@ -1085,7 +1083,6 @@ bool CGame::init()
 		hb::logger::error("Formula validation failed. Press Enter to exit...");
 		std::string dummy;
 		std::getline(std::cin, dummy);
-		CloseGameConfigDatabase(configDb);
 		return false;
 	}
 
@@ -1150,8 +1147,7 @@ bool CGame::init()
 		m_is_item_available = LoadItemConfigs(configDb, m_item_config_list, MaxItemTypes);
 	}
 	if (!m_is_item_available) {
-		hb::logger::error("Cannot start server: item configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: item configs missing in world.db");
 		return false;
 	}
 
@@ -1160,7 +1156,7 @@ bool CGame::init()
 		LoadCreationItems(configDb, m_creation_items);
 	}
 	if (m_creation_items.empty()) {
-		hb::logger::warn("No character creation items configured in gamedata.db");
+		hb::logger::warn("No character creation items configured in world.db");
 	}
 
 	// Load color palette (optional — migration script seeds the table)
@@ -1168,7 +1164,7 @@ bool CGame::init()
 		LoadColorPalette(configDb, m_color_palette);
 	}
 	if (m_color_palette.empty()) {
-		hb::logger::warn("No color palette entries found in gamedata.db");
+		hb::logger::warn("No color palette entries found in world.db");
 	}
 
 	// Load attribute type multipliers (optional — migration script seeds the tables)
@@ -1185,8 +1181,7 @@ bool CGame::init()
 		m_is_build_item_available = LoadBuildItemConfigs(configDb, this);
 	}
 	if (!m_is_build_item_available) {
-		hb::logger::error("Cannot start server: build item configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: build item configs missing in world.db");
 		return false;
 	}
 
@@ -1197,8 +1192,7 @@ bool CGame::init()
 		m_is_npc_available = LoadNpcConfigs(configDb, this);
 	}
 	if (!m_is_npc_available) {
-		hb::logger::error("Cannot start server: NPC configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: NPC configs missing in world.db");
 		return false;
 	}
 
@@ -1207,8 +1201,7 @@ bool CGame::init()
 		m_is_drop_table_available = LoadDropTables(configDb, this);
 	}
 	if (!m_is_drop_table_available) {
-		hb::logger::error("Cannot start server: drop tables missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: drop tables missing in world.db");
 		return false;
 	}
 
@@ -1235,8 +1228,7 @@ bool CGame::init()
 		m_is_magic_available = LoadMagicConfigs(configDb, this);
 	}
 	if (!m_is_magic_available) {
-		hb::logger::error("Cannot start server: magic configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: magic configs missing in world.db");
 		return false;
 	}
 
@@ -1245,8 +1237,7 @@ bool CGame::init()
 		m_is_skill_available = LoadSkillConfigs(configDb, this);
 	}
 	if (!m_is_skill_available) {
-		hb::logger::error("Cannot start server: skill configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: skill configs missing in world.db");
 		return false;
 	}
 
@@ -1255,8 +1246,7 @@ bool CGame::init()
 		m_is_quest_available = LoadQuestConfigs(configDb, this);
 	}
 	if (!m_is_quest_available) {
-		hb::logger::error("Cannot start server: quest configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: quest configs missing in world.db");
 		return false;
 	}
 
@@ -1265,8 +1255,7 @@ bool CGame::init()
 		m_is_portion_available = LoadPortionConfigs(configDb, this);
 	}
 	if (!m_is_portion_available) {
-		hb::logger::error("Cannot start server: potion/crafting configs missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: potion/crafting configs missing in world.db");
 		return false;
 	}
 
@@ -1321,28 +1310,16 @@ bool CGame::init()
 	read_notify_msg_list_file(m_loaded_server_config.values.notices.rotating_file.c_str());
 	m_notice_time = time;
 
-	// Load active maps from gamedata.db (must be before map config loading below)
-	hb::logger::log("Loading active maps from gamedata.db");
+	// Load active maps (must be before map config loading below)
+	hb::logger::log("Loading active maps from world.db");
 	if (!HasGameConfigRows(configDb, "active_maps") || !LoadActiveMaps(configDb, this)) {
-		hb::logger::error("Cannot start server: active_maps missing in gamedata.db");
-		CloseGameConfigDatabase(configDb);
+		hb::logger::error("Cannot start server: active_maps missing in world.db");
 		return false;
 	}
 
-	CloseGameConfigDatabase(configDb);
-
-	// Load map configurations (display names, no-attack areas, static NPCs) from mapinfo.db
-	// Must be after NPC configs are loaded from gamedata.db (spawn_map_npcs needs m_npc_config_list)
+	// Load map configurations (display names, no-attack areas, static NPCs)
+	// Must be after NPC configs are loaded (spawn_map_npcs needs m_npc_config_list)
 	{
-		hb::server::db::content_source mapInfoDb;
-		std::string mapInfoDbPath;
-		bool mapInfoDbCreated = false;
-
-		if (!EnsureMapInfoDatabase(&mapInfoDb, mapInfoDbPath, &mapInfoDbCreated)) {
-			hb::logger::error("Cannot start server: mapinfo.db not available");
-			return false;
-		}
-
 		for (int i = 0; i < MaxMaps; i++)
 		{
 			if (m_map_list[i] != 0)
@@ -1352,19 +1329,18 @@ bool CGame::init()
 				if (memcmp(m_map_list[i]->m_name, "icebound", 8) == 0)
 					m_map_list[i]->m_is_snow_enabled = true;
 
-				if (LoadMapConfig(mapInfoDb, m_map_list[i]->m_name, m_map_list[i])) {
+				if (LoadMapConfig(configDb, m_map_list[i]->m_name, m_map_list[i])) {
 					m_map_list[i]->setup_no_attack_area();
-					spawn_map_npcs_from_database(mapInfoDb, i);
+					spawn_map_npcs_from_database(configDb, i);
 				}
 				else {
 					hb::logger::warn("- Failed to load map config for: {}", m_map_list[i]->m_name);
 				}
 			}
 		}
-		CloseMapInfoDatabase(mapInfoDb);
 	}
 
-	// Only now that the gamedata/mapinfo gates and formula validation passed: a refused start never migrates
+	// Only now that the gamedata gate, the world content and formula validation passed: a refused start never migrates
 	// an account DB. Every account DB is brought to the current migration level before any login.
 	const account_upgrade_stats account_dbs = upgrade_account_databases();
 	hb::logger::log("Account databases: {} ready, {} refused", account_dbs.ready, account_dbs.refused.size());
@@ -3192,10 +3168,8 @@ bool CGame::send_client_attribute_types(int client_h)
 
 void CGame::reload_attribute_types()
 {
-	hb::server::db::content_source configDb;
-	std::string dbPath;
-	bool created = false;
-	if (!EnsureWorldContentDatabase(&configDb, dbPath, &created)) return;
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb) return;
 
 	m_attribute_prefix_types.clear();
 	m_attribute_secondary_types.clear();
@@ -3203,7 +3177,6 @@ void CGame::reload_attribute_types()
 	LoadAttributeSecondaryTypes(configDb, m_attribute_secondary_types);
 	build_multiplier_lookup();
 	compute_attribute_types_hash();
-	CloseGameConfigDatabase(configDb);
 }
 
 void CGame::fill_player_map_object(hb::net::PacketMapDataObjectPlayer& obj, short owner_h, int viewer_h)
@@ -12428,18 +12401,14 @@ void CGame::on_start_game_signal()
 	// The event schedule comes from server.json (events.*, applied by apply_server_config); gamedata.db's
 	// event_schedule table is no longer read (HH-0145)
 	bool loaded_crusade = false;
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	bool configDbReady = EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated);
-	if (configDbReady && !configDbCreated && HasGameConfigRows(configDb, "crusade_structures")) {
-		loaded_crusade = LoadCrusadeConfig(configDb, this);
-	}
-	if (configDb) {
-		CloseGameConfigDatabase(configDb);
+	{
+		hb::server::db::content_source configDb = hb::server::db::open_world_content();
+		if (configDb && HasGameConfigRows(configDb, "crusade_structures")) {
+			loaded_crusade = LoadCrusadeConfig(configDb, this);
+		}
 	}
 
-	// event_schedule never moved to world.db; it is compared in gamedata.db whichever file holds the content
+	// event_schedule never moved to world.db; it is compared in gamedata.db
 	sqlite3* legacy_db = nullptr;
 	std::string legacy_db_path;
 	bool legacy_db_created = false;
@@ -12452,7 +12421,7 @@ void CGame::on_start_game_signal()
 	}
 
 	if (!loaded_crusade) {
-		hb::logger::error("Crusade configs missing in {}", configDbPath);
+		hb::logger::error("Crusade configs missing in {}", hb::server::db::world_content_file());
 	}
 
 	m_war_manager->link_strike_point_map_index();
@@ -12726,12 +12695,10 @@ void CGame::local_update_configs(char config_type)
 
 void CGame::reload_npc_configs()
 {
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb)
 	{
-		hb::logger::log("NPC config reload failed: {} unavailable", configDbPath);
+		hb::logger::log("NPC config reload failed: {} unavailable", hb::server::db::world_content_file());
 		return;
 	}
 
@@ -12747,23 +12714,19 @@ void CGame::reload_npc_configs()
 	if (!LoadNpcConfigs(configDb, this))
 	{
 		hb::logger::log("NPC config reload failed");
-		CloseGameConfigDatabase(configDb);
 		return;
 	}
 
-	CloseGameConfigDatabase(configDb);
 	compute_config_hashes();
 	hb::logger::log("NPC configs reloaded successfully");
 }
 
 void CGame::reload_shop_configs()
 {
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb)
 	{
-		hb::logger::log("Shop config reload failed: {} unavailable", configDbPath);
+		hb::logger::log("Shop config reload failed: {} unavailable", hb::server::db::world_content_file());
 		return;
 	}
 
@@ -12775,8 +12738,6 @@ void CGame::reload_shop_configs()
 	{
 		LoadShopConfigs(configDb, this);
 	}
-
-	CloseGameConfigDatabase(configDb);
 
 	if (m_is_shop_data_available)
 		hb::logger::log("Shop configs reloaded successfully ({} shops, {} NPC config mappings)",
@@ -12828,15 +12789,12 @@ void CGame::push_config_reload_to_clients(bool items, bool magic, bool skills, b
 
 void CGame::reload_color_palette()
 {
-	hb::server::db::content_source configDb;
-	std::string dbPath;
-	bool created = false;
-	if (!EnsureWorldContentDatabase(&configDb, dbPath, &created)) return;
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb) return;
 
 	m_color_palette.clear();
 	LoadColorPalette(configDb, m_color_palette);
 	compute_color_palette_hash();
-	CloseGameConfigDatabase(configDb);
 }
 
 /*void CGame::ApocalypseStarter()
@@ -14579,12 +14537,10 @@ bool CGame::reload_formulas()
 	CloseGameConfigDatabase(db);
 
 	// scaling_profiles is world content (HH-0144)
-	hb::server::db::content_source content_db;
-	std::string content_db_path;
 	if (ok)
 	{
-		ok = EnsureWorldContentDatabase(&content_db, content_db_path, nullptr) && LoadScalingProfiles(content_db, temp_engine);
-		CloseGameConfigDatabase(content_db);
+		hb::server::db::content_source content_db = hb::server::db::open_world_content();
+		ok = content_db && LoadScalingProfiles(content_db, temp_engine);
 	}
 
 	if (!ok)

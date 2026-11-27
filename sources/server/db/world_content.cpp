@@ -37,10 +37,10 @@ namespace hb::server::db
 	{
 		if (handover().connection == nullptr)
 		{
-			hb::logger::error("database: world content requested but world.db did not open and pass its ensure at boot");
+			hb::logger::error("database: world content requested while no world connection is set");
 			return {};
 		}
-		return content_source::borrow(*handover().connection);
+		return content_source(*handover().connection);
 	}
 
 } // namespace hb::server::db

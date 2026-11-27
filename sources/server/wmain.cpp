@@ -226,23 +226,19 @@ int main(int argc, char** argv)
 	}
 
 	// The four Schemata SQLite databases (HH-0143); world is created and seeded from its model and migrations
-	// (HH-0144). The existing stores are untouched and keep their own files.
+	// (HH-0144) and holds all game content, so a failed open refuses the start.
 	hb::server::db::database_set schemata_databases;
 	hb::server::db::database_paths database_files;
 	database_files.files = boot_config->values.paths.databases;
-	// Nothing reads them yet, so a failed open is logged and the server carries on; this becomes fatal when the
-	// first store moves onto them
 	if (!schemata_databases.open(database_files, hb::server::db::schema_hook()))
 	{
-		hb::logger::error("Schemata databases did not open; continuing without them");
+		hb::logger::error("Cannot start server: the databases did not open (see the error above)");
+		hb::logger::shutdown();
+		return 1;
 	}
-	else
-	{
-		// the content loaders may read world.db through this connection from here on (when db/world_content.h
-		// switches them to it); taken back before every schemata_databases.close()
-		hb::server::db::set_world_content(schemata_databases.connection(hb::server::db::schema_kind::world),
-			database_files.path(hb::server::db::schema_kind::world));
-	}
+	// the content loaders read world.db through this connection; taken back before every schemata_databases.close()
+	hb::server::db::set_world_content(schemata_databases.connection(hb::server::db::schema_kind::world),
+		database_files.path(hb::server::db::schema_kind::world));
 
 	// Create I/O service pool
 	G_pIOPool = new hb::shared::net::IOServicePool(4);

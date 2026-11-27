@@ -18,6 +18,7 @@
 #include "object_id_range.h"
 #include "skill.h"
 #include "game_config_sqlite_store.h"
+#include "db/world_content.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include "log.h"
@@ -5482,12 +5483,10 @@ bool ItemManager::check_is_item_upgrade_success(int client_h, int item_index, in
 
 void ItemManager::reload_item_configs()
 {
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb)
 	{
-		hb::logger::log("Item config reload failed: {} unavailable", configDbPath);
+		hb::logger::log("Item config reload failed: {} unavailable", hb::server::db::world_content_file());
 		return;
 	}
 
@@ -5503,11 +5502,9 @@ void ItemManager::reload_item_configs()
 	if (!LoadItemConfigs(configDb, m_game->m_item_config_list, MaxItemTypes))
 	{
 		hb::logger::log("Item config reload failed");
-		CloseGameConfigDatabase(configDb);
 		return;
 	}
 
-	CloseGameConfigDatabase(configDb);
 	m_game->build_magic_manual_index();
 	m_game->compute_config_hashes();
 	hb::logger::log("Item configs reloaded successfully");

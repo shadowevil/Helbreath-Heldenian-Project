@@ -14,6 +14,7 @@
 #include "object_id_range.h"
 #include "skill.h"
 #include "game_config_sqlite_store.h"
+#include "db/world_content.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "action/health.h"
@@ -2975,12 +2976,10 @@ bool MagicManager::check_client_magic_frequency(int client_h, uint32_t client_ti
 
 void MagicManager::reload_magic_configs()
 {
-	hb::server::db::content_source configDb;
-	std::string configDbPath;
-	bool configDbCreated = false;
-	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	hb::server::db::content_source configDb = hb::server::db::open_world_content();
+	if (!configDb)
 	{
-		hb::logger::log("Magic config reload failed: {} unavailable", configDbPath);
+		hb::logger::log("Magic config reload failed: {} unavailable", hb::server::db::world_content_file());
 		return;
 	}
 
@@ -2996,11 +2995,9 @@ void MagicManager::reload_magic_configs()
 	if (!LoadMagicConfigs(configDb, m_game))
 	{
 		hb::logger::log("Magic config reload failed");
-		CloseGameConfigDatabase(configDb);
 		return;
 	}
 
-	CloseGameConfigDatabase(configDb);
 	m_game->compute_config_hashes();
 	hb::logger::log("Magic configs reloaded successfully");
 }
