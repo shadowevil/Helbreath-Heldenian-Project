@@ -312,21 +312,11 @@ bool CGame::on_initialize()
 	m_world_server_name = NAME_WORLDNAME1;
 
 	// The manufacture recipes, loaded once at startup as 3.82's bInit did (_bDecodeBuildItemContents), which also
-	// refused to start without them (HH-0179). The parser throws on a non-number where a number belongs: that is a
-	// failed load too, not a crash
-	bool recipes_loaded = false;
-	try
+	// refused to start without them (HH-0179). The parser logs the first malformed line and returns false (HH-0181)
+	if (!build_item_manager::get().load_recipes())
 	{
-		recipes_loaded = build_item_manager::get().load_recipes();
-	}
-	catch (const std::exception&)
-	{
-		recipes_loaded = false;
-	}
-	if (!recipes_loaded)
-	{
-		hb::logger::error("contents/bitemcfg.txt is missing or unreadable: the manufacture recipes cannot load");
-		hb::shared::render::Window::show_error("ERROR", "contents/bitemcfg.txt is missing or unreadable.");
+		hb::logger::error("contents/bitemcfg.txt is missing, unreadable or malformed: the manufacture recipes cannot load");
+		hb::shared::render::Window::show_error("ERROR", "contents/bitemcfg.txt is missing, unreadable or malformed (see log).");
 		return false;
 	}
 

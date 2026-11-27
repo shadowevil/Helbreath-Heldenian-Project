@@ -383,3 +383,5 @@ Testing builds: a dialog_test bridge command opens the item-upgrade, majestic, l
 Server internals (HH-0149): the player, world and map stores moved to sources/server/db/ as player_store, world_loaders and map_loaders, with snake_case function names. Behaviour is unchanged.
 
 Server internals (HH-0149): map_loaders reformatted to the project brace style and 13 unused locals removed from player_store. No behaviour change.
+
+Manufacturing works again (HH-0181): the client recipe file is generated from the server's recipe table (sources/build_tools/gen_client_recipes.py) with item ids, and the client matches ingredients by id as the server does, so recipes show their real names and can be built. The unused sprite columns are gone, and three recipes now read their correct maximum skill.

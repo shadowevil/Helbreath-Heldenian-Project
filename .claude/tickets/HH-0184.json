@@ -1,0 +1,28 @@
+{
+  "id": "HH-0184",
+  "summary": "Manufactured weapon completion shows nonsense (216%) for a negative result value: unsigned notify arg and decode mismatch",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    3
+  ],
+  "author": "client",
+  "created": "2026-11-27T11:25:33Z",
+  "updated": "2026-11-27T11:25:33Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/game.cpp:7280",
+      "sources/client/crafting_manager.cpp:77"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0182"
+    ]
+  },
+  "body": "A manufactured weapon whose result value is negative shows a wrong \"completion\" on the done screen. Seen live: a Dagger made from 0-purity ingredients showed \"The completion of product is 216%.\" (scratch server, 2026-11-27, `build/screenshots/hh0181_dagger_done.jpg`).\n\n**Cause (derived from the code, not run):**\n1. **Server.** `CGame::send_notify_msg` takes `uint32_t v1` (`sources/server/game.cpp:6918`). In `case Notify::BuildItemSuccess` (`game.cpp:7280`), `if (v1 >= 0)` is therefore always true, and the negative branch (`v1 + 10000`) is dead.\n   - The item's `special_effect_value2` (int16, -100..100 for weapons) of -100 goes out as a raw int16 -100.\n   - The dead branch would also not match the client's decode: `v1 + 10000` gives 9900, while the client decodes `10000 + |v|`.\n2. **Client.** `crafting_manager::handle_build_item_success` decodes with `is_player_id(v1) ? v1 : -1 * (v1 - 10000)`. `is_player_id` takes `uint16_t`, so -100 becomes 65436, which is not a player id, and the client computes 10000 - (-100) = 10100.\n3. `DialogBox_Manufacture::m_result_value` is a `char`, so 10100 wraps to 116, and the screen prints 116 + 100 = 216%.\n\n**3.82:**\n- The client decodes `sV1 < 10000 ? sV1 : -(sV1 - 10000)` into a `char`, and prints `(int)cStr[3] + 100` for weapons.\n- The value -100 should therefore read 0%.\n- How the 3.82 server encoded negatives (presumably `10000 + |v|`) is unverified; check the Original-Helbreath server source.\n\n**Fix direction:** make the server encode negatives as the client decodes them (signed v1, `10000 + |v|`), or send the signed value plain. Then decode with a plain signed comparison rather than `is_player_id`, and widen `m_result_value` to `int`. This touches server and client; a protocol bump is only needed if the encoding changes.\n\n**Done when:** a weapon with a negative result shows `value + 100` (0% at -100), and a positive one shows its real value (measured live).\n\nSource: client editor, HH-0182 investigation.\n"
+}

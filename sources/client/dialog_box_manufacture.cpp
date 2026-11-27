@@ -282,7 +282,7 @@ void DialogBox_Manufacture::draw_manufacture_list(short sX, short sY)
 	for (int i = 0; i < 13; i++)
 		if (build_item_manager::get().get_display_list()[i + m_scroll_view] != 0) {
 
-			auto itemInfo = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[i + m_scroll_view]->m_name.c_str()));
+			auto itemInfo = item_name_formatter::get().format(build_item_manager::get().get_display_list()[i + m_scroll_view]->m_item_id);
 			temp = itemInfo.name.c_str();
 			temp2 = std::format("{}%", build_item_manager::get().get_display_list()[i + m_scroll_view]->m_max_skill);
 
@@ -359,13 +359,12 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 
 	draw_frame(sX, sY);
 	{
-		int recipe_cfg_id = m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str());
-		CItem* recipe_cfg = m_game->get_item_config(recipe_cfg_id);
+		CItem* recipe_cfg = m_game->get_item_config(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 		auto recipe_draw = m_game->get_item_draw(recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
-	auto itemInfo2 = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str()));
+	auto itemInfo2 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 	temp = itemInfo2.name.c_str();
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
 
@@ -378,17 +377,8 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 	{
 		if (build_item_manager::get().get_display_list()[m_progress]->m_element_count[elem] != 0)
 		{
-			const char* elemName = nullptr;
-			bool elemFlag = false;
-			switch (elem) {
-			case 1: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_1.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[1]; break;
-			case 2: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_2.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[2]; break;
-			case 3: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_3.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[3]; break;
-			case 4: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_4.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[4]; break;
-			case 5: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_5.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[5]; break;
-			case 6: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_6.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[6]; break;
-			}
-			auto itemInfo3 = item_name_formatter::get().format(m_game->find_item_id_by_name(elemName));
+			const bool elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[elem];
+			auto itemInfo3 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_element_id[elem]);
 			temp = itemInfo3.name.c_str();
 			if (elemFlag)
 				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), hb::client::dialog_text::role::label);
@@ -480,13 +470,12 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 
 	draw_frame(sX, sY);
 	{
-		int recipe_cfg_id = m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str());
-		CItem* recipe_cfg = m_game->get_item_config(recipe_cfg_id);
+		CItem* recipe_cfg = m_game->get_item_config(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 		auto recipe_draw = m_game->get_item_draw(recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
-	auto itemInfo4 = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str()));
+	auto itemInfo4 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 	temp = itemInfo4.name.c_str();
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
 
@@ -499,17 +488,8 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 	{
 		if (build_item_manager::get().get_display_list()[m_progress]->m_element_count[elem] != 0)
 		{
-			const char* elemName = nullptr;
-			bool elemFlag = false;
-			switch (elem) {
-			case 1: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_1.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[1]; break;
-			case 2: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_2.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[2]; break;
-			case 3: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_3.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[3]; break;
-			case 4: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_4.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[4]; break;
-			case 5: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_5.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[5]; break;
-			case 6: elemName = build_item_manager::get().get_display_list()[m_progress]->m_element_name_6.c_str(); elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[6]; break;
-			}
-			auto itemInfo5 = item_name_formatter::get().format(m_game->find_item_id_by_name(elemName));
+			const bool elemFlag = build_item_manager::get().get_display_list()[m_progress]->m_element_flag[elem];
+			auto itemInfo5 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_element_id[elem]);
 			temp = itemInfo5.name.c_str();
 			if (elemFlag)
 				put_string(sX + adj_x + 44 + 20 + 60, sY + adj_y + 55 + loc * 15 + 5, temp.c_str(), hb::client::dialog_text::role::label);
@@ -602,13 +582,12 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 
 	draw_frame(sX, sY);
 	{
-		int recipe_cfg_id = m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str());
-		CItem* recipe_cfg = m_game->get_item_config(recipe_cfg_id);
+		CItem* recipe_cfg = m_game->get_item_config(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 		auto recipe_draw = m_game->get_item_draw(recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
-	auto itemInfo6 = item_name_formatter::get().format(m_game->find_item_id_by_name(build_item_manager::get().get_display_list()[m_progress]->m_name.c_str()));
+	auto itemInfo6 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 
 	temp = itemInfo6.name.c_str();
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
