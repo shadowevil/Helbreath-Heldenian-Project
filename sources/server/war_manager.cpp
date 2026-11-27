@@ -22,6 +22,11 @@
 #include "string_compat.h"
 #include "time_utils.h"
 #include "action/health.h"
+#include "refusal_log.h"
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <string_view>
 
 using namespace hb::shared::net;
 
@@ -1517,20 +1522,40 @@ void WarManager::remove_heldenian_npc(int npc_h)
 
 }
 
+namespace
+{
+	// Caps the heldenian-teleport refusal warnings an unauthenticated peer can force on the game port.
+	hb::server::refusal_log_limiter heldenian_teleport_refusal_log;
+} // namespace
+
 void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg_size)
 {
-	char tmp_name[hb::shared::limits::NpcNameLen], txt[512], map_name[11]{};
+	char txt[512], map_name[11]{};
 	short tX = 0, tY = 0, loc = 0;
 	int ret, why_return = 0;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
-	if (!header) return;
-	char* cp = (char*)(data + sizeof(hb::net::PacketHeader));
-	std::memset(tmp_name, 0, sizeof(tmp_name));
-	strcpy(tmp_name, cp);
-	if (strcmp(tmp_name, "Gail") == 0) {
+	// The teleport list answers for a loaded character; a connection that never completed init player has none.
+	if (!m_game->m_client_list[client_h]->m_is_init_complete)
+	{
+		const hb::server::refusal_log_limiter::verdict logged = heldenian_teleport_refusal_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+			hb::logger::warn<log_channel::security>("{} further heldenian-teleport refusal(s) not logged", logged.suppressed);
+		if (logged.log)
+			hb::logger::warn<log_channel::security>("Heldenian teleport refused: no character loaded on client {} from {}",
+				client_h, m_game->m_client_list[client_h]->m_ip_address);
+		m_game->delete_client(client_h, false, false, false);
+		return;
+	}
+
+	if (msg_size < sizeof(hb::net::PacketHeader)) return;
+
+	// The NPC name follows the header; read no further than the bytes that arrived or the name field allows.
+	const char* name_field = data + sizeof(hb::net::PacketHeader);
+	const size_t name_max = std::min(msg_size - sizeof(hb::net::PacketHeader), static_cast<size_t>(hb::shared::limits::NpcNameLen - 1));
+	const std::string_view npc_name(name_field, strnlen(name_field, name_max));
+	if (npc_name == "Gail") {
 		std::memset(txt, 0, sizeof(txt));
 		if ((m_game->m_is_heldenian_mode == 1) && (m_game->m_client_list[client_h]->m_is_player_civil != true) && (m_game->m_client_list[client_h]->m_side == 2 || m_game->m_client_list[client_h]->m_side == 1)) {
 			if (m_game->m_heldenian_type == 1) {
