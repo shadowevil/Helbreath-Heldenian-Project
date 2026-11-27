@@ -67,6 +67,7 @@ set(SERVER_SOURCES
     game_cmd_unblock.cpp
     game_cmd_whisper.cpp
     game_config_sqlite_store.cpp
+    formula_files.cpp
     server_config.cpp
     guild_manager.cpp
     item_manager.cpp

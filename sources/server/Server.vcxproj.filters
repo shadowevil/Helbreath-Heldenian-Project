@@ -178,6 +178,9 @@
     <ClInclude Include="game_config_sqlite_store.h">
       <Filter>Database</Filter>
     </ClInclude>
+    <ClInclude Include="formula_files.h">
+      <Filter>Database</Filter>
+    </ClInclude>
     <ClInclude Include="server_config.h">
       <Filter>Database</Filter>
     </ClInclude>
@@ -605,6 +608,9 @@
       <Filter>Game Chat\Commands</Filter>
     </ClCompile>
     <ClCompile Include="game_config_sqlite_store.cpp">
+      <Filter>Database</Filter>
+    </ClCompile>
+    <ClCompile Include="formula_files.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="server_config.cpp">

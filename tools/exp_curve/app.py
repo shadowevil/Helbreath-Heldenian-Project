@@ -1,7 +1,7 @@
 """
 Exp Curve — Level XP Curve Visualizer & Formula Editor
 
-Reads the level_exp formula from gamedata.db and max_level from
+Reads the level_exp formula from formulas/level.json, NPC XP from gamedata.db and max_level from
 server.json (with server.local.json over it), then serves a browser-based chart tool that lets
 you visualize and experiment with XP curve formulas.
 
@@ -19,19 +19,23 @@ from pathlib import Path
 PORT = 8082
 SERVER_DIR = Path(__file__).resolve().parent / "../../game/server"
 DB_PATH = SERVER_DIR / "gamedata.db"
+FORMULA_PATH = SERVER_DIR / "formulas" / "level.json"
+
+
+def load_commented_json(path):
+    """A JSON file as the server reads it: // and /* */ comments and a UTF-8 BOM allowed; empty is {}."""
+    with open(path, 'r', encoding='utf-8-sig') as f:
+        text = f.read()
+    text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
+    return json.loads(text) if text.strip() else {}
 
 
 def read_server_config(folder):
     """server.json from folder with server.local.json laid over it, as the server reads them.
 
-    // and /* */ comments and a UTF-8 BOM are allowed; an empty or comment-only file is {}.
     Objects merge key by key, lists replace whole.
     """
-    def load(path):
-        with open(path, 'r', encoding='utf-8-sig') as f:
-            text = f.read()
-        text = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda m: m.group(0) if m.group(0)[0] == '"' else '', text, flags=re.S)
-        return json.loads(text) if text.strip() else {}
+    load = load_commented_json
 
     def merge(base, patch):
         for key, value in patch.items():
@@ -48,20 +52,14 @@ def read_server_config(folder):
 
 
 def get_config():
-    """Read formula from DB and max_level from config."""
+    """Read the formula from its file and max_level from config."""
     formula = ""
     max_level = 180
 
     try:
-        conn = sqlite3.connect(str(DB_PATH))
-        cur = conn.cursor()
-        cur.execute("SELECT expression FROM formulas WHERE formula_id = 'level_exp'")
-        row = cur.fetchone()
-        if row:
-            formula = row[0]
-        conn.close()
+        formula = load_commented_json(FORMULA_PATH).get("level_exp", {}).get("expression", "")
     except Exception as e:
-        print(f"[expcurve] DB error: {e}")
+        print(f"[expcurve] Formula file error: {e}")
 
     try:
         cfg = read_server_config(str(SERVER_DIR))

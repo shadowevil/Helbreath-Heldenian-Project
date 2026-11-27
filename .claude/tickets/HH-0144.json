@@ -1,7 +1,7 @@
 {
   "id": "HH-0144",
   "summary": "DB phase 1: world database (model, seed migration, stores moved)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:42Z",
-  "updated": "2026-11-27T02:21:20Z",
+  "updated": "2026-11-27T04:35:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -96,7 +96,7 @@
     {
       "id": "G4",
       "title": "Formulas as external files",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -108,16 +108,16 @@
         {
           "id": "S2",
           "title": "Move formulas to staged/server/formulas/ loaded by the server",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:12:51Z",
+          "done": "2026-11-27T04:28:02Z"
         },
         {
           "id": "S3",
           "title": "Reload, and refuse a bad file keeping the old formula",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:28:02Z",
+          "done": "2026-11-27T04:28:02Z"
         }
       ]
     },

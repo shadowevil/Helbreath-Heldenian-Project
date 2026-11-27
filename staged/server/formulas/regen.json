@@ -1,0 +1,17 @@
+// Game formulas, loaded by the server at boot and on 'reload formulas' (HH-0144 G4, d-044).
+// Every *.json file in this folder is read; each key is a formula id, unique across the folder.
+//   "expression"  the formula (required)    "description"  what it is for (optional)
+// A file that does not parse or validate is refused: at boot the server does not start, on reload the
+// formulas already loaded stay in use.
+// Regeneration rolls for health, mana and stamina.
+{
+	"hp_regen_max_roll":      { "expression": "vit", "description": "HP regen dice ceiling" },
+	"hp_regen_min_roll":      { "expression": "vit / 2", "description": "HP regen hard floor clamp" },
+	"hp_regen_roll_variance": { "expression": "30 * vit / (vit + 60)", "description": "HP regen bonus variance (diminishing returns)" },
+	"mp_regen_max_roll":      { "expression": "mag + angelic_mag", "description": "MP regen dice ceiling" },
+	"mp_regen_min_roll":      { "expression": "(mag + angelic_mag) / 2", "description": "MP regen hard floor clamp" },
+	"mp_regen_roll_variance": { "expression": "30 * (mag + angelic_mag) / (mag + angelic_mag + 60)", "description": "MP regen bonus variance (diminishing returns)" },
+	"sp_regen_max_roll":      { "expression": "floor(vit * 0.15) + 5", "description": "SP regen dice ceiling" },
+	"sp_regen_min_roll":      { "expression": "floor(vit * 0.05) + 1", "description": "SP regen hard floor clamp" },
+	"sp_regen_roll_variance": { "expression": "30 * vit / (vit + 500)", "description": "SP regen bonus variance (diminishing returns)" }
+}

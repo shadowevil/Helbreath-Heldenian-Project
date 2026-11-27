@@ -209,6 +209,7 @@
     <ClInclude Include="fish.h" />
     <ClInclude Include="game.h" />
     <ClInclude Include="game_config_sqlite_store.h" />
+    <ClInclude Include="formula_files.h" />
     <ClInclude Include="server_config.h" />
     <ClInclude Include="global_def.h" />
     <ClInclude Include="map_info_sqlite_store.h" />
@@ -367,6 +368,7 @@
     <ClCompile Include="regen_manager.cpp" />
     <ClCompile Include="game.cpp" />
     <ClCompile Include="game_config_sqlite_store.cpp" />
+    <ClCompile Include="formula_files.cpp" />
     <ClCompile Include="server_config.cpp" />
     <ClCompile Include="map_info_sqlite_store.cpp" />
     <ClCompile Include="login_server.cpp" />

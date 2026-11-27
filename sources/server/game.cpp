@@ -27,6 +27,7 @@
 #include "game_config_sqlite_store.h"
 #include "map_info_sqlite_store.h"
 #include "db/world_content.h"
+#include "formula_files.h"
 #include "sqlite3.h"
 #include "packet/shared_packets.h"
 #include "sha256.h"
@@ -1032,7 +1033,14 @@ bool CGame::init()
 	apply_server_config(m_loaded_server_config.values);
 	ensure_game_config_defaults();
 
-	// gamedata.db: formulas and the operator tables (they leave it in HH-0146 and the formulas move to files)
+	// The formula files (d-044 amendment); the scaling profiles join them from world.db below
+	if (!hb::server::load_formula_files(std::filesystem::path(hb::server::formulas_folder), m_formula_engine))
+	{
+		hb::logger::error("Cannot start server: the formula files were refused (see the error above)");
+		return false;
+	}
+
+	// gamedata.db: the operator tables (they leave it in HH-0146)
 	{
 		sqlite3* operator_db = nullptr;
 		std::string operator_db_path;
@@ -1043,12 +1051,6 @@ bool CGame::init()
 		}
 		if (operator_db_created) {
 			hb::logger::error("Cannot start server: gamedata.db missing configuration data");
-			CloseGameConfigDatabase(operator_db);
-			return false;
-		}
-		if (!LoadFormulas(operator_db, m_formula_engine))
-		{
-			hb::logger::error("Cannot start server: formula data missing in gamedata.db");
 			CloseGameConfigDatabase(operator_db);
 			return false;
 		}
@@ -14522,19 +14524,9 @@ void CGame::send_server_config_update()
 
 bool CGame::reload_formulas()
 {
-	sqlite3* db = nullptr;
-	std::string dbPath;
-	bool created = false;
-	if (!EnsureGameConfigDatabase(&db, dbPath, &created))
-	{
-		hb::logger::error("Failed to open gamedata.db for formula reload");
-		return false;
-	}
-
-	// Load into temporary engine, validate before swapping
+	// Load into temporary engine, validate before swapping: any fault keeps every current formula
 	hb::shared::formula_engine temp_engine;
-	bool ok = LoadFormulas(db, temp_engine);
-	CloseGameConfigDatabase(db);
+	bool ok = hb::server::load_formula_files(std::filesystem::path(hb::server::formulas_folder), temp_engine);
 
 	// scaling_profiles is world content (HH-0144)
 	if (ok)
@@ -14545,14 +14537,14 @@ bool CGame::reload_formulas()
 
 	if (!ok)
 	{
-		hb::logger::error("Formula reload failed (load error)");
+		hb::logger::error("Formula reload failed (load error) - keeping current formulas");
 		return false;
 	}
 
 	auto vr = temp_engine.validate();
 	if (!vr.success)
 	{
-		hb::logger::error("Formula reload failed (validation error) — keeping current formulas");
+		hb::logger::error("Formula reload failed (validation error) - keeping current formulas");
 		return false;
 	}
 
@@ -14575,6 +14567,6 @@ bool CGame::reload_formulas()
 		if (m_client_list[i]->m_sp > max_sp) m_client_list[i]->m_sp = max_sp;
 	}
 
-	hb::logger::log("Formulas reloaded from gamedata.db (balance hash updated)");
+	hb::logger::log("Formulas reloaded from {}/ (balance hash updated)", hb::server::formulas_folder);
 	return true;
 }

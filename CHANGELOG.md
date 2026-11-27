@@ -323,3 +323,5 @@ Text above heads sits where 3.82 put it (HH-0164): chat, damage numbers, skill g
 The manufacture dialog no longer crashes when its recipe slot empties while it is open (HH-0073): the waiting, in-progress and done views go back to the recipe list instead, and recipes past the 127th can be opened.
 
 The client's debug console shows coloured log lines without raw escape codes, however the client was started (HH-0078): it writes to its own console directly, and drops the colour codes when that console cannot show them.
+
+Server formulas now live in plain files (HH-0144): the 14 level, stat and regen formulas load from `formulas/level.json`, `stats.json` and `regen.json` beside the server instead of gamedata.db. A bad file stops the server at startup, and `reload formulas` refuses it and keeps the current formulas. The old formulas table is gone from gamedata.db, so gamedata.db is rebuilt on the next deploy; the exp-curve tool reads `level.json` too.

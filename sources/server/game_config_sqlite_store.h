@@ -48,7 +48,7 @@ struct attribute_secondary_type_entry
 
 // Opens the generated gamedata.db (never creates it) after checking its meta against this binary; see
 // database_gate.h. *outCreated is always false; it is kept for the existing callers.
-// Only formulas and the operator tables (admins, permissions, banned list) are read from it; the content loaders
+// Only the operator tables (admins, permissions, banned list) are read from it; the content loaders
 // below (content_source) read world.db (hb::server::db::open_world_content()).
 bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems);
@@ -86,7 +86,6 @@ bool HasGameConfigRows(hb::server::db::content_source& db, const char* tableName
 void CloseGameConfigDatabase(sqlite3* db);
 
 namespace hb::shared { class formula_engine; }
-// Clears the engine and loads the formulas table (gamedata.db; external files later, d-044 amendment).
-bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine);
-// Adds the scaling_profiles rows to the engine (world content); call after LoadFormulas, before validate().
+// Adds the scaling_profiles rows to the engine (world content); call after hb::server::load_formula_files
+// (formula_files.h), before validate().
 bool LoadScalingProfiles(hb::server::db::content_source& db, hb::shared::formula_engine& engine);

@@ -71,7 +71,7 @@ void CmdReload::execute(CGame* game, const char* args)
 			hb::console::error("Server config refused; the running config is kept (see the log)");
 	}
 
-	// Reload formulas from database
+	// Reload the formula files (a refused load keeps the current formulas)
 	if (formulas)
 	{
 		if (game->reload_formulas())

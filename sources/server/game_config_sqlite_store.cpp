@@ -1878,43 +1878,6 @@ void CloseGameConfigDatabase(sqlite3* db)
     }
 }
 
-bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine)
-{
-    if (db == nullptr) return false;
-
-    engine.clear();
-
-    // Load formulas (expression-based, single table)
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, "SELECT formula_id, expression, description FROM formulas;",
-        -1, &stmt, nullptr) != SQLITE_OK)
-    {
-        return false;
-    }
-
-    int count = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
-    {
-        const unsigned char* id = sqlite3_column_text(stmt, 0);
-        const unsigned char* expr = sqlite3_column_text(stmt, 1);
-        const unsigned char* desc = sqlite3_column_text(stmt, 2);
-        if (!id || !expr) continue;
-
-        std::string sid = reinterpret_cast<const char*>(id);
-        std::string sexpr = reinterpret_cast<const char*>(expr);
-        std::string sdesc = desc ? reinterpret_cast<const char*>(desc) : "";
-
-        if (!engine.add_formula(sid, sexpr, sdesc))
-        {
-            sqlite3_finalize(stmt);
-            return false;
-        }
-        ++count;
-    }
-    sqlite3_finalize(stmt);
-    return true;
-}
-
 bool LoadScalingProfiles(hb::server::db::content_source& db, hb::shared::formula_engine& engine)
 {
     if (!db) return false;
