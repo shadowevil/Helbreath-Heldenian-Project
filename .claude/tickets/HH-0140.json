@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-27T08:58:24Z",
+  "updated": "2026-11-27T09:57:01Z",
   "links": {
     "commits": [
       "11aef10a",
@@ -76,6 +76,11 @@
       "author": "pm",
       "at": "2026-11-27T08:58:24Z",
       "body": "Waiting on you for the last two steps: G3 S2 acceptance (even motion vs present time can't be measured over RDP; pick a different criterion or a check on a machine with real vsync) and G4 S3 (feel matches 3.82, which needs your HH-0173 call on adopting the 3.82 NPC frame times). Everything else is committed."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T09:57:01Z",
+      "body": "**Observation from HH-0153 S2, 2026-11-27** (client editor). Unexplained; I did not investigate it further.\n\nTz4423 was killed by Trolls in 2ndmiddle at (124,116); the server logged the death drop at epoch 1795772032. In the frame trace armed for that run, after the walk had ended, there are two one-tile \"moving\" segments of the local player:\n\n- At about 48.45 s into the trace: 28 frames over 450 ms. The offset went from (+30.6, -30.6) to (0.6, -0.6), so the player came from the NE.\n- At about 53.83 s: 42 frames over 683 ms. The offset went from (-30.9, +30.9) to (-0.5, 0.5), so the player came from the SW.\n\nThe camera stayed at 3568,3408 through both. Both segments are around or after the death, and get_state still showed tile (124,116) at death.\n\nThere was no `Notify` DamageMove (0x0B74) in and no `CommandMotion` type 7 out in that window, so these are not knockbacks.\n\nThe times are trace-relative, and their alignment with the death is approximate. My guess is that the death animation, or a server position correction around the death, is driving the player's tile motion with the camera held. That is unverified.\n\nThe trace file was deleted with my scratch. Reproduce by tracing a local-player death among several melee monsters."
     }
   ],
   "goals": [

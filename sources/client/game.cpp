@@ -311,6 +311,25 @@ bool CGame::on_initialize()
 	load_game_msg_text_contents();
 	m_world_server_name = NAME_WORLDNAME1;
 
+	// The manufacture recipes, loaded once at startup as 3.82's bInit did (_bDecodeBuildItemContents), which also
+	// refused to start without them (HH-0179). The parser throws on a non-number where a number belongs: that is a
+	// failed load too, not a crash
+	bool recipes_loaded = false;
+	try
+	{
+		recipes_loaded = build_item_manager::get().load_recipes();
+	}
+	catch (const std::exception&)
+	{
+		recipes_loaded = false;
+	}
+	if (!recipes_loaded)
+	{
+		hb::logger::error("contents/bitemcfg.txt is missing or unreadable: the manufacture recipes cannot load");
+		hb::shared::render::Window::show_error("ERROR", "contents/bitemcfg.txt is missing or unreadable.");
+		return false;
+	}
+
 	weather_manager::get().initialize();
 	ChatManager::get().initialize();
 	item_name_formatter::get().set_item_configs(m_item_config_list);

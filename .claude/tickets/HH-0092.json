@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T20:24:09Z",
-  "updated": "2026-11-27T08:59:09Z",
+  "updated": "2026-11-27T10:13:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -30,6 +30,13 @@
     ]
   },
   "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n\n**2026-11-27:** G7 S3 ticked on HH-0098's live two-player trade check (tester, 2026-11-27; crops build/screenshots/ui-sweep/hh0098_trade_ta.jpg, _tb.jpg). All sub-tickets closed; G9 whole-task check next.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T10:13:27Z",
+      "body": "**G9 whole-task check, 2026-11-27** (client editor). Debug client on the live server, Tz4423, 1024x768.\n\n**S1: live uses draw from the kit (code read, measured):**\n- `screen_loading.cpp` loads only two `interface/game_dialogs` sprites: 4 (Crusade) and 6 (Inventory).\n- In the staged manifest, 0-3, 5 and 7-10 are `empty: true` placeholders. Sprite 4's frame 0, the old crusade dialog background, is a zero rect.\n- The only sprite ids still referenced in `sources/client` are `InterfaceNdCrusade` and `InterfaceNdInventory`.\n  - The crusade dialogs (commander, constructor, soldier) draw their frame from the kit (`draw_crusade_frame`). Only the icons, map and markers come from sheet 4, per the ruling \"the rest can stay\".\n  - Sheet 6 stays (HH-0096).\n- The archive is byte-identical: all 11 PNGs in `working/archive/interface/game_dialogs/` match tracked versions of the staged sheets (sha256, commit e13e09c6).\n\n**S2: builds:**\n- Windows `-Target Game -Config Debug`: 0 errors.\n- Linux full client build (`make` in build/linux/client): exit 0, 0 warnings, 0 errors; the target linked.\n\n**S2: in-client captures** in `build/screenshots/hh0092/`, 11 JPEGs, 0.65 MB:\n\n| Sheet | Captures | What they show |\n|---|---|---|\n| 001 + 010 | `001_010_system_menu.jpg`, `001_system_menu_audio_sliders.jpg` | Kit tabs and buttons; the sliders use the old frame 8 geometry |\n| 001 | `001_skill.jpg` | Small arrows |\n| 001 | `001_manufacture_list.jpg` | Round up/down buttons |\n| 001 | `001_manufacture_waiting.jpg` | Waiting screen |\n| 001 | `001_shop_list.jpg`, `001_shop_quantity.jpg` | Square +/- buttons |\n| 002 | `002_item_upgrade.jpg` | Item upgrade, selection screen |\n| 003 | `003_level_up_setting.jpg` | Kit +/- buttons and value insets |\n| 007 | `007_exchange_player_a_tester.jpg`, `_b_` | Copies of the tester's HH-0098 live-trade crops from 00:13 |\n| 010 | the buttons in all of the above | Log Out, Purchase/Cancel, Change/Ok, Cancel |\n\nOn the 007 crops: the trade frame code has not changed since they were taken, but HH-0170/0171 (a9f4c170, 01:38) changed UI text rendering after them.\n\n**Not captured in-client, and why:**\n- **002, item-upgrade slot panel:** needs a Stone of Xelima/Merien or majestic points. No test character has either, and no live DB edits while the server runs. HH-0093's earlier captures are no longer in `build/screenshots/`.\n- **003, majestic stat table** (`ChangeStatsMajestic`): needs majestic points.\n- **003, glowing +/- (hover with points to spend):** Tz4423 has 0 level-up points.\n- **004, crusade dialogs:** need crusade mode, and the client has no debug path to open them. HH-0095 has a composite only.\n- **001, the 26 px ring slot markers:** they draw only when ingredients are placed.\n\n**Status:** S1 ticked. S2 left open: both builds are clean, but the dialog states above still have no in-client capture.\n\n**Observations:**\n- Every manufacture recipe is named \"Unknown Item\": `contents/bitemcfg.txt` uses names like `SuperCoal` while the items table has `Super Coal`. This is HH-0179 territory and is reported there.\n- In `001_shop_quantity.jpg` the minus row sits close to the \"Quantity\" digits. I did not measure it against 3.82."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -202,14 +209,14 @@
     {
       "id": "G9",
       "title": "Whole-task check",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Every live use draws from the kit at the same place and look",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T10:13:27Z",
+          "done": "2026-11-27T10:13:27Z"
         },
         {
           "id": "S2",
