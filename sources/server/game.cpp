@@ -10966,8 +10966,9 @@ void CGame::join_party_handler(int client_h, int v1, const char* member_name)
 	case 2:
 		if (m_client_list[client_h]->m_party_status == PartyStatus::Confirm) {
 			std::memset(data, 0, sizeof(data));
-			hb::net::PartyOpPayloadWithId partyOp{};
-			partyOp.msg_id = ServerMsgId::party_operation;
+			// party_operation reads PartyOpPayload with no msg_id prefix (3.82's gate server stripped it), so op 6 gets the
+			// member list back to this client (HH-0218)
+			hb::net::PartyOpPayload partyOp{};
 			partyOp.op_type = 6;
 			partyOp.client_h = static_cast<uint16_t>(client_h);
 			std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));

@@ -19,15 +19,6 @@ namespace net {
 		std::uint16_t party_id;
 	};
 
-	// Party operation payload with message ID prefix (PartyAcceptHandler)
-	struct HB_PACKED PartyOpPayloadWithId {
-		std::uint32_t msg_id;
-		std::uint16_t op_type;
-		std::uint16_t client_h;
-		char name[hb::shared::limits::CharNameLen];
-		std::uint16_t party_id;
-	};
-
 	// Party create request: op_type + client_h + name (no party_id)
 	// Also used for member check (op 3) from PartyManager
 	struct HB_PACKED PartyOpCreateRequest {

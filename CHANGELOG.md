@@ -474,3 +474,5 @@ NPCs act on 3.82's 300 ms rhythm (HH-0223): monsters step and attack at their ac
 
 Client packet size checks (HH-0211): every client message handler reads only what actually arrived and ignores a message too short for it before changing anything; map data, item lists, party lists and text tails are bounded by the received size. Party member names now read correctly, and an empty party list clears the list.
 Anti-aliasing strengths are applied when the game starts rather than by the splash screen (HH-0216).
+
+Party member list works (HH-0218): the server answers the client's member-list request again, so the party dialog lists every member (as in 3.82, it fills in when the party forms and on Members).
