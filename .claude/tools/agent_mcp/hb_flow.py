@@ -6,7 +6,7 @@
 
 Each call is its own process, so state that must outlive it lives in files under .claude/scratch/: the
 identity (account + password), the pid file (what this tooling launched), the client-file backup
-(client.json byte copy) and the logout proof (for a position write). Output is JSON on stdout, ASCII
+(client.json byte copy). Output is JSON on stdout, ASCII
 only; a failure prints `ERROR: ...` on stderr and exits 1. A password is never printed.
 
 Typical run (scratch = .claude/scratch/<role>/<task>):
@@ -17,7 +17,7 @@ Typical run (scratch = .claude/scratch/<role>/<task>):
 	hb_flow.py create-character --port 8892 --identity <scratch>/ident.json --preset Warrior
 	hb_flow.py enter          --port 8892 --name <character>
 	hb_flow.py step           --port 8892 --dir e
-	hb_flow.py switch         --port 8892 --proof-file <scratch>/proof.json --name <character>
+	hb_flow.py switch         --port 8892
 	hb_flow.py stop           --pid-file <scratch>/pids.txt --backup-dir <scratch>/client_files
 """
 
@@ -35,7 +35,6 @@ from hb_driver import common  # noqa: E402
 from hb_driver import flows  # noqa: E402
 from hb_driver import identity  # noqa: E402
 from hb_driver import player_db  # noqa: E402
-from hb_driver import server_logs  # noqa: E402
 from hb_driver import world  # noqa: E402
 
 # The shared transport logs connects to stderr for the MCP server; a one-off CLI run does not want it.
@@ -50,15 +49,6 @@ def repo_path(value):
 
 def _session(args):
 	return bridge.session.connect(args.port, args.host, timeout_s=args.connect_timeout)
-
-
-def _proof_around(args, action):
-	"""Run `action(sess)` with a world-log watch marked first; when --proof-file is given, wait for the
-	character's logout save and write the proof there."""
-	def run():
-		with _session(args) as sess:
-			return action(sess)
-	return player_db.logout_proof_around(run, args.proof_file, args.name, args.save_timeout, args.player_db)
 
 
 # --- one function per flow -------------------------------------------------------------------------
@@ -197,15 +187,18 @@ def run_enter(args):
 
 
 def run_switch(args):
-	return _proof_around(args, flows.switch_character)
+	with _session(args) as sess:
+		return flows.switch_character(sess)
 
 
 def run_logout(args):
-	return _proof_around(args, lambda sess: flows.log_out(sess, to=args.to))
+	with _session(args) as sess:
+		return flows.log_out(sess, to=args.to)
 
 
 def run_quit(args):
-	return _proof_around(args, flows.quit_client)
+	with _session(args) as sess:
+		return flows.quit_client(sess)
 
 
 def run_delete_character(args):
@@ -226,9 +219,8 @@ def run_position_read(args):
 
 
 def run_position_write(args):
-	proof = common.read_json_file(args.proof_file)
 	return player_db.write_position(player_db.db_connection(args.player_db), identity.load_identity(args.identity),
-	                                args.name, args.map, args.x, args.y, logout_proof=proof,
+	                                args.name, args.map, args.x, args.y,
 	                                snapshot_label=args.snapshot_label, snapshot_set=args.snapshot_set)
 
 
@@ -293,13 +285,6 @@ def build_parser():
 			sub.add_argument("--port", type=int, required=True, help="the client's --agent-bridge-port")
 			sub.add_argument("--host", default=bridge.default_host)
 			sub.add_argument("--connect-timeout", type=float, default=10.0)
-		return sub
-
-	def add_proof(sub):
-		sub.add_argument("--proof-file", type=repo_path, help="write the logout-save proof here (under .claude/scratch/); needs --name")
-		sub.add_argument("--name", help="the character that is logging out (for --proof-file)")
-		sub.add_argument("--save-timeout", type=float, default=server_logs.logout_save_wait_s)
-		sub.add_argument("--player-db", default=None, help="player.db path (default HB_PLAYER_DB, else game/server/db/player.db)")
 		return sub
 
 	sub = add("launch", run_launch, "launch a debug client (existing exe path), wait for its bridge, mute it")
@@ -381,7 +366,7 @@ def build_parser():
 	for name, handler, text in (("switch", run_switch, "in-world -> character select"),
 	                            ("logout", run_logout, "-> main menu (--to login: on to the login screen)"),
 	                            ("quit", run_quit, "main menu > Exit")):
-		sub = add_proof(add(name, handler, text))
+		sub = add(name, handler, text)
 		if name == "logout":
 			sub.add_argument("--to", choices=flows.log_out_targets, default="main_menu",
 			                 help="where to end: main_menu (default) or login")
@@ -393,9 +378,8 @@ def build_parser():
 	sub.add_argument("--name", help="the character; with --identity it defaults to that identity's only character")
 	sub.add_argument("--identity", type=repo_path, help="read the character named in this identity file")
 	sub.add_argument("--player-db", default=None, help="player.db path")
-	sub = add("position-write", run_position_write, "guarded characters position write (test.md)", bridge_port=False)
+	sub = add("position-write", run_position_write, "guarded characters position write (test.md; the server must be stopped)", bridge_port=False)
 	sub.add_argument("--identity", required=True, type=repo_path)
-	sub.add_argument("--proof-file", required=True, type=repo_path)
 	for flag in ("--name", "--map"):
 		sub.add_argument(flag, required=True)
 	sub.add_argument("--x", type=int, required=True)

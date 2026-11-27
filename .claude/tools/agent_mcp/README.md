@@ -118,8 +118,7 @@ tool runs the in-session flows through the MCP server.
 | `identity` | `new_identity(path)` / `load_identity` / `delete_identity`: a throwaway account, password and characters in a JSON file under `working/`. Only `public()` output is ever printed (the password masked) |
 | `flows` | `go_to_main_menu`, `set_master_mute`, `create_account`, `log_in`, `create_character`, `select_character`, `delete_character`, `enter_world`, `switch_character`, `log_out`, `quit_client` |
 | `world` | `player_tile`, `calibrate`, `aim_tile`, `click_tile`, `step`, `time_entry` |
-| `server_logs` | `log_watch`, `wait_logout_saved` (save queued, then session closed, then persistence batch) |
-| `player_db` | `read_position`, and `write_position` under every `test.md` guard |
+| `player_db` | SQLite `read_position`, and `write_position` under every `test.md` guard: the server must be stopped (no `-wal`/`-shm`, `BEGIN EXCLUSIVE`), the write is a compare-and-swap, and a `db_snapshot.py` set of the file comes first |
 | `running` | `launch_client(port)`: a context manager that saves the files, mutes through `client.json`, launches, and on ANY exit stops that PID and then restores the files |
 
 ```python
@@ -135,13 +134,9 @@ with running.launch_client(port=8892, exe=r"<repo>\game\client\Game_x64_win.exe"
 ```
 
 `python .claude/tools/agent_mcp/hb_flow.py --help` lists the CLI flows. Every state that must outlive one
-CLI call lives in a file under `working/`: the identity, the pid file, the client-file backup and the
-logout proof. Path arguments (`--backup-dir`, `--pid-file`, `--proof-file`, `--identity`, `--file`) may be
+CLI call lives in a file under `working/`: the identity, the pid file, the client-file backup. Path arguments (`--backup-dir`, `--pid-file`, `--identity`, `--file`) may be
 relative: they resolve against the repo root, not the cwd; so does the MCP `identity_file`. `logout` ends on the
-main menu, or with `to:"login"` (CLI `--to login`) on the login screen. Over MCP, the `switch` and `logout` flows take
-`proof_file` (a path under `working/`, relative = from the repo root), `name` (default: the character being played)
-and `save_timeout` to write the same logout-save proof - the world-log lines proving the save committed - and return
-it as `logout_proof` / `logout_proof_file`; a bad path is refused before the logout runs. Over MCP, `hb_flow` takes its arguments
+main menu, or with `to:"login"` (CLI `--to login`) on the login screen. Over MCP, `hb_flow` takes its arguments
 top-level and refuses a key the flow does not take (an `args:{...}` wrapper, a stray `x` on `step`) with the
 list of keys it does take. Tests:
 - `python -I .claude/tools/agent_mcp/hb_driver_selftest.py` runs the library against an in-process fake client;

@@ -19,7 +19,6 @@ server_dir = os.path.join(repo_root, "game", "server")
 deployed_client_exe = os.path.join(client_dir, "Game_x64_win.exe" if os.name == "nt" else "Game_x64_linux")
 debug_client_exe = deployed_client_exe
 # Server-side paths below belong to the server flows (phase 4); they are best guesses here, not verified.
-world_log_path = os.path.join(server_dir, "gamelogs", "server.log")
 login_log_path = os.path.join(server_dir, "gamelogs", "server.log")
 client_log_path = os.path.join(client_dir, "logs", "client.log")
 world_config_path = os.path.join(server_dir, "server.json")

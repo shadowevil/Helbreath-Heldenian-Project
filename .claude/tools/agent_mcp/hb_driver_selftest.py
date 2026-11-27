@@ -36,7 +36,6 @@ from hb_driver import flows  # noqa: E402
 from hb_driver import identity  # noqa: E402
 from hb_driver import mcp_flows  # noqa: E402
 from hb_driver import player_db  # noqa: E402
-from hb_driver import server_logs  # noqa: E402
 from hb_driver import world  # noqa: E402
 
 scratch = os.path.join(common.repo_root, ".claude", "scratch", "hb_driver_selftest")
@@ -429,32 +428,6 @@ def test_client_files():
 	             lambda: client_files.client_files_guard([json_path], os.path.join(common.repo_root, "x")).save(), "scratch")
 
 
-def test_logs():
-	print("server_logs")
-	log_path = os.path.join(scratch, "world.log")
-	with open(log_path, "w") as handle:
-		handle.write("[2026-09-30 09:00:00.000] [INFO] old line before the mark\n")
-	watch = server_logs.log_watch(log_path)
-	lines = [
-		"[2026-09-30 09:00:01.000] [DEBUG] save queued: character Hbdchar -> 'travelerzone' (134,37) dir 4 - 3 statement(s)",
-		"[2026-09-30 09:00:01.500] [INFO] world save (periodic): 0.7 ms",
-		"[2026-09-30 09:00:02.000] [DEBUG] persistence: batch 3 statement(s)",
-		"[2026-09-30 09:00:05.000] [DEBUG] save queued: character Hbdchar -> 'efarmwarehouse' (56,36) dir 2 (dead -> revived state) - 3 statement(s)",
-		"[2026-09-30 09:00:05.001] [INFO] client session closed (0 session(s))",
-		"[2026-09-30 09:00:05.030] [DEBUG] persistence: batch 3 statement(s) in 1 unit(s)",
-	]
-	with open(log_path, "a") as handle:
-		handle.write("\n".join(lines) + "\n")
-	proof = server_logs.logout_save(watch.records(), "Hbdchar")
-	check("a periodic save (no session close) is not a logout proof; the logout save is",
-	      proof and (proof["map"], proof["x"], proof["y"], proof["direction"]) == ("efarmwarehouse", 56, 36, 2), proof)
-	check("another character has no proof", server_logs.logout_save(watch.records(), "Other") is None)
-	check("records before the mark are not read", all("old line" not in r["text"] for r in watch.records()))
-	record = server_logs.parse_line(lines[0])
-	check("log time parses to ms", record and record["wall_ms"] % 1000 == 0 and record["level"] == "DEBUG")
-	expect_error("wait_logout_saved times out cleanly", lambda: server_logs.wait_logout_saved(watch, "Other", 0.2), "no logout save")
-
-
 def test_position_guard():
 	print("player_db write_position guard (real sqlite files under scratch)")
 	db_dir = os.path.join(scratch, "db")
@@ -472,36 +445,33 @@ def test_position_guard():
 		os.makedirs(os.path.join(backups, "20260930-000000-unit", "sqlite"), exist_ok=True)
 		with open(os.path.join(backups, "20260930-000000-unit", "sqlite", "player.db"), "w") as handle:
 			handle.write("-- copy")
-		log_path = os.path.join(scratch, "world_db.log")
-		with open(log_path, "w") as handle:
-			handle.write("")
-		watch = server_logs.log_watch(log_path)
-		with open(log_path, "a") as handle:
-			handle.write("[2026-09-30 09:00:05.000] [DEBUG] save queued: character Hbdchar -> 'default' (134,37) dir 4 - 3 statement(s)\n"
-			             "[2026-09-30 09:00:05.001] [INFO] client session closed (0 session(s))\n"
-			             "[2026-09-30 09:00:05.030] [DEBUG] persistence: batch 3 statement(s)\n")
-		proof = server_logs.wait_logout_saved(watch, "Hbdchar", 1.0)
-		base = dict(logout_proof=proof, snapshot_set="20260930-000000-unit")
+		base = dict(snapshot_set="20260930-000000-unit")
 		expect_error("refused: a character another account owns",
 		             lambda: player_db.write_position(db, ident, "Owned", "efarmwarehouse", 56, 36, **base), "belongs to account")
 		expect_error("refused: a character with no account",
 		             lambda: player_db.write_position(db, ident, "Nullacct", "efarmwarehouse", 56, 36, **base), "belongs to account")
 		expect_error("refused: a character not created by this tooling",
 		             lambda: player_db.write_position(db, ident, "Nobody", "efarmwarehouse", 56, 36, **base), "not created")
-		expect_error("refused: no logout proof",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, snapshot_set="20260930-000000-unit"),
-		             "logout_proof")
 		expect_error("refused: no snapshot",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, logout_proof=proof), "snapshot")
+		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36), "snapshot")
 		expect_error("refused: a snapshot set with no player.db copy",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, logout_proof=proof,
+		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36,
 		                                              snapshot_set="20260930-999999-none"), "no player.db copy")
 		expect_error("refused: a map that is not in world.db",
 		             lambda: player_db.write_position(db, ident, "Hbdchar", "nomapzone", 56, 36, **base), "no map")
-		set_position(db, "Hbdchar", "default", 135, 37)
-		expect_error("refused: the row differs from the logged save",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base), "does not equal")
+		real_read = player_db.read_position
+		stale = real_read(db, "Hbdchar")
+		set_position(db, "Hbdchar", "default", 135, 37)  # the row moves after it was read
+		player_db.read_position = lambda *_: stale
+		try:
+			expect_error("refused: the row is no longer what was read (compare-and-swap)",
+			             lambda: player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 56, 36, **base), "rolled back")
+		finally:
+			player_db.read_position = real_read
+		check("the compare-and-swap left the moved row alone", real_read(db, "Hbdchar")["x"] == 135)
 		set_position(db, "Hbdchar", "default", 134, 37)
+		expect_error("a wrong database path is a refusal, not a traceback", lambda: player_db.db_connection(
+			os.path.join(scratch, "db", "nope.db"), db.world_path).require_unused(), "no database file")
 		for suffix in ("-wal", "-shm"):
 			with open(db.path + suffix, "w") as handle:
 				handle.write("")
@@ -524,7 +494,7 @@ def test_position_guard():
 		      and (result["after"]["x"], result["after"]["y"]) == (56, 36), result)
 		check("the write and its reads leave no -wal/-shm behind", not player_db.sidecars(db.path))
 		set_position(db, "Hbdchar", "default", 134, 37)
-		snap = player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 57, 36, logout_proof=proof,
+		snap = player_db.write_position(db, ident, "Hbdchar", "efarmwarehouse", 57, 36,
 		                                snapshot_label="unit-snap")
 		snap_db = player_db.check_snapshot(snap["snapshot_set"], db)
 		conn = sqlite3.connect("file:{}?mode=ro&immutable=1".format(snap_db.replace("\\", "/")), uri=True)
@@ -544,11 +514,6 @@ def test_position_guard():
 		                          "--out", os.path.join(common.repo_root, "build", "snap_unit")], capture_output=True, text=True)
 		check("db_snapshot refuses an --out outside .claude/scratch", outside.returncode != 0 and "--out must be under" in outside.stderr,
 		      outside.stderr)
-		with open(log_path, "a") as handle:
-			handle.write("[2026-09-30 09:00:09.000] [INFO] player entered: 'Hbdchar' (object 5) at (56,36) on 'efarmwarehouse' [hp 1/1]\n")
-		set_position(db, "Hbdchar", "default", 134, 37)
-		expect_error("refused: the character entered the world after its logout save",
-		             lambda: player_db.write_position(db, ident, "Hbdchar", "default", 1, 1, **base), "entered the world")
 	finally:
 		common.backups_dir = saved_backups
 
@@ -745,7 +710,6 @@ def main():
 	try:
 		test_units()
 		test_client_files()
-		test_logs()
 		test_position_guard()
 		test_identity()
 		test_mcp_flow_arguments()

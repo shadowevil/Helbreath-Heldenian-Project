@@ -407,3 +407,5 @@ A character whose items, bank, equipment, magic or skills fail to read is no lon
 Agent tooling (HH-0183): hb_driver's position-write reads and writes the SQLite player.db (no more mysql.exe), snapshots the file it writes with sqlite's backup API (.claude/tools/db_snapshot.py), and refuses while the server holds the database; the write runs under an exclusive lock and rolls back unless exactly one row changed. A real logout proof is still missing (HH-0188).
 
 Security (HH-0187): one init-data request from a connection that never logged in crashed the game server (a map read at junk coordinates); the server now refuses it, logs a rate-limited security warning and drops the connection.
+
+Agent tooling (HH-0188): hb_driver's position-write no longer needs a logout proof from server log lines the SQLite server does not write; it needs the server stopped (the database closed), and its update only lands if the row still holds the position it read.

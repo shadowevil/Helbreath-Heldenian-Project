@@ -19,7 +19,7 @@ a driver over the same wire the MCP server speaks, sharing its transport (agent_
 
 Modules: bridge (session + waits), client_process (launch / stop one pid), client_files (byte
 restore), identity (throwaway account file), flows (menus, account, characters, world entry,
-mute), world (movement, entry timing), server_logs (log watches, logout-save proof), player_db
+mute), world (movement, entry timing), player_db
 (position read / guarded write), running (launch_client). CLI: hb_flow.py beside this package.
 """
 
@@ -31,8 +31,7 @@ from . import flows
 from . import identity
 from . import player_db
 from . import running
-from . import server_logs
 from . import world
 
 __all__ = ["bridge", "client_files", "client_process", "common", "flows", "identity", "player_db", "running",
-           "server_logs", "world"]
+           "world"]

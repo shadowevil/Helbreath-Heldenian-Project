@@ -7,18 +7,22 @@ numeric id and no direction column); map names are validated against `maps.map_n
 mode=rw, so a wrong path never creates an empty database.
 
 The one write is test.md's exception, and write_position() refuses unless EVERY condition holds:
-0. no server holds the file: neither player.db-wal nor player.db-shm exists beside it (checked by stat
-   before this module opens any connection, and only on a WAL-mode file (header bytes 18-19); a cleanly
-   stopped server removes both. The UPDATE then takes BEGIN EXCLUSIVE, re-checks for a -shm, and rolls
-   back unless exactly one row changed);
+0. no server holds the file. The server opens player.db at boot and keeps it open until shutdown, so a
+   running server always leaves player.db-wal / player.db-shm beside it, and a cleanly stopped one removes
+   both. Checked by stat before this module opens any connection, and only on a WAL-mode file (header
+   bytes 18-19). The UPDATE then takes BEGIN EXCLUSIVE (the main guard: nothing else can hold the file
+   while it runs), re-checks for a -shm (the backstop) and rolls back unless exactly one row changed.
+   With the server stopped no in-memory copy of the character exists to overwrite the write, and
+   nothing can log in until the transaction commits; that is why no log proof is needed (HH-0188);
 1. the character was created by this tooling on this identity's account (identity file + a DB
    join on accounts.account_name), and it is not the user's account;
-2. it is logged out: a logout_proof from server_logs.wait_logout_saved, no `player entered:` for it
-   since, and the DB row equal to that logged save (map, x, y);
+2. the UPDATE is a compare-and-swap: it matches the row only while map_name, map_x and map_y still equal
+   what was read in step 1, inside the exclusive transaction;
 3. a db_snapshot.py set of the file being written exists first - taken here from `snapshot_label`
    (db_snapshot.py --file <that path>), or named by `snapshot_set` and checked on disk;
 4. the row is re-read after the UPDATE and must equal the target.
-Only characters.map_name, map_x, map_y, one row, UPDATE only.
+Only characters.map_name, map_x, map_y, one row, UPDATE only. Stop the server first (a graceful stop saves
+the online players); the row read here is the "before".
 """
 
 import os
@@ -28,7 +32,6 @@ import subprocess
 import sys
 
 from . import common
-from . import server_logs
 
 player_file = "player.db"  # the default file name under game/server/db
 snapshot_timeout_s = 300.0
@@ -79,10 +82,10 @@ class db_connection:
 	def update(self, sql, params=(), expect_rows=1):
 		"""Run one UPDATE that must change exactly `expect_rows` rows, else roll back and raise.
 
-		The connection takes the exclusive lock first (locking_mode=EXCLUSIVE, BEGIN EXCLUSIVE), then
-		re-checks that no other connection holds the file, then updates; nothing can slip in between the
-		check and the write. Our own exclusive WAL connection creates a -wal but never a -shm, so the
-		re-check looks for the -shm only.
+		BEGIN EXCLUSIVE (after locking_mode=EXCLUSIVE) is the main guard: while it is held nothing else can
+		open the file for reading or writing, and it fails if something already holds a lock. The -shm
+		check that follows is the backstop for an idle server, which a lock alone may not reveal. Our own
+		exclusive WAL connection creates a -wal but never a -shm, so the re-check looks for the -shm only.
 		"""
 		if not os.path.isfile(self.path):
 			raise common.flow_error("no database file {}".format(self.path))
@@ -97,7 +100,10 @@ class db_connection:
 					raise common.flow_error("write changed {} row(s), expected {}; rolled back".format(count, expect_rows))
 				conn.execute("COMMIT")
 			except BaseException:
-				conn.execute("ROLLBACK")
+				try:
+					conn.execute("ROLLBACK")
+				except sqlite3.Error:
+					pass  # the original error is the one to report
 				raise
 			return count
 		except sqlite3.Error as error:
@@ -108,6 +114,8 @@ class db_connection:
 	def require_unused(self, suffixes=("-wal", "-shm")):
 		"""Refuse unless the file is a WAL database (header bytes 18, 19 == 2, so sidecars mean a holder)
 		with none of `suffixes` beside it. A rollback-journal file shows no holder, so it cannot be vouched for."""
+		if not os.path.isfile(self.path):
+			raise common.flow_error("no database file {}".format(self.path))
 		with open(self.path, "rb") as handle:
 			header = handle.read(100)
 		if len(header) < 100 or header[18] != 2 or header[19] != 2:
@@ -123,42 +131,6 @@ def _checked_name(name):
 	if not re.fullmatch(r"[A-Za-z0-9]{1,10}", name or ""):
 		raise common.flow_error("not a valid character name: {!r}".format(name))
 	return name
-
-
-def entered_world_ever(name):
-	"""True when the world log holds a 'player entered' record for the character (the whole log, from its start)."""
-	whole_log = server_logs.log_watch(common.world_log_path)
-	whole_log.offset = 0
-	return bool(server_logs.entered_since(whole_log, name))
-
-
-def logout_proof_around(action, proof_file, name, timeout_s=server_logs.logout_save_wait_s, db_path=None):
-	"""Run `action()` (a logout, switch or quit); with `proof_file`, wait for `name`'s logout save in the world
-	log and write the proof there (under .claude/scratch/). The log watch is marked BEFORE the action, and the file
-	and name are checked before it too, so a bad argument never costs a logout. Returns the action's result
-	dict with `logout_proof` added (and `logout_proof_file`)."""
-	watch = None
-	if proof_file:
-		if not name:
-			raise common.flow_error("proof_file needs name (the character logging out)")
-		common.require_scratch_path(proof_file, "proof file")
-		watch = server_logs.log_watch(common.world_log_path)
-	result = action()
-	if proof_file:
-		row = character_row(db_connection(db_path), name)
-		if row is None:
-			raise common.flow_error("no character {!r} in {}".format(name, player_file))
-		if not server_logs.logout_save(watch.records(), row["id"]) and not entered_world_ever(name):
-			# a character that never entered the world has no logout save to wait for (and no position to protect)
-			result["logout_proof"] = None
-			result["logout_proof_skipped"] = "{!r} never entered the world (no 'player entered' in the world log), so " \
-			                                 "no logout save exists".format(name)
-			return result
-		proof = server_logs.wait_logout_saved(watch, row["id"], timeout_s)
-		common.write_json_file(proof_file, proof)
-		result["logout_proof"] = proof
-		result["logout_proof_file"] = proof_file
-	return result
 
 
 def character_row(db, name):
@@ -214,13 +186,8 @@ def check_snapshot(set_name, db):
 	return dump
 
 
-def write_position(db, ident, name, map_ref, x, y, logout_proof=None, snapshot_label=None, snapshot_set=None,
-                   world_watch=None):
-	"""Move a logged-out throwaway character. See the module docstring for every guard.
-
-	`world_watch` (a server_logs.log_watch) defaults to one reopened at the proof's offset, so an entry
-	after the logout is caught however much later the write happens.
-	"""
+def write_position(db, ident, name, map_ref, x, y, snapshot_label=None, snapshot_set=None):
+	"""Move a throwaway character while the server is stopped. See the module docstring for every guard."""
 	# 0. nothing holds the file (before any connection of ours exists)
 	db.require_unused()
 	# 1. ours, and not the user's
@@ -232,24 +199,7 @@ def write_position(db, ident, name, map_ref, x, y, logout_proof=None, snapshot_l
 	if not row["account"] or row["account"].lower() != ident.account.lower() or row["account"].lower() in ("shadowevil",):
 		raise common.flow_error("refused: {!r} belongs to account {!r}, not the identity's {!r}".format(
 			name, row["account"], ident.account))
-	# 2. logged out, and the logout save is what the row holds
-	if not logout_proof or logout_proof.get("character_id") != row["id"]:
-		raise common.flow_error("refused: no logout_proof for character {} (server_logs.wait_logout_saved after "
-		                        "the logout)".format(row["id"]))
-	watch = world_watch
-	if watch is None:
-		watch = server_logs.log_watch(logout_proof["watch_path"])
-		watch.offset = logout_proof["watch_offset"]
-	reentered = [record for record, _ in server_logs.entered_since(watch, name)
-	             if record["wall_ms"] > logout_proof["commit_wall_ms"]]
-	if reentered:
-		raise common.flow_error("refused: {!r} entered the world after its logout save: {}".format(
-			name, reentered[-1]["line"]))
 	current = read_position(db, name)
-	logged = (logout_proof["map"], logout_proof["x"], logout_proof["y"])
-	if (current["map"], current["x"], current["y"]) != logged:
-		raise common.flow_error("refused: the row {} does not equal the logged logout save {}".format(
-			(current["map"], current["x"], current["y"]), logged))
 	# 3. a snapshot first
 	if snapshot_set:
 		check_snapshot(snapshot_set, db)
@@ -257,13 +207,14 @@ def write_position(db, ident, name, map_ref, x, y, logout_proof=None, snapshot_l
 		snapshot_set = take_snapshot(snapshot_label, db)
 	else:
 		raise common.flow_error("refused: pass snapshot_label (a db_snapshot.py set is taken) or snapshot_set")
-	# the write
+	# 2. the write: only while the row is still what was read
 	target_name = map_name(db, map_ref)
-	db.update("UPDATE characters SET map_name = ?, map_x = ?, map_y = ? WHERE character_name = ?",
-	          (target_name, int(x), int(y), row["id"]))
+	db.update("UPDATE characters SET map_name = ?, map_x = ?, map_y = ? "
+	          "WHERE character_name = ? AND map_name IS ? AND map_x IS ? AND map_y IS ?",
+	          (target_name, int(x), int(y), row["id"], current["map"], current["x"], current["y"]))
 	# 4. re-read
 	after = read_position(db, name)
 	if (after["map"], after["x"], after["y"]) != (target_name, int(x), int(y)):
 		raise common.flow_error("write did not land: re-read {} after writing {}".format(
 			after, (target_name, x, y)))
-	return {"before": current, "after": after, "snapshot_set": snapshot_set, "logout_proof": logout_proof["lines"]}
+	return {"before": current, "after": after, "snapshot_set": snapshot_set}
