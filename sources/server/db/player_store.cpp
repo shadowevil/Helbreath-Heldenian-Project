@@ -1115,7 +1115,10 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 		" special_ability_time, locked_map_name, locked_map_time, crusade_job, crusade_guid,"
 		" construct_point, dead_penalty_time, party_id, gizon_item_upgrade_left,"
 		" underwear_type, hair_color, hair_style, skin_color"
-		") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);";
+		// created_at keeps the row's creation time; the save time (?3) is used only when there is none (HH-0175).
+		// ?2 reuses the character name, so the parameter numbers after it are unchanged
+		") VALUES(?,?,COALESCE((SELECT created_at FROM characters WHERE character_name = ?2), ?),"
+		"?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);";
 
 	auto stmt = db->prepare(upsertSql);
 	if (!stmt)
@@ -1129,7 +1132,7 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	bool ok = true;
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_account_name);
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_char_name);
-	ok &= PrepareAndBindText(*stmt, idx++, timestamp);
+	ok &= PrepareAndBindText(*stmt, idx++, timestamp); // only for a row without a created_at
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_profile);
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_location);
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_map_name);

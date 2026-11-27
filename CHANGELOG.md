@@ -389,3 +389,5 @@ Manufacturing works again (HH-0181): the client recipe file is generated from th
 The manufacture result for a material shows its purity as a number again (HH-0182), as 3.82 did, instead of a stray letter.
 
 A manufactured weapon's completion reads as 3.82 showed it (HH-0184): a -100 result shows 0% instead of 216%. The client now decodes the value as signed, as 3.82 did.
+
+A character's creation date is kept when it is saved (HH-0175); before this, every save overwrote it with the save time.
