@@ -81,7 +81,6 @@ private:
 	void attack_charge_super_player(attack_context& c);
 	bool attack_strike_npc(attack_context& c);
 	bool attack_admit_npc(attack_context& c);
-	void attack_attacker_ability_npc(attack_context& c);
 	void attack_damage_npc(attack_context& c);
 	void attack_strip_protect_npc(attack_context& c);
 	bool attack_outcome_npc(attack_context& c);

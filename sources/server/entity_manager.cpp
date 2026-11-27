@@ -1894,10 +1894,6 @@ void CEntityManager::npc_magic_handler(int npc_h, short dX, short dY, short type
 			npc_magic_ice(c);
 			break;
 
-		case hb::shared::magic::IceLinear:
-			npc_magic_ice_linear(c);
-			break;
-
 		}
 	}
 	else {
@@ -2290,56 +2286,6 @@ void CEntityManager::npc_magic_ice(npc_cast_context& c)
 				npc_magic_freeze_owner(c);
 			}
 		}
-}
-
-// Ice linear (26): damage and a freeze along the line to the target, around it, then on the target tile.
-// +100 on the attribute (3.82) keeps the damage procedures from adding the Berserk Liche wand bonus.
-void CEntityManager::npc_magic_ice_linear(npc_cast_context& c)
-{
-	const auto& cfg = *m_game->m_magic_config_list[c.type];
-	c.magic_attr += 100;
-	c.sX = m_npc_list[c.npc_h]->m_x;
-	c.sY = m_npc_list[c.npc_h]->m_y;
-
-	// Hits one tile (alive owner, then a dead player's body): damage when the magic resist roll fails, then the
-	// freeze. A living owner is frozen by the damage branch only (3.82 nests it there); the body is likewise.
-	auto hit_tile = [&](int x, int y, short v1, short v2, short v3, bool give_exp)
-	{
-		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, x, y);
-		if (m_game->m_combat_manager->check_resisting_magic_success(static_cast<direction>(-1), c.owner_h, c.owner_type, c.result) == false) {
-			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, v1, v2, v3 + c.whether_bonus, give_exp, c.magic_attr);
-			npc_magic_freeze_owner(c);
-		}
-		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, x, y);
-		if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
-			(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
-			if (m_game->m_combat_manager->check_resisting_magic_success(static_cast<direction>(-1), c.owner_h, c.owner_type, c.result) == false) {
-				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, v1, v2, v3 + c.whether_bonus, give_exp, c.magic_attr);
-				npc_magic_freeze_owner(c);
-			}
-		}
-	};
-
-	for(int i = 2; i < 10; i++) {
-		c.err = 0;
-		CMisc::GetPoint2(c.sX, c.sY, c.dX, c.dY, &c.tX, &c.tY, &c.err, i);
-
-		// The step tile and its four neighbours, as the other linear spells do.
-		static constexpr int offsets[5][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-		for (const auto& o : offsets)
-			hit_tile(c.tX + o[0], c.tY + o[1], cfg.m_value_7, cfg.m_value_8, cfg.m_value_9, false);
-
-		// Exit if reaching the target
-		if ((abs(c.tX - c.dX) <= 1) && (abs(c.tY - c.dY) <= 1)) break;
-	}
-
-	// Area: values 7 8 9 around the target.
-	for(int iy = c.dY - cfg.m_value_3; iy <= c.dY + cfg.m_value_3; iy++)
-		for(int ix = c.dX - cfg.m_value_2; ix <= c.dX + cfg.m_value_2; ix++)
-			hit_tile(ix, iy, cfg.m_value_7, cfg.m_value_8, cfg.m_value_9, false);
-
-	// Target tile: values 4 5 6.
-	hit_tile(c.dX, c.dY, cfg.m_value_4, cfg.m_value_5, cfg.m_value_6, true);
 }
 
 // Pays the mana and shows the spell to the clients near the NPC.

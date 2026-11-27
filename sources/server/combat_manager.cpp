@@ -2859,35 +2859,6 @@ bool CombatManager::attack_landed_bonuses(attack_context& c)
 				c.iAP_L += c.iAP_L / 3;
 			}
 		}
-
-		// 3.82 (Snoopy): the Ice GBH (766) freezes its target on every landed hit, no activation needed. Resist
-		// roll dir 0, ratio 50. A player is frozen 10 s at level 1 and told; an NPC 5 s at level 2.
-		c.item_index = m_game->m_client_list[c.attacker_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-		if ((c.item_index != -1) && (m_game->m_client_list[c.attacker_h]->m_item_list[c.item_index] != 0) &&
-			(m_game->m_client_list[c.attacker_h]->m_item_list[c.item_index]->m_id_num == 766)) {
-			switch (c.target_type) {
-			case hb::shared::owner_class::Player:
-				if ((check_resisting_ice_success(static_cast<direction>(0), c.target_h, hb::shared::owner_class::Player, 50) == false) &&
-					(m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0)) {
-					m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
-					m_game->m_status_effect_manager->set_ice_flag(c.target_h, hb::shared::owner_class::Player, true);
-					m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Ice, c.time + 10000,
-						c.target_h, hb::shared::owner_class::Player, 0, 0, 0, 1, 0, 0);
-					m_game->send_notify_msg(0, c.target_h, Notify::MagicEffectOn, hb::shared::magic::Ice, 1, 0, 0);
-				}
-				break;
-
-			case hb::shared::owner_class::Npc:
-				if ((check_resisting_ice_success(static_cast<direction>(0), c.target_h, hb::shared::owner_class::Npc, 50) == false) &&
-					(m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0)) {
-					m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 2;
-					m_game->m_status_effect_manager->set_ice_flag(c.target_h, hb::shared::owner_class::Npc, true);
-					m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Ice, c.time + 5000,
-						c.target_h, hb::shared::owner_class::Npc, 0, 0, 0, 1, 0, 0);
-				}
-				break;
-			}
-		}
 	}
 	return true;
 }
@@ -3270,8 +3241,6 @@ bool CombatManager::attack_strike_npc(attack_context& c)
 {
 	if (!attack_admit_npc(c)) return false;
 
-	attack_attacker_ability_npc(c);
-
 	attack_damage_npc(c);
 
 	attack_strip_protect_npc(c);
@@ -3331,26 +3300,6 @@ bool CombatManager::attack_admit_npc(attack_context& c)
 		return false;
 	}
 	return true;
-}
-
-// The attacker's special ability on the struck NPC (3.82, Snoopy: activated weapon effects on NPCs). Only the ice
-// weapon is ported here (HH-0226): resist roll dir 0, ratio 50, ice level 2 for 20 s, no notify (an NPC).
-// Not ported yet: the other abilities (double damage, Medusa hold, instant kill, vampiric) and NPC poisoning.
-void CombatManager::attack_attacker_ability_npc(attack_context& c)
-{
-	if ((c.attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.attacker_h] != 0) && (m_game->m_client_list[c.attacker_h]->m_is_special_ability_enabled)) {
-		switch (m_game->m_client_list[c.attacker_h]->m_special_ability_type) {
-		case 2: // Ice weapon
-			if ((check_resisting_ice_success(static_cast<direction>(0), c.target_h, hb::shared::owner_class::Npc, 50) == false) &&
-				(m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0)) {
-				m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 2;
-				m_game->m_status_effect_manager->set_ice_flag(c.target_h, hb::shared::owner_class::Npc, true);
-				m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Ice, c.time + 20000,
-					c.target_h, hb::shared::owner_class::Npc, 0, 0, 0, 1, 0, 0);
-			}
-			break;
-		}
-	}
 }
 
 // The NPC's damage: its size, its damage absorption.
