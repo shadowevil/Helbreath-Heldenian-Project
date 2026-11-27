@@ -1,7 +1,7 @@
 {
   "id": "HH-0148",
   "summary": "DB phase 5: logistics database (chat + audit channels, retention purge)",
-  "status": "in_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,16 +12,18 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-27T06:11:39Z",
+  "updated": "2026-11-27T06:16:15Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "956f8a6d"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0142"
     ]
   },
-  "body": "chat_messages plus the audit channels chosen in d-044 (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security) with a retention purge.\n\n**Done when:** those events land in logistics.db and old rows are purged.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "body": "chat_messages plus the audit channels chosen in d-044 (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security) with a retention purge.\n\n**Done when:** those events land in logistics.db and old rows are purged.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Committed, 2026-11-27:** 956f8a6d (Opus review PASS with fixes, re-review PASS; nits applied: fallback lines carry logged_at, unknown levels clamped to LOG, showchat trims trailing spaces, doc names the crash window). Verified on scratch: forced write failure lands audit rows in server.log; control bytes print as ?. Unverified: queue past 100,000; server.log route before open/after close.\n",
   "comments": [
     {
       "author": "server",

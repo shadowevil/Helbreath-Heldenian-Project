@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:17:27Z",
-  "updated": "2026-11-27T05:57:56Z",
+  "updated": "2026-11-27T06:16:16Z",
   "links": {
     "commits": [],
     "files": [],
@@ -158,21 +158,21 @@
     {
       "id": "G6",
       "title": "HH-0148 P5 logistics database",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "chat_messages and audit channels",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T06:16:15Z",
+          "done": "2026-11-27T06:16:15Z"
         },
         {
           "id": "S2",
           "title": "Retention purge",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T06:16:16Z",
+          "done": "2026-11-27T06:16:16Z"
         }
       ]
     },
