@@ -1,0 +1,24 @@
+{
+  "id": "HH-0238",
+  "summary": "check_resisting_magic_success reads uninitialised locals on empty tiles",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T23:23:23Z",
+  "updated": "2026-11-27T23:23:23Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0232"
+    ]
+  },
+  "body": "check_resisting_magic_success reads uninitialised locals when called for an empty tile (Opus review of HH-0232, 2026-11-27, verified by reading; combat/magic resist code, located by the reviewer). Every NPC area spell calls it per tile, so this is undefined behaviour on every area cast; in practice the result is discarded when no owner is on the tile, but the read itself is UB and can differ between compilers.\n\n**Done when:** the function initialises its locals or returns early for an empty tile, reviewed, both sides build.\n\nSource: HH-0232 review, 2026-11-27."
+}
