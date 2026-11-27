@@ -41,6 +41,8 @@ void DialogBox_Manufacture::on_draw()
 	int adj_y = 8;
 	short sX, sY;
 
+	leave_recipe_mode_if_slot_empty();
+
 	switch (m_mode) {
 	case mode::alchemy_waiting: // Alchemy waiting for ingredients
 		if (m_progress != 0)
@@ -788,6 +790,8 @@ bool DialogBox_Manufacture::on_click()
 	int adj_x = 5;
 	int adj_y = 8;
 
+	leave_recipe_mode_if_slot_empty();
+
 	switch (m_mode) {
 	case mode::alchemy_waiting:
 		if (mouse_in(btn_try_now))
@@ -1130,6 +1134,19 @@ bool DialogBox_Manufacture::on_item_drop()
 	}
 
 	return true;
+}
+
+void DialogBox_Manufacture::leave_recipe_mode_if_slot_empty()
+{
+	if (m_mode != mode::manufacture_waiting && m_mode != mode::manufacture_in_progress && m_mode != mode::manufacture_done)
+		return;
+
+	const auto& list = build_item_manager::get().get_display_list();
+	if (m_progress >= 0 && static_cast<std::size_t>(m_progress) < list.size() && list[m_progress])
+		return;
+
+	reset_item_slots();
+	m_mode = mode::manufacture_list;
 }
 
 void DialogBox_Manufacture::reset_item_slots()

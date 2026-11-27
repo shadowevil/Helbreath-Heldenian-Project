@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T03:46:52Z",
-  "updated": "2026-11-26T20:27:57Z",
+  "updated": "2026-11-27T04:11:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -43,28 +43,28 @@
     {
       "id": "G2",
       "title": "Guard the empty slot",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Null-check the slot in the waiting, in-progress and done modes",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:10:45Z",
+          "done": "2026-11-27T04:11:04Z"
         },
         {
           "id": "S2",
           "title": "Close the dialog or go back to the list when the slot is empty",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:11:04Z",
+          "done": "2026-11-27T04:11:04Z"
         },
         {
           "id": "S3",
           "title": "Build both targets and review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:11:04Z",
+          "done": "2026-11-27T04:11:46Z"
         }
       ]
     },

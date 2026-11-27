@@ -26,6 +26,10 @@ private:
 	void draw_crafting_in_progress(short sX, short sY);
 	void reset_item_slots();
 
+	// The recipe modes read the selected display slot, which a recipe rebuild can clear while the
+	// dialog is open; with the slot empty (or m_progress out of range) go back to the list (HH-0073)
+	void leave_recipe_mode_if_slot_empty();
+
 	// Press helpers
 	bool check_slot_item_click(int slotIndex, int itemIdx, int drawX, int drawY);
 
@@ -58,7 +62,7 @@ public:
 	int m_slot_5{-1};
 	int m_slot_6{-1};
 	uint32_t m_anim_timer{};
-	char m_progress{};
+	int m_progress{};
 	char m_anim_frame{};
 	char m_result_flag{};
 	char m_result_value{};
