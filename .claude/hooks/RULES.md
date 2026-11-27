@@ -1,9 +1,10 @@
 # Project hook rules
 
-Contents: Layout - D1: linked doc over 10 KB - N1: d-030 (not hookable) - A1: d-035 archive before replace (log-only, partly checkable) - B1: d-038 client code stays off backend APIs (log-only, partly checkable) - F1: d-050 no nearest-neighbour UI/screen scaling (log-only, partly checkable).
+Contents: Layout - D1: linked doc over 10 KB - N1: d-030 (not hookable) - A1: d-035 archive before replace (log-only, partly checkable) - B1: d-038 client code stays off backend APIs (log-only, partly checkable) - F1: d-050 no nearest-neighbour UI/screen scaling (log-only, partly checkable) - S1: d-051 only the coordinator runs a server, one at a time (log-only, partly checkable).
 
 ## Layout
 
+- `server_guard.py` - the one PreToolUse entry point (S1), for `Bash|PowerShell|mcp__terminal__run_in_terminal|Monitor`; `hooklib/procs.py` lists running processes by image name without spawning anything.
 - `doc_size_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit`; `--self-test` runs every rule's cases plus an end-to-end run (never touches the real log).
 - `hooklib/paths.py` - project root (`CLAUDE_PROJECT_DIR`, else the event `cwd`) and anchored relative-path matching. `hooklib/output.py` - ASCII text, locked log append with a 2 MB cap and one rotation, the PostToolUse context JSON.
 - `rules/<action>/<id>_<name>.py` - one module per rule: its check, message and `SELF_TEST` cases. `rules/__init__.py` collects them.
@@ -85,3 +86,75 @@ Contents: Layout - D1: linked doc over 10 KB - N1: d-030 (not hookable) - A1: d-
   - **Today's tree** (`measure.py`, every covered file against an empty baseline): 375 covered C++ files, 5 hold a use (`panel_kit.cpp` 1, `sfml_bitmap_font.cpp` 2, `sfml_renderer.cpp` 3, `sfml_sprite.cpp` 2, `sfml_text_renderer.cpp` 2: 10 tokens). Editing around them does not fire; deleting one is silent.
   - **Cost** (measured, wall time incl. interpreter start, `python -I -S`, 9 runs): 108 ms median (max 134) for a no-op event, 151 ms median (max 246) for a hit that logs a row.
 - **Known gaps:** a use added by removing and re-adding the same text in one Edit is invisible; a fragment edit that starts inside a block comment can be misread; `old_string` that contains the token but is not an exact textual match of the new one counts as new (errs toward a hit). The must-fire cases beyond the replay's 8 are proven by self-test cases only.
+
+## S1: only the coordinator runs a game server, one at a time (log-only)
+
+- **Rule** (user, 2026-11-27, d-051 in `.claude/docs/decisions/git-tickets-workflow.md`; CLAUDE.md "Testing"; `.claude/agents/editor.md`): "Also you need to stop running multiple servers or letting agents run their own server. You control and manage servers. Agents run the clients". Only the main session starts a game server (`game/server/Server.exe`, a scratch copy, or the Linux `HelbreathServer` through WSL), one at a time; subagents run clients only.
+- **Class:** partly checkable. Id `S1`, module `rules/execute/s1_one_server_coordinator.py`, entry `server_guard.py` (PreToolUse, the project's first), `hooklib/procs.py`, `hooklib/s1_selftest.py`, replay `replay_s1.py`. No existing rule covers it. Project scope: the binary names and the agent roles are this project's.
+- **"Main session"** means any call without `agent_id`. A second top-level Claude session in this project looks like the coordinator: only the process count catches its server.
+- **Who made the call:** the hook input's `agent_id` (documented: present on every tool event fired inside a subagent). `agent_type` is not used, because a main session started with `--agent` carries it too. Verified live on 2026-11-27: D1's `doc_size_hits.jsonl` row from subagent `a92e184c3a23336eb` carries that id, which is a real `subagents/agent-a92e184c3a23336eb.jsonl` transcript. The log holds 4 rows in all: that 1 subagent row and 3 main-session rows, which carry an empty value. Every S1 row also logs `agent_id`, `agent_type` and the transcript name, so the log-only period re-checks it.
+- **Checkable, the launch:** a command whose text puts a server binary in program position.
+  - **High:** directly (`./Server.exe`, `& "...\Server.exe"`, `.\Server.exe`, a quoted path in Bash), or through `Start-Process`/`saps`/`start` (`-FilePath`, `-FilePath:`, positional, `(Join-Path ... "Server.exe")`), `[Diagnostics.Process]::Start`, `cmd /c [start]`, `powershell -Command`, `bash/sh -c`, `wsl [-d X] [-e|--] ...`, `script -qfc`, `timeout`, `nohup`/`env`/`setsid`/`exec`, `gdb --args`/`gdb -ex run`, or an `( ... &)` subshell.
+  - **Medium:**
+    - a script run whose argument is a server binary path (`run_linux.sh .../HelbreathServer`). The argument must be one path with no whitespace, so prose such as `tickets.py comment HH-1 "agent must not run ./Server.exe"` does not count;
+    - a `python -c` whose code (strings and comments blanked) makes a spawn call while the text names the binary;
+    - `script_body`: the script's own text starts a server.
+    - A script run is an interpreter (`bash`/`sh`, `python`/`py`, `powershell -File`) or a script head run directly (`./go.sh`, `.\go.ps1`, `& "...\go.ps1"`, `run.bat`, `cmd /c run.bat`).
+    - Shell, PowerShell, `.bat` and `.cmd` bodies go through the same parser; batch `%~dp0` and `%VAR%` prefixes count as a directory. A Python body needs a spawn call in code (strings, comments and docstrings blanked) within 3 lines after a line naming the binary.
+    - The live hook reads the body from disk: under the project root, 256 KB at most, only for a script run.
+  - **Low:** a launcher-looking script name (`run_linux.sh`, `start_server.ps1`) whose body cannot be read, or a script run after copying a server binary in the same call. Low never sets `would_deny`.
+  - **Exempt:** `check_server_template.py` and `--write-config-template` (a template dump, not a running server), and a script called with a stop or status verb (`srv_ctl.py stop <pid>`).
+- **Checkable, one at a time:** for a main-session launch (high or medium) the entry lists running processes named `Server.exe` or `HelbreathServer` whose image path lies under the project root. It uses a ctypes toolhelp snapshot on Windows and `/proc` on Linux, spawns nothing, and never runs for subagent calls or no-op events. Only a stop that comes before the launch in the same call counts, and only when it is aimed at a server:
+  - **By name** (`Stop-Process -Name Server`, `taskkill /IM Server.exe` or `//IM`, `pkill -f 'Server|HelbreathServer'`): logged `stops_first`, a restart, never a double.
+  - **By literal PID** (`Stop-Process -Id 31008`, `taskkill /PID n`, `kill n`): logged in `stop_pids`. Those PIDs are dropped from the running list, so restarting the server by its own PID is no double, while stopping a client's PID still leaves one.
+  - **By a target the hook cannot read** (`Stop-Process -Id $s.ProcessId`, `$p | Stop-Process`, `kill %1`): treated as a restart, which leans toward no double.
+  - **A client stopped by name** (`Stop-Process -Name Game_x64_win`) resets nothing.
+  - Rows also log `n_launch`, the number of launches the call makes.
+- **Parsing:** quote-aware per shell (POSIX or PowerShell). It handles line continuations (`\`, backtick, a PowerShell trailing comma), heredoc and here-string bodies (treated as data), comments, redirect targets, `$(...)`, `( ... )`, `{ }` blocks and leading `if`/`then`/`do`/`else`/`!`.
+- **Not checkable:**
+  - a launch inside a script that never names the binary, or a launcher chain (a script that runs another launcher; 2 replay calls, `tests.py` -> `run_server.py`);
+  - a server started by an MCP tool, by hand, or from a script outside the project;
+  - WSL-side processes, never counted: shelling out to `wsl` is slow and can boot the VM;
+  - a script body changed between the check and the run;
+  - whether `mcp__terminal__run_in_terminal` and `Monitor` put the text in `tool_input.command` (unverified; other fields are skipped).
+  - Verified misses from the S1 review (each a launch S1 does not see):
+    - an exe path held in a variable (`$exe = "...\Server.exe"; Start-Process $exe`, `& $exe`);
+    - `Invoke-Expression`/`iex` and POSIX `eval` of a built string;
+    - quote and escape splitting of the name (`./Ser""ver.exe`, `S\erver.exe`);
+    - Git Bash `cmd //c start ...`, where only the `/c` spelling is parsed;
+    - `Start-Process python|powershell -ArgumentList <script>`: the script named in the argument list is not read (only an argument list naming the binary itself counts);
+    - .NET `Process` objects (`New-Object System.Diagnostics.Process` with `StartInfo`; only `[Diagnostics.Process]::Start("...")` is matched);
+    - `runas`, `schtasks /run`, `explorer Server.exe` and `conhost Server.exe`;
+    - a renamed copy of the exe (`srv_probe.exe`): only the names `Server.exe` and `HelbreathServer` are known.
+  - **Two launches in one call** with nothing running: not a double. `n_launch` is logged but does not set `would_deny`.
+  - **Stops by an unreadable target** count as a restart, so `Stop-Process -Id $clientPid; Start-Process Server.exe` hides a running server.
+  - **A false `double` right after `TaskStop`:** stopping a background shell with `TaskStop` can leave its detached server running, or still exiting, when the next launch is checked. The row then says `double` although the coordinator meant a restart. Check `running` against the PID before acting on such a row.
+- **Better enforcement points:**
+  - one sanctioned launcher, for example a coordinator-only `.claude/tools/server.py start|stop|status`, that owns the PID file;
+  - a single-instance lock in the server itself (a named mutex or lock file per `game/server`; port binding already fails for a second copy on the same ports, but scratch copies use their own ports).
+  - The hook remains the only point that knows who asked.
+- **Install order:** hook files first, then the `settings.json` entry; remove in reverse. PreToolUse treats exit 2 as a block, and `python` exits 2 when the script path does not exist (measured), so wiring before the files land would block every Bash and PowerShell call. The shared `hooklib/output.py` gains `pre_tool_deny()` (additive; the other entries' self-tests pass).
+- **Modes:** log-only by default: a launch match appends one row to `.claude/hooks/log/server_hits.jsonl` and prints nothing. `--deny` (implemented and self-tested, not wired) returns `permissionDecision: deny` with the message for `would_deny` rows. `CLAUDE_SERVER_GUARD=log` is the kill switch; `--hits-path=` or `CLAUDE_SERVER_GUARD_HITS_PATH` redirects the rows. Fails open, ASCII only. Not in any enforce set.
+- **Messages:**
+  - subagent: "S1 (d-051): only the main session starts or restarts a game server; agents run clients. This call starts <binary>. Ask the coordinator to start it, or use the server it already runs."
+  - main session: "S1 (d-051): a game server is already running under this project (PID n). Run one at a time: stop it by PID first, or reuse it."
+- **Measured 2026-11-27.** Staged copy in `.claude/scratch/hooks/d051/`.
+  - **Self-tests:** `server_guard.py --self-test` 285/285 (rule cases plus end-to-end: injected process lists, a real script body on disk, garbage stdin and a must-fire event through a subprocess, each exit 0 with empty stdout). The other entries still pass: archive 284/284 and doc_size 280/280 (both include the S1 cases they collect), backend 60/60, filter 56/56.
+  - **Replay** (`replay_s1.py`; deduplicated by `tool_use` id; 2 main and 376 subagent transcripts):
+    - 13,939 shell calls (main 2,357, subagent 11,582);
+    - 144 fired calls, 126 distinct commands in 17 transcripts: main 25 high and 11 medium, subagent 48 high, 56 medium and 4 low;
+    - script bodies came from the last transcript Write before the call (3,183 reads), else the disk (3,326); 155 were not found.
+    - After the review fixes (S2, S3, stops, inline code blanking) the distinct fired set is identical to the pre-review run. One reviewer probe briefly fired `inline_spawn` (`Popen` inside a dict string) and is now a must-not-fire case.
+  - **Hand-check of fired calls.** 0 false positives in high and medium.
+    - Every high distinct command was read, most at 260 characters, a few in full; the launch segment was visible in each.
+    - `script_arg` commands were read in full.
+    - `script_body` hits were checked per script: each named script's body was read from its transcript Write, and all start a server.
+    - The 9 `srv_ctl.py` hits all carry `start`.
+    - The 4 low calls: 3 true, 1 false (`probe_patch_fixed2.py` after a copy).
+  - **Hand-check of misses.** 78 distinct unfired candidates now; the 6 added since the first pass are review and measurement probes (`python -c` over the rule module), correctly silent. The first 72 (they name a server binary or a launcher and look runnable) were all read. Two are real launches missed, the launcher chain above; the other 70 are builds, greps, `pgrep`/`tasklist`, kills, copies and deploys.
+  - **Would-deny for subagents:** 104 calls (48 high and 56 medium). All predate d-051, which was recorded at 2026-11-27T14:01:41Z; after that 0 calls fired, from either side. These are would-have hits, not breaches.
+  - **Main-session double count:** not replayable (the old process table is gone). 5 distinct main launches are restarts by literal PID (`Stop-Process -Id n`). Under the review fix they log `stop_pids`, not `stops_first` (0 now). They are no double only if those PIDs were the running servers, which the live table decides. Live probe: a main-session launch event saw the coordinator's running server (1 process under the root) and would have logged `double`.
+  - **Cost** (wall time per `python -I -S` subprocess including interpreter start, 9 runs each, median/max): no-op 55-58/67 ms; subagent hit 56-62/83 ms; script run with a body read 56/59 ms; main-session hit that reads the process table 85-91/95 ms. `procs.by_image` in-process: 6.6-7.0 ms median. Three runs, the last after the review fixes.
+- **Ready to enforce?**
+  - The subagent half is a candidate after a log-only period confirms `agent_id` on S1's own rows and the false-positive rate stays at 0. Deny high and medium only.
+  - The one-at-a-time half is not ready: it cannot see WSL servers, and a main-session double may be a deliberate A/B run. Keep it a flag.

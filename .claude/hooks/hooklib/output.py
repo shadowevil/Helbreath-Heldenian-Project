@@ -78,6 +78,13 @@ def recent_rows(path, tail_bytes=65536):
     return rows
 
 
+def pre_tool_deny(reason):
+    """The PreToolUse JSON that denies the call and shows `reason` to the agent."""
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                              "permissionDecision": "deny",
+                                              "permissionDecisionReason": ascii_text(reason)}})
+
+
 def post_tool_context(message):
     """The PostToolUse JSON that shows `message` to the agent. It informs; it cannot block."""
     return json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
