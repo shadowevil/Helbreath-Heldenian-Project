@@ -57,6 +57,14 @@ namespace
 	}
 } // namespace
 
+bool confirm(CGame& game, int client_h, int action)
+{
+	hb::net::PacketResponseMotionHeader pkt{};
+	pkt.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
+	pkt.header.msg_type = (action == act::Type::Attack) ? act::Confirm::MotionAttackConfirm : act::Confirm::MotionConfirm;
+	return send_or_drop(game, client_h, reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
 bool reject(CGame& game, int client_h, act::motion_reject::type reason, bool log)
 {
 	CClient& client = *game.m_client_list[client_h];

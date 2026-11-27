@@ -5274,7 +5274,7 @@ void CGame::chat_msg_handler_gsm(int msg_type, int v1, char* name, char* data, s
 	}
 }
 
-//  int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, char dir, uint16_t target_object_id, bool response, bool is_dash)
+//  int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, char dir, uint16_t target_object_id, bool is_dash)
 //  description			:: controls player attack
 //	return value		:: int
 //  last updated		:: October 29, 2004; 8:06 PM; Hypnotoad
@@ -5282,10 +5282,10 @@ void CGame::chat_msg_handler_gsm(int msg_type, int v1, char* name, char* data, s
 //						   - added checks for Firebow and Directionbow to see if player is m_is_inside_warehouse, m_is_inside_wizard_tower, m_is_inside_own_town 
 //						   - added ability to attack moving object
 //						   - fixed attack unmoving object
-int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, uint32_t client_time, bool response, bool is_dash)
+int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, uint32_t client_time, bool is_dash)
 {
 	uint32_t time, exp;
-	int     ret, tdX = 0, tdY = 0;
+	int     tdX = 0, tdY = 0;
 	short   owner, abs_x, abs_y;
 	char    owner_type;
 	bool    near_attack = false, var_AC = false;
@@ -5509,22 +5509,7 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 		get_exp(client_h, exp, true);
 	}
 
-	if (response) {
-		hb::net::PacketResponseMotionHeader pkt{};
-		pkt.header.msg_id = MsgId::ResponseMotion;
-		pkt.header.msg_type = Confirm::MotionAttackConfirm;
-		ret = m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			delete_client(client_h, true, true);
-			return 0;
-		}
-	}
-
-	return 1;
+	return 1; // the action pipeline sends the MotionAttackConfirm (none for AttackMove's swing)
 }
 
 direction CGame::get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int* error_acc)
@@ -6620,7 +6605,6 @@ void CGame::send_ground_item_event(uint16_t msg_type, char map_index, short sX, 
 //	return value		:: int
 int CGame::client_motion_stop_handler(int client_h, short sX, short sY, direction dir)
 {
-	int     ret;
 	short   owner_h;
 	char    owner_type;
 
@@ -6659,22 +6643,7 @@ int CGame::client_motion_stop_handler(int client_h, short sX, short sY, directio
 	m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(0, client_h, hb::shared::owner_class::Player, sX, sY);
 	m_map_list[m_client_list[client_h]->m_map_index]->set_owner(client_h, hb::shared::owner_class::Player, sX, sY);
 
-	{
-		hb::net::PacketResponseMotionHeader pkt{};
-		pkt.header.msg_id = MsgId::ResponseMotion;
-		pkt.header.msg_type = Confirm::MotionConfirm;
-		ret = m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	switch (ret) {
-	case sock::Event::QueueFull:
-	case sock::Event::SocketError:
-	case sock::Event::CriticalError:
-	case sock::Event::SocketClosed:
-		delete_client(client_h, true, true);
-		return 0;
-	}
-
-	return 1;
+	return 1; // the action pipeline sends the MotionConfirm
 }
 
 // Dedicated attribute change notify — replaces send_notify_msg for Notify::ItemAttributeChange

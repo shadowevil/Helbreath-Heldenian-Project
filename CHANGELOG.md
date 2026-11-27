@@ -441,3 +441,5 @@ NPC animation (HH-0173, d-052): NPC walk frame times now use the value every Ori
 Debug tools (HH-0204): the animation tuning view moved off the System Menu into a new Debug Menu (Ctrl+Shift+D in game), which exists only in Debug builds. The System Menu is back to its four tabs.
 
 Server internals (HH-0134 C1-C2): motion rejects go through one motion_reply module, and a blocked move now carries a reason (held, blocked by an entity, blocked by terrain) that the server logs (rate-limited). The messages the client receives are unchanged.
+
+Server internals (HH-0134 C3): motion confirms are sent by the action pipeline instead of each handler, and a motion request the server used to ignore silently (an unknown action, a bad direction, a target off the map) now gets a MotionReject, so the client is never left waiting. Normal play is unchanged.

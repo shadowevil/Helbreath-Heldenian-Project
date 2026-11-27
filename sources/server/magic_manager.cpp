@@ -133,8 +133,6 @@ bool MagicManager::send_client_magic_configs(int client_h)
 
 int MagicManager::client_motion_magic_handler(int client_h, short sX, short sY, direction dir)
 {
-	int     ret;
-
 	if (m_game->m_client_list[client_h] == 0) return 0;
 	if (m_game->m_client_list[client_h]->m_is_killed) return 0;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return 0;
@@ -167,22 +165,7 @@ int MagicManager::client_motion_magic_handler(int client_h, short sX, short sY, 
 
 	m_game->m_client_list[client_h]->m_dir = dir;
 
-	{
-		hb::net::PacketResponseMotionHeader pkt{};
-		pkt.header.msg_id = MsgId::ResponseMotion;
-		pkt.header.msg_type = Confirm::MotionConfirm;
-		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	switch (ret) {
-	case sock::Event::QueueFull:
-	case sock::Event::SocketError:
-	case sock::Event::CriticalError:
-	case sock::Event::SocketClosed:
-		m_game->delete_client(client_h, true, true);
-		return 0;
-	}
-
-	return 1;
+	return 1; // the action pipeline sends the MotionConfirm
 }
 
 // player_magic_handler's working state, shared by its stages (the 3.82 function's locals, unchanged).

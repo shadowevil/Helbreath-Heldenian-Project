@@ -1,11 +1,13 @@
 // action_pipeline.h: the one path a player's motion request takes on the server (HH-0132, P1a of the
 // action-system overhaul).
 //
-// validate -> resolve -> begin -> emit:
+// validate -> resolve -> reply -> begin -> emit:
 //   validate  whitelist the action, then the timing gates: the server-clock budget (action_state) and the 3.82
 //             client-clock checks. A timing failure refuses that one request with MotionReject; only gross abuse
 //             disconnects.
-//   resolve   the existing per-action handlers, unchanged. Resolution is instant (3.82 feel).
+//   resolve   the existing per-action handlers. Resolution is instant (3.82 feel).
+//   reply     exactly one reply per request (motion_reply.h): the confirm (a step's MoveConfirm comes from the
+//             move handler), or a reject when the handler refused or could not run the request.
 //   begin     charge the accepted action to the budget. It comes after resolve because resolution is instant and
 //             only an action the handler accepted is charged; a later phase with delayed resolution moves it.
 //   emit      the reaction events (action_started, then moved when the tile changed; reactions.h), the one
@@ -18,8 +20,9 @@
 // action_started (and moved), sends the one motion broadcast, then resolves in the 3.82 order: an NPC's swing is
 // broadcast before its damage lands.
 //
-// The wire is unchanged: no new replies, the clients see the same 3.82 messages. Every refusal leaves through
-// motion_reply.h with a motion_reject reason, logged for now.
+// The wire carries the 3.82 messages. Every refusal leaves through motion_reply.h with a motion_reject reason,
+// logged for now. Unlike 3.82, a request the server could not run (unknown action, bad direction) gets a
+// MotionReject instead of no reply. A killed or loading player's requests stay unanswered (client_motion_handler).
 
 #pragma once
 
@@ -43,7 +46,8 @@ struct motion_request
 	uint32_t client_time;                    // the client's own clock, ms
 };
 
-// client_motion_move_handler's answer when the step was blocked (besides 0 dropped, 1 accepted, 2 position desync).
+// client_motion_move_handler's answer when the step was blocked (besides 0 could not run, 1 accepted, 2 position
+// desync).
 // The pipeline then sends MoveReject and the NullAction broadcast (motion_reply.h).
 constexpr int move_blocked = 3;
 
