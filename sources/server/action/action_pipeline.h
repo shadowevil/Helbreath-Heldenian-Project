@@ -22,7 +22,8 @@
 //
 // Every reply echoes the request's seq, and every refusal is one MotionReject with its motion_reject reason
 // (packet_motion.h). Unlike 3.82, a request the server could not run (unknown action, bad direction) gets a
-// MotionReject instead of no reply. A killed or loading player's requests stay unanswered (client_motion_handler).
+// MotionReject instead of no reply. A killed or loading player's requests, and a request shorter than its struct,
+// stay unanswered (client_motion_handler).
 
 #pragma once
 

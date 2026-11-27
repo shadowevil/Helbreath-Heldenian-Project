@@ -240,7 +240,7 @@ public:
 	void init_data_response_handler(char * packet_data);
 	void init_player_response_handler(char * data);
 	void connection_establish_handler(char where);
-	void motion_response_handler(char * packet_data);
+	void motion_response_handler(char* packet_data, std::size_t msg_size);
 	void game_recv_msg_handler(uint32_t msg_size, char * data);
 	// Convenience accessor — routes through the active Screen_OnGame
 	floating_text_manager& get_floating_text();

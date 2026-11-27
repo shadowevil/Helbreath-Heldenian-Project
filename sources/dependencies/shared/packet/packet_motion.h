@@ -7,7 +7,8 @@
 // The server's replies to a CommandMotion request (msg_id ResponseMotion). Exactly one reply per request that
 // reaches the server's action pipeline, and each echoes the request's seq: MoveConfirm for an accepted step
 // (Move, Run, DamageMove, AttackMove), MotionConfirm for an accepted stop, Attack, GetItem or Magic, MotionReject
-// for any refusal. A killed or loading player's requests get no reply.
+// for any refusal. A killed or loading player's requests get no reply, nor does a request shorter than its struct
+// (it never reaches the pipeline).
 
 namespace hb {
 namespace net {
@@ -47,5 +48,10 @@ namespace net {
 		std::uint16_t wait_ms;
 	};
 	HB_PACK_END
+
+	// The motion reply wire sizes: the client ignores a reply shorter than its struct.
+	static_assert(sizeof(PacketResponseMotionMoveConfirm) == 19, "PacketResponseMotionMoveConfirm wire size changed");
+	static_assert(sizeof(PacketResponseMotionConfirm) == 8, "PacketResponseMotionConfirm wire size changed");
+	static_assert(sizeof(PacketResponseMotionReject) == 16, "PacketResponseMotionReject wire size changed");
 }
 }

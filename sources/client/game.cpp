@@ -4813,13 +4813,41 @@ namespace
 		return reason == motion_reject::blocked_entity || reason == motion_reject::blocked_terrain
 			|| reason == motion_reject::held;
 	}
+
+	// Whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its
+	// flags name. read_map_data takes no size, so a MoveConfirm checks its block with this before applying anything.
+	bool map_data_fits(const char* data, std::size_t size)
+	{
+		std::size_t used = sizeof(hb::net::PacketMapDataHeader);
+		const auto* header = hb::net::PacketCast<hb::net::PacketMapDataHeader>(data, size);
+		if (!header) return false;
+		const auto take = [&](std::size_t bytes) { used += bytes; return used <= size; };
+		const auto take_object = [&]()
+		{
+			const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
+			if (!base) return false;
+			return take(hb::shared::object_id::is_player_id(base->object_id)
+				? sizeof(hb::net::PacketMapDataObjectPlayer) : sizeof(hb::net::PacketMapDataObjectNpc));
+		};
+		for (int i = 0; i < header->total; i++)
+		{
+			const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(data + used, size - used);
+			if (!entry || !take(sizeof(hb::net::PacketMapDataEntryHeader))) return false;
+			const auto flags = entry->flags;
+			if ((flags & 0x01) && !take_object()) return false;
+			if ((flags & 0x02) && !take_object()) return false;
+			if ((flags & 0x04) && !take(sizeof(hb::net::PacketMapDataItem))) return false;
+			if ((flags & 0x08) && !take(sizeof(hb::net::PacketMapDataDynamicObject))) return false;
+		}
+		return true;
+	}
 }
 
-void CGame::motion_response_handler(char* packet_data)
+void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 {
-	// Every motion reply opens with its request's seq: PacketResponseMotionConfirm is that common prefix.
-	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionConfirm>(
-		packet_data, sizeof(hb::net::PacketResponseMotionConfirm));
+	// Every motion reply opens with its request's seq: PacketResponseMotionConfirm is that common prefix. A reply
+	// shorter than its struct is ignored.
+	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionConfirm>(packet_data, msg_size);
 	if (!reply) return;
 	const uint16_t response = reply->header.msg_type;
 	hb::client::action::action_controller& controller = m_player->m_Controller.action();
@@ -4833,8 +4861,7 @@ void CGame::motion_response_handler(char* packet_data)
 			.add("ignored", response == Confirm::MotionReject && (stale || m_player->m_hp <= 0));
 		if (response == Confirm::MoveConfirm)
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(
-				packet_data, sizeof(hb::net::PacketResponseMotionMoveConfirm));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(packet_data, msg_size);
 			if (pkt != nullptr)
 			{
 				fields.add("view_x", pkt->x).add("view_y", pkt->y).add("dir", pkt->dir);
@@ -4842,8 +4869,7 @@ void CGame::motion_response_handler(char* packet_data)
 		}
 		else if (response == Confirm::MotionReject)
 		{
-			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(
-				packet_data, sizeof(hb::net::PacketResponseMotionReject));
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(packet_data, msg_size);
 			if (pkt != nullptr)
 			{
 				fields.add("x", pkt->x).add("y", pkt->y).add("dir", pkt->dir)
@@ -4861,8 +4887,7 @@ void CGame::motion_response_handler(char* packet_data)
 	case Confirm::MotionReject:
 	{
 		if (m_player->m_hp <= 0) return;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(
-			packet_data, sizeof(hb::net::PacketResponseMotionReject));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(packet_data, msg_size);
 		if (!pkt) return;
 		// Stale: the answer to a request already given up (sent before an earlier reject or a teleport). The
 		// earlier reject has placed the player; this one must not move it again.
@@ -4909,9 +4934,11 @@ void CGame::motion_response_handler(char* packet_data)
 
 	case Confirm::MoveConfirm:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(
-			packet_data, sizeof(hb::net::PacketResponseMotionMoveConfirm));
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionMoveConfirm>(packet_data, msg_size);
 		if (!pkt) return;
+		// The map data follows the struct: a reply whose block does not fit is ignored whole, before any of it applies.
+		const char* map_data = packet_data + sizeof(hb::net::PacketResponseMotionMoveConfirm);
+		if (!map_data_fits(map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm))) return;
 		// Applied even when stale: the server did move the player and sent the view edge for that step, so the map
 		// window must follow it. A MoveConfirm never moves the player's tile itself.
 		const short map_x = pkt->x;
@@ -4943,8 +4970,7 @@ void CGame::motion_response_handler(char* packet_data)
 			}
 		}
 		m_map_data->shift_map_data(move_dir);
-		const char* mapData = reinterpret_cast<const char*>(packet_data) + sizeof(hb::net::PacketResponseMotionMoveConfirm);
-		read_map_data(map_x, map_y, mapData);
+		read_map_data(map_x, map_y, map_data);
 		controller.retire(pkt->seq);
 	}
 	break;

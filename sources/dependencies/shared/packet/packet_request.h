@@ -189,5 +189,11 @@ namespace net {
 		int16_t magic_type;
 	};
 	HB_PACK_END
+
+	// The motion request wire sizes: the server refuses a CommandMotion shorter than its struct.
+	static_assert(sizeof(PacketCommandMotionBase) == 17, "PacketCommandMotionBase wire size changed");
+	static_assert(sizeof(PacketCommandMotion) == 17, "PacketCommandMotion wire size changed");
+	static_assert(sizeof(PacketCommandMotionAttack) == 25, "PacketCommandMotionAttack wire size changed");
+	static_assert(sizeof(PacketCommandMotionMagic) == 19, "PacketCommandMotionMagic wire size changed");
 }
 }

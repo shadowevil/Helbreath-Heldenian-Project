@@ -471,7 +471,7 @@ public:
 	// hb::server::action::move_blocked with blocked_reason set; the action pipeline sends the reject.
 	int client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
 		hb::shared::action::motion_reject::type& blocked_reason);
-	void client_motion_handler(int client_h, char * data);
+	void client_motion_handler(int client_h, char* data, std::size_t msg_size);
 	bool init();
 
 	// New 06/05/2004

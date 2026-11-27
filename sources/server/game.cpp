@@ -1141,15 +1141,53 @@ bool CGame::init()
 	return true;
 }
 
-void CGame::client_motion_handler(int client_h, char* data)
+namespace
+{
+	// Drops a motion request shorter than its struct, with no reply: it never reaches the pipeline, and a short base
+	// has no seq to echo. Only a forged client sends one, so it counts as a violation like the pipeline's timing
+	// refusals (enough of them disconnect). The line is capped per player, as the pipeline's refusal lines are.
+	void refuse_short_motion(CGame& game, int client_h, std::uint16_t action, std::size_t msg_size, std::size_t expected)
+	{
+		CClient& client = *game.m_client_list[client_h];
+		const hb::server::refusal_log_limiter::verdict logged =
+			client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<log_channel::security>("{} further motion refusal(s) not logged for player={}",
+				logged.suppressed, client.m_char_name);
+		}
+		if (logged.log)
+		{
+			hb::logger::warn<log_channel::security>("Motion refused (short packet): IP={} player={} action={} size={} expected={}",
+				client.m_ip_address, client.m_char_name, action, msg_size, expected);
+		}
+
+		if (client.m_action_state.record_violation(GameClock::GetTimeMS()))
+		{
+			hb::logger::warn<log_channel::security>("Forged packets: IP={} player={}, sustained short motion requests, disconnected",
+				client.m_ip_address, client.m_char_name);
+			game.delete_client(client_h, true, true);
+		}
+	}
+} // namespace
+
+void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size)
 {
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_is_killed) return;
 
-	const auto* base = hb::net::PacketCast<hb::net::PacketCommandMotionBase>(
-		data, sizeof(hb::net::PacketCommandMotionBase));
-	if (!base) return;
+	// Every cast below takes the received size, so a short request is refused rather than read past its end (into the
+	// previous message's bytes left in the buffer). The action is read for the refusal line only, and only when at
+	// least the header arrived.
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	const std::uint16_t action = header ? header->msg_type : 0;
+	const auto* base = hb::net::PacketCast<hb::net::PacketCommandMotionBase>(data, msg_size);
+	if (!base)
+	{
+		refuse_short_motion(*this, client_h, action, msg_size, sizeof(hb::net::PacketCommandMotionBase));
+		return;
+	}
 
 	hb::server::action::motion_request request{};
 	request.action = base->header.msg_type;
@@ -1160,18 +1198,24 @@ void CGame::client_motion_handler(int client_h, char* data)
 	request.client_time = base->time_ms;
 
 	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) {
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionAttack>(
-			data, sizeof(hb::net::PacketCommandMotionAttack));
-		if (!pkt) return;
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionAttack>(data, msg_size);
+		if (!pkt)
+		{
+			refuse_short_motion(*this, client_h, action, msg_size, sizeof(hb::net::PacketCommandMotionAttack));
+			return;
+		}
 		request.dx = pkt->target_x;
 		request.dy = pkt->target_y;
 		request.type = pkt->attack_type;
 		request.target_id = pkt->target_id;
 	}
 	else if (request.action == Type::Magic) {
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionMagic>(
-			data, sizeof(hb::net::PacketCommandMotionMagic));
-		if (!pkt) return;
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionMagic>(data, msg_size);
+		if (!pkt)
+		{
+			refuse_short_motion(*this, client_h, action, msg_size, sizeof(hb::net::PacketCommandMotionMagic));
+			return;
+		}
 		request.magic_type = pkt->magic_type;
 	}
 
@@ -5702,7 +5746,7 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::CommandMotion:
-				client_motion_handler(client_h, data);
+				client_motion_handler(client_h, data, msg_size);
 				break;
 
 			case MsgId::CommandCheckConnection:
