@@ -1,7 +1,7 @@
 {
   "id": "HH-0174",
   "summary": "HUD tooltip clamp uses 1x text width; System Menu tooltip still overruns at 1.28x/1.75x",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T07:35:47Z",
-  "updated": "2026-11-27T07:35:47Z",
+  "updated": "2026-11-27T07:44:02Z",
   "links": {
     "commits": [],
     "files": [],

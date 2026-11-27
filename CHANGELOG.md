@@ -355,3 +355,5 @@ Testing builds: the client takes `--login-host=`, `--login-port=` and `--game-po
 Interface text is easier to read at every window size (HH-0170): it uses regular Tahoma with a light 0.5 px bold, drawn at the window's own resolution with the font size fitted to the same space rather than scaled as an image. Panels, the HUD and other scaled interface art are now smoothed instead of nearest-neighbour scaled. The top status bar keeps the thin Tahoma, and the HP, MP and SP numbers keep their bold face. The Antialias Font and Antialias Buffer options are gone.
 
 The HP, MP and SP numbers sit centred up and down in their gauges at every UI scale (HH-0171).
+
+The HUD button tooltips (System Menu and the others) stay inside the window at every UI scale (HH-0174).
