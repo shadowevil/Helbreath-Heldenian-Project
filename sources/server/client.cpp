@@ -179,10 +179,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_add_abs_earth = 0;
 	m_add_abs_fire  = 0;
 	m_add_abs_water = 0;
-	m_add_damage_air   = 0;
-	m_add_damage_earth = 0;
-	m_add_damage_fire  = 0;
-	m_add_damage_water = 0;
 
 	m_combo_attack_count = 0;
 	m_down_skill_index   = -1;

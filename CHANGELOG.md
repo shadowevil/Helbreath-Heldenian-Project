@@ -486,5 +486,3 @@ Spell casting has its own message (HH-0134 C8): the spell, its target tile and t
 The in-game help no longer lists chat commands this server does not have (/fi, /setpf, /pf, /hold, /free, /tgt, /rep+, /rep-), per the ruling to leave the 3.82 extras out (d-054).
 
 More 3.82 ice (HH-0225, HH-0226): monsters with ice spells cast them and can freeze you; the ice GBH freezes players and monsters it hits, and the ice special-ability weapon freezes monsters as well as players. Every freeze is resisted the 3.82 way.
-
-Elemental damage from gear (HH-0224): equipment gives 3.82's air, earth, fire and water damage bonuses again; water gear raises your ice spells' freeze chance, and the item 259 wand gives its 15% mana save.
