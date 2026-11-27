@@ -54,7 +54,9 @@ namespace
 
 void action_controller::reset()
 {
+	const uint16_t next_seq = m_next_seq;
 	*this = action_controller{};
+	m_next_seq = next_seq;
 }
 
 void action_controller::begin(int action, uint32_t now, const timing_status& status)
@@ -111,14 +113,16 @@ void action_controller::begin(int action, uint32_t now, const timing_status& sta
 	}
 }
 
-void action_controller::note_sent(const in_flight_request& request)
+uint16_t action_controller::note_sent(in_flight_request request)
 {
 	if (m_in_flight == in_flight_capacity)
 	{
-		on_confirm(); // true overflow: evict the oldest
+		pop_oldest(); // true overflow: evict the oldest
 	}
+	request.seq = m_next_seq++;
 	m_ring[(m_ring_head + m_in_flight) % in_flight_capacity] = request;
 	m_in_flight++;
+	return request.seq;
 }
 
 bool action_controller::can_turn_while_locked() const
@@ -157,7 +161,38 @@ void action_controller::begin_point_command(uint32_t now)
 	m_sent_at = now;
 }
 
-void action_controller::on_confirm()
+bool action_controller::is_in_flight(uint16_t seq) const
+{
+	return find(seq) >= 0;
+}
+
+bool action_controller::retire(uint16_t seq)
+{
+	const int position = find(seq);
+	if (position < 0)
+	{
+		return false;
+	}
+	for (int retired = 0; retired <= position; ++retired)
+	{
+		pop_oldest();
+	}
+	return true;
+}
+
+int action_controller::find(uint16_t seq) const
+{
+	for (int position = 0; position < m_in_flight; ++position)
+	{
+		if (m_ring[(m_ring_head + position) % in_flight_capacity].seq == seq)
+		{
+			return position;
+		}
+	}
+	return -1;
+}
+
+void action_controller::pop_oldest()
 {
 	if (m_in_flight > 0)
 	{

@@ -20,8 +20,8 @@
 // action_started (and moved), sends the one motion broadcast, then resolves in the 3.82 order: an NPC's swing is
 // broadcast before its damage lands.
 //
-// The wire carries the 3.82 messages. Every refusal leaves through motion_reply.h with a motion_reject reason,
-// logged for now. Unlike 3.82, a request the server could not run (unknown action, bad direction) gets a
+// Every reply echoes the request's seq, and every refusal is one MotionReject with its motion_reject reason
+// (packet_motion.h). Unlike 3.82, a request the server could not run (unknown action, bad direction) gets a
 // MotionReject instead of no reply. A killed or loading player's requests stay unanswered (client_motion_handler).
 
 #pragma once
@@ -38,17 +38,18 @@ namespace hb::server::action
 struct motion_request
 {
 	int action;                              // hb::shared::action::Type
+	uint16_t seq;                            // the client's request number, echoed in the reply
 	short x, y;                              // where the client says the player stands
 	hb::shared::direction::direction dir;
-	short dx, dy;                            // target tile (attack, magic)
-	short type;                              // attack type
-	uint16_t target_id;                      // attack target object id
+	short dx, dy;                            // attack target tile (Attack, AttackMove)
+	short type;                              // attack type (Attack, AttackMove)
+	uint16_t target_id;                      // attack target object id (Attack, AttackMove)
+	short magic_type;                        // the spell (Magic)
 	uint32_t client_time;                    // the client's own clock, ms
 };
 
 // client_motion_move_handler's answer when the step was blocked (besides 0 could not run, 1 accepted, 2 position
-// desync).
-// The pipeline then sends MoveReject and the NullAction broadcast (motion_reply.h).
+// desync). The pipeline then sends the reject and the NullAction broadcast (motion_reply::reject_step).
 constexpr int move_blocked = 3;
 
 // Runs one request for client_h, which must exist, be initialised and be alive. client_h may be disconnected on

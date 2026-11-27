@@ -55,7 +55,8 @@ constexpr uint8_t in_flight_capacity = max_in_flight + 2;
 // (the same tile for an action that does not step).
 struct in_flight_request
 {
-	int action = -1; // hb::shared::action::Type
+	uint16_t seq = 0; // the request's number on the wire; every reply echoes it
+	int action = -1;  // hb::shared::action::Type
 	int16_t from_x = 0;
 	int16_t from_y = 0;
 	int16_t to_x = 0;
@@ -70,16 +71,18 @@ constexpr uint32_t turn_floor_ms = 100;
 class action_controller
 {
 public:
-	// Idle, nothing in flight: a new map, a restart.
+	// Idle, nothing in flight: a new map, a restart. The seq counter carries on, so a late reply to a request sent
+	// before the reset never matches a new one.
 	void reset();
 
 	// A request was sent (Move, Run, Attack, AttackMove, DamageMove, GetItem, Magic, or stop for a turn): locks until
 	// the action ends. The request itself is recorded by note_sent.
 	void begin(int action, uint32_t now, const timing_status& status);
 
-	// Every motion request sent, from CGame::send_motion only: joins the in-flight ring as its newest entry. A send
-	// with in_flight_capacity unanswered evicts the oldest (the count then undercounts until the ring empties).
-	void note_sent(const in_flight_request& request);
+	// Every motion request, from CGame::send_motion only, before it is sent: gives it the next seq (wrapping freely)
+	// and joins the in-flight ring as its newest entry. Returns the seq. A send with in_flight_capacity unanswered
+	// evicts the oldest, whose reply is then stale.
+	uint16_t note_sent(in_flight_request request);
 
 	// True while a quick turn may be sent although the player is locked: the lock is for a turn or a step.
 	[[nodiscard]] bool can_turn_while_locked() const;
@@ -90,11 +93,16 @@ public:
 	// The spell target click (no motion request): locks at least turn_floor_ms from now, keeping a longer lock.
 	void begin_point_command(uint32_t now);
 
-	// A confirm retires the oldest request in flight (replies come in send order on one stream).
-	void on_confirm();
+	// Is a request with this seq in flight? A reply whose seq is not is stale: it never moves the player.
+	[[nodiscard]] bool is_in_flight(uint16_t seq) const;
 
-	// The server refused a request and snapped the player back: the ring is cleared, the slide is gone, and a running
-	// lock ends turn_floor_ms after the last send (the swing floor still holds).
+	// A reply (confirm or reject) to the request with this seq: retires that entry and every older one (replies come
+	// in send order on one stream, so an older unanswered request was dropped). False, retiring nothing, when the seq
+	// is not in flight (stale).
+	bool retire(uint16_t seq);
+
+	// The server refused a request (already retired) and snapped the player back: the ring is cleared, the slide is
+	// gone, and a running lock ends turn_floor_ms after the last send (the swing floor still holds).
 	void on_reject();
 
 	// The local player was hit (Damage or DamageMove): locked until that reaction has played. An interruptible action
@@ -137,7 +145,12 @@ private:
 	std::array<in_flight_request, in_flight_capacity> m_ring{}; // requests in flight, oldest at m_ring_head
 	uint8_t m_ring_head = 0;
 	uint8_t m_in_flight = 0;   // entries in m_ring
+	uint16_t m_next_seq = 0;   // the seq the next request gets
 
+	// The ring position (0 = oldest) of the request with this seq, or -1.
+	[[nodiscard]] int find(uint16_t seq) const;
+	// Retires the oldest entry.
+	void pop_oldest();
 	// When the current lock ends: its own end, never before the swing floor.
 	[[nodiscard]] uint32_t unlock_at() const;
 	// idle, awaiting or hold, from the window and the hold.

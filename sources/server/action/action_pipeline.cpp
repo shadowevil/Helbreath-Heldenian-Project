@@ -242,23 +242,36 @@ namespace
 		return action_result::accepted;
 	}
 
-	// Refuses one request the gates caught: MotionReject (the client snaps back, clears its command count and carries
-	// on), then the gross-abuse check. reason goes to the client in a later cycle; detail names the refusal in the
-	// log. Refusal lines are capped per player (refusal_log_limiter: 5 a minute), so one hacked client can neither
-	// flood the security log nor hide another's lines; the disconnect line is always written.
+	// How long until the budget admits a request again: the debt past the burst allowance. 0 when the budget is not
+	// what refused (a client-clock check). An honest debt stays under burst_allowance_ms + max_action_cost_ms
+	// (action_state.h), so the wait fits the wire's uint16.
+	uint16_t budget_wait_ms(uint32_t debt)
+	{
+		if (debt <= burst_allowance_ms)
+		{
+			return 0;
+		}
+		return static_cast<uint16_t>(std::min(debt - burst_allowance_ms, max_action_cost_ms));
+	}
+
+	// Refuses one request the gates caught: MotionReject with the reason (the client snaps or glides back and
+	// reacts), then the gross-abuse check. detail names the refusal in the log. Refusal lines are capped per player
+	// (refusal_log_limiter: 5 a minute), so one hacked client can neither flood the security log nor hide another's
+	// lines; the disconnect line is always written.
 	// timing: only timing refusals add up to a disconnect. An unclaimable DamageMove is worth at most one tile, and a
 	// stale one a client replays (after a teleport or death) must not count against it.
 	void refuse(CGame& game, int client_h, const motion_request& request, motion_reject::type reason,
 		std::string_view detail, bool timing, uint32_t now)
 	{
+		const uint32_t debt = game.m_client_list[client_h]->m_action_state.debt_ms(now);
+		const uint16_t wait_ms = reason == motion_reject::too_fast ? budget_wait_ms(debt) : 0;
 		// The security line below is the log: no second, debug line.
-		if (!motion_reply::reject(game, client_h, reason, false))
+		if (!motion_reply::reject(game, client_h, request.seq, reason, wait_ms, false))
 		{
 			return;
 		}
 		CClient* client = game.m_client_list[client_h];
 
-		const uint32_t debt = client->m_action_state.debt_ms(now);
 		const hb::server::refusal_log_limiter::verdict logged =
 			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
 		if (logged.suppressed > 0)
@@ -289,12 +302,12 @@ namespace
 		case Type::stop:
 			return game.client_motion_stop_handler(client_h, request.x, request.y, request.dir);
 		case Type::Run:
-			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 1, blocked_reason);
+			return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 1, blocked_reason);
 		case Type::Move:
-			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 2, blocked_reason);
+			return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 2, blocked_reason);
 		case Type::DamageMove:
 		case Type::AttackMove:
-			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 0, blocked_reason);
+			return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 0, blocked_reason);
 		case Type::Attack:
 			game.m_combat_manager->check_attack_type(client_h, &request.type);
 			return game.client_motion_attack_handler(client_h, request.x, request.y, request.dx, request.dy, request.type,
@@ -404,7 +417,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	const motion_route* route = find_route(request.action);
 	if (route == nullptr)
 	{
-		motion_reply::reject(game, client_h, motion_reject::invalid, true);
+		motion_reply::reject(game, client_h, request.seq, motion_reject::invalid, 0, true);
 		return;
 	}
 
@@ -449,7 +462,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		{
 			// The reply goes first (3.82: the handler sent it last, before the broadcast). A failed send disconnected
 			// the client: nothing more runs.
-			if (route->confirm && !motion_reply::confirm(game, client_h, request.action))
+			if (route->confirm && !motion_reply::confirm(game, client_h, request.seq))
 			{
 				return;
 			}
@@ -468,13 +481,13 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		else if (result == 2)
 		{
 			// Not through refuse(): a desync is not abuse, and it must not spend the security log's quota.
-			motion_reply::reject(game, client_h, motion_reject::bad_origin, true);
+			motion_reply::reject(game, client_h, request.seq, motion_reject::bad_origin, 0, true);
 		}
 		else if (result == move_blocked)
 		{
-			// Every move kind, DamageMove included, gets its MoveReject; only the routes that charge pay for it.
-			// move_reject returns false exactly when it disconnected the client.
-			if (motion_reply::move_reject(game, client_h, blocked_reason) && route->charge_failed)
+			// Every move kind, DamageMove included, gets its reject; only the routes that charge pay for it.
+			// reject_step returns false exactly when it disconnected the client.
+			if (motion_reply::reject_step(game, client_h, request.seq, blocked_reason) && route->charge_failed)
 			{
 				client->m_action_state.begin(request.action, now, failed_move_cost_ms);
 			}
@@ -487,7 +500,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 			{
 				client->m_action_state.begin(request.action, now, failed_move_cost_ms);
 			}
-			motion_reply::reject(game, client_h, motion_reject::invalid, true);
+			motion_reply::reject(game, client_h, request.seq, motion_reject::invalid, 0, true);
 		}
 	}
 	after_resolve(game, client_h, *route, request);

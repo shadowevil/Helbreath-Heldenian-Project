@@ -41,10 +41,6 @@ namespace net {
 		char text[1];
 	};
 
-	struct HB_PACKED PacketResponseMotionHeader {
-		PacketHeader header;
-	};
-
 	struct HB_PACKED PacketResponsePanningHeader {
 		PacketHeader header;
 		int16_t x;

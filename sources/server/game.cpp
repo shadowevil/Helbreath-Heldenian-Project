@@ -1153,31 +1153,32 @@ void CGame::client_motion_handler(int client_h, char* data)
 
 	hb::server::action::motion_request request{};
 	request.action = base->header.msg_type;
+	request.seq = base->seq;
 	request.x = base->x;
 	request.y = base->y;
 	request.dir = static_cast<direction>(base->dir);
-	request.dx = base->dx;
-	request.dy = base->dy;
-	request.type = base->type;
+	request.client_time = base->time_ms;
 
-	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) { // v1.4
+	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionAttack>(
 			data, sizeof(hb::net::PacketCommandMotionAttack));
 		if (!pkt) return;
+		request.dx = pkt->target_x;
+		request.dy = pkt->target_y;
+		request.type = pkt->attack_type;
 		request.target_id = pkt->target_id;
-		request.client_time = pkt->time_ms;
 	}
-	else {
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionSimple>(
-			data, sizeof(hb::net::PacketCommandMotionSimple));
+	else if (request.action == Type::Magic) {
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionMagic>(
+			data, sizeof(hb::net::PacketCommandMotionMagic));
 		if (!pkt) return;
-		request.client_time = pkt->time_ms;
+		request.magic_type = pkt->magic_type;
 	}
 
 	hb::server::action::handle_motion(*this, client_h, request);
 }
 
-int CGame::client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type,
+int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
 	motion_reject::type& blocked_reason)
 {
 	char moveMapData[3000];
@@ -1309,6 +1310,7 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 		auto* pkt = writer.Append<hb::net::PacketResponseMotionMoveConfirm>();
 		pkt->header.msg_id = MsgId::ResponseMotion;
 		pkt->header.msg_type = Confirm::MoveConfirm;
+		pkt->seq = seq;
 		pkt->x = static_cast<std::int16_t>(dX - hb::shared::view::CenterX);
 		pkt->y = static_cast<std::int16_t>(dY - hb::shared::view::CenterY);
 		pkt->dir = static_cast<std::uint8_t>(dir);
@@ -1341,7 +1343,7 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 		}
 	}
 	else {
-		// The pipeline sends MoveReject and the NullAction broadcast, and charges the attempt. Hold Object first:
+		// The pipeline sends the reject and the NullAction broadcast, and charges the attempt. Hold Object first:
 		// the player cannot step anywhere, whoever stands on the tile.
 		if (m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0)
 		{
@@ -5509,7 +5511,7 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 		get_exp(client_h, exp, true);
 	}
 
-	return 1; // the action pipeline sends the MotionAttackConfirm (none for AttackMove's swing)
+	return 1; // the action pipeline sends the MotionConfirm (none for AttackMove's swing)
 }
 
 direction CGame::get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int* error_acc)

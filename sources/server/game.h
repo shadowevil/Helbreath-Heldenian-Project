@@ -467,9 +467,9 @@ public:
 		std::string_view password);
 	std::vector<pending_game_entry> m_pending_game_entries;
 
-	// Returns 0 (dropped), 1 (moved, MoveConfirm sent), 2 (position desync) or hb::server::action::move_blocked with
-	// blocked_reason set; the action pipeline sends the reject.
-	int client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type,
+	// Returns 0 (could not run), 1 (moved, MoveConfirm with seq sent), 2 (position desync) or
+	// hb::server::action::move_blocked with blocked_reason set; the action pipeline sends the reject.
+	int client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
 		hb::shared::action::motion_reject::type& blocked_reason);
 	void client_motion_handler(int client_h, char * data);
 	bool init();

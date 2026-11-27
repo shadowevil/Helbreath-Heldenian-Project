@@ -25,10 +25,10 @@ namespace
 		return {request.dx, request.dy, request.type};
 	}
 
-	// Magic: the target's x and the fixed 10.
+	// Magic: the spell and the fixed 10.
 	motion_payload magic_payload(const CClient&, const motion_request& request)
 	{
-		return {request.dx, magic_motion_v2, 0};
+		return {request.magic_type, magic_motion_v2, 0};
 	}
 
 	// DamageMove: the damage that knocked the player back.

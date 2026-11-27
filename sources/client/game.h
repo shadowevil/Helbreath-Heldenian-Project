@@ -255,10 +255,20 @@ public:
 
 	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
 	bool send_chat_message(const char* text);
-	// The one path for a CommandMotion request (HH-0134): sends it from the player's tile and records it in the action
-	// controller's in-flight ring. Attack and AttackMove carry the target tile in (dx, dy), the attack type and the
-	// target id; Magic carries the spell id in dx. Call it before the player's tile is moved for a step.
-	void send_motion(uint16_t action, direction dir, int16_t dx = 0, int16_t dy = 0, int16_t type = 0, uint16_t target_id = 0);
+	// What a CommandMotion request carries past the shared base: the target for Attack and AttackMove, the spell for
+	// Magic. Other actions leave it empty.
+	struct motion_payload
+	{
+		int16_t target_x = 0;
+		int16_t target_y = 0;
+		int16_t attack_type = 0;
+		uint16_t target_id = 0;
+		int16_t magic_type = 0;
+	};
+	// The one path for a CommandMotion request (HH-0134): records it in the action controller's in-flight ring, which
+	// gives it its seq, and sends it from the player's tile. Call it before the player's tile is moved for a step.
+	void send_motion(uint16_t action, direction dir, const motion_payload& payload);
+	void send_motion(uint16_t action, direction dir) { send_motion(action, dir, motion_payload{}); }
 	// A predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks
 	// for the step. The caller has already decided the step may be taken.
 	void send_step(uint16_t action, direction dir);

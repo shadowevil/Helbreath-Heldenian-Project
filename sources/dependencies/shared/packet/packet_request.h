@@ -158,25 +158,35 @@ namespace net {
 		int16_t chr;
 	};
 
+	// A CommandMotion request; header.msg_type is the action (hb::shared::action::Type). seq is the client's
+	// request number: every reply to this request (MoveConfirm, MotionConfirm, MotionReject) echoes it.
 	struct HB_PACKED PacketCommandMotionBase {
 		PacketHeader header;
-		int16_t x;
+		uint16_t seq;
+		int16_t x;       // the tile the client says the player stands on
 		int16_t y;
 		uint8_t dir;
-		int16_t dx;
-		int16_t dy;
-		int16_t type;
+		uint32_t time_ms; // the client's clock
 	};
 
-	struct HB_PACKED PacketCommandMotionSimple : packet_base {
+	// stop, Move, Run, DamageMove, GetItem.
+	struct HB_PACKED PacketCommandMotion : packet_base {
 		PacketCommandMotionBase base;
-		uint32_t time_ms;
 	};
 
+	// Attack, AttackMove.
 	struct HB_PACKED PacketCommandMotionAttack : packet_base {
 		PacketCommandMotionBase base;
-		uint16_t target_id;
-		uint32_t time_ms;
+		int16_t target_x;
+		int16_t target_y;
+		int16_t attack_type;
+		uint16_t target_id; // the target's object id, 0 = none
+	};
+
+	// Magic: the cast motion.
+	struct HB_PACKED PacketCommandMotionMagic : packet_base {
+		PacketCommandMotionBase base;
+		int16_t magic_type;
 	};
 	HB_PACK_END
 }

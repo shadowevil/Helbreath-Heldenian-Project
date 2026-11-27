@@ -3,11 +3,9 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 // The server folder is not on the Visual Studio include path: its headers are reached relative to this file.
 #include "../game.h"
 #include "../client.h"
-#include "../combat_manager.h"
 #include "../refusal_log.h"
 #include "entity/action_id.h"
 #include "entity/owner_class.h"
@@ -57,15 +55,16 @@ namespace
 	}
 } // namespace
 
-bool confirm(CGame& game, int client_h, int action)
+bool confirm(CGame& game, int client_h, std::uint16_t seq)
 {
-	hb::net::PacketResponseMotionHeader pkt{};
+	hb::net::PacketResponseMotionConfirm pkt{};
 	pkt.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
-	pkt.header.msg_type = (action == act::Type::Attack) ? act::Confirm::MotionAttackConfirm : act::Confirm::MotionConfirm;
+	pkt.header.msg_type = act::Confirm::MotionConfirm;
+	pkt.seq = seq;
 	return send_or_drop(game, client_h, reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
-bool reject(CGame& game, int client_h, act::motion_reject::type reason, bool log)
+bool reject(CGame& game, int client_h, std::uint16_t seq, act::motion_reject::type reason, std::uint16_t wait_ms, bool log)
 {
 	CClient& client = *game.m_client_list[client_h];
 	client.m_is_move_blocked = true; // v2.171
@@ -77,40 +76,22 @@ bool reject(CGame& game, int client_h, act::motion_reject::type reason, bool log
 	hb::net::PacketResponseMotionReject pkt{};
 	pkt.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
 	pkt.header.msg_type = act::Confirm::MotionReject;
+	pkt.seq = seq;
 	pkt.x = client.m_x;
 	pkt.y = client.m_y;
+	pkt.dir = static_cast<std::uint8_t>(client.m_dir);
+	pkt.reason = reason;
+	pkt.wait_ms = wait_ms;
 	return send_or_drop(game, client_h, reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
-bool move_reject(CGame& game, int client_h, act::motion_reject::type reason)
+bool reject_step(CGame& game, int client_h, std::uint16_t seq, act::motion_reject::type reason)
 {
-	CClient& client = *game.m_client_list[client_h];
-	client.m_is_move_blocked = true;
-	log_reject(client, reason);
-
-	hb::net::PacketResponseMotionMoveReject pkt{};
-	pkt.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
-	pkt.header.msg_type = act::Confirm::MoveReject;
-	pkt.object_id = static_cast<std::uint16_t>(client_h);
-	pkt.x = client.m_x;
-	pkt.y = client.m_y;
-	pkt.type = client.m_type;
-	pkt.dir = static_cast<std::uint8_t>(client.m_dir);
-	std::memcpy(pkt.name, client.m_char_name, sizeof(pkt.name));
-	pkt.appearance = game.build_broadcast_appearance(client_h);
-	auto status = client.m_status;
-	status.pk = (client.m_player_kill_count != 0) ? 1 : 0;
-	status.citizen = (client.m_side != 0) ? 1 : 0;
-	status.aresden = (client.m_side == 1) ? 1 : 0;
-	status.hunter = client.m_is_player_civil ? 1 : 0;
-	status.relationship = game.m_combat_manager->get_player_relationship(client_h, client_h);
-	pkt.status = status;
-	pkt.padding = 0;
-	if (!send_or_drop(game, client_h, reinterpret_cast<char*>(&pkt), sizeof(pkt)))
+	if (!reject(game, client_h, seq, reason, 0, true))
 	{
 		return false;
 	}
-	// locobans
+	// locobans: the clients near the player, the owner included, redraw it on its tile.
 	game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, hb::shared::net::MsgId::EventMotion,
 		act::Type::NullAction, 0, 0, 0);
 	return true;
