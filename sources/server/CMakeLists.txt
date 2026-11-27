@@ -39,6 +39,7 @@ set(SERVER_SOURCES
     cmd_set_cmd_level.cpp
     cmd_shutdown.cpp
     cmd_show_chat.cpp
+    cmd_traffic.cpp
     combat_manager.cpp
     common_types.cpp
     config/key_table.cpp

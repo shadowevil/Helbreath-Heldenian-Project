@@ -494,3 +494,4 @@ Ice back to the original game (d-055): the ice GBH freeze, ice weapons freezing 
 Cleanup (HH-0229): the server's old client-clock timing fields and checks are removed.
 
 Attack burst tightened (HH-0202): from standing still the server now accepts at most 2 quick swings at once (was 3); walking, running and casting are unchanged.
+Network (HH-0207): the server now sends a player's queued messages in one write instead of one write each; Debug servers get a `traffic <char>` console command that shows that player's message rates.

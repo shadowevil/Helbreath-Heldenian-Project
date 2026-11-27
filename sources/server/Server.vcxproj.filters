@@ -93,6 +93,9 @@
     <ClInclude Include="cmd_show_chat.h">
       <Filter>Console\Commands</Filter>
     </ClInclude>
+    <ClInclude Include="cmd_traffic.h">
+      <Filter>Console\Commands</Filter>
+    </ClInclude>
     <ClInclude Include="common_types.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -524,6 +527,9 @@
       <Filter>Console\Commands</Filter>
     </ClCompile>
     <ClCompile Include="cmd_show_chat.cpp">
+      <Filter>Console\Commands</Filter>
+    </ClCompile>
+    <ClCompile Include="cmd_traffic.cpp">
       <Filter>Console\Commands</Filter>
     </ClCompile>
     <ClCompile Include="common_types.cpp">

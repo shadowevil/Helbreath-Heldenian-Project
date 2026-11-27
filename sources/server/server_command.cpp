@@ -9,6 +9,7 @@
 #include "cmd_set_cmd_level.h"
 #include "cmd_save_all.h"
 #include "cmd_shutdown.h"
+#include "cmd_traffic.h"
 #include "game.h"
 #include <cstring>
 #include <cstdio>
@@ -86,4 +87,7 @@ void ServerCommandManager::register_built_in_commands()
 	register_command(std::make_unique<CmdSetCmdLevel>());
 	register_command(std::make_unique<CmdSaveAll>());
 	register_command(std::make_unique<CmdShutdown>());
+#ifdef DEF_CLAUDE_TESTING
+	register_command(std::make_unique<CmdTraffic>());
+#endif
 }

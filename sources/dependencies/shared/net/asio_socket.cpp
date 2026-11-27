@@ -10,12 +10,94 @@
 #include "asio_socket.h"
 #include <cstdio>
 #include <algorithm>
+#ifdef DEF_CLAUDE_TESTING
+#include <chrono>
+#endif
 #include "log.h"
 
 namespace hb::shared::net {
 
 namespace sock = socket;
 using asio::ip::tcp;
+
+#ifdef DEF_CLAUDE_TESTING
+//////////////////////////////////////////////////////////////////////
+// traffic_tally - Debug traffic measurement (HH-0207)
+//////////////////////////////////////////////////////////////////////
+
+namespace {
+
+std::int64_t steady_second()
+{
+	return std::chrono::duration_cast<std::chrono::seconds>(
+		std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+} // namespace
+
+traffic_totals& traffic_tally::current_totals()
+{
+	const std::int64_t now = steady_second();
+	if (m_first_second < 0)
+	{
+		m_first_second = now;
+	}
+	bucket& slot = m_buckets[static_cast<std::size_t>(now % static_cast<std::int64_t>(m_buckets.size()))];
+	if (slot.second != now)
+	{
+		slot.second = now;
+		slot.totals = {};
+	}
+	return slot.totals;
+}
+
+void traffic_tally::count_message(std::uint32_t msg_id, std::size_t framed_bytes)
+{
+	std::lock_guard lock(m_mutex);
+	traffic_line& line = current_totals().by_msg_id[msg_id];
+	++line.messages;
+	line.bytes += framed_bytes;
+}
+
+void traffic_tally::count_write(std::size_t frames, std::size_t bytes)
+{
+	std::lock_guard lock(m_mutex);
+	traffic_totals& totals = current_totals();
+	totals.frames += frames;
+	++totals.writes;
+	totals.write_bytes += bytes;
+}
+
+traffic_tally::window traffic_tally::last_window() const
+{
+	std::lock_guard lock(m_mutex);
+	window result;
+	if (m_first_second < 0)
+	{
+		return result;
+	}
+	const std::int64_t now = steady_second();
+	const std::int64_t first = std::max(now - window_seconds, m_first_second);
+	result.seconds = static_cast<int>(now - first);
+	for (const bucket& slot : m_buckets)
+	{
+		if (slot.second < first || slot.second >= now)
+		{
+			continue;
+		}
+		for (const auto& [msg_id, line] : slot.totals.by_msg_id)
+		{
+			traffic_line& sum = result.totals.by_msg_id[msg_id];
+			sum.messages += line.messages;
+			sum.bytes += line.bytes;
+		}
+		result.totals.frames += slot.totals.frames;
+		result.totals.writes += slot.totals.writes;
+		result.totals.write_bytes += slot.totals.write_bytes;
+	}
+	return result;
+}
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -599,6 +681,16 @@ int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 
 	std::vector<char> frame = encode_frame(data, size, key);
 
+#ifdef DEF_CLAUDE_TESTING
+	// Counted as sent, as SDL's tally does; the msg_id comes from the plain payload, the frame's copy is encrypted
+	std::uint32_t msg_id = 0;
+	if (size >= sizeof(msg_id))
+	{
+		std::memcpy(&msg_id, data, sizeof(msg_id));
+	}
+	m_tally.count_message(msg_id, frame.size());
+#endif
+
 	// Post to strand to serialize with other writes
 	asio::post(m_strand, [this, self = shared_from_this(), buf = std::move(frame)]() mutable {
 		if (!m_async_mode.load(std::memory_order_acquire)) {
@@ -634,11 +726,28 @@ void ASIOSocket::do_async_write()
 	}
 
 	m_async_write_in_progress = true;
-	auto& front = m_asyncWriteQueue.front();
 
-	asio::async_write(m_socket, asio::buffer(front.data(), front.size()),
+	// Every queued frame up to the caps goes in one async_write, in queue order (HH-0207 E2). The frames stay in
+	// the queue until the handler pops them: push_back on a deque keeps existing elements in place, so frames
+	// queued during the write cannot move these buffers, and they wait for the next pass. asio copies the buffer
+	// sequence itself.
+	std::vector<asio::const_buffer> buffers;
+	std::size_t batch_bytes = 0;
+	for (const std::vector<char>& frame : m_asyncWriteQueue)
+	{
+		if (buffers.size() == max_frames_per_write ||
+			(!buffers.empty() && batch_bytes + frame.size() > max_bytes_per_write))
+		{
+			break;
+		}
+		buffers.emplace_back(frame.data(), frame.size());
+		batch_bytes += frame.size();
+	}
+	const std::size_t batch_frames = buffers.size();
+
+	asio::async_write(m_socket, buffers,
 		asio::bind_executor(m_strand,
-			[this, self = shared_from_this()](const asio::error_code& ec, std::size_t /*bytesWritten*/) {
+			[this, self = shared_from_this(), batch_frames](const asio::error_code& ec, [[maybe_unused]] std::size_t bytes_written) {
 				// Cancelled on purpose (the owner is closing this connection): report nothing
 				if (!m_async_mode.load(std::memory_order_acquire)) {
 					m_async_write_in_progress = false;
@@ -651,7 +760,12 @@ void ASIOSocket::do_async_write()
 					}
 					return;
 				}
-				m_asyncWriteQueue.pop_front();
+#ifdef DEF_CLAUDE_TESTING
+				m_tally.count_write(batch_frames, bytes_written);
+#endif
+				// async_write completes only once every byte is written, so the whole batch has gone
+				m_asyncWriteQueue.erase(m_asyncWriteQueue.begin(),
+					m_asyncWriteQueue.begin() + static_cast<std::ptrdiff_t>(batch_frames));
 				do_async_write();
 			}));
 }

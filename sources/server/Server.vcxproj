@@ -257,6 +257,7 @@
     <ClInclude Include="cmd_set_cmd_level.h" />
     <ClInclude Include="cmd_save_all.h" />
     <ClInclude Include="cmd_shutdown.h" />
+    <ClInclude Include="cmd_traffic.h" />
     <ClInclude Include="password_hash.h" />
     <ClInclude Include="string_compat.h" />
     <ClInclude Include="time_utils.h" />
@@ -424,6 +425,7 @@
     <ClCompile Include="cmd_set_cmd_level.cpp" />
     <ClCompile Include="cmd_save_all.cpp" />
     <ClCompile Include="cmd_shutdown.cpp" />
+    <ClCompile Include="cmd_traffic.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp" />
     <ClCompile Include="..\dependencies\shared\net\io_service_pool.cpp" />
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />

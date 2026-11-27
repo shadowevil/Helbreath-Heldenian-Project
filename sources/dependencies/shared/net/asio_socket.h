@@ -22,6 +22,10 @@
 #include "ASIO/asio.hpp"
 
 #include "net_constants.h"
+// Included here, not in the .cpp: the Debug-only tally member changes the class layout, so every TU must agree
+#include "claude_testing.h"
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <deque>
@@ -32,8 +36,63 @@
 #include <functional>
 #include <mutex>
 #include <atomic>
+#ifdef DEF_CLAUDE_TESTING
+#include <array>
+#include <map>
+#endif
 
 namespace hb::shared::net {
+
+#ifdef DEF_CLAUDE_TESTING
+// HH-0207 measurement (Debug only, d-027): a game socket's outbound traffic, modelled on Helbreath-SDL's
+// traffic_tally. Kept per whole second in a ring, so the server's traffic command reads the last
+// window_seconds at once without sampling from the main loop.
+struct traffic_line
+{
+	std::uint64_t messages = 0;
+	std::uint64_t bytes = 0; // framed: the payload plus the 3-byte frame header
+};
+
+struct traffic_totals
+{
+	std::map<std::uint32_t, traffic_line> by_msg_id; // the payload's leading uint32; a payload under 4 bytes is 0
+	std::uint64_t frames = 0;      // frames the completed writes carried
+	std::uint64_t writes = 0;      // completed async_write calls
+	std::uint64_t write_bytes = 0; // bytes the completed writes carried
+};
+
+class traffic_tally
+{
+public:
+	static constexpr int window_seconds = 10;
+
+	struct window
+	{
+		traffic_totals totals;
+		int seconds = 0; // complete seconds summed: window_seconds, or fewer on a socket younger than that
+	};
+
+	// Thread-safe: messages are counted by the sender's thread in send_msg_async, writes in the write handler
+	void count_message(std::uint32_t msg_id, std::size_t framed_bytes);
+	void count_write(std::size_t frames, std::size_t bytes);
+	// The last window_seconds complete seconds; the current second is still filling and is left out
+	window last_window() const;
+
+private:
+	struct bucket
+	{
+		std::int64_t second = -1;
+		traffic_totals totals;
+	};
+
+	// The bucket of the current second, emptied first when it last held an older second. Caller holds m_mutex.
+	traffic_totals& current_totals();
+
+	mutable std::mutex m_mutex;
+	std::array<bucket, window_seconds + 1> m_buckets{};
+	std::int64_t m_first_second = -1;
+};
+#endif
 
 // Socket type, status, and event enums
 namespace socket
@@ -216,6 +275,11 @@ public:
 	// socket's strand, after any handler that is re-arming a read. Needs shared_ptr ownership.
 	void close_async();
 
+#ifdef DEF_CLAUDE_TESTING
+	// Outbound traffic of the async path (send_msg_async); the polling path is not counted
+	const traffic_tally& tally() const { return m_tally; }
+#endif
+
 	// Public state
 	int  m_WSAErr = 0;
 	bool m_is_available = false;
@@ -285,8 +349,19 @@ private:
 	// Async write queue size limit
 	static constexpr size_t MAX_ASYNC_WRITE_QUEUE = 5000;
 
+	// One async_write's batch caps. The frame cap is asio's per-send buffer limit (buffer_sequence_adapter
+	// max_buffers: 64, or the platform's iovec limit when lower): past it asio splits the write into several send
+	// calls. Each frame is at most UINT16_MAX bytes, so the byte cap always admits the first frame.
+	static constexpr std::size_t max_frames_per_write =
+		std::min<std::size_t>(64, static_cast<std::size_t>(asio::detail::max_iov_len));
+	static constexpr std::size_t max_bytes_per_write = 64 * 1024;
+
 	// Flag to indicate async mode is active
 	std::atomic<bool> m_async_mode{false};
+
+#ifdef DEF_CLAUDE_TESTING
+	traffic_tally m_tally;
+#endif
 };
 
 } // namespace hb::shared::net
