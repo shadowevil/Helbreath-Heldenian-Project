@@ -139,6 +139,17 @@ namespace net {
 		uint8_t item_ids[6];
 	};
 
+	// The spell release (CommandCommon, msg_type CommonType::Magic), sent after the cast motion: base.x/y is the
+	// player's tile, target_x/y the tile aimed at, magic_type the spell id (raw, 0-99), target_object_id the object
+	// under the cursor when the player clicked (0 = none), which the server snaps the aim to (lag compensation).
+	struct HB_PACKED PacketCommandCastMagic : packet_base {
+		PacketCommandCommonBase base;
+		int16_t target_x;
+		int16_t target_y;
+		int16_t magic_type;
+		uint16_t target_object_id;
+	};
+
 	struct HB_PACKED PacketRequestRetrieveItem : packet_base {
 		PacketHeader header;
 		uint8_t item_slot;
@@ -199,12 +210,13 @@ namespace net {
 
 	// The CommandCommon layouts: the server requires the base and reads v1-v3 from any layout long enough, and the
 	// text and v4 only from a whole WithString (client_common_handler), so WithTime and WithString must agree up to
-	// the text.
+	// the text. Items, Build and CastMagic are read whole by their own handlers.
 	static_assert(sizeof(PacketCommandCommonBase) == 11, "PacketCommandCommonBase wire size changed");
 	static_assert(sizeof(PacketCommandCommonWithTime) == 27, "PacketCommandCommonWithTime wire size changed");
 	static_assert(sizeof(PacketCommandCommonWithString) == 69, "PacketCommandCommonWithString wire size changed");
 	static_assert(sizeof(PacketCommandCommonItems) == 18, "PacketCommandCommonItems wire size changed");
 	static_assert(sizeof(PacketCommandCommonBuild) == 59, "PacketCommandCommonBuild wire size changed");
+	static_assert(sizeof(PacketCommandCastMagic) == 19, "PacketCommandCastMagic wire size changed");
 	static_assert(offsetof(PacketCommandCommonWithTime, time_ms) == offsetof(PacketCommandCommonWithString, text),
 		"WithTime and WithString must share the base and v1-v3");
 

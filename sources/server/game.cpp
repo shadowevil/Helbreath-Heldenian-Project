@@ -5870,7 +5870,8 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	if (m_client_list[client_h]->m_is_killed) return;
 
 	// CommandCommon arrives in several layouts that share PacketCommandCommonBase: WithTime (v1-v3 and a time),
-	// WithString (v1-v3, text, v4), Items and Build (the crafting commands, read by their own handlers). Only the base
+	// WithString (v1-v3, text, v4), and Items, Build (the crafting commands) and CastMagic (the spell release), read
+	// whole by their own handlers. Only the base
 	// is required; the fields are read from a zeroed WithString copy of the bytes received, so a field the layout did
 	// not carry reads 0, never the previous message's bytes. The text and v4 are read only from a whole WithString
 	// (a WithTime's time would otherwise land in the text), and the text is always terminated.
@@ -6106,11 +6107,11 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 
 	case CommonType::Magic:
 	{
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::Magic");
-		// Parse as PacketCommandCommonWithTime to get target object ID from time_ms field
-		const auto* magicReq = hb::net::PacketCast<hb::net::PacketCommandCommonWithTime>(data, msg_size);
-		uint16_t targetObjectID = magicReq ? static_cast<uint16_t>(magicReq->time_ms) : 0;
-		m_magic_manager->player_magic_handler(client_h, v1, v2, (v3 - 100), false, 0, targetObjectID);
+		// The spell release: its own layout, read whole (a short one is refused and may delete the client)
+		const auto* cast = packet_or_refuse<hb::net::PacketCommandCastMagic>(client_h, data, msg_size);
+		if (cast == nullptr) return;
+		m_magic_manager->player_magic_handler(client_h, cast->target_x, cast->target_y, cast->magic_type, false, 0,
+			cast->target_object_id);
 	}
 	break;
 

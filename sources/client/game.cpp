@@ -4700,26 +4700,15 @@ void CGame::point_command_handler(int indexX, int indexY, char item_id)
 	char temp[hb::shared::limits::ItemNameLen]{};
 	if ((on_game()->m_point_command_type >= 100) && (on_game()->m_point_command_type < 200))
 	{
-		// get target object ID for auto-aim (lag compensation)
-		// If player clicked on an entity, send its ID so server can track its current position
-		int targetObjectID = 0;
+		// The object under the cursor, for auto-aim (lag compensation): the server snaps the aim to its current tile
+		uint16_t target_object_id = 0;
 		const FocusedObject& focused = CursorTarget::GetFocusedObject();
 		if (focused.m_valid && (focused.m_type == FocusedObjectType::Player || focused.m_type == FocusedObjectType::NPC))
 		{
-			targetObjectID = focused.m_object_id;
+			target_object_id = focused.m_object_id;
 		}
-		{
-			hb::net::PacketCommandCommonWithTime req{};
-			req.base.header.msg_id = MsgId::CommandCommon;
-			req.base.header.msg_type = CommonType::Magic;
-			req.base.x = m_player->m_player_x;
-			req.base.y = m_player->m_player_y;
-			req.v1 = indexX;
-			req.v2 = indexY;
-			req.v3 = on_game()->m_point_command_type;
-			req.time_ms = static_cast<uint32_t>(targetObjectID);
-			send_game_packet(req, false);
-		}
+		send_cast_magic(static_cast<int16_t>(indexX), static_cast<int16_t>(indexY),
+			static_cast<int16_t>(on_game()->m_point_command_type - 100), target_object_id);
 	}
 	else if ((on_game()->m_point_command_type >= 0) && (on_game()->m_point_command_type < 50))
 	{
@@ -5745,6 +5734,13 @@ void CGame::send_motion(uint16_t action, direction dir, const motion_payload& pa
 			.add("in_flight", static_cast<int>(m_player->m_Controller.get_command_count()));
 	});
 #endif
+}
+
+void CGame::send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
+{
+	// sent unencrypted, as the release was before it had its own layout
+	send_game_packet(hb::net::make_cast_magic(m_player->m_player_x, m_player->m_player_y, target_x, target_y,
+		magic_type, target_object_id), false);
 }
 
 void CGame::send_step(uint16_t action, direction dir)

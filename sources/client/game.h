@@ -272,6 +272,9 @@ public:
 	// A predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks
 	// for the step. The caller has already decided the step may be taken.
 	void send_step(uint16_t action, direction dir);
+	// The spell release (PacketCommandCastMagic) from the player's tile: the tile aimed at, the spell id (0-99) and
+	// the object under the cursor (0 = none).
+	void send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id);
 
 	void set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size);
 

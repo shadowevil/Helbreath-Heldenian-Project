@@ -28,6 +28,7 @@
 #include "dialog_box_item_upgrade.h"
 #include "dialog_box_manufacture.h"
 #include "packet/shared_packets.h"
+#include "packet_send_helpers.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -221,7 +222,7 @@ namespace hb::client
 		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
-		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy"},
+		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3512,10 +3513,17 @@ namespace hb::client
 	//     error naming the cooldown_ms left. resume: true leaves the walk commanded to the last step's tile (Move or
 	//     Run), so a too_fast wait or a re-path resumes it (step takes resume too)
 	//   forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction
+	//   cast {magic, x, y, target_id}: a spell release (PacketCommandCastMagic) for spell magic (0-99) aimed at tile
+	//     (x, y) (default the player's tile) with target_id (default 0) as the object under the cursor; the server
+	//     snaps the aim to that object when it stands within auto-aim range of (x, y). Sent only: no cast motion goes
+	//     first, so the server's own gates (mastery, mana, the 1 s cast rate) still decide
 	//   status: the reply fields only
+	// short: true (step and cast) sends the request one byte short of its struct instead, sent only
+	// (no prediction, no in-flight entry, no reply): the server refuses it as forged and adds a violation, 1000 to a
+	// level that drains 1 per ms and disconnects above 10000, so about 10 inside a few seconds disconnect.
 	// step and burst refuse a path with an entity on it unless allow_occupied is true (the entity-bump test). The
 	// predicted step then puts the player in that entity's map cell, so the entity vanishes locally until the server
-	// next sends it. step, burst and forge_origin need the player alive, standing (command stop) and not teleporting.
+	// next sends it. Every action but status needs the player alive, standing (command stop) and not teleporting.
 	// Every reply carries the player's tile, the requests in flight and the controller state.
 	bool agent_bridge::run_motion_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
@@ -3527,17 +3535,63 @@ namespace hb::client
 		CPlayer& player = *active_game.m_player;
 		const auto action = args.find("action");
 		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		const auto write_status = [&]
+		{
+			result["x"] = player.m_player_x;
+			result["y"] = player.m_player_y;
+			result["in_flight"] = player.m_Controller.get_command_count();
+			result["state"] = static_cast<int>(player.m_Controller.action().state());
+		};
 		if (name != "status")
 		{
-			if (name != "step" && name != "burst" && name != "forge_origin")
+			if (name != "step" && name != "burst" && name != "forge_origin" && name != "cast")
 			{
-				error = "'action' must be \"step\", \"burst\", \"forge_origin\" or \"status\"";
+				error = "'action' must be \"step\", \"burst\", \"forge_origin\", \"cast\" or \"status\"";
 				return true;
 			}
 			if (player.m_hp <= 0 || teleport_manager::get().is_requested() || teleport_manager::get().is_active()
 				|| player.m_Controller.get_command() != hb::shared::action::Type::stop)
 			{
 				error = "motion_test needs the player alive, standing and not teleporting";
+				return true;
+			}
+			bool send_short = false;
+			if (!read_bool(args, "short", send_short, error))
+			{
+				return true;
+			}
+			if (send_short && name != "step" && name != "cast")
+			{
+				error = "'short' applies to step and cast";
+				return true;
+			}
+			if (name == "cast")
+			{
+				int magic = 0;
+				int target_x = player.m_player_x;
+				int target_y = player.m_player_y;
+				int target_id = 0;
+				if (!read_int(args, "magic", true, 0, hb::shared::limits::MaxMagicType - 1, magic, error)
+					|| !read_int(args, "x", false, 0, std::numeric_limits<int16_t>::max(), target_x, error)
+					|| !read_int(args, "y", false, 0, std::numeric_limits<int16_t>::max(), target_y, error)
+					|| !read_int(args, "target_id", false, 0, std::numeric_limits<uint16_t>::max(), target_id, error))
+				{
+					return true;
+				}
+				if (send_short)
+				{
+					const auto pkt = hb::net::make_cast_magic(player.m_player_x, player.m_player_y,
+						static_cast<int16_t>(target_x), static_cast<int16_t>(target_y), static_cast<int16_t>(magic),
+						static_cast<uint16_t>(target_id));
+					active_game.send_game_packet_impl(pkt, sizeof(pkt) - 1, false);
+				}
+				else
+				{
+					active_game.send_cast_magic(static_cast<int16_t>(target_x), static_cast<int16_t>(target_y),
+						static_cast<int16_t>(magic), static_cast<uint16_t>(target_id));
+				}
+				result["sent_bytes"] = static_cast<int>(sizeof(hb::net::PacketCommandCastMagic)) - (send_short ? 1 : 0);
+				write_status();
 				return true;
 			}
 			int dir = 0;
@@ -3572,6 +3626,14 @@ namespace hb::client
 				active_game.send_motion(hb::shared::action::Type::Move, move_dir);
 				player.m_player_x = static_cast<short>(player.m_player_x - dx);
 				player.m_player_y = static_cast<short>(player.m_player_y - dy);
+			}
+			else if (send_short)
+			{
+				// a step one byte short of PacketCommandMotion: refused before the server reads it, so no seq is taken
+				const auto pkt = hb::net::make_motion(run ? hb::shared::action::Type::Run : hb::shared::action::Type::Move,
+					0, player.m_player_x, player.m_player_y, static_cast<uint8_t>(move_dir));
+				active_game.send_game_packet_impl(pkt, sizeof(pkt) - 1);
+				result["sent_bytes"] = static_cast<int>(sizeof(pkt)) - 1;
 			}
 			else
 			{
@@ -3622,10 +3684,7 @@ namespace hb::client
 				}
 			}
 		}
-		result["x"] = player.m_player_x;
-		result["y"] = player.m_player_y;
-		result["in_flight"] = player.m_Controller.get_command_count();
-		result["state"] = static_cast<int>(player.m_Controller.action().state());
+		write_status();
 		return true;
 	}
 }

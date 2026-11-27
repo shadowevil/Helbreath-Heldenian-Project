@@ -82,6 +82,22 @@ inline PacketCommandMotionMagic make_motion_magic(
 	return pkt;
 }
 
+// Build the spell release: the tile aimed at, the spell id (raw) and the object under the cursor (0 = none).
+inline PacketCommandCastMagic make_cast_magic(int16_t player_x, int16_t player_y,
+	int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
+{
+	PacketCommandCastMagic pkt{};
+	pkt.base.header.msg_id = hb::shared::net::MsgId::CommandCommon;
+	pkt.base.header.msg_type = hb::shared::net::CommonType::Magic;
+	pkt.base.x = player_x;
+	pkt.base.y = player_y;
+	pkt.target_x = target_x;
+	pkt.target_y = target_y;
+	pkt.magic_type = magic_type;
+	pkt.target_object_id = target_object_id;
+	return pkt;
+}
+
 // Build a panning request packet.
 inline PacketRequestPanning make_panning_request(uint8_t dir)
 {

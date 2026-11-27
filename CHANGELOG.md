@@ -480,3 +480,5 @@ Party member list works (HH-0218): the server answers the client's member-list r
 Smooth corrections (HH-0134 C7): when the server refuses a step, the player glides back to the server's tile over 200 ms instead of snapping (a snap only beyond 1.5 tiles); late replies to steps already moved past are ignored. Walking into a player or monster bumps and walks around it, a wall stops you, and moving too fast waits briefly and carries on.
 
 Ice resistance matches 3.82 (HH-0215): the freeze roll uses 3.82's formula (resist floor 10, NPCs resist half their magic resist, the attacker's ice ratio counts) and admins are immune; the ice weapon's freeze on players now respects ice resistance too.
+
+Spell casting has its own message (HH-0134 C8): the spell, its target tile and the target's id travel in named fields instead of a shared command layout, and a short or malformed cast is refused.
