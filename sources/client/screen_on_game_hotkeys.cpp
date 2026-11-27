@@ -45,6 +45,19 @@ void Screen_OnGame::register_hotkeys()
 	hotkeys.register_hotkey({ KeyCode::T, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]() { hotkey_whisper_target(); });
 
+#ifdef DEF_CLAUDE_TESTING
+	// Debug builds only: Ctrl+Shift+D opens the debug menu (HH-0204)
+	hotkeys.register_hotkey({ KeyCode::D, true, true, false }, HotkeyManager::Trigger::KeyUp,
+		[this]()
+		{
+			if (GameModeManager::get_mode() != GameMode::MainGame || text_input_manager::get().is_active())
+				return;
+			if (get_dialog_box_manager().is_enabled(DialogBoxId::DebugMenu) == false)
+				get_dialog_box_manager().enable_dialog_box(DialogBoxId::DebugMenu, 0, 0, 0);
+			else get_dialog_box_manager().disable_dialog_box(DialogBoxId::DebugMenu);
+		});
+#endif
+
 	// Trivial Ctrl combos — inlined in lambda
 	hotkeys.register_hotkey({ KeyCode::H, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]()

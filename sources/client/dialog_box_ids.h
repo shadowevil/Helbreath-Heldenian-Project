@@ -1,5 +1,6 @@
 #pragma once
 
+#include "claude_testing.h"
 #include <cstddef>
 
 namespace DialogBoxId
@@ -51,6 +52,9 @@ namespace DialogBoxId
 		Resurrect = 50,
 		CommandHallMenu = 51,
 		RepairAll = 52,
+#ifdef DEF_CLAUDE_TESTING
+		DebugMenu = 55,   // the Debug-build-only developer menu (HH-0204)
+#endif
 #ifdef TESTER_ONLY
 		// TESTER MENU — dialog IDs (tester builds only)
 		TesterMenu = 53,

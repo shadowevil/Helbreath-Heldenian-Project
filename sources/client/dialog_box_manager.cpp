@@ -23,6 +23,7 @@
 #include "dialog_box_map.h"
 #include "dialog_box_npc_action_query.h"
 #include "dialog_box_sys_menu.h"
+#include "dialog_box_debug_menu.h"
 #include "dialog_box_text.h"
 #include "dialog_box_magic_shop.h"
 #include "dialog_box_npc_talk.h"
@@ -73,6 +74,9 @@ void DialogBoxManager::initialize_dialog_boxes()
 	register_dialog_box(std::make_unique<DialogBox_Resurrect>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Noticement>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_RepairAll>(&m_game));
+#ifdef DEF_CLAUDE_TESTING
+	register_dialog_box(std::make_unique<DialogBox_DebugMenu>(&m_game));
+#endif
 	register_dialog_box(std::make_unique<DialogBox_ConfirmExchange>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Help>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ItemDrop>(&m_game));
@@ -272,7 +276,7 @@ std::string DialogBoxManager::agent_dialog_name(DialogBoxId::Type id)
 		{CrusadeSoldier, "crusade_soldier"}, {GiveItem, "give_item"}, {Slates, "slates"},
 		{ConfirmExchange, "confirm_exchange"}, {ChangeStatsMajestic, "change_stats_majestic"},
 		{StatusOverlay, "status_overlay"}, {Resurrect, "resurrect"}, {CommandHallMenu, "command_hall_menu"},
-		{RepairAll, "repair_all"},
+		{RepairAll, "repair_all"}, {DebugMenu, "debug_menu"},
 #ifdef TESTER_ONLY
 		{TesterMenu, "tester_menu"}, {ItemCreator, "item_creator"},
 #endif

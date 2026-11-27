@@ -12,12 +12,6 @@
 #include "panel_kit.h"
 #include "ccontrols.h"
 #include "screen_on_game.h"
-#ifdef DEF_CLAUDE_TESTING
-#include "animation/animation_data.h"
-#include "animation/tuning.h"
-#include "map_data.h"
-#include "player.h"
-#endif
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -237,11 +231,7 @@ void DialogBox_SysMenu::build_controls()
 	m_tab_area = m_main->add<cc::panel>(control_id::tab_area, cc::rect{tab_column.x, tab_column.y, tab_column.w, tab_column.h});
 
 	// Tab column: the active tab stays lit; Restart (when dead) above Log Out / Continue at its foot
-	static constexpr const char* tab_names[tab::count] = {"General", "Graphics", "Audio", "Gameplay",
-#ifdef DEF_CLAUDE_TESTING
-		"Animation",
-#endif
-	};
+	static constexpr const char* tab_names[tab::count] = {"General", "Graphics", "Audio", "Gameplay"};
 	for (int i = 0; i < tab::count; i++)
 	{
 		m_tabs[i] = m_main->add<cc::button>(control_id::tab_first + i, cc::rect{tab_x, tab_y + i * tab_step, tab_w, tab_h});
@@ -290,9 +280,6 @@ void DialogBox_SysMenu::build_controls()
 		case tab::general: build_general(m_pages[i].panel); break;
 		case tab::graphics: build_graphics(m_pages[i].panel); break;
 		case tab::audio: build_audio(m_pages[i].panel); break;
-#ifdef DEF_CLAUDE_TESTING
-		case tab::animation: build_animation(m_pages[i].panel); break;
-#endif
 		default: build_gameplay(m_pages[i].panel); break;
 		}
 		m_pages[i].content_bottom = m_row_y - row_h + 8;
@@ -604,177 +591,6 @@ void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 	});
 }
 
-#ifdef DEF_CLAUDE_TESTING
-namespace
-{
-	namespace tune = hb::client::animation;
-	constexpr int tune_speeds[] = {100, 50, 25, 10, 5};   // percent of the clip's speed
-	constexpr const char* tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
-		"North-West"};
-
-	std::string tune_action_name(int action)
-	{
-		namespace Type = hb::shared::action::Type;
-		switch (action)
-		{
-		case Type::stop: return "Stop";
-		case Type::Move: return "Move";
-		case Type::Run: return "Run";
-		case Type::Attack: return "Attack";
-		case Type::Magic: return "Magic";
-		case Type::GetItem: return "Get Item";
-		case Type::Damage: return "Damage";
-		case Type::DamageMove: return "Damage Move";
-		case Type::AttackMove: return "Attack Move";
-		case Type::Dying: return "Dying";
-		default: return std::format("Action {}", action);
-		}
-	}
-
-	// A small kit button on the row at m_row_y, x dialog-relative
-	cc::button* tune_button(cc::panel* page, int id, int x, int y, int w, const hb::client::panel_kit& kit, std::string text,
-		const float* alpha)
-	{
-		auto* button = page->add<cc::button>(id, cc::rect{x, y - 9, w, 18});
-		button->set_render_handler(kit_button_handler(kit, [text = std::move(text)] { return text; }, nullptr, alpha));
-		return button;
-	}
-}
-
-// The animation tuning page (HH-0140 G4 S6): the CControls face of animation::tuning, which the agent bridge's anim_tune
-// command also drives. Picking an entity holds it with the page's action, facing and speed; a new action or facing
-// plays from frame 0. The rows re-read the view every frame (sync_animation), so a bridge change shows here too.
-void DialogBox_SysMenu::build_animation(cc::panel* page)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	tune::tuning& view = tune::tuning::get();
-	const auto rehold = [this, &view](uint16_t object_id)
-	{
-		const int speed = tune_speeds[std::clamp(m_tune_speed->selected(), 0, static_cast<int>(std::size(tune_speeds)) - 1)];
-		view.hold(object_id, std::max(0, m_tune_action->selected()),
-			static_cast<hb::shared::direction::direction>(std::max(0, m_tune_dir->selected()) + 1), speed / 100.0, view.loop());
-	};
-
-	add_heading(page, "Animation Tuning");
-	m_tune_entity = add_dropdown(page, "Entity", [this, rehold, &view](int i)
-	{
-		if (i >= 1 && i <= static_cast<int>(m_tune_ids.size()))
-			rehold(m_tune_ids[i - 1]);
-		else
-			view.release();
-	});
-	m_tune_entity->set_options({"None"});
-
-	m_tune_action = add_dropdown(page, "Action", [rehold, &view](int)
-	{
-		if (view.object_id() != 0)
-			rehold(view.object_id());
-	});
-	std::vector<std::string> actions;
-	for (int action = 0; action < hb::client::config::TotalAction; action++)
-		actions.push_back(tune_action_name(action));
-	m_tune_action->set_options(std::move(actions), hb::shared::action::Type::Attack);
-
-	m_tune_dir = add_dropdown(page, "Facing", [rehold, &view](int)
-	{
-		if (view.object_id() != 0)
-			rehold(view.object_id());
-	});
-	m_tune_dir->set_options(std::vector<std::string>(std::begin(tune_dirs), std::end(tune_dirs)), 4);
-
-	m_tune_speed = add_dropdown(page, "Speed", [&view](int i)
-	{
-		view.set_speed(tune_speeds[std::clamp(i, 0, static_cast<int>(std::size(tune_speeds)) - 1)] / 100.0);
-	});
-	std::vector<std::string> speeds;
-	for (const int speed : tune_speeds)
-		speeds.push_back(std::format("{}%", speed));
-	m_tune_speed->set_options(std::move(speeds));
-
-	m_checks.emplace_back(add_check(page, "Loop", [&view](bool on) { view.set_loop(on); }), [&view] { return view.loop(); });
-	m_checks.emplace_back(add_check(page, "Paused", [&view](bool on) { view.set_paused(on); }), [&view] { return view.paused(); });
-	add_info(page, "Frame", [&view]
-	{
-		return view.object_id() != 0 ? std::format("{} ({} ms a frame)", view.frame(), view.frame_ms()) : std::string("-");
-	});
-
-	// Step: show the previous or next frame, paused
-	add_label(page, "Step Frame");
-	for (const int step : {-1, 1})
-	{
-		cc::button* button = tune_button(page, m_next_id++, step < 0 ? ctl_x : ctl_x + 36, m_row_y, 32, kit,
-			step < 0 ? "<" : ">", &m_alpha);
-		button->set_on_click([&view, step](int) { view.seek(std::max(0, view.frame() + step)); });
-	}
-	m_row_y += row_h;
-
-	add_label(page, "Clips");
-	tune_button(page, m_next_id++, ctl_x, m_row_y, 68, kit, "Reload", &m_alpha)->set_on_click([this, &view](int)
-	{
-		const bool loaded = tune::library::get().load("contents/animations.json");
-		view.restart();
-		m_tune_reload = loaded ? "Loaded" : "Failed (see the log)";
-	});
-	tune_button(page, m_next_id++, ctl_x + 72, m_row_y, 68, kit, "Release", &m_alpha)->set_on_click([&view](int)
-	{
-		view.release();
-	});
-	m_row_y += row_h;
-	add_info(page, "Last Reload", [this] { return m_tune_reload; });
-}
-
-void DialogBox_SysMenu::sync_animation()
-{
-	if (m_active_tab != tab::animation)
-		return;
-	const tune::tuning& view = tune::tuning::get();
-	// The entity rows: every loaded entity but the local player (d-040), by id; rebuilt only while the list is closed
-	if (!m_tune_entity->is_open() && m_game->m_map_data && m_game->m_player)
-	{
-		std::vector<std::pair<uint16_t, std::string>> found;
-		const int self = m_game->m_player->m_player_object_id;
-		for (int x = 0; x < hb::client::config::MapDataSizeX; x++)
-		{
-			for (int y = 0; y < hb::client::config::MapDataSizeY; y++)
-			{
-				const CTile& cell = m_game->m_map_data->m_data[x][y];
-				if (cell.m_owner_type == 0 || cell.m_object_id == 0 || cell.m_object_id == self)
-					continue;
-				const std::string name = cell.m_npc_config_id >= 0 ? m_game->get_npc_config_name_by_id(cell.m_npc_config_id)
-					: cell.m_owner_name;
-				found.emplace_back(cell.m_object_id, std::format("{} #{}", name, cell.m_object_id));
-			}
-		}
-		std::sort(found.begin(), found.end());
-		std::vector<uint16_t> ids;
-		for (const auto& entry : found)
-			ids.push_back(entry.first);
-		if (ids != m_tune_ids)
-		{
-			std::vector<std::string> labels{"None"};
-			for (auto& entry : found)
-				labels.push_back(std::move(entry.second));
-			m_tune_ids = std::move(ids);
-			m_tune_entity->set_options(std::move(labels));
-		}
-	}
-	const auto held = std::find(m_tune_ids.begin(), m_tune_ids.end(), view.object_id());
-	m_tune_entity->set_selected(view.object_id() != 0 && held != m_tune_ids.end() ? static_cast<int>(held - m_tune_ids.begin()) + 1 : 0);
-	if (view.object_id() != 0)
-	{
-		m_tune_action->set_selected(view.action());
-		m_tune_dir->set_selected(static_cast<int>(view.dir()) - 1);
-	}
-	int speed_row = 0;
-	for (int i = 0; i < static_cast<int>(std::size(tune_speeds)); i++)
-	{
-		if (std::abs(tune_speeds[i] - view.speed() * 100.0) < std::abs(tune_speeds[speed_row] - view.speed() * 100.0))
-			speed_row = i;
-	}
-	m_tune_speed->set_selected(speed_row);
-}
-#endif
-
 // =============================================================================
 // PER FRAME
 // =============================================================================
@@ -868,9 +684,6 @@ void DialogBox_SysMenu::sync_controls()
 	m_window_border->set_checked(current.windowed_borderless);
 	enable(*m_window_border, current.mode == render::window_mode::windowed && m_staged.mode == render::window_mode::windowed);
 	m_detail->set_selected(config_manager::get().get_detail_level());
-#ifdef DEF_CLAUDE_TESTING
-	sync_animation();
-#endif
 
 	for (auto& [label, control] : m_label_links)
 		label->set_enabled(control->is_enabled());
