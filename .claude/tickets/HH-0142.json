@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:17:27Z",
-  "updated": "2026-11-27T05:17:48Z",
+  "updated": "2026-11-27T05:57:56Z",
   "links": {
     "commits": [],
     "files": [],
@@ -53,56 +53,56 @@
     {
       "id": "G2",
       "title": "HH-0144 P1 world database",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "world_model from gamedata.db and mapinfo.db",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:57:55Z",
+          "done": "2026-11-27T05:57:55Z"
         },
         {
           "id": "S2",
           "title": "Seed migration 0001",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
         },
         {
           "id": "S3",
           "title": "Stores moved; content compared; formulas external",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "HH-0145 P2 server configuration JSON",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Key table, server.json template and local override",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:57:36Z",
+          "done": "2026-11-27T05:57:36Z"
         },
         {
           "id": "S2",
           "title": "Boot from the pair, refuse a bad file",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
         },
         {
           "id": "S3",
           "title": "Import today's values once",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:57:56Z",
+          "done": "2026-11-27T05:57:56Z"
         }
       ]
     },

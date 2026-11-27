@@ -1,7 +1,7 @@
 {
   "id": "HH-0148",
   "summary": "DB phase 5: logistics database (chat + audit channels, retention purge)",
-  "status": "open",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-26T20:28:49Z",
+  "updated": "2026-11-27T05:51:30Z",
   "links": {
     "commits": [],
     "files": [],
@@ -22,60 +22,67 @@
     ]
   },
   "body": "chat_messages plus the audit channels chosen in d-044 (player_trade, shop, bank, monster_drops, crafting, upgrades, commands, security) with a retention purge.\n\n**Done when:** those events land in logistics.db and old rows are purged.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T05:51:30Z",
+      "body": "Server editor, 2026-11-27: done, not committed. Checkpoints 19e2ad0e, 3dd9e3da, f9017b02, c3a3fae3.\n\n- logistics.db model (sources/server/db/logistics_schema.*):\n  - `chat_messages`: sent_at, channel (local, shout, faction, party, gm_broadcast, whisper, server_broadcast), from_character, to_character for whispers only, map, message.\n  - `audit_events`: logged_at, channel (the 8 d-044 channels), level, message.\n  - The channel stamp.\n  - The ensure step is shared with gamedata (`ensure_model` in world_schema.*).\n- Writer (sources/server/db/logistics_log.*):\n  - Rows are queued from any thread and written by the main thread in one transaction about once a second, then once more before the databases close.\n  - The queue is capped at 100000 rows; overflow is counted and logged.\n  - Purge: one bounded batch (5000 rows) per table, at boot, then hourly, every 5 s while a backlog remains. The age limit is the new key `logistics.retention_days` (default 7, live). staged/server/server.json is regenerated, and check_server_template.py passes.\n- Routing (server_log.cpp):\n  - trade, shop, bank, drops, crafting, upgrades, commands and security go to audit_events only: no text file, no server.log copy.\n  - Delivered chat lines are written by record_chat. The chat packet diagnostics stay on the chat channel, which now writes only to server.log.\n  - The direct commands.log write in game_chat_command.cpp now uses the commands channel.\n  - items_misc and log_events stay text logs, because d-044 does not name them.\n- showchat prints the last N lines from chat_messages. It used to tail chat.log in a new window; the Windows-API code is gone.\n- Scratch checks:\n  - Verified on Windows: the boot creates the tables; retention_days 3 from server.local.json is read; purge at boot removed the 10-day and 4-day rows and kept the 2-day and 0-day rows in both tables; config hashes unchanged.\n  - Verified on the Linux boot through a pty: `broadcast` wrote a chat_messages row and a commands audit row; `shutdown` wrote its audit row; showchat printed the rows; no audit lines appeared in server.log; no chat.log or other audit .log files were created.\n  - Derived, not verified: the other 7 audit channels use the same route; the hourly purge timer; the final flush at shutdown (the last row was already written by the 1 s timer)."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Chat log",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "chat_messages model and writer",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:31:02Z",
+          "done": "2026-11-27T05:51:14Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Audit channels",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "player_trade, shop, bank, monster_drops",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:51:14Z",
+          "done": "2026-11-27T05:51:14Z"
         },
         {
           "id": "S2",
           "title": "crafting, upgrades, commands, security",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:51:14Z",
+          "done": "2026-11-27T05:51:14Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Retention purge",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Purge old rows by retention",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:51:14Z",
+          "done": "2026-11-27T05:51:15Z"
         },
         {
           "id": "S2",
           "title": "Events land in logistics.db; old rows purged",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T05:51:15Z",
+          "done": "2026-11-27T05:51:15Z"
         }
       ]
     }
