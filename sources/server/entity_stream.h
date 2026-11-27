@@ -29,8 +29,10 @@ struct entity_event
 // Send failures are logged, never acted on: a dead socket is cleaned up by its own read path.
 void publish(CGame& game, action::entity_ref subject, const entity_event& event);
 
-// Sends the viewer one full-object stop packet for the subject (the reply to request_full_object_data). Returns the
-// send result for the caller to act on, or nothing when the subject does not exist (nothing was sent).
+// Sends the viewer one full-object stop packet for the subject (the reply to request_full_object_data), built with the
+// same per-viewer rules as publish (same map and widest broadcast range, admin invisibility, side filter, invisible /
+// GM flags). Returns the send result for the caller to act on, or nothing when nothing was sent: the subject does not
+// exist or this viewer may not see it.
 [[nodiscard]] std::optional<int> send_full_object(CGame& game, int viewer_h, action::entity_ref subject);
 
 } // namespace hb::server::entity_stream

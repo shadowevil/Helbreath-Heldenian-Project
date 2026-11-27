@@ -145,10 +145,19 @@ hb::net::PacketEventMotionPlayer make_player_full(CGame& game, int owner_h, uint
 	return packet;
 }
 
-// The owner's status as this viewer sees it: the pk / citizenship flags and the relationship are per viewer.
+// Admin invisibility: a viewer of the same or a lower admin level does not see the player at all (the player still
+// sees itself).
+bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int viewer_h)
+{
+	return owner.m_is_admin_invisible && (viewer_h != owner_h) && (viewer.m_admin_level <= owner.m_admin_level);
+}
+
+// The owner's status as this viewer sees it: the pk / citizenship flags and the relationship are per viewer, the
+// poisoned / illusion effects are hidden from the other side, and an admin-invisible owner is flagged invisible + GM.
 hb::shared::entity::PlayerStatus player_status_for(CGame& game, int owner_h, int viewer_h)
 {
 	const CClient& owner = *game.m_client_list[owner_h];
+	const CClient& viewer = *game.m_client_list[viewer_h];
 
 	auto status = owner.m_status;
 	status.pk = (owner.m_player_kill_count != 0) ? 1 : 0;
@@ -156,6 +165,16 @@ hb::shared::entity::PlayerStatus player_status_for(CGame& game, int owner_h, int
 	status.aresden = (owner.m_side == 1) ? 1 : 0;
 	status.hunter = owner.m_is_player_civil ? 1 : 0;
 	status.relationship = game.m_combat_manager->get_player_relationship(owner_h, viewer_h);
+	if ((owner.m_side != viewer.m_side) && (viewer_h != owner_h))
+	{
+		status.poisoned = false;
+		status.illusion = false;
+	}
+	if (owner.m_is_admin_invisible)
+	{
+		status.invisibility = true;
+		status.gm_mode = true;
+	}
 	return status;
 }
 
@@ -188,6 +207,14 @@ int viewer_range(const entity_event& event)
 	return 0;
 }
 
+// Whether the viewer is on the map and inside the view rectangle of (x, y), widened by range tiles on every side.
+bool in_view(const CClient& viewer, int map_index, int x, int y, int range)
+{
+	return (viewer.m_map_index == map_index) &&
+		(viewer.m_x >= x - view::RangeX - range) && (viewer.m_x <= x + view::RangeX + range) &&
+		(viewer.m_y >= y - view::RangeY - range) && (viewer.m_y <= y + view::RangeY + range);
+}
+
 // Calls visit(viewer_h, viewer, is_near) for each client on the map within the view range of (x, y), in the order of
 // the client shortcut list. Near is the inner rectangle that gets the short packets.
 template <typename visitor>
@@ -199,10 +226,7 @@ void for_each_viewer(CGame& game, int map_index, int x, int y, int range, bool n
 		CClient* viewer = game.m_client_list[viewer_h];
 		if (viewer == nullptr) continue;
 		if (need_init_complete && !viewer->m_is_init_complete) continue;
-		if ((viewer->m_map_index != map_index) ||
-			(viewer->m_x < x - view::RangeX - range) || (viewer->m_x > x + view::RangeX + range) ||
-			(viewer->m_y < y - view::RangeY - range) || (viewer->m_y > y + view::RangeY + range))
-			continue;
+		if (!in_view(*viewer, map_index, x, y, range)) continue;
 
 		const bool is_near = (viewer->m_x >= x - (view::CenterX - 1)) && (viewer->m_x <= x + (view::CenterX - 1)) &&
 			(viewer->m_y >= y - view::CenterY) && (viewer->m_y <= y + view::CenterY);
@@ -278,9 +302,7 @@ void publish_player(CGame& game, int owner_h, const entity_event& event)
 	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(event), true,
 		[&](int viewer_h, const CClient& viewer, bool is_near)
 		{
-			// Admin invisibility: viewers of a lower admin level do not see the player at all
-			if (owner->m_is_admin_invisible && viewer_h != owner_h && viewer.m_admin_level <= owner->m_admin_level)
-				return;
+			if (hidden_from(*owner, owner_h, viewer, viewer_h)) return;
 			if (!owner_receives && viewer_h == owner_h) return;
 
 			const form which = player_form(event.msg_type, is_near);
@@ -288,16 +310,6 @@ void publish_player(CGame& game, int owner_h, const entity_event& event)
 			{
 				auto packet = full;
 				packet.status = player_status_for(game, owner_h, viewer_h);
-				if (owner->m_side != viewer.m_side && viewer_h != owner_h)
-				{
-					packet.status.poisoned = false;
-					packet.status.illusion = false;
-				}
-				if (owner->m_is_admin_invisible)
-				{
-					packet.status.invisibility = true;
-					packet.status.gm_mode = true;
-				}
 				send_to_viewer(game, viewer_h, &packet, sizeof(packet), key, event);
 			}
 			else
@@ -343,24 +355,31 @@ void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 
 std::optional<int> send_full_object(CGame& game, int viewer_h, action::entity_ref subject)
 {
+	// Never more than publish would send this viewer: off the map, out of the widest broadcast range (the move ring, so
+	// a request about an id the client has just seen at its edge still passes) or hidden, it gets nothing, as if the id
+	// did not exist. 2.20's RequestFullObjectData had no such check; it is tightened on purpose (HH-0234).
+	const CClient& viewer = *game.m_client_list[viewer_h];
 	if (subject.owner_type == owner_class::Player)
 	{
 		const int owner_h = subject.handle;
 		if ((owner_h == 0) || (owner_h >= hb::server::config::MaxClients)) return std::nullopt;
-		if (game.m_client_list[owner_h] == nullptr) return std::nullopt;
+		const CClient* owner = game.m_client_list[owner_h];
+		if (owner == nullptr) return std::nullopt;
+		if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return std::nullopt;
+		if (hidden_from(*owner, owner_h, viewer, viewer_h)) return std::nullopt;
 
-		auto packet = make_player_full(game, owner_h, shared_net::MsgId::EventMotion, action_type::stop,
-			game.m_client_list[owner_h]->m_is_killed);
+		auto packet = make_player_full(game, owner_h, shared_net::MsgId::EventMotion, action_type::stop, owner->m_is_killed);
 		packet.status = player_status_for(game, owner_h, viewer_h);
 		return game.m_client_list[viewer_h]->m_socket->send_msg(reinterpret_cast<char*>(&packet), sizeof(packet));
 	}
 
 	const int owner_h = subject.handle;
 	if ((owner_h <= 0) || (owner_h >= hb::server::config::MaxNpcs)) return std::nullopt;
-	if (game.m_npc_list[owner_h] == nullptr) return std::nullopt;
+	const CNpc* owner = game.m_npc_list[owner_h];
+	if (owner == nullptr) return std::nullopt;
+	if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return std::nullopt;
 
-	auto packet = make_npc_full(game, owner_h, shared_net::MsgId::EventMotion, action_type::stop,
-		game.m_npc_list[owner_h]->m_is_killed);
+	auto packet = make_npc_full(game, owner_h, shared_net::MsgId::EventMotion, action_type::stop, owner->m_is_killed);
 	packet.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
 	return game.m_client_list[viewer_h]->m_socket->send_msg(reinterpret_cast<char*>(&packet), sizeof(packet));
 }
