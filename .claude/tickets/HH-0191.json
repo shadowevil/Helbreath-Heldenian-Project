@@ -1,0 +1,24 @@
+{
+  "id": "HH-0191",
+  "summary": "Login clients are never freed after close (_lclients_disconn never drained)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:46:18Z",
+  "updated": "2026-11-27T12:46:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0190"
+    ]
+  },
+  "body": "delete_login_client (sources/server/game.cpp:10854-10857, as of 2026-11-27) moves the LoginClient into _lclients_disconn, but nothing ever drains that vector (only that push and the declaration at game.h:600 exist in sources/). Every login connection that closes through this path leaks its LoginClient and its socket for the server's lifetime. A commented-out delete at :10856 suggests a reaper was planned.\n\nAlso found in the same review: wmain.cpp:105-109 deletes a login slot on a socket error event with no connection-id check; probably not live (accept_login_from_async sets no socket callbacks) - unverified.\n\n**Done when:** closed login clients are freed (safely, after their socket's async work ends), a scratch server shows the count of live LoginClient objects returning to zero after N login/close cycles, and the wmain error path is either id-checked or shown unreachable.\n\nSource: HH-0190 Opus review, 2026-11-27.\n"
+}
