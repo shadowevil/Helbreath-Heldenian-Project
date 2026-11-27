@@ -1,7 +1,7 @@
 {
   "id": "HH-0147",
   "summary": "DB phase 4: gamedata database (runtime state, rebuilt when missing)",
-  "status": "in_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,9 +12,11 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-27T05:16:56Z",
+  "updated": "2026-11-27T05:17:35Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "87b9dbba"
+    ],
     "files": [
       "sources/server/db/gamedata_schema.cpp",
       "sources/server/db/war_state.cpp"
@@ -24,7 +26,7 @@
       "HH-0142"
     ]
   },
-  "body": "War state (CrusadeGUID/ApocalypseGUID/HeldenianGUID text files) into the gamedata model, seeded from the files on first boot.\n\n**Done when:** deleting gamedata.db regenerates it and war state survives a restart.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "body": "War state (CrusadeGUID/ApocalypseGUID/HeldenianGUID text files) into the gamedata model, seeded from the files on first boot.\n\n**Done when:** deleting gamedata.db regenerates it and war state survives a restart.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Committed, 2026-11-26:** 87b9dbba (Opus review PASS with fixes; F1-F3, D1, N1-N4 applied). 3.82 reads the Heldenian winner back at boot (Original-Helbreath History, community/3.82-bundle/Sources/Server/Game.cpp bReadHeldenianGUIDFile ~64059, called at 53477) and saves it at war start (64212), so persisting it is 3.82 behaviour. Scratch boots: hashes unchanged, import/restart/marker/rebuild checks pass. Unverified: save during a live war (nothing in this build starts one); Linux dual-case file pick.\n",
   "comments": [
     {
       "author": "server",
