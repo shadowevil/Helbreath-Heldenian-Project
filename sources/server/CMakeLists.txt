@@ -45,6 +45,8 @@ set(SERVER_SOURCES
     db/database_set.cpp
     db/content_reader.cpp
     db/gamedata_schema.cpp
+    db/logistics_log.cpp
+    db/logistics_schema.cpp
     db/war_state.cpp
     db/world_content.cpp
     db/world_model.cpp

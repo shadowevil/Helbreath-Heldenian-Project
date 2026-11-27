@@ -1,6 +1,6 @@
 # Logging Reference
 
-*Assessed 2026-11-23 (docs standard sect. 1): kept whole, about 3 KB. One small reference read before adding logging.*
+*Assessed 2026-11-23 (docs standard sect. 1): kept whole, about 5 KB. One small reference read before adding logging.*
 
 Contents: Files - How to Include - Channel Behavior - Server Channels - Client Channels - Initialization / Shutdown.
 
@@ -19,7 +19,8 @@ Paths under `log/` are in `sources/dependencies/shared/`; `server/` and `client/
 | `log/log_backend.h` | `log_backend` base class — multi-channel file writer, virtual `write_console()` |
 | `log/log_backend.cpp` | Implementation — timestamp formatting, per-channel + main dual-write, mutex-protected |
 | `server/server_log_channels.h` | Server channel enum (15 channels: main, events, security, pvp, network, chat, etc.) |
-| `server/server_log.cpp` | Server wiring — `server_log_backend` subclass routes to `ServerConsole` |
+| `server/server_log.cpp` | Server wiring — `server_log_backend` subclass routes to `ServerConsole`; the audit channels go to `logistics.db` |
+| `server/db/logistics_log.h` | Chat and audit rows in `logistics.db`: queue, write, purge, `record_chat()` |
 | `client/client_log_channels.h` | Client channel enum (2 channels: main, network) |
 | `client/client_log.cpp` | Client wiring — console output only in `_DEBUG` builds |
 
@@ -43,20 +44,37 @@ hb::logger::debug("Tick took {}ms", elapsed);
 using hb::log_channel;
 
 hb::logger::warn<log_channel::security>("Swing hack: IP={} player={}", ip, name);
-hb::logger::log<log_channel::chat>("[ChatMsg] {}: {}", sender, message);
+hb::logger::debug<log_channel::chat>("[ChatMsg] client={} size={}", client_h, size);
 hb::logger::log<log_channel::events>("Player '{}' crafting '{}'", name, item);
 ```
 
 ## Channel Behavior
 
 - Channel 0 (`main`) is the default when no template argument is given.
-- Non-zero channels write to **both** their own log file and the main log file.
-- Each channel maps to a separate `.log` file (e.g. `security` → `hackevents.log`, `chat` → `chat.log`).
+- A text channel writes to **both** its own log file and the main log file (`server.log`).
 - Format: `[HH:MM:SS.mmm] [LEVEL] [channel_name] message` (channel name omitted for main).
 
 ## Server Channels (`hb::log_channel`)
 
-`main`, `events`, `security`, `pvp`, `network`, `log_events`, `chat`, `commands`, `drops`, `trade`, `shop`, `crafting`, `upgrades`, `bank`, `items_misc`
+| Channel | Destination |
+|---|---|
+| `main` | `server.log` and the console |
+| `events`, `pvp`, `network`, `log_events`, `items_misc` | `events.log`, `pvpevents.log`, `xsocket.log`, `logevents.log`, `misc.log` (plus `server.log`) |
+| `security`, `commands`, `drops`, `trade`, `shop`, `crafting`, `upgrades`, `bank` | **audit channels:** `logistics.db` `audit_events` only, no text file (HH-0148, d-044) |
+| `chat` | packet diagnostics only, to `server.log`; delivered chat lines are `logistics.db` `chat_messages` |
+
+**Audit channels** (`server_log.cpp`): a line is queued and the main thread writes it to `logistics.db`
+(`paths.databases.logistics`) about once a second. The line goes to `server.log` under its own channel tag when the
+queue does not take it: the queue is full of audit rows, or no logistics database is open (before boot opens it,
+after shutdown closes it). It is also written there as `[audit:<channel>]` when its write to the database fails.
+Rows still queued when the process crashes or is killed (about one second's worth) are lost; a clean shutdown writes
+them. Rows older than `logistics.retention_days` (server.json, default 7) are purged at boot and hourly, every 5 s
+while a backlog remains.
+
+**Chat** is written with `hb::server::db::record_chat()` (`db/logistics_log.h`), not through the logger. A full queue
+drops chat before audit lines; chat dropped that way or by a failed write is counted in `server.log` and lost, and chat
+sent while no logistics database is open is dropped. The console command
+`showchat [count]` prints the last lines (default 30) from `chat_messages`, with control bytes shown as `?`.
 
 ## Client Channels (`hb::log_channel`)
 

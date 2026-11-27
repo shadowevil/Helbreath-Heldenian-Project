@@ -9,7 +9,6 @@
 #include "../string_compat.h"
 
 #include <schemata/driver/driver.h>
-#include <schemata/schema/manage.h>
 
 #include <array>
 #include <charconv>
@@ -182,14 +181,10 @@ namespace hb::server::db
 	{
 		try
 		{
-			if (!channel_matches(connection, schema_kind::gamedata))
+			if (!ensure_model(connection, schema_kind::gamedata, gamedata_model()))
 			{
 				return false;
 			}
-			const schemata::EnsureResult result = schemata::ensure_schema(connection, gamedata_model());
-			stamp_channel(connection);
-			hb::logger::log("database: gamedata schema {} ({} statement(s))",
-				result.skipped_by_fingerprint ? "unchanged" : "ensured", result.applied);
 			import_war_files(connection, war_files);
 			return true;
 		}

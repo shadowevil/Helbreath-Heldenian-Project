@@ -102,6 +102,11 @@
 			{"day": 6, "start_hour": 1, "start_minute": 1, "end_hour": 23, "end_minute": 1}
 		]
 	},
+	// The chat and audit logs in logistics.db (HH-0148).
+	"logistics": {
+		// Chat and audit rows in logistics.db older than this are purged (at boot, then hourly). Unit: days. Range: 1 to 3650. [live]
+		"retention_days": 7
+	},
 	// Notice texts stay files; paths are relative to the server folder.
 	"notices": {
 		// Time between rotating notices. Unit: ms. Range: 1000 to 86400000. [live]

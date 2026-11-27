@@ -1,6 +1,7 @@
 #include "world_schema.h"
 
 #include "gamedata_schema.h"
+#include "logistics_schema.h"
 #include "world_model.h"
 
 #include "log.h"
@@ -57,6 +58,19 @@ namespace hb::server::db
 		statement->bind(2, now);
 		statement->bind(3, environment_row_id);
 		static_cast<void>(statement->step());
+	}
+
+	bool ensure_model(schemata::driver::Connection& connection, schema_kind kind, const schemata::Model& model)
+	{
+		if (!channel_matches(connection, kind))
+		{
+			return false;
+		}
+		const schemata::EnsureResult result = schemata::ensure_schema(connection, model);
+		stamp_channel(connection);
+		hb::logger::log("database: {} schema {} ({} statement(s))", database_key(kind),
+			result.skipped_by_fingerprint ? "unchanged" : "ensured", result.applied);
+		return true;
 	}
 
 	std::filesystem::path migrations_dir(const std::filesystem::path& root, schema_kind kind)
@@ -129,6 +143,7 @@ namespace hb::server::db
 			{
 			case schema_kind::world: return ensure_world(connection, migrations_dir(root, kind));
 			case schema_kind::gamedata: return ensure_gamedata(connection, std::filesystem::path(war_files_dir));
+			case schema_kind::logistics: return ensure_logistics(connection);
 			default: return true;
 			}
 		};

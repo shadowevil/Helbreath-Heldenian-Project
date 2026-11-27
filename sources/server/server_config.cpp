@@ -147,6 +147,9 @@ namespace hb::server::config
 					{day, hour("start_hour"), minute("start_minute"), hour("end_hour"), minute("end_minute")},
 					max_apocalypse_windows, "Apocalypse windows, server local time; day 0 = Sunday, closing the same day."),
 
+				integer_key("logistics.retention_days", 7, 1, 3650, "days", live,
+					"Chat and audit rows in logistics.db older than this are purged (at boot, then hourly)."),
+
 				integer_key("notices.interval_ms", 80000, 1000, ms_day, "ms", live, "Time between rotating notices."),
 				text_key("notices.rotating_file", "notices/notice.txt", restart,
 					"Rotating notices: one 'notify_msg = text' line each; two or more are needed to rotate."),
@@ -172,6 +175,7 @@ namespace hb::server::config
 		{
 			static const key_table instance(server_keys(), {
 				{"events", "Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here)."},
+				{"logistics", "The chat and audit logs in logistics.db (HH-0148)."},
 				{"notices", "Notice texts stay files; paths are relative to the server folder."},
 				{"realm", "The realm's name and sockets: read once at boot."},
 				{"paths", "Files the server opens at boot."},
@@ -320,6 +324,8 @@ namespace hb::server::config
 				cfg.events.apocalypse.push_back({entry["day"].get<int>(), entry["start_hour"].get<int>(),
 					entry["start_minute"].get<int>(), entry["end_hour"].get<int>(), entry["end_minute"].get<int>()});
 			}
+
+			cfg.logistics.retention_days = number("logistics.retention_days");
 
 			cfg.notices.interval_ms = number("notices.interval_ms");
 			cfg.notices.rotating_file = text("notices.rotating_file");

@@ -27,6 +27,7 @@
 #include "account_sqlite_store.h"
 #include "game_config_sqlite_store.h"
 #include "map_info_sqlite_store.h"
+#include "db/logistics_log.h"
 #include "db/world_content.h"
 #include "formula_files.h"
 #include "sqlite3.h"
@@ -5181,7 +5182,7 @@ void CGame::broadcast_server_message(const char* message)
 			m_client_list[i]->m_socket->send_msg(pkt, size);
 	}
 
-	hb::logger::log<log_channel::chat>("[Broadcast] {}: {}", "Server", message);
+	hb::server::db::record_chat(hb::server::db::chat_kind::server_broadcast, "Server", {}, {}, message);
 }
 
 bool CGame::is_blocked_by(int sender_h, int receiver_h) const
@@ -5352,27 +5353,20 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		m_client_list[client_h]->m_afk_activity_time = GameClock::GetTimeMS();
 	}
 
-	std::string chat_type = "Local";
-	std::string player_name = m_client_list[client_h]->m_char_name;
-
+	// the chat log is logistics.db chat_messages (HH-0148); guild chat (1) was removed and logs as local
+	using hb::server::db::chat_kind;
+	chat_kind kind = chat_kind::local;
 	switch (send_mode)
 	{
-	case 0:  chat_type = "[Local]"; break;
-	case 1:  chat_type = "[Local]"; break; // Guild chat removed, fall through to local
-	case 2:  chat_type = "[Shout]"; break;
-	case 3:  chat_type = "[Faction]"; break;
-	case 4:  chat_type = "[Party]"; break;
-	case 10: chat_type = "[GMBroadcast]"; break;
-	case 20: chat_type = "[Whisper]"; break;
+	case 2:  kind = chat_kind::shout; break;
+	case 3:  kind = chat_kind::faction; break;
+	case 4:  kind = chat_kind::party; break;
+	case 10: kind = chat_kind::gm_broadcast; break;
+	case 20: kind = chat_kind::whisper; break;
 	}
-	if (send_mode == 20)
-	{
-		std::string whispered_player = m_client_list[client_h]->m_whisper_player_name;
-		hb::logger::log<log_channel::chat>("{} {}->{}:{}", chat_type, player_name, whispered_player, message);
-	}
-	else {
-		hb::logger::log<log_channel::chat>("{} {}:{}", chat_type, player_name, message);
-	}
+	hb::server::db::record_chat(kind, m_client_list[client_h]->m_char_name,
+		send_mode == 20 ? std::string_view(m_client_list[client_h]->m_whisper_player_name) : std::string_view(),
+		m_client_list[client_h]->m_map_name, message);
 
 	header->msg_type = (uint16_t)client_h;
 	// Write chat send mode into the packet's chat_type field before relaying to clients
@@ -14138,6 +14132,8 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 	m_gold_drop_rate = cfg.drop_rates.gold;
 	m_secondary_drop_rate = cfg.drop_rates.secondary;
 	m_rep_drop_modifier = static_cast<char>(cfg.drop_rates.rep_modifier);
+
+	hb::server::db::set_logistics_retention_days(cfg.logistics.retention_days);
 
 	// Timing
 	m_client_timeout = cfg.timing.client_timeout_ms;

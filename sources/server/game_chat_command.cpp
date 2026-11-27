@@ -18,6 +18,7 @@
 #include <cstring>
 #include <cstdio>
 #include "log.h"
+#include "server_log_channels.h"
 #include "string_compat.h"
 #include "time_utils.h"
 
@@ -100,19 +101,8 @@ void GameChatCommandManager::log_command(int client_h, const char* command)
 	if (m_game == nullptr || m_game->m_client_list[client_h] == nullptr)
 		return;
 
-	FILE* file = fopen("gamelogs/commands.log", "a");
-	if (file == nullptr)
-		return;
-
-	hb::time::local_time st{};
-	st = hb::time::local_time::now();
-
-	fprintf(file, "[%02d:%02d:%02d] %s: %s\n",
-		st.hour, st.minute, st.second,
-		m_game->m_client_list[client_h]->m_char_name,
-		command);
-
-	fclose(file);
+	// the commands audit channel, logistics.db audit_events (HH-0148)
+	hb::logger::log<hb::log_channel::commands>("{}: {}", m_game->m_client_list[client_h]->m_char_name, command);
 }
 
 void GameChatCommandManager::register_built_in_commands()

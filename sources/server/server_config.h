@@ -110,6 +110,11 @@ namespace hb::server::config
 
 		struct
 		{
+			int retention_days = 0;
+		} logistics;
+
+		struct
+		{
 			int interval_ms = 0;
 			std::string rotating_file;
 			std::string login_announcement_file;

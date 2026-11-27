@@ -477,6 +477,8 @@
     <ClInclude Include="db\database_set.h" />
     <ClInclude Include="db\content_reader.h" />
     <ClInclude Include="db\gamedata_schema.h" />
+    <ClInclude Include="db\logistics_log.h" />
+    <ClInclude Include="db\logistics_schema.h" />
     <ClInclude Include="db\table_builder.h" />
     <ClInclude Include="db\war_state.h" />
     <ClInclude Include="db\world_content.h" />
@@ -656,6 +658,8 @@
     <ClCompile Include="db\database_set.cpp" />
     <ClCompile Include="db\content_reader.cpp" />
     <ClCompile Include="db\gamedata_schema.cpp" />
+    <ClCompile Include="db\logistics_log.cpp" />
+    <ClCompile Include="db\logistics_schema.cpp" />
     <ClCompile Include="db\war_state.cpp" />
     <ClCompile Include="db\world_content.cpp" />
     <ClCompile Include="db\world_model.cpp" />

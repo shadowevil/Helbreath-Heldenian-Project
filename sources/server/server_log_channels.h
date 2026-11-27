@@ -8,18 +8,18 @@ enum class log_channel : int
 {
 	main,               // server.log
 	events,             // events.log
-	security,           // hackevents.log
+	security,           // logistics.db audit_events (HH-0148)
 	pvp,                // pvpevents.log
 	network,            // xsocket.log
 	log_events,         // logevents.log
-	chat,               // chat.log
-	commands,           // commands.log
-	drops,              // monster_drops.log
-	trade,              // player_trade.log
-	shop,               // shop.log
-	crafting,           // crafting.log
-	upgrades,           // upgrades.log
-	bank,               // bank.log
+	chat,               // diagnostics only, to server.log; chat lines are logistics.db chat_messages
+	commands,           // logistics.db audit_events
+	drops,              // logistics.db audit_events
+	trade,              // logistics.db audit_events
+	shop,               // logistics.db audit_events
+	crafting,           // logistics.db audit_events
+	upgrades,           // logistics.db audit_events
+	bank,               // logistics.db audit_events
 	items_misc,         // misc.log
 
 	count
