@@ -1478,8 +1478,8 @@ bool CombatManager::check_resisting_ice_success(direction attacker_dir, short ta
 	switch (target_type) {
 	case hb::shared::owner_class::Player:
 		if (m_game->m_client_list[target_h] == 0) return false;
-
-		target_ice_resist_ratio = m_game->m_client_list[target_h]->m_add_abs_water * 2;
+		if (m_game->m_client_list[target_h]->m_admin_level > 0) return true; // 3.82: admins are immune to freezing
+		target_ice_resist_ratio = m_game->m_client_list[target_h]->m_add_abs_water * 2; // Abs Ice may prevent spell freeze
 		if (m_game->m_client_list[target_h]->m_warm_effect_time == 0) {
 		}
 		else if ((GameClock::GetTimeMS() - m_game->m_client_list[target_h]->m_warm_effect_time) < 1000 * 30) return true;
@@ -1487,13 +1487,15 @@ bool CombatManager::check_resisting_ice_success(direction attacker_dir, short ta
 
 	case hb::shared::owner_class::Npc:
 		if (m_game->m_npc_list[target_h] == 0) return false;
-		target_ice_resist_ratio = (m_game->m_npc_list[target_h]->m_resist_magic) - (m_game->m_npc_list[target_h]->m_resist_magic / 3); // . NPC    70%
+		target_ice_resist_ratio = m_game->m_npc_list[target_h]->m_resist_magic / 2;
 		break;
 	}
 
-	if (target_ice_resist_ratio < 1) target_ice_resist_ratio = 1;
+	if (target_ice_resist_ratio < 10) target_ice_resist_ratio = 10;
 
-	result = m_game->dice(1, 100);
+	// The attacker's ice attack ratio widens the die, so a higher ratio makes the resist roll less likely to succeed.
+	// attacker_dir is unused, as in 3.82 (bCheckResistingIceSuccess, Game.cpp:33030).
+	result = m_game->dice(1, 100 + hit_ratio);
 	if (result <= target_ice_resist_ratio) return true;
 
 	return false;
@@ -3004,8 +3006,9 @@ void CombatManager::attack_attacker_ability(attack_context& c)
 			if (c.temp > c.iAP_SM) c.iAP_SM = c.temp;
 			if (c.iAP_SM <= 0) c.iAP_SM = 1;
 			break;
-		case 2:
-			if (m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
+		case 2: // Ice weapon (3.82: resistable, dir 0, ice attack ratio 50)
+			if ((check_resisting_ice_success(static_cast<direction>(0), c.target_h, hb::shared::owner_class::Player, 50) == false) &&
+				(m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0)) {
 				m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 				m_game->m_status_effect_manager->set_ice_flag(c.target_h, hb::shared::owner_class::Player, true);
 				m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Ice, c.time + 30000,

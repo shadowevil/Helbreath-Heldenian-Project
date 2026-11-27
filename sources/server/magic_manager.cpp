@@ -182,7 +182,7 @@ struct MagicManager::player_cast_context
 	direction dir;
 	char owner_type, name[hb::shared::limits::CharNameLen], item_name[hb::shared::limits::ItemNameLen], npc_waypoint[11], cName_Master[hb::shared::limits::CharNameLen], scan_message[256];
 	double dv1, dv2, dv3, dv4;
-	int err, ret, result, dice_res, naming_value, followers_num, erase_req, whether_bonus;
+	int err, ret, result, ice_atk_ratio, dice_res, naming_value, followers_num, erase_req, whether_bonus;
 	int tX, tY, mana_cost, magic_attr;
 	CItem* item;
 	uint32_t time;
@@ -677,6 +677,10 @@ bool MagicManager::player_magic_power(player_cast_context& c)
 	c.result += m_game->m_client_list[c.client_h]->m_add_attack_ratio;
 	if (c.result <= 0) c.result = 1;
 
+	// 3.82: iIceAtkRatio = m_iAddDamageWater * 4, taken before the +10000 bonuses below. The server has no
+	// elemental damage bonus (m_iAddDamageWater, set by item 259 wand shields) yet, so it is 0 here.
+	c.ice_atk_ratio = 0;
+
 	if (c.type >= 80) c.result += 10000;
 
 	if (m_game->m_magic_config_list[c.type]->m_type == 28) {
@@ -1059,7 +1063,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 				if (m_game->m_client_list[c.owner_h]->m_hp < 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1072,7 +1076,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 			case hb::shared::owner_class::Npc:
 				if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1093,7 +1097,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1106,7 +1110,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1126,7 +1130,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			switch (c.owner_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1139,7 +1143,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 			case hb::shared::owner_class::Npc:
 				if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1160,7 +1164,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1173,7 +1177,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1193,7 +1197,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			switch (c.owner_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1206,7 +1210,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 			case hb::shared::owner_class::Npc:
 				if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1227,7 +1231,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1240,7 +1244,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1260,7 +1264,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			switch (c.owner_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1273,7 +1277,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 			case hb::shared::owner_class::Npc:
 				if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1294,7 +1298,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1307,7 +1311,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1327,7 +1331,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			switch (c.owner_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1340,7 +1344,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 			case hb::shared::owner_class::Npc:
 				if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1361,7 +1365,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1374,7 +1378,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1399,7 +1403,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1412,7 +1416,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1432,7 +1436,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 					switch (c.owner_type) {
 					case hb::shared::owner_class::Player:
 						if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-						if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+						if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 							if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 								m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 								m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1445,7 +1449,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 					case hb::shared::owner_class::Npc:
 						if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-						if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+						if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 							if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 								m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 								m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1466,7 +1470,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 		switch (c.owner_type) {
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+			if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 				if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 					m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 					m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1479,7 +1483,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 		case hb::shared::owner_class::Npc:
 			if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+			if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 				if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 					m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 					m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1499,7 +1503,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			switch (c.owner_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -1512,7 +1516,7 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 
 			case hb::shared::owner_class::Npc:
 				if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+				if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 					if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 						m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 						m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -2709,7 +2713,7 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 				case hb::shared::owner_class::Player:
 					if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 					if (m_game->m_client_list[c.owner_h]->m_is_gm_mode) break;
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -2722,7 +2726,7 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 
 				case hb::shared::owner_class::Npc:
 					if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_npc_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
@@ -2742,7 +2746,7 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 
 					//m_game->m_combat_manager->effect_damage_spot(client_h, hb::shared::owner_class::Player, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
 					m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
-					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)) {
+					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.ice_atk_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(c.owner_h, c.owner_type, true);
