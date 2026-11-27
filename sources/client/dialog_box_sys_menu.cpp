@@ -52,9 +52,6 @@ namespace
 	constexpr int row_h = 19;
 	constexpr int head_h = 16;
 	constexpr int first_row_y = pane.y + 12;   // a row's y is its text's cap middle; controls sit 8 px above it
-	constexpr int clip_top = pane.y + 4;
-	constexpr int clip_bottom = pane.y + pane.h - 4;
-	constexpr kit_rect scroll_rect{pane.x + pane.w - 17, pane.y + 4, 15, pane.h - 8};
 	constexpr int slider_x = ctl_x + 20;   // after the row's on/off box
 	constexpr int slider_w = 116;          // 100 px of travel; the knob centre is 8 px in at volume 0
 	constexpr int slider_knob_x = 8;
@@ -91,15 +88,10 @@ namespace
 			popup,
 			keep,
 			revert_popup,
-			pane_area,
-			tab_area,
-			tab_first,                          // one per tab
-			logout = tab_first + 8,
+			logout,
 			restart,
-			scrollbar,
 			apply,
 			revert,
-			page_first,                         // one per tab
 		};
 	}
 
@@ -183,52 +175,36 @@ namespace
 		return std::format("{:02}:{:02}:{:02} UTC", utc_time.tm_hour, utc_time.tm_min, utc_time.tm_sec);
 	}
 
-	// Hide or grey a control without leaving it a stale click. CControls stops updating a hidden or disabled
-	// control (and its children), but the collection still fires any button whose last update saw a click, so
-	// that click would fire again on the next mouse release anywhere (Apply re-applying when Keep was clicked).
-	// One idle update first clears it.
-	void quiesce(cc::control& c)
-	{
-		cc::input_state idle;
-		idle.mouse_x = -10000;
-		idle.mouse_y = -10000;
-		c.update(idle, idle);
-	}
-
-	void show(cc::control& c, bool visible)
-	{
-		if (!visible && c.is_visible())
-			quiesce(c);
-		c.set_visible(visible);
-	}
-
-	void enable(cc::control& c, bool enabled)
-	{
-		if (!enabled && c.is_enabled())
-			quiesce(c);
-		c.set_enabled(enabled);
-	}
+	// The shared kit's helpers (menu_tab_kit.h): a hide or grey that leaves no stale click, and the small kit button
+	using hb::client::enable_control;
+	using hb::client::kit_button_handler;
+	using hb::client::show_control;
 
 	void play_click()
 	{
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 	}
 
-	// A kit small button drawn at the control, lit while highlighted or when lit() says so
-	cc::render_handler kit_button_handler(const hb::client::panel_kit& kit, std::function<std::string()> text,
-		std::function<bool()> lit, const float* alpha)
+	// Where the pages' rows sit
+	hb::client::menu_layout page_layout()
 	{
-		return [&kit, text = std::move(text), lit = std::move(lit), alpha](const cc::control& c)
-		{
-			const cc::rect sb = c.screen_bounds();
-			kit.button(kit.style_of(hb::client::button_layout::small), text(), {sb.x, sb.y, sb.w, sb.h},
-				c.is_highlighted() || (lit && lit()), alpha ? *alpha : 1.0f);
-		};
+		hb::client::menu_layout layout;
+		layout.head_x = head_x;
+		layout.head_w = head_w;
+		layout.label_x = label_x;
+		layout.ctl_x = ctl_x;
+		layout.ctl_w = ctl_w;
+		layout.first_row_y = first_row_y;
+		layout.row_h = row_h;
+		layout.head_h = head_h;
+		layout.list_rows = list_rows;
+		return layout;
 	}
 }
 
 DialogBox_SysMenu::DialogBox_SysMenu(CGame* game)
 	: IDialogBox(DialogBoxId::SystemMenu, game)
+	, m_rows(game->get_panel_kit(), page_layout(), &m_alpha)
 {
 	set_default_rect(192, 67, dlg_w, dlg_h);
 	build_controls();
@@ -243,18 +219,21 @@ void DialogBox_SysMenu::build_controls()
 	m_controls.set_click_sound(play_click);
 	m_frame = m_controls.add<cc::panel>(control_id::frame, cc::rect{0, 0, dlg_w, dlg_h});
 	m_main = m_frame->add<cc::panel>(control_id::main, cc::rect{0, 0, dlg_w, dlg_h});
-	m_pane_area = m_main->add<cc::panel>(control_id::pane_area, cc::rect{pane.x, pane.y, pane.w, pane.h});
-	m_tab_area = m_main->add<cc::panel>(control_id::tab_area, cc::rect{tab_column.x, tab_column.y, tab_column.w, tab_column.h});
 
-	// Tab column: the active tab stays lit; Restart (when dead) above Log Out / Continue at its foot
-	static constexpr const char* tab_names[tab::count] = {"General", "Graphics", "Audio", "Gameplay"};
-	for (int i = 0; i < tab::count; i++)
-	{
-		m_tabs[i] = m_main->add<cc::button>(control_id::tab_first + i, cc::rect{tab_x, tab_y + i * tab_step, tab_w, tab_h});
-		m_tabs[i]->set_render_handler(kit_button_handler(kit, [i] { return std::string(tab_names[i]); },
-			[this, i] { return m_active_tab == i; }, &m_alpha));
-		m_tabs[i]->set_on_click([this, i](int) { m_active_tab = i; });
-	}
+	// Tab column and pages (the shared kit): the active tab stays lit. Restart (when dead) sits above Log Out /
+	// Continue at the column's foot, so the tabs end above Restart
+	hb::client::menu_tab_kit::geometry geo;
+	geo.column = tab_column;
+	geo.pane = pane;
+	geo.dialog_w = dlg_w;
+	geo.dialog_h = dlg_h;
+	geo.tab_x = tab_x;
+	geo.tab_y = tab_y;
+	geo.tab_w = tab_w;
+	geo.tab_h = tab_h;
+	geo.tab_step = tab_step;
+	geo.tab_bottom = restart_y;
+	m_tabs = std::make_unique<hb::client::menu_tab_kit>(kit, m_rows, m_main, geo, &m_alpha);
 
 	m_logout = m_main->add<cc::button>(control_id::logout, cc::rect{tab_x, logout_y, tab_w, tab_h});
 	m_logout->set_render_handler(kit_button_handler(kit,
@@ -286,30 +265,12 @@ void DialogBox_SysMenu::build_controls()
 		add_event_list(std::format(DLGBOX_CLICK_SYSMENU1, m_game->m_restart_count).c_str(), 10);
 	});
 
-	// The pages, then the scrollbar over them
-	for (int i = 0; i < tab::count; i++)
-	{
-		m_pages[i].panel = m_main->add<cc::panel>(control_id::page_first + i, cc::rect{0, 0, dlg_w, dlg_h});
-		m_row_y = first_row_y;
-		switch (i)
-		{
-		case tab::general: build_general(m_pages[i].panel); break;
-		case tab::graphics: build_graphics(m_pages[i].panel); break;
-		case tab::audio: build_audio(m_pages[i].panel); break;
-		default: build_gameplay(m_pages[i].panel); break;
-		}
-		m_pages[i].content_bottom = m_row_y - row_h + 8;
-	}
-
-	m_scrollbar = m_main->add<cc::button>(control_id::scrollbar, cc::rect{scroll_rect.x, scroll_rect.y, scroll_rect.w, scroll_rect.h});
-	m_scrollbar->set_click_sound(nullptr);
-	m_scrollbar->set_render_handler([this, &kit](const cc::control& c)
-	{
-		const pane_page& p = m_pages[m_active_tab];
-		const int max_scroll = max_scroll_of(p);
-		const cc::rect sb = c.screen_bounds();
-		kit.scrollbar({sb.x, sb.y, sb.w, sb.h}, max_scroll > 0 ? static_cast<float>(p.scroll) / max_scroll : 0.0f, m_alpha);
-	});
+	// The pages, in the order of the tab enum, then the scrollbar over them
+	m_tabs->add_tab("General", [this](cc::panel* page) { build_general(page); });
+	m_tabs->add_tab("Graphics", [this](cc::panel* page) { build_graphics(page); });
+	m_tabs->add_tab("Audio", [this](cc::panel* page) { build_audio(page); });
+	m_tabs->add_tab("Gameplay", [this](cc::panel* page) { build_gameplay(page); });
+	m_tabs->finish();
 
 	// Footer: Revert and Apply while a display change is staged
 	m_revert = m_main->add<cc::button>(control_id::revert, cc::rect{dlg_w - 14 - 74 - 80, footer_button_y, 74, 20});
@@ -349,65 +310,10 @@ void DialogBox_SysMenu::build_popup()
 	revert->set_on_click([this](int) { revert_display(); });
 }
 
-void DialogBox_SysMenu::add_heading(cc::panel* page, const char* text)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	auto* head = page->add<cc::label>(m_next_id++, cc::rect{head_x, m_row_y - 8, head_w, 16}, text);
-	// Small heading at the left, a groove rule from its ink to the row's end
-	head->set_render_handler([this, &kit](const cc::control& c)
-	{
-		const auto& l = static_cast<const cc::label&>(c);
-		const cc::rect sb = c.screen_bounds();
-		const int cy = sb.y + 8;
-		// The dialog titles' red over a black +1 px drop shadow (d-034), so it reads on the stone field
-		draw(kit, "field_label", l.text(), sb.x, cy, hb::client::text_anchor::lcap, role::heading);
-		const int rule_x = sb.x + kit.text_width("field_label", l.text()) + 6;
-		kit.rule(rule_x, cy, sb.x + sb.w - rule_x, m_alpha);
-	});
-	m_row_y += head_h;
-}
-
-cc::label* DialogBox_SysMenu::add_label(cc::panel* page, const char* text)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	auto* label = page->add<cc::label>(m_next_id++, cc::rect{label_x, m_row_y - 8, ctl_x - label_x - 4, 16}, text);
-	label->set_render_handler([this, &kit](const cc::control& c)
-	{
-		const cc::rect sb = c.screen_bounds();
-		draw(kit, "field_label", static_cast<const cc::label&>(c).text(), sb.x, sb.y + 8, hb::client::text_anchor::lcap,
-			c.is_effectively_enabled() ? role::label : role::disabled);
-	});
-	return label;
-}
-
-cc::check_box* DialogBox_SysMenu::add_check(cc::panel* page, const char* text, std::function<void(bool)> on_change)
-{
-	cc::label* label = add_label(page, text);
-	auto* box = page->add<cc::check_box>(m_next_id++, cc::rect{ctl_x, m_row_y - 7, 13, 13});
-	box->set_on_change([on_change = std::move(on_change)](int, bool checked) { on_change(checked); });
-	hb::client::skin_check_box(*box, m_game->get_panel_kit());
-	m_label_links.emplace_back(label, box);
-	m_row_y += row_h;
-	return box;
-}
-
-cc::dropdown* DialogBox_SysMenu::add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change)
-{
-	cc::label* label = add_label(page, text);
-	auto* list = page->add<cc::dropdown>(m_next_id++, cc::rect{ctl_x, m_row_y - 8, ctl_w, 16});
-	list->set_max_visible_rows(list_rows);
-	list->set_on_change([on_change = std::move(on_change)](int, int index) { on_change(index); });
-	hb::client::skin_dropdown(*list, m_game->get_panel_kit());
-	m_label_links.emplace_back(label, list);
-	m_lists.push_back(list);
-	m_row_y += row_h;
-	return list;
-}
-
 cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, const char* text, const char* hint,
 	int render::anti_aliasing::* field)
 {
-	cc::dropdown* list = add_dropdown(page, text, [field](int i)
+	cc::dropdown* list = m_rows.add_dropdown(page, text, [field](int i)
 	{
 		render::anti_aliasing strengths = config_manager::get().get_anti_aliasing();
 		strengths.*field = render::aa_strength_steps[static_cast<size_t>(std::clamp(i, 0,
@@ -421,7 +327,7 @@ cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, const char* text, c
 		options.push_back(std::format("{}%", step));
 	list->set_options(std::move(options));
 	list->set_tooltip(hint);
-	m_label_links.back().first->set_tooltip(hint);
+	m_rows.last_label()->set_tooltip(hint);
 	return list;
 }
 
@@ -442,30 +348,17 @@ void DialogBox_SysMenu::draw_hint(const char* hint) const
 	box.draw((std::max)(0, x), hb::shared::input::get_mouse_y() + hint_mouse_gap_y, render::Renderer::get());
 }
 
-void DialogBox_SysMenu::add_info(cc::panel* page, const char* text, std::function<std::string()> value)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	add_label(page, text);
-	auto* field = page->add<cc::label>(m_next_id++, cc::rect{ctl_x + 2, m_row_y - 8, ctl_w - 2, 16});
-	field->set_render_handler([this, &kit, value = std::move(value)](const cc::control& c)
-	{
-		const cc::rect sb = c.screen_bounds();
-		draw(kit, "field_label", value(), sb.x, sb.y + 8, hb::client::text_anchor::lcap, role::value);
-	});
-	m_row_y += row_h;
-}
-
 void DialogBox_SysMenu::add_volume(cc::panel* page, const char* text, volume_row row)
 {
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	const int index = static_cast<int>(m_volumes.size());
-	cc::label* label = add_label(page, text);
-	row.enabled = page->add<cc::check_box>(m_next_id++, cc::rect{ctl_x, m_row_y - 7, 13, 13});
+	cc::label* label = m_rows.add_label(page, text);
+	row.enabled = page->add<cc::check_box>(m_rows.next_id(), cc::rect{ctl_x, m_rows.row_y() - 7, 13, 13});
 	hb::client::skin_check_box(*row.enabled, kit);
-	m_label_links.emplace_back(label, row.enabled);
+	m_rows.link(label, row.enabled);
 
 	// The slider is a button: a press on it drags the knob (handle_drags) until the mouse button is up
-	row.slider = page->add<cc::button>(m_next_id++, cc::rect{slider_x, m_row_y - 8, slider_w, 16});
+	row.slider = page->add<cc::button>(m_rows.next_id(), cc::rect{slider_x, m_rows.row_y() - 8, slider_w, 16});
 	row.slider->set_click_sound(nullptr);
 	row.slider->set_render_handler([this, &kit, index](const cc::control& c)
 	{
@@ -475,55 +368,55 @@ void DialogBox_SysMenu::add_volume(cc::panel* page, const char* text, volume_row
 		kit.piece("btn_box_b", sb.x + slider_knob_x + m_volumes[index].get() - 7, sb.y, m_alpha);
 	});
 	m_volumes.push_back(std::move(row));
-	m_row_y += row_h;
+	m_rows.skip_row();
 }
 
 void DialogBox_SysMenu::build_general(cc::panel* page)
 {
 	// Information only (user, 2026-11-25): room for more later
-	add_heading(page, "Information");
-	add_info(page, "Server", [] { return std::string(UPDATE_SCREEN_ON_SELECT_CHARACTER36); });
-	add_info(page, "Date / Time", [] { return date_time_text(); });
-	add_info(page, "Server Time", [this] { return server_time_text(m_game->m_server_clock); });
-	add_info(page, "Ping", [this] { return m_game->m_latency_ms > 0 ? std::format("{} ms", m_game->m_latency_ms) : std::string("-"); });
+	m_rows.add_heading(page, "Information");
+	m_rows.add_info(page, "Server", [] { return std::string(UPDATE_SCREEN_ON_SELECT_CHARACTER36); });
+	m_rows.add_info(page, "Date / Time", [] { return date_time_text(); });
+	m_rows.add_info(page, "Server Time", [this] { return server_time_text(m_game->m_server_clock); });
+	m_rows.add_info(page, "Ping", [this] { return m_game->m_latency_ms > 0 ? std::format("{} ms", m_game->m_latency_ms) : std::string("-"); });
 }
 
 void DialogBox_SysMenu::build_graphics(cc::panel* page)
 {
 	auto check = [this, page](const char* text, std::function<bool()> get, std::function<void(bool)> set)
 	{
-		m_checks.emplace_back(add_check(page, text, std::move(set)), std::move(get));
+		m_rows.track(m_rows.add_check(page, text, std::move(set)), std::move(get));
 	};
 
 	// Display: staged, except VSync and the window border, which apply at once
-	add_heading(page, "Display");
-	m_window_mode = add_dropdown(page, "Window Mode", [this](int i) { m_staged.mode = m_modes[i]; });
-	m_resolution = add_dropdown(page, "Resolution", [this](int i)
+	m_rows.add_heading(page, "Display");
+	m_window_mode = m_rows.add_dropdown(page, "Window Mode", [this](int i) { m_staged.mode = m_modes[i]; });
+	m_resolution = m_rows.add_dropdown(page, "Resolution", [this](int i)
 	{
 		m_staged.width = m_resolutions[i].width;
 		m_staged.height = m_resolutions[i].height;
 	});
-	m_refresh = add_dropdown(page, "Refresh Rate", [this](int i) { m_staged.refresh_rate = m_refresh_rates[i].rate; });
-	m_vsync = add_check(page, "VSync", [](bool on)
+	m_refresh = m_rows.add_dropdown(page, "Refresh Rate", [this](int i) { m_staged.refresh_rate = m_refresh_rates[i].rate; });
+	m_vsync = m_rows.add_check(page, "VSync", [](bool on)
 	{
 		render::display_settings request = current_display();
 		request.vsync = on;
 		apply_display_now(request);
 	});
-	m_aspect = add_dropdown(page, "Aspect", [this](int i)
+	m_aspect = m_rows.add_dropdown(page, "Aspect", [this](int i)
 	{
 		m_staged.aspect = i == 1 ? render::aspect_mode::stretch : render::aspect_mode::letterbox;
 	});
 	m_aspect->set_options({"Letterbox", "Stretch"});
-	m_window_border = add_check(page, "Borderless Window", [](bool on)
+	m_window_border = m_rows.add_check(page, "Borderless Window", [](bool on)
 	{
 		render::display_settings request = current_display();
 		request.windowed_borderless = on;
 		apply_display_now(request);
 	});
 
-	add_heading(page, "Quality");
-	m_detail = add_dropdown(page, "Detail Level", [this](int i)
+	m_rows.add_heading(page, "Quality");
+	m_detail = m_rows.add_dropdown(page, "Detail Level", [this](int i)
 	{
 		config_manager::get().set_detail_level(i);
 		static constexpr const char* messages[] = {NOTIFY_MSG_DETAIL_LEVEL_LOW, NOTIFY_MSG_DETAIL_LEVEL_MEDIUM, NOTIFY_MSG_DETAIL_LEVEL_HIGH};
@@ -538,7 +431,7 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 	m_world_aa = add_aa_row(page, "World Anti-Aliasing", world_aa_hint, &render::anti_aliasing::world);
 	m_ui_aa = add_aa_row(page, "UI Anti-Aliasing", ui_aa_hint, &render::anti_aliasing::ui);
 
-	add_heading(page, "Interface");
+	m_rows.add_heading(page, "Interface");
 	check("Show FPS", [] { return config_manager::get().is_show_fps_enabled(); },
 		[](bool on) { config_manager::get().set_show_fps_enabled(on); });
 	check("Show Latency", [] { return config_manager::get().is_show_latency_enabled(); },
@@ -573,11 +466,11 @@ void DialogBox_SysMenu::build_audio(cc::panel* page)
 			set_on(on);
 			config_manager::get().save();
 		});
-		m_checks.emplace_back(box, std::move(is_on));
+		m_rows.track(box, std::move(is_on));
 	};
 	audio_manager& audio = audio_manager::get();
 	config_manager& config = config_manager::get();
-	add_heading(page, "Volume");
+	m_rows.add_heading(page, "Volume");
 	volume("Master", [&audio] { return audio.is_master_enabled(); },
 		[&audio, &config](bool on) { audio.set_master_enabled(on); config.set_master_enabled(on); },
 		[&audio] { return audio.get_master_volume(); }, [&audio](int v) { audio.set_master_volume(v); },
@@ -612,9 +505,9 @@ void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 {
 	auto check = [this, page](const char* text, std::function<bool()> get, std::function<void(bool)> set)
 	{
-		m_checks.emplace_back(add_check(page, text, std::move(set)), std::move(get));
+		m_rows.track(m_rows.add_check(page, text, std::move(set)), std::move(get));
 	};
-	add_heading(page, "Gameplay");
+	m_rows.add_heading(page, "Gameplay");
 	check("Running Mode", [] { return config_manager::get().is_running_mode_enabled(); },
 		[](bool on) { config_manager::get().set_running_mode_enabled(on); });
 	check("Capture Mouse", [] { return config_manager::get().is_mouse_capture_enabled(); }, [](bool on)
@@ -627,7 +520,7 @@ void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 	check("Toggle to Chat", [] { return config_manager::get().is_toggle_to_chat_enabled(); },
 		[](bool on) { config_manager::get().set_toggle_to_chat_enabled(on); });
 
-	add_heading(page, "Chat and Map");
+	m_rows.add_heading(page, "Chat and Map");
 	check("Whisper", [] { return ChatManager::get().is_whisper_enabled(); }, [this](bool on)
 	{
 		ChatManager::get().set_whisper_enabled(on);
@@ -650,17 +543,6 @@ void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 // =============================================================================
 // PER FRAME
 // =============================================================================
-int DialogBox_SysMenu::max_scroll_of(const pane_page& p)
-{
-	const int over = p.content_bottom - clip_bottom;
-	return over > 0 ? (over + row_h - 1) / row_h * row_h : 0;
-}
-
-bool DialogBox_SysMenu::any_list_open() const
-{
-	return std::any_of(m_lists.begin(), m_lists.end(), [](const cc::dropdown* list) { return list->is_open(); });
-}
-
 cc::input_state DialogBox_SysMenu::controls_input()
 {
 	namespace input = hb::shared::input;
@@ -693,18 +575,17 @@ cc::input_state DialogBox_SysMenu::controls_input()
 void DialogBox_SysMenu::sync_controls()
 {
 	const bool confirming = m_confirm.active;
-	show(*m_popup, confirming);
-	enable(*m_main, !confirming);
-	show(*m_restart, player().m_hp <= 0 && m_game->m_restart_count == -1);
+	show_control(*m_popup, confirming);
+	enable_control(*m_main, !confirming);
+	show_control(*m_restart, player().m_hp <= 0 && m_game->m_restart_count == -1);
 	const bool pending = is_display_pending();
-	show(*m_apply, pending);
-	show(*m_revert, pending);
+	show_control(*m_apply, pending);
+	show_control(*m_revert, pending);
 
-	for (auto& [box, get] : m_checks)
-		box->set_checked(get());
+	m_rows.sync_checks();
 	const bool sound = audio_manager::get().is_sound_available();
 	for (volume_row& row : m_volumes)
-		enable(*row.enabled, sound);
+		enable_control(*row.enabled, sound);
 
 	// Display rows: the staged picks, greyed by the staged mode (Resolution under borderless shows the desktop,
 	// Aspect is for the fullscreen modes); Refresh Rate is the frame cap, so VSync greys it outside exclusive
@@ -723,7 +604,7 @@ void DialogBox_SysMenu::sync_controls()
 	else if (const render::resolution_option* nearest = render::nearest_resolution(m_resolutions, m_staged.width, m_staged.height))
 		resolution_row = static_cast<int>(nearest - m_resolutions.data());
 	m_resolution->set_selected(resolution_row);
-	enable(*m_resolution, !borderless);
+	enable_control(*m_resolution, !borderless);
 
 	int refresh_row = 0;
 	for (size_t i = 0; i < m_refresh_rates.size(); i++)
@@ -732,13 +613,13 @@ void DialogBox_SysMenu::sync_controls()
 			refresh_row = static_cast<int>(i);
 	}
 	m_refresh->set_selected(refresh_row);
-	enable(*m_refresh, !current.vsync || m_staged.mode == render::window_mode::exclusive_fullscreen);
+	enable_control(*m_refresh, !current.vsync || m_staged.mode == render::window_mode::exclusive_fullscreen);
 
 	m_vsync->set_checked(current.vsync);
 	m_aspect->set_selected(m_staged.aspect == render::aspect_mode::stretch ? 1 : 0);
-	enable(*m_aspect, m_staged.mode != render::window_mode::windowed);
+	enable_control(*m_aspect, m_staged.mode != render::window_mode::windowed);
 	m_window_border->set_checked(current.windowed_borderless);
-	enable(*m_window_border, current.mode == render::window_mode::windowed && m_staged.mode == render::window_mode::windowed);
+	enable_control(*m_window_border, current.mode == render::window_mode::windowed && m_staged.mode == render::window_mode::windowed);
 	m_detail->set_selected(config_manager::get().get_detail_level());
 	const auto step_row = [](int strength)
 	{
@@ -748,52 +629,15 @@ void DialogBox_SysMenu::sync_controls()
 	m_world_aa->set_selected(step_row(config_manager::get().get_anti_aliasing().world));
 	m_ui_aa->set_selected(step_row(config_manager::get().get_anti_aliasing().ui));
 
-	for (auto& [label, control] : m_label_links)
-		label->set_enabled(control->is_enabled());
+	m_rows.sync_labels();
 	// The kit skins draw at the control's opacity: the dialog transparency setting
 	m_main->walk([this](cc::control& c) { c.set_opacity(m_alpha); });
-}
-
-void DialogBox_SysMenu::layout_page()
-{
-	for (int i = 0; i < tab::count; i++)
-		show(*m_pages[i].panel, i == m_active_tab);
-
-	// Rows move by the scroll; a row not wholly inside the pane is hidden (CControls does not clip)
-	pane_page& p = m_pages[m_active_tab];
-	p.scroll = std::clamp(p.scroll, 0, max_scroll_of(p));
-	p.panel->set_local_bounds({0, -p.scroll, dlg_w, dlg_h});
-	for (const auto& child : p.panel->children())
-	{
-		const int top = child->local_bounds().y - p.scroll;
-		show(*child, top >= clip_top && top + child->local_bounds().h <= clip_bottom);
-	}
-	show(*m_scrollbar, max_scroll_of(p) > 0);
-}
-
-void DialogBox_SysMenu::handle_wheel(int notches)
-{
-	// Over the pane the wheel scrolls a page that does not fit; over the tab column it steps the tabs
-	pane_page& p = m_pages[m_active_tab];
-	if (m_pane_area->is_hovered() && max_scroll_of(p) > 0)
-		p.scroll = std::clamp(p.scroll - notches * row_h, 0, max_scroll_of(p));
-	else if (m_tab_area->is_hovered())
-	{
-		m_active_tab = (m_active_tab - notches + tab::count * 4) % tab::count;
-		play_click();
-	}
 }
 
 void DialogBox_SysMenu::handle_drags()
 {
 	// A held control keeps its hold while the mouse button is down, wherever the mouse goes
-	if (m_scrollbar->is_held())
-	{
-		pane_page& p = m_pages[m_active_tab];
-		const cc::rect sb = m_scrollbar->screen_bounds();
-		const float pos = m_game->get_panel_kit().scrollbar_pos_at({sb.x, sb.y, sb.w, sb.h}, m_input.mouse_y);
-		p.scroll = static_cast<int>(std::lround(pos * (max_scroll_of(p) / row_h))) * row_h;
-	}
+	m_tabs->handle_drag(m_input.mouse_y);
 	for (int i = 0; i < static_cast<int>(m_volumes.size()); i++)
 	{
 		volume_row& row = m_volumes[i];
@@ -822,7 +666,7 @@ void DialogBox_SysMenu::update_controls()
 	if (!m_confirm.active && !is_display_pending())
 		m_staged = current_display();
 	sync_controls();
-	layout_page();
+	m_tabs->layout();
 
 	m_input = controls_input();
 	if (!m_input.mouse_left_down)
@@ -833,7 +677,7 @@ void DialogBox_SysMenu::update_controls()
 	m_controls.update(m_input, GameClock::get_time_ms());
 	handle_drags();
 	if (wheel != 0 && !list_open && !any_list_open() && !m_confirm.active)
-		handle_wheel(wheel > 0 ? 1 : -1);
+		m_tabs->handle_wheel(wheel > 0 ? 1 : -1);
 }
 
 // =============================================================================
@@ -949,8 +793,7 @@ bool DialogBox_SysMenu::on_disable()
 {
 	// Closing the menu while the popup asks is not a Keep
 	revert_display();
-	for (cc::dropdown* list : m_lists)
-		list->close();
+	m_rows.close_lists();
 	return true;
 }
 
@@ -973,14 +816,13 @@ void DialogBox_SysMenu::on_draw()
 	const int reach = kit.text_width("title_red", title) / 2 + 22;
 	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
 	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
-	frame.text_area(tab_column, 0.8f);
-	frame.inset(pane);
+	m_tabs->draw_fields(frame);
 
 	// Footer: a staged display change, else (outside the information page) that changes apply at once. Text stays
 	// opaque under dialog transparency, as the sprite menu's did
 	if (is_display_pending())
 		draw(kit, "field_label", "Display change pending", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::warning);
-	else if (m_active_tab != tab::general && !m_confirm.active)
+	else if (m_tabs->active() != tab::general && !m_confirm.active)
 		draw(kit, "field_label", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
 	m_controls.render();

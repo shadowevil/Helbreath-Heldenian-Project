@@ -4,8 +4,9 @@
 #ifdef DEF_CLAUDE_TESTING
 #include "dialog_box.h"
 #include "control_collection.h"
+#include "menu_tab_kit.h"
 #include <cstdint>
-#include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,8 +19,9 @@ namespace cc
 	class label;
 }
 
-// The debug menu (HH-0204): a Debug-build-only dialog, opened with Ctrl+Shift+D, that hosts the developer views kept off
-// the player's System Menu. It holds the animation tuning view (HH-0140 G4 S6), the CControls face of
+// The debug menu (HH-0204, HH-0208): a Debug-build-only dialog, opened with Ctrl+Shift+D, that hosts the developer views
+// kept off the player's System Menu, one per tab of a left-hand tab column like the System Menu's (any number of tabs).
+// The first tab is the animation tuning view (HH-0140 G4 S6), the CControls face of
 // animation::tuning that the agent bridge's anim_tune command also drives. Picking an entity holds it with the chosen
 // action, facing and speed; a new action or facing plays from frame 0. The rows re-read the view every frame, so a
 // bridge change shows here too.
@@ -37,27 +39,20 @@ public:
 	bool on_disable() override;
 
 private:
+	// Tabs register in build_controls with one call each (menu_tab_kit, shared with the System Menu); a tab's page is
+	// built by a function taking its panel, its rows from m_rows
 	void build_controls();
-	void build_animation();
+	void build_animation(cc::panel* page);
 	void sync_animation();
 
-	// Row builders at m_row_y (dialog-relative cap middle); each advances m_row_y
-	void add_heading(const char* text);
-	cc::label* add_label(const char* text);
-	cc::check_box* add_check(const char* text, std::function<void(bool)> on_change);
-	cc::dropdown* add_dropdown(const char* text, std::function<void(int)> on_change);
-	void add_info(const char* text, std::function<std::string()> value);
-	cc::button* add_button(int x, int w, std::string text);
-
-	bool any_list_open() const;
+	bool any_list_open() const { return m_rows.any_list_open(); }
 	// The mouse for the controls: away unless this dialog is the one under it (or a press began here)
 	cc::input_state controls_input();
 
 	cc::control_collection m_controls;
 	cc::panel* m_frame = nullptr;   // at the dialog's position
-	std::vector<std::pair<cc::label*, cc::control*>> m_label_links;   // a row's label greys with its control
-	std::vector<cc::dropdown*> m_lists;                               // every dropdown, for the open-list checks
-	std::vector<std::pair<cc::check_box*, std::function<bool()>>> m_checks;   // boxes mirroring the view
+	hb::client::menu_rows m_rows;                       // the pages' row builders
+	std::unique_ptr<hb::client::menu_tab_kit> m_tabs;   // the tab column and pages
 
 	cc::dropdown* m_tune_entity = nullptr;
 	cc::dropdown* m_tune_action = nullptr;
@@ -66,11 +61,10 @@ private:
 	std::vector<uint16_t> m_tune_ids;   // the entity list's rows after "None"
 	std::string m_tune_reload = "-";    // the last reload's result
 
-	int m_row_y = 0;
-	int m_next_id = 100;
 	float m_alpha = 1.0f;
 	cc::input_state m_input;   // this frame's controls input
 	int m_wheel_total = 0;     // the wheel as a level, for the collection
+	int m_wheel_delta = 0;     // this frame's share of it, for the menu's own wheel
 	bool m_press_ours = false;
 	bool m_prev_left = false;
 };

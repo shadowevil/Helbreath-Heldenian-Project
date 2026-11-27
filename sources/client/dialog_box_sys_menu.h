@@ -2,8 +2,10 @@
 #include "dialog_box.h"
 #include "control_collection.h"
 #include "display_settings.h"
+#include "menu_tab_kit.h"
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,15 +52,6 @@ private:
 		};
 	};
 
-	// One page of the settings pane: its rows scroll in whole rows; a row partly outside the pane is hidden
-	struct pane_page
-	{
-		cc::panel* panel = nullptr;
-		int content_bottom = 0;   // dialog-relative bottom of the last row
-		int scroll = 0;           // px, a multiple of the row height
-	};
-	static int max_scroll_of(const pane_page& p);   // px, whole rows; 0 when the page fits
-
 	// A volume row: its on/off box and slider, read from and written to the audio manager
 	struct volume_row
 	{
@@ -77,12 +70,7 @@ private:
 	void build_gameplay(cc::panel* page);
 	void build_popup();
 
-	// Row builders on a page at m_row_y (dialog-relative cap middle); each advances m_row_y
-	void add_heading(cc::panel* page, const char* text);
-	cc::label* add_label(cc::panel* page, const char* text);
-	cc::check_box* add_check(cc::panel* page, const char* text, std::function<void(bool)> on_change);
-	cc::dropdown* add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change);
-	void add_info(cc::panel* page, const char* text, std::function<std::string()> value);
+	// The rows and tab column are the shared menu_tab_kit's (HH-0208); the volume and anti-aliasing rows are this menu's
 	void add_volume(cc::panel* page, const char* text, volume_row row);
 	// An anti-aliasing strength row (HH-0206): a dropdown of the steps writing one field, applied at once, its hint
 	// a tooltip on the row
@@ -94,10 +82,8 @@ private:
 	// ---- Per frame
 	void update_controls();
 	void sync_controls();         // values, enabled and visible states from the settings
-	void layout_page();           // the active page's scroll: rows in or out of the pane
-	void handle_wheel(int notches);
 	void handle_drags();
-	bool any_list_open() const;
+	bool any_list_open() const { return m_rows.any_list_open(); }
 	// The mouse for the controls: away unless this dialog is the one under it (or a press began here). Mouse
 	// and wheel only: the keys belong to the game (chat, hotkeys) while the menu is open
 	cc::input_state controls_input();
@@ -130,16 +116,12 @@ private:
 	cc::panel* m_frame = nullptr;     // at the dialog's position
 	cc::panel* m_main = nullptr;      // everything but the popup (disabled while it asks)
 	cc::panel* m_popup = nullptr;
-	cc::panel* m_pane_area = nullptr; // the settings pane, for the wheel
-	cc::panel* m_tab_area = nullptr;  // the tab column, for the wheel
-	cc::button* m_tabs[tab::count] = {};
+	hb::client::menu_rows m_rows;                       // the pages' row builders
+	std::unique_ptr<hb::client::menu_tab_kit> m_tabs;   // the tab column and pages
 	cc::button* m_logout = nullptr;
 	cc::button* m_restart = nullptr;
-	cc::button* m_scrollbar = nullptr;
 	cc::button* m_apply = nullptr;
 	cc::button* m_revert = nullptr;
-	pane_page m_pages[tab::count];
-	std::vector<std::pair<cc::label*, cc::control*>> m_label_links;   // a row's label greys with its control
 	std::vector<volume_row> m_volumes;
 
 	cc::dropdown* m_window_mode = nullptr;
@@ -151,13 +133,7 @@ private:
 	cc::dropdown* m_detail = nullptr;
 	cc::dropdown* m_world_aa = nullptr;   // anti-aliasing strengths, one row per render::aa_strength_steps choice
 	cc::dropdown* m_ui_aa = nullptr;
-	std::vector<cc::dropdown*> m_lists;   // every dropdown, for the open-list checks
-	// Check boxes mirroring a setting: the getter re-reads it every frame
-	std::vector<std::pair<cc::check_box*, std::function<bool()>>> m_checks;
 
-	int m_active_tab = tab::general;
-	int m_row_y = 0;
-	int m_next_id = 100;
 	float m_alpha = 1.0f;
 	cc::input_state m_input;   // this frame's controls input
 	int m_wheel_total = 0;   // the wheel as a level, for the collection

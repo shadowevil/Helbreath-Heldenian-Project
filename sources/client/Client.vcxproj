@@ -269,6 +269,7 @@
     <ClInclude Include="dialog_box_npc_action_query.h" />
     <ClInclude Include="dialog_box_sys_menu.h" />
     <ClInclude Include="dialog_box_debug_menu.h" />
+    <ClInclude Include="menu_tab_kit.h" />
     <ClInclude Include="dialog_box_text.h" />
     <ClInclude Include="dialog_box_magic_shop.h" />
     <ClInclude Include="dialog_box_npc_talk.h" />
@@ -487,6 +488,7 @@
     <ClCompile Include="dialog_box_npc_action_query.cpp" />
     <ClCompile Include="dialog_box_sys_menu.cpp" />
     <ClCompile Include="dialog_box_debug_menu.cpp" />
+    <ClCompile Include="menu_tab_kit.cpp" />
     <ClCompile Include="dialog_box_text.cpp" />
     <ClCompile Include="dialog_box_magic_shop.cpp" />
     <ClCompile Include="dialog_box_npc_talk.cpp" />

@@ -24,26 +24,37 @@ namespace tune = hb::client::animation;
 namespace
 {
 	// ---- Layout (dialog-relative)
-	constexpr int dlg_w = 360;
+	// The System Menu's tab column and pane, sharing its kit (menu_tab_kit.h)
+	constexpr int dlg_w = 420;
 	constexpr int dlg_h = 290;
-	constexpr hb::client::kit_rect pane{14, 42, 332, 232};
-	constexpr int head_x = pane.x + 10;
-	constexpr int head_w = pane.w - 20;
-	constexpr int label_x = pane.x + 14;
-	constexpr int ctl_x = 190;
+	constexpr hb::client::kit_rect tab_column{14, 42, 96, 232};
+	constexpr hb::client::kit_rect pane{116, 42, 290, 232};
+	constexpr int tab_x = 20;
+	constexpr int tab_y = 50;
+	constexpr int tab_w = 84;
+	constexpr int tab_h = 22;
+	constexpr int tab_step = 26;
+	constexpr int ctl_x = 248;
 	constexpr int ctl_w = 140;
-	constexpr int row_h = 19;
-	constexpr int head_h = 16;
-	constexpr int first_row_y = pane.y + 12;   // a row's y is its text's cap middle; controls sit 8 px above it
 	constexpr int title_y = 22;
-	constexpr int list_rows = 8;
+	constexpr int test_tab_count = 0;   // placeholder tabs after Animation, for checking the column's overflow (0 = none)
+
+	// Where the pages' rows sit (a row's y is its text's cap middle; controls sit 8 px above it)
+	hb::client::menu_layout page_layout()
+	{
+		hb::client::menu_layout layout;
+		layout.head_x = pane.x + 10;
+		layout.head_w = pane.w - 30;   // clear of the scrollbar
+		layout.label_x = pane.x + 14;
+		layout.ctl_x = ctl_x;
+		layout.ctl_w = ctl_w;
+		layout.first_row_y = pane.y + 12;
+		return layout;
+	}
 
 	constexpr int tune_speeds[] = {100, 50, 25, 10, 5};   // percent of the clip's speed
 	constexpr const char* tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
 		"North-West"};
-
-	namespace role = hb::client::dialog_text::role;
-	using hb::client::dialog_text::draw;
 
 	namespace control_id
 	{
@@ -80,6 +91,7 @@ namespace
 
 DialogBox_DebugMenu::DialogBox_DebugMenu(CGame* game)
 	: IDialogBox(DialogBoxId::DebugMenu, game)
+	, m_rows(game->get_panel_kit(), page_layout(), &m_alpha)
 {
 	set_default_rect(212, 67, dlg_w, dlg_h);
 	build_controls();
@@ -92,91 +104,36 @@ void DialogBox_DebugMenu::build_controls()
 {
 	m_controls.set_click_sound(play_click);
 	m_frame = m_controls.add<cc::panel>(control_id::frame, cc::rect{0, 0, dlg_w, dlg_h});
-	m_row_y = first_row_y;
-	build_animation();
-}
 
-void DialogBox_DebugMenu::add_heading(const char* text)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	auto* head = m_frame->add<cc::label>(m_next_id++, cc::rect{head_x, m_row_y - 8, head_w, 16}, text);
-	// Small heading at the left, a groove rule from its ink to the row's end
-	head->set_render_handler([this, &kit](const cc::control& c)
+	hb::client::menu_tab_kit::geometry geo;
+	geo.column = tab_column;
+	geo.pane = pane;
+	geo.dialog_w = dlg_w;
+	geo.dialog_h = dlg_h;
+	geo.tab_x = tab_x;
+	geo.tab_y = tab_y;
+	geo.tab_w = tab_w;
+	geo.tab_h = tab_h;
+	geo.tab_step = tab_step;
+	geo.tab_bottom = tab_column.y + tab_column.h - 6;
+	m_tabs = std::make_unique<hb::client::menu_tab_kit>(m_game->get_panel_kit(), m_rows, m_frame, geo, &m_alpha);
+
+	// One registration a tab: its name and the function that builds its page
+	m_tabs->add_tab("Animation", [this](cc::panel* page) { build_animation(page); });
+	// Overflow check: set test_tab_count above 8 to add that many placeholder tabs (a heading and a long page of rows)
+	for (int i = 1; i <= test_tab_count; i++)
 	{
-		const auto& l = static_cast<const cc::label&>(c);
-		const cc::rect sb = c.screen_bounds();
-		const int cy = sb.y + 8;
-		draw(kit, "field_label", l.text(), sb.x, cy, hb::client::text_anchor::lcap, role::heading);
-		const int rule_x = sb.x + kit.text_width("field_label", l.text()) + 6;
-		kit.rule(rule_x, cy, sb.x + sb.w - rule_x, m_alpha);
-	});
-	m_row_y += head_h;
+		m_tabs->add_tab(std::format("Test {}", i), [this, i](cc::panel* page)
+		{
+			m_rows.add_heading(page, "Placeholder");
+			for (int row = 1; row <= 6 + i; row++)
+				m_rows.add_info(page, std::format("Row {}", row).c_str(), [i] { return std::format("Tab {}", i); });
+		});
+	}
+	m_tabs->finish();
 }
 
-cc::label* DialogBox_DebugMenu::add_label(const char* text)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	auto* label = m_frame->add<cc::label>(m_next_id++, cc::rect{label_x, m_row_y - 8, ctl_x - label_x - 4, 16}, text);
-	label->set_render_handler([&kit](const cc::control& c)
-	{
-		const cc::rect sb = c.screen_bounds();
-		draw(kit, "field_label", static_cast<const cc::label&>(c).text(), sb.x, sb.y + 8, hb::client::text_anchor::lcap,
-			c.is_effectively_enabled() ? role::label : role::disabled);
-	});
-	return label;
-}
-
-cc::check_box* DialogBox_DebugMenu::add_check(const char* text, std::function<void(bool)> on_change)
-{
-	cc::label* label = add_label(text);
-	auto* box = m_frame->add<cc::check_box>(m_next_id++, cc::rect{ctl_x, m_row_y - 7, 13, 13});
-	box->set_on_change([on_change = std::move(on_change)](int, bool checked) { on_change(checked); });
-	hb::client::skin_check_box(*box, m_game->get_panel_kit());
-	m_label_links.emplace_back(label, box);
-	m_row_y += row_h;
-	return box;
-}
-
-cc::dropdown* DialogBox_DebugMenu::add_dropdown(const char* text, std::function<void(int)> on_change)
-{
-	cc::label* label = add_label(text);
-	auto* list = m_frame->add<cc::dropdown>(m_next_id++, cc::rect{ctl_x, m_row_y - 8, ctl_w, 16});
-	list->set_max_visible_rows(list_rows);
-	list->set_on_change([on_change = std::move(on_change)](int, int index) { on_change(index); });
-	hb::client::skin_dropdown(*list, m_game->get_panel_kit());
-	m_label_links.emplace_back(label, list);
-	m_lists.push_back(list);
-	m_row_y += row_h;
-	return list;
-}
-
-void DialogBox_DebugMenu::add_info(const char* text, std::function<std::string()> value)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	add_label(text);
-	auto* field = m_frame->add<cc::label>(m_next_id++, cc::rect{ctl_x + 2, m_row_y - 8, ctl_w - 2, 16});
-	field->set_render_handler([&kit, value = std::move(value)](const cc::control& c)
-	{
-		const cc::rect sb = c.screen_bounds();
-		draw(kit, "field_label", value(), sb.x, sb.y + 8, hb::client::text_anchor::lcap, role::value);
-	});
-	m_row_y += row_h;
-}
-
-// A small kit button on the row at m_row_y, x dialog-relative; the caller advances m_row_y
-cc::button* DialogBox_DebugMenu::add_button(int x, int w, std::string text)
-{
-	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	auto* button = m_frame->add<cc::button>(m_next_id++, cc::rect{x, m_row_y - 9, w, 18});
-	button->set_render_handler([this, &kit, text = std::move(text)](const cc::control& c)
-	{
-		const cc::rect sb = c.screen_bounds();
-		kit.button(kit.style_of(hb::client::button_layout::small), text, {sb.x, sb.y, sb.w, sb.h}, c.is_highlighted(), m_alpha);
-	});
-	return button;
-}
-
-void DialogBox_DebugMenu::build_animation()
+void DialogBox_DebugMenu::build_animation(cc::panel* page)
 {
 	tune::tuning& view = tune::tuning::get();
 	const auto rehold = [this, &view](uint16_t object_id)
@@ -186,8 +143,8 @@ void DialogBox_DebugMenu::build_animation()
 			static_cast<hb::shared::direction::direction>(std::max(0, m_tune_dir->selected()) + 1), speed / 100.0, view.loop());
 	};
 
-	add_heading("Animation Tuning");
-	m_tune_entity = add_dropdown("Entity", [this, rehold, &view](int i)
+	m_rows.add_heading(page, "Animation Tuning");
+	m_tune_entity = m_rows.add_dropdown(page, "Entity", [this, rehold, &view](int i)
 	{
 		if (i >= 1 && i <= static_cast<int>(m_tune_ids.size()))
 			rehold(m_tune_ids[i - 1]);
@@ -196,7 +153,7 @@ void DialogBox_DebugMenu::build_animation()
 	});
 	m_tune_entity->set_options({"None"});
 
-	m_tune_action = add_dropdown("Action", [rehold, &view](int)
+	m_tune_action = m_rows.add_dropdown(page, "Action", [rehold, &view](int)
 	{
 		if (view.object_id() != 0)
 			rehold(view.object_id());
@@ -206,14 +163,14 @@ void DialogBox_DebugMenu::build_animation()
 		actions.push_back(tune_action_name(action));
 	m_tune_action->set_options(std::move(actions), hb::shared::action::Type::Attack);
 
-	m_tune_dir = add_dropdown("Facing", [rehold, &view](int)
+	m_tune_dir = m_rows.add_dropdown(page, "Facing", [rehold, &view](int)
 	{
 		if (view.object_id() != 0)
 			rehold(view.object_id());
 	});
 	m_tune_dir->set_options(std::vector<std::string>(std::begin(tune_dirs), std::end(tune_dirs)), 4);
 
-	m_tune_speed = add_dropdown("Speed", [&view](int i)
+	m_tune_speed = m_rows.add_dropdown(page, "Speed", [&view](int i)
 	{
 		view.set_speed(tune_speeds[std::clamp(i, 0, static_cast<int>(std::size(tune_speeds)) - 1)] / 100.0);
 	});
@@ -222,34 +179,34 @@ void DialogBox_DebugMenu::build_animation()
 		speeds.push_back(std::format("{}%", speed));
 	m_tune_speed->set_options(std::move(speeds));
 
-	m_checks.emplace_back(add_check("Loop", [&view](bool on) { view.set_loop(on); }), [&view] { return view.loop(); });
-	m_checks.emplace_back(add_check("Paused", [&view](bool on) { view.set_paused(on); }), [&view] { return view.paused(); });
-	add_info("Frame", [&view]
+	m_rows.track(m_rows.add_check(page, "Loop", [&view](bool on) { view.set_loop(on); }), [&view] { return view.loop(); });
+	m_rows.track(m_rows.add_check(page, "Paused", [&view](bool on) { view.set_paused(on); }), [&view] { return view.paused(); });
+	m_rows.add_info(page, "Frame", [&view]
 	{
 		return view.object_id() != 0 ? std::format("{} ({} ms a frame)", view.frame(), view.frame_ms()) : std::string("-");
 	});
 
 	// Step: show the previous or next frame, paused
-	add_label("Step Frame");
+	m_rows.add_label(page, "Step Frame");
 	for (const int step : {-1, 1})
 	{
-		add_button(step < 0 ? ctl_x : ctl_x + 36, 32, step < 0 ? "<" : ">")->set_on_click([&view, step](int)
+		m_rows.add_button(page, step < 0 ? ctl_x : ctl_x + 36, 32, step < 0 ? "<" : ">")->set_on_click([&view, step](int)
 		{
 			view.seek(std::max(0, view.frame() + step));
 		});
 	}
-	m_row_y += row_h;
+	m_rows.skip_row();
 
-	add_label("Clips");
-	add_button(ctl_x, 68, "Reload")->set_on_click([this, &view](int)
+	m_rows.add_label(page, "Clips");
+	m_rows.add_button(page, ctl_x, 68, "Reload")->set_on_click([this, &view](int)
 	{
 		const bool loaded = tune::library::get().load("contents/animations.json");
 		view.restart();
 		m_tune_reload = loaded ? "Loaded" : "Failed (see the log)";
 	});
-	add_button(ctl_x + 72, 68, "Release")->set_on_click([&view](int) { view.release(); });
-	m_row_y += row_h;
-	add_info("Last Reload", [this] { return m_tune_reload; });
+	m_rows.add_button(page, ctl_x + 72, 68, "Release")->set_on_click([&view](int) { view.release(); });
+	m_rows.skip_row();
+	m_rows.add_info(page, "Last Reload", [this] { return m_tune_reload; });
 }
 
 // =============================================================================
@@ -304,17 +261,13 @@ void DialogBox_DebugMenu::sync_animation()
 	m_tune_speed->set_selected(speed_row);
 }
 
-bool DialogBox_DebugMenu::any_list_open() const
-{
-	return std::any_of(m_lists.begin(), m_lists.end(), [](const cc::dropdown* list) { return list->is_open(); });
-}
-
 cc::input_state DialogBox_DebugMenu::controls_input()
 {
 	namespace input = hb::shared::input;
 	cc::input_state state;
 	// The wheel as a level: the deltas this dialog has seen (update_all runs once per presented frame)
-	m_wheel_total += input::get_mouse_wheel_delta();
+	m_wheel_delta = input::get_mouse_wheel_delta();
+	m_wheel_total += m_wheel_delta;
 	state.mouse_wheel = m_wheel_total;
 
 	const bool left = input::is_mouse_button_down(input::MouseButton::Left);
@@ -345,17 +298,22 @@ void DialogBox_DebugMenu::on_update()
 	m_alpha = hb::client::dialog_alpha(config_manager::get().is_dialog_transparency_enabled());
 
 	sync_animation();
-	for (auto& [box, get] : m_checks)
-		box->set_checked(get());
-	for (auto& [label, control] : m_label_links)
-		label->set_enabled(control->is_enabled());
+	m_rows.sync_checks();
+	m_rows.sync_labels();
 	// The kit skins draw at the control's opacity: the dialog transparency setting
 	m_frame->walk([this](cc::control& c) { c.set_opacity(m_alpha); });
+	m_tabs->layout();
 
 	m_input = controls_input();
 	if (!m_input.mouse_left_down)
 		m_is_scroll_selected = false;
+	// The wheel: an open list scrolls itself (the collection hands it the wheel); otherwise this dialog's own
+	const bool list_open = any_list_open();
+	const int wheel = m_wheel_delta;
 	m_controls.update(m_input, GameClock::get_time_ms());
+	m_tabs->handle_drag(m_input.mouse_y);
+	if (wheel != 0 && !list_open && !any_list_open())
+		m_tabs->handle_wheel(wheel > 0 ? 1 : -1);
 }
 
 void DialogBox_DebugMenu::on_draw()
@@ -369,7 +327,7 @@ void DialogBox_DebugMenu::on_draw()
 	const int reach = kit.text_width("title_red", title) / 2 + 22;
 	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
 	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
-	frame.inset(pane);
+	m_tabs->draw_fields(frame);
 	m_controls.render();
 }
 
@@ -404,8 +362,7 @@ bool DialogBox_DebugMenu::on_enable(int, int64_t, int, const char*)
 
 bool DialogBox_DebugMenu::on_disable()
 {
-	for (cc::dropdown* list : m_lists)
-		list->close();
+	m_rows.close_lists();
 	return true;
 }
 #endif

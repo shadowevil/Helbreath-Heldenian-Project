@@ -321,6 +321,9 @@
     <ClInclude Include="dialog_box_debug_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="menu_tab_kit.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="dialog_box_text.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
@@ -968,6 +971,9 @@
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_debug_menu.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="menu_tab_kit.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_text.cpp">
