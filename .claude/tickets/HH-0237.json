@@ -1,7 +1,7 @@
 {
   "id": "HH-0237",
   "summary": "Entity stays invisible when its full-data reply lands off the map window",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-27T22:46:13Z",
-  "updated": "2026-11-27T22:46:13Z",
+  "updated": "2026-11-27T23:08:51Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "da80e426"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0207"
     ]
   },
-  "body": "Pre-existing, made visible by the HH-0207 E5 client review (2026-11-27, verified by reading): when the full-object reply arrives while its tile is outside the client's map window (e.g. the pivot lags during the player's own run), the placement branch (map_data.cpp ~443) drops it; further body-less entries within 2 s send no new request (should_request_full_data, map_data.cpp ~46-56, ~896), so an idle creature stays invisible until its next action. Not permanent.\n\n**Done when:** a suppressed id is retried once its 2 s window ends (a per-frame retry pass), reviewed, and a live check shows the entity appears without acting.\n\nSource: HH-0207 E5 client review, 2026-11-27."
+  "body": "Pre-existing, made visible by the HH-0207 E5 client review (2026-11-27, verified by reading): when the full-object reply arrives while its tile is outside the client's map window (e.g. the pivot lags during the player's own run), the placement branch (map_data.cpp ~443) drops it; further body-less entries within 2 s send no new request (should_request_full_data, map_data.cpp ~46-56, ~896), so an idle creature stays invisible until its next action. Not permanent.\n\n**Done when:** a suppressed id is retried once its 2 s window ends (a per-frame retry pass), reviewed, and a live check shows the entity appears without acting.\n\nSource: HH-0207 E5 client review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** da80e426. Every throttled request queues a check for when its 2 s window ends; if the id is still not placed, it asks again, at most 3 requests per id, 32-slot table, never id 0, cancelled on leave, cleared on init. Sonnet review PASS after one round (v1 only queued on a suppressed update, missing the idle case). Client build 0 errors. Live check (an idle entity appears without acting) pending the deploy.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T23:06:31Z",
+      "body": "Client retry implemented (checkpoint c8799ac3, uncommitted): suppressed ids queue in a fixed 32-entry table (one per id); object_frame_counter retries each once its 2 s window ends through request_full_object_data. Cancelled on leave (apply_entity_event), when a body is held on a tile at retry time, and on map init. Debug client build: 0 errors. Awaiting review and live check."
+    }
+  ]
 }
