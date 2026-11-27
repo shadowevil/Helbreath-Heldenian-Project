@@ -2,7 +2,7 @@
   "id": "HH-0187",
   "summary": "RequestInitData accepted from a connection with no loaded character",
   "status": "open",
-  "severity": "low",
+  "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
   "tags": [
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T11:45:00Z",
-  "updated": "2026-11-27T11:45:00Z",
+  "updated": "2026-11-27T11:57:00Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0176"
     ]
   },
-  "body": "request_init_data_handler (sources/server/game.cpp:1846-1874, as of 2026-11-27) never checks m_is_init_complete. Its name check passes when the client's name and the packet's name are both blank, so a connection that never logged in can go on into sending init data. Since HH-0176 any save for such a client is skipped, but the path itself should refuse.\n\nFound by reading, in the HH-0176 Opus review. Not reproduced.\n\n**Done when:** request_init_data_handler refuses a client whose character is not loaded, and a raw-socket test on a scratch server shows that it is refused.\n\nSource: HH-0176 review, 2026-11-27.\n"
+  "body": "request_init_data_handler (sources/server/game.cpp:1846-1874, as of 2026-11-27) never checks m_is_init_complete. Its name check passes when the client's name and the packet's name are both blank, so a connection that never logged in can go on into sending init data. Since HH-0176 any save for such a client is skipped, but the path itself should refuse.\n\nFound by reading, in the HH-0176 Opus review. Not reproduced.\n\n**Done when:** request_init_data_handler refuses a client whose character is not loaded, and a raw-socket test on a scratch server shows that it is refused.\n\nSource: HH-0176 review, 2026-11-27.\n\n**Severity raised, 2026-11-27 (pm):** the editor's baseline on a scratch server shows one unauthenticated RequestInitData frame (blank names) gets 65,790 bytes of init data back and then the server process exits. That makes it a remote crash, not a low gap.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T11:56:40Z",
+      "body": "**Baseline before the fix, 2026-11-27** (client editor; scratch server only, nothing edited yet). This is worse than \"not reproduced\".\n\n**Setup:** a scratch server running the current Debug Server.exe (before any HH-0187 change), ports 2513/9921, with read-only backups of the live databases. One raw TCP connection that never logged in sent a single 64-byte frame: key 0, `RequestInitData` (0x05080404), blank names. Script: `.claude/scratch/editor/hh0187/raw_init.py`.\n\n**Result (measured):**\n- The server answered with **65,790 bytes** of init data to that never-logged-in connection.\n- The server **process then exited**. `server.log` ends at \"Client 1: connected from 127.0.0.1\", and there was nothing on stderr. The process was gone within seconds; I found it already exited when I went to stop it by PID.\n- I have no crash dump, so the exact fault is unverified. The likely cause is the init-data path running with no character loaded: map index -1 and empty lists.\n\n**What it means:** one unauthenticated packet appears to take the game server down. I recommend raising the severity and that the PM decide whether this goes first.\n\n**Planned fix (held until HH-0186 is committed, since it is in game.cpp):**\n- After the null check, `request_init_data_handler` refuses a client whose `m_is_init_complete` is false. It logs a security warning and deletes the client unsaved.\n- `init_player_data` sets that flag in the same call that sends the init-player response, so a real client's follow-up request always has it set.\n- 3.82 had no such check either: its handler compared only the names. So this is an addition beyond 3.82.\n- Test after the fix: the same raw script should get the connection closed with no init data, the server should stay up, and a normal login should still work."
+    }
+  ]
 }
