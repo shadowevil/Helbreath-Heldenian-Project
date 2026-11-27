@@ -222,7 +222,7 @@ namespace hb::client
 		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
-		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id"},
+		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3517,6 +3517,11 @@ namespace hb::client
 	//     (x, y) (default the player's tile) with target_id (default 0) as the object under the cursor; the server
 	//     snaps the aim to that object when it stands within auto-aim range of (x, y). Sent only: no cast motion goes
 	//     first, so the server's own gates (mastery, mana, the 1 s cast rate) still decide
+	//   attack_burst {x, y, n, move, attack_type, target_id}: n Attack requests (move: true sends AttackMove) at tile
+	//     (x, y), 1..in_flight_capacity, back to back with no lock between them, to check the server's swing burst
+	//     limit (HH-0235). The facing is the direction toward (x, y); target_id defaults to the entity standing on
+	//     that tile (0 if none), attack_type to 0. Sent only: no swing is animated and no step predicted, so the
+	//     later requests are the server's to accept or refuse. Shares the 10 s burst cooldown
 	//   status: the reply fields only
 	// short: true (step and cast) sends the request one byte short of its struct instead, sent only
 	// (no prediction, no in-flight entry, no reply): the server refuses it as forged and adds a violation, 1000 to a
@@ -3544,9 +3549,10 @@ namespace hb::client
 		};
 		if (name != "status")
 		{
-			if (name != "step" && name != "burst" && name != "forge_origin" && name != "cast")
+			if (name != "step" && name != "burst" && name != "forge_origin" && name != "cast"
+				&& name != "attack_burst")
 			{
-				error = "'action' must be \"step\", \"burst\", \"forge_origin\", \"cast\" or \"status\"";
+				error = "'action' must be \"step\", \"burst\", \"forge_origin\", \"cast\", \"attack_burst\" or \"status\"";
 				return true;
 			}
 			if (player.m_hp <= 0 || teleport_manager::get().is_requested() || teleport_manager::get().is_active()
@@ -3591,6 +3597,73 @@ namespace hb::client
 						static_cast<int16_t>(magic), static_cast<uint16_t>(target_id));
 				}
 				result["sent_bytes"] = static_cast<int>(sizeof(hb::net::PacketCommandCastMagic)) - (send_short ? 1 : 0);
+				write_status();
+				return true;
+			}
+			if (name == "attack_burst")
+			{
+				int target_x = 0;
+				int target_y = 0;
+				int count = 1;
+				int attack_type = 0;
+				int target_id = 0;
+				bool attack_move = false;
+				if (!read_int(args, "x", true, 0, std::numeric_limits<int16_t>::max(), target_x, error)
+					|| !read_int(args, "y", true, 0, std::numeric_limits<int16_t>::max(), target_y, error)
+					|| !read_int(args, "n", true, 1, motion_test_max_burst, count, error)
+					|| !read_int(args, "attack_type", false, 0, std::numeric_limits<int16_t>::max(), attack_type, error)
+					|| !read_bool(args, "move", attack_move, error))
+				{
+					return true;
+				}
+				const auto attack_dir = CMisc::get_next_move_dir(player.m_player_x, player.m_player_y,
+					static_cast<short>(target_x), static_cast<short>(target_y));
+				if (attack_dir == 0)
+				{
+					error = "attack_burst needs a target tile other than the player's own";
+					return true;
+				}
+				const auto now = std::chrono::steady_clock::now();
+				if (g_motion_test_last_burst && now - *g_motion_test_last_burst < motion_test_burst_cooldown)
+				{
+					const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+						motion_test_burst_cooldown - (now - *g_motion_test_last_burst));
+					error = std::format("one burst per {} ms: cooldown_ms {}", motion_test_burst_cooldown.count(), left.count());
+					return true;
+				}
+				// the object on the tile, as a click would send it, unless the caller names one
+				if (args.find("target_id") != args.end())
+				{
+					if (!read_int(args, "target_id", true, 0, std::numeric_limits<uint16_t>::max(), target_id, error))
+					{
+						return true;
+					}
+				}
+				else if (in_map_window(*active_game.m_map_data, target_x, target_y))
+				{
+					std::string owner_name;
+					short owner_type = 0;
+					hb::shared::entity::PlayerStatus owner_status{};
+					uint16_t owner_id = 0;
+					if (active_game.m_map_data->get_owner(static_cast<short>(target_x), static_cast<short>(target_y), owner_name,
+						&owner_type, &owner_status, &owner_id) && owner_type != 0)
+					{
+						target_id = owner_id;
+					}
+				}
+				g_motion_test_last_burst = now;
+				player.m_player_dir = attack_dir;
+				const uint16_t swing = attack_move ? hb::shared::action::Type::AttackMove : hb::shared::action::Type::Attack;
+				for (int sent = 0; sent < count; ++sent)
+				{
+					active_game.send_motion(swing, attack_dir, CGame::motion_payload{
+						.target_x = static_cast<int16_t>(target_x),
+						.target_y = static_cast<int16_t>(target_y),
+						.attack_type = static_cast<int16_t>(attack_type),
+						.target_id = static_cast<uint16_t>(target_id)});
+				}
+				result["target_id"] = target_id;
+				result["dir"] = static_cast<int>(attack_dir);
 				write_status();
 				return true;
 			}

@@ -497,3 +497,4 @@ Attack burst tightened (HH-0202): from standing still the server now accepts at 
 Network (HH-0207): the server now sends a player's queued messages in one write instead of one write each; Debug servers get a `traffic <char>` console command that shows that player's message rates.
 Haste removed (d-056): the Haste spell was not in the original game; the spell, its status and its speed-up are gone.
 Internal (HH-0207 E3-E4): the server's entity broadcast moved into one entity_stream module and the client parses entity messages into one event before applying them; no gameplay change. Send-failure log lines now cover every send under one 5 s throttle.
+Test tooling (HH-0235): the Debug client bridge can send a burst of attacks (motion_test action=attack_burst) to check the server's attack limit.
