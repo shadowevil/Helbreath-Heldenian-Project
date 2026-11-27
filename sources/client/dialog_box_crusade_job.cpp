@@ -1,4 +1,5 @@
 #include "dialog_box_crusade_job.h"
+#include "bitmap1_text_styles.h"
 #include "game.h"
 #include "packet_send_helpers.h"
 
@@ -38,9 +39,9 @@ void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 
 	// Help button
 	if (mouse_in(btn_help))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 	else
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 }
 
 void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)

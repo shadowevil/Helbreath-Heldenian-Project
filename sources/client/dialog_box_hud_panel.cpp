@@ -1,4 +1,5 @@
 #include "dialog_box_hud_panel.h"
+#include "bitmap1_text_styles.h"
 #include "game.h"
 #include "packet_send_helpers.h"
 
@@ -254,10 +255,10 @@ void DialogBox_HudPanel::draw_super_attack_overlay()
 
 	// draw super attack count text at bottom-right of combat button area
 	std::string txt = std::format("{}", player().m_super_attack_left);
-	if (mastered)
-		hb::shared::text::draw_text_aligned(GameFont::Bitmap1, btnX, btnY, btnW, btnH, txt.c_str(), hb::shared::text::TextStyle::with_integrated_shadow(hb::shared::render::Color(255, 255, 255)), hb::shared::text::Align::BottomRight);
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Bitmap1, btnX, btnY, btnW, btnH, txt.c_str(), hb::shared::text::TextStyle::with_highlight(GameColors::BmpBtnActive), hb::shared::text::Align::BottomRight);
+	// 3.82 (d-048): PutString_SprFont2, the integrated shadow, in either colour
+	const auto color = mastered ? hb::client::bitmap1_text::super_attack : hb::client::bitmap1_text::super_attack_unmastered;
+	hb::shared::text::draw_text_aligned(GameFont::Bitmap1, btnX, btnY, btnW, btnH, txt.c_str(),
+		hb::shared::text::TextStyle::with_integrated_shadow(color), hb::shared::text::Align::BottomRight);
 }
 
 void DialogBox_HudPanel::on_draw()

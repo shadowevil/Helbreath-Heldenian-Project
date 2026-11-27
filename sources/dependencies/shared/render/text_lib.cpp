@@ -111,12 +111,13 @@ static BitmapTextParams StyleToBitmapParams(const TextStyle& style)
 	return params;
 }
 
-// Calculate brightened highlight color
+// The highlight copy's colour: 3.82's PutString_SprFont drew it with the tint raised by 11,7,6 in RGB565 units,
+// which is +90, +28, +49 in 8 bits (11 * 255 / 31, 7 * 255 / 63, 6 * 255 / 31; HH-0161)
 static void GetHighlightColor(const TextStyle& style, uint8_t& hr, uint8_t& hg, uint8_t& hb)
 {
 	hr = static_cast<uint8_t>(std::min(255, static_cast<int>(style.color.r) + 90));
-	hg = static_cast<uint8_t>(std::min(255, static_cast<int>(style.color.g) + 55));
-	hb = static_cast<uint8_t>(std::min(255, static_cast<int>(style.color.b) + 50));
+	hg = static_cast<uint8_t>(std::min(255, static_cast<int>(style.color.g) + 28));
+	hb = static_cast<uint8_t>(std::min(255, static_cast<int>(style.color.b) + 49));
 }
 
 // A pixel font drawn as the bitmap fonts draw: the shadow copies opaque black (Integrated: near-black at

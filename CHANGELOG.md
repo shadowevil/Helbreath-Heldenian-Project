@@ -309,3 +309,5 @@ Server internals, world database phase 1 (HH-0144): the server now builds `db/wo
 Server internals, world database (HH-0144): when the server is switched to read its game content from `db/world.db`, it now reads through the same database connection the server already holds, instead of opening a second read-only one. The switch is still off, so content comes from gamedata.db and mapinfo.db as before. Gameplay is unchanged.
 
 Server internals, world database cut over (HH-0144): the server now loads all game content from `db/world.db` only and no longer opens `mapinfo.db`; the old read path and its switch are removed. A missing or empty `migrations/world/` folder now stops the server at start with a clear message. gamedata.db keeps only formulas, operator tables and the event schedule. Gameplay is unchanged.
+
+Black Chancery text keeps its 3.82 look (HH-0161, d-048): spell names in the Magic dialog and magic shop, and the Black Chancery buttons and labels in Exchange, Manufacture, Fishing, Crusade, NPC talk, Slates and the HUD, draw in the colours English 3.82 used, with its brighter copy one pixel to the right instead of the black drop shadow.

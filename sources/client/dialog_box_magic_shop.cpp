@@ -1,4 +1,5 @@
 #include "dialog_box_magic_shop.h"
+#include "bitmap1_text_styles.h"
 #include "game.h"
 #include "packet_send_helpers.h"
 
@@ -88,33 +89,19 @@ void DialogBox_MagicShop::draw_spell_list(short sX, short sY)
 			std::snprintf(txt, sizeof(txt), "%s", m_game->m_magic_cfg_list[c_pivot + i]->m_name.c_str());
 			CMisc::replace_string(txt, '-', ' ');
 
+			// The 3.82 colouring (d-048): learned dim, hovered white, the rest navy
+			hb::shared::render::Color color = hb::client::bitmap1_text::spell_name;
 			if (player().m_magic_mastery[c_pivot + i] != 0)
-			{
-				// Already mastered - purple color
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 24, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::positive));
-				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 200, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::positive));
-				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 241, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::positive));
-			}
+				color = hb::client::bitmap1_text::spell_name_dim;
 			else if ((mouse_x >= sX + 24) && (mouse_x <= sX + 24 + 135) &&
 				(mouse_y >= sY + 70 + yloc) && (mouse_y <= sY + 70 + 14 + yloc))
-			{
-				// Hovering - white color
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 44, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
-				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 220, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
-				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 261, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
-			}
-			else
-			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 44, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 220, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-				mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX - 20 + 261, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-			}
+				color = hb::client::bitmap1_text::spell_name_hover;
+			const auto style = hb::client::bitmap1_text::style(color);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 24, sY + 70 + yloc, txt, style);
+			mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_2);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 200, sY + 70 + yloc, mana.c_str(), style);
+			mana = std::format("{:3}", m_game->m_magic_cfg_list[c_pivot + i]->m_value_3);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 241, sY + 70 + yloc, mana.c_str(), style);
 			yloc += 18;
 		}
 	}

@@ -1,4 +1,5 @@
 ﻿#include "dialog_box_fishing.h"
+#include "bitmap1_text_styles.h"
 #include "game.h"
 #include "packet_send_helpers.h"
 
@@ -51,13 +52,13 @@ void DialogBox_Fishing::on_draw()
 		put_string(sX + 97, sY + 43, DRAW_DIALOGBOX_FISHING2, hb::client::dialog_text::role::value);
 
 		txt = std::format("{} %", m_catch_chance);
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::client::bitmap1_text::style(hb::client::bitmap1_text::fishing_chance));
 
 		// "Try Now!" button
 		if (mouse_in(btn_try_now))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		break;
 	}
 }

@@ -1,4 +1,5 @@
 ﻿#include "dialog_box_magic.h"
+#include "bitmap1_text_styles.h"
 #include "config_manager.h"
 #include "game.h"
 #include "magic_casting_system.h"
@@ -105,30 +106,18 @@ void DialogBox_Magic::on_draw()
 			mana_cost = magic_casting_system::get().get_mana_cost(c_pivot + i);
 			int int_req = m_game->m_magic_cfg_list[c_pivot + i]->m_value_2;
 
+			// The 3.82 colouring (d-048)
+			hb::shared::render::Color color = hb::client::bitmap1_text::spell_name;
 			if (int_req > player_int)
-			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
-				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
-			}
+				color = hb::client::bitmap1_text::spell_name_int_low;
 			else if (mana_cost > player().m_mp)
-			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
-				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
-			}
+				color = hb::client::bitmap1_text::spell_name_dim;
 			else if ((mouse_x >= sX + 30) && (mouse_x <= sX + 240) && (mouse_y >= sY + 70 + yloc) && (mouse_y <= sY + 70 + 14 + yloc))
-			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
-				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::selected));
-			}
-			else
-			{
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-				mana = std::format("{:3}", mana_cost);
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));
-			}
+				color = hb::client::bitmap1_text::spell_name_hover;
+			const auto style = hb::client::bitmap1_text::style(color);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 30, sY + 70 + yloc, txt, style);
+			mana = std::format("{:3}", mana_cost);
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 206, sY + 70 + yloc, mana.c_str(), style);
 
 			yloc += 18;
 		}

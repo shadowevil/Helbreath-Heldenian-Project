@@ -1,4 +1,5 @@
 #include "dialog_box_status_overlay.h"
+#include "bitmap1_text_styles.h"
 #include "game.h"
 #include "global_def.h"
 #include "game_fonts.h"
@@ -103,8 +104,11 @@ void DialogBox_StatusOverlay::on_draw()
 
 	// A pulse: brightness rises and falls smoothly (raised cosine) instead of snapping back to dark
 	const double phase = static_cast<double>(GameClock::get_time_ms() % pulse_period_ms) / pulse_period_ms;
-	const int level = static_cast<int>(std::lround(127.5 * (1.0 - std::cos(2.0 * std::numbers::pi * phase))));
-	const auto style = hb::shared::text::TextStyle::with_integrated_shadow(hb::shared::render::Color(level, level, 0));
+	// The pulse is ours; its peak is 3.82's "Level Up" (PutString_SprFont tint 250,250,0, which saturates red and
+	// green, d-048), the tint rising to the channels' full 31 / 63 and back, drawn as 3.82 drew the face
+	const double rise = 0.5 * (1.0 - std::cos(2.0 * std::numbers::pi * phase));
+	const auto style = hb::client::bitmap1_text::style(hb::client::bitmap1_text::from_tint(
+		static_cast<int>(std::lround(31.0 * rise)), static_cast<int>(std::lround(63.0 * rise)), 0));
 
 	for (const row& r : m_rows)
 	{

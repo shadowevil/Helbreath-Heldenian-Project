@@ -1,4 +1,5 @@
 ﻿#include "dialog_box_exchange.h"
+#include "bitmap1_text_styles.h"
 #include "dialog_box_confirm_exchange.h"
 #include "dialog_box_item_drop_amount.h"
 #include "cursor_target.h"
@@ -84,7 +85,7 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 245, DRAW_DIALOGBOX_EXCHANGE9, hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE10, hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE11, hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 == -1) && (m_slots[4].v1 != -1)) {
 			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE12, hb::client::dialog_text::role::label);
@@ -93,7 +94,7 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 260, DRAW_DIALOGBOX_EXCHANGE15, hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE16, hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE17, hb::client::dialog_text::role::label);
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_off));
 		}
 		else if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
 			put_aligned_string(sX, sX + size_x, sY + 215, DRAW_DIALOGBOX_EXCHANGE18, hb::client::dialog_text::role::label);
@@ -103,15 +104,15 @@ void DialogBox_Exchange::on_draw()
 			put_aligned_string(sX, sX + size_x, sY + 275, DRAW_DIALOGBOX_EXCHANGE22, hb::client::dialog_text::role::label);
 			put_aligned_string(sX, sX + size_x, sY + 290, DRAW_DIALOGBOX_EXCHANGE23, hb::client::dialog_text::role::label);
 			if (mouse_in(btn_exchange))
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 			else
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + 220, sY + 310, "Exchange", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		}
 		if (mouse_in(btn_cancel)
 			&& (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ConfirmExchange) == false))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 450, sY + 310, "Cancel", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 		break;
 
 	case mode::confirmed:

@@ -42,6 +42,13 @@
 - Decided: the client's default display setting has vsync on; the software frame cap remains the fallback when vsync is off or ineffective.
 - Recorded in: HH-0141.
 
+## d-048 Black Chancery text keeps the 3.82 colouring
+
+- Date: 2026-11-26.
+- Quote: "The spell name text is wrong from the original - can you make it return to the original coloring?" then "That was meant to be specifically for that font face - black chancery should be the exception as usually it is for specific things".
+- Decided: d-046's unified styles apply to the default font face. Text in Black Chancery (Bitmap1, the old sprite font 000) is the exception: it keeps its original 3.82 colouring and highlight, the spell names included.
+- Recorded in: HH-0161.
+
 ## d-039 No bitmap fonts; every font is a TrueType font
 
 - Date: 2026-11-26.

@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "game_screen.h"
+#include "bitmap1_text_styles.h"
 #include "dialog_box.h"   // draw_kit_notice_frame, kit_layout
 #include "event_list_manager.h"
 #include "game.h"
@@ -56,7 +57,8 @@ void IGameScreen::put_aligned_string(int x1, int x2, int iY, const char* string,
 
 void IGameScreen::put_string_spr_font(int iX, int iY, const char* str, uint8_t r, uint8_t g, uint8_t b)
 {
-    hb::shared::text::draw_text(GameFont::Bitmap1, iX, iY, str, hb::shared::text::TextStyle::with_highlight(hb::shared::render::Color(r, g, b)));
+    // r, g, b are a 3.82 PutString_SprFont tint (d-048)
+    hb::shared::text::draw_text(GameFont::Bitmap1, iX, iY, str, hb::client::bitmap1_text::style(hb::client::bitmap1_text::from_tint(r, g, b)));
 }
 
 void IGameScreen::draw_version()

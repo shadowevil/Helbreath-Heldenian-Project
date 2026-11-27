@@ -1,4 +1,5 @@
 ﻿#include "dialog_box_manufacture.h"
+#include "bitmap1_text_styles.h"
 #include "cursor_target.h"
 #include "dialog_box_npc_action_query.h"
 #include "game.h"
@@ -180,8 +181,8 @@ void DialogBox_Manufacture::draw_alchemy_waiting(short sX, short sY)
 	}
 
 	if ((mouse_x >= sX + adj_x + 60) && (mouse_x <= sX + adj_x + 153) && (mouse_y >= sY + adj_y + 175) && (mouse_y <= sY + adj_y + 195))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::try_now_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 }
 
 void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
@@ -228,7 +229,7 @@ void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
 		d.sprite->draw(sX + adj_x + 55 + 45 * 2 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
-	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::client::dialog_text::style(hb::client::dialog_text::role::body));
+	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::client::bitmap1_text::style(hb::client::bitmap1_text::creating));
 
 	if ((time - m_anim_timer) > 1000)
 	{
@@ -442,18 +443,18 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		put_aligned_string(sX, sX + size_x, sY + adj_y + 260 + 75, DRAW_DIALOGBOX_SKILLDLG17, hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_back_mfg))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
-		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 
 		if (mouse_in(btn_manufacture)) {
 			if (m_recipe_valid == 1)
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::manufacture_off));
 		}
 		else {
 			if (m_recipe_valid == 1)
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::dialog_text::style(hb::client::dialog_text::role::disabled));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::manufacture_off));
 		}
 	}
 	else {
@@ -461,8 +462,8 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		put_aligned_string(sX, sX + size_x, sY + adj_y + 215 + 75, DRAW_DIALOGBOX_SKILLDLG19, hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG20, hb::client::dialog_text::role::label);
 		if (mouse_in(btn_back_mfg))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
-		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 	}
 }
 
@@ -630,8 +631,8 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	}
 
 	if (mouse_in(btn_back_mfg))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 }
 
 void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
@@ -676,8 +677,8 @@ void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
 	}
 
 	if ((mouse_x >= sX + adj_x + 60) && (mouse_x <= sX + adj_x + 153) && (mouse_y >= sY + adj_y + 175) && (mouse_y <= sY + adj_y + 195))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::dialog_text::style(hb::client::dialog_text::role::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::try_now_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 }
 
 void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
@@ -749,7 +750,7 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 		}
 	}
 
-	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::client::dialog_text::style(hb::client::dialog_text::role::body));
+	hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 60, sY + adj_y + 175, "Creating...", hb::client::bitmap1_text::style(hb::client::bitmap1_text::creating));
 
 	if ((time - m_anim_timer) > 1000)
 	{

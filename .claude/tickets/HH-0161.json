@@ -1,0 +1,100 @@
+{
+  "id": "HH-0161",
+  "summary": "Black Chancery (Bitmap1) text back to its 3.82 colouring, spell names included (d-048)",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T01:25:50Z",
+  "updated": "2026-11-27T02:00:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-11-26: \"The spell name text is wrong from the original - can you make it return to the original coloring?\" Since HH-0151 (40b55f3d, d-046) the Magic dialog spell list draws with the unified roles (value white, selected yellow, warning salmon, disabled tan, all with the drop shadow) in Bitmap1.\n\n3.82 (DrawDialogBox_Magic, local copy .claude/scratch/coordinator/game382.cpp): the name drawn with PutString twice 1 px apart in x (no shadow): normal RGB(8,0,66), hovered RGB(255,255,255), mana too low RGB(41,16,41); the mana number in the sprite font tinted (1,1,8) / (250,250,250) / (5,5,5). No int-requirement state existed in 3.82 (ours is an addition).\n\n**Done when:** the Magic dialog (and any other spell-name list that used the same 3.82 colours, such as the magic shop, checked against 3.82) draws spell names in the 3.82 colours, verified on screen.\n\nSource: user report 2026-11-26; 3.82 source above. Ruling d-048.\n\n**Scope widened, 2026-11-26:** the user: \"That was meant to be specifically for that font face - black chancery should be the exception as usually it is for specific things\". Every Bitmap1 (Black Chancery) draw returns to its 3.82 colouring and highlight, not only the spell names (d-048).\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T02:00:43Z",
+      "body": "Editor, 2026-11-26. Two Mode 1 cycles, built, not committed.\n\n**Finding (3.82 source):** CMisc::bCheckIMEString (Original-Helbreath/History, community/3.82-bundle/Sources/Client/Misc.cpp:122) returns TRUE for all-ASCII text, so the `== FALSE` branch of DrawDialogBox_Magic / _MagicShop (PutString twice, RGB(8,0,66) / (255,255,255) / (41,16,41)) is the Korean path. English names took PutString_SprFont: the black sheet-000 glyphs plus a tint in RGB565 units (Sprite.cpp PutSpriteRGB, Wmain.cpp G_iAddTable clamp 1..31 / 1..63) over a +1,0 copy tinted 11,7,6 more. That is Bitmap1 + TextStyle::with_highlight. Tint (1,1,8) gives RGB(8,4,66), (5,5,5) RGB(41,20,41), (250,250,250) white.\n\n**Ruling widened (d-048):** every GameFont::Bitmap1 draw returns to its 3.82 colouring. Palette: sources/client/bitmap1_text_styles.h (from_tint / from_rgb plus named colours).\n\n- Cycle 1: bitmap1_text_styles.h (new), dialog_box_magic.cpp, dialog_box_magic_shop.cpp.\n- Cycle 2: crusade_job, exchange, fishing, hud_panel, manufacture, npc_talk, slates, status_overlay, game_screen.\n- Additions without a 3.82 counterpart: spell_name_int_low RGB(100,10,10), 3.82's warning-notice red; the status overlay pulse (ours), whose peak is 3.82's Level Up tint.\n- Not changed: screen_test.cpp (a test screen).\n\n**Unverified on screen:** no test character knows a spell. The magic shop needs a teleport to the Wizard Tower."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "3.82 spell-name colours",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the 3.82 English draw path",
+          "status": "done",
+          "started": "2026-11-27T01:36:53Z",
+          "done": "2026-11-27T01:36:53Z"
+        },
+        {
+          "id": "S2",
+          "title": "Magic dialog colours",
+          "status": "done",
+          "started": "2026-11-27T01:36:54Z",
+          "done": "2026-11-27T01:36:54Z"
+        },
+        {
+          "id": "S3",
+          "title": "Magic shop colours",
+          "status": "done",
+          "started": "2026-11-27T01:36:54Z",
+          "done": "2026-11-27T01:36:54Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-11-27T01:36:54Z",
+          "done": "2026-11-27T01:36:54Z"
+        },
+        {
+          "id": "S5",
+          "title": "On-screen check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Every Bitmap1 draw back to 3.82 (widened d-048)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Palette in bitmap1_text_styles.h",
+          "status": "done",
+          "started": "2026-11-27T01:55:46Z",
+          "done": "2026-11-27T01:55:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Cycle 2: the other 9 files",
+          "status": "done",
+          "started": "2026-11-27T01:55:46Z",
+          "done": "2026-11-27T01:55:46Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-11-27T01:55:47Z",
+          "done": "2026-11-27T01:55:47Z"
+        }
+      ]
+    }
+  ]
+}
