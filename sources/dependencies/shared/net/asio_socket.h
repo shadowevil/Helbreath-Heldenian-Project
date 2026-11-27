@@ -28,6 +28,7 @@
 #include <vector>
 #include <string>
 #include <optional>
+#include <memory>
 #include <functional>
 #include <mutex>
 #include <atomic>
@@ -156,7 +157,10 @@ using MessageCallback = std::function<void(int socketIndex, const char* data, si
 using ErrorCallback = std::function<void(int socketIndex, int errorCode)>;
 using AcceptCallback = std::function<void(asio::ip::tcp::socket peer)>;
 
-class ASIOSocket
+// The async chains (start_async_read, send_msg_async) and close_async need the socket owned by a
+// std::shared_ptr: each pending handler holds it, so an aborted read or write never completes on a destroyed
+// socket (HH-0178). shared_ptr rather than unique_ptr because asio handlers must co-own what they touch.
+class ASIOSocket : public std::enable_shared_from_this<ASIOSocket>
 {
 public:
 	// Constructor takes a reference to an external io_context (from IOServicePool)
@@ -186,7 +190,8 @@ public:
 	int send_msg(char* data, size_t size, char key = 0);
 	int send_msg_blocking_mode(char* buf, int nbytes);
 
-	// Async sending (posts to strand, builds frame, chains async_write)
+	// Async sending (posts to strand, builds frame, chains async_write). Only on a shared_ptr-owned socket in async
+	// mode: with async mode off (closing, or never started) the frame is dropped
 	int send_msg_async(char* data, size_t size, char key = 0);
 
 	// Receiving (synchronous path for polling mode)
@@ -202,9 +207,14 @@ public:
 	// --- Async mode (server) ---
 	void set_socket_index(int idx) { m_socket_index = idx; }
 	void set_callbacks(MessageCallback onMessage, ErrorCallback onError);
+	// Refused (stderr line, nothing started) when the socket is not owned by a std::shared_ptr.
 	void start_async_read();
 	void start_async_accept(AcceptCallback callback);
+	// Ends the async chains; a read or write it aborts reports nothing (no error callback, no message).
 	void cancel_async();
+	// Ends the connection from any thread: async reporting stops at once, then the cancel and close run on the
+	// socket's strand, after any handler that is re-arming a read. Needs shared_ptr ownership.
+	void close_async();
 
 	// Public state
 	int  m_WSAErr = 0;

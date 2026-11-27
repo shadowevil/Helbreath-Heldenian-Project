@@ -113,6 +113,9 @@ private:
 struct SocketErrorEvent {
 	int socket_index;
 	int error_code;
+	// The client connection that reported it (never 0 for a client slot), so an event that arrives after its slot
+	// was reused is ignored
+	std::uint64_t connection_id = 0;
 };
 
 } // namespace hb::shared::net

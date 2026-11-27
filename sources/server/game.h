@@ -599,6 +599,8 @@ public:
 	char            m_msg_buffer[hb::shared::limits::MsgBufferSize+1];
 
 	int   m_total_clients, m_max_clients, m_total_game_server_clients, m_total_game_server_max_clients;
+	// The last id handed to a client connection (CClient::m_connection_id); main thread only, 0 is never used
+	std::uint64_t m_last_connection_id = 0;
 	int   m_total_bots, m_max_bots, m_total_game_server_bots, m_total_game_server_max_bots;
 	hb::time::local_time m_max_user_sys_time{};
 

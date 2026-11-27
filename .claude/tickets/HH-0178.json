@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T09:08:03Z",
-  "updated": "2026-11-27T09:49:45Z",
+  "updated": "2026-11-27T10:21:05Z",
   "links": {
     "commits": [],
     "files": [],
@@ -31,6 +31,11 @@
       "author": "server",
       "at": "2026-11-27T09:49:45Z",
       "body": "**2026-11-27 (server-editor): fix written, tested; uncommitted, awaiting review.**\n\nFix (guard checkpoints 9a127fd4 and eb2d3508):\n- `asio_socket.h/.cpp` (Shared): `ASIOSocket` derives from `std::enable_shared_from_this`; both async read handlers capture `self = shared_from_this()`, so the socket outlives an aborted read; each handler returns at once when `m_async_mode` is false (`cancel_async()` cleared it, release/acquire), so a read cancelled on purpose reports no error and delivers no message.\n- `client.h/.cpp`: `CClient::m_socket` is a `std::shared_ptr` (`make_shared`), no manual delete; new `m_connection_id`.\n- `game.cpp` accept: the message callback holds a `std::weak_ptr` to the socket (no ownership cycle, no raw pointer); the error callback carries the connection id. `wmain.cpp` `DrainErrorQueue` ignores an error event whose connection id no longer matches the slot's client (stale event after slot reuse).\n- `concurrent_msg_queue.h`: `SocketErrorEvent` gains `connection_id` (default 0 = any).\n\nEvidence (measured, scratch server, copy of player.db):\n- Probe build WITHOUT the fix: first round of 8 pre-login timeouts -> 4 handlers on a dead socket, then Segmentation fault (exit 139).\n- Same probe ON TOP of the fix: 3 rounds of 8 pre-login timeouts (24) and a suspended-client timeout -> 0 probe lines, no crash, server alive; the timeout save landed (Tz4423 created_at 03:49:13, new position 120,152).\n- Fix build without probe: 24 pre-login timeouts, slots 1-8 freed and reused every round, 0 errors; suspended-client timeout for Tz4423, then a new login took slot 1 right after and stayed in the world 40 s (no stale error kicked it); a normal disconnect then saved (created_at 03:36:18, position 118,150).\n- Builds: Windows Server + Client Debug succeeded (0 errors); Linux server and client nodeploy rc=0."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T10:21:05Z",
+      "body": "**2026-11-27 (server-editor): review round 1 applied; uncommitted, back to review.**\n\n- Write path: the `send_msg_async` posted lambda and the `async_write` completion now capture `self = shared_from_this()`, and both return before touching anything when the socket was cancelled on purpose. `send_msg_async` has no callers in server or client today (measured, grep), so no async write can be pending in practice.\n- Thread safety: new `ASIOSocket::close_async()`. It clears `m_async_mode` at once, then posts cancel + `close_connection` onto the socket's strand with a self capture, so the close runs after any handler that is re-arming a read. It falls back to a direct cancel when no `shared_ptr` owns the socket; the destructor keeps the direct path. `~CClient` calls it, which covers `delete_client`, the failed-send paths and shutdown; `delete_client` no longer cancels itself.\n- `start_async_read` refuses with a stderr line when the socket is not `shared_ptr`-owned. Error events from a client slot must carry a non-zero connection id. The counter is the `CGame` member `m_last_connection_id`. The class comment says why it is `shared_ptr`.\n\nEvidence (measured, scratch server, copy of player.db):\n- Probe on top of the fix, counting read, write and post handlers: 24 pre-login timeouts -> 24 \"read_header after cancel (quiet return)\" lines, 0 on a dead socket, no crash. Suspended in-world Tz4423 timed out with 1 quiet read return and nothing on a dead socket. A new login then took slot 1 and stayed in the world 48 s. A normal disconnect saved (created_at 04:04:34, position 117,151).\n- Clean fix build: 8 pre-login timeouts with the server alive. 8 sockets closed early disconnected normally (`disconnected, async error=-127` for slots 1-8), so the non-zero id path works.\n- Builds: Windows Server + Client Debug succeeded; Linux server and client nodeploy rc=0."
     }
   ]
 }

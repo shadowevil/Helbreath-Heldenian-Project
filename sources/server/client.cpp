@@ -17,8 +17,7 @@ CClient::CClient(asio::io_context& ctx)
 {
  
 
-	m_socket = 0;
-	m_socket = new class hb::shared::net::ASIOSocket(ctx, hb::server::config::ClientSocketBlockLimit);
+	m_socket = std::make_shared<hb::shared::net::ASIOSocket>(ctx, hb::server::config::ClientSocketBlockLimit);
 	m_socket->init_buffer_size(hb::shared::limits::MsgBufferSize);
 
 	std::memset(m_profile, 0, sizeof(m_profile));
@@ -314,8 +313,10 @@ CClient::CClient(asio::io_context& ctx)
 
 CClient::~CClient()
 {
-	if (m_socket != 0)
-		delete m_socket;
+	// On every path that deletes a client (delete_client, failed sends, shutdown): pending handlers hold the
+	// socket until they end aborted and report nothing; the cancel and close run on its strand (HH-0178)
+	if (m_socket != nullptr)
+		m_socket->close_async();
 
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{

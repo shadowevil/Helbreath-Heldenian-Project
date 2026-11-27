@@ -536,7 +536,7 @@ bool CGame::accept(class hb::shared::net::ASIOSocket* x_sock)
 					m_client_list[i]->m_recent_attack_time = m_client_list[i]->m_auto_exp_time = m_client_list[i]->m_speed_hack_check_time =
 					m_client_list[i]->m_afk_activity_time = GameClock::GetTimeMS();
 
-				x_sock->accept(m_client_list[i]->m_socket);
+				x_sock->accept(m_client_list[i]->m_socket.get());
 
 				std::memset(m_client_list[i]->m_ip_address, 0, sizeof(m_client_list[i]->m_ip_address));
 				m_client_list[i]->m_socket->get_peer_address(m_client_list[i]->m_ip_address);
@@ -705,9 +705,17 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 			// Set up async callbacks and start async read
 			m_client_list[i]->m_socket->set_socket_index(i);
 			{
-				hb::shared::net::ASIOSocket* sock = m_client_list[i]->m_socket;
+				const std::uint64_t connection_id = ++m_last_connection_id;
+				m_client_list[i]->m_connection_id = connection_id;
+				// The callbacks run on an I/O thread and may outlive this client: they hold no owning reference
+				std::weak_ptr<hb::shared::net::ASIOSocket> weak_sock = m_client_list[i]->m_socket;
 				m_client_list[i]->m_socket->set_callbacks(
-					[this, sock](int idx, const char* data, size_t size, char key) {
+					[this, weak_sock](int idx, const char* data, size_t size, char key) {
+						const auto sock = weak_sock.lock();
+						if (!sock)
+						{
+							return;
+						}
 						// Fast-track ping: respond immediately from I/O thread for accurate latency
 						if (size >= sizeof(hb::net::PacketCommandCheckConnection)) {
 							const auto* hdr = reinterpret_cast<const hb::net::PacketHeader*>(data);
@@ -739,9 +747,9 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 						}
 						put_msg_queue(Source::Client, (char*)data, size, idx, key);
 					},
-					[](int idx, int err) {
+					[connection_id](int idx, int err) {
 						extern hb::shared::net::ConcurrentQueue<hb::shared::net::SocketErrorEvent> G_errorQueue;
-						G_errorQueue.push(hb::shared::net::SocketErrorEvent{idx, err});
+						G_errorQueue.push(hb::shared::net::SocketErrorEvent{idx, err, connection_id});
 					}
 				);
 			}
@@ -3541,10 +3549,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 
 	m_total_clients--;
 
-	// Cancel async operations before freeing the socket
-	if (m_client_list[client_h]->m_socket != 0)
-		m_client_list[client_h]->m_socket->cancel_async();
-
+	// ~CClient ends the socket's async work (close_async, HH-0178)
 	delete m_client_list[client_h];
 	m_client_list[client_h] = 0;
 

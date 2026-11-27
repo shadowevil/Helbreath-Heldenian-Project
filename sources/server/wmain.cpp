@@ -95,7 +95,9 @@ void DrainErrorQueue()
 	hb::shared::net::SocketErrorEvent evt;
 	while (G_errorQueue.pop(evt)) {
 		if (evt.socket_index > 0 && evt.socket_index < MaxClients) {
-			if (G_pGame->m_client_list[evt.socket_index] != nullptr) {
+			// An event from an earlier connection whose slot a new client now holds is stale: drop it
+			const CClient* client = G_pGame->m_client_list[evt.socket_index];
+			if (client != nullptr && evt.connection_id != 0 && evt.connection_id == client->m_connection_id) {
 				hb::logger::log("Client {}: disconnected, async error={} ({}) char={}", evt.socket_index, evt.error_code, G_pGame->m_client_list[evt.socket_index]->m_ip_address, G_pGame->m_client_list[evt.socket_index]->m_char_name);
 				G_pGame->delete_client(evt.socket_index, true, true);
 			}

@@ -590,7 +590,10 @@ int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 	std::vector<char> frame = encode_frame(data, size, key);
 
 	// Post to strand to serialize with other writes
-	asio::post(m_strand, [this, buf = std::move(frame)]() mutable {
+	asio::post(m_strand, [this, self = shared_from_this(), buf = std::move(frame)]() mutable {
+		if (!m_async_mode.load(std::memory_order_acquire)) {
+			return;
+		}
 		bool wasEmpty = m_asyncWriteQueue.empty();
 		if (m_asyncWriteQueue.size() >= MAX_ASYNC_WRITE_QUEUE) {
 			// Queue full - invoke error callback
@@ -625,7 +628,12 @@ void ASIOSocket::do_async_write()
 
 	asio::async_write(m_socket, asio::buffer(front.data(), front.size()),
 		asio::bind_executor(m_strand,
-			[this](const asio::error_code& ec, std::size_t /*bytesWritten*/) {
+			[this, self = shared_from_this()](const asio::error_code& ec, std::size_t /*bytesWritten*/) {
+				// Cancelled on purpose (the owner is closing this connection): report nothing
+				if (!m_async_mode.load(std::memory_order_acquire)) {
+					m_async_write_in_progress = false;
+					return;
+				}
 				if (ec) {
 					m_async_write_in_progress = false;
 					if (m_onError) {
@@ -734,7 +742,7 @@ void ASIOSocket::close_connection()
 
 void ASIOSocket::cancel_async()
 {
-	m_async_mode.store(false, std::memory_order_relaxed);
+	m_async_mode.store(false, std::memory_order_release);
 
 	asio::error_code ec;
 	if (m_socket.is_open()) {
@@ -743,6 +751,26 @@ void ASIOSocket::cancel_async()
 	if (m_acceptor.is_open()) {
 		m_acceptor.cancel(ec);
 	}
+}
+
+//////////////////////////////////////////////////////////////////////
+// close_async - end the connection from any thread (see the header)
+//////////////////////////////////////////////////////////////////////
+
+void ASIOSocket::close_async()
+{
+	// Handlers already running see this and stop reporting; the socket itself is only touched on the strand,
+	// which also orders the close after a handler that is re-arming a read
+	m_async_mode.store(false, std::memory_order_release);
+	const auto self = weak_from_this().lock();
+	if (!self) {
+		cancel_async();
+		return;
+	}
+	asio::post(m_strand, [self]() {
+		self->cancel_async();
+		self->close_connection();
+	});
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -761,16 +789,25 @@ void ASIOSocket::set_callbacks(MessageCallback onMessage, ErrorCallback onError)
 
 void ASIOSocket::start_async_read()
 {
-	m_async_mode.store(true, std::memory_order_relaxed);
+	// The read handlers co-own the socket (shared_from_this): without a shared_ptr owner that would throw later
+	if (weak_from_this().expired()) {
+		std::fprintf(stderr, "ASIOSocket::start_async_read refused: the socket is not owned by a std::shared_ptr\n");
+		return;
+	}
+	m_async_mode.store(true, std::memory_order_release);
 	do_async_read_header();
 }
 
 void ASIOSocket::do_async_read_header()
 {
-	// Read exactly 3 bytes: [key:1][size:2]
+	// Read exactly 3 bytes: [key:1][size:2]. The handler holds the socket (see the class comment).
 	asio::async_read(m_socket, asio::buffer(m_asyncRcvBuffer.data(), 3),
 		asio::bind_executor(m_strand,
-			[this](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+			[this, self = shared_from_this()](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+				// Cancelled on purpose (the owner is closing this connection): report nothing
+				if (!m_async_mode.load(std::memory_order_acquire)) {
+					return;
+				}
 				if (ec) {
 					if (m_onError) {
 						int errCode = sock::Event::SocketError;
@@ -815,7 +852,10 @@ void ASIOSocket::do_async_read_body(size_t bodySize)
 	// Read body into buffer starting at offset 3 (after header)
 	asio::async_read(m_socket, asio::buffer(m_asyncRcvBuffer.data() + 3, bodySize),
 		asio::bind_executor(m_strand,
-			[this, bodySize](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+			[this, self = shared_from_this(), bodySize](const asio::error_code& ec, std::size_t /*bytesRead*/) {
+				if (!m_async_mode.load(std::memory_order_acquire)) {
+					return;
+				}
 				if (ec) {
 					if (m_onError) {
 						int errCode = sock::Event::SocketError;

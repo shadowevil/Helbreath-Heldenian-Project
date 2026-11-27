@@ -375,3 +375,5 @@ Server internals (HH-0149): the admin, command-permission and ban-list store is 
 The manufacture dialog no longer reads outside the inventory after a successful build (HH-0073): the built item's type the server sends is kept on its own instead of in the slot field, and the result line compares it with the material type, as 3.82 does. Testing builds: a manufacture_test bridge command forces the dialog's states.
 
 The client loads the manufacture recipes at startup, as 3.82 did (HH-0179), so the recipe list is no longer empty; it shows an error and stops if contents/bitemcfg.txt is missing or broken. Recipe item names still need matching to the item list (HH-0181) before manufacturing works.
+
+Fixed a server crash when a client timed out (HH-0178): a cancelled network read or write could finish after its connection was freed. Sockets are now kept alive by their pending operations, closed on their own network thread, and an error from an old connection can no longer remove the player who took its slot.

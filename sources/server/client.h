@@ -12,7 +12,9 @@
 #include "magic.h"
 #include "global_def.h"
 #include "net_constants.h"
+#include <cstdint>
 #include <fstream>
+#include <memory>
 #include <vector>
 #include <string>
 #include <set>
@@ -186,7 +188,11 @@ public:
 	
 	int   m_penalty_block_year, m_penalty_block_month, m_penalty_block_day; // v1.4
 
-	class hb::shared::net::ASIOSocket * m_socket;
+	// Shared: pending async reads and writes and the posted close hold it too, so they can end after this client is
+	// gone (HH-0178)
+	std::shared_ptr<hb::shared::net::ASIOSocket> m_socket;
+	// Which connection this slot holds; socket error events carry it so a stale one is ignored (HH-0178)
+	std::uint64_t m_connection_id = 0;
 
 	int   m_rating;
 
