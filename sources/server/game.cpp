@@ -5292,6 +5292,7 @@ void CGame::chat_msg_handler_gsm(int msg_type, int v1, char* name, char* data, s
 	chatPkt.chat_type = static_cast<uint8_t>(msg_type);
 
 	char* cp = temp + sizeof(hb::net::PacketChatMsg);
+	msg_size = std::min(msg_size, sizeof(temp) - sizeof(hb::net::PacketChatMsg) - 1);
 	memcpy(cp, data, msg_size);
 	cp += msg_size;
 
@@ -9620,7 +9621,7 @@ void CGame::check_and_notify_player_connection(int client_h, char* pMsg, uint32_
 	std::memset(player_location, 0, sizeof(player_location));
 	std::memset(name, 0, sizeof(name));
 	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, pMsg, size);
+	memcpy(buff, pMsg, std::min<size_t>(size, sizeof(buff) - 1));
 
 	token = strtok(buff, seps);
 	token = strtok(NULL, seps);
@@ -9649,10 +9650,10 @@ void CGame::set_player_profile(int client_h, char* pMsg, size_t msg_size)
 	
 
 	if (m_client_list[client_h] == 0) return;
-	if ((msg_size - 7) <= 0) return;
+	if (msg_size <= 7) return;
 
 	std::memset(temp, 0, sizeof(temp));
-	memcpy(temp, (pMsg + 7), msg_size - 7);
+	memcpy(temp, (pMsg + 7), std::min(msg_size - 7, sizeof(temp) - 1));
 
 	for(int i = 0; i < 256; i++)
 		if (temp[i] == ' ') temp[i] = '_';
@@ -9674,7 +9675,7 @@ void CGame::get_player_profile(int client_h, char* pMsg, size_t msg_size)
 
 	std::memset(name, 0, sizeof(name));
 	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, pMsg, msg_size);
+	memcpy(buff, pMsg, std::min(msg_size, sizeof(buff) - 1));
 
 	token = strtok(buff, seps);
 	token = strtok(NULL, seps);
@@ -10109,7 +10110,7 @@ void CGame::set_player_reputation(int client_h, char* pMsg, char value, size_t m
 
 	std::memset(name, 0, sizeof(name));
 	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, pMsg, msg_size);
+	memcpy(buff, pMsg, std::min(msg_size, sizeof(buff) - 1));
 
 	token = strtok(buff, seps);
 	token = strtok(NULL, seps);
@@ -12895,14 +12896,14 @@ void CGame::request_join_party_handler(int client_h, char* data, size_t msg_size
 	if ((msg_size) <= 0) return;
 
 	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, data, msg_size);
+	memcpy(buff, data, std::min(msg_size, sizeof(buff) - 1));
 
 	token = strtok(buff, seps);
 
 	token = strtok(NULL, seps);
 	if (token != 0) {
 		std::memset(name, 0, sizeof(name));
-		strcpy(name, token);
+		std::memcpy(name, token, std::min(std::strlen(token), sizeof(name) - 1));
 	}
 	else return;
 

@@ -1457,7 +1457,7 @@ void WarManager::manual_start_heldenian_mode(int client_h, char* data, size_t ms
 		SysTime = hb::time::local_time::now();
 
 		std::memset(buff, 0, sizeof(buff));
-		memcpy(buff, data, msg_size);
+		memcpy(buff, data, std::min(msg_size, sizeof(buff) - 1));
 		token = strtok(NULL, seps);
 		token = strtok(NULL, seps);
 		if (token != 0) {
@@ -2099,7 +2099,8 @@ void WarManager::set_summon_mob_action(int client_h, int mode, size_t msg_size, 
 
 	case 2:
 		if ((msg_size) <= 0) return;
-		memcpy(buff, data, msg_size);
+		std::memset(buff, 0, sizeof(buff));
+		memcpy(buff, data, std::min(msg_size, sizeof(buff) - 1));
 
 		token = strtok(NULL, seps);
 		token = strtok(NULL, seps);

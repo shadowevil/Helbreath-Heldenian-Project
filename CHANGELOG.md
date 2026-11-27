@@ -465,3 +465,5 @@ Anti-aliasing is back (HH-0206), the way Helbreath-SDL offers it: System menu se
 Packet size checks (HH-0210, HH-0211 server half): the server and the client refuse a message too short to hold its header, and every server handler now checks what actually arrived before reading it; a forged short message is logged and counted, and repeated ones disconnect. Normal play's shorter command layouts are still accepted.
 
 Debug Menu tabs (HH-0208, test builds only): the Debug Menu has the System Menu's left-hand tab column and takes any number of tabs, with marks when some are scrolled out of view; Animation Tuning is its first tab. Both menus now build their tabs and rows from one shared kit.
+
+Server hardening (HH-0217): eight old server handlers that copied a received message into a fixed buffer without a limit now bound the copy. None of them is reached in play today.
