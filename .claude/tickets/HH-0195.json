@@ -1,7 +1,7 @@
 {
   "id": "HH-0195",
   "summary": "Vestigial _lsock with a lifetime-unsafe async connect; dead socket-event and sync accept paths",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,28 @@
   ],
   "author": "pm",
   "created": "2026-11-27T13:21:46Z",
-  "updated": "2026-11-27T13:21:46Z",
+  "updated": "2026-11-27T13:33:07Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "cd1c4567"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0194"
     ]
   },
-  "body": "The server's _lsock (sources/server/game.cpp:1085-1087, as of 2026-11-27) is created and async-connected, then only deleted (:841, :9185); nothing polls it or uses it after the connect. The async connect handler (asio_socket.cpp:199-202) captures a raw this and writes plain bools on a pool thread, so deleting _lsock while the connect is pending runs the handler on a freed object.\n\nThe same review found apparently dead code: on_client_socket_event (game.cpp:768-800) and the synchronous accept/accept_login paths (game.cpp:485, :516) have no live callers.\n\n**Done when:** _lsock is removed (or its connect handler made lifetime-safe with atomic flags), the dead paths are removed or shown live, and the server builds on Windows and Linux with a normal login still working.\n\nSource: HH-0192/HH-0194 Opus review, 2026-11-27.\n"
+  "body": "The server's _lsock (sources/server/game.cpp:1085-1087, as of 2026-11-27) is created and async-connected, then only deleted (:841, :9185); nothing polls it or uses it after the connect. The async connect handler (asio_socket.cpp:199-202) captures a raw this and writes plain bools on a pool thread, so deleting _lsock while the connect is pending runs the handler on a freed object.\n\nThe same review found apparently dead code: on_client_socket_event (game.cpp:768-800) and the synchronous accept/accept_login paths (game.cpp:485, :516) have no live callers.\n\n**Done when:** _lsock is removed (or its connect handler made lifetime-safe with atomic flags), the dead paths are removed or shown live, and the server builds on Windows and Linux with a normal login still working.\n\nSource: HH-0192/HH-0194 Opus review, 2026-11-27.\n\n**Closed, 2026-11-27:** review PASS (no remaining references; hunks on function boundaries; _lsock never read or written beyond the connect; the logout-hack check was already dead). Windows and GCC builds clean; scratch login, walk and disconnect save fine. Commit cd1c4567.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T13:30:09Z",
+      "body": "**2026-11-27 (server-editor): ready for review, checkpoint 7843b90c, not committed.** Diff: `game.cpp` +1/-228, `game.h` +0/-6 (measured).\n\nRemoved:\n- `_lsock` (member, two `= 0` inits, the create + `connect()` + `init_buffer_size()` in `init()`, and both deletes). History (`git log -S`): from the initial import efa485bb, where the game server did `_lsock->bConnect(m_cGameServerAddr, m_iLogServerPort, WM_ONLOGSOCKETEVENT)` to its own log port and read replies in a log-socket event handler; that reader is long gone. In this tree the connect ran in `init()` (`wmain.cpp:262`), before the login listener opened (`:283`) and before the pool started (`:294`), so it was refused at startup and never retried (derived; consistent with 0 open login sockets measured on startup in the HH-0192 runs). Nothing read it.\n- `CGame::accept_login`, `CGame::accept` (synchronous accept paths), `CGame::on_client_socket_event`, and `CGame::on_client_read` (called only by `on_client_socket_event`). Grep over `sources/` (excluding third-party) shows no callers of any of them (measured). One stale comment in `msg_process` updated.\n\n| check | status |\n|---|---|\n| Windows Debug server build | verified, 0 errors |\n| Linux GCC server build | verified, 0 warnings/errors, game.cpp recompiled |\n| scratch server (2513/9921, copied DBs): startup leaves only the listener on 2513 | verified |\n| real client (muted): login, enter Bd5686, walk, disconnect save (138,41) | verified |\n| graceful server shutdown (the `~`/cleanup paths that lost the `_lsock` deletes) | unverified (servers stopped by PID) |\n\nLeft unused in the Shared API, not changed (as briefed): `ASIOSocket::connect()` (its only caller was `_lsock`), `block_connect()` (no callers), `accept(ASIOSocket*)` (only the removed sync accepts), and the connect-completion branch at the top of `Poll()`, whose plain bools the connect handler writes on a pool thread (`asio_socket.cpp:199-202` before this change). A follow-up could drop them; the client compiles `asio_socket.cpp` but uses none.\n\nFinding: the removed `on_client_socket_event` held the only \"Logout hack\" security warning (disconnect within 1 s of `m_logout_hack_check`). The live async disconnect path (`wmain.cpp` `DrainErrorQueue` -> `delete_client`) never logs it, so that check has been inactive since the async socket switch (derived from code). Worth a ticket if the warning is wanted.\n\nAlso: `check_connection_handler`'s default `already_responded = false` is now used by no caller (the only remaining call passes `true`); left as is."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T13:31:46Z",
+      "body": "**2026-11-27 (server-editor), follow-up:** measured by grep: `CClient::m_logout_hack_check` is now write-only (set in `combat_manager.cpp:487, 954, 2520`, initialised in `client.cpp:55`, read nowhere), and the \"Logout hack\" warning has no other site. No `->accept(`/`.accept(` call remains in `sources/server`, and `.claude/docs` names none of the removed symbols."
+    }
+  ]
 }
