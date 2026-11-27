@@ -1,0 +1,77 @@
+{
+  "id": "HH-0163",
+  "summary": "Spell cast shout above the head: font size does not match 3.82",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T01:27:40Z",
+  "updated": "2026-11-27T02:05:14Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-11-26: \"Also the above the head spell font size is incorrect as compared to the original - can we match it?\" The cast shout (\"Fire Ball!\") is drawn in sources/client/floating_text_manager.cpp ~319 with GameFont::Default, twice 1 px apart, colour GameColors::UISpellNameRed.\n\n3.82 (DrawChatMsgBox types 41/42, .claude/scratch/coordinator/game382.cpp): PutString (the default GDI font) twice 1 px apart at sY - 65 - iLoc, colour RGB(180,30,30), centred with a 4 px per ASCII letter estimate (so about 8 px per letter wide). The size of the 3.82 default font and how today's GameFont::Default compares are not yet measured.\n\n**Done when:** the shout matches 3.82 glyph size (cap height and advance per letter at native scale, measured against a 3.82 reference) and colour, verified on screen.\n\nSource: user report 2026-11-26.\n\n**User evidence, 2026-11-26:** screenshot build/screenshots/hh0163/user_berserk_now.png (\"Berserk!\" above the head). The user: \"See the text is too small and not matching prior to the font change\". So the reference is also how the shout looked before the font change; find that commit (the switch of GameFont::Default to its current TTF) and compare.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T02:00:43Z",
+      "body": "Editor, 2026-11-26. Built, not committed.\n\n**Finding:** the HH-0161 IME branch repeats here. In DrawChatMsgBox types 41/42 an ASCII name passes bCheckIMEString, so English 3.82 drew the shout with PutString_SprFont3 type 0: the large sprite font 003, now GameFont::SprFont3_0 (Deathblow). The text was red (tint m_wR[14]*4 from RGB(75,8,8)), opaque, over a 0,+1 / +1,+1 shadow. PutString in RGB(180,30,30), drawn twice, was the Korean path. HH-0084 (097b7a28) took that Korean path, and that change is the \"font change\" the user means. Before it, the shout was SprFont3 with a two-point shadow in Red4x.\n\n**PutString font:** CreateFont(16, ..., NONANTIALIASED_QUALITY, VARIABLE_PITCH, \"Comic Sans MS\"), from Original-Helbreath/History community/3.82-bundle/Sources/Client/DXC_ddraw.cpp:161. DXC_ddraw::_GetBackBufferDC selects it (SelectObject at line 561), so PutString uses it. It is the only CreateFont the org's code search returns. That search is not exhaustive.\n\n**Measured** (\"Berserk!\"; 3.82 by GDI with the same CreateFont, ours by FreeType at the configured sizes):\n- 3.82 GDI Comic Sans 16 (Korean path): advance 43 px (5.4/char), 'B' 8 px tall.\n- Now (Default, Wine Tahoma 12): advance 44 px (5.5/char), 'B' 9 px tall. This already matches the Korean-path size.\n- Before HH-0084 (SprFont3_0, Deathblow 16, the English path): advance 61 px (7.6/char), 'B' 10 px tall. 3.82's 4 px-per-letter centring (half of about 8 px) fits this font.\n\n**Fix:** the shout is drawn again in SprFont3_0 with the two-point shadow in Red4x, additive, as before HH-0084. It stays centred on its measured width (HH-0104). Comic Sans is not shipped.\n\n**Unverified on screen:** no test character can cast."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T02:05:14Z",
+      "body": "Correction and addition (editor). HH-0090, which brought Deathblow, landed after HH-0084, so the shout before HH-0084 was drawn from the original sprite sheet 003. That sheet, type 0, measured from working/archive/interface/sprite_fonts/003.png and manifest_before.json, gives \"Berserk!\" an advance of 61 px (7.6/char) and a 'B' 10 px tall. \"Fire Ball!\" is 68 px with an 'F' 10 px tall. Deathblow 16 matches the sheet exactly. Wine Tahoma became the Default font in 9cfd510e, which predates HH-0084, so the Default-font change never touched the shout. The visible size change came from HH-0084 moving the shout off the sprite font."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Shout size as English 3.82",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the 3.82 English draw and the font history",
+          "status": "done",
+          "started": "2026-11-27T01:58:05Z",
+          "done": "2026-11-27T01:58:05Z"
+        },
+        {
+          "id": "S2",
+          "title": "Measure 3.82 GDI, before and now",
+          "status": "done",
+          "started": "2026-11-27T01:58:05Z",
+          "done": "2026-11-27T01:58:05Z"
+        },
+        {
+          "id": "S3",
+          "title": "Restore the sprite-font shout",
+          "status": "done",
+          "started": "2026-11-27T02:00:43Z",
+          "done": "2026-11-27T02:00:43Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-11-27T02:00:43Z",
+          "done": "2026-11-27T02:00:43Z"
+        },
+        {
+          "id": "S5",
+          "title": "On-screen check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

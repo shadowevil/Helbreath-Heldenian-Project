@@ -313,3 +313,5 @@ Server internals, world database cut over (HH-0144): the server now loads all ga
 Black Chancery text keeps its 3.82 look (HH-0161, d-048): spell names in the Magic dialog and magic shop, and the Black Chancery buttons and labels in Exchange, Manufacture, Fishing, Crusade, NPC talk, Slates and the HUD, draw in the colours English 3.82 used, with its brighter copy one pixel to the right instead of the black drop shadow.
 
 UI text shadows stay even at scaled windows (HH-0162): text and its drop shadow were snapped to the screen grid separately, so at window sizes like 1366x768 some lines got a 2 px shadow and others 1 px. The shadow and the panel-kit copies now keep a fixed whole-pixel offset from the text, so every line matches and text stays sharp.
+
+The spell shout over the head is back to its 3.82 look (HH-0163): the large red sprite-style font with its shadow, as English 3.82 drew it, instead of the smaller default font.

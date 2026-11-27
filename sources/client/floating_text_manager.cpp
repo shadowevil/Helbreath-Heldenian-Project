@@ -318,14 +318,15 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 	else if (msg.m_category == floating_text::Category::Notify &&
 	         msg.m_notify_type == notify_text_type::magic_cast_name)
 	{
-		// Spell-cast shout as 3.82 drew it (DrawChatMsgBox types 41/42): the default font, drawn twice 1 px apart
-		// in x, no shadow. Centred on the width the TTF draws (HH-0104): 3.82's 4 px-per-letter estimate
-		// matched its wider font and leaves this one left of the head
-		const int x = sX - hb::shared::text::measure_text(GameFont::Default, msg.m_text.c_str()).width / 2;
+		// Spell-cast shout as English 3.82 drew it (DrawChatMsgBox types 41/42, HH-0163): an ASCII name passes
+		// bCheckIMEString, so PutString_SprFont3 type 0, the large sprite font (now SprFont3_0), red, not
+		// translucent (bTrans FALSE), drawn additive like the sprite-font block, over its 0,+1 and +1,+1 shadow.
+		// The default font in RGB(180,30,30) drawn twice was the Korean path.
+		// Centred on the measured width (HH-0104)
+		const int x = sX - hb::shared::text::measure_text(GameFont::SprFont3_0, msg.m_text.c_str()).width / 2;
 		const int y = sY - params.m_start_offset_y - rise;
-		const auto style = hb::shared::text::TextStyle::from_color(params.m_color);
-		hb::shared::text::draw_text(GameFont::Default, x, y, msg.m_text.c_str(), style);
-		hb::shared::text::draw_text(GameFont::Default, x + 1, y, msg.m_text.c_str(), style);
+		hb::shared::text::draw_text(GameFont::SprFont3_0, x, y, msg.m_text.c_str(),
+			hb::shared::text::TextStyle::with_two_point_shadow(params.m_color).with_additive());
 	}
 	else
 	{

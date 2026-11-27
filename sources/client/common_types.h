@@ -128,19 +128,10 @@ namespace GameColors
 	inline constexpr hb::shared::render::Color UIDmgYellow{ 255, 255, 20 };     // Damage text yellow (game.cpp)
 	inline constexpr hb::shared::render::Color UIDmgRed{ 255, 80, 80 };         // Damage text red (game.cpp)
 	inline constexpr hb::shared::render::Color UIBuildRed{ 180, 30, 30 };       // Build/craft warning (game.cpp)
-	inline constexpr hb::shared::render::Color UISpellNameRed{ 180, 30, 30 };   // Spell-cast shout, as 3.82 DrawChatMsgBox types 41/42
 	inline constexpr hb::shared::render::Color ChatEventGreen{ 130, 255, 130 }; // Event history green (game.cpp)
 	inline constexpr hb::shared::render::Color UISlatesPink{ 220, 140, 160 };   // Slates effect text (DialogBox_Slates)
 	inline constexpr hb::shared::render::Color UISlatesCyan{ 90, 220, 200 };    // Slates effect text (DialogBox_Slates)
 
-	// Bitmap font button colors
-	// hb::shared::text::TextStyle::with_highlight (various dialog boxes)
-	inline constexpr hb::shared::render::Color BmpBtnNormal{ 0, 0, 7 };         // Normal bitmap button (DialogBox_NpcTalk, DialogBox_Exchange, DialogBox_Manufacture, DialogBox_Slates)
-	inline constexpr hb::shared::render::Color BmpBtnHover{ 15, 15, 15 };       // Hover bitmap button (DialogBox_Exchange)
-	inline constexpr hb::shared::render::Color BmpBtnActive{ 10, 10, 10 };      // Active bitmap button (game.cpp, DialogBox_Manufacture)
-	inline constexpr hb::shared::render::Color BmpBtnBlue{ 16, 16, 30 };        // Blue bitmap button (DialogBox_Manufacture)
-	inline constexpr hb::shared::render::Color BmpBtnRed{ 20, 6, 6 };           // Red bitmap button (DialogBox_Manufacture)
-	inline constexpr hb::shared::render::Color BmpBtnFishRed{ 10, 0, 0 };       // Fishing button (DialogBox_Fishing)
 
 	// Minimap night colors (game.cpp CMisc::ColorTransfer)
 	inline constexpr hb::shared::render::Color NightBlueMid{ 50, 50, 100 };     // Night sky mid
