@@ -1,7 +1,7 @@
 {
   "id": "HH-0148",
   "summary": "DB phase 5: logistics database (chat + audit channels, retention purge)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-27T06:01:49Z",
+  "updated": "2026-11-27T06:11:39Z",
   "links": {
     "commits": [],
     "files": [],
@@ -27,6 +27,11 @@
       "author": "server",
       "at": "2026-11-27T05:51:30Z",
       "body": "Server editor, 2026-11-27: done, not committed. Checkpoints 19e2ad0e, 3dd9e3da, f9017b02, c3a3fae3.\n\n- logistics.db model (sources/server/db/logistics_schema.*):\n  - `chat_messages`: sent_at, channel (local, shout, faction, party, gm_broadcast, whisper, server_broadcast), from_character, to_character for whispers only, map, message.\n  - `audit_events`: logged_at, channel (the 8 d-044 channels), level, message.\n  - The channel stamp.\n  - The ensure step is shared with gamedata (`ensure_model` in world_schema.*).\n- Writer (sources/server/db/logistics_log.*):\n  - Rows are queued from any thread and written by the main thread in one transaction about once a second, then once more before the databases close.\n  - The queue is capped at 100000 rows; overflow is counted and logged.\n  - Purge: one bounded batch (5000 rows) per table, at boot, then hourly, every 5 s while a backlog remains. The age limit is the new key `logistics.retention_days` (default 7, live). staged/server/server.json is regenerated, and check_server_template.py passes.\n- Routing (server_log.cpp):\n  - trade, shop, bank, drops, crafting, upgrades, commands and security go to audit_events only: no text file, no server.log copy.\n  - Delivered chat lines are written by record_chat. The chat packet diagnostics stay on the chat channel, which now writes only to server.log.\n  - The direct commands.log write in game_chat_command.cpp now uses the commands channel.\n  - items_misc and log_events stay text logs, because d-044 does not name them.\n- showchat prints the last N lines from chat_messages. It used to tail chat.log in a new window; the Windows-API code is gone.\n- Scratch checks:\n  - Verified on Windows: the boot creates the tables; retention_days 3 from server.local.json is read; purge at boot removed the 10-day and 4-day rows and kept the 2-day and 0-day rows in both tables; config hashes unchanged.\n  - Verified on the Linux boot through a pty: `broadcast` wrote a chat_messages row and a commands audit row; `shutdown` wrote its audit row; showchat printed the rows; no audit lines appeared in server.log; no chat.log or other audit .log files were created.\n  - Derived, not verified: the other 7 audit channels use the same route; the hourly purge timer; the final flush at shutdown (the last row was already written by the 1 s timer)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T06:11:39Z",
+      "body": "Server editor, 2026-11-27: review fixes applied, not committed. Checkpoint f761eff3.\n\n- 1: a failed write logs one error, then writes every audit row of the batch to server.log as `[audit:<channel>] [<level>] message`. Chat rows are counted and lost.\n- 2: record_audit returns bool. A full queue drops its newest chat line to make room for an audit line; with no chat left to drop it returns false, and server_log.cpp writes the line to server.log under its channel tag.\n- 3: an accepting flag, set by set_logistics_connection and cleared first thing in close_logistics. While it is off, audit lines go to server.log and chat is dropped. The flag starts off, so audit lines logged before boot opens logistics.db (none are known) also go to server.log instead of waiting for the database.\n- 4: the purge SELECT has no ORDER BY.\n- 5: showchat turns control bytes (below 0x20, and 0x7F) into '?'; rows are stored unchanged.\n- 6: the model notes that chat text is stored as received, encoding unverified.\n- 7: showchat refuses trailing junk in the count, and prints nothing more after a read error (recent_chat_lines returns nullopt).\n- 9: .claude/docs/logging.md updated (4.8 KB).\n- 8, notes:\n  - The queue is written in one transaction, so one bad row rolls back the whole batch, chat and audit together; the audit rows then go to server.log.\n  - Adding an audit or chat channel means changing a CHECK in logistics_schema.cpp: the model is additive-only, so a widened CHECK on a file that already has rows needs care.\n- Scratch checks (Linux through a pty, Windows boot for the hashes):\n  - Verified: with a Python connection holding logistics.db's write lock for 20 s (busy timeout 5 s), `broadcast while locked` failed to write. server.log has the error line and `[WARN] [audit:commands] [LOG] broadcast: while locked`, and the row is not in the database.\n  - Verified: a stored row `bell\\x07esc\\x1b[31mred\\x7fdel` printed as `bell?esc?[31mred?del`.\n  - Verified: `showchat 5x` printed only the usage line.\n  - Verified: rows written before and after the lock landed in the database.\n  - Verified: hashes unchanged; Windows Debug 0 errors, 0 warnings; Linux clean.\n  - Unverified: filling the queue past 100,000 rows. The console cannot queue that many rows within the 1 s write interval, and there is no test hook (ruled out).\n  - Unverified: the server.log route before open and after close. No audit line was logged in either window during the runs."
     }
   ],
   "goals": [
