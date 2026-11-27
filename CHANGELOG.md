@@ -411,3 +411,5 @@ Security (HH-0187): one init-data request from a connection that never logged in
 Agent tooling (HH-0188): hb_driver's position-write no longer needs a logout proof from server log lines the SQLite server does not write; it needs the server stopped (the database closed), and its update only lands if the row still holds the position it read.
 
 Security (HH-0189): the Heldenian teleport request copied the packet's NPC name into a fixed stack buffer with no length limit, before any check, so one over-long packet from any connection overwrote the stack. The name is now read with a bound, and a connection with no loaded character is refused and logged.
+
+A character save updates the character row in place (HH-0185) instead of deleting and re-inserting it, so the delete no longer cascades through every table that references the character.

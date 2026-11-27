@@ -1138,7 +1138,7 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	hb::time::format_timestamp(sysTime, timestamp, sizeof(timestamp));
 
 	const char* upsertSql =
-		"INSERT OR REPLACE INTO characters("
+		"INSERT INTO characters("
 		" account_name, character_name, created_at, profile, location,"
 		" map_name, map_x, map_y, hp, mp, sp, level, rating, str, intl, vit, dex, mag, chr, luck, exp,"
 		" lu_pool, enemy_kill_count, pk_count, reward_gold, downskill_index, id_num1, id_num2, id_num3,"
@@ -1150,10 +1150,37 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 		" special_ability_time, locked_map_name, locked_map_time, crusade_job, crusade_guid,"
 		" construct_point, dead_penalty_time, party_id, gizon_item_upgrade_left,"
 		" underwear_type, hair_color, hair_style, skin_color"
-		// created_at keeps the row's creation time; the save time (?3) is used only when there is none (HH-0175).
-		// ?2 reuses the character name, so the parameter numbers after it are unchanged
-		") VALUES(?,?,COALESCE((SELECT created_at FROM characters WHERE character_name = ?2), ?),"
-		"?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);";
+		") VALUES(?,?,?,"
+		"?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+		// An upsert, not INSERT OR REPLACE: REPLACE deletes the row first, and every child table cascades on that
+		// delete (HH-0185). created_at is left out of the SET list, so it keeps the row's creation time; the save time
+		// bound for it is used only when the row is new. character_name is the key and is not rewritten.
+		" ON CONFLICT(character_name) DO UPDATE SET"
+		" account_name = excluded.account_name, profile = excluded.profile, location = excluded.location,"
+		" map_name = excluded.map_name, map_x = excluded.map_x, map_y = excluded.map_y, hp = excluded.hp,"
+		" mp = excluded.mp, sp = excluded.sp, level = excluded.level, rating = excluded.rating, str = excluded.str,"
+		" intl = excluded.intl, vit = excluded.vit, dex = excluded.dex, mag = excluded.mag, chr = excluded.chr,"
+		" luck = excluded.luck, exp = excluded.exp, lu_pool = excluded.lu_pool,"
+		" enemy_kill_count = excluded.enemy_kill_count, pk_count = excluded.pk_count,"
+		" reward_gold = excluded.reward_gold, downskill_index = excluded.downskill_index,"
+		" id_num1 = excluded.id_num1, id_num2 = excluded.id_num2, id_num3 = excluded.id_num3,"
+		" gender = excluded.gender, skin = excluded.skin, hairstyle = excluded.hairstyle,"
+		" haircolor = excluded.haircolor, underwear = excluded.underwear, hunger_status = excluded.hunger_status,"
+		" timeleft_rating = excluded.timeleft_rating, timeleft_force_recall = excluded.timeleft_force_recall,"
+		" timeleft_firm_staminar = excluded.timeleft_firm_staminar,"
+		" penalty_block_year = excluded.penalty_block_year, penalty_block_month = excluded.penalty_block_month,"
+		" penalty_block_day = excluded.penalty_block_day, quest_number = excluded.quest_number,"
+		" quest_id = excluded.quest_id, current_quest_count = excluded.current_quest_count,"
+		" quest_reward_type = excluded.quest_reward_type, quest_reward_amount = excluded.quest_reward_amount,"
+		" contribution = excluded.contribution, war_contribution = excluded.war_contribution,"
+		" quest_completed = excluded.quest_completed, special_event_id = excluded.special_event_id,"
+		" super_attack_left = excluded.super_attack_left, special_ability_time = excluded.special_ability_time,"
+		" locked_map_name = excluded.locked_map_name, locked_map_time = excluded.locked_map_time,"
+		" crusade_job = excluded.crusade_job, crusade_guid = excluded.crusade_guid,"
+		" construct_point = excluded.construct_point, dead_penalty_time = excluded.dead_penalty_time,"
+		" party_id = excluded.party_id, gizon_item_upgrade_left = excluded.gizon_item_upgrade_left,"
+		" underwear_type = excluded.underwear_type, hair_color = excluded.hair_color,"
+		" hair_style = excluded.hair_style, skin_color = excluded.skin_color;";
 
 	auto stmt = db->prepare(upsertSql);
 	if (!stmt)
@@ -1167,7 +1194,7 @@ bool save_character_snapshot(account_db* db, const CClient* client)
 	bool ok = true;
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_account_name);
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_char_name);
-	ok &= PrepareAndBindText(*stmt, idx++, timestamp); // only for a row without a created_at
+	ok &= PrepareAndBindText(*stmt, idx++, timestamp); // created_at of a new row only
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_profile);
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_location);
 	ok &= PrepareAndBindText(*stmt, idx++, client->m_map_name);
