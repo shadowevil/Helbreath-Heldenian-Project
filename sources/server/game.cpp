@@ -10851,9 +10851,9 @@ void CGame::delete_login_client(int h)
 	if (!_lclients[h])
 		return;
 
-	_lclients[h]->timeout_tm = GameClock::GetTimeMS();
-	_lclients_disconn.push_back(_lclients[h]);
-	//delete _lclients[h];
+	// Safe at once: a login socket is polled on this thread only and never starts async I/O, so no handler holds
+	// it (HH-0191)
+	delete _lclients[h];
 	_lclients[h] = nullptr;
 }
 

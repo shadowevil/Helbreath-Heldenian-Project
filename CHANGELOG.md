@@ -419,3 +419,5 @@ Server internals (HH-0180): each queued client message carries its connection's 
 Server internals (HH-0177): the player store's record types are snake_case (account_record, character_record, character_summary, character_state, item_row, bank_item_row, indexed_value, equipped_item) and the account_db alias is gone. No behaviour change.
 
 Login server (HH-0190): queued login messages carry their connection's id, so a request from a login connection that closed before it was handled is dropped rather than answered on (and then closing) a new connection in the same slot. Such a request is now not carried out at all: a character delete, password change, character creation or enter-game kick whose connection closed before the tick processed it no longer happens.
+
+Login server (HH-0191): a closed login connection is freed at once; before, every one was kept in memory, socket included, for the life of the server.

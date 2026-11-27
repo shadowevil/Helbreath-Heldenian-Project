@@ -237,10 +237,8 @@ struct LoginClient
 		sock = 0;
 		sock = new class hb::shared::net::ASIOSocket(ctx, hb::server::config::ClientSocketBlockLimit);
 		sock->init_buffer_size(hb::shared::limits::MsgBufferSize);
-		timeout_tm = 0;
 	}
 
-	uint32_t timeout_tm;
 	// Never reused, so a queued message from a deleted login client is told apart from one in the same slot (HH-0190)
 	std::uint64_t connection_id = 0;
 	~LoginClient();
@@ -596,8 +594,6 @@ public:
 	void on_client_login_read(int h);
 	void on_login_client_socket_event(int login_client_h);  // MODERNIZED: Polls login client socket instead of handling window messages
 	void delete_login_client(int h);
-
-	std::vector<LoginClient*> _lclients_disconn;
 
 	char            m_msg_buffer[hb::shared::limits::MsgBufferSize+1];
 
