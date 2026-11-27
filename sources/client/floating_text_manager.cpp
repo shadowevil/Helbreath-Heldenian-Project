@@ -8,6 +8,7 @@
 #include "audio_manager.h"
 #include "game_geometry.h"
 #include "world_overlay_queue.h"
+#include <algorithm>
 #include <cstdio>
 #include <format>
 #include <string>
@@ -238,6 +239,10 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		rise = params.m_rise_pixels;
 	else
 		rise = static_cast<int>((visible * params.m_rise_pixels) / params.m_rise_duration_ms);
+	// 3.82's default iLoc: 10 until 352 ms, then 9
+	constexpr int settle_hold_ms = 32;
+	if (params.m_settle_back && static_cast<int>(visible) > params.m_rise_duration_ms + settle_hold_ms)
+		rise = params.m_rise_pixels - 1;
 
 	// Detail-level transparency
 	bool is_trans = (config_manager::get().get_detail_level() != 0);
@@ -334,9 +339,16 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		const char* text = msg.m_text.c_str();
 		hb::shared::render::Color rgb = params.m_color;
 
-		int text_height = hb::shared::text::measure_wrapped_text_height(GameFont::Default, text, 160);
-		int box_height = params.m_start_offset_y + text_height;
-		int box_y = sY - box_height - rise;
+		// 3.82 (DrawChatMsgBox default case): the 160 px wide box's top is 65 px above the anchor, 18 px higher for
+		// each 160 px of the whole string's width (Size.cx / 160, up to 3); the box's bottom is the anchor
+		constexpr int wrap_width = 160;
+		constexpr int line_step = 18;
+		const int extra_lines = (std::min)(hb::shared::text::measure_text(GameFont::Default, text).width / wrap_width, 3);
+		// GDI drew the cell from the box top, the ink of capitals and ascenders 3 px below it (Comic Sans MS 16, measured);
+		// the wrapped draw puts the ink top on the box top, so the box moves down by that much
+		constexpr int gdi_ink_top = 3;
+		const int box_height = params.m_start_offset_y + line_step * extra_lines;
+		const int box_y = sY - box_height - rise + gdi_ink_top;
 
 		// Shadow (+1,0) and (0,+1) offsets in black, then foreground
 		auto black = hb::shared::text::TextStyle::from_color(hb::shared::render::Color::Black());

@@ -317,3 +317,5 @@ UI text shadows stay even at scaled windows (HH-0162): text and its drop shadow 
 The spell shout over the head is back to its 3.82 look (HH-0163): the large red sprite-style font with its shadow, as English 3.82 drew it, instead of the smaller default font.
 
 The spell shout over the head sits at its 3.82 height again (HH-0163): it starts 65 px above the character and rises 10 px, instead of starting 10 px lower.
+
+Text above heads sits where 3.82 put it (HH-0164): chat, damage numbers, skill gains, "Level up!" and the spell shout use the 3.82 height (65 px above the character), rise and timing for their kind, including the 1 px settle after the rise and the 650 ms delay on skill gains.
