@@ -5,7 +5,7 @@
 //
 // The budget is a virtual timeline (GCRA, a token bucket written as a deadline). Each accepted action starts at
 // the later of "now" and the end of the previous one, and ends `cost` ms after that. A request is accepted while
-// that end is at most burst_allowance_ms ahead of now. So:
+// that end is at most burst_allowance_ms (attack_burst_allowance_ms for a swing) ahead of now. So:
 //   - a client that waits out each action never builds debt (idle time is not banked beyond now);
 //   - a clump of on-time requests that TCP delivered together after a stall fits in the allowance;
 //   - the sustained rate can never beat the costs, however the requests are spaced.
@@ -29,6 +29,12 @@ namespace hb::server::action
 // or one magic cast: covers a ~1 s network stall delivering queued requests at once. A speed hack gains at most
 // this much before it is throttled to the real rate.
 constexpr uint32_t burst_allowance_ms = 1000;
+
+// The allowance for Attack and AttackMove (user, 2026-11-27: at most 2 swings at once from idle, walking unchanged).
+// Under twice the cheapest swing charge (496 ms floor * cost_percent = 471 ms, twice 942), so a third clumped swing is
+// always refused; a swing charged 900 ms or less still gets one clumped follow-up for a lag spike.
+constexpr uint32_t attack_burst_allowance_ms = 900;
+static_assert(attack_burst_allowance_ms <= burst_allowance_ms, "the attack allowance must not widen the budget bound");
 
 // Each action is charged this share of the shortest time an honest client takes for it. An honest client is only
 // ever later than the formulas (frame rounding, latency), so the slack only covers clock skew; idle time is never
@@ -72,8 +78,9 @@ constexpr int illusion_movement = 4;
 class action_state
 {
 public:
-	// True while the budget timeline is at most burst_allowance_ms ahead of now. Read only.
-	[[nodiscard]] bool within_budget(uint32_t now) const;
+	// True while the budget timeline is at most allowance_ms (burst_allowance_ms, or attack_burst_allowance_ms for a
+	// swing) ahead of now. Read only.
+	[[nodiscard]] bool within_budget(uint32_t now, uint32_t allowance_ms) const;
 
 	// How far the budget timeline runs ahead of now, 0 when it is behind.
 	[[nodiscard]] uint32_t debt_ms(uint32_t now) const;

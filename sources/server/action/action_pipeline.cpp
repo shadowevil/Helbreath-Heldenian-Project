@@ -118,29 +118,36 @@ namespace
 		return honest_minimum_ms(client, action) * cost_percent / 100;
 	}
 
+	// The burst allowance for this action: swings get the tighter attack_burst_allowance_ms (action_state.h).
+	uint32_t burst_allowance_for(int action)
+	{
+		return (action == Type::Attack || action == Type::AttackMove) ? attack_burst_allowance_ms : burst_allowance_ms;
+	}
+
 	// The one timing gate (HH-0202): the server-clock budget. The client's time_ms is not read; network jitter and
 	// clumped delivery are absorbed by the burst allowance (action_state.h).
-	action_result::type validate(CClient& client, uint32_t now, uint32_t cost_ms)
+	action_result::type validate(CClient& client, int action, uint32_t now, uint32_t cost_ms)
 	{
 		action_state& state = client.m_action_state;
 		state.interrupt(client.m_last_damage_taken_time);
-		if (cost_ms != 0 && !state.within_budget(now))
+		if (cost_ms != 0 && !state.within_budget(now, burst_allowance_for(action)))
 		{
 			return action_result::too_early;
 		}
 		return action_result::accepted;
 	}
 
-	// How long until the budget admits a request again: the debt past the burst allowance (above 0 whenever the
+	// How long until the budget admits this action again: the debt past its burst allowance (above 0 whenever the
 	// budget refused). An honest debt stays under burst_allowance_ms + max_action_cost_ms (action_state.h), so the
 	// wait fits the wire's uint16.
-	uint16_t budget_wait_ms(uint32_t debt)
+	uint16_t budget_wait_ms(uint32_t debt, int action)
 	{
-		if (debt <= burst_allowance_ms)
+		const uint32_t allowance = burst_allowance_for(action);
+		if (debt <= allowance)
 		{
 			return 0;
 		}
-		return static_cast<uint16_t>(std::min(debt - burst_allowance_ms, max_action_cost_ms));
+		return static_cast<uint16_t>(std::min(debt - allowance, max_action_cost_ms));
 	}
 
 	// Refuses one request the gates caught: MotionReject with the reason (the client snaps or glides back and
@@ -153,7 +160,7 @@ namespace
 		std::string_view detail, bool timing, uint32_t now)
 	{
 		const uint32_t debt = game.m_client_list[client_h]->m_action_state.debt_ms(now);
-		const uint16_t wait_ms = reason == motion_reject::too_fast ? budget_wait_ms(debt) : 0;
+		const uint16_t wait_ms = reason == motion_reject::too_fast ? budget_wait_ms(debt, request.action) : 0;
 		// The security line below is the log: no second, debug line.
 		if (!motion_reply::reject(game, client_h, request.seq, reason, wait_ms, false))
 		{
@@ -311,7 +318,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 
 	// Priced from the status before the handler runs.
 	const uint32_t cost_ms = budget_cost_ms(*client, request.action);
-	const action_result::type verdict = validate(*client, now, cost_ms);
+	const action_result::type verdict = validate(*client, request.action, now, cost_ms);
 	if (verdict != action_result::accepted)
 	{
 		refuse(game, client_h, request, motion_reject::too_fast, act::to_string(verdict), true, now);

@@ -492,3 +492,5 @@ Server-clock action timing (HH-0202): the server times walking, running, attacks
 Ice back to the original game (d-055): the ice GBH freeze, ice weapons freezing monsters and monsters casting the ice line spell were 3.82 private-server additions and are removed; the 3.82 ice resist roll and monsters' single-target ice spell stay.
 
 Cleanup (HH-0229): the server's old client-clock timing fields and checks are removed.
+
+Attack burst tightened (HH-0202): from standing still the server now accepts at most 2 quick swings at once (was 3); walking, running and casting are unchanged.

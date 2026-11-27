@@ -36,9 +36,9 @@ uint32_t action_state::debt_ms(uint32_t now) const
 	return static_cast<uint32_t>(ahead);
 }
 
-bool action_state::within_budget(uint32_t now) const
+bool action_state::within_budget(uint32_t now, uint32_t allowance_ms) const
 {
-	return debt_ms(now) <= burst_allowance_ms;
+	return debt_ms(now) <= allowance_ms;
 }
 
 void action_state::begin(int action, uint32_t now, uint32_t cost_ms)
