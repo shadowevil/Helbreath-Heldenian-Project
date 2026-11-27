@@ -1,7 +1,7 @@
 {
   "id": "HH-0148",
   "summary": "DB phase 5: logistics database (chat + audit channels, retention purge)",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-27T05:51:30Z",
+  "updated": "2026-11-27T06:01:49Z",
   "links": {
     "commits": [],
     "files": [],

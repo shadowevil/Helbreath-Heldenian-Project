@@ -12,13 +12,14 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-26T20:28:48Z",
+  "updated": "2026-11-27T06:03:46Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "blocks": [
-      "HH-0142"
+      "HH-0142",
+      "HH-0157"
     ]
   },
   "body": "Merge `accounts/<name>.db` into `player.db` with a read-only importer beside the originals: per-table row counts and digests, password hash/salt byte-equal (only equality logged), name collision check, dry-run then verify, cut over by config; operator tables move here (d-044); sql_release bump at cutover (d-044). `accounts/` retired only on the user's word.\n\n**Done when:** every account and character loads and logs in from player.db, verified.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",

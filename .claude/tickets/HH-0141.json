@@ -1,7 +1,7 @@
 {
   "id": "HH-0141",
   "summary": "Map rendering jitter: make the world view snappy and smooth",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,13 +11,14 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:13:05Z",
-  "updated": "2026-11-27T05:48:38Z",
+  "updated": "2026-11-27T06:04:59Z",
   "links": {
     "commits": [
       "f30e7ca1",
       "968f6485",
       "9746fc16",
-      "4870d7c8"
+      "4870d7c8",
+      "acb620bd"
     ],
     "files": [
       "sources/client/map_data.cpp",
@@ -59,9 +60,9 @@
         {
           "id": "S4",
           "title": "Tracked-entity column in frame_trace (remote motion, cycle 2)",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-27T05:48:38Z",
-          "done": null
+          "done": "2026-11-27T06:04:59Z"
         }
       ]
     },

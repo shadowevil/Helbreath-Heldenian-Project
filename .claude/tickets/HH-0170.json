@@ -1,0 +1,21 @@
+{
+  "id": "HH-0170",
+  "summary": "UI Tahoma reads far too thin; consider the bold face",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T06:05:02Z",
+  "updated": "2026-11-27T06:05:02Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-11-27: \"I am also noticing that the thin Tahoma font for most UI is waaay too thin - we might want to look into using the bold version\". Most UI text uses the Wine Tahoma TTF (d-039, no bitmap fonts) at regular weight; it reads thinner than 3.82. What 3.82 drew is not measured yet: 3.82 used GDI Tahoma (weight and antialiasing unknown, unverified); our renderer, scale and antialiasing settings may thin it as much as the weight does.\n\n**Done when:** UI Tahoma text matches 3.82 stroke weight by measurement (stem width in px at 1x, nearest-neighbour compare per the nearest-neighbour memory), using the bold face or a weight/rendering change, with the user agreeing it reads right.\n\nSource: user in chat, 2026-11-27.\n"
+}
