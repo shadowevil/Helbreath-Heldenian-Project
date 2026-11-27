@@ -80,3 +80,6 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 
 ## Graphics protocol (`decisions/graphics-protocol.md`)
 - d-038 Display capabilities (real refresh rate, window modes, mode lists) are specified in the graphics protocol and implemented by every backend, never called on SFML directly. Read before adding a display or window feature.
+
+## Gameplay scope against 3.82 (`decisions/gameplay-scope.md`)
+- d-054 The 3.82 chat commands the server never registered (/join, /fi, /setpf, /pf, /rep+, /rep-, /hold, /free, /tgt, manual Heldenian start) stay out. Read before restoring a 3.82 chat command.
