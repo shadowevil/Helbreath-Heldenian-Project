@@ -5482,7 +5482,7 @@ bool ItemManager::check_is_item_upgrade_success(int client_h, int item_index, in
 
 void ItemManager::reload_item_configs()
 {
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)

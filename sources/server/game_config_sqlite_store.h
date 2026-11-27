@@ -1,5 +1,7 @@
 #pragma once
 
+#include "db/content_reader.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -47,13 +49,14 @@ struct attribute_secondary_type_entry
 // Opens the generated gamedata.db (never creates it) after checking its meta against this binary; see
 // database_gate.h. *outCreated is always false; it is kept for the existing callers.
 bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
-// The handle the static-content loaders read (items, NPCs, magic, shops, ... and scaling_profiles): world.db when
-// hb::server::db::content_from_world is set (HH-0144), else the same gamedata.db as EnsureGameConfigDatabase.
+// The source the static-content loaders read (items, NPCs, magic, shops, ... and scaling_profiles): the world
+// Schemata connection when hb::server::db::content_from_world is set (HH-0144), else the same gamedata.db handle
+// EnsureGameConfigDatabase opens, owned by the source.
 // Formulas and the operator tables (admins, permissions, banned list) always go through EnsureGameConfigDatabase.
-bool EnsureWorldContentDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
+bool EnsureWorldContentDatabase(hb::server::db::content_source* outDb, std::string& outPath, bool* outCreated);
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems);
-bool LoadItemConfigs(sqlite3* db, CItem** itemList, int maxItems);
-bool LoadActiveMaps(sqlite3* db, CGame* game);
+bool LoadItemConfigs(hb::server::db::content_source& db, CItem** itemList, int maxItems);
+bool LoadActiveMaps(hb::server::db::content_source& db, CGame* game);
 bool SaveBannedListConfig(sqlite3* db, const CGame* game);
 bool LoadBannedListConfig(sqlite3* db, CGame* game);
 bool SaveAdminConfig(sqlite3* db, const CGame* game);
@@ -61,32 +64,34 @@ bool LoadAdminConfig(sqlite3* db, CGame* game);
 bool SaveCommandPermissions(sqlite3* db, const CGame* game);
 bool LoadCommandPermissions(sqlite3* db, CGame* game);
 bool SaveNpcConfigs(sqlite3* db, const CGame* game);
-bool LoadNpcConfigs(sqlite3* db, CGame* game);
-bool LoadDropTables(sqlite3* db, CGame* game);
-bool LoadShopConfigs(sqlite3* db, CGame* game);
-bool LoadSummonThresholds(sqlite3* db, CGame* game);
+bool LoadNpcConfigs(hb::server::db::content_source& db, CGame* game);
+bool LoadDropTables(hb::server::db::content_source& db, CGame* game);
+bool LoadShopConfigs(hb::server::db::content_source& db, CGame* game);
+bool LoadSummonThresholds(hb::server::db::content_source& db, CGame* game);
 bool SaveMagicConfigs(sqlite3* db, const CGame* game);
-bool LoadMagicConfigs(sqlite3* db, CGame* game);
+bool LoadMagicConfigs(hb::server::db::content_source& db, CGame* game);
 bool SaveSkillConfigs(sqlite3* db, const CGame* game);
-bool LoadSkillConfigs(sqlite3* db, CGame* game);
+bool LoadSkillConfigs(hb::server::db::content_source& db, CGame* game);
 bool SaveQuestConfigs(sqlite3* db, const CGame* game);
-bool LoadQuestConfigs(sqlite3* db, CGame* game);
+bool LoadQuestConfigs(hb::server::db::content_source& db, CGame* game);
 bool SavePortionConfigs(sqlite3* db, const CGame* game);
-bool LoadPortionConfigs(sqlite3* db, CGame* game);
+bool LoadPortionConfigs(hb::server::db::content_source& db, CGame* game);
 bool SaveBuildItemConfigs(sqlite3* db, const CGame* game);
-bool LoadBuildItemConfigs(sqlite3* db, CGame* game);
+bool LoadBuildItemConfigs(hb::server::db::content_source& db, CGame* game);
 bool SaveCrusadeConfig(sqlite3* db, const CGame* game);
-bool LoadCrusadeConfig(sqlite3* db, CGame* game);
-bool LoadCreationItems(sqlite3* db, std::vector<creation_item_entry>& out_items);
+bool LoadCrusadeConfig(hb::server::db::content_source& db, CGame* game);
+bool LoadCreationItems(hb::server::db::content_source& db, std::vector<creation_item_entry>& out_items);
 bool SaveCreationItems(sqlite3* db, const std::vector<creation_item_entry>& items);
-bool LoadColorPalette(sqlite3* db, std::vector<color_palette_entry>& out_entries);
-bool LoadAttributePrefixTypes(sqlite3* db, std::vector<attribute_prefix_type_entry>& out);
-bool LoadAttributeSecondaryTypes(sqlite3* db, std::vector<attribute_secondary_type_entry>& out);
-bool HasGameConfigRows(sqlite3* db, const char* tableName);
+bool LoadColorPalette(hb::server::db::content_source& db, std::vector<color_palette_entry>& out_entries);
+bool LoadAttributePrefixTypes(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out);
+bool LoadAttributeSecondaryTypes(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out);
+bool HasGameConfigRows(hb::server::db::content_source& db, const char* tableName);
 void CloseGameConfigDatabase(sqlite3* db);
+// Closes a content source (an owned legacy handle; a borrowed world connection is only let go)
+void CloseGameConfigDatabase(hb::server::db::content_source& db);
 
 namespace hb::shared { class formula_engine; }
 // Clears the engine and loads the formulas table (gamedata.db; external files later, d-044 amendment).
 bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine);
 // Adds the scaling_profiles rows to the engine (world content); call after LoadFormulas, before validate().
-bool LoadScalingProfiles(sqlite3* db, hb::shared::formula_engine& engine);
+bool LoadScalingProfiles(hb::server::db::content_source& db, hb::shared::formula_engine& engine);

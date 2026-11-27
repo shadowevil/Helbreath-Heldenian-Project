@@ -2975,7 +2975,7 @@ bool MagicManager::check_client_magic_frequency(int client_h, uint32_t client_ti
 
 void MagicManager::reload_magic_configs()
 {
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)

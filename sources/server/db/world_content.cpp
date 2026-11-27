@@ -1,7 +1,6 @@
 #include "world_content.h"
 
 #include "log.h"
-#include "sqlite3.h"
 
 #include <utility>
 
@@ -9,42 +8,39 @@ namespace hb::server::db
 {
 	namespace
 	{
-		// Set by the main thread at boot, before any loader runs; read only afterwards.
-		std::string& world_file()
+		// Set and cleared by the main thread around database_set's lifetime; every loader runs in between.
+		struct world_handover
 		{
-			static std::string file;
-			return file;
+			schemata::driver::Connection* connection = nullptr;
+			std::string file;
+		};
+
+		world_handover& handover()
+		{
+			static world_handover state;
+			return state;
 		}
 	}
 
-	void set_world_content_file(std::string path)
+	void set_world_content(schemata::driver::Connection* connection, std::string path)
 	{
-		world_file() = std::move(path);
+		handover().connection = connection;
+		handover().file = std::move(path);
 	}
 
 	const std::string& world_content_file()
 	{
-		return world_file();
+		return handover().file;
 	}
 
-	sqlite3* open_world_content()
+	content_source open_world_content()
 	{
-		const std::string& file = world_content_file();
-		if (file.empty())
+		if (handover().connection == nullptr)
 		{
 			hb::logger::error("database: world content requested but world.db did not open and pass its ensure at boot");
-			return nullptr;
+			return {};
 		}
-		sqlite3* db = nullptr;
-		if (sqlite3_open_v2(file.c_str(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK)
-		{
-			hb::logger::error("database: cannot open {} for reading: {}", file,
-				db != nullptr ? sqlite3_errmsg(db) : "out of memory");
-			sqlite3_close(db);
-			return nullptr;
-		}
-		sqlite3_busy_timeout(db, 1000);
-		return db;
+		return content_source::borrow(*handover().connection);
 	}
 
 } // namespace hb::server::db

@@ -43,6 +43,7 @@ set(SERVER_SOURCES
     crafting_manager.cpp
     database_gate.cpp
     db/database_set.cpp
+    db/content_reader.cpp
     db/world_content.cpp
     db/world_model.cpp
     db/world_schema.cpp

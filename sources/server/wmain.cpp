@@ -238,8 +238,10 @@ int main(int argc, char** argv)
 	}
 	else
 	{
-		// the content loaders may read world.db from here on (when db/world_content.h switches them to it)
-		hb::server::db::set_world_content_file(database_files.path(hb::server::db::schema_kind::world));
+		// the content loaders may read world.db through this connection from here on (when db/world_content.h
+		// switches them to it); taken back before every schemata_databases.close()
+		hb::server::db::set_world_content(schemata_databases.connection(hb::server::db::schema_kind::world),
+			database_files.path(hb::server::db::schema_kind::world));
 	}
 
 	// Create I/O service pool
@@ -250,6 +252,7 @@ int main(int argc, char** argv)
 	G_pGame->adopt_server_config(std::move(*boot_config));
 	if (!G_pGame->init()) {
 		hb::logger::error("Server initialization failed");
+		hb::server::db::set_world_content(nullptr, {});
 		schemata_databases.close();
 		hb::logger::shutdown();
 		delete G_pGame;
@@ -329,6 +332,7 @@ int main(int argc, char** argv)
 	delete G_pIOPool;
 	G_pIOPool = nullptr;
 
+	hb::server::db::set_world_content(nullptr, {});
 	schemata_databases.close();
 
 	hb::logger::shutdown();

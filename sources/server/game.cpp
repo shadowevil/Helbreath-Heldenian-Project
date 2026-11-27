@@ -1062,7 +1062,7 @@ bool CGame::init()
 	}
 
 	// The static content: world.db or gamedata.db, by the HH-0144 switch (db/world_content.h)
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	bool configDbReady = EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated);
@@ -1334,7 +1334,7 @@ bool CGame::init()
 	// Load map configurations (display names, no-attack areas, static NPCs) from mapinfo.db
 	// Must be after NPC configs are loaded from gamedata.db (spawn_map_npcs needs m_npc_config_list)
 	{
-		sqlite3* mapInfoDb = nullptr;
+		hb::server::db::content_source mapInfoDb;
 		std::string mapInfoDbPath;
 		bool mapInfoDbCreated = false;
 
@@ -3192,7 +3192,7 @@ bool CGame::send_client_attribute_types(int client_h)
 
 void CGame::reload_attribute_types()
 {
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string dbPath;
 	bool created = false;
 	if (!EnsureWorldContentDatabase(&configDb, dbPath, &created)) return;
@@ -5084,21 +5084,21 @@ int CGame::create_new_npc(int npc_config_id, char* name, char* map_name, short s
 		hide_gen_mode, is_summoned, firm_berserk, is_master, bypass_mob_limit) > 0);
 }
 
-int CGame::spawn_map_npcs_from_database(sqlite3* db, int map_index)
+int CGame::spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index)
 {
-	if (db == nullptr || m_map_list[map_index] == nullptr)
+	if (!db || m_map_list[map_index] == nullptr)
 		return 0;
 
 	const char* sql =
 		"SELECT npc_config_id, move_type, waypoint_list, name_prefix"
 		" FROM map_npcs WHERE map_name = ? COLLATE NOCASE;";
 
-	sqlite3_stmt* stmt = nullptr;
-	if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+	auto stmt = db.prepare(sql);
+	if (!stmt) {
 		return 0;
 	}
 
-	sqlite3_bind_text(stmt, 1, m_map_list[map_index]->m_name, -1, SQLITE_STATIC);
+	stmt->bind_text(1, m_map_list[map_index]->m_name);
 
 	int npcCount = 0;
 	char npc_waypoint_index[12];
@@ -5107,20 +5107,20 @@ int CGame::spawn_map_npcs_from_database(sqlite3* db, int map_index)
 	char name[8];
 	int naming_value;
 
-	while (sqlite3_step(stmt) == SQLITE_ROW) {
+	while (stmt->step()) {
 		// get NPC config ID directly
-		int npc_config_id = sqlite3_column_int(stmt, 0);
+		int npc_config_id = stmt->column_int(0);
 		if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes || m_npc_config_list[npc_config_id] == nullptr) {
 			hb::logger::log("Invalid npc_config_id {} in map_npcs for map {}", npc_config_id, m_map_list[map_index]->m_name);
 			continue;
 		}
 
 		// get move type
-		npc_move_type = static_cast<char>(sqlite3_column_int(stmt, 1));
+		npc_move_type = static_cast<char>(stmt->column_int(1));
 
 		// get waypoint list (comma-separated string like "0,0,0,0,0,0,0,0,0,0")
 		std::memset(npc_waypoint_index, 0, sizeof(npc_waypoint_index));
-		const char* waypointList = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+		const char* waypointList = reinterpret_cast<const char*>(stmt->column_text(2));
 		if (waypointList != nullptr && strlen(waypointList) > 0) {
 			char waypointCopy[64];
 			std::snprintf(waypointCopy, sizeof(waypointCopy), "%s", waypointList);
@@ -5135,7 +5135,7 @@ int CGame::spawn_map_npcs_from_database(sqlite3* db, int map_index)
 		}
 
 		// get name prefix
-		const char* prefix = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
+		const char* prefix = reinterpret_cast<const char*>(stmt->column_text(3));
 		name_prefix = (prefix != nullptr && strlen(prefix) > 0) ? prefix[0] : '_';
 
 		// get a naming value for this NPC
@@ -5160,7 +5160,7 @@ int CGame::spawn_map_npcs_from_database(sqlite3* db, int map_index)
 		}
 	}
 
-	sqlite3_finalize(stmt);
+	stmt.reset();
 
 	return npcCount;
 }
@@ -12428,14 +12428,14 @@ void CGame::on_start_game_signal()
 	// The event schedule comes from server.json (events.*, applied by apply_server_config); gamedata.db's
 	// event_schedule table is no longer read (HH-0145)
 	bool loaded_crusade = false;
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	bool configDbReady = EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated);
 	if (configDbReady && !configDbCreated && HasGameConfigRows(configDb, "crusade_structures")) {
 		loaded_crusade = LoadCrusadeConfig(configDb, this);
 	}
-	if (configDb != nullptr) {
+	if (configDb) {
 		CloseGameConfigDatabase(configDb);
 	}
 
@@ -12726,7 +12726,7 @@ void CGame::local_update_configs(char config_type)
 
 void CGame::reload_npc_configs()
 {
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
@@ -12758,7 +12758,7 @@ void CGame::reload_npc_configs()
 
 void CGame::reload_shop_configs()
 {
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string configDbPath;
 	bool configDbCreated = false;
 	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
@@ -12828,7 +12828,7 @@ void CGame::push_config_reload_to_clients(bool items, bool magic, bool skills, b
 
 void CGame::reload_color_palette()
 {
-	sqlite3* configDb = nullptr;
+	hb::server::db::content_source configDb;
 	std::string dbPath;
 	bool created = false;
 	if (!EnsureWorldContentDatabase(&configDb, dbPath, &created)) return;
@@ -14579,7 +14579,7 @@ bool CGame::reload_formulas()
 	CloseGameConfigDatabase(db);
 
 	// scaling_profiles is world content (HH-0144)
-	sqlite3* content_db = nullptr;
+	hb::server::db::content_source content_db;
 	std::string content_db_path;
 	if (ok)
 	{

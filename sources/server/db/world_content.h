@@ -1,8 +1,13 @@
 #pragma once
 
+#include "content_reader.h"
+
 #include <string>
 
-struct sqlite3;
+namespace schemata::driver
+{
+	class Connection;
+}
 
 namespace hb::server::db
 {
@@ -13,14 +18,15 @@ namespace hb::server::db
 	// Either way the operator tables (admins, admin_command_permissions, banned_list) and formulas stay in gamedata.db.
 	inline constexpr bool content_from_world = false;
 
-	// Records world.db's path once its ensure has passed at boot; until then open_world_content() refuses.
-	void set_world_content_file(std::string path);
+	// Hands over database_set's world connection once its ensure has passed at boot (with world.db's path, for the
+	// log lines), and takes it back (nullptr, "") before database_set closes. Main thread only.
+	void set_world_content(schemata::driver::Connection* connection, std::string path);
 
-	// That path (paths.databases.world), or empty before it is set; what the loaders name in their log lines.
+	// That path (paths.databases.world), or empty while no connection is set.
 	[[nodiscard]] const std::string& world_content_file();
 
-	// A read-only handle on world.db for the content loaders, or nullptr after logging. The Schemata connection in
-	// database_set stays the file's owner (schema, seed, WAL); this handle only reads the tables it built.
-	[[nodiscard]] sqlite3* open_world_content();
+	// The content loaders' source on the world connection, borrowed for one load; empty after logging when no
+	// connection is set (world.db did not open or pass its ensure).
+	[[nodiscard]] content_source open_world_content();
 
 } // namespace hb::server::db

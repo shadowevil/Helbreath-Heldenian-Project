@@ -78,6 +78,19 @@ namespace
         std::snprintf(dest, destSize, "%s", reinterpret_cast<const char*>(text));
     }
 
+    // The same, for the content loaders' statements (HH-0144 G5)
+    void CopyColumnText(const hb::server::db::content_statement& stmt, int col, char* dest, size_t destSize)
+    {
+        const unsigned char* text = stmt.column_text(col);
+        if (text == nullptr) {
+            if (destSize > 0) {
+                dest[0] = 0;
+            }
+            return;
+        }
+        std::snprintf(dest, destSize, "%s", reinterpret_cast<const char*>(text));
+    }
+
     bool InsertKeyValue(sqlite3_stmt* stmt, const char* key, const char* value)
     {
         sqlite3_reset(stmt);
@@ -133,10 +146,16 @@ bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCr
     return *outDb != nullptr;
 }
 
-bool EnsureWorldContentDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated)
+bool EnsureWorldContentDatabase(hb::server::db::content_source* outDb, std::string& outPath, bool* outCreated)
 {
     if constexpr (!hb::server::db::content_from_world) {
-        return EnsureGameConfigDatabase(outDb, outPath, outCreated);
+        if (outDb == nullptr) {
+            return EnsureGameConfigDatabase(nullptr, outPath, outCreated);
+        }
+        sqlite3* legacy = nullptr;
+        const bool ready = EnsureGameConfigDatabase(&legacy, outPath, outCreated);
+        *outDb = hb::server::db::content_source::adopt(legacy);
+        return ready;
     }
     if (outCreated != nullptr) {
         *outCreated = false;
@@ -146,7 +165,7 @@ bool EnsureWorldContentDatabase(sqlite3** outDb, std::string& outPath, bool* out
     }
     outPath = hb::server::db::world_content_file();
     *outDb = hb::server::db::open_world_content();
-    return *outDb != nullptr;
+    return static_cast<bool>(*outDb);
 }
 
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems)
@@ -237,9 +256,9 @@ bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems)
     return true;
 }
 
-bool LoadItemConfigs(sqlite3* db, CItem** itemList, int maxItems)
+bool LoadItemConfigs(hb::server::db::content_source& db, CItem** itemList, int maxItems)
 {
-    if (db == nullptr || itemList == nullptr || maxItems <= 0) {
+    if (!db || itemList == nullptr || maxItems <= 0) {
         return false;
     }
 
@@ -254,14 +273,14 @@ bool LoadItemConfigs(sqlite3* db, CItem** itemList, int maxItems)
         " item_color, display_id"
         " FROM items ORDER BY item_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int item_id = sqlite3_column_int(stmt, col++);
+        int item_id = stmt->column_int(col++);
         if (item_id < 0 || item_id >= maxItems) {
             continue;
         }
@@ -273,80 +292,80 @@ bool LoadItemConfigs(sqlite3* db, CItem** itemList, int maxItems)
 
         CItem* item = new CItem();
         item->m_id_num = (short)item_id;
-        CopyColumnText(stmt, col++, item->m_name, sizeof(item->m_name));
-        item->m_item_type = (char)sqlite3_column_int(stmt, col++);
-        item->m_item_sub_type = (char)sqlite3_column_int(stmt, col++);
-        item->m_equip_pos = (char)sqlite3_column_int(stmt, col++);
-        item->m_weapon_class = (char)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_type = (short)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_value1 = (short)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_value2 = (short)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_value3 = (short)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_value4 = (short)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_value5 = (short)sqlite3_column_int(stmt, col++);
-        item->m_item_effect_value6 = (short)sqlite3_column_int(stmt, col++);
-        item->m_durability = (uint16_t)sqlite3_column_int(stmt, col++);
-        item->m_special_effect = (short)sqlite3_column_int(stmt, col++);
-        item->m_sell_price = (uint32_t)sqlite3_column_int(stmt, col++);
-        item->m_weight = (uint16_t)sqlite3_column_int(stmt, col++);
-        item->m_swing_speed = (char)sqlite3_column_int(stmt, col++);
-        item->m_level_requirement = (short)sqlite3_column_int(stmt, col++);
-        item->m_gender_requirement = (char)sqlite3_column_int(stmt, col++);
-        item->m_special_effect_value1 = (short)sqlite3_column_int(stmt, col++);
-        item->m_special_effect_value2 = (short)sqlite3_column_int(stmt, col++);
-        item->m_related_skill = (short)sqlite3_column_int(stmt, col++);
-        item->m_hide_armor = (char)sqlite3_column_int(stmt, col++);
-        item->m_is_skirt = (char)sqlite3_column_int(stmt, col++);
-        item->m_stackable = (char)sqlite3_column_int(stmt, col++);
-        item->m_is_dyeable = (char)sqlite3_column_int(stmt, col++);
-        item->m_armor_class = (char)sqlite3_column_int(stmt, col++);
-        item->m_set_id = (int16_t)sqlite3_column_int(stmt, col++);
-        item->m_instance.item_color = (char)sqlite3_column_int(stmt, col++);
-        item->m_display_id = (short)sqlite3_column_int(stmt, col++);
+        CopyColumnText(*stmt, col++, item->m_name, sizeof(item->m_name));
+        item->m_item_type = (char)stmt->column_int(col++);
+        item->m_item_sub_type = (char)stmt->column_int(col++);
+        item->m_equip_pos = (char)stmt->column_int(col++);
+        item->m_weapon_class = (char)stmt->column_int(col++);
+        item->m_item_effect_type = (short)stmt->column_int(col++);
+        item->m_item_effect_value1 = (short)stmt->column_int(col++);
+        item->m_item_effect_value2 = (short)stmt->column_int(col++);
+        item->m_item_effect_value3 = (short)stmt->column_int(col++);
+        item->m_item_effect_value4 = (short)stmt->column_int(col++);
+        item->m_item_effect_value5 = (short)stmt->column_int(col++);
+        item->m_item_effect_value6 = (short)stmt->column_int(col++);
+        item->m_durability = (uint16_t)stmt->column_int(col++);
+        item->m_special_effect = (short)stmt->column_int(col++);
+        item->m_sell_price = (uint32_t)stmt->column_int(col++);
+        item->m_weight = (uint16_t)stmt->column_int(col++);
+        item->m_swing_speed = (char)stmt->column_int(col++);
+        item->m_level_requirement = (short)stmt->column_int(col++);
+        item->m_gender_requirement = (char)stmt->column_int(col++);
+        item->m_special_effect_value1 = (short)stmt->column_int(col++);
+        item->m_special_effect_value2 = (short)stmt->column_int(col++);
+        item->m_related_skill = (short)stmt->column_int(col++);
+        item->m_hide_armor = (char)stmt->column_int(col++);
+        item->m_is_skirt = (char)stmt->column_int(col++);
+        item->m_stackable = (char)stmt->column_int(col++);
+        item->m_is_dyeable = (char)stmt->column_int(col++);
+        item->m_armor_class = (char)stmt->column_int(col++);
+        item->m_set_id = (int16_t)stmt->column_int(col++);
+        item->m_instance.item_color = (char)stmt->column_int(col++);
+        item->m_display_id = (short)stmt->column_int(col++);
 
         itemList[item_id] = item;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
-bool LoadActiveMaps(sqlite3* db, CGame* game)
+bool LoadActiveMaps(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, "SELECT map_name FROM active_maps WHERE active = 1 ORDER BY map_index;", -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare("SELECT map_name FROM active_maps WHERE active = 1 ORDER BY map_index;");
+    if (!stmt) {
         return false;
     }
 
     // Count total maps in database
     int totalMaps = 0;
-    sqlite3_stmt* countStmt = nullptr;
-    if (sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM active_maps;", -1, &countStmt, nullptr) == SQLITE_OK) {
-        if (sqlite3_step(countStmt) == SQLITE_ROW)
-            totalMaps = sqlite3_column_int(countStmt, 0);
-        sqlite3_finalize(countStmt);
+    auto countStmt = db.prepare("SELECT COUNT(*) FROM active_maps;");
+    if (countStmt) {
+        if (countStmt->step())
+            totalMaps = countStmt->column_int(0);
+        countStmt.reset();
     }
 
     int mapsLoaded = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        const unsigned char* nameText = sqlite3_column_text(stmt, 0);
+    while (stmt->step()) {
+        const unsigned char* nameText = stmt->column_text(0);
         if (nameText == nullptr) {
             continue;
         }
         const char* name = reinterpret_cast<const char*>(nameText);
         if (!game->register_map(const_cast<char*>(name))) {
             hb::logger::error("Map load failed: {}", name);
-            sqlite3_finalize(stmt);
+            stmt.reset();
             return false;
         }
         mapsLoaded++;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     hb::logger::log("- {}/{} maps active", mapsLoaded, totalMaps);
     return true;
 }
@@ -661,9 +680,9 @@ bool SaveNpcConfigs(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadNpcConfigs(sqlite3* db, CGame* game)
+bool LoadNpcConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -680,98 +699,98 @@ bool LoadNpcConfigs(sqlite3* db, CGame* game)
         " attribute, abs_damage, max_mana, magic_hit_ratio, attack_range, drop_table_id"
         " FROM npc_configs ORDER BY npc_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int npcId = sqlite3_column_int(stmt, col++);
+        int npcId = stmt->column_int(col++);
         if (npcId < 0 || npcId >= MaxNpcTypes) {
             continue;
         }
 
         CNpc* npc = new CNpc(" ");
         std::memset(npc->m_npc_name, 0, sizeof(npc->m_npc_name));
-        CopyColumnText(stmt, col++, npc->m_npc_name, sizeof(npc->m_npc_name));
-        npc->m_type = (short)sqlite3_column_int(stmt, col++);
-        npc->m_hp_min = sqlite3_column_int(stmt, col++);
-        npc->m_hp_max = sqlite3_column_int(stmt, col++);
-        npc->m_hold_resist = sqlite3_column_int(stmt, col++);
-        npc->m_defense_ratio = sqlite3_column_int(stmt, col++);
-        npc->m_hit_ratio = sqlite3_column_int(stmt, col++);
-        npc->m_min_bravery = sqlite3_column_int(stmt, col++);
-        npc->m_exp_dice_min = sqlite3_column_int(stmt, col++);
-        npc->m_exp_dice_max = sqlite3_column_int(stmt, col++);
-        npc->m_gold_dice_min = sqlite3_column_int(stmt, col++);
-        npc->m_gold_dice_max = sqlite3_column_int(stmt, col++);
-        npc->m_min_damage = sqlite3_column_int(stmt, col++);
-        npc->m_max_damage = sqlite3_column_int(stmt, col++);
-        npc->m_size = (char)sqlite3_column_int(stmt, col++);
-        npc->m_side = (char)sqlite3_column_int(stmt, col++);
-        npc->m_action_limit = (char)sqlite3_column_int(stmt, col++);
-        npc->m_action_time = (uint32_t)sqlite3_column_int(stmt, col++);
-        npc->m_resist_magic = (char)sqlite3_column_int(stmt, col++);
-        npc->m_magic_level = (char)sqlite3_column_int(stmt, col++);
-        npc->m_day_of_week_limit = (char)sqlite3_column_int(stmt, col++);
-        npc->m_chat_msg_presence = (char)sqlite3_column_int(stmt, col++);
-        npc->m_target_search_range = (char)sqlite3_column_int(stmt, col++);
-        npc->m_regen_time = (uint32_t)sqlite3_column_int(stmt, col++);
-        npc->m_attribute = (char)sqlite3_column_int(stmt, col++);
-        npc->m_abs_damage = sqlite3_column_int(stmt, col++);
-        npc->m_max_mana = sqlite3_column_int(stmt, col++);
-        npc->m_magic_hit_ratio = sqlite3_column_int(stmt, col++);
-        npc->m_attack_range = sqlite3_column_int(stmt, col++);
-        npc->m_drop_table_id = sqlite3_column_int(stmt, col++);
+        CopyColumnText(*stmt, col++, npc->m_npc_name, sizeof(npc->m_npc_name));
+        npc->m_type = (short)stmt->column_int(col++);
+        npc->m_hp_min = stmt->column_int(col++);
+        npc->m_hp_max = stmt->column_int(col++);
+        npc->m_hold_resist = stmt->column_int(col++);
+        npc->m_defense_ratio = stmt->column_int(col++);
+        npc->m_hit_ratio = stmt->column_int(col++);
+        npc->m_min_bravery = stmt->column_int(col++);
+        npc->m_exp_dice_min = stmt->column_int(col++);
+        npc->m_exp_dice_max = stmt->column_int(col++);
+        npc->m_gold_dice_min = stmt->column_int(col++);
+        npc->m_gold_dice_max = stmt->column_int(col++);
+        npc->m_min_damage = stmt->column_int(col++);
+        npc->m_max_damage = stmt->column_int(col++);
+        npc->m_size = (char)stmt->column_int(col++);
+        npc->m_side = (char)stmt->column_int(col++);
+        npc->m_action_limit = (char)stmt->column_int(col++);
+        npc->m_action_time = (uint32_t)stmt->column_int(col++);
+        npc->m_resist_magic = (char)stmt->column_int(col++);
+        npc->m_magic_level = (char)stmt->column_int(col++);
+        npc->m_day_of_week_limit = (char)stmt->column_int(col++);
+        npc->m_chat_msg_presence = (char)stmt->column_int(col++);
+        npc->m_target_search_range = (char)stmt->column_int(col++);
+        npc->m_regen_time = (uint32_t)stmt->column_int(col++);
+        npc->m_attribute = (char)stmt->column_int(col++);
+        npc->m_abs_damage = stmt->column_int(col++);
+        npc->m_max_mana = stmt->column_int(col++);
+        npc->m_magic_hit_ratio = stmt->column_int(col++);
+        npc->m_attack_range = stmt->column_int(col++);
+        npc->m_drop_table_id = stmt->column_int(col++);
 
         game->m_npc_config_list[npcId] = npc;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
-bool LoadDropTables(sqlite3* db, CGame* game)
+bool LoadDropTables(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
     game->m_drop_tables.clear();
 
     const char* tableSql = "SELECT drop_table_id, name, description FROM drop_tables ORDER BY drop_table_id;";
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, tableSql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(tableSql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         DropTable table = {};
-        table.id = sqlite3_column_int(stmt, 0);
+        table.id = stmt->column_int(0);
         std::memset(table.name, 0, sizeof(table.name));
         std::memset(table.description, 0, sizeof(table.description));
-        CopyColumnText(stmt, 1, table.name, sizeof(table.name));
-        CopyColumnText(stmt, 2, table.description, sizeof(table.description));
+        CopyColumnText(*stmt, 1, table.name, sizeof(table.name));
+        CopyColumnText(*stmt, 2, table.description, sizeof(table.description));
         std::memset(table.total_weight, 0, sizeof(table.total_weight));
         game->m_drop_tables[table.id] = table;
     }
-    sqlite3_finalize(stmt);
+    stmt.reset();
 
     const char* entrySql =
         "SELECT drop_table_id, tier, item_id, weight, min_count, max_count"
         " FROM drop_entries ORDER BY drop_table_id, tier;";
-    if (sqlite3_prepare_v2(db, entrySql, -1, &stmt, nullptr) != SQLITE_OK) {
+    if (!(stmt = db.prepare(entrySql))) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        int tableId = sqlite3_column_int(stmt, 0);
-        int tier = sqlite3_column_int(stmt, 1);
-        int item_id = sqlite3_column_int(stmt, 2);
-        int weight = sqlite3_column_int(stmt, 3);
-        int min_count = sqlite3_column_int(stmt, 4);
-        int max_count = sqlite3_column_int(stmt, 5);
+    while (stmt->step()) {
+        int tableId = stmt->column_int(0);
+        int tier = stmt->column_int(1);
+        int item_id = stmt->column_int(2);
+        int weight = stmt->column_int(3);
+        int min_count = stmt->column_int(4);
+        int max_count = stmt->column_int(5);
 
         auto it = game->m_drop_tables.find(tableId);
         if (it == game->m_drop_tables.end()) {
@@ -792,14 +811,14 @@ bool LoadDropTables(sqlite3* db, CGame* game)
         it->second.tierEntries[tier].push_back(entry);
         it->second.total_weight[tier] += weight;
     }
-    sqlite3_finalize(stmt);
+    stmt.reset();
 
     return !game->m_drop_tables.empty();
 }
 
-bool LoadShopConfigs(sqlite3* db, CGame* game)
+bool LoadShopConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -811,32 +830,32 @@ bool LoadShopConfigs(sqlite3* db, CGame* game)
 
     // Load NPC -> shop mappings
     const char* mappingSql = "SELECT npc_config_id, shop_id, description FROM npc_shop_mapping ORDER BY npc_config_id;";
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, mappingSql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(mappingSql);
+    if (!stmt) {
         hb::logger::warn("- Failed to prepare npc_shop_mapping query");
         return false;
     }
 
     int mappingCount = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        int npc_config_id = sqlite3_column_int(stmt, 0);
-        int shop_id = sqlite3_column_int(stmt, 1);
+    while (stmt->step()) {
+        int npc_config_id = stmt->column_int(0);
+        int shop_id = stmt->column_int(1);
         game->m_npc_shop_mappings[npc_config_id] = shop_id;
         mappingCount++;
     }
-    sqlite3_finalize(stmt);
+    stmt.reset();
 
     // Load shop items
     const char* itemsSql = "SELECT shop_id, item_id FROM shop_items ORDER BY shop_id, sort_order, item_id;";
-    if (sqlite3_prepare_v2(db, itemsSql, -1, &stmt, nullptr) != SQLITE_OK) {
+    if (!(stmt = db.prepare(itemsSql))) {
         hb::logger::warn("- Failed to prepare shop_items query");
         return false;
     }
 
     int itemCount = 0;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        int shop_id = sqlite3_column_int(stmt, 0);
-        int16_t item_id = static_cast<int16_t>(sqlite3_column_int(stmt, 1));
+    while (stmt->step()) {
+        int shop_id = stmt->column_int(0);
+        int16_t item_id = static_cast<int16_t>(stmt->column_int(1));
 
         // Create shop if it doesn't exist
         if (game->m_shop_data.find(shop_id) == game->m_shop_data.end()) {
@@ -848,7 +867,7 @@ bool LoadShopConfigs(sqlite3* db, CGame* game)
         game->m_shop_data[shop_id].item_ids.push_back(item_id);
         itemCount++;
     }
-    sqlite3_finalize(stmt);
+    stmt.reset();
 
     if (mappingCount > 0 || itemCount > 0) {
         game->m_is_shop_data_available = true;
@@ -866,35 +885,35 @@ bool LoadShopConfigs(sqlite3* db, CGame* game)
     return true;
 }
 
-bool LoadSummonThresholds(sqlite3* db, CGame* game)
+bool LoadSummonThresholds(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr)
+    if (!db || game == nullptr)
         return false;
 
     game->m_summon_thresholds.clear();
 
     const char* sql = "SELECT min_mastery, npc_id, weight FROM summon_thresholds ORDER BY min_mastery, npc_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    auto stmt = db.prepare(sql);
+    if (!stmt)
         return false;
 
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    while (stmt->step())
     {
         summon_threshold_entry entry;
-        entry.min_mastery = sqlite3_column_int(stmt, 0);
-        entry.npc_id = sqlite3_column_int(stmt, 1);
-        entry.weight = sqlite3_column_int(stmt, 2);
+        entry.min_mastery = stmt->column_int(0);
+        entry.npc_id = stmt->column_int(1);
+        entry.weight = stmt->column_int(2);
         game->m_summon_thresholds.push_back(entry);
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return !game->m_summon_thresholds.empty();
 }
 
-bool LoadCreationItems(sqlite3* db, std::vector<creation_item_entry>& out_items)
+bool LoadCreationItems(hb::server::db::content_source& db, std::vector<creation_item_entry>& out_items)
 {
-    if (db == nullptr) {
+    if (!db) {
         return false;
     }
 
@@ -906,115 +925,115 @@ bool LoadCreationItems(sqlite3* db, std::vector<creation_item_entry>& out_items)
         " FROM character_creation_items"
         " ORDER BY sort_order, class_type, item_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         hb::logger::warn("Failed to prepare character_creation_items query");
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         creation_item_entry entry = {};
         int col = 0;
-        entry.class_type    = sqlite3_column_int(stmt, col++);
-        entry.item_id       = sqlite3_column_int(stmt, col++);
-        entry.count         = sqlite3_column_int(stmt, col++);
-        entry.item_color    = sqlite3_column_int(stmt, col++);
-        entry.durability      = sqlite3_column_int(stmt, col++);
-        entry.is_equipped   = sqlite3_column_int(stmt, col++);
-        entry.gender_limit  = sqlite3_column_int(stmt, col++);
-        entry.sort_order    = sqlite3_column_int(stmt, col++);
+        entry.class_type    = stmt->column_int(col++);
+        entry.item_id       = stmt->column_int(col++);
+        entry.count         = stmt->column_int(col++);
+        entry.item_color    = stmt->column_int(col++);
+        entry.durability      = stmt->column_int(col++);
+        entry.is_equipped   = stmt->column_int(col++);
+        entry.gender_limit  = stmt->column_int(col++);
+        entry.sort_order    = stmt->column_int(col++);
         out_items.push_back(entry);
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     hb::logger::log("- {} character creation items loaded", (int)out_items.size());
     return true;
 }
 
-bool LoadColorPalette(sqlite3* db, std::vector<color_palette_entry>& out_entries)
+bool LoadColorPalette(hb::server::db::content_source& db, std::vector<color_palette_entry>& out_entries)
 {
-    if (db == nullptr) return false;
+    if (!db) return false;
 
     out_entries.clear();
 
     const char* sql = "SELECT color_id, r, g, b FROM color_palette ORDER BY color_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         hb::logger::warn("Failed to prepare color_palette query");
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         color_palette_entry entry = {};
-        entry.color_id = static_cast<uint8_t>(sqlite3_column_int(stmt, 0));
-        entry.r        = static_cast<uint8_t>(sqlite3_column_int(stmt, 1));
-        entry.g        = static_cast<uint8_t>(sqlite3_column_int(stmt, 2));
-        entry.b        = static_cast<uint8_t>(sqlite3_column_int(stmt, 3));
+        entry.color_id = static_cast<uint8_t>(stmt->column_int(0));
+        entry.r        = static_cast<uint8_t>(stmt->column_int(1));
+        entry.g        = static_cast<uint8_t>(stmt->column_int(2));
+        entry.b        = static_cast<uint8_t>(stmt->column_int(3));
         out_entries.push_back(entry);
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     hb::logger::log("- {} color palette entries loaded", (int)out_entries.size());
     return true;
 }
 
-bool LoadAttributePrefixTypes(sqlite3* db, std::vector<attribute_prefix_type_entry>& out)
+bool LoadAttributePrefixTypes(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out)
 {
-    if (db == nullptr) return false;
+    if (!db) return false;
 
     out.clear();
 
     const char* sql = "SELECT prefix_id, multiplier, min_value, max_value FROM attribute_prefix_types ORDER BY prefix_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    auto stmt = db.prepare(sql);
+    if (!stmt)
     {
         hb::logger::warn("Failed to prepare attribute_prefix_types query");
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    while (stmt->step())
     {
         attribute_prefix_type_entry entry = {};
-        entry.prefix_id  = static_cast<uint8_t>(sqlite3_column_int(stmt, 0));
-        entry.multiplier = static_cast<uint8_t>(sqlite3_column_int(stmt, 1));
-        entry.min_value  = static_cast<uint8_t>(sqlite3_column_int(stmt, 2));
-        entry.max_value  = static_cast<uint8_t>(sqlite3_column_int(stmt, 3));
+        entry.prefix_id  = static_cast<uint8_t>(stmt->column_int(0));
+        entry.multiplier = static_cast<uint8_t>(stmt->column_int(1));
+        entry.min_value  = static_cast<uint8_t>(stmt->column_int(2));
+        entry.max_value  = static_cast<uint8_t>(stmt->column_int(3));
         out.push_back(entry);
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     hb::logger::log("- {} attribute prefix types loaded", (int)out.size());
     return true;
 }
 
-bool LoadAttributeSecondaryTypes(sqlite3* db, std::vector<attribute_secondary_type_entry>& out)
+bool LoadAttributeSecondaryTypes(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out)
 {
-    if (db == nullptr) return false;
+    if (!db) return false;
 
     out.clear();
 
     const char* sql = "SELECT secondary_id, multiplier, min_value, max_value FROM attribute_secondary_types ORDER BY secondary_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    auto stmt = db.prepare(sql);
+    if (!stmt)
     {
         hb::logger::warn("Failed to prepare attribute_secondary_types query");
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    while (stmt->step())
     {
         attribute_secondary_type_entry entry = {};
-        entry.secondary_id = static_cast<uint8_t>(sqlite3_column_int(stmt, 0));
-        entry.multiplier   = static_cast<uint8_t>(sqlite3_column_int(stmt, 1));
-        entry.min_value    = static_cast<uint8_t>(sqlite3_column_int(stmt, 2));
-        entry.max_value    = static_cast<uint8_t>(sqlite3_column_int(stmt, 3));
+        entry.secondary_id = static_cast<uint8_t>(stmt->column_int(0));
+        entry.multiplier   = static_cast<uint8_t>(stmt->column_int(1));
+        entry.min_value    = static_cast<uint8_t>(stmt->column_int(2));
+        entry.max_value    = static_cast<uint8_t>(stmt->column_int(3));
         out.push_back(entry);
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     hb::logger::log("- {} attribute secondary types loaded", (int)out.size());
     return true;
 }
@@ -1150,9 +1169,9 @@ bool SaveMagicConfigs(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadMagicConfigs(sqlite3* db, CGame* game)
+bool LoadMagicConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -1167,44 +1186,44 @@ bool LoadMagicConfigs(sqlite3* db, CGame* game)
         " int_limit, gold_cost, category, attribute"
         " FROM magic_configs ORDER BY magic_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int magicId = sqlite3_column_int(stmt, col++);
+        int magicId = stmt->column_int(col++);
         if (magicId < 0 || magicId >= hb::shared::limits::MaxMagicType) {
             continue;
         }
 
         CMagic* magic = new CMagic();
-        CopyColumnText(stmt, col++, magic->m_name, sizeof(magic->m_name));
-        magic->m_type = (short)sqlite3_column_int(stmt, col++);
-        magic->m_delay_time = (uint32_t)sqlite3_column_int(stmt, col++);
-        magic->m_last_time = (uint32_t)sqlite3_column_int(stmt, col++);
-        magic->m_value_1 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_2 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_3 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_4 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_5 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_6 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_7 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_8 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_9 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_10 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_11 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_value_12 = (short)sqlite3_column_int(stmt, col++);
-        magic->m_intelligence_limit = (short)sqlite3_column_int(stmt, col++);
-        magic->m_gold_cost = sqlite3_column_int(stmt, col++);
-        magic->m_category = (char)sqlite3_column_int(stmt, col++);
-        magic->m_attribute = sqlite3_column_int(stmt, col++);
+        CopyColumnText(*stmt, col++, magic->m_name, sizeof(magic->m_name));
+        magic->m_type = (short)stmt->column_int(col++);
+        magic->m_delay_time = (uint32_t)stmt->column_int(col++);
+        magic->m_last_time = (uint32_t)stmt->column_int(col++);
+        magic->m_value_1 = (short)stmt->column_int(col++);
+        magic->m_value_2 = (short)stmt->column_int(col++);
+        magic->m_value_3 = (short)stmt->column_int(col++);
+        magic->m_value_4 = (short)stmt->column_int(col++);
+        magic->m_value_5 = (short)stmt->column_int(col++);
+        magic->m_value_6 = (short)stmt->column_int(col++);
+        magic->m_value_7 = (short)stmt->column_int(col++);
+        magic->m_value_8 = (short)stmt->column_int(col++);
+        magic->m_value_9 = (short)stmt->column_int(col++);
+        magic->m_value_10 = (short)stmt->column_int(col++);
+        magic->m_value_11 = (short)stmt->column_int(col++);
+        magic->m_value_12 = (short)stmt->column_int(col++);
+        magic->m_intelligence_limit = (short)stmt->column_int(col++);
+        magic->m_gold_cost = stmt->column_int(col++);
+        magic->m_category = (char)stmt->column_int(col++);
+        magic->m_attribute = stmt->column_int(col++);
 
         game->m_magic_config_list[magicId] = magic;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -1272,9 +1291,9 @@ bool SaveSkillConfigs(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadSkillConfigs(sqlite3* db, CGame* game)
+bool LoadSkillConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -1288,34 +1307,34 @@ bool LoadSkillConfigs(sqlite3* db, CGame* game)
         " is_useable, use_method"
         " FROM skill_configs ORDER BY skill_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int skillId = sqlite3_column_int(stmt, col++);
+        int skillId = stmt->column_int(col++);
         if (skillId < 0 || skillId >= hb::shared::limits::MaxSkillType) {
             continue;
         }
 
         CSkill* skill = new CSkill();
-        CopyColumnText(stmt, col++, skill->m_name, sizeof(skill->m_name));
-        skill->m_type = (short)sqlite3_column_int(stmt, col++);
-        skill->m_value_1 = (short)sqlite3_column_int(stmt, col++);
-        skill->m_value_2 = (short)sqlite3_column_int(stmt, col++);
-        skill->m_value_3 = (short)sqlite3_column_int(stmt, col++);
-        skill->m_value_4 = (short)sqlite3_column_int(stmt, col++);
-        skill->m_value_5 = (short)sqlite3_column_int(stmt, col++);
-        skill->m_value_6 = (short)sqlite3_column_int(stmt, col++);
-        skill->m_is_useable = (sqlite3_column_int(stmt, col++) != 0);
-        skill->m_use_method = (char)sqlite3_column_int(stmt, col++);
+        CopyColumnText(*stmt, col++, skill->m_name, sizeof(skill->m_name));
+        skill->m_type = (short)stmt->column_int(col++);
+        skill->m_value_1 = (short)stmt->column_int(col++);
+        skill->m_value_2 = (short)stmt->column_int(col++);
+        skill->m_value_3 = (short)stmt->column_int(col++);
+        skill->m_value_4 = (short)stmt->column_int(col++);
+        skill->m_value_5 = (short)stmt->column_int(col++);
+        skill->m_value_6 = (short)stmt->column_int(col++);
+        skill->m_is_useable = (stmt->column_int(col++) != 0);
+        skill->m_use_method = (char)stmt->column_int(col++);
 
         game->m_skill_config_list[skillId] = skill;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -1402,9 +1421,9 @@ bool SaveQuestConfigs(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadQuestConfigs(sqlite3* db, CGame* game)
+bool LoadQuestConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -1421,50 +1440,50 @@ bool LoadQuestConfigs(sqlite3* db, CGame* game)
         " quest_id, req_contribution"
         " FROM quest_configs ORDER BY quest_index;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int questIndex = sqlite3_column_int(stmt, col++);
+        int questIndex = stmt->column_int(col++);
         if (questIndex < 0 || questIndex >= hb::server::config::MaxQuestType) {
             continue;
         }
 
         CQuest* quest = new CQuest();
-        quest->m_side = (char)sqlite3_column_int(stmt, col++);
-        quest->m_type = sqlite3_column_int(stmt, col++);
-        quest->m_target_config_id = sqlite3_column_int(stmt, col++);
-        quest->m_max_count = sqlite3_column_int(stmt, col++);
-        quest->m_from = sqlite3_column_int(stmt, col++);
-        quest->m_min_level = sqlite3_column_int(stmt, col++);
-        quest->m_max_level = sqlite3_column_int(stmt, col++);
-        quest->m_required_skill_num = sqlite3_column_int(stmt, col++);
-        quest->m_required_skill_level = sqlite3_column_int(stmt, col++);
-        quest->m_time_limit = sqlite3_column_int(stmt, col++);
-        quest->m_assign_type = sqlite3_column_int(stmt, col++);
-        quest->m_reward_type[1] = sqlite3_column_int(stmt, col++);
-        quest->m_reward_amount[1] = sqlite3_column_int(stmt, col++);
-        quest->m_reward_type[2] = sqlite3_column_int(stmt, col++);
-        quest->m_reward_amount[2] = sqlite3_column_int(stmt, col++);
-        quest->m_reward_type[3] = sqlite3_column_int(stmt, col++);
-        quest->m_reward_amount[3] = sqlite3_column_int(stmt, col++);
-        quest->m_contribution = sqlite3_column_int(stmt, col++);
-        quest->m_contribution_limit = sqlite3_column_int(stmt, col++);
-        quest->m_response_mode = sqlite3_column_int(stmt, col++);
-        CopyColumnText(stmt, col++, quest->m_target_name, sizeof(quest->m_target_name));
-        quest->m_x = sqlite3_column_int(stmt, col++);
-        quest->m_y = sqlite3_column_int(stmt, col++);
-        quest->m_range = sqlite3_column_int(stmt, col++);
-        quest->m_quest_id = sqlite3_column_int(stmt, col++);
-        quest->m_req_contribution = sqlite3_column_int(stmt, col++);
+        quest->m_side = (char)stmt->column_int(col++);
+        quest->m_type = stmt->column_int(col++);
+        quest->m_target_config_id = stmt->column_int(col++);
+        quest->m_max_count = stmt->column_int(col++);
+        quest->m_from = stmt->column_int(col++);
+        quest->m_min_level = stmt->column_int(col++);
+        quest->m_max_level = stmt->column_int(col++);
+        quest->m_required_skill_num = stmt->column_int(col++);
+        quest->m_required_skill_level = stmt->column_int(col++);
+        quest->m_time_limit = stmt->column_int(col++);
+        quest->m_assign_type = stmt->column_int(col++);
+        quest->m_reward_type[1] = stmt->column_int(col++);
+        quest->m_reward_amount[1] = stmt->column_int(col++);
+        quest->m_reward_type[2] = stmt->column_int(col++);
+        quest->m_reward_amount[2] = stmt->column_int(col++);
+        quest->m_reward_type[3] = stmt->column_int(col++);
+        quest->m_reward_amount[3] = stmt->column_int(col++);
+        quest->m_contribution = stmt->column_int(col++);
+        quest->m_contribution_limit = stmt->column_int(col++);
+        quest->m_response_mode = stmt->column_int(col++);
+        CopyColumnText(*stmt, col++, quest->m_target_name, sizeof(quest->m_target_name));
+        quest->m_x = stmt->column_int(col++);
+        quest->m_y = stmt->column_int(col++);
+        quest->m_range = stmt->column_int(col++);
+        quest->m_quest_id = stmt->column_int(col++);
+        quest->m_req_contribution = stmt->column_int(col++);
 
         game->m_quest_manager->m_quest_config_list[questIndex] = quest;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -1557,9 +1576,9 @@ bool SavePortionConfigs(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadPortionConfigs(sqlite3* db, CGame* game)
+bool LoadPortionConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -1579,49 +1598,49 @@ bool LoadPortionConfigs(sqlite3* db, CGame* game)
         " array7, array8, array9, array10, array11, skill_limit, difficulty"
         " FROM crafting_configs ORDER BY crafting_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, potionSql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(potionSql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int potionId = sqlite3_column_int(stmt, col++);
+        int potionId = stmt->column_int(col++);
         if (potionId < 0 || potionId >= hb::server::config::MaxPortionTypes) {
             continue;
         }
         CPortion* potion = new CPortion();
-        CopyColumnText(stmt, col++, potion->m_name, sizeof(potion->m_name));
+        CopyColumnText(*stmt, col++, potion->m_name, sizeof(potion->m_name));
         for(int a = 0; a < 12; a++) {
-            potion->m_array[a] = (short)sqlite3_column_int(stmt, col++);
+            potion->m_array[a] = (short)stmt->column_int(col++);
         }
-        potion->m_skill_limit = sqlite3_column_int(stmt, col++);
-        potion->m_difficulty = sqlite3_column_int(stmt, col++);
+        potion->m_skill_limit = stmt->column_int(col++);
+        potion->m_difficulty = stmt->column_int(col++);
         game->m_crafting_manager->m_portion_config_list[potionId] = potion;
     }
 
-    sqlite3_finalize(stmt);
-    if (sqlite3_prepare_v2(db, craftingSql, -1, &stmt, nullptr) != SQLITE_OK) {
+    stmt.reset();
+    if (!(stmt = db.prepare(craftingSql))) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int craftingId = sqlite3_column_int(stmt, col++);
+        int craftingId = stmt->column_int(col++);
         if (craftingId < 0 || craftingId >= hb::server::config::MaxPortionTypes) {
             continue;
         }
         CPortion* crafting = new CPortion();
-        CopyColumnText(stmt, col++, crafting->m_name, sizeof(crafting->m_name));
+        CopyColumnText(*stmt, col++, crafting->m_name, sizeof(crafting->m_name));
         for(int a = 0; a < 12; a++) {
-            crafting->m_array[a] = (short)sqlite3_column_int(stmt, col++);
+            crafting->m_array[a] = (short)stmt->column_int(col++);
         }
-        crafting->m_skill_limit = sqlite3_column_int(stmt, col++);
-        crafting->m_difficulty = sqlite3_column_int(stmt, col++);
+        crafting->m_skill_limit = stmt->column_int(col++);
+        crafting->m_difficulty = stmt->column_int(col++);
         game->m_crafting_manager->m_crafting_config_list[craftingId] = crafting;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -1692,9 +1711,9 @@ bool SaveBuildItemConfigs(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadBuildItemConfigs(sqlite3* db, CGame* game)
+bool LoadBuildItemConfigs(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -1710,30 +1729,30 @@ bool LoadBuildItemConfigs(sqlite3* db, CGame* game)
         " material_id6, material_count6, material_value6, average_value, max_skill, attribute, item_id"
         " FROM builditem_configs ORDER BY build_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int buildId = sqlite3_column_int(stmt, col++);
+        int buildId = stmt->column_int(col++);
         if (buildId < 0 || buildId >= hb::shared::limits::MaxBuildItems) {
             continue;
         }
 
         CBuildItem* build = new CBuildItem();
-        CopyColumnText(stmt, col++, build->m_name, sizeof(build->m_name));
-        build->m_skill_limit = sqlite3_column_int(stmt, col++);
+        CopyColumnText(*stmt, col++, build->m_name, sizeof(build->m_name));
+        build->m_skill_limit = stmt->column_int(col++);
         for(int a = 0; a < 6; a++) {
-            build->m_material_item_id[a] = sqlite3_column_int(stmt, col++);
-            build->m_material_item_count[a] = sqlite3_column_int(stmt, col++);
-            build->m_material_item_value[a] = sqlite3_column_int(stmt, col++);
+            build->m_material_item_id[a] = stmt->column_int(col++);
+            build->m_material_item_count[a] = stmt->column_int(col++);
+            build->m_material_item_value[a] = stmt->column_int(col++);
         }
-        build->m_average_value = sqlite3_column_int(stmt, col++);
-        build->m_max_skill = sqlite3_column_int(stmt, col++);
-        build->m_attribute = (uint16_t)sqlite3_column_int(stmt, col++);
-        int storedItemId = sqlite3_column_int(stmt, col++);
+        build->m_average_value = stmt->column_int(col++);
+        build->m_max_skill = stmt->column_int(col++);
+        build->m_attribute = (uint16_t)stmt->column_int(col++);
+        int storedItemId = stmt->column_int(col++);
 
         // Use the stored item_id directly instead of looking up by name
         // (names in items table are now display names, not internal names)
@@ -1760,7 +1779,7 @@ bool LoadBuildItemConfigs(sqlite3* db, CGame* game)
         game->m_build_item_list[buildId] = build;
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -1818,9 +1837,9 @@ bool SaveCrusadeConfig(sqlite3* db, const CGame* game)
     return true;
 }
 
-bool LoadCrusadeConfig(sqlite3* db, CGame* game)
+bool LoadCrusadeConfig(hb::server::db::content_source& db, CGame* game)
 {
-    if (db == nullptr || game == nullptr) {
+    if (!db || game == nullptr) {
         return false;
     }
 
@@ -1835,43 +1854,43 @@ bool LoadCrusadeConfig(sqlite3* db, CGame* game)
         "SELECT structure_id, map_name, structure_type, pos_x, pos_y"
         " FROM crusade_structures ORDER BY structure_id;";
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    while (stmt->step()) {
         int col = 0;
-        int structureId = sqlite3_column_int(stmt, col++);
+        int structureId = stmt->column_int(col++);
         if (structureId < 0 || structureId >= hb::shared::limits::MaxCrusadeStructures) {
             continue;
         }
-        CopyColumnText(stmt, col++, game->m_crusade_structures[structureId].map_name,
+        CopyColumnText(*stmt, col++, game->m_crusade_structures[structureId].map_name,
             sizeof(game->m_crusade_structures[structureId].map_name));
-        game->m_crusade_structures[structureId].type = (char)sqlite3_column_int(stmt, col++);
-        game->m_crusade_structures[structureId].x = sqlite3_column_int(stmt, col++);
-        game->m_crusade_structures[structureId].y = sqlite3_column_int(stmt, col++);
+        game->m_crusade_structures[structureId].type = (char)stmt->column_int(col++);
+        game->m_crusade_structures[structureId].x = stmt->column_int(col++);
+        game->m_crusade_structures[structureId].y = stmt->column_int(col++);
     }
 
-    sqlite3_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
-bool HasGameConfigRows(sqlite3* db, const char* tableName)
+bool HasGameConfigRows(hb::server::db::content_source& db, const char* tableName)
 {
-    if (db == nullptr || tableName == nullptr || tableName[0] == 0) {
+    if (!db || tableName == nullptr || tableName[0] == 0) {
         return false;
     }
 
     char sql[256] = {};
     std::snprintf(sql, sizeof(sql), "SELECT 1 FROM %s LIMIT 1;", tableName);
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
+    auto stmt = db.prepare(sql);
+    if (!stmt) {
         return false;
     }
 
-    bool hasRow = (sqlite3_step(stmt) == SQLITE_ROW);
-    sqlite3_finalize(stmt);
+    bool hasRow = (stmt->step());
+    stmt.reset();
     return hasRow;
 }
 
@@ -1880,6 +1899,11 @@ void CloseGameConfigDatabase(sqlite3* db)
     if (db != nullptr) {
         sqlite3_close(db);
     }
+}
+
+void CloseGameConfigDatabase(hb::server::db::content_source& db)
+{
+    db.close();
 }
 
 bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine)
@@ -1919,34 +1943,32 @@ bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine)
     return true;
 }
 
-bool LoadScalingProfiles(sqlite3* db, hb::shared::formula_engine& engine)
+bool LoadScalingProfiles(hb::server::db::content_source& db, hb::shared::formula_engine& engine)
 {
-    if (db == nullptr) return false;
+    if (!db) return false;
 
-    sqlite3_stmt* stmt = nullptr;
-    if (sqlite3_prepare_v2(db,
-        "SELECT profile_id, bracket_min, bracket_max, multiplier FROM scaling_profiles ORDER BY profile_id, bracket_min;",
-        -1, &stmt, nullptr) != SQLITE_OK)
+    auto stmt = db.prepare("SELECT profile_id, bracket_min, bracket_max, multiplier FROM scaling_profiles ORDER BY profile_id, bracket_min;");
+    if (!stmt)
     {
         return false;
     }
 
     std::unordered_map<std::string, hb::shared::scaling_profile> profile_map;
-    while (sqlite3_step(stmt) == SQLITE_ROW)
+    while (stmt->step())
     {
-        const unsigned char* pid = sqlite3_column_text(stmt, 0);
+        const unsigned char* pid = stmt->column_text(0);
         if (!pid) continue;
         std::string profile_id = reinterpret_cast<const char*>(pid);
 
         hb::shared::scaling_bracket bracket;
-        bracket.bracket_min = sqlite3_column_int(stmt, 1);
-        bracket.bracket_max = sqlite3_column_int(stmt, 2);
-        bracket.multiplier = sqlite3_column_double(stmt, 3);
+        bracket.bracket_min = stmt->column_int(1);
+        bracket.bracket_max = stmt->column_int(2);
+        bracket.multiplier = stmt->column_double(3);
 
         profile_map[profile_id].profile_id = profile_id;
         profile_map[profile_id].brackets.push_back(bracket);
     }
-    sqlite3_finalize(stmt);
+    stmt.reset();
 
     for (auto& [id, profile] : profile_map)
         engine.add_scaling_profile(profile);

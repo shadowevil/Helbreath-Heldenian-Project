@@ -16,6 +16,7 @@
 #include "time_utils.h"
 
 namespace hb::shared::net { class IOServicePool; }
+namespace hb::server::db { class content_source; }
 extern hb::shared::net::IOServicePool* G_pIOPool;
 extern bool G_bRunning;
 
@@ -423,7 +424,7 @@ public:
 	void npc_process();
 	int create_new_npc(int npc_config_id, char * name, char * map_name, short sClass, char sa, char move_type, int * offset_x, int * offset_y, char * waypoint_list, hb::shared::geometry::GameRectangle * area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned = false, bool firm_berserk = false, bool is_master = false, bool bypass_mob_limit = false);
 	//bool create_new_npc(char * npc_name, char * name, char * map_name, short sX, short sY);
-	int spawn_map_npcs_from_database(struct sqlite3* db, int map_index);
+	int spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index);
 	bool get_is_string_is_number(char * str);
 	void game_process();
 	void init_player_data(int client_h, char * data, uint32_t size);

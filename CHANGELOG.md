@@ -305,3 +305,5 @@ Server internals, action overhaul P4 (HH-0135): the attack and magic handlers ar
 Server clean-ups (HH-0159, HH-0157, HH-0156): the restart path clears monster, client and map slots properly, the unused event-schedule loaders are gone, and `Server --write-config-template <path>` with `sources/build_tools/check_server_template.py` checks that `server.json` matches the server's built-in template.
 
 Server internals, world database phase 1 (HH-0144): the server now builds `db/world.db` from a seed migration that deploy ships to `migrations/world/`, holding the same game content as gamedata.db and mapinfo.db (41 tables, 5833 rows compared identical by `sources/database/compare_world.py`). The game still reads its content from the old files; switching over is a later step. Gameplay is unchanged.
+
+Server internals, world database (HH-0144): when the server is switched to read its game content from `db/world.db`, it now reads through the same database connection the server already holds, instead of opening a second read-only one. The switch is still off, so content comes from gamedata.db and mapinfo.db as before. Gameplay is unchanged.
