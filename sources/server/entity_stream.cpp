@@ -263,7 +263,7 @@ void append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry,
 		std::span<const std::uint8_t>(bytes.data(), size), hb::net::entity_updates_max_bytes, key));
 }
 
-void publish_player(CGame& game, int owner_h, entity_op::type op, const entity_event& event)
+void publish_player(CGame& game, int owner_h, entity_op::type op, const entity_event& event, bool to_owner)
 {
 	const CClient* owner = game.m_client_list[owner_h];
 	if (owner == nullptr) return;
@@ -271,7 +271,6 @@ void publish_player(CGame& game, int owner_h, entity_op::type op, const entity_e
 	const auto shared = make_entry(op, entity_kind::player, static_cast<std::uint16_t>(owner_h), owner->m_dir,
 		owner->m_x, owner->m_y, event);
 	const auto body = make_player_body(game, owner_h, (op == entity_op::state) && owner->m_is_killed);
-	const bool to_owner = owner_receives(op);
 	const char key = next_key();
 
 	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(op), true,
@@ -329,9 +328,15 @@ void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 		return;
 	}
 	if (subject.owner_type == owner_class::Player)
-		publish_player(game, subject.handle, *op, event);
+		publish_player(game, subject.handle, *op, event, owner_receives(*op));
 	else
 		publish_npc(game, subject.handle, *op, event);
+}
+
+void reintroduce_player(CGame& game, int owner_h)
+{
+	publish_player(game, owner_h, entity_op::appear, {}, false);
+	publish_player(game, owner_h, entity_op::state, {}, true);
 }
 
 void send_full_object(CGame& game, int viewer_h, action::entity_ref subject)

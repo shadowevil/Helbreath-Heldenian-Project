@@ -41,6 +41,12 @@ void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 // viewer may not see it.
 void send_full_object(CGame& game, int viewer_h, action::entity_ref subject);
 
+// Re-introduces a player whom some viewers may not hold (admin invisibility toggled): an appear with the whole body to
+// every viewer that may see the player, the owner excepted (an appear would place its own walking character back on
+// the server tile), then a state to all of them and the owner (its own status). A state alone would reach a viewer
+// that holds no such entity, and the client only updates an entity it holds with a state (HH-0240).
+void reintroduce_player(CGame& game, int owner_h);
+
 // Sends every open batch, in the order the clients opened them. Send failures are logged, never acted on: a dead
 // socket is cleaned up by its own read path.
 void flush(CGame& game);

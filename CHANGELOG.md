@@ -505,3 +505,4 @@ Network (HH-0207 E5): every player and monster update now travels in one batched
 Server (HH-0236): a spell request with an invalid facing direction is refused like an invalid move; teleport and Heldenian gate rows with an invalid direction are logged at load and face south.
 Client (HH-0237): a player or monster whose details arrive while it is just off screen is asked for again (up to 3 times, 2 s apart) instead of staying invisible until it moves.
 Monsters (HH-0232, d-059): a Wyvern casting Blizzard now deals the spell's damage along its line and around the target, with a chance to freeze, instead of only showing the effect.
+Fix (HH-0240): a GM turning /invis off now reappears properly to other players, instead of as an invisible nameless player; a player leaving view no longer leaves a stale id on its tile.

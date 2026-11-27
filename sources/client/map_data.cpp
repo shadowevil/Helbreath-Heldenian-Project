@@ -534,6 +534,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 
 			if (m_data[iX][iY].m_object_id == object_id)
 			{
+				// Left the view: the tile keeps no id either, or a later bodiless update or state for it would find
+				// this tile and bring the entity back without its name (HH-0240)
+				m_data[iX][iY].m_object_id = 0;
 				m_data[iX][iY].m_owner_type = 0;
 				m_data[iX][iY].m_npc_config_id = -1;
 				m_data[iX][iY].m_owner_name.clear();
@@ -576,6 +579,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			{
 				if (m_data[iX][iY].m_object_id == object_id)
 				{
+					m_data[iX][iY].m_object_id = 0; // left the view: no id kept (HH-0240)
 					m_data[iX][iY].m_owner_type = 0;
 					m_data[iX][iY].m_npc_config_id = -1;
 					m_data[iX][iY].m_owner_name.clear();

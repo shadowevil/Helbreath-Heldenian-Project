@@ -1,0 +1,24 @@
+{
+  "id": "HH-0241",
+  "summary": "Admin level change sends no visibility update to viewers",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T23:51:25Z",
+  "updated": "2026-11-27T23:51:25Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0240"
+    ]
+  },
+  "body": "Changing an online admin's level sends nothing to viewers (HH-0240 editor, 2026-11-27, verified by reading: sources/server/cmd_set_admin.cpp:109 and :145, as of 2026-11-27). Visibility of an invisible admin depends on the viewer's admin level (entity_stream hidden_from), so after a level change a player can become visible or hidden to a viewer with no leave or appear entry: the viewer keeps a stale entity, or never sees one that is now visible to it, until the next full refresh.\n\n**Done when:** a level change re-runs visibility for the affected viewers (leave to those who can no longer see the player, the HH-0240 reintroduce path to those who now can), reviewed, and a live check with two admins of different levels shows the change at once.\n\nSource: HH-0240 fix round, 2026-11-27.\n"
+}
