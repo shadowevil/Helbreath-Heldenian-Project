@@ -64,7 +64,6 @@ public:
 	void global_end_heldenian_mode();
 	void local_end_heldenian_mode();
 	bool update_heldenian_status();
-	void manual_start_heldenian_mode(int client_h, char* data, size_t msg_size);
 	void manual_end_heldenian_mode(int client_h, char* data, size_t msg_size);
 	bool notify_heldenian_winner();
 	void remove_heldenian_npc(int npc_h);
@@ -88,7 +87,6 @@ public:
 	bool check_energy_sphere_destination(int npc_h, short attacker_h, char attacker_type);
 	void get_occupy_flag_handler(int client_h);
 	size_t compose_flag_status_contents(char* data);
-	void set_summon_mob_action(int client_h, int mode, size_t msg_size, char* data = 0);
 	bool set_occupy_flag(char map_index, int dX, int dY, int side, int ek_num, int client_h);
 
 	// ========================================================================

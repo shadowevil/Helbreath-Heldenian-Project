@@ -5276,41 +5276,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 	}
 }
 
-void CGame::chat_msg_handler_gsm(int msg_type, int v1, char* name, char* data, size_t msg_size)
-{
-	int ret;
-	char temp[256], send_mode = 0;
-
-	std::memset(temp, 0, sizeof(temp));
-
-	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatMsg*>(temp);
-	chatPkt.header.msg_id = MsgId::CommandChatMsg;
-	chatPkt.header.msg_type = 0;
-	chatPkt.reserved1 = 0;
-	chatPkt.reserved2 = 0;
-	std::memcpy(chatPkt.name, name, sizeof(chatPkt.name));
-	chatPkt.chat_type = static_cast<uint8_t>(msg_type);
-
-	char* cp = temp + sizeof(hb::net::PacketChatMsg);
-	msg_size = std::min(msg_size, sizeof(temp) - sizeof(hb::net::PacketChatMsg) - 1);
-	memcpy(cp, data, msg_size);
-	cp += msg_size;
-
-	switch (msg_type) {
-	case 1:
-		// Guild chat removed
-		break;
-
-	case 2:
-	case 10:
-		for(int i = 1; i < MaxClients; i++)
-			if (m_client_list[i] != 0) {
-				ret = m_client_list[i]->m_socket->send_msg(temp, msg_size + 22);
-			}
-		break;
-	}
-}
-
 //  int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, char dir, uint16_t target_object_id, bool is_dash)
 //  description			:: controls player attack
 //	return value		:: int
@@ -6968,14 +6933,18 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		case 5:
 		{
 			hb::net::PacketWriter writer;
-			writer.Reserve(sizeof(hb::net::PacketNotifyPartyList) + (v3 * 11));
+			// The names start at the struct's names member, byte 12, where 3.82 put them and the client reads them;
+			// the struct's own size (13) would put them one byte later.
+			constexpr std::size_t names_offset = offsetof(hb::net::PacketNotifyPartyList, names);
+			writer.Reserve(names_offset + (v3 * 11));
 
-			auto* pkt = writer.Append<hb::net::PacketNotifyPartyList>();
-			pkt->header.msg_id = MsgId::Notify;
-			pkt->header.msg_type = msg_type;
-			pkt->type = static_cast<int16_t>(v1);
-			pkt->v2 = static_cast<int16_t>(v2);
-			pkt->count = static_cast<int16_t>(v3);
+			hb::net::PacketNotifyPartyList head{};
+			head.header.msg_id = MsgId::Notify;
+			head.header.msg_type = msg_type;
+			head.type = static_cast<int16_t>(v1);
+			head.v2 = static_cast<int16_t>(v2);
+			head.count = static_cast<int16_t>(v3);
+			writer.AppendBytes(&head, names_offset);
 
 			if (string != 0 && v3 > 0) {
 				writer.AppendBytes(string, v3 * 11);
@@ -7698,24 +7667,16 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 
 	case Notify::PlayerProfile:
 	{
-		hb::net::PacketNotifyPlayerProfile pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		std::size_t send_len = 0;
-		if (string != 0) {
-			send_len = std::strlen(string);
-			if (send_len >= sizeof(pkt.text)) {
-				send_len = sizeof(pkt.text) - 1;
-			}
-			std::size_t copy_len = send_len;
-			if (copy_len > 100) {
-				copy_len = 100;
-			}
-			memcpy(pkt.text, string, copy_len);
-		}
-		pkt.text[send_len] = '\0';
-		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt),
-			static_cast<int>(sizeof(hb::net::PacketHeader) + send_len + 1));
+		// The text follows the header and is longer than the struct's one-byte text member, so it is built in a local
+		// buffer. At most 100 characters go out, as in 3.82.
+		constexpr std::size_t profile_max = 100;
+		char buffer[sizeof(hb::net::PacketHeader) + profile_max + 1]{};
+		auto& header = *reinterpret_cast<hb::net::PacketHeader*>(buffer);
+		header.msg_id = MsgId::Notify;
+		header.msg_type = msg_type;
+		const std::size_t text_len = (string != 0) ? strnlen(string, profile_max) : 0;
+		if (text_len > 0) std::memcpy(buffer + sizeof(hb::net::PacketHeader), string, text_len);
+		ret = m_client_list[to_h]->m_socket->send_msg(buffer, static_cast<int>(sizeof(hb::net::PacketHeader) + text_len + 1));
 		break;
 	}
 
@@ -9609,98 +9570,6 @@ int CGame::calc_total_weight(int client_h)
 	return weight;
 }
 
-void CGame::check_and_notify_player_connection(int client_h, char* pMsg, uint32_t size)
-{
-	char   seps[] = "= \t\r\n";
-	char* token, name[hb::shared::limits::CharNameLen], buff[256], player_location[120];
-	
-
-	if (m_client_list[client_h] == 0) return;
-	if (size <= 0) return;
-
-	std::memset(player_location, 0, sizeof(player_location));
-	std::memset(name, 0, sizeof(name));
-	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, pMsg, std::min<size_t>(size, sizeof(buff) - 1));
-
-	token = strtok(buff, seps);
-	token = strtok(NULL, seps);
-
-	if (token == 0) {
-		return;
-	}
-
-	if (strlen(token) > hb::shared::limits::CharNameLen - 1)
-		memcpy(name, token, hb::shared::limits::CharNameLen - 1);
-	else memcpy(name, token, strlen(token));
-
-	// name     .
-	for(int i = 1; i < MaxClients; i++)
-		if ((m_client_list[i] != 0) && (hb_strnicmp(name, m_client_list[i]->m_char_name, hb::shared::limits::CharNameLen - 1) == 0)) {
-			send_notify_msg(0, client_h, Notify::PlayerOnGame, 0, 0, 0, m_client_list[i]->m_char_name, 0, 0, 0, 0, 0, 0, player_location);
-
-			return;
-		}
-
-}
-
-void CGame::set_player_profile(int client_h, char* pMsg, size_t msg_size)
-{
-	char temp[256];
-	
-
-	if (m_client_list[client_h] == 0) return;
-	if (msg_size <= 7) return;
-
-	std::memset(temp, 0, sizeof(temp));
-	memcpy(temp, (pMsg + 7), std::min(msg_size - 7, sizeof(temp) - 1));
-
-	for(int i = 0; i < 256; i++)
-		if (temp[i] == ' ') temp[i] = '_';
-
-	temp[255] = 0;
-
-	std::memset(m_client_list[client_h]->m_profile, 0, sizeof(m_client_list[client_h]->m_profile));
-	strcpy(m_client_list[client_h]->m_profile, temp);
-}
-
-void CGame::get_player_profile(int client_h, char* pMsg, size_t msg_size)
-{
-	char   seps[] = "= \t\r\n";
-	char* token, name[hb::shared::limits::CharNameLen], buff[256], buff2[500];
-	
-
-	if (m_client_list[client_h] == 0) return;
-	if ((msg_size) <= 0) return;
-
-	std::memset(name, 0, sizeof(name));
-	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, pMsg, std::min(msg_size, sizeof(buff) - 1));
-
-	token = strtok(buff, seps);
-	token = strtok(NULL, seps);
-
-	if (token != 0) {
-		// token
-		if (strlen(token) > hb::shared::limits::CharNameLen - 1)
-			memcpy(name, token, hb::shared::limits::CharNameLen - 1);
-		else memcpy(name, token, strlen(token));
-
-		for(int i = 1; i < MaxClients; i++)
-			if ((m_client_list[i] != 0) && (hb_strnicmp(m_client_list[i]->m_char_name, name, hb::shared::limits::CharNameLen - 1) == 0)) {
-
-				std::memset(buff2, 0, sizeof(buff2));
-				std::snprintf(buff2, sizeof(buff2), "%s Profile: %s", name, m_client_list[i]->m_profile);
-				send_notify_msg(0, client_h, Notify::PlayerProfile, 0, 0, 0, buff2);
-
-				return;
-			}
-		send_notify_msg(0, client_h, Notify::PlayerNotOnGame, 0, 0, 0, name);
-	}
-
-	return;
-}
-
 void CGame::restore_player_characteristics(int client_h)
 {
 	int str, dex, iInt, vit, mag, charisma;
@@ -10087,63 +9956,6 @@ void CGame::check_day_or_night_mode()
 					send_notify_msg(0, i, Notify::TimeChange, m_day_or_night, 0, 0, 0);
 			}
 	}
-}
-
-void CGame::set_player_reputation(int client_h, char* pMsg, char value, size_t msg_size)
-{
-	char   seps[] = "= \t\r\n";
-	char* token, name[hb::shared::limits::CharNameLen], buff[256];
-	
-
-	if (m_client_list[client_h] == 0) return;
-	if ((msg_size) <= 0) return;
-	if (m_client_list[client_h]->m_level < 40) return;
-
-	if ((m_client_list[client_h]->m_time_left_rating != 0) || (m_client_list[client_h]->m_player_kill_count != 0)) {
-		send_notify_msg(0, client_h, Notify::CannotRating, m_client_list[client_h]->m_time_left_rating, 0, 0, 0);
-		return;
-	}
-	else if (memcmp(m_client_list[client_h]->m_location, "NONE", 4) == 0) {
-		send_notify_msg(0, client_h, Notify::CannotRating, 0, 0, 0, 0);
-		return;
-	}
-
-	std::memset(name, 0, sizeof(name));
-	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, pMsg, std::min(msg_size, sizeof(buff) - 1));
-
-	token = strtok(buff, seps);
-	token = strtok(NULL, seps);
-
-	if (token != 0) {
-		// token
-		if (strlen(token) > hb::shared::limits::CharNameLen - 1)
-			memcpy(name, token, hb::shared::limits::CharNameLen - 1);
-		else memcpy(name, token, strlen(token));
-
-		for(int i = 1; i < MaxClients; i++)
-			if ((m_client_list[i] != 0) && (hb_strnicmp(m_client_list[i]->m_char_name, name, hb::shared::limits::CharNameLen - 1) == 0)) {
-
-				if (i != client_h) {
-					if (value == 0)
-						m_client_list[i]->m_rating--;
-					else if (value == 1)
-						m_client_list[i]->m_rating++;
-
-					if (m_client_list[i]->m_rating > 500)  m_client_list[i]->m_rating = 500;
-					if (m_client_list[i]->m_rating < -500) m_client_list[i]->m_rating = -500;
-					m_client_list[client_h]->m_time_left_rating = 20 * 60;
-
-					send_notify_msg(0, i, Notify::RatingPlayer, value, 0, 0, name);
-					send_notify_msg(0, client_h, Notify::RatingPlayer, value, 0, 0, name);
-
-					return;
-				}
-			}
-		send_notify_msg(0, client_h, Notify::PlayerNotOnGame, 0, 0, 0, name);
-	}
-
-	return;
 }
 
 bool CGame::read_notify_msg_list_file(const char* fn)
@@ -12884,47 +12696,6 @@ void CGame::party_operation_result_delete(int party_id)
 			//testcode
 			hb::logger::log("Notify delete party: {}", i);
 		}
-}
-
-void CGame::request_join_party_handler(int client_h, char* data, size_t msg_size)
-{
-	char   seps[] = "= \t\r\n";
-	char* token, buff[256], msg_data[120], name[12];
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_party_status != PartyStatus::Null) return;
-	if ((msg_size) <= 0) return;
-
-	std::memset(buff, 0, sizeof(buff));
-	memcpy(buff, data, std::min(msg_size, sizeof(buff) - 1));
-
-	token = strtok(buff, seps);
-
-	token = strtok(NULL, seps);
-	if (token != 0) {
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, token, std::min(std::strlen(token), sizeof(name) - 1));
-	}
-	else return;
-
-	for (int i = 1; i < MaxClients; i++)
-		if ((m_client_list[i] != 0) && (hb_stricmp(m_client_list[i]->m_char_name, name) == 0)) {
-			if ((m_client_list[i]->m_party_id == 0) || (m_client_list[i]->m_party_status != PartyStatus::Confirm)) {
-				return;
-			}
-
-			std::memset(msg_data, 0, sizeof(msg_data));
-			hb::net::PartyOpPayload partyOp{};
-			partyOp.op_type = 3;
-			partyOp.client_h = static_cast<uint16_t>(client_h);
-			std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-			partyOp.party_id = static_cast<uint16_t>(m_client_list[i]->m_party_id);
-			std::memcpy(msg_data, &partyOp, sizeof(partyOp));
-			party_operation(msg_data);
-			return;
-		}
-
-	send_notify_msg(0, client_h, Notify::PlayerNotOnGame, 0, 0, 0, name);
 }
 
 void CGame::request_dismiss_party_handler(int client_h)

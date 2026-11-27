@@ -335,7 +335,6 @@ public:
 	
 
 	int  get_map_location_side(char * map_name);
-	void chat_msg_handler_gsm(int msg_type, int v1, char * name, char * data, size_t msg_size);
 	void remove_client_short_cut(int client_h);
 	bool add_client_short_cut(int client_h);
 
@@ -379,13 +378,9 @@ public:
 	void response_save_player_data_reply_handler(char * data, size_t msg_size);
 	void notice_handler();
 	bool read_notify_msg_list_file(const char * fn);
-	void set_player_reputation(int client_h, char * pMsg, char value, size_t msg_size);
 	void check_day_or_night_mode();
 	int get_player_number_on_spot(short dX, short dY, char map_index, char range);
 	void restore_player_characteristics(int client_h);
-	void get_player_profile(int client_h, char * pMsg, size_t msg_size);
-	void set_player_profile(int client_h, char * pMsg, size_t msg_size);
-	void check_and_notify_player_connection(int client_h, char * pMsg, uint32_t size);
 	int calc_total_weight(int client_h);
 	int get_follower_number(short owner_h, char owner_type);
 	void request_full_object_data(int client_h, char* data, std::size_t msg_size);
@@ -499,7 +494,6 @@ public:
 	void party_operation_result_join(int client_h, char *name, int result, int party_id);
 	void party_operation_result_dismiss(int client_h, char *name, int result, int party_id);
 	void party_operation_result_delete(int party_id);
-	void request_join_party_handler(int client_h, char *data, size_t msg_size);
 	void request_dismiss_party_handler(int client_h);
 	void get_party_info_handler(int client_h);
 	void party_operation_result_info(int client_h, char * name, int total, char *name_list);

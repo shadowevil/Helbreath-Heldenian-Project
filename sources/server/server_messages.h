@@ -49,6 +49,7 @@ namespace ServerMsgId
 		// Server teleport messages
 		RequestCityHallTeleport                 = 0x0EA03202,
 		request_heldenian_teleport                = 0x0EA03206,
+		response_heldenian_tp_list                = 0x0EA03207,
 		RequestHeldenianWinner                  = 0x3D001240,
 
 		// Game server status messages

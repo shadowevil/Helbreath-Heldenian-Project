@@ -467,3 +467,5 @@ Packet size checks (HH-0210, HH-0211 server half): the server and the client ref
 Debug Menu tabs (HH-0208, test builds only): the Debug Menu has the System Menu's left-hand tab column and takes any number of tabs, with marks when some are scrolled out of view; Animation Tuning is its first tab. Both menus now build their tabs and rows from one shared kit.
 
 Server hardening (HH-0217): eight old server handlers that copied a received message into a fixed buffer without a limit now bound the copy. None of them is reached in play today.
+
+Server fixes (HH-0218 to HH-0222): party member names are sent where 3.82 and the client put them; the Heldenian teleport reply carries its message id so the client can read it; a player profile is sent with its text; eight server handlers that nothing called are removed.

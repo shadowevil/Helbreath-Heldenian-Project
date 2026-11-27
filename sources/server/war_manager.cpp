@@ -1443,41 +1443,6 @@ bool WarManager::update_heldenian_status()
 	return true;
 }
 
-void WarManager::manual_start_heldenian_mode(int client_h, char* data, size_t msg_size)
-{
-	char heldenian_type, buff[256], * token, seps[] = "= \t\r\n";
-	hb::time::local_time SysTime{};
-	int v1;
-
-	if (m_game->m_is_heldenian_mode) return;
-	if (m_game->m_is_apocalypse_mode) return;
-	if (m_game->m_is_crusade_mode) return;
-	if ((msg_size != 0) && (data != 0)) {
-		m_game->m_heldenian_running = true;
-		SysTime = hb::time::local_time::now();
-
-		std::memset(buff, 0, sizeof(buff));
-		memcpy(buff, data, std::min(msg_size, sizeof(buff) - 1));
-		token = strtok(NULL, seps);
-		token = strtok(NULL, seps);
-		if (token != 0) {
-			v1 = atoi(token);
-			v1 += (SysTime.hour * 24 + SysTime.minute * 60);
-			m_game->m_heldenian_start_hour = (v1 / 24);
-			m_game->m_heldenian_start_minute = (v1 / 60);
-		}
-		token = strtok(NULL, seps);
-		if (token != 0) {
-			heldenian_type = atoi(token);
-			if ((heldenian_type == 1) || (heldenian_type == 2)) {
-				m_game->m_heldenian_mode_type = heldenian_type;
-			}
-		}
-	}
-	global_start_heldenian_mode();
-	hb::logger::log<log_channel::events>("GM Order({}): begin Heldenian", m_game->m_client_list[client_h]->m_char_name);
-}
-
 void WarManager::manual_end_heldenian_mode(int client_h, char* data, size_t msg_size)
 {
 	if (m_game->m_is_heldenian_mode) {
@@ -1588,10 +1553,14 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 		}
 	}
 
-	// Build response into txt buffer
+	// Build response into txt buffer: a teleport list the client reads with the header's msg_id (3.82 never set it)
 	std::memset(txt, 0, sizeof(txt));
+	auto& header = *reinterpret_cast<hb::net::PacketHeader*>(txt);
+	header.msg_id = hb::server::net::ServerMsgId::response_heldenian_tp_list;
+	header.msg_type = 0;
 	auto& resp = *reinterpret_cast<hb::net::HeldenianTeleportResponse*>(txt + sizeof(hb::net::PacketHeader));
-	resp.count = 4;
+	// One list entry follows (3.82 wrote 4, which the client's length check refuses); none when no destination was found.
+	resp.count = (loc != 0) ? 1 : 0;
 	resp.location = loc;
 	std::memcpy(resp.map_name, map_name, sizeof(resp.map_name));
 	resp.x = tX;
@@ -2067,84 +2036,6 @@ size_t WarManager::compose_flag_status_contents(char* data)
 	strcat(data, "\n\n");
 
 	return strlen(data);
-}
-
-void WarManager::set_summon_mob_action(int client_h, int mode, size_t msg_size, char* data)
-{
-	int target_index;
-	char   seps[] = "= \t\r\n";
-	char* token, target_name[11], buff[256];
-
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_side == 0) return;
-
-	switch (mode) {
-	case 0: // Free
-	case 1: // Hold
-		// client_h   .
-		for(int i = 0; i < MaxNpcs; i++)
-			if (m_game->m_npc_list[i] != 0) {
-				if ((m_game->m_npc_list[i]->m_is_summoned) &&
-					(m_game->m_npc_list[i]->m_follow_owner_index == client_h) &&
-					(m_game->m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
-
-					m_game->m_npc_list[i]->m_summon_control_mode = mode;
-					m_game->m_npc_list[i]->m_is_perm_attack_mode = false;
-					m_game->m_npc_list[i]->m_behavior = Behavior::Move;
-					m_game->m_npc_list[i]->m_behavior_turn_count = 0;
-					m_game->m_npc_list[i]->m_target_index = 0;
-				}
-			}
-		break;
-
-	case 2:
-		if ((msg_size) <= 0) return;
-		std::memset(buff, 0, sizeof(buff));
-		memcpy(buff, data, std::min(msg_size, sizeof(buff) - 1));
-
-		token = strtok(NULL, seps);
-		token = strtok(NULL, seps);
-
-		target_index = 0;
-		if (token != 0) {
-			// token
-			if (strlen(token) > hb::shared::limits::CharNameLen - 1)
-				memcpy(target_name, token, hb::shared::limits::CharNameLen - 1);
-			else memcpy(target_name, token, strlen(token));
-
-			// 2002.8.17
-			for(int i = 1; i < MaxClients; i++)
-			{
-				// if ((m_game->m_client_list[i] != 0) && (memcmp(m_game->m_client_list[i]->m_char_name, target_name, 10) == 0)) { // original
-				if ((m_game->m_client_list[i] != 0) &&
-					(hb_strnicmp(m_game->m_client_list[i]->m_char_name, target_name, hb::shared::limits::CharNameLen - 1) == 0) &&
-					(strcmp(m_game->m_client_list[client_h]->m_map_name, m_game->m_client_list[i]->m_map_name) == 0)) // adamas(map  .)
-				{
-					target_index = i;
-					break;
-				}
-			}
-		}
-
-		if ((target_index != 0) && (m_game->m_client_list[target_index]->m_side != 0) &&
-			(m_game->m_client_list[target_index]->m_side != m_game->m_client_list[client_h]->m_side)) {
-			for(int i = 0; i < MaxNpcs; i++)
-				if (m_game->m_npc_list[i] != 0) {
-					if ((m_game->m_npc_list[i]->m_is_summoned) &&
-						(m_game->m_npc_list[i]->m_follow_owner_index == client_h) &&
-						(m_game->m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
-
-						m_game->m_npc_list[i]->m_summon_control_mode = mode;
-						m_game->m_npc_list[i]->m_behavior = Behavior::Attack;
-						m_game->m_npc_list[i]->m_behavior_turn_count = 0;
-						m_game->m_npc_list[i]->m_target_index = target_index;
-						m_game->m_npc_list[i]->m_target_type = hb::shared::owner_class::Player;
-						m_game->m_npc_list[i]->m_is_perm_attack_mode = true;
-					}
-				}
-		}
-		break;
-	}
 }
 
 bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int ek_num, int client_h)
