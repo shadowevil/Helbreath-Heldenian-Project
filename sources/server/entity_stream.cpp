@@ -19,6 +19,11 @@ namespace object_id = hb::shared::object_id;
 namespace hb::server::entity_stream
 {
 
+bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int viewer_h)
+{
+	return owner.m_is_admin_invisible && (viewer_h != owner_h) && (viewer.m_admin_level <= owner.m_admin_level);
+}
+
 namespace
 {
 
@@ -143,13 +148,6 @@ hb::net::PacketEventMotionPlayer make_player_full(CGame& game, int owner_h, uint
 	packet.status = owner.m_status;
 	packet.loc = dead ? 1 : 0;
 	return packet;
-}
-
-// Admin invisibility: a viewer of the same or a lower admin level does not see the player at all (the player still
-// sees itself).
-bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int viewer_h)
-{
-	return owner.m_is_admin_invisible && (viewer_h != owner_h) && (viewer.m_admin_level <= owner.m_admin_level);
 }
 
 // The owner's status as this viewer sees it: the pk / citizenship flags and the relationship are per viewer, the

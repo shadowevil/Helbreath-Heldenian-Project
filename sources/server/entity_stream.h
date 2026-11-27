@@ -11,9 +11,15 @@
 #include <optional>
 
 class CGame;
+class CClient;
 
 namespace hb::server::entity_stream
 {
+
+// Admin invisibility: a viewer of the same or a lower admin level does not see the player at all (the player still
+// sees itself). The one rule for every path that could reveal a player to another (publish, the full-object reply,
+// the Debug /traffic chat command).
+[[nodiscard]] bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int viewer_h);
 
 // One event about the subject, in the (msg_id, msg_type, v1..v3) form of the 3.82 broadcast.
 struct entity_event
