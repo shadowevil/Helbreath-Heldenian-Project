@@ -95,7 +95,7 @@ def logout_save(records, character_id):
 	`client session closed`, with a `persistence: batch` commit after that close. A periodic save
 	has no session close beside it, so it never qualifies.
 	"""
-	save_regex = re.compile(save_queued_pattern.format(id=int(character_id)))
+	save_regex = re.compile(save_queued_pattern.format(id=re.escape(str(character_id))))
 	proof = None
 	for index, record in enumerate(records):
 		match = save_regex.search(record["text"])
@@ -109,7 +109,7 @@ def logout_save(records, character_id):
 		commit = next((row for row in records[close_index + 1:] if batch_committed_text in row["text"]), None)
 		if commit is None:
 			continue
-		proof = {"character_id": int(character_id), "map": match.group("map"), "x": int(match.group("x")),
+		proof = {"character_id": str(character_id), "map": match.group("map"), "x": int(match.group("x")),
 		         "y": int(match.group("y")), "direction": int(match.group("dir")),
 		         "lines": [record["line"], close["line"], commit["line"]], "commit_wall_ms": commit["wall_ms"]}
 	return proof

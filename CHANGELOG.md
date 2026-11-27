@@ -403,3 +403,5 @@ Client internals (HH-0184 follow-up): the manufacture result value is held as an
 Database docs (HH-0149): sources/database/README.md, the versioning, architecture and build docs, and CLAUDE.md describe world.db and player.db and the sidecar-plus-build_databases.py workflow; the seed scripts write through a temp file in the same folder.
 
 A character whose items, bank, equipment, magic or skills fail to read is no longer let in with that part empty (HH-0186): the login is refused and nothing is saved, so a later save cannot wipe the real rows.
+
+Agent tooling (HH-0183): hb_driver's position-write reads and writes the SQLite player.db (no more mysql.exe), snapshots the file it writes with sqlite's backup API (.claude/tools/db_snapshot.py), and refuses while the server holds the database; the write runs under an exclusive lock and rolls back unless exactly one row changed. A real logout proof is still missing (HH-0188).

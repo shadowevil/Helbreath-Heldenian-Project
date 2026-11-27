@@ -23,8 +23,8 @@ world_log_path = os.path.join(server_dir, "gamelogs", "server.log")
 login_log_path = os.path.join(server_dir, "gamelogs", "server.log")
 client_log_path = os.path.join(client_dir, "logs", "client.log")
 world_config_path = os.path.join(server_dir, "server.json")
-db_snapshot_script = os.path.join(repo_root, "sources", "database", "extract_databases.py")
-backups_dir = os.path.join(repo_root, ".claude", "backups")
+db_snapshot_script = os.path.join(repo_root, ".claude", "tools", "db_snapshot.py")
+backups_dir = os.path.join(repo_root, ".claude", "scratch", "db_snapshots")
 # Gitignored wholesale, so a throwaway password written under it never reaches a commit.
 scratch_root = os.path.join(repo_root, ".claude", "scratch")
 

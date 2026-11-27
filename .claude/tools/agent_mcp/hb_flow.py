@@ -58,7 +58,7 @@ def _proof_around(args, action):
 	def run():
 		with _session(args) as sess:
 			return action(sess)
-	return player_db.logout_proof_around(run, args.proof_file, args.name, args.save_timeout, args.db_config)
+	return player_db.logout_proof_around(run, args.proof_file, args.name, args.save_timeout, args.player_db)
 
 
 # --- one function per flow -------------------------------------------------------------------------
@@ -222,13 +222,13 @@ def run_position_read(args):
 		name = listed[0]
 	if not name:
 		raise common.flow_error("position-read needs --name (or --identity with one character)")
-	return player_db.read_position(player_db.db_connection(args.db_config), name)
+	return player_db.read_position(player_db.db_connection(args.player_db), name)
 
 
 def run_position_write(args):
 	proof = common.read_json_file(args.proof_file)
-	return player_db.write_position(player_db.db_connection(args.db_config), identity.load_identity(args.identity),
-	                                args.name, args.map, args.x, args.y, args.direction, logout_proof=proof,
+	return player_db.write_position(player_db.db_connection(args.player_db), identity.load_identity(args.identity),
+	                                args.name, args.map, args.x, args.y, logout_proof=proof,
 	                                snapshot_label=args.snapshot_label, snapshot_set=args.snapshot_set)
 
 
@@ -299,7 +299,7 @@ def build_parser():
 		sub.add_argument("--proof-file", type=repo_path, help="write the logout-save proof here (under .claude/scratch/); needs --name")
 		sub.add_argument("--name", help="the character that is logging out (for --proof-file)")
 		sub.add_argument("--save-timeout", type=float, default=server_logs.logout_save_wait_s)
-		sub.add_argument("--db-config", default=None, help="json with the database block (default worldserver.json)")
+		sub.add_argument("--player-db", default=None, help="player.db path (default HB_PLAYER_DB, else game/server/db/player.db)")
 		return sub
 
 	sub = add("launch", run_launch, "launch a debug client (existing exe path), wait for its bridge, mute it")
@@ -389,21 +389,20 @@ def build_parser():
 	sub.add_argument("--identity", required=True, type=repo_path)
 	sub.add_argument("--name", required=True)
 
-	sub = add("position-read", run_position_read, "hb_player character_position", bridge_port=False)
+	sub = add("position-read", run_position_read, "player.db character position (map_name, map_x, map_y)", bridge_port=False)
 	sub.add_argument("--name", help="the character; with --identity it defaults to that identity's only character")
 	sub.add_argument("--identity", type=repo_path, help="read the character named in this identity file")
-	sub.add_argument("--db-config", default=None)
-	sub = add("position-write", run_position_write, "guarded character_position write (test.md)", bridge_port=False)
+	sub.add_argument("--player-db", default=None, help="player.db path")
+	sub = add("position-write", run_position_write, "guarded characters position write (test.md)", bridge_port=False)
 	sub.add_argument("--identity", required=True, type=repo_path)
 	sub.add_argument("--proof-file", required=True, type=repo_path)
 	for flag in ("--name", "--map"):
 		sub.add_argument(flag, required=True)
 	sub.add_argument("--x", type=int, required=True)
 	sub.add_argument("--y", type=int, required=True)
-	sub.add_argument("--direction", type=int)
-	sub.add_argument("--snapshot-label", help="take a db_snapshot.py set of hb_player with this label first")
+	sub.add_argument("--snapshot-label", help="take a db_snapshot.py set of player.db with this label first")
 	sub.add_argument("--snapshot-set", help="or name an existing set")
-	sub.add_argument("--db-config", default=None)
+	sub.add_argument("--player-db", default=None, help="player.db path")
 
 	add("player-tile", run_player_tile, "the player's tile and the view calibration")
 	sub = add("step", run_step, "one tile: n ne e se s sw w nw")
