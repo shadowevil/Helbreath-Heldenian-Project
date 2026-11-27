@@ -1,7 +1,7 @@
 {
   "id": "HH-0164",
   "summary": "Above-head texts at their 3.82 heights and rises, from DrawChatMsgBox",
-  "status": "user_review",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T03:03:46Z",
-  "updated": "2026-11-27T03:21:16Z",
+  "updated": "2026-11-27T03:35:19Z",
   "links": {
     "commits": [
       "d9b9ccc4"
@@ -19,7 +19,7 @@
     "files": [],
     "tickets": []
   },
-  "body": "The user, 2026-11-26: \"Match 3.82 original height based on source code\". Every text drawn above a head (player chat, damage numbers, skill change, level up, enemy kill, and the other floating_text kinds) takes the height and rise 3.82 used in DrawChatMsgBox (.claude/scratch/coordinator/game382.cpp ~20792), by message type.\n\nToday (floating_text_types.h): every kind starts 55 px above the anchor with its own rise; 3.82 chat types draw at sY - 65 - iLoc (multi-line -81/-97), iLoc per type (>>3 capped 10 at 80 ms for types 21-23; >>5 capped 10 at 320 ms, 9 after 352 ms for the default). The anchor is the same as 3.82 (verified for HH-0163). The spell shout was fixed in b68570ee.\n\n**Done when:** each floating text kind matches its 3.82 type (base offset, line spacing, rise and timing) as read from the source, listed in a table here, and checked on screen.\n\nSource: user request 2026-11-26.\n\n**Committed, 2026-11-26:** review passed. Seen on screen: chat 1 and 2 lines, Level up!, spell shout (editor), and a damage number \"-3Pts\" over a rabbit hit by Magic Missile (build/screenshots/hh0164/dmg_b.jpg). Skill change not seen (same chat path plus the 650 ms delay). Known gaps: chat line spacing about 1 px tighter than GDI, chat made only of short letters sits higher, chat of 640 px or more still draws (3.82 drew nothing).\n",
+  "body": "The user, 2026-11-26: \"Match 3.82 original height based on source code\". Every text drawn above a head (player chat, damage numbers, skill change, level up, enemy kill, and the other floating_text kinds) takes the height and rise 3.82 used in DrawChatMsgBox (.claude/scratch/coordinator/game382.cpp ~20792), by message type.\n\nToday (floating_text_types.h): every kind starts 55 px above the anchor with its own rise; 3.82 chat types draw at sY - 65 - iLoc (multi-line -81/-97), iLoc per type (>>3 capped 10 at 80 ms for types 21-23; >>5 capped 10 at 320 ms, 9 after 352 ms for the default). The anchor is the same as 3.82 (verified for HH-0163). The spell shout was fixed in b68570ee.\n\n**Done when:** each floating text kind matches its 3.82 type (base offset, line spacing, rise and timing) as read from the source, listed in a table here, and checked on screen.\n\nSource: user request 2026-11-26.\n\n**Committed, 2026-11-26:** review passed. Seen on screen: chat 1 and 2 lines, Level up!, spell shout (editor), and a damage number \"-3Pts\" over a rabbit hit by Magic Missile (build/screenshots/hh0164/dmg_b.jpg). Skill change not seen (same chat path plus the 650 ms delay). Known gaps: chat line spacing about 1 px tighter than GDI, chat made only of short letters sits higher, chat of 640 px or more still draws (3.82 drew nothing).\n\n**User check, 2026-11-26:** \"Looks good so far\". Closed; reopen if something shows up.\n",
   "comments": [
     {
       "author": "client",
