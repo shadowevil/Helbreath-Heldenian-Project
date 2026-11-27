@@ -92,8 +92,6 @@ void config_manager::set_defaults()
 	m_running_mode = false;
 	m_capture_mouse = true;
 	m_background_fps_throttle = true;
-	m_upscale_smoothing = true;
-	m_font_smoothing = false;
 	m_tile_grid = false;     // Simple tile grid off by default
 	m_patching_grid = false; // Patching debug grid off by default
 	m_reduced_motion = false;
@@ -298,14 +296,8 @@ bool config_manager::load(const char* filename)
 				m_display.aspect = display["fullscreenStretch"].get<bool>() ? render::aspect_mode::stretch
 					: render::aspect_mode::letterbox;
 			}
-			if (display.contains("upscaleSmoothing"))
-			{
-				m_upscale_smoothing = display["upscaleSmoothing"].get<bool>();
-			}
-			if (display.contains("fontSmoothing"))
-			{
-				m_font_smoothing = display["fontSmoothing"].get<bool>();
-			}
+			// "upscaleSmoothing" and "fontSmoothing" (the old Antialias Buffer and Antialias Font toggles) are
+			// ignored: the upscale and the bundled font are always smooth (d-050, d-049)
 			if (display.contains("reducedMotion"))
 			{
 				m_reduced_motion = display["reducedMotion"].get<bool>();
@@ -379,8 +371,6 @@ bool config_manager::save(const char* filename)
 	j["display"]["refreshRate"] = m_display.refresh_rate;
 	j["display"]["backgroundFpsThrottle"] = m_background_fps_throttle;
 	j["display"]["aspect"] = std::string(render::aspect_mode_key(m_display.aspect));
-	j["display"]["upscaleSmoothing"] = m_upscale_smoothing;
-	j["display"]["fontSmoothing"] = m_font_smoothing;
 	j["display"]["reducedMotion"] = m_reduced_motion;
 	j["display"]["toggleToChat"] = m_toggle_to_chat;
 	j["display"]["minimapZoomLevel"] = m_minimap_zoom_level;
@@ -653,26 +643,6 @@ void config_manager::set_background_fps_throttle_enabled(bool enabled)
 	if (m_background_fps_throttle != enabled)
 	{
 		m_background_fps_throttle = enabled;
-		m_dirty = true;
-		save();
-	}
-}
-
-void config_manager::set_upscale_smoothing_enabled(bool enabled)
-{
-	if (m_upscale_smoothing != enabled)
-	{
-		m_upscale_smoothing = enabled;
-		m_dirty = true;
-		save();
-	}
-}
-
-void config_manager::set_font_smoothing_enabled(bool enabled)
-{
-	if (m_font_smoothing != enabled)
-	{
-		m_font_smoothing = enabled;
 		m_dirty = true;
 		save();
 	}

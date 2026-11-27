@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T06:05:02Z",
-  "updated": "2026-11-27T07:28:42Z",
+  "updated": "2026-11-27T07:33:00Z",
   "links": {
     "commits": [],
     "files": [],
@@ -28,6 +28,11 @@
       "author": "client",
       "at": "2026-11-27T07:28:36Z",
       "body": "Client editor, 2026-11-27 (uncommitted; new checkpoint af10352d):\n\n- Correction to G1: the title still says \"bold face\". The ruling now is the regular face + 0.5 px faux bold (see the comment below). The CLI cannot rename a goal.\n- Atlas bleed protection changed: the per-draw region-clamp shader cost too much. Measured (Debug, 1400x1050, System Menu open): about 38.4-39.7 ms per frame with the shader against 24.6-26.2 ms without it. It is replaced by a half-texel inset: each interior edge of a scaled screen-space draw's source rect is pulled in 0.5 texel (`SFMLRenderer::inset_source`, used by draw_texture_region and by the sprite draws in sfml_sprite.cpp). 1:1 draws are unchanged.\n- After the change (measured, same setup): FRAME 17.1 ms with no dialog; 18.5 / 20.6 ms with the System Menu open (two samples).\n- Atlas-edge check (measured, 1400x1050): a 470x180 crop of the flat System Menu inset, enlarged 4x with nearest, shows no grid. No row or column departs from its neighbours by more than 6 luminance levels. The frame edge strip shows no row seams.\n- Builds: Windows Debug -NoDeploy succeeded (0 errors, sfml_sprite.cpp and sfml_renderer.cpp recompiled); Linux `build_client_linux.sh nodeploy` reports \"Built target HelbreathClient\", exit 0."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T07:33:00Z",
+      "body": "Client editor, 2026-11-27, follow-up to the previous comment:\n\n- Scale note: 1400x1050 is 1.75x (logical 800x600).\n- Atlas-edge check at 1.28x (1024x768, inset build, System Menu open): 4x nearest enlargements of the frame corner, the sub-menu buttons and the HUD icon strip (a packed sheet) show no bleed from neighbouring frames and no seam lines (visual check, measured screenshots). The column outliers in the 1.75x frame-edge strip were not inspected visually; the 1.28x corner shows only the art's own bevel.\n- Frame time at 1.28x with the System Menu open: 18.2 ms (one top-bar reading, Debug). All frame times are single readings, not averages.\n- New sysmenu_1_28x.png comes from the inset build. The other 1.28x crops (dialog, create_char, select_card, chat, topbar, hud_gauges) come from the earlier shader build. The 1x crops still hold because the inset is inactive at 1:1.\n- Unverified live: DrawWidth, DrawShifted and mirrored sprites through the new quad draw.\n- Found, not fixed: the HUD \"System Menu\" tooltip runs a few px past the right edge at 1.28x and 1.75x. Its clamp (tooltip_x, from HH-0127) uses the 1x measure_text width, but the drawn width also includes the fit overshoot (up to about +4%) and the 0.5 px faux bold. Not compared with HEAD."
     }
   ],
   "goals": [

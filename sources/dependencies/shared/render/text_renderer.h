@@ -14,9 +14,12 @@ class ITexture;
 
 namespace hb::shared::text {
 
-// The one font the client ships: Wine's Tahoma replacement (LGPL 2.1, licence beside it).
-// No system font is ever used.
+// The UI text face: Wine's Tahoma replacement (LGPL 2.1, licence beside it), drawn with a faux bold of
+// bundled_bold_dx: the weight of the panel kit's Tahoma recipes (d-050). No system font is ever used.
 constexpr const char* bundled_font_path = "fonts/wine_tahoma.ttf";
+// The faux bold: every draw of the bundled font is repeated this many logical px to the right, blended
+// between pixels (the kit recipes' bold_dx)
+constexpr float bundled_bold_dx = 0.5f;
 
 // ============== Basic Types ==============
 
@@ -95,8 +98,6 @@ public:
 
     // Font configuration
     virtual void SetFontSize(int size) = 0;
-    virtual void set_font_smoothing(bool enabled) { (void)enabled; }
-    virtual bool is_font_smoothing() const { return false; }
 
     // Check if a font is loaded (either client-provided or default)
     virtual bool IsFontLoaded() const = 0;
@@ -110,6 +111,9 @@ public:
     // Drawing
     // fontSize: 0 = use default, nonzero = override for this call only.
     // sf::Font lazily caches glyph pages per character size, so per-call size is free.
+    // bold is ignored: every draw already carries the faux bold (bundled_bold_dx).
+    // Scaled text is rasterised at the window's resolution, never scaled as an image: the character size
+    // is the one whose width best matches the logical layout (d-050).
     virtual void draw_text(int x, int y, const char* text, const hb::shared::render::Color& color,
                           int fontSize = 0, bool bold = false) = 0;
     virtual void draw_text_aligned(int x, int y, int width, int height, const char* text, const hb::shared::render::Color& color,
@@ -131,8 +135,8 @@ public:
 
     // Styled runs. load_face returns a face id >= 1 for a TTF file (the same id again for a path and
     // smooth already loaded), or -1 when it cannot be opened. smooth = the glyph texture samples
-    // linearly (a fractional origin blends between pixels) rather than nearest; the font smoothing
-    // setting applies to the bundled font only.
+    // linearly (a fractional origin blends between pixels) rather than nearest; the bundled font is
+    // always smooth, for its faux bold.
     virtual int load_face(const char* path, bool smooth = true) { (void)path; (void)smooth; return -1; }
     virtual ink_box measure_run(const char* text, const text_run& run) const { (void)text; (void)run; return {}; }
     // The run with its origin at (x, y): the whole part snapped to an output pixel, the fractional part
@@ -184,9 +188,13 @@ public:
     virtual int load_pixel_face(const char* path, int pixel_size) { (void)path; (void)pixel_size; return -1; }
     // Width of a pixel run in logical px (the sum of its advances)
     virtual int measure_pixel_run(const char* text, const pixel_run& run) const { (void)text; (void)run; return 0; }
-    // The run at (x, y), moved (dx, dy) logical px as whole output pixels (as draw_text_offset). color.a is
-    // the opacity; additive adds the glyphs to the target.
-    virtual void draw_pixel_run(int x, int y, int dx, int dy, const char* text, const pixel_run& run,
+    // Ink box of a pixel run in logical px from its draw position (the union of its 1:1 glyph masks); empty
+    // (all zero) when nothing has ink
+    virtual ink_box measure_pixel_ink(const char* text, const pixel_run& run) const { (void)text; (void)run; return {}; }
+    // The run at (x, y), moved (dx, dy) logical px as whole output pixels (as draw_text_offset). y may be
+    // fractional: scaled, it lands on the nearest output pixel; at 1:1 it is floored. color.a is the opacity;
+    // additive adds the glyphs to the target.
+    virtual void draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
                                 const hb::shared::render::Color& color,
                                 hb::shared::render::BlendMode blend = hb::shared::render::BlendMode::Alpha)
     {

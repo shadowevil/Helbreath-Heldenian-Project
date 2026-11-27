@@ -6,6 +6,7 @@
 #include "sfml_text_renderer.h"
 #include "sfml_renderer.h"
 #include "sfml_texture.h"
+#include "log.h"
 #include <SFML/Graphics/Image.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Text.hpp>
@@ -38,8 +39,6 @@ void SetTextRenderer(ITextRenderer* renderer)
 SFMLTextRenderer::SFMLTextRenderer(SFMLRenderer* renderer)
     : m_renderer(renderer)
     , m_fontLoaded(false)
-    , m_font_smoothing(false)
-    , m_loaded_font_path()
     , m_font_size(12)  // Default size to match GDI rendering
 {
     LoadDefaultFont();
@@ -57,9 +56,9 @@ bool SFMLTextRenderer::LoadFontFromFile(const char* fontPath)
 
     if (m_font.openFromFile(fontPath))
     {
-        m_font.setSmooth(m_font_smoothing);
+        // Smooth, so the faux-bold copy at a fractional offset blends between pixels
+        m_font.setSmooth(true);
         m_fontLoaded = true;
-        m_loaded_font_path = fontPath;
         return true;
     }
 
@@ -71,39 +70,6 @@ void SFMLTextRenderer::SetFontSize(int size)
     // SFML/FreeType renders ~2 points larger than GDI, so compensate
     int adjustedSize = (size > 2) ? (size - 2) : size;
     m_font_size = static_cast<unsigned int>(adjustedSize);
-}
-
-void SFMLTextRenderer::set_font_smoothing(bool enabled)
-{
-    if (m_font_smoothing == enabled)
-    {
-        return;
-    }
-
-    m_font_smoothing = enabled;
-
-    // Force a full font reload so all active TTF glyph pages are rebuilt with the new smoothing mode.
-    // sf::Font caches glyph pages internally per character size; toggling smooth alone may not
-    // retroactively recreate already-generated pages in all SFML versions.
-    if (!m_loaded_font_path.empty())
-    {
-        sf::Font reloaded;
-        if (reloaded.openFromFile(m_loaded_font_path))
-        {
-            reloaded.setSmooth(m_font_smoothing);
-            m_font = std::move(reloaded);
-            m_fontLoaded = true;
-            return;
-        }
-    }
-
-    // Fallback: preserve behavior even if reload path is unavailable.
-    m_font.setSmooth(enabled);
-}
-
-bool SFMLTextRenderer::is_font_smoothing() const
-{
-    return m_font_smoothing;
 }
 
 unsigned int SFMLTextRenderer::resolve_font_size(int fontSize) const
@@ -177,6 +143,7 @@ void SFMLTextRenderer::draw_text(int x, int y, const char* text, const hb::share
 void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, const char* text,
                                        const hb::shared::render::Color& color, int fontSize, bool bold)
 {
+    (void)bold;  // every draw carries the faux bold
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     if (!text || !m_fontLoaded || !target)
         return;
@@ -184,11 +151,18 @@ void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, const char
     unsigned int logical_size = resolve_font_size(fontSize);
     sf::Text sfText(m_font, text, logical_size);
     sfText.setFillColor(sf::Color(color.r, color.g, color.b));
-    if (bold)
-        sfText.setStyle(sf::Text::Bold);
 
-    draw_at_output_resolution(*target, sfText, logical_size, static_cast<float>(x), static_cast<float>(y),
-                              sf::RenderStates::Default, output_shift(dx, dy));
+    draw_bundled(*target, sfText, logical_size, static_cast<float>(x), static_cast<float>(y), output_shift(dx, dy));
+}
+
+void SFMLTextRenderer::draw_bundled(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size, float x, float y,
+                                    sf::Vector2f shift) const
+{
+    // The text, then its faux-bold copy bundled_bold_dx logical px to the right, blended between pixels by the
+    // smooth glyph texture: the panel kit recipes' bold_dx with bold_passes "all"
+    draw_at_output_resolution(target, text, logical_size, x, y, sf::RenderStates::Default, shift);
+    draw_at_output_resolution(target, text, logical_size, x, y, sf::RenderStates::Default,
+                              shift + sf::Vector2f{bundled_bold_dx, 0.0f});
 }
 
 sf::Vector2f SFMLTextRenderer::output_shift(int dx, int dy) const
@@ -217,17 +191,55 @@ void SFMLTextRenderer::draw_at_output_resolution(sf::RenderTarget& target, sf::T
         return;
     }
 
-    // Rasterise at window resolution: s = ui scale, character size = floor(logical size * s),
-    // drawn at 1/s so the UI view maps it back to logical size. Layout and measurement stay logical.
-    // floor, not round: hinted text then tends narrower than measured, so it never overhangs.
-    long pixel_size = static_cast<long>(std::floor(static_cast<float>(logical_size) * scale + 0.001f));
-    text.setCharacterSize(static_cast<unsigned int>((std::max)(pixel_size, 1L)));
+    // Rasterise at window resolution: s = ui scale, the character size whose width best fills the logical
+    // layout (fitted_size), drawn at 1/s so the UI view maps it back to logical size. Layout and
+    // measurement stay logical; the glyphs are never scaled as an image (d-050).
+    text.setCharacterSize(fitted_size(text.getFont(), logical_size, scale));
     text.setScale({1.0f / scale, 1.0f / scale});
 
     // Snap the origin once to a whole window pixel; sf::Text keeps every glyph of a line on one shared
     // baseline at an integer offset from it, so glyph y is never snapped on its own
     text.setPosition(m_renderer->snap_to_output_pixel({x, y}) + subpixel);
     target.draw(text, states);
+}
+
+unsigned int SFMLTextRenderer::fitted_size(const sf::Font& font, unsigned int logical_size, float scale) const
+{
+    // Hinted widths do not grow in proportion to the size, so floor(logical * s) could come out several
+    // percent narrow and the layout drift between resolutions. Of the integer sizes around logical * s,
+    // take the one whose reference line, divided by s, is closest to its width at the logical size.
+    const fit_key key{&font, logical_size, static_cast<int>(std::lround(scale * 1000.0f))};
+    if (const auto it = m_fitted_sizes.find(key); it != m_fitted_sizes.end())
+        return it->second;
+
+    constexpr const char* reference = "The quick brown fox jumps over the lazy dog 0123456789";
+    const auto width_at = [&font](unsigned int size)
+    {
+        return sf::Text(font, reference, size).getLocalBounds().size.x;
+    };
+    const float target = width_at(logical_size) * scale;
+    const float exact = static_cast<float>(logical_size) * scale;
+    const long lowest = (std::max)(static_cast<long>(std::floor(exact)) - 1, 1L);
+    const long highest = static_cast<long>(std::ceil(exact)) + 1;
+    unsigned int best = static_cast<unsigned int>(lowest);
+    float best_error = std::abs(width_at(best) - target);
+    for (long size = lowest + 1; size <= highest; size++)
+    {
+        const float error = std::abs(width_at(static_cast<unsigned int>(size)) - target);
+        if (error < best_error)
+        {
+            best = static_cast<unsigned int>(size);
+            best_error = error;
+        }
+    }
+
+    const auto floor_size = static_cast<unsigned int>((std::max)(static_cast<long>(std::floor(exact + 0.001f)), 1L));
+    hb::logger::debug("Text size fit: {} px at scale {:.3f} -> {} px (floor {}): reference width {:.1f} at 1x, "
+                      "{:.1f} fitted, {:.1f} floor (logical units)",
+                      logical_size, scale, best, floor_size, target / scale, width_at(best) / scale,
+                      width_at(floor_size) / scale);
+    m_fitted_sizes.emplace(key, best);
+    return best;
 }
 
 int SFMLTextRenderer::load_face(const char* path, bool smooth)
@@ -242,8 +254,7 @@ int SFMLTextRenderer::load_face(const char* path, bool smooth)
     auto font = std::make_unique<sf::Font>();
     if (!font->openFromFile(path))
         return -1;
-    // Per face, whatever the Antialias Font setting (which stays with the bundled font): a recipe's
-    // +0.5 faux-bold copy only blends with a smooth glyph texture
+    // Per face: a recipe's +0.5 faux-bold copy only blends with a smooth glyph texture
     font->setSmooth(smooth);
     m_faces.push_back({path, smooth, std::move(font)});
     return static_cast<int>(m_faces.size());
@@ -565,6 +576,20 @@ int SFMLTextRenderer::load_pixel_face(const char* path, int pixel_size)
         }
         pf->glyphs[i].mask = sf::IntRect(cursor, size);
         pf->glyphs[i].offset = masks[i].offset;
+        sf::Vector2i ink_min = size;
+        sf::Vector2i ink_max(-1, -1);
+        for (int y = 0; y < size.y; y++)
+        {
+            for (int x = 0; x < size.x; x++)
+            {
+                if (!masks[i].on[static_cast<std::size_t>(y) * static_cast<std::size_t>(size.x) + static_cast<std::size_t>(x)])
+                    continue;
+                ink_min = {(std::min)(ink_min.x, x), (std::min)(ink_min.y, y)};
+                ink_max = {(std::max)(ink_max.x, x), (std::max)(ink_max.y, y)};
+            }
+        }
+        if (ink_max.x >= 0)
+            pf->glyphs[i].ink = sf::IntRect(ink_min, ink_max - ink_min + sf::Vector2i(1, 1));
         cursor.x += size.x + 1;
         row_height = (std::max)(row_height, size.y);
         atlas_width = (std::max)(atlas_width, cursor.x);
@@ -635,7 +660,29 @@ int SFMLTextRenderer::measure_pixel_run(const char* text, const pixel_run& run) 
     return for_each_pixel_glyph(*face, text, run, [](char, const pixel_glyph&, int) {});
 }
 
-void SFMLTextRenderer::draw_pixel_run(int x, int y, int dx, int dy, const char* text, const pixel_run& run,
+ink_box SFMLTextRenderer::measure_pixel_ink(const char* text, const pixel_run& run) const
+{
+    const pixel_face* face = pixel_face_at(run.face);
+    if (!text || !face)
+        return {};
+    bool any = false;
+    ink_box box;
+    for_each_pixel_glyph(*face, text, run, [&](char, const pixel_glyph& g, int pen)
+    {
+        if (g.ink.size.x <= 0)
+            return;
+        const sf::Vector2i origin(pen + g.offset.x + g.ink.position.x, run.baseline + g.offset.y + g.ink.position.y);
+        const ink_box glyph{static_cast<float>(origin.x), static_cast<float>(origin.y),
+                            static_cast<float>(origin.x + g.ink.size.x), static_cast<float>(origin.y + g.ink.size.y)};
+        box = any ? ink_box{(std::min)(box.left, glyph.left), (std::min)(box.top, glyph.top),
+                            (std::max)(box.right, glyph.right), (std::max)(box.bottom, glyph.bottom)}
+                  : glyph;
+        any = true;
+    });
+    return box;
+}
+
+void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
                                       const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
 {
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
@@ -653,12 +700,13 @@ void SFMLTextRenderer::draw_pixel_run(int x, int y, int dx, int dy, const char* 
     if (std::abs(scale - 1.0f) < 0.001f)
     {
         // 1:1 (and the world pass): the masks on whole logical pixels, as the bitmap glyphs drew
+        const int whole_y = static_cast<int>(std::floor(y));
         for_each_pixel_glyph(*face, text, run, [&](char, const pixel_glyph& g, int pen)
         {
             if (g.mask.size.x <= 0)
                 return;
             const sf::Vector2f pos(static_cast<float>(x + dx + pen + g.offset.x),
-                                   static_cast<float>(y + dy + run.baseline + g.offset.y));
+                                   static_cast<float>(whole_y + dy + run.baseline + g.offset.y));
             append_quad(quads, sf::FloatRect(pos, sf::Vector2f(g.mask.size)), sf::FloatRect(g.mask), fill);
         });
         states.texture = &face->atlas;
@@ -669,8 +717,7 @@ void SFMLTextRenderer::draw_pixel_run(int x, int y, int dx, int dy, const char* 
         // (whole logical px) snapped to a whole output pixel; the baseline is the same for every glyph
         // sf::Font keeps a glyph page per character size and never frees one; this stays small because only
         // the few UI scales a session uses (one per window size) ever reach here
-        const auto size = static_cast<unsigned int>((std::max)(
-            static_cast<long>(std::floor(static_cast<float>(face->pixel_size) * scale + 0.001f)), 1L));
+        const unsigned int size = fitted_size(*face->font, static_cast<unsigned int>(face->pixel_size), scale);
         const sf::Vector2f shift = output_shift(dx, dy);
         for_each_pixel_glyph(*face, text, run, [&](char c, const pixel_glyph&, int pen)
         {
@@ -678,7 +725,7 @@ void SFMLTextRenderer::draw_pixel_run(int x, int y, int dx, int dy, const char* 
             if (glyph.bounds.size.x <= 0.0f || glyph.bounds.size.y <= 0.0f)
                 return;
             const sf::Vector2f origin = m_renderer->snap_to_output_pixel(
-                {static_cast<float>(x + pen), static_cast<float>(y + run.baseline)}) + shift;
+                {static_cast<float>(x + pen), y + static_cast<float>(run.baseline)}) + shift;
             append_quad(quads, sf::FloatRect(origin + glyph.bounds.position / scale, glyph.bounds.size / scale),
                         sf::FloatRect(glyph.textureRect), fill);
         });
@@ -700,6 +747,7 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
                                                const hb::shared::render::Color& color, Align alignment, int fontSize,
                                                bool bold)
 {
+    (void)bold;  // every draw carries the faux bold
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     if (!text || !m_fontLoaded || !target)
         return;
@@ -707,8 +755,6 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
     // Placement uses the logical-size metrics, so aligned text lands exactly where it did at 800x600
     unsigned int logical_size = resolve_font_size(fontSize);
     sf::Text sfText(m_font, text, logical_size);
-    if (bold)
-        sfText.setStyle(sf::Text::Bold);
     sf::FloatRect bounds = sfText.getLocalBounds();
 
     // Extract alignment components
@@ -735,8 +781,7 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
 
     sfText.setFillColor(sf::Color(color.r, color.g, color.b));
 
-    draw_at_output_resolution(*target, sfText, logical_size, static_cast<float>(pixelX), static_cast<float>(pixelY),
-                              sf::RenderStates::Default, output_shift(dx, dy));
+    draw_bundled(*target, sfText, logical_size, static_cast<float>(pixelX), static_cast<float>(pixelY), output_shift(dx, dy));
 }
 
 void SFMLTextRenderer::begin_batch()

@@ -351,3 +351,7 @@ The Character Info dialog is 10% wider (HH-0172): the extra room goes to the rig
 Other players and creatures move smoothly between tiles (HH-0141, HH-0140): each step carries on from where the last one was drawn instead of restarting a tile back, bunched steps catch up evenly instead of jumping, and a creature crosses a tile in the time its own walk animation takes, as in 3.82, so rabbits and the like no longer slide in their standing pose.
 
 Testing builds: the client takes `--login-host=`, `--login-port=` and `--game-port=` to connect to a test server on other ports (HH-0169); without them nothing changes.
+
+Interface text is easier to read at every window size (HH-0170): it uses regular Tahoma with a light 0.5 px bold, drawn at the window's own resolution with the font size fitted to the same space rather than scaled as an image. Panels, the HUD and other scaled interface art are now smoothed instead of nearest-neighbour scaled. The top status bar keeps the thin Tahoma, and the HP, MP and SP numbers keep their bold face. The Antialias Font and Antialias Buffer options are gone.
+
+The HP, MP and SP numbers sit centred up and down in their gauges at every UI scale (HH-0171).

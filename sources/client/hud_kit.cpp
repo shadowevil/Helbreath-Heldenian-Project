@@ -254,6 +254,24 @@ namespace hb::client
 			k.sp_fill.h, x + k.sp_fill_at.x, y + k.sp_fill_at.y);
 	}
 
+	hud_rect hud_kit::tube_fill_rect(hud_tube::type which, int origin_x, int top) const
+	{
+		if (!m_data)
+			return {};
+		const kit_data& k = *m_data;
+		const point at = which == hud_tube::hp ? k.at_tube_hp : k.at_tube_mp;
+		const auto& fill = which == hud_tube::hp ? k.tube_fill_hp : k.tube_fill_mp;
+		return {origin_x + at.x + k.tube_fill.x, top + at.y + k.tube_fill.y, fill.w, fill.h};
+	}
+
+	hud_rect hud_kit::stamina_fill_rect(int origin_x, int top) const
+	{
+		if (!m_data)
+			return {};
+		const kit_data& k = *m_data;
+		return {origin_x + k.at_sp.x + k.sp_fill_at.x, top + k.at_sp.y + k.sp_fill_at.y, k.sp_fill.w, k.sp_fill.h};
+	}
+
 	void hud_kit::hunger(int origin_x, int top, int value, int max) const
 	{
 		if (!m_data)

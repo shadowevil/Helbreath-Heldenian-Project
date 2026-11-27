@@ -153,7 +153,7 @@ namespace hb::client
 	{
 		enum type : uint8_t
 		{
-			character,      // 270x376
+			character,      // 297x376 (HH-0172)
 			chat_history,   // 364x162
 			sys_menu        // 331x303
 		};

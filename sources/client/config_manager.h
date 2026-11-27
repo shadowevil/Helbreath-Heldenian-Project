@@ -96,14 +96,6 @@ public:
 	bool is_background_fps_throttle_enabled() const { return m_background_fps_throttle; }
 	void set_background_fps_throttle_enabled(bool enabled);
 
-	// Smooth upscale filtering (true = bilinear/smooth, false = nearest/crisp)
-	bool is_upscale_smoothing_enabled() const { return m_upscale_smoothing; }
-	void set_upscale_smoothing_enabled(bool enabled);
-
-	// TTF font smoothing/antialiasing
-	bool is_font_smoothing_enabled() const { return m_font_smoothing; }
-	void set_font_smoothing_enabled(bool enabled);
-
 	// Reduced motion - disables camera shake effects
 	bool is_reduced_motion_enabled() const { return m_reduced_motion; }
 	void set_reduced_motion_enabled(bool enabled);
@@ -161,8 +153,6 @@ private:
 	bool m_running_mode;
 	bool m_capture_mouse;
 	bool m_background_fps_throttle;
-	bool m_upscale_smoothing;
-	bool m_font_smoothing;
 	bool m_tile_grid;
 	bool m_patching_grid;
 	bool m_reduced_motion;

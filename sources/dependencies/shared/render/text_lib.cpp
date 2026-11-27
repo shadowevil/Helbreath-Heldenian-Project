@@ -123,7 +123,7 @@ static void GetHighlightColor(const TextStyle& style, uint8_t& hr, uint8_t& hg, 
 // A pixel font drawn as the bitmap fonts draw: the shadow copies opaque black (Integrated: near-black at
 // +1,0 and +1,+1), alpha blended, then the text in its colour with the style's alpha and blend. The copies
 // cover the whole string rather than going glyph by glyph as the bitmap's Integrated shadow does.
-static void draw_pixel_text(const pixel_run& run, int x, int y, const char* text, const TextStyle& style, ShadowStyle shadow)
+static void draw_pixel_text(const pixel_run& run, int x, float y, const char* text, const TextStyle& style, ShadowStyle shadow)
 {
 	ITextRenderer* renderer = GetTextRenderer();
 	if (!renderer)
@@ -585,6 +585,21 @@ TextMetrics measure_text(int fontId, const char* text)
 	}
 
 	return {0, 0};
+}
+
+void draw_pixel_text_centred(int fontId, int x, int top, int height, const char* text, const TextStyle& style)
+{
+	const pixel_run* run = get_pixel_font(fontId);
+	ITextRenderer* renderer = GetTextRenderer();
+	if (!text || !run || !renderer)
+		return;
+	// The ink's centre on the band's: a half-unit leftover stays in y, so a scaled UI places it on the output
+	// grid (at 1:1 the draw floors it, the extra pixel below)
+	const ink_box ink = renderer->measure_pixel_ink(text, *run);
+	const float y = (ink.bottom > ink.top)
+		? static_cast<float>(top) + (static_cast<float>(height) - (ink.bottom - ink.top)) / 2.0f - ink.top
+		: static_cast<float>(top);
+	draw_pixel_text(*run, x, y, text, style, style.shadow);
 }
 
 int get_fitting_char_count(int fontId, const char* text, int maxWidth)

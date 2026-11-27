@@ -33,11 +33,16 @@ namespace
 	// blend, no drop shadow (user, 2026-11-26)
 	constexpr float stat_number_alpha = 0.85f;
 
-	void draw_stat_number(int x, int y, const std::string& text,
+	// The number at x, centred vertically in its gauge's fill on the glyphs' ink (not the line box, so the face's
+	// ascent and descent never skew it; HH-0171). Without the kit (an empty fill) it keeps the layout's y.
+	void draw_stat_number(int x, int y, const hb::client::hud_rect& fill, const std::string& text,
 		const hb::shared::render::Color& color = GameColors::UIWhite)
 	{
 		const hb::shared::text::TextStyle style(color, stat_number_alpha);
-		hb::shared::text::draw_text(GameFont::Numbers, x, y, text.c_str(), style);
+		if (fill.h > 0)
+			hb::shared::text::draw_pixel_text_centred(GameFont::Numbers, x, fill.y, fill.h, text.c_str(), style);
+		else
+			hb::shared::text::draw_text(GameFont::Numbers, x, y, text.c_str(), style);
 	}
 }
 
@@ -119,15 +124,16 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	// HP number
 	std::string statBuf;
 	statBuf = std::format("{}", display_value);
+	const hb::client::hud_rect hp_fill = kit.tube_fill_rect(hb::client::hud_tube::hp, m_left_dx, m_y);
 	if (player().m_is_poisoned)
 	{
-		draw_stat_number(85 + left_x_offset() + left_group_dx, HP_NUM_Y(), statBuf, GameColors::PoisonText);
+		draw_stat_number(85 + left_x_offset() + left_group_dx, HP_NUM_Y(), hp_fill, statBuf, GameColors::PoisonText);
 		hb::shared::text::draw_text(GameFont::SprFont3_2, 35 + left_x_offset() + left_group_dx, HP_BAR_Y() + 2, "Poisoned",
 			hb::shared::text::TextStyle::from_color(GameColors::PoisonLabel).with_alpha(0.7f));
 	}
 	else
 	{
-		draw_stat_number(HP_NUM_X(), HP_NUM_Y(), statBuf);
+		draw_stat_number(HP_NUM_X(), HP_NUM_Y(), hp_fill, statBuf);
 	}
 
 	// MP bar
@@ -141,7 +147,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 
 	// MP number
 	statBuf = std::format("{}", display_value);
-	draw_stat_number(HP_NUM_X(), MP_NUM_Y(), statBuf);
+	draw_stat_number(HP_NUM_X(), MP_NUM_Y(), kit.tube_fill_rect(hb::client::hud_tube::mp, m_left_dx, m_y), statBuf);
 
 	// SP bar
 	max_point = hb::shared::calc::max_sp(m_game->m_formula_engine,
@@ -153,7 +159,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 
 	// SP number
 	statBuf = std::format("{}", display_value);
-	draw_stat_number(SP_NUM_X(), SP_NUM_Y(), statBuf);
+	draw_stat_number(SP_NUM_X(), SP_NUM_Y(), kit.stamina_fill_rect(m_left_dx, m_y), statBuf);
 
 	// Hunger bar (the kit drew EXP first, under the rest)
 	kit.hunger(m_left_dx, m_y, std::clamp(player().m_hunger_status, 0, MAX_HUNGER), MAX_HUNGER);

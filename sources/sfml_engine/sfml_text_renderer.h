@@ -14,8 +14,10 @@
 #include <SFML/Graphics/VertexArray.hpp>
 #include <array>
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 class SFMLRenderer;
@@ -34,8 +36,6 @@ public:
 
     // Font configuration
     void SetFontSize(int size) override;
-    void set_font_smoothing(bool enabled) override;
-    bool is_font_smoothing() const override;
     bool IsFontLoaded() const override;
 
     // Text measurement (fontSize: 0 = use default)
@@ -67,7 +67,8 @@ public:
     // Pixel faces (TTF recreations of bitmap fonts)
     int load_pixel_face(const char* path, int pixel_size) override;
     int measure_pixel_run(const char* text, const pixel_run& run) const override;
-    void draw_pixel_run(int x, int y, int dx, int dy, const char* text, const pixel_run& run,
+    ink_box measure_pixel_ink(const char* text, const pixel_run& run) const override;
+    void draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
                         const hb::shared::render::Color& color, hb::shared::render::BlendMode blend) override;
 
     // Batching (no-op for SFML, no DC acquisition needed)
@@ -92,6 +93,7 @@ private:
         int advance = 0;          // logical px
         sf::IntRect mask;         // the 1:1 mask in the face's atlas (empty for a glyph with no ink)
         sf::Vector2i offset;      // the mask's top-left from the pen position on the baseline, logical px
+        sf::IntRect ink;          // the mask's inked pixels (its edge rows and columns can be empty), mask px
     };
 
     struct pixel_face
@@ -129,22 +131,32 @@ private:
     // sf::Font lazily caches glyph pages per character size internally.
     unsigned int resolve_font_size(int fontSize) const;
 
+    // The character size to rasterise a logical size at for a UI scale: the integer size near
+    // logical * scale whose reference-line width, in logical units, best matches the logical size's.
+    // Cached per font, size and scale (a session sees only a few scales).
+    unsigned int fitted_size(const sf::Font& font, unsigned int logical_size, float scale) const;
+
     // Draw text laid out at logical size with its origin at a logical position. In screen space it is
-    // rasterised at the window's resolution (character size logical * ui scale, drawn at 1/scale on a
-    // whole-pixel origin); in the world pass, or at 1:1, it draws exactly as given.
+    // rasterised at the window's resolution (fitted_size, drawn at 1/scale on a whole-pixel origin);
+    // in the world pass, or at 1:1, it draws exactly as given.
     void draw_at_output_resolution(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size,
                                    float x, float y, const sf::RenderStates& states = sf::RenderStates::Default,
                                    sf::Vector2f subpixel = {}) const;
+    // A bundled-font draw: draw_at_output_resolution twice, the second copy bundled_bold_dx to the right
+    void draw_bundled(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size, float x, float y,
+                      sf::Vector2f shift) const;
 
     SFMLRenderer* m_renderer;     // Not owned
     sf::Font m_font;             // Owned font (client-loaded or default)
     bool m_fontLoaded;
-    bool m_font_smoothing;
-    std::string m_loaded_font_path; // Source path for active TTF, used to force reload on smoothing toggle
     unsigned int m_font_size;     // Default SFML character size (GDI-adjusted)
     std::vector<face> m_faces;    // load_face fonts; face id = index + 1
     std::vector<std::unique_ptr<pixel_face>> m_pixel_faces;  // load_pixel_face fonts; face id = index + 1
     sf::VertexArray m_pixel_quads{sf::PrimitiveType::Triangles};  // draw_pixel_run's quads, reused per call
+
+    // fitted_size's cache: font, logical size, scale in thousandths
+    using fit_key = std::tuple<const sf::Font*, unsigned int, int>;
+    mutable std::map<fit_key, unsigned int> m_fitted_sizes;
 };
 
 } // namespace hb::shared::text

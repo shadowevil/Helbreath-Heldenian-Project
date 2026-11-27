@@ -41,10 +41,6 @@ public:
     virtual bool is_fullscreen() const = 0;
     virtual bool is_fullscreen_stretch() const = 0;
 
-    // Upscale filtering at final present (true = smooth/bilinear, false = crisp/nearest)
-    virtual void set_upscale_smoothing(bool enabled) { (void)enabled; }
-    virtual bool is_upscale_smoothing() const { return true; }
-
     // ============== Frame Management ==============
     virtual void begin_frame() = 0;      // ClearBackBuffer
     virtual void end_frame() = 0;        // Flip/Present

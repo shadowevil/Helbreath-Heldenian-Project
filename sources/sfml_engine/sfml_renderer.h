@@ -32,10 +32,6 @@ public:
     bool is_fullscreen() const override;
     bool is_fullscreen_stretch() const override;
 
-    // Scaling
-    void set_upscale_smoothing(bool enabled) override;
-    bool is_upscale_smoothing() const override;
-
     // Frame Management
     void begin_frame() override;
     void end_frame() override;
@@ -155,11 +151,11 @@ public:
     // bilinear sampling would blur it and bleed neighbouring frames where at logical size it was exact
     bool in_supersampled_world() const { return m_in_world && m_world_supersample > 1; }
 
-    // True when a draw now goes to screen space, the UI is scaled away from 1:1 and
-    // upscaleSmoothing is on: sprites should sample bilinear for that draw, like the world composite
+    // True when a draw now goes to screen space and the UI is scaled away from 1:1: sprites should
+    // sample bilinear for that draw, like the world composite
     bool wants_ui_smoothing() const
     {
-        return m_upscale_smoothing && !m_in_world
+        return !m_in_world
             && (screen_rect().size.x != static_cast<float>(m_width) || screen_rect().size.y != static_cast<float>(m_height));
     }
 
@@ -169,6 +165,12 @@ public:
 
     // Additive offset shader for PutTransSpriteRGB emulation
     const sf::Shader* get_additive_offset_shader() const;
+
+    // src (texels, a negative size mirrors) with each edge that lies inside the texture pulled in half a texel:
+    // a smooth draw of an atlas piece that is scaled then never samples its neighbours or the gap beside it.
+    // The destination is not shrunk to match, so the piece is stretched by one texel over its width (about 3% on
+    // a 32 px piece) and loses half its outer texel ring; accepted, as only scaled UI draws take this path
+    static sf::FloatRect inset_source(sf::FloatRect src, sf::Vector2u texture_size);
 
     // The display state SFMLWindow mirrors here (SFMLWindow::push_display_state)
     void set_fullscreen(bool fullscreen);
@@ -256,7 +258,6 @@ private:
     int m_height;
     bool m_fullscreen;
     bool m_fullscreen_stretch;
-    bool m_upscale_smoothing;
     hb::shared::geometry::GameRectangle m_world_clip;   // Logical units, world target
     hb::shared::geometry::GameRectangle m_screen_clip;  // Logical units, UI space on the window
 

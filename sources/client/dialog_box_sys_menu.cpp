@@ -477,18 +477,6 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 	m_detail->set_options({"Low", "Normal", "High"});
 	check("Transparency", [] { return config_manager::get().is_dialog_transparency_enabled(); },
 		[](bool on) { config_manager::get().set_dialog_transparency_enabled(on); });
-	check("Antialias Font", [] { return config_manager::get().is_font_smoothing_enabled(); }, [](bool on)
-	{
-		config_manager::get().set_font_smoothing_enabled(on);
-		if (hb::shared::text::GetTextRenderer())
-			hb::shared::text::GetTextRenderer()->set_font_smoothing(on);
-	});
-	check("Antialias Buffer", [] { return config_manager::get().is_upscale_smoothing_enabled(); }, [](bool on)
-	{
-		config_manager::get().set_upscale_smoothing_enabled(on);
-		if (render::Renderer::get())
-			render::Renderer::get()->set_upscale_smoothing(on);
-	});
 	// On = a zoomed tier (mid or in), off = the whole map
 	check("Map Zoom", [] { return config_manager::get().get_minimap_zoom_level() > 0; },
 		[](bool on) { config_manager::get().set_minimap_zoom_level(on ? 1 : 0); });

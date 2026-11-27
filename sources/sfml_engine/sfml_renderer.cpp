@@ -54,7 +54,6 @@ SFMLRenderer::SFMLRenderer()
     , m_height(480) // Default, updated in CreateRenderTextures
     , m_fullscreen(false)
     , m_fullscreen_stretch(false)
-    , m_upscale_smoothing(true)
     , m_fps_limit(0.0)
     , m_skip_frame(false)
     , m_lastPresentTime(std::chrono::steady_clock::now())
@@ -200,6 +199,27 @@ const sf::Shader* SFMLRenderer::get_additive_offset_shader() const
     return m_additive_offset_shader_loaded ? &m_additive_offset_shader : nullptr;
 }
 
+sf::FloatRect SFMLRenderer::inset_source(sf::FloatRect src, sf::Vector2u texture_size)
+{
+    // Pull in by half a texel each edge that lies inside the texture (an edge on the texture's border is
+    // already clamped to it), keeping a mirrored rect's sign; an edge pair closer than a texel meets in the middle
+    const auto inset_axis = [](float& start, float& length, float limit)
+    {
+        const bool mirrored = length < 0.0f;
+        const float lo = mirrored ? start + length : start;
+        const float hi = mirrored ? start : start + length;
+        float lo_in = lo > 0.0f ? lo + 0.5f : lo;
+        float hi_in = hi < limit ? hi - 0.5f : hi;
+        if (lo_in > hi_in)
+            lo_in = hi_in = (lo + hi) / 2.0f;
+        start = mirrored ? hi_in : lo_in;
+        length = mirrored ? lo_in - hi_in : hi_in - lo_in;
+    };
+    inset_axis(src.position.x, src.size.x, static_cast<float>(texture_size.x));
+    inset_axis(src.position.y, src.size.y, static_cast<float>(texture_size.y));
+    return src;
+}
+
 void SFMLRenderer::SetRenderWindow(sf::RenderWindow* window)
 {
     m_render_window = window;
@@ -255,16 +275,6 @@ void SFMLRenderer::set_fullscreen_stretch(bool stretch)
 bool SFMLRenderer::is_fullscreen_stretch() const
 {
     return m_fullscreen_stretch;
-}
-
-void SFMLRenderer::set_upscale_smoothing(bool enabled)
-{
-    m_upscale_smoothing = enabled;
-}
-
-bool SFMLRenderer::is_upscale_smoothing() const
-{
-    return m_upscale_smoothing;
 }
 
 void SFMLRenderer::SetFramerateLimit(double rate_hz)
@@ -676,24 +686,10 @@ void SFMLRenderer::begin_world()
 
 void SFMLRenderer::fit_world_target()
 {
-    // Smoothing on: the smallest whole factor that puts at least one target pixel on each window pixel, capped;
-    // the bilinear composite filters any minification. Smoothing off: the largest factor the window still
-    // magnifies on both axes. A nearest composite that minifies (2x at a 1.5x window) drops every fourth target
-    // row and column, so high-resolution art loses thin lines, and as the camera steps half a unit the dropped
-    // ones move across it: a shimmer while walking. Below 2x that keeps the whole-pixel camera (as before HH-0141).
-    // Smoothing off compares whole window pixels: a factor whose target is wider or taller than the world rect
-    // by even one pixel minifies.
-    int whole = 1;
-    if (m_upscale_smoothing)
-    {
-        whole = static_cast<int>(std::ceil((std::max)(m_world_rect.size.x / static_cast<float>(m_width),
-                                                      m_world_rect.size.y / static_cast<float>(m_height)) - 0.01f));
-    }
-    else if (m_width > 0 && m_height > 0)
-    {
-        whole = static_cast<int>((std::min)(std::lround(m_world_rect.size.x) / m_width,
-                                            std::lround(m_world_rect.size.y) / m_height));
-    }
+    // The smallest whole factor that puts at least one target pixel on each window pixel, capped; the
+    // bilinear composite (always smooth, d-050) filters any minification
+    const int whole = static_cast<int>(std::ceil((std::max)(m_world_rect.size.x / static_cast<float>(m_width),
+                                                            m_world_rect.size.y / static_cast<float>(m_height)) - 0.01f));
     const int wanted = std::clamp(whole, 1, m_world_supersample_limit);
     if (wanted == m_world_supersample)
         return;
@@ -755,9 +751,9 @@ void SFMLRenderer::end_world()
         world_sprite.setScale({m_world_rect.size.x / target_size.x, m_world_rect.size.y / target_size.y});
         world_sprite.setPosition(m_world_rect.position);
 
-        // Toggle filtering for final upscale: smooth (bilinear) or crisp (nearest)
-        // Applied only during the composite so internal logical rendering remains unchanged.
-        const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(m_upscale_smoothing);
+        // The final upscale is always bilinear (d-050); applied only during the composite so internal
+        // logical rendering remains unchanged
+        const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(true);
 
         m_render_window->draw(world_sprite, sf::RenderStates(sf::BlendAlpha));
 
@@ -1371,6 +1367,19 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
     const sf::Color vertex_color(tint.color.r, tint.color.g, tint.color.b,
                                  static_cast<std::uint8_t>(opacity * 255.0f));
 
+    // A smooth image drawn scaled in screen space samples half a texel past its source rect, blending in the
+    // atlas neighbour or gap beside it: its interior edges are pulled in half a texel (1:1 stays texel-exact)
+    const SFMLTexture* sfml_texture = static_cast<SFMLTexture*>(texture);
+    const sf::Texture& display = sfml_texture->get_display_texture();
+    if (sfml_texture->is_image_mode() && display.isSmooth() && wants_ui_smoothing())
+    {
+        const sf::FloatRect src = inset_source(sf::FloatRect({src_x, src_y}, {src_w, src_h}), display.getSize());
+        src_x = src.position.x;
+        src_y = src.position.y;
+        src_w = src.size.x;
+        src_h = src.size.y;
+    }
+
     // A quad with float texture coordinates, so the destination can be fractional and the
     // texture's smoothing/mipmaps do the resampling
     sf::VertexArray quad(sf::PrimitiveType::TriangleStrip, 4);
@@ -1387,7 +1396,7 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
 
     // BlendAdd is dst + src * src_alpha: the kit's additive rule (dst + tint * mask * opacity)
     sf::RenderStates states(tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
-    states.texture = &static_cast<SFMLTexture*>(texture)->get_display_texture();
+    states.texture = &display;
     m_target->draw(quad, states);
 }
 

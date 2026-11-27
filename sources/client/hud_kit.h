@@ -46,6 +46,12 @@ namespace hb::client
 		};
 	}
 
+	// A rect in game pixels
+	struct hud_rect
+	{
+		int x = 0, y = 0, w = 0, h = 0;
+	};
+
 	class hud_kit
 	{
 	public:
@@ -65,6 +71,10 @@ namespace hb::client
 		void message_frame(int x, int top) const;
 		void tube(hud_tube::type which, int x, int top, int value, int max) const;
 		void stamina(int x, int top, int value, int max) const;
+		// Where tube / stamina draw their full fill (the gauge's interior, for centring its value); empty when
+		// the kit is not loaded
+		hud_rect tube_fill_rect(hud_tube::type which, int x, int top) const;
+		hud_rect stamina_fill_rect(int x, int top) const;
 		void hunger(int x, int top, int value, int max) const;
 		// Socket, the orb for the mode (peace has its own hover orb) and the hover ring
 		void combat(int x, int top, hud_combat::type mode, bool hover) const;

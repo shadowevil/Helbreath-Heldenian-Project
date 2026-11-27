@@ -89,7 +89,7 @@ namespace hb::client
 			}
 		}
 
-		constexpr kit_point dialog_sizes[] = {{270, 376}, {364, 162}, {331, 303}};
+		constexpr kit_point dialog_sizes[] = {{297, 376}, {364, 162}, {331, 303}};
 
 		// A button's rect at position: the style's size, or from the text where the style leaves it 0
 		kit_rect button_rect(const panel_kit& kit, const button_style& s, std::string_view text, kit_point position)
@@ -164,8 +164,9 @@ namespace hb::client
 			Color emboss_color;
 		};
 
-		std::unique_ptr<hb::shared::render::ITexture> sheet;          // nearest: every piece
-		std::unique_ptr<hb::shared::render::ITexture> sheet_smooth;   // smooth: scaled flourishes
+		// Smooth: a scaled UI filters bilinear, never nearest (d-050); the renderer keeps each piece's
+		// lookups inside its own rect, so the atlas gaps and neighbours never bleed in
+		std::unique_ptr<hb::shared::render::ITexture> sheet;
 		std::map<std::string, piece, std::less<>> pieces;
 		std::map<std::string, std::string, std::less<>> backgrounds;
 		std::map<std::string, border_style, std::less<>> borders;
@@ -351,7 +352,7 @@ namespace hb::client
 			const int y = cy - size.y / 2;
 			auto put = [&](int dx, int dy, const Color& tint, bool additive, float opacity)
 			{
-				renderer->draw_texture_region(sheet_smooth.get(), sx, p->y, sw, static_cast<float>(p->h),
+				renderer->draw_texture_region(sheet.get(), sx, p->y, sw, static_cast<float>(p->h),
 					static_cast<float>(x + dx), static_cast<float>(y + dy), static_cast<float>(size.x), static_cast<float>(size.y),
 					opacity * alpha, {tint, additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha});
 			};
@@ -661,9 +662,8 @@ namespace hb::client
 				throw std::runtime_error("button label recipe missing");
 
 			const std::string sheet_path = dir + "/" + sheet_name;
-			data->sheet.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::nearest));
-			data->sheet_smooth.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::smooth));
-			if (!data->sheet || !data->sheet_smooth || data->sheet->get_width() == 0)
+			data->sheet.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::smooth));
+			if (!data->sheet || data->sheet->get_width() == 0)
 				throw std::runtime_error("cannot load " + sheet_path);
 		}
 		catch (const std::exception& e)

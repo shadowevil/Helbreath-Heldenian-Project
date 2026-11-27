@@ -12,6 +12,67 @@
 #include <cstring>
 #include <format>
 
+namespace
+{
+	// The top status bar (and its FRAME breakdown) keeps the thin regular Tahoma, without the UI's 0.5 px faux bold
+	// (user, 2026-11-27: "The top bar can remain the thin tahoma font"). Drawn as runs in that face at the size the
+	// bundled font drew it (the TTF size less 2, GDI to FreeType), placed as draw_text / draw_text_aligned placed it.
+	constexpr const char* status_face_path = hb::shared::text::bundled_font_path;
+
+	struct status_font
+	{
+		hb::shared::text::ITextRenderer* renderer = nullptr;
+		hb::shared::text::text_run run;
+	};
+
+	status_font get_status_font(int font_size)
+	{
+		static int face = -2;   // -2 = not loaded yet
+		hb::shared::text::ITextRenderer* renderer = hb::shared::text::GetTextRenderer();
+		if (!renderer)
+			return {};
+		if (face == -2)
+			face = renderer->load_face(status_face_path);
+		if (face < 0)
+			return {};
+		return {renderer, {face, font_size > 2 ? font_size - 2 : font_size, 0.0f}};
+	}
+
+	int status_text_width(const char* text, int font_size)
+	{
+		const status_font f = get_status_font(font_size);
+		if (!f.renderer)
+			return 0;
+		const hb::shared::text::ink_box ink = f.renderer->measure_run(text, f.run);
+		return static_cast<int>(ink.right - ink.left);
+	}
+
+	// Opaque text with an optional black drop shadow +1 px right and down (d-034), its line box's top-left at (x, y)
+	void draw_status_text(int x, int y, const char* text, hb::shared::render::Color color, bool shadow, int font_size)
+	{
+		const status_font f = get_status_font(font_size);
+		if (!f.renderer)
+			return;
+		color.a = 255;
+		if (shadow)
+			f.renderer->draw_run(static_cast<float>(x), static_cast<float>(y), 1, 1, text, f.run, hb::shared::render::Color::Black());
+		f.renderer->draw_run(static_cast<float>(x), static_cast<float>(y), 0, 0, text, f.run, color);
+	}
+
+	// The ink left-aligned at x and centred vertically in y..y + height, as draw_text_aligned(MiddleLeft) placed it
+	void draw_status_text_middle_left(int x, int y, int height, const char* text, const hb::shared::render::Color& color,
+		int font_size)
+	{
+		const status_font f = get_status_font(font_size);
+		if (!f.renderer)
+			return;
+		const hb::shared::text::ink_box ink = f.renderer->measure_run(text, f.run);
+		const float draw_x = static_cast<float>(x) - ink.left;
+		const float draw_y = static_cast<float>(y) + (static_cast<float>(height) - (ink.bottom - ink.top)) / 2.0f - ink.top;
+		draw_status_text(static_cast<int>(draw_x + 0.5f), static_cast<int>(draw_y + 0.5f), text, color, true, font_size);
+	}
+}
+
 // ============================================================================
 // FrameTiming implementation
 // ============================================================================
@@ -256,7 +317,7 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		else if (fps >= 30) color = {255, 255, 100};
 		else                color = {255, 100, 100};
 
-		int w = hb::shared::text::measure_text(GameFont::Default, text.c_str()).width;
+		int w = status_text_width(text.c_str(), font_size);
 		items.push_back({std::move(text), color, w, 0});
 	}
 
@@ -278,7 +339,7 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 			color = {120, 120, 120};
 		}
 
-		int w = hb::shared::text::measure_text(GameFont::Default, text.c_str()).width;
+		int w = status_text_width(text.c_str(), font_size);
 		items.push_back({std::move(text), color, w, 0});
 	}
 
@@ -292,7 +353,7 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		std::string text = std::format("FRAME {}.{}ms", whole, frac);
 
 		hb::shared::render::Color color{200, 220, 255};
-		int w = hb::shared::text::measure_text(GameFont::Default, text.c_str()).width;
+		int w = status_text_width(text.c_str(), font_size);
 		frame_item_idx = static_cast<int>(items.size());
 		items.push_back({std::move(text), color, w, 0});
 	}
@@ -383,15 +444,7 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 	// ====================================================================
 
 	for (const auto& item : items)
-	{
-		auto style = hb::shared::text::TextStyle::from_color(item.color)
-		             .with_font_size(font_size)
-		             .with_shadow_style(hb::shared::text::ShadowStyle::DropShadow);
-		hb::shared::text::draw_text_aligned(GameFont::Default,
-		                                    item.x, 0, item.width, bar_height,
-		                                    item.text.c_str(), style,
-		                                    hb::shared::text::Align::MiddleLeft);
-	}
+		draw_status_text_middle_left(item.x, 0, bar_height, item.text.c_str(), item.color, font_size);
 
 	// ====================================================================
 	// Draw hover panel
@@ -473,19 +526,16 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	draw_ref_line(33.33, {255, 100, 100, 60});  // 30fps — red
 
 	// Reference labels
-	auto ref_style = hb::shared::text::TextStyle::from_color({180, 180, 180, 120})
-	                 .with_font_size(font_size);
+	const hb::shared::render::Color ref_color{180, 180, 180};
 	if (16.67 <= max_ms)
 	{
 		int ry60 = gy + graph_height - static_cast<int>((16.67 / max_ms) * graph_height);
-		hb::shared::text::draw_text(GameFont::Default, gx + 2, ry60 - panel_line_height,
-		                            "60fps", ref_style);
+		draw_status_text(gx + 2, ry60 - panel_line_height, "60fps", ref_color, false, font_size);
 	}
 	if (33.33 <= max_ms)
 	{
 		int ry30 = gy + graph_height - static_cast<int>((33.33 / max_ms) * graph_height);
-		hb::shared::text::draw_text(GameFont::Default, gx + 2, ry30 - panel_line_height,
-		                            "30fps", ref_style);
+		draw_status_text(gx + 2, ry30 - panel_line_height, "30fps", ref_color, false, font_size);
 	}
 
 	// Draw the line graph (oldest → newest, left → right)
@@ -530,9 +580,7 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	// Per-stage text breakdown
 	// ====================================================================
 
-	auto text_style = hb::shared::text::TextStyle::from_color({220, 220, 230})
-	                  .with_font_size(font_size)
-	                  .with_shadow_style(hb::shared::text::ShadowStyle::DropShadow);
+	const hb::shared::render::Color text_color{220, 220, 230};
 
 	int tx = px + panel_padding;
 	int ty = gy + graph_height + 8;
@@ -549,19 +597,14 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 		renderer->draw_rect_filled(tx, ty + 2, 8, 8, stage_colors[i]);
 
 		// Stage name
-		auto name_style = hb::shared::text::TextStyle::from_color(stage_colors[i])
-		                  .with_font_size(font_size)
-		                  .with_shadow_style(hb::shared::text::ShadowStyle::DropShadow);
-		hb::shared::text::draw_text(GameFont::Default, tx + 12, ty,
-		                            FrameTiming::get_stage_name(stage), name_style);
+		draw_status_text(tx + 12, ty, FrameTiming::get_stage_name(stage), stage_colors[i], true, font_size);
 
 		// Time value
 		int whole = static_cast<int>(avg_ms);
 		int frac = static_cast<int>((avg_ms - whole) * 100);
 		std::string value = std::format("{}.{:02}ms", whole, frac);
 
-		hb::shared::text::draw_text(GameFont::Default, value_col, ty,
-		                            value.c_str(), text_style);
+		draw_status_text(value_col, ty, value.c_str(), text_color, true, font_size);
 
 		ty += panel_line_height;
 	}
@@ -579,11 +622,7 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	int tf = static_cast<int>((total - tw) * 100);
 	std::string total_text = std::format("{}.{:02}ms", tw, tf);
 
-	auto total_style = hb::shared::text::TextStyle::from_color({255, 255, 200})
-	                   .with_font_size(font_size)
-	                   .with_shadow_style(hb::shared::text::ShadowStyle::DropShadow);
-	hb::shared::text::draw_text(GameFont::Default, tx + 12, ty,
-	                            "Total", total_style);
-	hb::shared::text::draw_text(GameFont::Default, value_col, ty,
-	                            total_text.c_str(), total_style);
+	const hb::shared::render::Color total_color{255, 255, 200};
+	draw_status_text(tx + 12, ty, "Total", total_color, true, font_size);
+	draw_status_text(value_col, ty, total_text.c_str(), total_color, true, font_size);
 }

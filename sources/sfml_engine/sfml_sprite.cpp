@@ -31,20 +31,17 @@ static hb::shared::sprite::BoundRect get_view_bounds(const sf::RenderTarget& tar
     return bounds;
 }
 
-// Smooths a sprite texture for one screen-space backdrop draw, then restores it. Only a draw whose
-// destination (logical units) covers the whole UI area smooths: bilinear sampling reads half a texel
-// outside the source rect, which bleeds neighbouring frames of packed sheets and seams sliced chrome,
-// so every other sprite stays nearest. Also needs renderer->wants_ui_smoothing() (screen space,
-// upscaleSmoothing on, UI scaled) and no m_nearest_filter (bitmap fonts).
+// Smooths a pixel-art sprite texture for one screen-space draw while the UI is scaled, then restores it: a
+// scaled UI filters bilinear, never nearest (d-050). Bilinear sampling reads half a texel outside the source
+// rect, which would bleed neighbouring frames of packed sheets and seam sliced chrome, so a smoothed draw goes
+// through draw() with its rect's interior edges pulled in half a texel. Needs renderer->wants_ui_smoothing()
+// (screen space, UI scaled) and no m_nearest_filter (the unused bitmap fonts).
 class scoped_ui_smoothing
 {
 public:
-    scoped_ui_smoothing(sf::Texture& texture, const SFMLRenderer* renderer, bool nearest_filter,
-                        int dest_x, int dest_y, int dest_w, int dest_h)
+    scoped_ui_smoothing(sf::Texture& texture, const SFMLRenderer* renderer, bool nearest_filter)
         : m_texture(texture)
-        , m_active(!nearest_filter && !texture.isSmooth() && renderer && renderer->wants_ui_smoothing()
-                   && dest_x <= 0 && dest_y <= 0
-                   && dest_x + dest_w >= renderer->get_width() && dest_y + dest_h >= renderer->get_height())
+        , m_active(!nearest_filter && !texture.isSmooth() && renderer && renderer->wants_ui_smoothing())
     {
         if (m_active)
             m_texture.setSmooth(true);
@@ -54,6 +51,30 @@ public:
     {
         if (m_active)
             m_texture.setSmooth(false);
+    }
+
+    // Draw the sprite: when this smoothed it, as a quad whose texture coordinates are its rect with the interior
+    // edges pulled in half a texel (SFMLRenderer::inset_source), so its lookups stay inside the frame
+    void draw(sf::RenderTarget& target, const sf::Sprite& sprite, sf::RenderStates states) const
+    {
+        if (!m_active)
+        {
+            target.draw(sprite, states);
+            return;
+        }
+        const sf::IntRect rect = sprite.getTextureRect();
+        const sf::FloatRect src = SFMLRenderer::inset_source(sf::FloatRect(rect), m_texture.getSize());
+        const sf::Vector2f size(static_cast<float>(std::abs(rect.size.x)), static_cast<float>(std::abs(rect.size.y)));
+        const sf::Vector2f t0 = src.position;
+        const sf::Vector2f t1 = src.position + src.size;
+        const sf::Color color = sprite.getColor();
+        const sf::Vertex quad[4] = {
+            {{0.0f, 0.0f}, color, {t0.x, t0.y}}, {{size.x, 0.0f}, color, {t1.x, t0.y}},
+            {{0.0f, size.y}, color, {t0.x, t1.y}}, {{size.x, size.y}, color, {t1.x, t1.y}},
+        };
+        states.transform *= sprite.getTransform();
+        states.texture = &m_texture;
+        target.draw(quad, 4, sf::PrimitiveType::TriangleStrip, states);
     }
 
     scoped_ui_smoothing(const scoped_ui_smoothing&) = delete;
@@ -357,12 +378,9 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         sprite.setPosition({static_cast<float>(drawX), static_cast<float>(drawY)});
     }
 
-    // Backdrop smoothing; set before the blend-mode code reads isSmooth(), so it neither re-toggles nor
+    // Scaled-UI smoothing; set before the blend-mode code reads isSmooth(), so it neither re-toggles nor
     // restores early. A high-resolution sheet is already smooth, so this leaves it alone.
-    const sf::FloatRect dest = sprite.getGlobalBounds();
-    scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter,
-                                     static_cast<int>(dest.position.x), static_cast<int>(dest.position.y),
-                                     static_cast<int>(dest.size.x), static_cast<int>(dest.size.y));
+    scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter);
 
     // Check if we need any color modifications
     // Skip multiplicative tint for AdditiveOffset — shader handles the color offset
@@ -496,7 +514,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
     }
 
     // draw the sprite
-    target->draw(sprite, states);
+    ui_smoothing.draw(*target, sprite, states);
 
     // Restore smooth setting if we changed it
     if (needSmoothRestore) {
@@ -559,10 +577,8 @@ void SFMLSprite::DrawWidth(int x, int y, int frame, int width, bool vertical)
     // Use explicit alpha blending to respect PNG transparency
     if (sf::RenderTarget* target = m_renderer->get_current_target())
     {
-        const sf::FloatRect dest = sprite.getGlobalBounds();
-        scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, false,
-                                         drawX, drawY, static_cast<int>(dest.size.x), static_cast<int>(dest.size.y));
-        target->draw(sprite, sf::RenderStates(sf::BlendAlpha));
+        scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, false);
+        ui_smoothing.draw(*target, sprite, sf::RenderStates(sf::BlendAlpha));
     }
 
     // Update bounds
@@ -672,8 +688,8 @@ void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, co
     // draw to target
     sf::RenderStates states;
     states.blendMode = params.m_alpha < 1.0f ? sf::BlendAlpha : sf::BlendNone;
-    scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter, drawX, drawY, srcW, srcH);
-    target->draw(sprite, states);
+    scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter);
+    ui_smoothing.draw(*target, sprite, states);
 
     m_inUse = false;
 }

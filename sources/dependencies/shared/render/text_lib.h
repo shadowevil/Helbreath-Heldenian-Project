@@ -182,6 +182,10 @@ void draw_text_wrapped(int fontId, int x, int y, int width, int height, const ch
 // Measure text dimensions
 TextMetrics measure_text(int fontId, const char* text);
 
+// A pixel font's text at x, centred vertically on its glyphs' ink (not its line box) in the band top..top +
+// height, logical px; nothing for any other font
+void draw_pixel_text_centred(int fontId, int x, int top, int height, const char* text, const TextStyle& style);
+
 // get number of characters that fit within maxWidth pixels
 int get_fitting_char_count(int fontId, const char* text, int maxWidth);
 

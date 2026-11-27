@@ -370,14 +370,6 @@ bool CGame::on_start()
 	}
 	hb::shared::render::Window::get()->set_background_fps_limit(
 		config_manager::get().is_background_fps_throttle_enabled() ? 5 : 0);
-	if (hb::shared::render::Renderer::get())
-	{
-		hb::shared::render::Renderer::get()->set_upscale_smoothing(config_manager::get().is_upscale_smoothing_enabled());
-	}
-	if (hb::shared::text::GetTextRenderer())
-	{
-		hb::shared::text::GetTextRenderer()->set_font_smoothing(config_manager::get().is_font_smoothing_enabled());
-	}
 
 #ifdef _DEBUG
 	FrameTiming::set_profiling_enabled(true);
