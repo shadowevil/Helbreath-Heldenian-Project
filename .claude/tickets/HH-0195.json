@@ -1,0 +1,24 @@
+{
+  "id": "HH-0195",
+  "summary": "Vestigial _lsock with a lifetime-unsafe async connect; dead socket-event and sync accept paths",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    2
+  ],
+  "author": "pm",
+  "created": "2026-11-27T13:21:46Z",
+  "updated": "2026-11-27T13:21:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0194"
+    ]
+  },
+  "body": "The server's _lsock (sources/server/game.cpp:1085-1087, as of 2026-11-27) is created and async-connected, then only deleted (:841, :9185); nothing polls it or uses it after the connect. The async connect handler (asio_socket.cpp:199-202) captures a raw this and writes plain bools on a pool thread, so deleting _lsock while the connect is pending runs the handler on a freed object.\n\nThe same review found apparently dead code: on_client_socket_event (game.cpp:768-800) and the synchronous accept/accept_login paths (game.cpp:485, :516) have no live callers.\n\n**Done when:** _lsock is removed (or its connect handler made lifetime-safe with atomic flags), the dead paths are removed or shown live, and the server builds on Windows and Linux with a normal login still working.\n\nSource: HH-0192/HH-0194 Opus review, 2026-11-27.\n"
+}

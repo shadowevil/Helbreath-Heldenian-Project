@@ -1,7 +1,7 @@
 {
   "id": "HH-0192",
   "summary": "Login slot never freed when the peer closes without sending (Poll misses the close)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "high",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-27T12:58:34Z",
-  "updated": "2026-11-27T12:58:51Z",
+  "updated": "2026-11-27T13:21:46Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "e13321c3"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0191"
     ]
   },
-  "body": "A login connection that closes without sending anything is never noticed, so its _lclients slot stays taken for the server's lifetime (measured by the HH-0191 editor on a scratch server, 2026-11-27: 21 of 21 silent connect-and-close cycles stayed live on the fixed build).\n\nCause (code read): ASIOSocket::Poll (sources/dependencies/shared/net/asio_socket.cpp:110-128 as of 2026-11-27) only detects the peer's close inside on_read, and on_read runs only when available() > 0; after the peer closes, available() returns 0 with no error. MaxClientLoginSock is 2000 (game.h:66), so 2000 silent connections fill every login slot and lock out logins. Predates HH-0190/HH-0191.\n\n**Done when:** Poll detects a closed peer when available() is 0 (a non-blocking read_some reporting EOF, or would-block for a live peer), the slot is freed, and a scratch server shows N silent connect-and-close cycles returning the live login count to zero while a normal login still works.\n\nSource: HH-0191 editor report, 2026-11-27.\n"
+  "body": "A login connection that closes without sending anything is never noticed, so its _lclients slot stays taken for the server's lifetime (measured by the HH-0191 editor on a scratch server, 2026-11-27: 21 of 21 silent connect-and-close cycles stayed live on the fixed build).\n\nCause (code read): ASIOSocket::Poll (sources/dependencies/shared/net/asio_socket.cpp:110-128 as of 2026-11-27) only detects the peer's close inside on_read, and on_read runs only when available() > 0; after the peer closes, available() returns 0 with no error. MaxClientLoginSock is 2000 (game.h:66), so 2000 silent connections fill every login slot and lock out logins. Predates HH-0190/HH-0191.\n\n**Done when:** Poll detects a closed peer when available() is 0 (a non-blocking read_some reporting EOF, or would-block for a live peer), the slot is freed, and a scratch server shows N silent connect-and-close cycles returning the live login count to zero while a normal login still works.\n\nSource: HH-0191 editor report, 2026-11-27.\n\n**Closed, 2026-11-27:** Opus review PASS (peek returns 0 only after FIN, would_block for a live peer, blocking sockets skipped; errors go through the existing close path; nothing relied on Poll pumping the context; the game client never half-closes a login link). Windows and Linux scratch servers: 50 silent connect/close cycles left nothing stuck; peeks consumed nothing; real login and play fine. Commit e13321c3.\n",
+  "comments": [
+    {
+      "author": "shared",
+      "at": "2026-11-27T13:19:12Z",
+      "body": "**2026-11-27 (shared-editor): fix ready for review, checkpoint fe5849f1 (identical to HEAD, measured), not committed.** One diff with HH-0194: `asio_socket.cpp` +13/-3.\n\nFix: in `ASIOSocket::Poll()`, when `available()` returns 0 with no error on a non-blocking socket, peek one byte (`receive` with `message_peek`). `would_block` = live peer (cleared); EOF/reset/abort = `SocketClosed`, other errors = `SocketError`, through the existing mapping. A peek consumes nothing. Blocking sockets are skipped so the peek cannot stall. Client: compiles `asio_socket.cpp` but never names `ASIOSocket` or calls `Poll()` (grep); the only `Poll()` callers are `game.cpp:777` (dead) and `:10801` (login).\n\n| check | status |\n|---|---|\n| Windows Debug Server and Game builds | verified, 0 errors; asio_socket.obj rebuilt for both |\n| Linux GCC server and client builds | verified, 0 warnings/errors, asio_socket.cpp recompiled in both |\n| Windows scratch, 50 silent connect-and-close cycles (half closing after 0.3 s of polls) | verified: 0 server-owned login sockets open afterwards (before: 21/21 stuck, HH-0191 run) |\n| 50 delayed requests (0.5 s of peeks, then header-only request_login) | verified: 50/50 full 9-byte reply then clean EOF, so the peek consumes nothing |\n| live silent peer held 3 s | verified: not dropped |\n| real client on Windows: login, enter, walk, 20 more cycles during play, disconnect save (135,43) | verified |\n| Linux server under WSL (cycles from Windows through WSL forwarding): 30x the same run | verified: 0 ESTAB/CLOSE-WAIT afterwards (only TIME-WAIT); that every silent connection reached the Linux server is derived |\n| real client against the Linux server: login, enter, walk, disconnect save (138,40) | verified |\n\n**Behaviour change, Coordinator's call:** a peer that sends a complete login request and then half-closes (shutdown of its write side) is now treated as closed on the next poll: its slot is freed and the queued request is dropped by the HH-0190 id check, so it gets no reply (measured: 20/20 got 0 bytes and EOF). Before, such a peer was served (derived from code). The game client does not half-close (login and enter-game work on both platforms)."
+    }
+  ]
 }
