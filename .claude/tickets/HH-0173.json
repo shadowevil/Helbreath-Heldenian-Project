@@ -1,7 +1,7 @@
 {
   "id": "HH-0173",
   "summary": "NPC animation frame times differ from the 3.82 source (ours faster)",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T07:03:29Z",
-  "updated": "2026-11-27T07:03:29Z",
+  "updated": "2026-11-27T16:21:13Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0140"
     ]
   },
-  "body": "Our NPC animation table (staged animations.json, and the client check \"1800 of 1800 cells equal the 3.82 tables\") was built from this repo's own map_data.cpp at ed38569e, not from the original 3.82 client. Against the Original-Helbreath History 3.82 client (community/3.82-bundle/Sources/Client, MapData.cpp frame times), 75 of the 78 owner types that set a walk frame time differ, and ours is always faster (measured by script, .claude/scratch/editor/hh0141_measure/compare_move.py).\n\n| NPC | ours (ms/frame) | 3.82 (ms/frame) |\n|---|---|---|\n| Slime | 63 | 120 |\n| Cat | 60 | 100 |\n| Bunny | 30 | 70 |\n| Guard | 60 | 80 |\n| Dragon | 70 | 90 |\n\nWith the 3.82 values a rabbit crosses a tile in 560 ms, not 240. Only the walk action was compared; other actions are likely off too (unverified). d-040 says to keep today's frame timings; the standing rule to match 3.82 by measurement and source points the other way, so this is the user's decision.\n\n**Decision needed:** adopt the 3.82 source frame times for NPC animations (all actions), or keep today's faster table.\n\n**Done when:** the user has decided; if adopting, the table regenerated from the 3.82 source for every action, the client check compares against the real 3.82 tables, and NPC walks measured live against the server's step spacing.\n\nSource: HH-0141 cycle 4 editor report, 2026-11-27.\n"
+  "body": "Our NPC animation table (staged animations.json, and the client check \"1800 of 1800 cells equal the 3.82 tables\") was built from this repo's own map_data.cpp at ed38569e, not from the original 3.82 client. Against the Original-Helbreath History 3.82 client (community/3.82-bundle/Sources/Client, MapData.cpp frame times), 75 of the 78 owner types that set a walk frame time differ, and ours is always faster (measured by script, .claude/scratch/editor/hh0141_measure/compare_move.py).\n\n| NPC | ours (ms/frame) | 3.82 (ms/frame) |\n|---|---|---|\n| Slime | 63 | 120 |\n| Cat | 60 | 100 |\n| Bunny | 30 | 70 |\n| Guard | 60 | 80 |\n| Dragon | 70 | 90 |\n\nWith the 3.82 values a rabbit crosses a tile in 560 ms, not 240. Only the walk action was compared; other actions are likely off too (unverified). d-040 says to keep today's frame timings; the standing rule to match 3.82 by measurement and source points the other way, so this is the user's decision.\n\n**Decision needed:** adopt the 3.82 source frame times for NPC animations (all actions), or keep today's faster table.\n\n**Done when:** the user has decided; if adopting, the table regenerated from the 3.82 source for every action, the client check compares against the real 3.82 tables, and NPC walks measured live against the server's step spacing.\n\nSource: HH-0141 cycle 4 editor report, 2026-11-27.\n\n**User decision, 2026-11-27 (d-052):** \"Compare against 2.20 and the rest of the sources we have in the organization then we can go with what the normal is from those\". Compare (demo agent): 3.51, 2.20, 3.82, base-client and community-client agree on all 83 NPC move times; 3.82 matches that normal for 82 (type 110 undefined in 3.82). Ours matches 4 of 83; the faster values came with the base source (efa485bb MapData.cpp, restar = 20). Attack and idle match normal except type 99 (attack 120 vs 100, idle 250 vs 150). Table: .claude/metrics/npc-frame-times-by-source.csv. Adopting the normal.\n"
 }

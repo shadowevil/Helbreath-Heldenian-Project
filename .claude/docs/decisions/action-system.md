@@ -56,3 +56,10 @@
 - Quote: "We also want to implement a time sync like SDL's has so the client always sees the server time. And in the general menu we should see a date/time and server time with seconds. Client counts on it's own, but syncs with the server every so often."
 - Decided: the client keeps its own running clock of the server's time and re-syncs with the server periodically, as Helbreath-SDL does. The General tab shows the local date and time and the server time, with seconds.
 - Recorded in: the time sync ticket.
+
+## d-052 NPC frame times follow the sources' common value
+
+- Date: 2026-11-27.
+- Quote: "Compare against 2.20 and the rest of the sources we have in the organization then we can go with what the normal is from those".
+- Decided: NPC animation frame times use the value the Original-Helbreath client sources agree on (3.51, 2.20, 3.82, base and community clients; they agree on all 83 move times). The faster move times inherited from the project's base source (`restar = 20`) are replaced. Narrows d-040's "keep our frame timings" for NPC animations.
+- Recorded in: HH-0173; table `.claude/metrics/npc-frame-times-by-source.csv` (from `.claude/tools/scripts/npc_frame_table.py`).
