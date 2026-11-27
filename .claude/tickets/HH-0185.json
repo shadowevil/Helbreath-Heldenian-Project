@@ -1,0 +1,24 @@
+{
+  "id": "HH-0185",
+  "summary": "Character save uses INSERT OR REPLACE: cascade-deletes child rows every save",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    9,
+    2
+  ],
+  "author": "pm",
+  "created": "2026-11-27T11:39:45Z",
+  "updated": "2026-11-27T11:39:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0175"
+    ]
+  },
+  "body": "save_character_snapshot (sources/server/db/player_store.cpp, as of 2026-11-27) upserts characters with INSERT OR REPLACE. REPLACE deletes the row first, and all 7 child tables reference characters(character_name) ON DELETE CASCADE (player_schema.cpp:50) with foreign_keys on (schemata SqliteOptions default), so every save cascade-deletes every child row.\n\nHarmless today (measured by the HH-0175 review on an in-memory copy): the same transaction rewrites all 7 child tables. A future table referencing characters that this function does not rewrite would be wiped on every save. REPLACE also rewrites character_name casing (cosmetic; lookups are NOCASE).\n\n**Done when:** the upsert is INSERT ... ON CONFLICT(character_name) DO UPDATE SET ... (created_at left out of SET), and a scratch save shows child rows are not deleted and re-inserted (or a comment documents why REPLACE is kept).\n\nSource: HH-0175 Opus review, 2026-11-27.\n"
+}
