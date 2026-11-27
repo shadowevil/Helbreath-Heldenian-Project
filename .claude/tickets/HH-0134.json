@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-27T16:22:59Z",
+  "updated": "2026-11-27T16:48:07Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,6 +21,23 @@
     ]
   },
   "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T16:29:26Z",
+      "body": "**Progress, 2026-11-27 (server editor): C1 and C2 edited, awaiting build/review/commit.** Wire unchanged.\n- C1 (checkpoint 70177904): `motion_reject` (with `to_string`) and `damage_flag` in shared `game/action/action_result.h`.\n- C2 (checkpoint 2e27acd6): new `server/action/motion_reply.{h,cpp}` (`reject` = old MotionReject 1040, `move_reject` = old MoveReject 1010 + NullAction broadcast; one socket-error path; each reject logged at debug with its reason). `send_object_motion_reject_msg` deleted. `client_motion_move_handler` no longer sends MoveReject: it returns `move_blocked` with a reason (Hold Object -> held, then an occupied tile -> blocked_entity, else blocked_terrain); the pipeline sends it. Timing refusals -> too_fast, knockback refusals -> knockback_invalid, handler result 2 -> bad_origin (not through `refuse()`, so no security-log quota). Build lists: vcxproj, filters, CMakeLists.\nNo goal step is done yet: the reasons reach the wire in C6."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T16:43:08Z",
+      "body": "**Progress, 2026-11-27 (server editor): C3 edited, awaiting build/review/commit.** Checkpoints e14afe49 (pipeline cpp, motion_reply h/cpp, game.cpp/h, item_manager, magic_manager) and db6ce8bc (action_pipeline.h comment). Confirms now leave from the pipeline (`motion_reply::confirm`, same 1020/1030 codes, sent right after the handler accepts, before the reaction events and broadcast); stop, attack, get_item and magic handlers no longer send them; attack handler lost `response`. Every request that reaches the pipeline now gets one reply: an unknown action or a handler that could not run it (return 0, client still connected) draws MotionReject (`invalid`). Killed / loading players stay unanswered. No goal step done yet (reasons reach the wire in C6)."
+    },
+    {
+      "author": "pm",
+      "at": "2026-11-27T16:48:07Z",
+      "body": "**C3 committed, 2026-11-27 (pm):** Opus review PASS. Accepted: an invalid reject sets m_is_move_blocked, so the next 3.82 client-clock move check is skipped (same as the existing desync reject; the server budget still applies and failed steps are charged). Wire layouts unchanged; deploy and smoke test pending (the NPC timing test client is on the live server)."
+    }
+  ],
   "goals": [
     {
       "id": "G1",

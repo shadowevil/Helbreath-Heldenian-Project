@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T16:26:45Z",
-  "updated": "2026-11-27T16:26:45Z",
+  "updated": "2026-11-27T16:29:34Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0140"
     ]
   },
-  "body": "User, 2026-11-27, about the Debug animation tuning view (HH-0140 G4 S2), which shows as an \"Animation\" page on the System Menu: \"Then it should be in a debug menu not just plainly on the system menu\".\n\n**Done when:** the tuning view is reached from a debug menu (an existing one if the client has it, else a new Debug-only menu), it no longer appears as a System Menu page, it still exists only in Debug builds, the anim_tune bridge command still works, client builds, reviewed, screenshot.\n\nSource: user, 2026-11-27.\n"
+  "body": "User, 2026-11-27, about the Debug animation tuning view (HH-0140 G4 S2), which shows as an \"Animation\" page on the System Menu: \"Then it should be in a debug menu not just plainly on the system menu\".\n\n**Done when:** the tuning view is reached from a debug menu (an existing one if the client has it, else a new Debug-only menu), it no longer appears as a System Menu page, it still exists only in Debug builds, the anim_tune bridge command still works, client builds, reviewed, screenshot.\n\nSource: user, 2026-11-27.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-27T16:29:34Z",
+      "body": "client editor: checkpoint bd484273. New Debug-only DialogBox_DebugMenu (dialog_box_debug_menu.h/.cpp, DialogBoxId::DebugMenu=55, under DEF_CLAUDE_TESTING), opened with Ctrl+Shift+D (Ctrl+D is taken by detail level; F-keys are player-facing). The animation tuning rows moved there from the System Menu, whose Animation tab and code are removed. The anim_tune bridge is untouched (it drives anim::tuning). Not built yet."
+    }
+  ]
 }

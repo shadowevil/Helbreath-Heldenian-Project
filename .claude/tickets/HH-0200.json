@@ -1,7 +1,7 @@
 {
   "id": "HH-0200",
   "summary": "HUD exp bar not drawn 1:1 (uneven pixel sizes)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -9,13 +9,15 @@
     1,
     3
   ],
-  "author": "pm",
+  "author": "client",
   "created": "2026-11-27T16:14:17Z",
-  "updated": "2026-11-27T16:15:19Z",
+  "updated": "2026-11-27T16:52:14Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "6372c934"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "User, 2026-11-27, with a cropped screenshot of the HUD exp bar (green bar above the HUD panel): \"It also looks like the exp bars aren't fully 1:1 in size can we take a look at that as well\". In the crop the green bar shows uneven segments/pixel widths, suggesting it is drawn at a non-integer scale or not snapped to window pixels (unverified).\n\n**Done when:** the exp bar draws 1:1 (each source texel maps to a whole number of window pixels, no uneven segments) at the user's resolution and at least one other, checked by a zoomed screenshot; client builds; reviewed.\n\nSource: user, 2026-11-27.\n\n**Work, 2026-11-27:** (editor, checkpoint 4b471702, not built or committed) Cause (derived from code, not measured live): hud_kit::exp and hud_kit::bar drew the 800x4 HD EXP strip and bar at fractional UI positions, so at a non-integer ui_scale (1.8 at 1080p: y 547*1.8 = 984.6, 4 units = 7.2 px) the rows and the fill's cut edge fell mid-pixel and varied by a pixel. Fix in sources/client/hud_kit.cpp: both rects get all four edges snapped to whole window pixels (snap_rect with ui_scale), so fill and trough align.\n"
+  "body": "User, 2026-11-27, with a cropped screenshot of the HUD exp bar (green bar above the HUD panel): \"It also looks like the exp bars aren't fully 1:1 in size can we take a look at that as well\". In the crop the green bar shows uneven segments/pixel widths, suggesting it is drawn at a non-integer scale or not snapped to window pixels (unverified).\n\n**Done when:** the exp bar draws 1:1 (each source texel maps to a whole number of window pixels, no uneven segments) at the user's resolution and at least one other, checked by a zoomed screenshot; client builds; reviewed.\n\nSource: user, 2026-11-27.\n\n**Work, 2026-11-27:** (editor, checkpoint 4b471702, not built or committed) Cause (derived from code, not measured live): hud_kit::exp and hud_kit::bar drew the 800x4 HD EXP strip and bar at fractional UI positions, so at a non-integer ui_scale (1.8 at 1080p: y 547*1.8 = 984.6, 4 units = 7.2 px) the rows and the fill's cut edge fell mid-pixel and varied by a pixel. Fix in sources/client/hud_kit.cpp: both rects get all four edges snapped to whole window pixels (snap_rect with ui_scale), so fill and trough align.\n\n**2026-11-27 live test (tester): HUD EXP bar snap looks right at three window sizes; one 1 px note.** Zoomed 8x nearest-neighbour crops of the bar, scratch client, level 1 character (partial fill so the fill edge is visible):\n\n- 1920x1080 (ui scale 1.8): bar rows y=985-991 (7 rows). C:\\Users\\ShadowEvil\\source\\Helbreath-Heldenian-Project\\.claude\\scratch\\test\\hh0173\\shots\\exp_bar_w1920_zoom8.png and exp_bar_w1920b_zoom8.png (second run, more exp)\n- 1600x900 (1.5): rows y=821-826 (6 rows). ...\\shots\\exp_bar_w1600_zoom8.png\n- 1366x768 (about 1.28): rows y=700-704 (5 rows). ...\\shots\\exp_bar_w1366_zoom8.png\n(Full frames beside them in the same shots folder.)\n\nMeasured: every fill column carries the same row stack (same colours per row, so constant height along the whole bar); the fill edge is a single clean step at one x (no blended or half column) at all three sizes; the fill's top row coincides with the trough's top row. The fill covers the same share of the window width at all sizes (14.9 percent at 1366, 1600 and the second 1920 run; the first 1920 run showed 9 percent because the character's exp had changed, not a size effect).\n\nNote, 1 px: the fill is one row taller than the visible trough at every size (fill 7/6/5 rows vs trough 6/5/4 rows; the fill's bottom row sits over the panel colour to the right of the fill). Top rows align; the extra row is the fill's darkest bottom row. Not sure it is a defect (could be the fill art's own bottom edge); worth a glance against the 3.82-style trim if wanted. Verdict on the ticket's done-when (1:1, no uneven segments, two resolutions): verified by crops.\n\n**Done, 2026-11-27 (pm):** committed 6372c934 after two review rounds; live crops at 1920x1080, 1600x900 and 1366x768: constant row height along the bar, a clean single-step fill edge, fill top row aligned with the trough. Note: the fill is one row taller than the visible trough at each size (its darkest bottom row); not compared with 3.82, left as is.\n"
 }
