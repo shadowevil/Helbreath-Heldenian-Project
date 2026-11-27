@@ -1,7 +1,7 @@
 {
   "id": "HH-0171",
   "summary": "HUD gauge values not vertically centred in their bars",
-  "status": "in_review",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-27T06:19:02Z",
-  "updated": "2026-11-27T07:10:31Z",
+  "updated": "2026-11-27T07:39:02Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "a9f4c170"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0170"
     ]
   },
-  "body": "User, 2026-11-27: \"Also vertically center the gauge values\". Screenshot (.claude/scratch/pm/gauges/user_gauges.png, 302x62 crop): the HP (765), MP (820) and SP/experience (390) numbers on the HUD gauges sit off vertical centre in their bars.\n\n**Done when:** each gauge value is vertically centred in its bar at 1x and at a scaled window, measured on crops (ink top and bottom gaps equal within 1 px).\n\nSource: user in chat, 2026-11-27.\n",
+  "body": "User, 2026-11-27: \"Also vertically center the gauge values\". Screenshot (.claude/scratch/pm/gauges/user_gauges.png, 302x62 crop): the HP (765), MP (820) and SP/experience (390) numbers on the HUD gauges sit off vertical centre in their bars.\n\n**Done when:** each gauge value is vertically centred in its bar at 1x and at a scaled window, measured on crops (ink top and bottom gaps equal within 1 px).\n\nSource: user in chat, 2026-11-27.\n\n**Closed, 2026-11-27:** gauge numbers centred on their ink, within 1 px of centre at 1x, 1.28x, 1.6x and 1.75x (measured, HH-0170 editor screenshots). Review passed with nits (fixed). Commit a9f4c170.\n",
   "comments": [
     {
       "author": "client",

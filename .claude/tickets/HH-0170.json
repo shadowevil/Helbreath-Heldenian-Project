@@ -1,7 +1,7 @@
 {
   "id": "HH-0170",
   "summary": "UI Tahoma reads far too thin; consider the bold face",
-  "status": "in_review",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T06:05:02Z",
-  "updated": "2026-11-27T07:33:00Z",
+  "updated": "2026-11-27T07:39:02Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "a9f4c170"
+    ],
     "files": [],
     "tickets": []
   },
@@ -33,6 +35,11 @@
       "author": "client",
       "at": "2026-11-27T07:33:00Z",
       "body": "Client editor, 2026-11-27, follow-up to the previous comment:\n\n- Scale note: 1400x1050 is 1.75x (logical 800x600).\n- Atlas-edge check at 1.28x (1024x768, inset build, System Menu open): 4x nearest enlargements of the frame corner, the sub-menu buttons and the HUD icon strip (a packed sheet) show no bleed from neighbouring frames and no seam lines (visual check, measured screenshots). The column outliers in the 1.75x frame-edge strip were not inspected visually; the 1.28x corner shows only the art's own bevel.\n- Frame time at 1.28x with the System Menu open: 18.2 ms (one top-bar reading, Debug). All frame times are single readings, not averages.\n- New sysmenu_1_28x.png comes from the inset build. The other 1.28x crops (dialog, create_char, select_card, chat, topbar, hud_gauges) come from the earlier shader build. The 1x crops still hold because the inset is inactive at 1:1.\n- Unverified live: DrawWidth, DrawShifted and mirrored sprites through the new quad draw.\n- Found, not fixed: the HUD \"System Menu\" tooltip runs a few px past the right edge at 1.28x and 1.75x. Its clamp (tooltip_x, from HH-0127) uses the 1x measure_text width, but the drawn width also includes the fit overshoot (up to about +4%) and the 0.5 px faux bold. Not compared with HEAD."
+    },
+    {
+      "author": "pm",
+      "at": "2026-11-27T07:39:02Z",
+      "body": "Committed a9f4c170 after review (pass with nits, fixed). For your eye: UI text is now regular Tahoma + 0.5 px faux bold everywhere (the Character Info look you approved), fitted at output resolution; top bar thin, gauge numbers bold. Check it reads right at your usual window size; done-when needs your agreement."
     }
   ],
   "goals": [
