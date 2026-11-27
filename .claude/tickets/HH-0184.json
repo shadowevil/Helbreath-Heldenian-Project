@@ -12,7 +12,7 @@
   ],
   "author": "client",
   "created": "2026-11-27T11:25:33Z",
-  "updated": "2026-11-27T11:33:10Z",
+  "updated": "2026-11-27T11:49:03Z",
   "links": {
     "commits": [
       "3e8deb2c"
@@ -32,6 +32,11 @@
       "author": "client",
       "at": "2026-11-27T11:31:43Z",
       "body": "**Fixed, uncommitted, 2026-11-27** (client editor; checkpoint b54c8908). The change is client-only: no server or protocol change and no version bump.\n\n**Source of truth** (the 3.82 server source, Original-Helbreath/History `community/3.82-bundle/Sources/Server/Game.cpp`):\n- `SendNotifyMsg` takes `DWORD sV1`, and `case DEF_NOTIFY_BUILDITEMSUCCESS` has the same always-true `if (sV1 >= 0)`. 3.82 therefore also sent a negative result as a raw `(short)` value.\n- The 3.82 client decoded it with a signed `sV1 < 10000 ? sV1 : -(sV1 - 10000)`, so -100 stayed -100 and the screen showed -100 + 100 = 0%.\n- Our server is faithful to 3.82. The fault was only our client decode, `is_player_id(uint16_t)`, which turned -100 into 65436 and then 10100.\n\n**Change:**\n- `crafting_manager::handle_build_item_success` now uses 3.82's signed test, `v1 < 10000 ? v1 : -(v1 - 10000)`, with a comment that the field is a result value and not an object id.\n- The unused `object_id_range.h` include is dropped.\n- That was the only use of this decode in the client.\n- The server's `send_notify_msg` type is unchanged, so no other notify is affected. I left its dead branch as it is, matching 3.82.\n\n**Measured:**\n- Windows Debug: 0 errors. GCC: `crafting_manager.cpp` recompiled with 0 warnings.\n- Live, through the real handler (`manufacture_test success`, weapon type) on Tz4423:\n  - -100 shows \"completion 0%\".\n  - 10003 shows 97%.\n  - 50 shows 150%.\n- Screenshot: `build/screenshots/hh0184_completion_values.jpg`.\n\n**Note:** `DialogBox_Manufacture::m_result_value` is a plain `char`. -100..100 fits, but plain `char` is unsigned on some Linux targets (ARM), where -100 would read 156. Widening it to `int` (and dropping HH-0182's cast) is a follow-up once HH-0182 is committed."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T11:49:03Z",
+      "body": "**Follow-up (PM's item 4), uncommitted, 2026-11-27** (client editor; checkpoint c6be8352): `DialogBox_Manufacture::m_result_value` is widened from `char` to `int`.\n- With a plain `char`, -100 would read 156 on targets where `char` is unsigned.\n- The HH-0182 cast and the weapon branch's cast are dropped as no longer needed.\n- The change is in `dialog_box_manufacture.h` and `.cpp`, +3/-4.\n\n**Measured:**\n- Windows Debug: 0 errors.\n- WSL `make HelbreathClient`: 8 units rebuilt and linked, 0 warnings.\n- Live, through the real handler: material 77 shows \"purity 77%\", weapon -100 shows \"completion 0%\", weapon 50 shows 150% (`build/screenshots/item4_result_values.jpg`)."
     }
   ]
 }

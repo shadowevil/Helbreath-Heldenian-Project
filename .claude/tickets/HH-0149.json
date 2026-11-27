@@ -1,7 +1,7 @@
 {
   "id": "HH-0149",
   "summary": "DB phase 6: retire the legacy stores and port the tools",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -13,16 +13,18 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:45Z",
-  "updated": "2026-11-27T11:05:41Z",
+  "updated": "2026-11-27T11:51:22Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d8c6f2e4"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0142"
     ]
   },
-  "body": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store and database_gate's read-only rule; shrink build_databases.py to seed/migration export; port the `tools/` editors to the new files.\n\n**Done when:** no code opens the old databases and the tools work on world.db.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**From HH-0144 G4, 2026-11-26:** formulas now load from staged/server/formulas/*.json. Left for this phase: drop the gamedata.db `formulas` table and sources/database/gamedata/formulas.sql + formulas.data.sql (now a second copy of the files); tools/exp_curve/app.py:58 still reads `SELECT expression FROM formulas WHERE formula_id = 'level_exp'` and must read formulas/level.json instead.\n",
+  "body": "Retire account_sqlite_store, game_config_sqlite_store, map_info_sqlite_store and database_gate's read-only rule; shrink build_databases.py to seed/migration export; port the `tools/` editors to the new files.\n\n**Done when:** no code opens the old databases and the tools work on world.db.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**From HH-0144 G4, 2026-11-26:** formulas now load from staged/server/formulas/*.json. Left for this phase: drop the gamedata.db `formulas` table and sources/database/gamedata/formulas.sql + formulas.data.sql (now a second copy of the files); tools/exp_curve/app.py:58 still reads `SELECT expression FROM formulas WHERE formula_id = 'level_exp'` and must read formulas/level.json instead.\n\n**Evidence (2026-11-27):** done in C1 21f52ac6, C2 3b694b4b, C3 4d92e4ae, C4 d431e64a, C4b d58795ed, C5 09dd2490, C6 aa29f93a, C7 d8c6f2e4, each reviewed before commit. No server code names the old stores or database_gate (grep, measured); the tools open world.db through tools/world_db.py; the HH-0144 leftovers are done (no formulas table or sidecar, tools/exp_curve reads formulas/level.json); c5_scenarios 35/35 and build_databases.py --check exit 0 against a scratch world.db (measured).\n",
   "comments": [
     {
       "author": "server",
@@ -33,6 +35,11 @@
       "author": "server",
       "at": "2026-11-27T11:05:41Z",
       "body": "C4 scratch testing, 2026-11-27 (measured): CTRL_C sent into a scratch Server.exe's own console (AttachConsole + GenerateConsoleCtrlEvent) did not stop it - no shutdown logged in 90 s. CTRL_BREAK to the same console stopped it gracefully every time: \"Saving all player data before shutdown... Saved 1 player(s)\", I/O threads exited, \"database: closed\", exit code 0 in 0.1 s (3 trials with a measured exit code, client in the world each time). Cause of CTRL_C being dropped: unverified (likely the server inherited \"ignore CTRL+C\" from its launching process chain; CTRL_BREAK is never ignored). Tool: .claude/scratch/editor/hh-0149/tools/srv_ctl.py (CTRL_BREAK by default; SRV_CTL_EVENT=ctrl_c for CTRL_C)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T11:43:02Z",
+      "body": "Commits recorded (coordinator, 2026-11-27):\n- C1 21f52ac6, C2 3b694b4b, C3 4d92e4ae (G1 S3-S5).\n- C4 d431e64a (G1 S6: store files moved to db/player_store, db/world_loaders, db/map_loaders; public functions snake_case; reformat). Its staged renames were also swept into 941d01d0 (HH-0092), as d431e64a's message records.\n- C4b d58795ed (map_loaders reformat-only; 13 dead logMsg locals removed - not 7, as first reported).\n- C5 09dd2490 (G2 S1: build_databases.py = world.db -> sidecars -> 0001 with the B/S/W rules and the recorded-checksum stale check; extract_databases.py retargeted to world.db; world/tables.txt; structure .sql, meta, _sqlite_sequence, verify_roundtrip.py and compare_world.py removed; deploy.py's Phase E hook removed). Three review rounds.\n- C6 aa29f93a (G3 S1-S2: tools/ ported to world.db via tools/world_db.py; lifespan->durability, gender_limit->gender_requirement fixes; schema-changing tool code removed).\nC7 (docs + C5 nits) in progress: G3 S3."
     }
   ],
   "goals": [
@@ -88,35 +95,42 @@
     {
       "id": "G2",
       "title": "Build script",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Shrink build_databases.py to seed and migration export",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-27T10:58:02Z",
-          "done": null
+          "done": "2026-11-27T11:17:15Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Port the tools",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Port the tools/ editors to the new files",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T11:32:42Z",
+          "done": "2026-11-27T11:32:42Z"
         },
         {
           "id": "S2",
           "title": "No code opens the old databases; tools work on world.db",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T11:32:43Z",
+          "done": "2026-11-27T11:32:43Z"
+        },
+        {
+          "id": "S3",
+          "title": "C7: docs (README, sql-source, architecture, build, TOOL_GUIDE, drops README, implementation.md, decision notes, CLAUDE.md wording)",
+          "status": "done",
+          "started": "2026-11-27T11:41:42Z",
+          "done": "2026-11-27T11:51:08Z"
         }
       ]
     }
