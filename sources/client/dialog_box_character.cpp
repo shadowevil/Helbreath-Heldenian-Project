@@ -86,7 +86,7 @@ static constexpr EquipSlotLayout FemaleEquipSlots[] = {
 DialogBox_Character::DialogBox_Character(CGame* game)
 	: IDialogBox(DialogBoxId::CharacterInfo, game)
 {
-	set_default_rect(30 , 30 , 270, 376);
+	set_default_rect(30, 30, frame_width, frame_height);
 }
 
 void DialogBox_Character::draw_value(int x, int y, const hb::client::kit_rect& box, const std::string& text,
@@ -188,12 +188,25 @@ namespace
 		enum type : uint8_t { level, exp, next_exp, health, mana, stamina, max_load, ek_count, str, dex, intel, mag,
 			vit, chr };
 	}
+	// The inner width: the insets keep 14 px margins; the value boxes keep their original 3 px gap to the group
+	// inset's right edge and take the width the widening added (HH-0172)
+	constexpr int frame_w = DialogBox_Character::frame_width;
+	constexpr int inner_w = frame_w - 2 * 14;
+	constexpr int value_x = 176;
+	constexpr int value_w = frame_w - 14 - 3 - value_x;
+	// The stat columns: the first keeps its place, the last keeps its gap to the right edge, the middle centres
+	constexpr int stat_w = 35;
+	constexpr int stat_x0 = 51;
+	constexpr int stat_x2 = frame_w - 14 - 3 - stat_w;
+	constexpr int stat_x1 = (stat_x0 + stat_x2) / 2;
 	constexpr row rows[] = {
-		{"Level", {176, 104, 77, 17}}, {"EXP", {176, 122, 77, 17}}, {"Next EXP", {176, 140, 77, 17}},
-		{"Health", {176, 170, 77, 17}}, {"Mana", {176, 187, 77, 17}}, {"Stamina", {176, 205, 77, 17}},
-		{"Max.Load", {176, 238, 77, 17}}, {"EK.Count", {176, 255, 77, 17}},
-		{"Str.", {51, 281, 35, 18}}, {"Dex.", {51, 300, 35, 18}}, {"Int.", {134, 281, 35, 18}},
-		{"Mag.", {134, 300, 35, 18}}, {"Vit.", {218, 281, 35, 18}}, {"Chr.", {218, 300, 35, 18}},
+		{"Level", {value_x, 104, value_w, 17}}, {"EXP", {value_x, 122, value_w, 17}},
+		{"Next EXP", {value_x, 140, value_w, 17}}, {"Health", {value_x, 170, value_w, 17}},
+		{"Mana", {value_x, 187, value_w, 17}}, {"Stamina", {value_x, 205, value_w, 17}},
+		{"Max.Load", {value_x, 238, value_w, 17}}, {"EK.Count", {value_x, 255, value_w, 17}},
+		{"Str.", {stat_x0, 281, stat_w, 18}}, {"Dex.", {stat_x0, 300, stat_w, 18}},
+		{"Int.", {stat_x1, 281, stat_w, 18}}, {"Mag.", {stat_x1, 300, stat_w, 18}},
+		{"Vit.", {stat_x2, 281, stat_w, 18}}, {"Chr.", {stat_x2, 300, stat_w, 18}},
 	};
 
 	// The dialog's frame and fixed art from the panel kit, at the original sprite's positions (dialog
@@ -203,9 +216,9 @@ namespace
 		constexpr hb::shared::render::Color title_fill{140, 8, 8};
 		d.title("Character Info.", 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
 		d.heading("Name & Status", 40, "divider_knot", 6, &warm_knots);
-		d.inset({14, 49, 242, 34});                       // name and status lines
+		d.inset({14, 49, inner_w, 34});                       // name and status lines
 		d.heading("Equipment & Characteristics", 91);
-		d.inset({14, 100, 242, 178}, "");                 // equipment and characteristics group
+		d.inset({14, 100, inner_w, 178}, "");                 // equipment and characteristics group
 		d.inset({18, 104, 102, 169}, "stone_doll");       // doll box
 		d.slot_ring(37, 123);
 		d.slot_ring(101, 183);
@@ -214,7 +227,7 @@ namespace
 		for (const row& r : rows)
 			d.field(r.label, r.box, {});
 
-		d.rule(14, 322, 242);
+		d.rule(14, 322, inner_w);
 	}
 }
 
@@ -283,7 +296,7 @@ void DialogBox_Character::on_draw()
 	char collison = -1;
 	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
 
-	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::dialog_size::character,
+	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{frame_width, frame_height},
 		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
 	draw_kit_frame(kit);
 
@@ -297,7 +310,7 @@ void DialogBox_Character::on_draw()
 	}
 	txt2 = std::format(DRAW_DIALOGBOX_CHARACTER2, player().m_contribution);
 	infoBuf += txt2;
-	put_aligned_string(sX + 24, sX + 252, sY + 52, infoBuf.c_str(), hb::client::dialog_text::role::warning);
+	put_aligned_string(sX + 24, sX + frame_width - 18, sY + 52, infoBuf.c_str(), hb::client::dialog_text::role::warning);
 
 	// Citizenship status
 	std::string statusBuf;
@@ -311,7 +324,7 @@ void DialogBox_Character::on_draw()
 			? (player().m_aresden ? DEF_MSG_ARECIVIL : DEF_MSG_ELVCIVIL)
 			: (player().m_aresden ? DEF_MSG_ARESOLDIER : DEF_MSG_ELVSOLDIER);
 	}
-	put_aligned_string(sX, sX + 275, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
+	put_aligned_string(sX, sX + frame_width + 5, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
 
 	const auto put_value = [&](row_id::type id, const std::string& text) {
 		draw_value(sX, sY, rows[id].box, text, hb::client::dialog_text::role::label);
@@ -375,9 +388,9 @@ void DialogBox_Character::on_draw()
 	}
 
 	// draw buttons (Quest, Party, LevelUp)
-	draw_hover_button(kit, sX, sY, 15, 340, mouse_x, mouse_y, "Quest");
-	draw_hover_button(kit, sX, sY, 98, 340, mouse_x, mouse_y, "Party");
-	draw_hover_button(kit, sX, sY, 180, 340, mouse_x, mouse_y, "Level Set.");
+	draw_hover_button(kit, sX, sY, btn_quest.x, btn_quest.y, mouse_x, mouse_y, "Quest");
+	draw_hover_button(kit, sX, sY, btn_party.x, btn_party.y, mouse_x, mouse_y, "Party");
+	draw_hover_button(kit, sX, sY, btn_levelup.x, btn_levelup.y, mouse_x, mouse_y, "Level Set.");
 }
 
 void DialogBox_Character::draw_male_character(short sX, short sY, short mouse_x, short mouse_y,

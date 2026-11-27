@@ -345,3 +345,5 @@ Testing builds: the frame trace can follow one chosen creature or player and rec
 The Direction-Bow reaches as far as in 3.82 (HH-0168): its line now runs 11 tiles from the shooter instead of 2 to 9, and a critical shot also hits the four tiles beside each step, as 3.82 does. Each creature is hit at most once per shot, and the shooter never hits themself.
 
 Chat and the audit logs moved into the server's logistics database (HH-0148): delivered chat and the trade, shop, bank, drops, crafting, upgrades, commands and security channels are written to `db/logistics.db` about once a second instead of separate log files, and rows older than `logistics.retention_days` (default 7) are purged. An audit line that cannot reach the database is written to `server.log` instead, never dropped. The `showchat` console command prints the latest chat lines from the database.
+
+The Character Info dialog is 10% wider (HH-0172): the extra room goes to the right-hand value boxes, so long values such as Next EXP and Max.Load fit, and the stat columns and buttons spread evenly across the new width.
