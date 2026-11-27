@@ -1,7 +1,7 @@
 {
   "id": "HH-0162",
   "summary": "UI text drop shadow inconsistent at scaled windows: integer position rounding; sub-pixel UI text",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-11-27T01:25:50Z",
-  "updated": "2026-11-27T02:05:14Z",
+  "updated": "2026-11-27T02:25:26Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d7918ace"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "The user, 2026-11-26: \"Also a lot of the UI text is failing to keep a consistent drop shadow\". d-034 / d-046: dialog text draws over a black +1 px right/down drop shadow. Seen on the user's client at a 1366x768 window (System Menu, Graphics tab): some lines look shadowed, others faint or without one; not yet measured.\n\nThe user's diagnosis, 2026-11-26: \"It's strictly a positional issue - integer rounding - we might want to add in sub pixel rendering for UI\". At a non-integer window scale the text and its +1 px shadow are snapped to whole output pixels separately, so the shadow's apparent offset varies line to line (0, 1 or 2 output px). Direction: sub-pixel positioning for UI text (and its shadow), so the offset scales consistently.\n\n**Done when:** every UI text draw keeps a consistent 1 px shadow at the common window sizes (1366x768, 1920x1080 and the native size), checked pixel for pixel on screenshots; the cause and the fix are written here.\n\nSource: user report 2026-11-26; screenshot build/screenshots/shadow_check.png.\n",
+  "body": "The user, 2026-11-26: \"Also a lot of the UI text is failing to keep a consistent drop shadow\". d-034 / d-046: dialog text draws over a black +1 px right/down drop shadow. Seen on the user's client at a 1366x768 window (System Menu, Graphics tab): some lines look shadowed, others faint or without one; not yet measured.\n\nThe user's diagnosis, 2026-11-26: \"It's strictly a positional issue - integer rounding - we might want to add in sub pixel rendering for UI\". At a non-integer window scale the text and its +1 px shadow are snapped to whole output pixels separately, so the shadow's apparent offset varies line to line (0, 1 or 2 output px). Direction: sub-pixel positioning for UI text (and its shadow), so the offset scales consistently.\n\n**Done when:** every UI text draw keeps a consistent 1 px shadow at the common window sizes (1366x768, 1920x1080 and the native size), checked pixel for pixel on screenshots; the cause and the fix are written here.\n\nSource: user report 2026-11-26; screenshot build/screenshots/shadow_check.png.\n\n**Committed d7918ace, 2026-11-26:** review passed; measured before/after (1366x768: 4 of 11 lines 2 px -> all 1 px; 1408x881 mixed -> all 1 px; 800x600 unchanged). Whole-pixel offset, not true sub-pixel: 1 px below scale 1.5, 2 px from 1.5 (2 px case not measured). User to choose: keep this sharp fix or go true sub-pixel (slight blur).\n",
   "comments": [
     {
       "author": "client",

@@ -1,7 +1,7 @@
 {
   "id": "HH-0163",
   "summary": "Spell cast shout above the head: font size does not match 3.82",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,13 +11,15 @@
   ],
   "author": "pm",
   "created": "2026-11-27T01:27:40Z",
-  "updated": "2026-11-27T02:05:14Z",
+  "updated": "2026-11-27T02:25:26Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "a1e2b520"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "The user, 2026-11-26: \"Also the above the head spell font size is incorrect as compared to the original - can we match it?\" The cast shout (\"Fire Ball!\") is drawn in sources/client/floating_text_manager.cpp ~319 with GameFont::Default, twice 1 px apart, colour GameColors::UISpellNameRed.\n\n3.82 (DrawChatMsgBox types 41/42, .claude/scratch/coordinator/game382.cpp): PutString (the default GDI font) twice 1 px apart at sY - 65 - iLoc, colour RGB(180,30,30), centred with a 4 px per ASCII letter estimate (so about 8 px per letter wide). The size of the 3.82 default font and how today's GameFont::Default compares are not yet measured.\n\n**Done when:** the shout matches 3.82 glyph size (cap height and advance per letter at native scale, measured against a 3.82 reference) and colour, verified on screen.\n\nSource: user report 2026-11-26.\n\n**User evidence, 2026-11-26:** screenshot build/screenshots/hh0163/user_berserk_now.png (\"Berserk!\" above the head). The user: \"See the text is too small and not matching prior to the font change\". So the reference is also how the shout looked before the font change; find that commit (the switch of GameFont::Default to its current TTF) and compare.\n",
+  "body": "The user, 2026-11-26: \"Also the above the head spell font size is incorrect as compared to the original - can we match it?\" The cast shout (\"Fire Ball!\") is drawn in sources/client/floating_text_manager.cpp ~319 with GameFont::Default, twice 1 px apart, colour GameColors::UISpellNameRed.\n\n3.82 (DrawChatMsgBox types 41/42, .claude/scratch/coordinator/game382.cpp): PutString (the default GDI font) twice 1 px apart at sY - 65 - iLoc, colour RGB(180,30,30), centred with a 4 px per ASCII letter estimate (so about 8 px per letter wide). The size of the 3.82 default font and how today's GameFont::Default compares are not yet measured.\n\n**Done when:** the shout matches 3.82 glyph size (cap height and advance per letter at native scale, measured against a 3.82 reference) and colour, verified on screen.\n\nSource: user report 2026-11-26.\n\n**User evidence, 2026-11-26:** screenshot build/screenshots/hh0163/user_berserk_now.png (\"Berserk!\" above the head). The user: \"See the text is too small and not matching prior to the font change\". So the reference is also how the shout looked before the font change; find that commit (the switch of GameFont::Default to its current TTF) and compare.\n\n**Committed a1e2b520, 2026-11-26:** review passed. The shout is back on SprFont3_0 (Deathblow), 61 px for \"Berserk!\" against 44 px before, matching the pre-HH-0084 look the user named. Not seen on screen yet: user to cast a spell and compare.\n",
   "comments": [
     {
       "author": "client",
