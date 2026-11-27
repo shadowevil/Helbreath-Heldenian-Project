@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-27T08:23:13Z",
+  "updated": "2026-11-27T08:44:46Z",
   "links": {
     "commits": [
       "11aef10a",
@@ -56,6 +56,11 @@
       "author": "client",
       "at": "2026-11-27T08:23:13Z",
       "body": "**G4 S5 review fixes, 2026-11-27** (client editor; review PASS WITH NITS; uncommitted; tuning.h checkpoint 1c09ed67).\n- The tuning include in map_data.cpp is under `DEF_CLAUDE_TESTING`, after `claude_testing.h`.\n- A hold and its pending stop now last only while their entity is there. object_frame_counter calls `end_pass()`, and an id not driven in that pass is let go (removed, replaced or out of the view). CMapData::init (the map change) calls `forget()`. A held id that comes back on another owner type is let go. Pending stops are a small list, so hold(A), hold(B), release puts both back on their own clips.\n- Re-check, measured on port 8897 with two Slimes:\n  - hold A: A plays action 6 and status shows it driven;\n  - release: A is back on stop or move (actions 0 and 1);\n  - hold A, hold B, release: both are back on 0 and 1;\n  - hold of a missing id (65000): let go after one pass (object_id 0, driven false).\n- Not done (optional nit): restricting `reload` paths to contents/. The live test reloads scratch copies by absolute path, so that test would have to write into game/client/contents. The command is Debug-only."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T08:44:46Z",
+      "body": "**G4 S6 (S2b) cycle ready for review, 2026-11-27** (client editor; uncommitted; checkpoint 493fe172 for dialog_box_sys_menu.cpp/.h).\n\n- System menu, Debug builds only (DEF_CLAUDE_TESTING): a fifth tab, \"Animation\", the CControls face of animation::tuning. Rows:\n  - Entity: every loaded entity but the local player (d-040), by id;\n  - Action, Facing and Speed (100/50/25/10/5%);\n  - Loop and Paused;\n  - Frame (frame and ms per frame);\n  - Step Frame (< >, paused);\n  - Clips: Reload (contents/animations.json) and Release;\n  - Last Reload.\n  The rows re-read the view every frame while the tab shows, so bridge changes show too. All dropdowns now sit in one list (m_lists) for the open-list checks instead of two hand-kept lists.\n- Live check (measured, port 8897, muted, Tz4423 by clicks in the menu, state read back over anim_tune status):\n  - picking the first entity holds it (Attack, South, 100%);\n  - one Rabbit at 100%: 123.6 ms per frame (frame_ms 124, the attack delay modifier); 25%: 493.1 ms;\n  - another Rabbit, re-run on the final build: 100.4 ms per frame (frame_ms 100); 25%: 397.8 ms;\n  - picking Damage holds the same entity with action 6;\n  - Paused holds the frame;\n  - > then < steps 1 -> 2 -> 1;\n  - Reload logs 1800 of 1800 and shows \"Loaded\";\n  - Release lets go.\n  Layout checked in a crop (build/screenshots/hh0140/anim_page.png): ten rows fit the pane.\n- Note: after the HH-0146 migration, htest8489 slot 1 is q7724 and slot 2 st3843; Tz4423 is slot 3.\n- Crashes during the cycle (resolved): the client crashed on entering the world (access violation in ntdll). An A/B build without the change entered fine. After the old header was restored by file copy, objects built against it were taken as up to date (Copy-Item kept the older modification time). That gave a class-size mismatch and heap corruption. A forced rebuild of the four files that include the header fixed it. The first crash, before the A/B, is not explained with certainty (unverified); five runs since are clean."
     }
   ],
   "goals": [
@@ -186,15 +191,15 @@
         {
           "id": "S5",
           "title": "S2a Tuning mechanism: hold one entity (speed, pause, scrub), bridge commands, live reload, sprite bounds on a shortened clip",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-27T08:07:14Z",
-          "done": null
+          "done": "2026-11-27T08:24:33Z"
         },
         {
           "id": "S6",
           "title": "S2b CControls tuning panel over the same state (Debug only)",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-27T08:24:43Z",
           "done": null
         }
       ]

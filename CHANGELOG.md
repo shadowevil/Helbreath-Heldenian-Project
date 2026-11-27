@@ -365,3 +365,5 @@ Testing builds: an animation tuning view (HH-0140) holds one creature on its own
 All player data now lives in one server database, db/player.db (HH-0146): accounts, characters, items, bank, skills, magic and block lists moved out of the one-file-per-account store, and admins, command permissions and the ban list moved out of gamedata.db. The unused event schedule table is gone (HH-0157). Character names are now unique regardless of case. A character can only be deleted or loaded by its own account, and a failed character creation leaves nothing behind. The database release is now 0.1.0-alpha. sources/database/import_player_db.py imports an existing server with a full verify.
 
 Server internals (HH-0149): the legacy gamedata/mapinfo database gate, the old game-config writers and the schema-header generator are removed; nothing called them since content moved to world.db and players to player.db. Gameplay is unchanged.
+
+Testing builds: the system menu has an Animation tab (HH-0140) to drive the animation tuning view: pick a creature, action, facing and speed, pause, loop, step frames, reload the timings and release. Release builds keep the four usual tabs.
