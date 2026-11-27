@@ -1061,7 +1061,12 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 
 void LoginServer::local_save_player_data(int h)
 {
-	if (G_pGame->m_client_list[h] == 0) return;
+	const CClient* client = G_pGame->m_client_list[h];
+	if (client == nullptr) return;
+
+	// A connection that never logged in has no character to save: request_init_player_handler sets the names only
+	// just before it loads the character, and every earlier failure deletes the client unsaved (HH-0176)
+	if (client->m_account_name[0] == '\0' || client->m_char_name[0] == '\0') return;
 
 	// open_player_database logs when there is no player database
 	account_db* db = hb::server::db::open_player_database();
