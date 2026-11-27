@@ -1,0 +1,24 @@
+{
+  "id": "HH-0209",
+  "summary": "Motion packets: check the received length on both sides",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:41:03Z",
+  "updated": "2026-11-27T17:41:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0134"
+    ]
+  },
+  "body": "Found by the HH-0134 C6 review, 2026-11-27: neither side checks the received length of a motion packet. Server: client_motion_handler (sources/server/game.cpp ~1150-1175) passes sizeof(T) to every PacketCast, and PacketCast (packet_helpers.h:20-24) only compares the size it is given, so a short Attack (25 bytes), Magic (19) or base (17) packet is read past its real end, into leftover bytes of the previous message in m_msg_buffer (memory-safe, data-wrong). msg_size exists at the call site (~5705) but is not passed. Client: motion_response_handler (sources/client/game.cpp ~4821-4913) has the same gap. Also pin the wire sizes with static_asserts (Base 17, Motion 17, Attack 25, Magic 19, Confirm 8, Reject 16, MoveConfirm 19 + map data).\n\n**Done when:** both handlers pass the real received size to each cast and refuse (and log, rate-limited on the server security channel) a packet shorter than its struct; static_asserts pin the sizes; both build; reviewed; a short forged packet is refused live.\n\nSource: HH-0134 C6 review, 2026-11-27.\n"
+}
