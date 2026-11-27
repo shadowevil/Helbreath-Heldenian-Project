@@ -1,0 +1,24 @@
+{
+  "id": "HH-0214",
+  "summary": "Ice slow on NPCs applies once; 3.82 applies it twice at level 2+",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T17:53:26Z",
+  "updated": "2026-11-27T17:53:26Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0212"
+    ]
+  },
+  "body": "Found by the HH-0212 review, 2026-11-27: the 3.82 server applies the ice slow (x1.5 to the NPC action time) a second time when the ice effect level is >= 2; ours applies it once (sources/server/entity_manager.cpp ~1128-1129 as of 2026-11-27). Source: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp NpcProcess.\n\n**Done when:** compared with 3.82 by source and matched, reviewed, a frozen NPC measured live.\n\nSource: HH-0212 review, 2026-11-27.\n"
+}
