@@ -10,6 +10,7 @@
 #include "benchmark.h"
 #include "entity_motion.h"
 #include "animation/animation_data.h"
+#include "game/action/action_timing.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
 
@@ -59,15 +60,53 @@ namespace
 		uint32_t ends_at = 0;
 	};
 
+	// The later of two times on the wrapping 32-bit clock
+	constexpr uint32_t later(uint32_t a, uint32_t b)
+	{
+		return static_cast<int32_t>(a - b) >= 0 ? a : b;
+	}
+
+	// The slide a vacated tile holds, advanced to `time`: the stored offset is the last render's (HH-0141)
+	carried_slide carry_of(const EntityMotion& motion, uint32_t time)
+	{
+		if (!motion.m_is_moving)
+		{
+			return {};
+		}
+		EntityMotion slide = motion;
+		slide.update(time);
+		return { true, static_cast<int8_t>(slide.m_direction), slide.m_current_offset_x, slide.m_current_offset_y,
+			slide.m_start_time + slide.m_duration };
+	}
+
+	// How long an entity takes to cross a tile. An NPC walks its tile in its move clip, as 3.82 drew the walk offset
+	// from the clip frame (4 px a frame, Game.cpp DrawObject_OnMove); players, and every other moving action, use the
+	// shared slide time the action controller paces the local player by.
+	uint32_t slide_duration(short owner_type, int action, const hb::shared::entity::PlayerStatus& status)
+	{
+		if (action == Type::Move && !hb::shared::owner::is_player(owner_type))
+		{
+			const auto& clips = hb::client::animation::library::get();
+			const auto& walk = clips.find(owner_type, Type::Move);
+			const int frame_ms = animation_frame_time_ms(Type::Move, walk.frame_ms, clips.find(owner_type, Type::Run).frame_ms,
+				0, false, status.frozen, status.haste);
+			if (frame_ms > 0)
+			{
+				return static_cast<uint32_t>((walk.max_frame + 1) * frame_ms);
+			}
+		}
+		return EntityMotion::get_duration_for_action(action, status.haste, status.frozen);
+	}
+
 	// The tile slide of a moving action, as set_owner started it before HH-0140 (G3 replaces it with motion clocks).
-	void start_tile_slide(EntityMotion& motion, int action, direction dir, uint32_t time,
+	void start_tile_slide(EntityMotion& motion, short owner_type, int action, direction dir, uint32_t time,
 		const hb::shared::entity::PlayerStatus& status, const carried_slide& old)
 	{
 		if (action != Type::Move && action != Type::Run && action != Type::DamageMove && action != Type::AttackMove)
 		{
 			return;
 		}
-		const uint32_t duration = EntityMotion::get_duration_for_action(action, status.haste, status.frozen);
+		const uint32_t duration = slide_duration(owner_type, action, status);
 		if (motion.is_moving())
 		{
 			// Entity still interpolating previous tile: queue this move
@@ -78,8 +117,16 @@ namespace
 		// old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further behind on every
 		// tile, and a slide that ended since the last render is caught up within this step; a knockback or a dash
 		// one duration from now, whatever the old slide had left.
+		// The drawn slide never lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster
+		// than the slide): the cap holds the lag there, so the entity settles at the server's speed rather than
+		// surging on alternate steps.
 		const bool chains = action == Type::Move || action == Type::Run;
-		const uint32_t ends_at = (chains ? old.ends_at : time) + duration;
+		const uint32_t max_lag = duration * 3 / 2;
+		uint32_t ends_at = (chains ? old.ends_at : time) + duration;
+		if (static_cast<int32_t>(ends_at - time) > static_cast<int32_t>(max_lag))
+		{
+			ends_at = time + max_lag;
+		}
 		if (!old.moving || static_cast<int32_t>(ends_at - time) <= 0)
 		{
 			// No previous motion, or its chain already over: use standard start offset
@@ -496,14 +543,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				effect_frame = m_data[iX][iY].m_effect_frame;
 				effect_total_frame = m_data[iX][iY].m_effect_total_frame;
 
-				// Capture old motion offset and direction for seamless continuous movement, advanced to this
-				// update's time: the stored offset is the last render's (HH-0141)
-				if (m_data[iX][iY].m_motion.m_is_moving) {
-					EntityMotion slide = m_data[iX][iY].m_motion;
-					slide.update(time);
-					old_slide = { true, static_cast<int8_t>(slide.m_direction), slide.m_current_offset_x,
-						slide.m_current_offset_y, slide.m_start_time + slide.m_duration };
-				}
+				// Capture old motion offset and direction for seamless continuous movement
+				old_slide = carry_of(m_data[iX][iY].m_motion, time);
 				// The slide is carried in old_slide: a vacated tile keeps none, so its next occupant
 				// does not inherit it through queue_move (HH-0141). Landing back on the same tile keeps it.
 				if (iX != dX || iY != dY)
@@ -566,6 +607,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_npc_config_id = -1;
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_effect_type = 0;
 						m_data[iX - m_pivot_x][iY - m_pivot_y].m_owner_name.clear();
+						old_slide = carry_of(m_data[iX - m_pivot_x][iY - m_pivot_y].m_motion, time);
 						if (iX - m_pivot_x != dX || iY - m_pivot_y != dY)
 							m_data[iX - m_pivot_x][iY - m_pivot_y].m_motion.reset(); // vacated: no slide to inherit
 						m_object_id_cache_loc_x[object_id] = sX;
@@ -661,6 +703,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_npc_config_id = -1;
 				m_data[iX][iY].m_effect_type = 0;
 				m_data[iX][iY].m_owner_name.clear();
+				// Nearby-offset steps carry the slide too, or each restarts from the full tile (HH-0141)
+				old_slide = carry_of(m_data[iX][iY].m_motion, time);
 				if (iX != dX || iY != dY)
 					m_data[iX][iY].m_motion.reset(); // vacated: no slide to inherit
 				m_object_id_cache_loc_x[object_id] = dX + m_pivot_x;
@@ -777,6 +821,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						m_data[iX][iY].m_npc_config_id = -1;
 						m_data[iX][iY].m_effect_type = 0;
 						m_data[iX][iY].m_owner_name.clear();
+						old_slide = carry_of(m_data[iX][iY].m_motion, time);
 						if (iX != dX || iY != dY)
 							m_data[iX][iY].m_motion.reset(); // vacated: no slide to inherit
 						m_object_id_cache_loc_x[object_id] = dX + m_pivot_x;
@@ -918,7 +963,14 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			server_action ? hb::client::animation::interrupt::always : hb::client::animation::interrupt::if_idle);
 		if (server_action)
 		{
-			start_tile_slide(m_data[dX][dY].m_motion, action, dir, time, localStatus, old_slide);
+			// The local player's step chains where the action controller will start it (later of now and the last
+			// step's motion end, read only), so a hitch cannot set the slide and the cadence apart (HH-0141)
+			const uint32_t motion_end = m_game->m_player->m_Controller.action().motion_end();
+			if (object_id == static_cast<uint16_t>(m_game->m_player->m_player_object_id) && old_slide.moving && motion_end != 0)
+			{
+				old_slide.ends_at = later(time, motion_end);
+			}
+			start_tile_slide(m_data[dX][dY].m_motion, static_cast<short>(type), action, dir, time, localStatus, old_slide);
 		}
 		m_data[dX][dY].m_chat_msg = chat_index;
 		if (localAppearance.effect_type != 0)

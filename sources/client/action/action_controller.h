@@ -104,6 +104,9 @@ public:
 
 	[[nodiscard]] uint8_t in_flight() const { return m_in_flight; }
 
+	// Client ms the last step's slide ends (0 = none): the drawn slide of the next step chains from it (HH-0141).
+	[[nodiscard]] uint32_t motion_end() const { return m_motion_end; }
+
 private:
 	controller_state::type m_state = controller_state::idle;
 	int m_action = -1;         // hb::shared::action::Type of the current or last lock
