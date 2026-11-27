@@ -5,6 +5,7 @@
 
 #include "sfml_sprite.h"
 #include "sfml_renderer.h"
+#include "sfml_texture.h"
 #include "common_types.h"
 #include "sprite_folder.h"
 #include "log.h"
@@ -141,8 +142,14 @@ bool SFMLSprite::load_texture()
 
     // SFML detects the image format (PNG, BMP, JPEG) from the bytes
     const std::vector<uint8_t> imageData = hb::shared::sprite::read_file_bytes(m_image_path);
-    if (imageData.empty() || !m_collisionImage.loadFromMemory(imageData.data(), imageData.size())
-        || !m_texture.loadFromImage(m_collisionImage))
+    const bool decoded = !imageData.empty() && m_collisionImage.loadFromMemory(imageData.data(), imageData.size());
+
+    // The art keys transparent texels white; bleed them before upload so a scaled draw has no light fringe
+    // (HH-0203). Pixel art samples bilinear only at one-texel reach; a high-resolution sheet is mipmapped
+    // and reaches further. The collision image reads alpha only, which the bleed keeps.
+    if (decoded)
+        bleed_transparent_rgb(m_collisionImage, m_art_scale > 1 ? bleed_mipmap_rings : bleed_bilinear_rings);
+    if (!decoded || !m_texture.loadFromImage(m_collisionImage))
     {
         m_load_failed = true;
         m_collisionImage = sf::Image();
@@ -508,6 +515,8 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // Multiply blend: result = src * dst (darkening effect)
         // Dark sprite pixels darken the background, white pixels preserve it
         // Used for dark fog, shadows, ground darkening (DDraw PutDarkSprite)
+        // BlendMultiply ignores alpha, and load_texture() bleeds edge colour into the transparent texels next to
+        // the art (HH-0203), so those texels darken around the art here; no caller uses Multiply today
         states.blendMode = sf::BlendMultiply;
     } else {
         states.blendMode = sf::BlendAlpha;
@@ -686,6 +695,8 @@ void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, co
     sprite.setPosition({static_cast<float>(drawX), static_cast<float>(drawY)});
 
     // draw to target
+    // BlendNone ignores alpha: transparent texels draw their RGB, which load_texture() bleeds from the art near
+    // its edge (HH-0203) and the key colour elsewhere; no caller uses DrawShifted today
     sf::RenderStates states;
     states.blendMode = params.m_alpha < 1.0f ? sf::BlendAlpha : sf::BlendNone;
     scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter);

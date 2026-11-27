@@ -5,6 +5,125 @@
 
 #include "sfml_texture.h"
 #include <SFML/Graphics/Image.hpp>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+void bleed_transparent_rgb(sf::Image& image, unsigned int rings)
+{
+    const sf::Vector2u size = image.getSize();
+    const std::uint8_t* const source = image.getPixelsPtr();
+    if (rings == 0 || size.x == 0 || size.y == 0 || !source)
+        return;
+    const std::size_t width = size.x;
+    const std::size_t height = size.y;
+    const std::size_t count = width * height;
+
+    // A fully opaque or fully transparent image has nothing to bleed: settle that before allocating anything
+    std::size_t visible_count = 0;
+    for (std::size_t i = 0; i < count; ++i)
+        visible_count += source[i * 4 + 3] > 0;
+    if (visible_count == 0 || visible_count == count)
+        return;
+
+    // Work on a copy framed by a one-texel border: neighbour lookups are a fixed index step with no bounds checks,
+    // and one index addresses a texel's state and its pixel. Raw pointers in the loops keep a Debug build's checked
+    // vector access out of a load that runs on the game thread.
+    enum : std::uint8_t { empty, known, queued, border };  // known: visible or filled; queued: in the ring being filled
+    const std::size_t stride = width + 2;
+    std::vector<std::uint8_t> state_buffer(stride * (height + 2), border);
+    std::vector<std::uint8_t> pixel_buffer(state_buffer.size() * 4);
+    std::uint8_t* const state = state_buffer.data();
+    std::uint8_t* const pixels = pixel_buffer.data();
+    static_assert(empty == 0 && known == 1, "a texel's first state is its visibility");
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        const std::uint8_t* row = source + y * width * 4;
+        const std::size_t first = (y + 1) * stride + 1;
+        std::copy(row, row + width * 4, pixels + first * 4);
+        for (std::size_t x = 0; x < width; ++x)
+            state[first + x] = row[x * 4 + 3] > 0;
+    }
+
+    // The first ring: empty texels with a known 8-neighbour. A row's column flags (known in the row above, at or
+    // below) make the test three loads per texel, and one rarely taken branch
+    std::vector<std::uint32_t> ring;
+    std::vector<std::uint8_t> column_known_buffer(stride);
+    std::uint8_t* const column_known = column_known_buffer.data();
+    for (std::size_t y = 1; y <= height; ++y)
+    {
+        const std::uint8_t* above = state + (y - 1) * stride;
+        std::uint8_t* row_state = state + y * stride;
+        const std::uint8_t* below = row_state + stride;
+        for (std::size_t x = 0; x < stride; ++x)
+            column_known[x] = (above[x] == known) | (row_state[x] == known) | (below[x] == known);
+        for (std::size_t x = 1; x <= width; ++x)
+        {
+            if ((row_state[x] == empty) & (column_known[x - 1] | column_known[x] | column_known[x + 1]))
+            {
+                row_state[x] = queued;
+                ring.push_back(static_cast<std::uint32_t>(y * stride + x));
+            }
+        }
+    }
+
+    const std::ptrdiff_t row_step = static_cast<std::ptrdiff_t>(stride);
+    const std::array<std::ptrdiff_t, 8> neighbours = {
+        -row_step - 1, -row_step, -row_step + 1, -1, 1, row_step - 1, row_step, row_step + 1};
+    std::vector<std::uint32_t> next_ring;
+    for (unsigned int filled = 1; !ring.empty(); ++filled)
+    {
+        // Means read only known texels and the ring is marked known only once all of it is written, so the fill
+        // order within a ring does not matter
+        for (const std::uint32_t p : ring)
+        {
+            unsigned int sum[3] = {};
+            unsigned int known_count = 0;
+            for (const std::ptrdiff_t step : neighbours)
+            {
+                const std::size_t n = p + step;
+                if (state[n] != known)
+                    continue;
+                sum[0] += pixels[n * 4];
+                sum[1] += pixels[n * 4 + 1];
+                sum[2] += pixels[n * 4 + 2];
+                ++known_count;
+            }
+            for (std::size_t c = 0; c < 3; ++c)
+                pixels[p * 4 + c] = static_cast<std::uint8_t>((sum[c] + known_count / 2) / known_count);
+        }
+        for (const std::uint32_t p : ring)
+            state[p] = known;
+        if (filled == rings)
+            break;
+
+        next_ring.clear();
+        for (const std::uint32_t p : ring)
+        {
+            for (const std::ptrdiff_t step : neighbours)
+            {
+                const std::size_t n = p + step;
+                if (state[n] == empty)
+                {
+                    state[n] = queued;
+                    next_ring.push_back(static_cast<std::uint32_t>(n));
+                }
+            }
+        }
+        ring.swap(next_ring);
+    }
+
+    // Drop the border in place: each row moves to a lower address, so a forward pass never overwrites a row it has
+    // yet to move
+    for (std::size_t y = 0; y < height; ++y)
+    {
+        const std::uint8_t* row = pixels + ((y + 1) * stride + 1) * 4;
+        std::copy(row, row + width * 4, pixels + y * width * 4);
+    }
+    image.resize(size, pixels);
+}
 
 // Render-target mode constructor
 SFMLTexture::SFMLTexture(uint16_t width, uint16_t height)

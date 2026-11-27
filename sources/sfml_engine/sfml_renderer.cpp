@@ -1331,6 +1331,19 @@ hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char*
     // Downscale if image exceeds GPU max texture size
     unsigned int max_size = sf::Texture::getMaximumSize();
     auto [w, h] = image.getSize();
+
+    // Kit sheets key transparent texels black or white: bleed them before the downsample and the upload so
+    // scaled draws get no dark or light fringe (HH-0203). Each 2x2 box-filter halving below doubles how far
+    // from the art a sampled texel reaches in the source image.
+    const bool smooth = filter == hb::shared::render::texture_filter::smooth;
+    unsigned int halvings = 0;
+    for (unsigned int tw = w, th = h; tw > max_size || th > max_size; ++halvings)
+    {
+        tw = std::max(1u, tw / 2);
+        th = std::max(1u, th / 2);
+    }
+    bleed_transparent_rgb(image, (smooth ? bleed_mipmap_rings : bleed_bilinear_rings) << halvings);
+
     while (w > max_size || h > max_size)
     {
         image = downsample_half(image);
@@ -1342,7 +1355,7 @@ hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char*
     // sf::Texture(image) throws on GPU upload failure; honour the nullptr-on-failure contract
     try
     {
-        return new SFMLTexture(image, filter == hb::shared::render::texture_filter::smooth);
+        return new SFMLTexture(image, smooth);
     }
     catch (const std::exception&)
     {

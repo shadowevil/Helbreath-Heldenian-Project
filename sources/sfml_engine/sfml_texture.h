@@ -16,6 +16,24 @@
 
 namespace sf { class Image; }
 
+// Straight-alpha bilinear sampling and mipmap generation blend the RGB of fully transparent texels into the
+// visible edge; sprite art keys those texels white or black, which draws as a light or dark fringe whenever the
+// art is scaled (HH-0203). Gives each alpha-0 texel within `rings` texels of a visible one the mean RGB of its
+// visible or already filled 8-neighbours, ring by ring. Alpha and visible texels are unchanged; rings = 0 changes
+// nothing. One ring covers bilinear sampling (bleed_bilinear_rings). Call before the image is uploaded or
+// downsampled, and multiply the rings by 2 for each halving that follows.
+void bleed_transparent_rgb(sf::Image& image, unsigned int rings);
+
+constexpr unsigned int bleed_bilinear_rings = 1;
+
+// Rings for a mipmapped texture. Mip level L averages 2^L x 2^L blocks and trilinear sampling also reads level
+// L + 1, so a draw minified n times (level log2 n) reads texels up to 2n away from the art. 16 covers 8x
+// minification. The UI scale is never below 1, so the client's draws stay within it (magic_numerals and the
+// cursor 4x, map-kit paper/ink 1200 -> 300 4x, kits about 5x at most), except map-kit icons.png, drawn at up to
+// about 14x: that sheet is safe only because its transparent texels are already keyed to the ink colour.
+// Filling the whole image instead costs up to half a second per 2048x2048 sheet in a Debug build.
+constexpr unsigned int bleed_mipmap_rings = 16;
+
 class SFMLTexture : public hb::shared::render::ITexture
 {
 public:
