@@ -1,0 +1,21 @@
+{
+  "id": "HH-0203",
+  "summary": "Light outline around sprites when drawn upscaled",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T16:25:43Z",
+  "updated": "2026-11-27T16:25:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-11-27, with a screenshot of a character sprite on the character-select pedestal: \"There is a subtle white outline from a lot of the sprites when upscaled - can we fix that?\" A light fringe follows the sprite silhouette. Likely cause (unverified): smooth (linear) filtering samples the RGB of fully transparent texels, which are white or another light key colour, so edges bleed light; the usual fixes are alpha bleeding (fill transparent texels' RGB from the nearest opaque neighbour at load) or premultiplied alpha. Nearest scaling is not an option (hook F1).\n\n**Done when:** sprites drawn upscaled show no light fringe (zoomed screenshot before/after at the same spot), no dark fringe introduced, load time cost measured, client builds, reviewed.\n\nSource: user, 2026-11-27.\n"
+}
