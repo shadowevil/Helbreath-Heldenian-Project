@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:11:51Z",
-  "updated": "2026-11-27T17:11:51Z",
+  "updated": "2026-11-27T17:20:08Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "User, 2026-11-27: \"It also seems we removed anti-aliasing? I would like to add that back in the way that the SDL version does it\". Research first: what anti-aliasing this client had and when it was removed, and how the SDL version (Helbreath-SDL) does it; then implement to match.\n\n**Done when:** anti-aliasing works the way the SDL version does it (same option(s), default and scope), checked by screenshot comparison on and off; client builds Debug and Release; reviewed.\n\nSource: user, 2026-11-27.\n"
+  "body": "User, 2026-11-27: \"It also seems we removed anti-aliasing? I would like to add that back in the way that the SDL version does it\". Research first: what anti-aliasing this client had and when it was removed, and how the SDL version (Helbreath-SDL) does it; then implement to match.\n\n**Done when:** anti-aliasing works the way the SDL version does it (same option(s), default and scope), checked by screenshot comparison on and off; client builds Debug and Release; reviewed.\n\nSource: user, 2026-11-27.\n\n**User decision, 2026-11-27:** \"World and UI\" (scope of the restored anti-aliasing, as the SDL version: two strength settings, world and UI).\n\n**Research, 2026-11-27 (researcher):** removed in a9f4c170 (HH-0170/HH-0171, d-050): \"Antialias Font\" (fontSmoothing) and \"Antialias Buffer\" (upscaleSmoothing, bilinear vs nearest world upscale). Now always smooth. Helbreath-SDL (local copy C:\\Users\\ShadowEvil\\source\\Helbreath-SDL, Helbreath-Demo\\source\\src\\client): world_antialiasing and ui_antialiasing, strength steps 0/10/25/50/75/100 (defaults world 0, UI 50), segmented rows in Settings quality; world 0 = SDL_SCALEMODE_PIXELART (sharp bilinear), 100 = LINEAR, 10-75 = banded-sample shader (aa_shaders.h, premultiplied sampling, band = (1-s output px, s texel), smoothstep); UI: UI_SEAM band shader on magnified UI art, PAIR_BLEND needs xBR pair textures (not here), CIRCLE_RIM. No MSAA.\n"
 }
