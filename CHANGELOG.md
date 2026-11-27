@@ -417,3 +417,5 @@ A character save updates the character row in place (HH-0185) instead of deletin
 Server internals (HH-0180): each queued client message carries its connection's id, and a message from a connection that has since been replaced in its slot is dropped instead of being handled for the new client.
 
 Server internals (HH-0177): the player store's record types are snake_case (account_record, character_record, character_summary, character_state, item_row, bank_item_row, indexed_value, equipped_item) and the account_db alias is gone. No behaviour change.
+
+Login server (HH-0190): queued login messages carry their connection's id, so a request from a login connection that closed before it was handled is dropped rather than answered on (and then closing) a new connection in the same slot. Such a request is now not carried out at all: a character delete, password change, character creation or enter-game kick whose connection closed before the tick processed it no longer happens.

@@ -496,6 +496,7 @@ bool CGame::accept_login(hb::shared::net::ASIOSocket* sock)
 			if (!p)
 			{
 				p = new LoginClient(G_pIOPool->get_context());
+				p->connection_id = ++m_last_connection_id;
 				sock->accept(p->sock);  // MODERNIZED: Removed WM_USER_BOT_ACCEPT message ID
 				std::memset(p->ip, 0, sizeof(p->ip));
 				p->sock->get_peer_address(p->ip);
@@ -618,6 +619,7 @@ bool CGame::accept_login_from_async(asio::ip::tcp::socket&& peer)
 		if (!p)
 		{
 			p = new LoginClient(G_pIOPool->get_context());
+			p->connection_id = ++m_last_connection_id;
 			p->sock->accept_from_socket(std::move(peer));
 			std::memset(p->ip, 0, sizeof(p->ip));
 			p->sock->get_peer_address(p->ip);
@@ -6020,6 +6022,11 @@ void CGame::msg_process()
 		}
 
 		case Source::LogServer: {
+			// Sent by an earlier login connection whose slot a new one now holds (HH-0190): drop it, and do not
+			// delete the new client below
+			if (client_h < 0 || client_h >= MaxClientLoginSock || _lclients[client_h] == nullptr ||
+				_lclients[client_h]->connection_id != connection_id) break;
+
 			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
 				data, sizeof(hb::net::PacketHeader));
 			if (!header) break;
@@ -10834,7 +10841,7 @@ void CGame::on_client_login_read(int h)
 
 	data = _lclients[h]->sock->get_rcv_data_pointer(&msg_size, &key);
 
-	if (put_msg_queue(Source::LogServer, data, msg_size, h, key) == false) {
+	if (put_msg_queue(Source::LogServer, data, msg_size, h, key, _lclients[h]->connection_id) == false) {
 		hb::logger::error("Critical error in message queue");
 	}
 }

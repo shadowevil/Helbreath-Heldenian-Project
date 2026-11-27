@@ -241,6 +241,8 @@ struct LoginClient
 	}
 
 	uint32_t timeout_tm;
+	// Never reused, so a queued message from a deleted login client is told apart from one in the same slot (HH-0190)
+	std::uint64_t connection_id = 0;
 	~LoginClient();
 	hb::shared::net::ASIOSocket* sock;
 	char ip[21];
