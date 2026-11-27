@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-27T07:59:40Z",
+  "updated": "2026-11-27T08:02:40Z",
   "links": {
     "commits": [
       "11aef10a",
@@ -41,6 +41,11 @@
       "author": "client",
       "at": "2026-11-27T07:54:27Z",
       "body": "**G3 S2 cycle ready for review, 2026-11-27** (client editor; not committed; checkpoints 0bce1934 entity_motion, cba6f65e screen_on_game.h, 749d1a6d frame_clock.h, 0d2a8e4c common_types.h; screen_on_game.cpp and the new frame_clock.h are working-tree changes).\n\n- New `frame_clock.h` (`hb::client::display_clock`): motion is drawn at the expected display time instead of the update's `m_cur_time`. Paced (vsync at the monitor rate, or a refresh cap) it steps by whole periods and follows the render start at 10% a frame; unpaced it draws at the render start. The grid is used only while the smoothed render interval is within 10% of a whole number of periods, so a client slower than its period falls back to the render start (replay of two 19 ms/frame traces: the ungated grid lagged up to 14 ms and double-stepped 91 and 67 times; gated 26 and 23, the same as drawing at the render start, 23 and 16).\n- `EntityMotion::update(ms, fraction)` takes the sub-millisecond part; `GameClock::get_time_ms_precise()` gives it.\n- Measured at 60 Hz (vsync on) and uncapped: cadence walk 560.1 ms, run 312.9 ms (unchanged); every mid-walk hand-off carried (15 of 15; the first step is always fresh); 0 frozen frames mid-motion.\n- Per-frame speed against the present time: 94.3-107.2% (quiet run) and 87.8-114.2% at 60 Hz, 85.5-116.3% uncapped. Each 60 Hz figure equals the spread of the present gaps themselves (16.66/17.71 = 94%, 16.66/15.55 = 107%): on this desktop the present call never blocks (0.04 ms; a software cap over RDP, not real vsync), so the yardstick measures present jitter, not the clock. Against the sampled time the speed is even (99.9-106.3%, whole-ms quantised). The acceptance as written cannot be confirmed here; it needs a real-vsync session or a different criterion (PM call).\n- Built as a grid on render starts, not \"previous present plus period\": the present time lives in game.cpp and the renderer, which HH-0170 holds."
+    },
+    {
+      "author": "pm",
+      "at": "2026-11-27T08:02:40Z",
+      "body": "G3 S2 code committed d23de4b0 after two Opus review rounds (PASS WITH NITS). Acceptance (even per-frame speed vs present time) cannot be measured over RDP: present never blocks, so the measurement equals the present jitter. User decision needed: a different criterion, or a check on a machine with real vsync (relates HH-0154). Step G3 S2 stays active until then."
     }
   ],
   "goals": [
