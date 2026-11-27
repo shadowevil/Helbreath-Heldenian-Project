@@ -405,3 +405,5 @@ Database docs (HH-0149): sources/database/README.md, the versioning, architectur
 A character whose items, bank, equipment, magic or skills fail to read is no longer let in with that part empty (HH-0186): the login is refused and nothing is saved, so a later save cannot wipe the real rows.
 
 Agent tooling (HH-0183): hb_driver's position-write reads and writes the SQLite player.db (no more mysql.exe), snapshots the file it writes with sqlite's backup API (.claude/tools/db_snapshot.py), and refuses while the server holds the database; the write runs under an exclusive lock and rolls back unless exactly one row changed. A real logout proof is still missing (HH-0188).
+
+Security (HH-0187): one init-data request from a connection that never logged in crashed the game server (a map read at junk coordinates); the server now refuses it, logs a rate-limited security warning and drops the connection.

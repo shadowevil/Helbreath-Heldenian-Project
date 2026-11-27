@@ -1607,8 +1607,9 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 
 namespace
 {
-	// Caps the init-player refusal warnings an unauthenticated peer can force on the game port.
+	// Caps the init-player and init-data refusal warnings an unauthenticated peer can force on the game port.
 	hb::server::refusal_log_limiter init_player_refusal_log;
+	hb::server::refusal_log_limiter init_data_refusal_log;
 } // namespace
 
 void CGame::request_init_player_handler(int client_h, char* data, char key)
@@ -1853,6 +1854,20 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	char initMapData[hb::shared::limits::MsgBufferSize + 1];
 
 	if (m_client_list[client_h] == 0) return;
+
+	// Init data describes a loaded character; a connection that never completed init player has none, and its
+	// blank name would pass the name check below.
+	if (!m_client_list[client_h]->m_is_init_complete)
+	{
+		const hb::server::refusal_log_limiter::verdict logged = init_data_refusal_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+			hb::logger::warn<log_channel::security>("{} further init-data refusal(s) not logged", logged.suppressed);
+		if (logged.log)
+			hb::logger::warn<log_channel::security>("Init data refused: no character loaded on client {} from {}",
+				client_h, m_client_list[client_h]->m_ip_address);
+		delete_client(client_h, false, false, false);
+		return;
+	}
 
 	const auto* req = hb::net::PacketCast<hb::net::PacketRequestInitPlayer>(
 		data, sizeof(hb::net::PacketRequestInitPlayer));
