@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T20:19:32Z",
-  "updated": "2026-11-27T20:19:32Z",
+  "updated": "2026-11-27T20:58:10Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,17 @@
       "HH-0134"
     ]
   },
-  "body": "Found live, 2026-11-27 (tester round 5, deployed Debug pair at 942d3e7c, mage Mg0135): the first UI cast (F7 list, click the spell, click an adjacent Slime) landed; later UI casts the same way did not land. The tester suspects the combat-mode toggle in begin_cast; not confirmed. Bridge casts with the new PacketCommandCastMagic landed every time (spells 1 and 2). Spell 0 cast via the bridge was ignored (likely not learned).\n\n**Done when:** the cause is found from the journal/code, repeated UI casts land, reviewed, seen live.\n\nSource: tester report round 5, 2026-11-27, .claude/scratch/tester/deploy_1127/r5_cast_*.png."
+  "body": "Found live, 2026-11-27 (tester round 5, deployed Debug pair at 942d3e7c, mage Mg0135): the first UI cast (F7 list, click the spell, click an adjacent Slime) landed; later UI casts the same way did not land. The tester suspects the combat-mode toggle in begin_cast; not confirmed. Bridge casts with the new PacketCommandCastMagic landed every time (spells 1 and 2). Spell 0 cast via the bridge was ignored (likely not learned).\n\n**Done when:** the cause is found from the journal/code, repeated UI casts land, reviewed, seen live.\n\nSource: tester report round 5, 2026-11-27, .claude/scratch/tester/deploy_1127/r5_cast_*.png.",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-11-27T20:48:42Z",
+      "body": "Round 6 evidence (tester, 2026-11-27; journal in .claude/scratch/tester/deploy_1127/): (1) with an Ice Golem hitting the player, 5 UI casts sent the cast motion (confirm 1020) but never the release (msg 262345948); a hit within 100 ms of each cast motion; game.cpp:6450 clears pointing mode on damage (code reading). (2) a target click 0.4-0.9 s after the spell click sends no release; with a 2 s wait 5 of 5 released. (3) a stale pointing mode makes begin_cast return early (magic_casting_system.cpp), so the next cast sends no motion. (4) even the 5 clean releases got only msg 262345943 type 3 back, no Mp notify and no damage - unexplained. Next: research against 2.20 client behaviour for (1)-(3) and trace (4) on the server."
+    },
+    {
+      "author": "pm",
+      "at": "2026-11-27T20:58:10Z",
+      "body": "Research, 2026-11-27 (Opus researcher, read-only; against the official 2.20 client and server):\n(1) a hit cancels pointing mode - 2.20 does the same (client Game.cpp 46314-46321, 36970-36976); ours game.cpp 6447-6451, 5898-5903. Verified 2.20 behaviour, no change.\n(2) a target click before the cast animation ends (~1.4 s) is dropped, not queued - 2.20 the same (hourglass cursor until the lock ends, 35915-35916). Verified 2.20 behaviour, no change.\n(3) \"stale\" pointing mode is the spell still armed after the dropped click; begin_cast returning early matches 2.20 UseMagic (48069). Verified 2.20 behaviour.\n(4) likely cause of \"nothing lands\": offensive spells (category 1, e.g. Magic Missile) cast from a no-attack tile return silently before mana is paid (magic_manager.cpp:679-681; 2.20 Game.cpp:21044-21046, same rule). The tester stood at Elvine (158,249)/(158,251), inside no-attack area 6 (154,246 9x7). Likely, not verified: settle by casting spell 0 inside then outside that rectangle.\nDivergences noted, not causes: magic rate gate 1000 ms vs 2.20's 100 ms (magic_manager.cpp:459, hg220 20899); a server-side cast cancel on damage (reactions.cpp:42-53) that 2.20 does not have.\nNext: live test outside the safe area."
+    }
+  ]
 }

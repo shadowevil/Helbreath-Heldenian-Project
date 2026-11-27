@@ -11,14 +11,74 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:30:17Z",
-  "updated": "2026-11-27T17:51:18Z",
+  "updated": "2026-11-27T21:10:24Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "39c97dba"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0134"
     ]
   },
-  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n\n**Plan and Coordinator rulings, 2026-11-27 (pm):** plan `.claude/design/plans/hh-0207-entity-updates.md` (Opus researcher). SDL itself batches only step/stop/turn in one message and puts the creature/player enum only on its appear message; per the user's rule (\"every NPC/player goes through a single network call\") ours goes further: one EntityUpdates message, one server path, the kind enum on every entry, batched per client per main-loop pass. Rulings: (1) HH-0207 replaces the event half of HH-0134 C8 (avoid typed event structs that E5 would delete, d-049); C8 keeps only PacketCommandCastMagic; old-struct cleanup moves from C9 into E5. (2) The wire change stays on protocol_version 3 (DEV builds only, as ruled for HH-0134). (3) Map data stays outside EntityUpdates for now. (4) Order: after HH-0134 C7 and HH-0209 land (same files).\n"
+  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n\n**Plan and Coordinator rulings, 2026-11-27 (pm):** plan `.claude/design/plans/hh-0207-entity-updates.md` (Opus researcher). SDL itself batches only step/stop/turn in one message and puts the creature/player enum only on its appear message; per the user's rule (\"every NPC/player goes through a single network call\") ours goes further: one EntityUpdates message, one server path, the kind enum on every entry, batched per client per main-loop pass. Rulings: (1) HH-0207 replaces the event half of HH-0134 C8 (avoid typed event structs that E5 would delete, d-049); C8 keeps only PacketCommandCastMagic; old-struct cleanup moves from C9 into E5. (2) The wire change stays on protocol_version 3 (DEV builds only, as ruled for HH-0134). (3) Map data stays outside EntityUpdates for now. (4) Order: after HH-0134 C7 and HH-0209 land (same files).\n\n**E1-E2 committed, 2026-11-27 (pm):** 39c97dba. Opus review PASS WITH FIXES (Allman braces fixed). Windows Debug All 0 errors; Linux builds pass, but the Linux server CMake never defines _DEBUG, so the tally and the traffic command are compiled under GCC only via the client build. M1 measurement (traffic <char>) and E3-E7 next.\n",
+  "comments": [
+    {
+      "author": "shared",
+      "at": "2026-11-27T20:42:23Z",
+      "body": "E1 and E2 edited (not built, not committed). E1 checkpoint 25acd2de: Debug-only (DEF_CLAUDE_TESTING) traffic_tally in ASIOSocket (per msg_id messages and framed bytes, counted in send_msg_async; frames, writes and written bytes, counted in the write handler), kept per second in an 11-slot ring; new server console command `traffic <char>` (cmd_traffic.{h,cpp}, Debug only) prints per-second rates over the last 10 complete seconds at once. E2 checkpoint 5ac9c4f4 (layered on E1): do_async_write sends every queued frame in queue order in one async_write, capped at 64 frames (asio's per-send buffer limit) and 64 KB; frames stay in the queue until the handler erases the batch. Expect about two writes per pass, not one (the first frame on an empty queue kicks a 1-frame write); a true once-per-pass flush is E5's. Pending: Coordinator build, review, M1 baseline (E1) and M1 again (E2). Linux server CMake does not define _DEBUG, so the tally and command are absent on a Linux Debug server."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "E1: Debug traffic tally in ASIOSocket + server console traffic <char>",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "tally in asio_socket (per msg_id msgs/bytes, frames, writes)",
+          "status": "done",
+          "started": "2026-11-27T20:41:19Z",
+          "done": "2026-11-27T20:41:19Z"
+        },
+        {
+          "id": "S2",
+          "title": "cmd_traffic console command + build lists",
+          "status": "done",
+          "started": "2026-11-27T20:41:19Z",
+          "done": "2026-11-27T20:41:19Z"
+        },
+        {
+          "id": "S3",
+          "title": "Coordinator build + review + M1 baseline",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "E2: do_async_write batches queued frames into one async_write (64 KB cap)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "batched do_async_write",
+          "status": "done",
+          "started": "2026-11-27T20:42:12Z",
+          "done": "2026-11-27T20:42:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Coordinator build + review + M1 again",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
