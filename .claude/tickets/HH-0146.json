@@ -1,7 +1,7 @@
 {
   "id": "HH-0146",
   "summary": "DB phase 3: player database, verified import of the per-account files",
-  "status": "user_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:43Z",
-  "updated": "2026-11-27T08:28:27Z",
+  "updated": "2026-11-27T16:02:51Z",
   "links": {
     "commits": [
       "efa18e03"
@@ -24,7 +24,7 @@
       "HH-0157"
     ]
   },
-  "body": "Merge `accounts/<name>.db` into `player.db` with a read-only importer beside the originals: per-table row counts and digests, password hash/salt byte-equal (only equality logged), name collision check, dry-run then verify, cut over by config; operator tables move here (d-044); sql_release bump at cutover (d-044). `accounts/` retired only on the user's word.\n\n**Done when:** every account and character loads and logs in from player.db, verified.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Live cutover, 2026-11-27 02:25-02:28:** server stopped by PID; live backup .claude/scratch/editor/hh-0146/backup-20261127-022523 (13 files, 0 hash mismatches). Import from game/server/accounts (10 accounts, 15 characters incl. hhtest5686 made tonight): dry run passed, then import with verify: every table digest equal, 10 of 10 password hash/salt byte-equal, 0 FK problems, integrity ok, 0 mismatches, 12 sources unchanged. Empty player.db moved to .claude/scratch/pm/hh-0146/old_empty_playerdb/; imported one installed; deployed efa18e03 (exes only). Boot log: player schema unchanged (0 statements), 1 admins, 12 command permission overrides, Accounts: 10, Characters: 15, Items 01f0988d..., Balance 95711817... (unchanged). Real client (port 8895, muted): hhtest5127 login, Fx5127 entered dglv2 (55,61), walked to (56,63), disconnect saved it (player.db reads dglv2 56,63). accounts/ and game/server/gamedata.db untouched (rollback). G4 (retire accounts/) waits on the user.\n",
+  "body": "Merge `accounts/<name>.db` into `player.db` with a read-only importer beside the originals: per-table row counts and digests, password hash/salt byte-equal (only equality logged), name collision check, dry-run then verify, cut over by config; operator tables move here (d-044); sql_release bump at cutover (d-044). `accounts/` retired only on the user's word.\n\n**Done when:** every account and character loads and logs in from player.db, verified.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.\n\n**Live cutover, 2026-11-27 02:25-02:28:** server stopped by PID; live backup .claude/scratch/editor/hh-0146/backup-20261127-022523 (13 files, 0 hash mismatches). Import from game/server/accounts (10 accounts, 15 characters incl. hhtest5686 made tonight): dry run passed, then import with verify: every table digest equal, 10 of 10 password hash/salt byte-equal, 0 FK problems, integrity ok, 0 mismatches, 12 sources unchanged. Empty player.db moved to .claude/scratch/pm/hh-0146/old_empty_playerdb/; imported one installed; deployed efa18e03 (exes only). Boot log: player schema unchanged (0 statements), 1 admins, 12 command permission overrides, Accounts: 10, Characters: 15, Items 01f0988d..., Balance 95711817... (unchanged). Real client (port 8895, muted): hhtest5127 login, Fx5127 entered dglv2 (55,61), walked to (56,63), disconnect saved it (player.db reads dglv2 56,63). accounts/ and game/server/gamedata.db untouched (rollback). G4 (retire accounts/) waits on the user.\n\n**Closed, 2026-11-27 (pm):** user: \"Whatever you feel is necessary to get it working. Whether a player wipe or not I don't mind\". The live cutover already passed (every account and character from player.db, verified). G4: game/server/accounts/ renamed to game/server/accounts_retired_20261127/ (kept as the rollback copy, not deleted); the server does not read it.\n",
   "comments": [
     {
       "author": "server",

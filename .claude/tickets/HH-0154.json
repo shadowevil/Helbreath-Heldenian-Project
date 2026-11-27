@@ -1,7 +1,7 @@
 {
   "id": "HH-0154",
   "summary": "Window stays larger than the screen after the desktop resolution changes (RDP)",
-  "status": "user_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T18:56:47Z",
-  "updated": "2026-11-26T20:28:54Z",
+  "updated": "2026-11-27T16:02:51Z",
   "links": {
     "commits": [
       "952bee82"
@@ -19,7 +19,7 @@
     "files": [],
     "tickets": []
   },
-  "body": "When the desktop resolution changes while the client is open (user: after connecting over RDP), the window keeps its old size and is now larger than the screen. SFML sends no event for a desktop mode change.\n\nFix: SFMLWindow polls the desktop size about once a second (not while exclusive fullscreen). On a change: borderless fullscreen rebuilds at the new desktop; windowed shrinks to the largest offered resolution that fits the monitor work area (less the title bar), for this session only (the saved size is kept, as at start-up), or just re-centres if it still fits.\n\n**Done when:** a desktop resolution change (RDP or Display Settings) leaves the window fully on screen, in windowed and borderless modes.\n\nSource: user, 2026-11-26.\n\n**Landed, 2026-11-26:** commit 952bee82 after three review rounds (Sonnet; PASS). Built; not exercised live - a desktop resolution change cannot be made from this session. Needs the user's next RDP connect with the game open.\n",
+  "body": "When the desktop resolution changes while the client is open (user: after connecting over RDP), the window keeps its old size and is now larger than the screen. SFML sends no event for a desktop mode change.\n\nFix: SFMLWindow polls the desktop size about once a second (not while exclusive fullscreen). On a change: borderless fullscreen rebuilds at the new desktop; windowed shrinks to the largest offered resolution that fits the monitor work area (less the title bar), for this session only (the saved size is kept, as at start-up), or just re-centres if it still fits.\n\n**Done when:** a desktop resolution change (RDP or Display Settings) leaves the window fully on screen, in windowed and borderless modes.\n\nSource: user, 2026-11-26.\n\n**Landed, 2026-11-26:** commit 952bee82 after three review rounds (Sonnet; PASS). Built; not exercised live - a desktop resolution change cannot be made from this session. Needs the user's next RDP connect with the game open.\n\n**Closed, 2026-11-27 (pm):** user accepted without a live RDP test (\"Not able to test that right now - but I am sure it's fine\"). Code and build verified at 952bee82; a live desktop-resolution change remains unverified.\n",
   "goals": [
     {
       "id": "G1",

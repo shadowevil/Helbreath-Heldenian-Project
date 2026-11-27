@@ -1,7 +1,7 @@
 {
   "id": "HH-0197",
   "summary": "Hook S1 follow-ups: two false positives; split hooks RULES.md",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T14:42:15Z",
-  "updated": "2026-11-27T14:42:15Z",
+  "updated": "2026-11-27T16:03:11Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "Hook S1 (d-051, installed log-only 2026-11-27, commit 3cc5c88c) has two known false positives from its second review, plus a doc-size follow-up:\n\n- N1: a tickets.py/author.py argument that is only a server path (`tickets.py comment HH-1 game/server/Server.exe`) is MEDIUM script_arg (.claude/hooks/rules/execute/s1_one_server_coordinator.py:405-408). Fix: add tickets.py and author.py to EXEMPT_SCRIPTS (:34).\n- N2: a python -c whose spawn runs another program that merely names the server (git grep, tasklist, taskkill /IM Server.exe) is MEDIUM inline_spawn (:647-648). Fix: require the server name in the spawn's first argument. 0 replay hits so far.\n- .claude/hooks/RULES.md is 32.8 KB, over the 10 KB limit (d-026): split into a lean index plus per-rule sidecars.\n\n**Done when:** N1 and N2 have must-not-fire self-test cases and pass, the RULES.md split is done with every reference repaired, and the change has passed a separate read-only review before install (global hook rule).\n\nSource: S1 review rounds, 2026-11-27.\n"
+  "body": "Hook S1 (d-051, installed log-only 2026-11-27, commit 3cc5c88c) has two known false positives from its second review, plus a doc-size follow-up:\n\n- N1: a tickets.py/author.py argument that is only a server path (`tickets.py comment HH-1 game/server/Server.exe`) is MEDIUM script_arg (.claude/hooks/rules/execute/s1_one_server_coordinator.py:405-408). Fix: add tickets.py and author.py to EXEMPT_SCRIPTS (:34).\n- N2: a python -c whose spawn runs another program that merely names the server (git grep, tasklist, taskkill /IM Server.exe) is MEDIUM inline_spawn (:647-648). Fix: require the server name in the spawn's first argument. 0 replay hits so far.\n- .claude/hooks/RULES.md is 32.8 KB, over the 10 KB limit (d-026): split into a lean index plus per-rule sidecars.\n\n**Done when:** N1 and N2 have must-not-fire self-test cases and pass, the RULES.md split is done with every reference repaired, and the change has passed a separate read-only review before install (global hook rule).\n\nSource: S1 review rounds, 2026-11-27.\n\n**User, 2026-11-27:** \"Just keep logging for now - mostly it is an instruction for you to give to the agents\". S1 stays log-only; do the follow-ups (log-only).\n"
 }

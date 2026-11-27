@@ -1,7 +1,7 @@
 {
   "id": "HH-0193",
   "summary": "No login idle timeout: a silent open connection holds a login slot forever",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T12:58:34Z",
-  "updated": "2026-11-27T13:20:08Z",
+  "updated": "2026-11-27T16:03:11Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0191"
     ]
   },
-  "body": "A login connection that connects and then neither sends nor closes holds its _lclients slot forever: there is no login idle timeout (HH-0191 editor, 2026-11-27). 2000 such connections (MaxClientLoginSock) lock out every login.\n\nAdding a timeout is new behaviour, so the value is the user's call: for example, drop a login connection with no complete message within N seconds of accept, or idle for N seconds between messages. Check the Original-Helbreath 3.82 source for what the original login server did before choosing.\n\n**Done when:** the user has picked the rule and value, it is implemented, and a scratch server shows an idle connection dropped after N seconds while a normal login (which may sit on character select) is unaffected.\n\nSource: HH-0191 editor report, 2026-11-27.\n",
+  "body": "A login connection that connects and then neither sends nor closes holds its _lclients slot forever: there is no login idle timeout (HH-0191 editor, 2026-11-27). 2000 such connections (MaxClientLoginSock) lock out every login.\n\nAdding a timeout is new behaviour, so the value is the user's call: for example, drop a login connection with no complete message within N seconds of accept, or idle for N seconds between messages. Check the Original-Helbreath 3.82 source for what the original login server did before choosing.\n\n**Done when:** the user has picked the rule and value, it is implemented, and a scratch server shows an idle connection dropped after N seconds while a normal login (which may sit on character select) is unaffected.\n\nSource: HH-0191 editor report, 2026-11-27.\n\n**User decision, 2026-11-27:** \"Good with that\" (to: drop a login connection with no complete message within 12 s of accept).\n",
   "comments": [
     {
       "author": "server",
