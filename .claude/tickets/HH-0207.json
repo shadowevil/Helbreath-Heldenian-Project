@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:30:17Z",
-  "updated": "2026-11-27T21:50:19Z",
+  "updated": "2026-11-27T22:19:57Z",
   "links": {
     "commits": [
       "39c97dba",
@@ -25,7 +25,7 @@
       "HH-0134"
     ]
   },
-  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n\n**Plan and Coordinator rulings, 2026-11-27 (pm):** plan `.claude/design/plans/hh-0207-entity-updates.md` (Opus researcher). SDL itself batches only step/stop/turn in one message and puts the creature/player enum only on its appear message; per the user's rule (\"every NPC/player goes through a single network call\") ours goes further: one EntityUpdates message, one server path, the kind enum on every entry, batched per client per main-loop pass. Rulings: (1) HH-0207 replaces the event half of HH-0134 C8 (avoid typed event structs that E5 would delete, d-049); C8 keeps only PacketCommandCastMagic; old-struct cleanup moves from C9 into E5. (2) The wire change stays on protocol_version 3 (DEV builds only, as ruled for HH-0134). (3) Map data stays outside EntityUpdates for now. (4) Order: after HH-0134 C7 and HH-0209 land (same files).\n\n**E1-E2 committed, 2026-11-27 (pm):** 39c97dba. Opus review PASS WITH FIXES (Allman braces fixed). Windows Debug All 0 errors; Linux builds pass, but the Linux server CMake never defines _DEBUG, so the tally and the traffic command are compiled under GCC only via the client build. M1 measurement (traffic <char>) and E3-E7 next.\n\n**E3-E4 committed, 2026-11-27 (pm):** cff04a8a. E3 Opus review PASS (every old switch case maps to the same packet; viewer order, owner rule, admin skip and the rand() key unchanged; logging is the only change). E4 Sonnet review PASS. Windows and Linux builds pass. Smoke (walk, fight, spawn) and the M1 baseline pending the deploy. Review side find filed as HH-0234 (full-object reply reveals invisible admins, old behaviour).\n\n**GM /traffic committed, 2026-11-27 (pm):** e13403bf. Opus review PASS after one fix (a hidden admin answers \"not found\", reusing entity_stream::hidden_from). Server build 0 errors. Lets an agent read the M1 tally through the bridge; live use pending the deploy.\n\n**E3-E4 smoke, 2026-11-27 (round 8 tester):** walk/run past each other (0 jumps), melee and Magic Missile seen by the observer with damage, spawns identical on both clients, leave by range, map change and logout all correct, NPC motion 0 jumps over 20 s, 0 client warnings/errors, 0 entity_stream log lines. Verified. One 'ghost' row in the bridge list after a leave: research (Opus) showed it pre-dates E3-E4 (the leave path keeps the cell's object id with owner type 0; not drawn) - the bridge listed it. Fixed in bceef4e1 (Sonnet review PASS). Monster-attack-seen-by-observer stays unverified.\n\n**M1 baseline, 2026-11-27 (round 9 tester, /traffic Mg0135, elvfarm, light load: 1 Crop, 1 rabbit, 2 players; measured; head ab6a5886 with E1-E4):**\n\n| case | msgs/s | bytes/s | frames/s | writes/s | frames/write |\n|---|---|---|---|---|---|\n| idle (10 s window) | 0.80 | 15.1 | 0.80 | 0.80 | 1.00 |\n| walking 122<->130 (window not confirmed) | 7.40 | 143.5 | 7.40 | 7.40 | 1.00 |\n\nWalking per msg_id: 0x0FA314D6 3.20/s 76.8 B/s, 0x0FA314D0 3.40/s 50.7 B/s, 0x03203203 0.80/s 16.0 B/s. E2 batching shows no gain at this load (frames/write 1.00): messages are never queued during a write. A crowd test (many NPCs on screen) is still needed before the E5 comparison. /traffic NoSuchName -> 'Player 'NoSuchName' not found.' Notices reach the bridge only as the on-screen event list, not the journal.\n",
+  "body": "User, 2026-11-27: \"We also need to adopt SDL's protocol for NPC/Player updates over the wire - SDL's carries very minimal information and as enum values for if it's a creature update or player update while also batching updates to avoid total spam with 100's of creatures on the screen\".\n\nReference: Helbreath-SDL local copy at C:\\Users\\ShadowEvil\\source\\Helbreath-SDL (read only). Today the server sends per-entity event messages (send_event_to_near_client_type_a and friends, about 80 call sites, overloaded fields) - see the HH-0134 plan (.claude/design/plans/hh-0134-protocol.md) sections 1-2. Needs a protocol_version bump (HH-0134 already moves to 3).\n\n**Done when:** entity (NPC and player) updates use SDL's minimal typed format with a creature/player kind enum and are batched per client per tick; both sides speak it; a crowded screen (hundreds of NPCs) is measured before/after (messages and bytes per second per client); reviewed and live-tested.\n\nSource: user, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"But every NPC/player goes through a single network call\" - all NPC and player updates use one network path and one message type, with the kind enum telling creature from player.\n\n**Plan and Coordinator rulings, 2026-11-27 (pm):** plan `.claude/design/plans/hh-0207-entity-updates.md` (Opus researcher). SDL itself batches only step/stop/turn in one message and puts the creature/player enum only on its appear message; per the user's rule (\"every NPC/player goes through a single network call\") ours goes further: one EntityUpdates message, one server path, the kind enum on every entry, batched per client per main-loop pass. Rulings: (1) HH-0207 replaces the event half of HH-0134 C8 (avoid typed event structs that E5 would delete, d-049); C8 keeps only PacketCommandCastMagic; old-struct cleanup moves from C9 into E5. (2) The wire change stays on protocol_version 3 (DEV builds only, as ruled for HH-0134). (3) Map data stays outside EntityUpdates for now. (4) Order: after HH-0134 C7 and HH-0209 land (same files).\n\n**E1-E2 committed, 2026-11-27 (pm):** 39c97dba. Opus review PASS WITH FIXES (Allman braces fixed). Windows Debug All 0 errors; Linux builds pass, but the Linux server CMake never defines _DEBUG, so the tally and the traffic command are compiled under GCC only via the client build. M1 measurement (traffic <char>) and E3-E7 next.\n\n**E3-E4 committed, 2026-11-27 (pm):** cff04a8a. E3 Opus review PASS (every old switch case maps to the same packet; viewer order, owner rule, admin skip and the rand() key unchanged; logging is the only change). E4 Sonnet review PASS. Windows and Linux builds pass. Smoke (walk, fight, spawn) and the M1 baseline pending the deploy. Review side find filed as HH-0234 (full-object reply reveals invisible admins, old behaviour).\n\n**GM /traffic committed, 2026-11-27 (pm):** e13403bf. Opus review PASS after one fix (a hidden admin answers \"not found\", reusing entity_stream::hidden_from). Server build 0 errors. Lets an agent read the M1 tally through the bridge; live use pending the deploy.\n\n**E3-E4 smoke, 2026-11-27 (round 8 tester):** walk/run past each other (0 jumps), melee and Magic Missile seen by the observer with damage, spawns identical on both clients, leave by range, map change and logout all correct, NPC motion 0 jumps over 20 s, 0 client warnings/errors, 0 entity_stream log lines. Verified. One 'ghost' row in the bridge list after a leave: research (Opus) showed it pre-dates E3-E4 (the leave path keeps the cell's object id with owner type 0; not drawn) - the bridge listed it. Fixed in bceef4e1 (Sonnet review PASS). Monster-attack-seen-by-observer stays unverified.\n\n**M1 baseline, 2026-11-27 (round 9 tester, /traffic Mg0135, elvfarm, light load: 1 Crop, 1 rabbit, 2 players; measured; head ab6a5886 with E1-E4):**\n\n| case | msgs/s | bytes/s | frames/s | writes/s | frames/write |\n|---|---|---|---|---|---|\n| idle (10 s window) | 0.80 | 15.1 | 0.80 | 0.80 | 1.00 |\n| walking 122<->130 (window not confirmed) | 7.40 | 143.5 | 7.40 | 7.40 | 1.00 |\n\nWalking per msg_id: 0x0FA314D6 3.20/s 76.8 B/s, 0x0FA314D0 3.40/s 50.7 B/s, 0x03203203 0.80/s 16.0 B/s. E2 batching shows no gain at this load (frames/write 1.00): messages are never queued during a write. A crowd test (many NPCs on screen) is still needed before the E5 comparison. /traffic NoSuchName -> 'Player 'NoSuchName' not found.' Notices reach the bridge only as the on-screen event list, not the journal.\n\n**M1 crowd baseline (the 'before' for E5), 2026-11-27 (round 10 tester; measured; head ab6a5886 = E1-E4; elvfarm, Mg at 213,188; 66-84 Rabbits/Cats on Mg's screen, topped up by /spawn 1 12 and /spawn 2 12 every 3 s; repro .claude/scratch/tester/deploy_1127_r10/m1_repro.md):**\n\n| case | msgs/s | bytes/s | writes/s | frames/write |\n|---|---|---|---|---|\n| idle 20 s | 46.90 | 1811.1 | 13.20 | 3.55 |\n| walk 30 s (legs half blocked) | 59.60 | 2394.7 | 17.80 | 3.35 |\n\nIdle per msg_id: 0x0FA314D7 42.60/s 1661.4 B/s, 0x0FA314D8 3.40/s 132.6 B/s, 0x03203203 0.80/s 16.0 B/s, 0x0FA314D0 0.10/s 1.1 B/s. Walk: the top row scrolled off; derived from the total, ~50.9/s ~1999.5 B/s (likely 0x0FA314D7). E2 batching now shows ~3.4 frames per write under a crowd. Caveat: /spawn fills only part of a request and the crowd grew across runs, so rebuild it the same way after E5.\n",
   "comments": [
     {
       "author": "shared",
@@ -182,6 +182,55 @@
         {
           "id": "S4",
           "title": "Coordinator review + live read through the bridge",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "E5: one batched EntityUpdates message replaces EventMotion/EventLog (shared, server, client; protocol stays 3)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Shared pass: packet_entity.h, entity_kind.h, EntityUpdates id, ASIOSocket batch API (checkpoint ba45a621)",
+          "status": "done",
+          "started": "2026-11-27T21:59:59Z",
+          "done": "2026-11-27T21:59:59Z"
+        },
+        {
+          "id": "S2",
+          "title": "Server pass: entity_stream emits entries into the per-viewer batch, flush per wmain pass, adapter drops msg_id (Mode 2 over call sites)",
+          "status": "done",
+          "started": "2026-11-27T21:59:59Z",
+          "done": "2026-11-27T22:12:44Z"
+        },
+        {
+          "id": "S3",
+          "title": "Client pass: decoder + entity_updates_handler, dispatch, map_data stop/AttackMove absolute, old handlers removed",
+          "status": "done",
+          "started": "2026-11-27T22:12:46Z",
+          "done": "2026-11-27T22:12:46Z"
+        },
+        {
+          "id": "S4",
+          "title": "Delete old EventMotion/EventLog structs and ids; grep zero leftovers",
+          "status": "done",
+          "started": "2026-11-27T22:12:47Z",
+          "done": "2026-11-27T22:12:47Z"
+        },
+        {
+          "id": "S5",
+          "title": "Windows Debug All + Linux server/client builds 0 errors",
+          "status": "active",
+          "started": "2026-11-27T22:12:47Z",
+          "done": null
+        },
+        {
+          "id": "S6",
+          "title": "Coordinator review + T1-T8",
           "status": "pending",
           "started": null,
           "done": null
