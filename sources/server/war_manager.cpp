@@ -1,7 +1,6 @@
 #include "war_manager.h"
 #include "game.h"
 #include "status_effect_manager.h"
-#include <filesystem>
 #include "item.h"
 #include "combat_manager.h"
 #include "entity_manager.h"
@@ -16,6 +15,7 @@
 #include "object_id_range.h"
 #include "skill.h"
 #include "game_config_sqlite_store.h"
+#include "db/war_state.h"
 #include "teleport_loc.h"
 #include "log.h"
 #include "server_log_channels.h"
@@ -87,7 +87,7 @@ void WarManager::local_start_crusade_mode(uint32_t crusade_guid)
 
 	if (crusade_guid != 0) {
 		// GUID  .
-		create_crusade_guid(crusade_guid, 0);
+		hb::server::db::save_war_state(hb::server::db::war_kind::crusade, {crusade_guid, 0});
 		m_game->m_crusade_guid = crusade_guid;
 	}
 
@@ -123,7 +123,7 @@ void WarManager::local_end_crusade_mode(int winner_side)
 
 	remove_crusade_npcs();
 
-	create_crusade_guid(m_game->m_crusade_guid, winner_side);
+	hb::server::db::save_war_state(hb::server::db::war_kind::crusade, {m_game->m_crusade_guid, winner_side});
 	m_game->m_crusade_winner_side = winner_side;
 	m_game->m_last_crusade_winner = winner_side;
 
@@ -371,98 +371,26 @@ void WarManager::check_crusade_result_calculation(int client_h)
 	}
 }
 
-bool WarManager::read_crusade_guid_file(const char* fn)
+void WarManager::load_war_state()
 {
-	FILE* file;
-	uint32_t  file_size;
-	char* cp, * token, read_mode;
-	char seps[] = "= \t\r\n";
-
-	read_mode = 0;
-
-	std::error_code ec;
-	auto fsize = std::filesystem::file_size(fn, ec);
-	file_size = ec ? 0 : static_cast<uint32_t>(fsize);
-
-	file = fopen(fn, "rt");
-	if (file == 0) {
-		return false;
+	using hb::server::db::war_kind;
+	if (const auto crusade = hb::server::db::load_war_state(war_kind::crusade))
+	{
+		m_game->m_crusade_guid = crusade->guid;
+		m_game->m_last_crusade_winner = crusade->winner_side.value_or(0);
+		hb::logger::log("CrusadeGUID = {}, CrusadeWinnerSide = {}", m_game->m_crusade_guid, m_game->m_last_crusade_winner);
 	}
-	else {
-		cp = new char[file_size + 2];
-		std::memset(cp, 0, file_size + 2);
-		if (fread(cp, file_size, 1, file) != 1)
-			hb::logger::warn("Short read on guid file");
-
-		token = strtok(cp, seps);
-
-		while (token != 0) {
-
-			if (read_mode != 0) {
-				switch (read_mode) {
-				case 1:
-					m_game->m_crusade_guid = atoi(token);
-					hb::logger::log("CrusadeGUID = {}", m_game->m_crusade_guid);
-					read_mode = 0;
-					break;
-
-				case 2:
-					// New 13/05/2004 Changed
-					m_game->m_last_crusade_winner = atoi(token);
-					hb::logger::log("CrusadeWinnerSide = {}", m_game->m_last_crusade_winner);
-					read_mode = 0;
-					break;
-				}
-			}
-			else {
-				if (memcmp(token, "CrusadeGUID", 11) == 0) read_mode = 1;
-				if (memcmp(token, "winner-side", 11) == 0) read_mode = 2;
-			}
-
-			token = strtok(NULL, seps);
-		}
-
-		delete cp;
+	if (const auto apocalypse = hb::server::db::load_war_state(war_kind::apocalypse))
+	{
+		m_game->m_apocalypse_guid = apocalypse->guid;
+		hb::logger::log("ApocalypseGUID = {}", m_game->m_apocalypse_guid);
 	}
-	if (file != 0) fclose(file);
-
-	return true;
-}
-
-void WarManager::create_crusade_guid(uint32_t crusade_guid, int winner_side)
-{
-	char* cp, txt[256], fn[256], temp[1024];
-	FILE* file;
-
-	std::filesystem::create_directories("GameData");
-	std::memset(fn, 0, sizeof(fn));
-
-	strcat(fn, "GameData");
-	strcat(fn, "/");
-	strcat(fn, "/");
-	strcat(fn, "CrusadeGUID.Txt");
-
-	file = fopen(fn, "wt");
-	if (file == 0) {
-		hb::logger::log("Cannot create CrusadeGUID({}) file", crusade_guid);
+	if (const auto heldenian = hb::server::db::load_war_state(war_kind::heldenian))
+	{
+		m_game->m_heldenian_guid = heldenian->guid;
+		m_game->m_last_heldenian_winner = static_cast<char>(heldenian->winner_side.value_or(-1));
+		hb::logger::log("HeldenianGUID = {}, HeldenianWinnerSide = {}", m_game->m_heldenian_guid, static_cast<int>(m_game->m_last_heldenian_winner));
 	}
-	else {
-		std::memset(temp, 0, sizeof(temp));
-
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "CrusadeGUID = %d\n", crusade_guid);
-		strcat(temp, txt);
-
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "winner-side = %d\n", winner_side);
-		strcat(temp, txt);
-
-		cp = (char*)temp;
-		fwrite(cp, strlen(cp), 1, file);
-
-		hb::logger::log("CrusadeGUID({}) file created", crusade_guid);
-	}
-	if (file != 0) fclose(file);
 }
 
 void WarManager::check_commander_construction_point(int client_h)
@@ -1295,7 +1223,9 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 	}
 
 	if (heldenian_guid != 0) {
-		create_heldenian_guid(heldenian_guid, 0);
+		// 3.82 saves the last winner with the new GUID (LocalStartHeldenianMode), so a restart mid-war keeps it
+		hb::server::db::save_war_state(hb::server::db::war_kind::heldenian,
+			{heldenian_guid, static_cast<int>(m_game->m_last_heldenian_winner)});
 		m_game->m_heldenian_guid = heldenian_guid;
 	}
 	m_game->m_heldenian_aresden_left_tower = 0;
@@ -1476,7 +1406,7 @@ void WarManager::local_end_heldenian_mode()
 				}
 		}
 	}
-	create_heldenian_guid(m_game->m_heldenian_guid, m_game->m_heldenian_victory_type);
+	hb::server::db::save_war_state(hb::server::db::war_kind::heldenian, {m_game->m_heldenian_guid, m_game->m_heldenian_victory_type});
 }
 
 bool WarManager::update_heldenian_status()
@@ -1506,42 +1436,6 @@ bool WarManager::update_heldenian_status()
 			}
 		}
 	return true;
-}
-
-void WarManager::create_heldenian_guid(uint32_t heldenian_guid, int winner_side)
-{
-	char* cp, txt[256], fn[256], temp[1024];
-	FILE* file;
-
-	std::filesystem::create_directories("GameData");
-	std::memset(fn, 0, sizeof(fn));
-
-	strcat(fn, "GameData");
-	strcat(fn, "/");
-	strcat(fn, "/");
-	strcat(fn, "HeldenianGUID.Txt");
-
-	file = fopen(fn, "wt");
-	if (file == 0) {
-		hb::logger::log("Cannot create HeldenianGUID({}) file", heldenian_guid);
-	}
-	else {
-		std::memset(temp, 0, sizeof(temp));
-
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "HeldenianGUID = %d", heldenian_guid);
-		strcat(temp, txt);
-
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "winner-side = %d\n", winner_side);
-		strcat(temp, txt);
-
-		cp = (char*)temp;
-		fwrite(cp, strlen(cp), 1, file);
-
-		hb::logger::log("HeldenianGUID({}) file created", heldenian_guid);
-	}
-	if (file != 0) fclose(file);
 }
 
 void WarManager::manual_start_heldenian_mode(int client_h, char* data, size_t msg_size)
@@ -1865,7 +1759,7 @@ void WarManager::local_start_apocalypse(uint32_t apocalypse_guid)
 	m_game->m_is_apocalypse_mode = true;
 
 	if (apocalypse_guid != 0) {
-		create_apocalypse_guid(apocalypse_guid);
+		hb::server::db::save_war_state(hb::server::db::war_kind::apocalypse, {apocalypse_guid, std::nullopt});
 		//m_game->m_apocalypse_guid = dwApocalypse;
 	}
 
@@ -1877,144 +1771,6 @@ void WarManager::local_start_apocalypse(uint32_t apocalypse_guid)
 		}
 	}
 	hb::logger::log("Apocalypse mode enabled");
-}
-
-bool WarManager::read_apocalypse_guid_file(const char* fn)
-{
-	FILE* file;
-	uint32_t  file_size;
-	char* cp, * token, read_mode;
-	char seps[] = "= \t\r\n";
-
-	read_mode = 0;
-
-	std::error_code ec;
-	auto fsize = std::filesystem::file_size(fn, ec);
-	file_size = ec ? 0 : static_cast<uint32_t>(fsize);
-
-	file = fopen(fn, "rt");
-	if (file == 0) {
-		return false;
-	}
-	else {
-		cp = new char[file_size + 2];
-		std::memset(cp, 0, file_size + 2);
-		if (fread(cp, file_size, 1, file) != 1)
-			hb::logger::warn("Short read on guid file");
-
-		token = strtok(cp, seps);
-
-		while (token != 0) {
-
-			if (read_mode != 0) {
-				switch (read_mode) {
-				case 1:
-					m_game->m_apocalypse_guid = atoi(token);
-					hb::logger::log("ApocalypseGUID = {}", m_game->m_apocalypse_guid);
-					read_mode = 0;
-					break;
-				}
-			}
-			else {
-				if (memcmp(token, "ApocalypseGUID", 14) == 0) read_mode = 1;
-			}
-
-			token = strtok(NULL, seps);
-		}
-
-		delete cp;
-	}
-	if (file != 0) fclose(file);
-
-	return true;
-}
-
-bool WarManager::read_heldenian_guid_file(const char* fn)
-{
-	FILE* file;
-	uint32_t  file_size;
-	char* cp, * token, read_mode;
-	char seps[] = "= \t\r\n";
-
-	read_mode = 0;
-
-	std::error_code ec;
-	auto fsize = std::filesystem::file_size(fn, ec);
-	file_size = ec ? 0 : static_cast<uint32_t>(fsize);
-
-	file = fopen(fn, "rt");
-	if (file == 0) {
-		return false;
-	}
-	else {
-		cp = new char[file_size + 2];
-		std::memset(cp, 0, file_size + 2);
-		if (fread(cp, file_size, 1, file) != 1)
-			hb::logger::warn("Short read on guid file");
-
-		token = strtok(cp, seps);
-
-		while (token != 0) {
-
-			if (read_mode != 0) {
-				switch (read_mode) {
-				case 1:
-					m_game->m_heldenian_guid = atoi(token);
-					hb::logger::log("HeldenianGUID = {}", m_game->m_heldenian_guid);
-					read_mode = 0;
-					break;
-				case 2:
-					m_game->m_last_heldenian_winner = atoi(token);
-					hb::logger::log("HeldenianWinnerSide = {}", m_game->m_last_heldenian_winner);
-					read_mode = 0;
-					break;
-				}
-			}
-			else {
-				if (memcmp(token, "HeldenianGUID", 13) == 0) read_mode = 1;
-				if (memcmp(token, "winner-side", 11) == 0) read_mode = 2;
-			}
-
-			token = strtok(NULL, seps);
-		}
-
-		delete cp;
-	}
-	if (file != 0) fclose(file);
-
-	return true;
-}
-
-void WarManager::create_apocalypse_guid(uint32_t apocalypse_guid)
-{
-	char* cp, txt[256], fn[256], temp[1024];
-	FILE* file;
-
-	std::filesystem::create_directories("GameData");
-	std::memset(fn, 0, sizeof(fn));
-
-	strcat(fn, "GameData");
-	strcat(fn, "/");
-	strcat(fn, "/");
-	strcat(fn, "ApocalypseGUID.Txt");
-
-	file = fopen(fn, "wt");
-	if (file == 0) {
-		hb::logger::log("Cannot create ApocalypseGUID({}) file", apocalypse_guid);
-	}
-	else {
-		std::memset(temp, 0, sizeof(temp));
-
-		std::memset(txt, 0, sizeof(txt));
-		std::snprintf(txt, sizeof(txt), "ApocalypseGUID = %d\n", apocalypse_guid);
-		strcat(temp, txt);
-
-		cp = (char*)temp;
-		fwrite(cp, strlen(cp), 1, file);
-
-		hb::logger::log("ApocalypseGUID({}) file created", apocalypse_guid);
-	}
-	if (file != 0) fclose(file);
 }
 
 void WarManager::energy_sphere_processor()

@@ -1,10 +1,8 @@
 #include "world_model.h"
 
-#include <schemata/model/model.h>
+#include "table_builder.h"
 
-#include <string>
-#include <utility>
-#include <vector>
+#include <schemata/model/model.h>
 
 // The world model (HH-0144). Generated once from the CREATE TABLEs in sources/database/{gamedata,mapinfo}/ and kept
 // by hand from here on: a column missing here does not exist in world.db. Tables are as before, column for column
@@ -16,106 +14,6 @@ namespace hb::server::db
 {
 	namespace
 	{
-		// One schemata::Table, a chainable line per column. NOT NULL unless null() follows.
-		class table_builder
-		{
-		public:
-			explicit table_builder(std::string name)
-			{
-				m_table.name = std::move(name);
-			}
-
-			table_builder& integer(std::string name)
-			{
-				return add(std::move(name), schemata::ColumnType::int64);
-			}
-
-			table_builder& real(std::string name)
-			{
-				return add(std::move(name), schemata::ColumnType::real);
-			}
-
-			table_builder& text(std::string name)
-			{
-				return add(std::move(name), schemata::ColumnType::text);
-			}
-
-			table_builder& null()
-			{
-				last().nullable = true;
-				return *this;
-			}
-
-			// Part of the primary key; on more than one column, a composite key in declaration order.
-			table_builder& key()
-			{
-				last().primary_key = true;
-				return *this;
-			}
-
-			// INTEGER PRIMARY KEY AUTOINCREMENT, as the old table had it (a lone integer key).
-			table_builder& autoincrement()
-			{
-				last().identity = true;
-				last().autoincrement = true;
-				return *this;
-			}
-
-			// Raw SQL for the column default, verbatim into CREATE TABLE.
-			table_builder& defaults(std::string sql)
-			{
-				last().default_sql = std::move(sql);
-				return *this;
-			}
-
-			// A CHECK on this column, the expression alone.
-			table_builder& check(std::string expression)
-			{
-				last().check = std::move(expression);
-				return *this;
-			}
-
-			table_builder& references(std::string column, std::string referenced_table, std::string referenced_column,
-				schemata::ReferentialAction on_delete)
-			{
-				schemata::ForeignKey key;
-				key.columns.push_back(std::move(column));
-				key.referenced_table = std::move(referenced_table);
-				key.referenced_columns.push_back(std::move(referenced_column));
-				key.on_delete = on_delete;
-				m_table.foreign_keys.push_back(std::move(key));
-				return *this;
-			}
-
-			table_builder& index(std::string name, std::vector<std::string> columns)
-			{
-				m_table.indexes.push_back(schemata::Index{std::move(name), std::move(columns), false});
-				return *this;
-			}
-
-			[[nodiscard]] schemata::Table take()
-			{
-				return std::move(m_table);
-			}
-
-		private:
-			table_builder& add(std::string name, schemata::ColumnType type)
-			{
-				schemata::Column column;
-				column.name = std::move(name);
-				column.type = type;
-				m_table.columns.push_back(std::move(column));
-				return *this;
-			}
-
-			[[nodiscard]] schemata::Column& last()
-			{
-				return m_table.columns.back();
-			}
-
-			schemata::Table m_table;
-		};
-
 		schemata::Model build()
 		{
 			schemata::Model model;
@@ -716,21 +614,23 @@ namespace hb::server::db
 				model.add_table(t.take());
 			}
 
-			// the channel stamp
-			{
-				// BRACES, NOT PARENTHESES: `t(std::string(name))` is the most vexing parse.
-				table_builder t{std::string(environment_table)};
-				t.integer("id").key().check("id = 1");
-				// hb::shared::version::channel_name(): "DEV", "TEST" or "PROD"
-				t.text("channel");
-				// Unix seconds
-				t.integer("created_at");
-				model.add_table(t.take());
-			}
+			model.add_table(environment_stamp_table());
 
 			return model;
 		}
 	} // namespace
+
+	schemata::Table environment_stamp_table()
+	{
+		// BRACES, NOT PARENTHESES: `t(std::string(name))` is the most vexing parse.
+		table_builder t{std::string(environment_table)};
+		t.integer("id").key().check("id = 1");
+		// hb::shared::version::channel_name(): "DEV", "TEST" or "PROD"
+		t.text("channel");
+		// Unix seconds
+		t.integer("created_at");
+		return t.take();
+	}
 
 	const schemata::Model& world_model()
 	{

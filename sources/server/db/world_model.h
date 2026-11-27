@@ -6,6 +6,7 @@
 namespace schemata
 {
 	class Model;
+	struct Table;
 }
 
 namespace hb::server::db
@@ -21,5 +22,8 @@ namespace hb::server::db
 	// another channel's file.
 	inline constexpr std::string_view environment_table = "database_environment";
 	inline constexpr std::int64_t environment_row_id = 1;
+
+	// That table's definition, for every model that carries the stamp (world, gamedata).
+	[[nodiscard]] schemata::Table environment_stamp_table();
 
 } // namespace hb::server::db

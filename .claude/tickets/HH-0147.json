@@ -1,7 +1,7 @@
 {
   "id": "HH-0147",
   "summary": "DB phase 4: gamedata database (runtime state, rebuilt when missing)",
-  "status": "open",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,70 +12,85 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:44Z",
-  "updated": "2026-11-26T20:28:48Z",
+  "updated": "2026-11-27T05:16:56Z",
   "links": {
     "commits": [],
-    "files": [],
+    "files": [
+      "sources/server/db/gamedata_schema.cpp",
+      "sources/server/db/war_state.cpp"
+    ],
     "tickets": [],
     "blocks": [
       "HH-0142"
     ]
   },
   "body": "War state (CrusadeGUID/ApocalypseGUID/HeldenianGUID text files) into the gamedata model, seeded from the files on first boot.\n\n**Done when:** deleting gamedata.db regenerates it and war state survives a restart.\n\nPart of HH-0142. Plan: `.claude/design/plans/database-schemata-sqlite.md`. Rulings d-043, d-044.\n\nSource: user, 2026-11-26.",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T05:04:15Z",
+      "body": "Server editor, 2026-11-26: done, awaiting review. Checkpoints 72bff9ec, bf2b20c8, 5c850f83.\n\n- Model: `war_state` (war TEXT key with CHECK, guid INTEGER 0..2^32-1, winner_side NULL for apocalypse, updated_at) plus the channel stamp, in db/gamedata.db (paths.databases.gamedata), ensured at boot (sources/server/db/gamedata_schema.*). Runtime read/write: sources/server/db/war_state.*. The GUID text-file readers and writers are gone (d-049).\n- Seed: GameData/<War>GUID.txt/.Txt (matched without case) imported into rows not yet there. After that the marker GameData/war_state.imported stops any further import, so a deleted gamedata.db comes back empty.\n- Behaviour change: the old writer left out a newline in HeldenianGUID.Txt, so the Heldenian winner never survived a restart. It now persists, and the seed reads it back.\n- Scratch boots verified: import; restart reads the DB, not the files; deleted gamedata.db regenerates; no GameData folder means no rows and today's defaults; config hashes unchanged. The save path was not driven in game because no command or schedule starts a war in this build. Its exact upsert SQL was run against the scratch DB and read back on restart."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T05:16:55Z",
+      "body": "Server editor, 2026-11-26: review fixes applied (checkpoints 34a21e74, decbc463).\n\n- F1: a Heldenian start now saves the current last winner with the new GUID, as 3.82 does. The crusade start still saves winner 0, as 3.82 does: Game.cpp:46376 `_CreateCrusadeGUID(m_dwCrusadeGUID, NULL)`.\n- F2: the import counts only rows it actually wrote. A kept row logs \"kept the existing row, file ... ignored\".\n- D1: the logs, the marker text and the comments name paths.databases.gamedata, not the generated gamedata.db. The operator tables move to player.db in HH-0146, per HH-0146's own step.\n- N1 to N4: the exact `.Txt` name wins when both spellings exist; a GUID outside the 32-bit range is warned about and skipped; a missing winner-side imports as -1 for heldenian and 0 for crusade; braces are Allman.\n- D2: 3.82 reads the Heldenian winner back at boot. Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp: `bReadHeldenianGUIDFile` (64059) sets m_sLastHeldenianWinner from winner-side (64088); boot calls it (53477); `_CreateHeldenianGUID` writes winner-side on its own line (64041-64044). Keeping the winner across restarts is the 3.82 behaviour. Our missing newline was a port bug.\n- Scratch boots verified: import, out-of-range skip, restart from the DB, kept-row, and regenerate when missing. Hashes are unchanged. Not verified: the in-binary save path (nothing starts a war in this build) and the Linux both-spellings case (Windows cannot hold both names)."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "War state model",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Model Crusade, Apocalypse and Heldenian war state in gamedata",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:44:25Z",
+          "done": "2026-11-27T04:48:45Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "Seed from the files",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Seed from the GUID text files on first boot",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:48:45Z",
+          "done": "2026-11-27T04:59:26Z"
         },
         {
           "id": "S2",
           "title": "Read and write through the model",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:59:26Z",
+          "done": "2026-11-27T04:59:26Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Verify",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Deleting gamedata.db regenerates it",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:59:26Z",
+          "done": "2026-11-27T04:59:27Z"
         },
         {
           "id": "S2",
           "title": "War state survives a restart",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:59:27Z",
+          "done": "2026-11-27T04:59:27Z"
         }
       ]
     }

@@ -1,5 +1,6 @@
 #include "world_schema.h"
 
+#include "gamedata_schema.h"
 #include "world_model.h"
 
 #include "log.h"
@@ -15,45 +16,47 @@
 #include <exception>
 #include <format>
 #include <memory>
-#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
 
 namespace hb::server::db
 {
-	namespace
+	bool channel_matches(schemata::driver::Connection& connection, schema_kind kind)
 	{
-		// The channel the file was stamped with; nullopt when it has no stamp yet (a new or empty file).
-		std::optional<std::string> stamped_channel(schemata::driver::Connection& connection)
+		if (!schemata::table_exists(connection, environment_table))
 		{
-			if (!schemata::table_exists(connection, environment_table))
-			{
-				return std::nullopt;
-			}
-			const auto statement = connection.prepare(std::format("SELECT channel FROM {} WHERE id = ?", environment_table));
-			statement->bind(0, environment_row_id);
-			if (!statement->step())
-			{
-				return std::nullopt;
-			}
-			return statement->get_string(0);
+			return true;
 		}
+		const auto statement = connection.prepare(std::format("SELECT channel FROM {} WHERE id = ?", environment_table));
+		statement->bind(0, environment_row_id);
+		if (!statement->step())
+		{
+			return true;
+		}
+		const std::string stamped = statement->get_string(0);
+		const std::string_view channel = hb::shared::version::channel_name();
+		if (stamped == channel)
+		{
+			return true;
+		}
+		hb::logger::error("database: {0} was created by a {1} server, this one is {2}; give this server its own {0} file "
+			"(paths.databases.{0})", database_key(kind), stamped, channel);
+		return false;
+	}
 
-		// Run between the schema pass and the seed: a new file gets this build's channel.
-		void stamp_channel(schemata::driver::Connection& connection)
-		{
-			const auto statement = connection.prepare(std::format(
-				"INSERT INTO {0} (id, channel, created_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM {0} WHERE id = ?)",
-				environment_table));
-			const std::int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
-				std::chrono::system_clock::now().time_since_epoch()).count();
-			statement->bind(0, environment_row_id);
-			statement->bind(1, hb::shared::version::channel_name());
-			statement->bind(2, now);
-			statement->bind(3, environment_row_id);
-			static_cast<void>(statement->step());
-		}
+	void stamp_channel(schemata::driver::Connection& connection)
+	{
+		const auto statement = connection.prepare(std::format(
+			"INSERT INTO {0} (id, channel, created_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM {0} WHERE id = ?)",
+			environment_table));
+		const std::int64_t now = std::chrono::duration_cast<std::chrono::seconds>(
+			std::chrono::system_clock::now().time_since_epoch()).count();
+		statement->bind(0, environment_row_id);
+		statement->bind(1, hb::shared::version::channel_name());
+		statement->bind(2, now);
+		statement->bind(3, environment_row_id);
+		static_cast<void>(statement->step());
 	}
 
 	std::filesystem::path migrations_dir(const std::filesystem::path& root, schema_kind kind)
@@ -63,14 +66,10 @@ namespace hb::server::db
 
 	bool ensure_world(schemata::driver::Connection& connection, const std::filesystem::path& migrations)
 	{
-		const std::string_view channel = hb::shared::version::channel_name();
 		try
 		{
-			const std::optional<std::string> stamped = stamped_channel(connection);
-			if (stamped && *stamped != channel)
+			if (!channel_matches(connection, schema_kind::world))
 			{
-				hb::logger::error("database: world was created by a {} server, this one is {}; give this server its own "
-					"world file (paths.databases.world)", *stamped, channel);
 				return false;
 			}
 
@@ -126,11 +125,12 @@ namespace hb::server::db
 	{
 		return [root = std::move(root)](schema_kind kind, schemata::driver::Connection& connection)
 		{
-			if (kind != schema_kind::world)
+			switch (kind)
 			{
-				return true;
+			case schema_kind::world: return ensure_world(connection, migrations_dir(root, kind));
+			case schema_kind::gamedata: return ensure_gamedata(connection, std::filesystem::path(war_files_dir));
+			default: return true;
 			}
-			return ensure_world(connection, migrations_dir(root, kind));
 		};
 	}
 

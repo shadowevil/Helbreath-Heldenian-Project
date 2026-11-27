@@ -334,6 +334,9 @@
     <ClInclude Include="server_log_channels.h" />
     <ClInclude Include="db\database_set.h" />
     <ClInclude Include="db\content_reader.h" />
+    <ClInclude Include="db\gamedata_schema.h" />
+    <ClInclude Include="db\table_builder.h" />
+    <ClInclude Include="db\war_state.h" />
     <ClInclude Include="db\world_content.h" />
     <ClInclude Include="db\world_model.h" />
     <ClInclude Include="db\world_schema.h" />
@@ -381,6 +384,8 @@
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="db\database_set.cpp" />
     <ClCompile Include="db\content_reader.cpp" />
+    <ClCompile Include="db\gamedata_schema.cpp" />
+    <ClCompile Include="db\war_state.cpp" />
     <ClCompile Include="db\world_content.cpp" />
     <ClCompile Include="db\world_model.cpp" />
     <ClCompile Include="db\world_schema.cpp" />

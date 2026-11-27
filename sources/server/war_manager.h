@@ -26,8 +26,9 @@ public:
 	void sync_middleland_map_info();
 	void select_crusade_duty_handler(int client_h, int duty);
 	void check_crusade_result_calculation(int client_h);
-	bool read_crusade_guid_file(const char* fn);
-	void create_crusade_guid(uint32_t crusade_guid, int winner_side);
+	// Crusade, apocalypse and heldenian GUIDs and winners from the Schemata gamedata database
+	// (paths.databases.gamedata, db/gamedata.db by default; HH-0147); called once at game start.
+	void load_war_state();
 	void check_commander_construction_point(int client_h);
 	bool set_construction_kit(int map_index, int dX, int dY, int type, int time_cost, int client_h);
 
@@ -63,7 +64,6 @@ public:
 	void global_end_heldenian_mode();
 	void local_end_heldenian_mode();
 	bool update_heldenian_status();
-	void create_heldenian_guid(uint32_t heldenian_guid, int winner_side);
 	void manual_start_heldenian_mode(int client_h, char* data, size_t msg_size);
 	void manual_end_heldenian_mode(int client_h, char* data, size_t msg_size);
 	bool notify_heldenian_winner();
@@ -80,9 +80,6 @@ public:
 	void global_end_apocalypse_mode();
 	void local_end_apocalypse();
 	void local_start_apocalypse(uint32_t apocalypse_guid);
-	bool read_apocalypse_guid_file(const char* fn);
-	bool read_heldenian_guid_file(const char* fn);
-	void create_apocalypse_guid(uint32_t apocalypse_guid);
 
 	// ========================================================================
 	// Energy Sphere & Occupy Territory

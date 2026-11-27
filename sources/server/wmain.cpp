@@ -21,6 +21,7 @@
 #include "server_log_channels.h"
 #include "version.h"
 #include "db/database_set.h"
+#include "db/war_state.h"
 #include "db/world_content.h"
 #include "db/world_schema.h"
 
@@ -236,9 +237,12 @@ int main(int argc, char** argv)
 		hb::logger::shutdown();
 		return 1;
 	}
-	// the content loaders read world.db through this connection; taken back before every schemata_databases.close()
+	// the content loaders read world.db, and the war state lives in gamedata.db, through these connections; both are
+	// taken back before every schemata_databases.close()
 	hb::server::db::set_world_content(schemata_databases.connection(hb::server::db::schema_kind::world),
 		database_files.path(hb::server::db::schema_kind::world));
+	hb::server::db::set_gamedata_connection(schemata_databases.connection(hb::server::db::schema_kind::gamedata),
+		database_files.path(hb::server::db::schema_kind::gamedata));
 
 	// Create I/O service pool
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
@@ -249,6 +253,7 @@ int main(int argc, char** argv)
 	if (!G_pGame->init()) {
 		hb::logger::error("Server initialization failed");
 		hb::server::db::set_world_content(nullptr, {});
+		hb::server::db::set_gamedata_connection(nullptr, {});
 		schemata_databases.close();
 		hb::logger::shutdown();
 		delete G_pGame;
@@ -329,6 +334,7 @@ int main(int argc, char** argv)
 	G_pIOPool = nullptr;
 
 	hb::server::db::set_world_content(nullptr, {});
+	hb::server::db::set_gamedata_connection(nullptr, {});
 	schemata_databases.close();
 
 	hb::logger::shutdown();

@@ -1040,7 +1040,8 @@ bool CGame::init()
 		return false;
 	}
 
-	// gamedata.db: the operator tables (they leave it in HH-0146)
+	// the generated gamedata.db beside the server (not paths.databases.gamedata): the operator tables, until they move
+	// to player.db (HH-0146)
 	{
 		sqlite3* operator_db = nullptr;
 		std::string operator_db_path;
@@ -12428,9 +12429,7 @@ void CGame::on_start_game_signal()
 
 	m_war_manager->link_strike_point_map_index();
 
-	m_war_manager->read_crusade_guid_file("GameData/CrusadeGUID.txt");
-	m_war_manager->read_apocalypse_guid_file("GameData/ApocalypseGUID.txt");
-	m_war_manager->read_heldenian_guid_file("GameData/HeldenianGUID.txt");
+	m_war_manager->load_war_state();
 
 	hb::logger::log("Game server activated");
 
