@@ -359,3 +359,5 @@ The HP, MP and SP numbers sit centred up and down in their gauges at every UI sc
 The HUD button tooltips (System Menu and the others) stay inside the window at every UI scale (HH-0174).
 
 Moving characters and creatures are drawn at the time the frame is expected on screen rather than when it was prepared (HH-0140), so with vsync or a frame cap each frame moves them by an even amount; a step now starts exactly where the last one ended.
+
+Testing builds: an animation tuning view (HH-0140) holds one creature on its own clock to play any action at 1/2, 1/4 or 1/8 speed, pause, step to a frame and reload the animation timings live, through the agent bridge (anim_tune). Release builds are unchanged.

@@ -220,6 +220,7 @@ namespace hb::client
 		bool run_close_window(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_set_audio(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 		bool run_frame_trace(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
+		bool run_anim_tune(const json& id, const json& args, CGame& active_game, json& result, std::string& error);
 
 		// world: a tile's centre, the tile under a point, the entities on a loaded map cell
 		bool tile_point(CGame& active_game, int tile_x, int tile_y, json& point, bool& on_screen) const;

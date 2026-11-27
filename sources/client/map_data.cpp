@@ -10,6 +10,10 @@
 #include "benchmark.h"
 #include "entity_motion.h"
 #include "animation/animation_data.h"
+#include "claude_testing.h"
+#ifdef DEF_CLAUDE_TESTING
+#include "animation/tuning.h"
+#endif
 #include "game/action/action_timing.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
@@ -190,6 +194,9 @@ void CMapData::init()
 		m_object_id_cache_loc_x[x] = 0;
 		m_object_id_cache_loc_y[x] = 0;
 	}
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::animation::tuning::get().forget(); // the tiles it held are gone with the map
+#endif
 }
 
 CMapData::~CMapData()
@@ -1260,6 +1267,14 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 				// The animator advances by elapsed ms at the clip's frame time through the shared status rule (HH-0140).
 				const hb::client::animation::play_modifiers modifiers{ m_data[dX][dY].m_status.attack_delay,
 					m_data[dX][dY].m_status.frozen, m_data[dX][dY].m_status.haste, m_game->m_player->m_skill_mastery[4] == 100 };
+#ifdef DEF_CLAUDE_TESTING
+				// The tuning view's held entity plays its clip on the view's clock, with no frame events and no finish
+				// handling (HH-0140 G4 S5)
+				if (hb::client::animation::tuning::get().drive(m_data[dX][dY], real_time, modifiers))
+				{
+					continue;
+				}
+#endif
 				const bool frame_changed = m_data[dX][dY].m_animation.update(time, modifiers);
 				frame_time = static_cast<uint32_t>(m_data[dX][dY].m_animation.frame_ms());
 
@@ -1346,6 +1361,9 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 				}
 			}
 		}
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::animation::tuning::get().end_pass();
+#endif
 	if (auto_update)
 	{
 		S_dwUpdateTime = time;

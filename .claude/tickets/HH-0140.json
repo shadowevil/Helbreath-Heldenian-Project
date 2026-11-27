@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:12:21Z",
-  "updated": "2026-11-27T08:02:40Z",
+  "updated": "2026-11-27T08:23:13Z",
   "links": {
     "commits": [
       "11aef10a",
@@ -46,6 +46,16 @@
       "author": "pm",
       "at": "2026-11-27T08:02:40Z",
       "body": "G3 S2 code committed d23de4b0 after two Opus review rounds (PASS WITH NITS). Acceptance (even per-frame speed vs present time) cannot be measured over RDP: present never blocks, so the measurement equals the present jitter. User decision needed: a different criterion, or a check on a machine with real vsync (relates HH-0154). Step G3 S2 stays active until then."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T08:17:44Z",
+      "body": "**G4 S5 (S2a) cycle ready for review, 2026-11-27** (client editor; uncommitted; checkpoint ad157d9c for map_data.cpp, agent_bridge.cpp/.h; new header-only `sources/client/animation/tuning.h`).\n\n- Tuning view, Debug builds only (DEF_CLAUDE_TESTING): one entity is held by object id and its tile's animator plays a chosen action and facing on the view's own clock (speed 1-1000%, pause, scrub to a frame, loop or hold the last frame). The world keeps real time; a server action on the held entity is overridden on the next update. A held tile fires no frame events and skips the finish handling (a Dying preview never turns the entity into a corpse). The local player cannot be held (d-040).\n- Bridge command `anim_tune` {action: hold | set | release | reload | status}; reload takes a path (default contents/animations.json) and replays the held clip.\n- Live check (measured, port 8897, a Rabbit, owner type 55; dwell is the median time between frame changes in frame_trace):\n  - damage clip at 100%: 100.2 ms per frame (data 100);\n  - 25%: 401.3 ms;\n  - paused: 0 frame changes in 2 s;\n  - scrub to 5: frame 5;\n  - scrub to 40: clamped to frame 7;\n  - Dying without loop: 149.9 ms (data 150), ends on frame 10, and the entity is still listed alive;\n  - reload of a copy at 200 ms: 199.4 ms;\n  - a malformed copy: load false, error logged, 200.3 ms kept;\n  - a shortened copy (4 frames): a scrub at 7 shows 3, then plays frames 0-3;\n  - release: back to the stop and move clips (2 frames under the short copy);\n  - reload of the default file: 1800 of 1800 cells again. No crash and no other warnings or errors.\n- Shortened reload and sprite bounds (verified by code read and live): an animator caches the clip length at play(), so a clip already playing keeps its old length after a reload. Every sprite draw bounds-checks the frame (sfml_sprite.cpp: 190, 213, 531, 603). Nothing drew outside its clip after the short reload.\n- Unverified live: the local-player refusal (the bridge does not expose the player's object id; code read only)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T08:23:13Z",
+      "body": "**G4 S5 review fixes, 2026-11-27** (client editor; review PASS WITH NITS; uncommitted; tuning.h checkpoint 1c09ed67).\n- The tuning include in map_data.cpp is under `DEF_CLAUDE_TESTING`, after `claude_testing.h`.\n- A hold and its pending stop now last only while their entity is there. object_frame_counter calls `end_pass()`, and an id not driven in that pass is let go (removed, replaced or out of the view). CMapData::init (the map change) calls `forget()`. A held id that comes back on another owner type is let go. Pending stops are a small list, so hold(A), hold(B), release puts both back on their own clips.\n- Re-check, measured on port 8897 with two Slimes:\n  - hold A: A plays action 6 and status shows it driven;\n  - release: A is back on stop or move (actions 0 and 1);\n  - hold A, hold B, release: both are back on 0 and 1;\n  - hold of a missing id (65000): let go after one pass (object_id 0, driven false).\n- Not done (optional nit): restricting `reload` paths to contents/. The live test reloads scratch copies by absolute path, so that test would have to write into game/client/contents. The command is Debug-only."
     }
   ],
   "goals": [
@@ -155,8 +165,8 @@
         {
           "id": "S2",
           "title": "Debug tuning view (slow, scrub, live reload)",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-27T08:03:05Z",
           "done": null
         },
         {
@@ -172,6 +182,20 @@
           "status": "done",
           "started": "2026-11-27T06:42:15Z",
           "done": "2026-11-27T07:16:33Z"
+        },
+        {
+          "id": "S5",
+          "title": "S2a Tuning mechanism: hold one entity (speed, pause, scrub), bridge commands, live reload, sprite bounds on a shortened clip",
+          "status": "active",
+          "started": "2026-11-27T08:07:14Z",
+          "done": null
+        },
+        {
+          "id": "S6",
+          "title": "S2b CControls tuning panel over the same state (Debug only)",
+          "status": "pending",
+          "started": null,
+          "done": null
         }
       ]
     },

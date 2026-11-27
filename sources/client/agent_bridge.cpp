@@ -22,6 +22,8 @@
 #include "owner_type.h"
 #include "map_data.h"
 #include "frame_trace.h"
+#include "animation/animation_data.h"
+#include "animation/tuning.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -212,6 +214,7 @@ namespace hb::client
 		{"close_window", &agent_bridge::run_close_window, "name dialog_id"},
 		{"set_audio", &agent_bridge::run_set_audio, "master music effects"},
 		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max object_id"},
+		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3098,6 +3101,98 @@ namespace hb::client
 		result["capacity"] = trace.capacity();
 		result["held"] = trace.held();
 		result["recorded"] = trace.recorded();
+		return true;
+	}
+
+	// anim_tune (HH-0140 G4 S5): the animation tuning view. hold {object_id, anim, dir, speed_pct, loop} plays one
+	// entity's clip on the view's clock; set {speed_pct, paused, loop, frame} changes it (frame scrubs, paused);
+	// release gives the entity back; reload {path} reloads the clip library (default contents/animations.json);
+	// status reports. Every reply carries the view's state.
+	bool agent_bridge::run_anim_tune(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		namespace anim = hb::client::animation;
+		anim::tuning& view = anim::tuning::get();
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		int speed_pct = static_cast<int>(std::lround(view.speed() * 100.0));
+		bool loop = view.loop();
+		if (!read_int(args, "speed_pct", false, 1, 1000, speed_pct, error) || !read_bool(args, "loop", loop, error))
+		{
+			return true;
+		}
+		if (name == "hold")
+		{
+			int object_id = 0;
+			int anim_action = 0;
+			int dir = 5;
+			if (!read_int(args, "object_id", true, 1, UINT16_MAX, object_id, error)
+				|| !read_int(args, "anim", true, 0, hb::client::config::TotalAction - 1, anim_action, error)
+				|| !read_int(args, "dir", false, 1, 8, dir, error))
+			{
+				return true;
+			}
+			if (!in_world(active_game))
+			{
+				error = "not in the world";
+				return true;
+			}
+			// d-040: the local player's controller keeps its own timeline
+			if (object_id == active_game.m_player->m_player_object_id)
+			{
+				error = "the local player cannot be held";
+				return true;
+			}
+			view.hold(static_cast<uint16_t>(object_id), anim_action, static_cast<hb::shared::direction::direction>(dir),
+				speed_pct / 100.0, loop);
+		}
+		else if (name == "set")
+		{
+			bool paused = view.paused();
+			int frame = -1;
+			if (!read_bool(args, "paused", paused, error) || !read_int(args, "frame", false, 0, INT8_MAX, frame, error))
+			{
+				return true;
+			}
+			view.set_speed(speed_pct / 100.0);
+			view.set_loop(loop);
+			view.set_paused(paused);
+			if (frame >= 0)
+			{
+				view.seek(frame);
+			}
+		}
+		else if (name == "release")
+		{
+			view.release();
+		}
+		else if (name == "reload")
+		{
+			const auto path = args.find("path");
+			if (path != args.end() && !path->is_null() && !path->is_string())
+			{
+				error = "'path' must be a string";
+				return true;
+			}
+			const std::string file = path != args.end() && path->is_string() ? path->get<std::string>()
+				: std::string("contents/animations.json");
+			result["loaded"] = anim::library::get().load(file);
+			view.restart();
+		}
+		else if (name != "status")
+		{
+			error = "'action' must be \"hold\", \"set\", \"release\", \"reload\" or \"status\"";
+			return true;
+		}
+		result["object_id"] = view.object_id();
+		result["anim"] = view.action();
+		result["dir"] = static_cast<int>(view.dir());
+		result["speed_pct"] = static_cast<int>(std::lround(view.speed() * 100.0));
+		result["paused"] = view.paused();
+		result["loop"] = view.loop();
+		result["driven"] = view.driven();
+		result["frame"] = view.frame();
+		result["frame_ms"] = view.frame_ms();
+		result["view_ms"] = round_ms(view.view_ms());
 		return true;
 	}
 }
