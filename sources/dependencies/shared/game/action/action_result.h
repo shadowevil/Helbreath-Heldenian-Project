@@ -19,8 +19,6 @@ namespace action_result
 	{
 		accepted = 0,
 		too_early,          // server clock: the action budget is spent (rolling budget past its allowance)
-		client_clock_fast,  // client clock: time_ms gap below the action's floor (3.82 frequency checks)
-		batch_too_fast,     // client clock: 7 swings faster than 7 swing times (3.82 batch check)
 	};
 }
 
@@ -30,8 +28,6 @@ constexpr std::string_view to_string(action_result::type result)
 	{
 	case action_result::accepted:          return "accepted";
 	case action_result::too_early:         return "too_early";
-	case action_result::client_clock_fast: return "client_clock_fast";
-	case action_result::batch_too_fast:    return "batch_too_fast";
 	}
 	return "unknown";
 }

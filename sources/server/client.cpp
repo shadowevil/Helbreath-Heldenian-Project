@@ -256,17 +256,12 @@ CClient::CClient(asio::io_context& ctx)
 
 	m_special_ability_equip_pos  = 0;
 
-	m_move_msg_recv_count   = 0;
-	m_attack_msg_recv_count = 0;
-	m_run_msg_recv_count    = 0;
 	m_skill_msg_recv_count  = 0;
 
 	m_alter_item_drop_index = -1;
 
 	m_auto_exp_amount = 0;
 	m_war_contribution = 0;
-
-	m_move_last_action_time = m_run_last_action_time = m_attack_last_action_time = 0;
 
 	m_initial_check_time_received = 0;
 	m_initial_check_time = 0;
@@ -303,7 +298,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_hero_armor_bonus = 0;
 
 	m_is_being_resurrected = false;
-	m_magic_confirm = false;
 	m_magic_item = false;
 	m_spell_count = 0;
 	m_magic_pause_time = false;

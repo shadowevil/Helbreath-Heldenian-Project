@@ -48,11 +48,8 @@ public:
 	bool create_new_party();
 
 	// Hack Checkers
-	uint32_t m_magic_freq_time, m_move_freq_time, m_attack_freq_time;
-	bool m_is_move_blocked, m_magic_item;
+	bool m_magic_item;
 	hb::server::action::action_state m_action_state; // server-clock action timeline and budget (action pipeline)
-	uint32_t client_time;
-	bool m_magic_confirm;
 	int m_spell_count;
 	bool m_magic_pause_time;
 	//int m_iUninteruptibleCheck;
@@ -308,8 +305,7 @@ public:
 	
 	int   m_last_damage;
 
-	int   m_move_msg_recv_count, m_attack_msg_recv_count, m_run_msg_recv_count, m_skill_msg_recv_count;
-	uint32_t m_move_last_action_time, m_run_last_action_time, m_attack_last_action_time;
+	int   m_skill_msg_recv_count;
 
 	int   m_special_ability_time;
 	bool  m_is_special_ability_enabled;
@@ -350,7 +346,6 @@ public:
 
 	// 2.06
 	bool m_is_player_civil;
-	bool m_is_attack_mode_change;
 
 	// New 06/05/2004
 	// Party Stuff

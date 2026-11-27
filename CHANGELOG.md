@@ -490,3 +490,5 @@ More 3.82 ice (HH-0225, HH-0226): monsters with ice spells cast them and can fre
 Server-clock action timing (HH-0202): the server times walking, running, attacks and casts by its own clock only and no longer trusts the client's clock; a refused action always says how long to wait.
 
 Ice back to the original game (d-055): the ice GBH freeze, ice weapons freezing monsters and monsters casting the ice line spell were 3.82 private-server additions and are removed; the 3.82 ice resist roll and monsters' single-target ice spell stay.
+
+Cleanup (HH-0229): the server's old client-clock timing fields and checks are removed.

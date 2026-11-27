@@ -388,7 +388,6 @@ void MagicManager::player_magic_finish(player_cast_context& c)
 // Marks the cast confirmed and unpaused; the caster must exist and be initialised.
 bool MagicManager::player_magic_admit(player_cast_context& c)
 {
-	m_game->m_client_list[c.client_h]->m_magic_confirm = true;
 	m_game->m_client_list[c.client_h]->m_magic_pause_time = false;
 
 	if (m_game->m_client_list[c.client_h] == 0) return false;
@@ -462,7 +461,6 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 {
 	if (((c.time - m_game->m_client_list[c.client_h]->m_recent_attack_time) < 1000) && (c.item_effect == 0)) {
 		hb::logger::warn<log_channel::security>("Fast cast detection: IP={} player={}, magic casting too fast", m_game->m_client_list[c.client_h]->m_ip_address, m_game->m_client_list[c.client_h]->m_char_name);
-		m_game->m_client_list[c.client_h]->m_magic_confirm = false;
 		return false;
 	}
 	m_game->m_client_list[c.client_h]->m_recent_attack_time = c.time;
@@ -530,13 +528,6 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	// Reject spell if the cast was interrupted by damage (sentinel value -1)
 	if ((c.item_effect == false) && (m_game->m_client_list[c.client_h]->m_spell_count == -1)) {
 		m_game->m_client_list[c.client_h]->m_spell_count = 0;
-		return false;
-	}
-
-	if ((m_game->m_client_list[c.client_h]->m_spell_count > 1) && (c.item_effect == false)) {
-		hb::logger::warn<log_channel::security>("Spell hack: IP={} player={}, casting without precast", m_game->m_client_list[c.client_h]->m_ip_address, m_game->m_client_list[c.client_h]->m_char_name);
-		m_game->m_client_list[c.client_h]->m_spell_count = 0;
-		m_game->m_client_list[c.client_h]->m_magic_confirm = false;
 		return false;
 	}
 
@@ -2935,31 +2926,6 @@ void MagicManager::get_magic_ability_handler(int client_h)
 	m_game->m_client_list[client_h]->m_skill_mastery[4] = 20;
 	m_game->send_notify_msg(0, client_h, Notify::Skill, 4, m_game->m_client_list[client_h]->m_skill_mastery[4], 0, 0);
 	m_game->m_skill_manager->check_total_skill_mastery_points(client_h, 4);
-}
-
-bool MagicManager::check_client_magic_frequency(int client_h, uint32_t client_time)
-{
-	uint32_t time_gap;
-
-	if (m_game->m_client_list[client_h] == 0) return false;
-
-	if (m_game->m_client_list[client_h]->m_magic_freq_time == 0)
-		m_game->m_client_list[client_h]->m_magic_freq_time = client_time;
-	else {
-		time_gap = client_time - m_game->m_client_list[client_h]->m_magic_freq_time;
-		m_game->m_client_list[client_h]->m_magic_freq_time = client_time;
-
-		if ((time_gap < 1500) && (m_game->m_client_list[client_h]->m_magic_confirm)) {
-			hb::logger::warn<log_channel::security>("Speed cast: IP={} player={}, irregular casting rate", m_game->m_client_list[client_h]->m_ip_address, m_game->m_client_list[client_h]->m_char_name);
-		}
-
-		m_game->m_client_list[client_h]->m_spell_count--;
-		if (m_game->m_client_list[client_h]->m_spell_count < 0)
-			m_game->m_client_list[client_h]->m_spell_count = 0;
-		m_game->m_client_list[client_h]->m_magic_confirm = false;
-	}
-
-	return false;
 }
 
 void MagicManager::reload_magic_configs()
