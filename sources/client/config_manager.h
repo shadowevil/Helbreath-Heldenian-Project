@@ -96,6 +96,11 @@ public:
 	bool is_background_fps_throttle_enabled() const { return m_background_fps_throttle; }
 	void set_background_fps_throttle_enabled(bool enabled);
 
+	// Anti-aliasing strengths in percent, each one of render::aa_strength_steps (HH-0206); the renderer applies them
+	// (IRenderer::set_anti_aliasing), this only persists them
+	const hb::shared::render::anti_aliasing& get_anti_aliasing() const { return m_anti_aliasing; }
+	void set_anti_aliasing(const hb::shared::render::anti_aliasing& strengths);
+
 	// Reduced motion - disables camera shake effects
 	bool is_reduced_motion_enabled() const { return m_reduced_motion; }
 	void set_reduced_motion_enabled(bool enabled);
@@ -156,6 +161,7 @@ private:
 	bool m_tile_grid;
 	bool m_patching_grid;
 	bool m_reduced_motion;
+	hb::shared::render::anti_aliasing m_anti_aliasing;
 	bool m_toggle_to_chat;
 	int m_minimap_zoom_level;
 

@@ -12,6 +12,10 @@
 #include "panel_kit.h"
 #include "ccontrols.h"
 #include "screen_on_game.h"
+#include "item_tooltip.h"
+#include "game_fonts.h"
+#include "common_types.h"
+#include "text_lib.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -19,6 +23,8 @@
 #include <ctime>
 #include <format>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace render = hb::shared::render;
 using hb::client::kit_rect;
@@ -56,6 +62,16 @@ namespace
 	constexpr int footer_button_y = 266;
 	constexpr int title_y = 22;   // the sprite title's cap top (measured, HH-0065)
 	constexpr int list_rows = 8;
+
+	// ---- Anti-aliasing row hints, broken into tooltip lines: the world's is Helbreath-SDL's (HB-0396); the UI's says
+	// what the shader here covers (SFMLSprite pixel art drawn magnified, not text or draw_texture_region kit panels)
+	constexpr const char* world_aa_hint = "How much the world's pixel edges are smoothed as it is scaled up.\n"
+		"0% keeps them crisp, 100% gives the softest look.";
+	constexpr const char* ui_aa_hint = "Smooths the stepped edges of item icons and other pixel-art\n"
+		"sprites drawn scaled up. Text and panel frames are not affected.";
+	constexpr int hint_mouse_gap_x = 12;   // the hint box's corner from the mouse, below and right of the cursor
+	constexpr int hint_mouse_gap_y = 18;
+	constexpr int hint_padding_x = 6;      // item_tooltip's own padding, for the edge clamp
 
 	// ---- The keep-or-revert popup (mockup b2 panel 3), centred on the menu
 	constexpr int popup_w = 315;
@@ -388,6 +404,44 @@ cc::dropdown* DialogBox_SysMenu::add_dropdown(cc::panel* page, const char* text,
 	return list;
 }
 
+cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, const char* text, const char* hint,
+	int render::anti_aliasing::* field)
+{
+	cc::dropdown* list = add_dropdown(page, text, [field](int i)
+	{
+		render::anti_aliasing strengths = config_manager::get().get_anti_aliasing();
+		strengths.*field = render::aa_strength_steps[static_cast<size_t>(std::clamp(i, 0,
+			static_cast<int>(render::aa_strength_steps.size()) - 1))];
+		config_manager::get().set_anti_aliasing(strengths);
+		if (render::IRenderer* renderer = render::Renderer::get())
+			renderer->set_anti_aliasing(strengths);
+	});
+	std::vector<std::string> options;
+	for (const int step : render::aa_strength_steps)
+		options.push_back(std::format("{}%", step));
+	list->set_options(std::move(options));
+	list->set_tooltip(hint);
+	m_label_links.back().first->set_tooltip(hint);
+	return list;
+}
+
+void DialogBox_SysMenu::draw_hint(const char* hint) const
+{
+	item_tooltip box;
+	int widest = 0;
+	for (std::string_view rest = hint; !rest.empty();)
+	{
+		const size_t end = rest.find('\n');
+		const std::string line(rest.substr(0, end));
+		widest = (std::max)(widest, hb::shared::text::measure_text(GameFont::Default, line.c_str()).width);
+		box.add_line(line, GameColors::UIWhite);
+		rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
+	}
+	// Beside the mouse, kept inside the logical screen on the right
+	const int x = (std::min)(hb::shared::input::get_mouse_x() + hint_mouse_gap_x, LOGICAL_WIDTH() - widest - hint_padding_x * 2);
+	box.draw((std::max)(0, x), hb::shared::input::get_mouse_y() + hint_mouse_gap_y, render::Renderer::get());
+}
+
 void DialogBox_SysMenu::add_info(cc::panel* page, const char* text, std::function<std::string()> value)
 {
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
@@ -481,6 +535,8 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 	// On = a zoomed tier (mid or in), off = the whole map
 	check("Map Zoom", [] { return config_manager::get().get_minimap_zoom_level() > 0; },
 		[](bool on) { config_manager::get().set_minimap_zoom_level(on ? 1 : 0); });
+	m_world_aa = add_aa_row(page, "World Anti-Aliasing", world_aa_hint, &render::anti_aliasing::world);
+	m_ui_aa = add_aa_row(page, "UI Anti-Aliasing", ui_aa_hint, &render::anti_aliasing::ui);
 
 	add_heading(page, "Interface");
 	check("Show FPS", [] { return config_manager::get().is_show_fps_enabled(); },
@@ -684,6 +740,13 @@ void DialogBox_SysMenu::sync_controls()
 	m_window_border->set_checked(current.windowed_borderless);
 	enable(*m_window_border, current.mode == render::window_mode::windowed && m_staged.mode == render::window_mode::windowed);
 	m_detail->set_selected(config_manager::get().get_detail_level());
+	const auto step_row = [](int strength)
+	{
+		const auto at = std::ranges::find(render::aa_strength_steps, render::snap_aa_strength(strength));
+		return static_cast<int>(at - render::aa_strength_steps.begin());
+	};
+	m_world_aa->set_selected(step_row(config_manager::get().get_anti_aliasing().world));
+	m_ui_aa->set_selected(step_row(config_manager::get().get_anti_aliasing().ui));
 
 	for (auto& [label, control] : m_label_links)
 		label->set_enabled(control->is_enabled());
@@ -921,6 +984,8 @@ void DialogBox_SysMenu::on_draw()
 		draw(kit, "field_label", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
 	m_controls.render();
+	if (const char* hint = m_controls.active_tooltip(); hint && !any_list_open())
+		draw_hint(hint);
 }
 
 bool DialogBox_SysMenu::on_click()

@@ -84,6 +84,12 @@ private:
 	cc::dropdown* add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change);
 	void add_info(cc::panel* page, const char* text, std::function<std::string()> value);
 	void add_volume(cc::panel* page, const char* text, volume_row row);
+	// An anti-aliasing strength row (HH-0206): a dropdown of the steps writing one field, applied at once, its hint
+	// a tooltip on the row
+	cc::dropdown* add_aa_row(cc::panel* page, const char* text, const char* hint,
+		int hb::shared::render::anti_aliasing::* field);
+	// The hovered row's tooltip, beside the mouse (lines split at '\n')
+	void draw_hint(const char* hint) const;
 
 	// ---- Per frame
 	void update_controls();
@@ -143,6 +149,8 @@ private:
 	cc::dropdown* m_aspect = nullptr;
 	cc::check_box* m_window_border = nullptr;
 	cc::dropdown* m_detail = nullptr;
+	cc::dropdown* m_world_aa = nullptr;   // anti-aliasing strengths, one row per render::aa_strength_steps choice
+	cc::dropdown* m_ui_aa = nullptr;
 	std::vector<cc::dropdown*> m_lists;   // every dropdown, for the open-list checks
 	// Check boxes mirroring a setting: the getter re-reads it every frame
 	std::vector<std::pair<cc::check_box*, std::function<bool()>>> m_checks;

@@ -32,6 +32,10 @@ public:
     bool is_fullscreen() const override;
     bool is_fullscreen_stretch() const override;
 
+    // Anti-aliasing (HH-0206): the world composite and magnified UI art through the banded-sample shader
+    void set_anti_aliasing(const hb::shared::render::anti_aliasing& strengths) override;
+    hb::shared::render::anti_aliasing get_anti_aliasing() const override { return m_anti_aliasing; }
+
     // Frame Management
     void begin_frame() override;
     void end_frame() override;
@@ -166,6 +170,11 @@ public:
 
     // Additive offset shader for PutTransSpriteRGB emulation
     const sf::Shader* get_additive_offset_shader() const;
+
+    // The UI anti-aliasing shader for one alpha-blended screen-space draw of texture under wants_ui_smoothing,
+    // its uniforms set for that texture; nullptr at UI strength 100 (the texture's plain bilinear) or without shaders.
+    // A draw at 1:1 or minified passes through the shader unchanged.
+    const sf::Shader* ui_aa_shader(const sf::Texture& texture);
 
     // src (texels, a negative size mirrors) with each edge that lies inside the texture pulled in half a texel:
     // a smooth draw of an atlas piece that is scaled then never samples its neighbours or the gap beside it.
@@ -321,5 +330,17 @@ private:
     // Additive offset shader (PutTransSpriteRGB emulation)
     sf::Shader m_additive_offset_shader;
     bool m_additive_offset_shader_loaded = false;
+
+    // Anti-aliasing (HH-0206): one banded-sample program, an instance each for the world composite and the UI
+    // so neither re-sets the other's uniforms. Without them every strength draws plain bilinear.
+    void load_aa_shaders();
+    void update_aa_uniforms();
+    // The shader's band uniform for a strength: output px and texels, for an art pixel art_pixel_texels wide
+    static sf::Glsl::Vec2 aa_band(int strength, float art_pixel_texels);
+    hb::shared::render::anti_aliasing m_anti_aliasing;
+    sf::Shader m_world_aa_shader;
+    sf::Shader m_ui_aa_shader;
+    bool m_aa_shaders_loaded = false;
+    sf::Vector2u m_ui_aa_texture_size;   // the texture_size the UI instance holds, so a run of draws sets it once
 
 };

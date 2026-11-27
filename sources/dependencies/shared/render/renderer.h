@@ -9,6 +9,7 @@
 #include "native_types.h"
 #include "game_geometry.h"
 #include "primitive_types.h"
+#include "display_settings.h"   // anti_aliasing (IRenderer::set_anti_aliasing)
 #include <cstdint>
 #include <functional>
 
@@ -40,6 +41,12 @@ public:
     // that shapes its output: a fullscreen mode, and whether its aspect stretches
     virtual bool is_fullscreen() const = 0;
     virtual bool is_fullscreen_stretch() const = 0;
+
+    // ============== Anti-Aliasing ==============
+    // Applies from the next draw; each strength is snapped to aa_strength_steps. A backend without the means
+    // keeps its plain smooth filtering at every strength (never nearest, d-050).
+    virtual void set_anti_aliasing(const anti_aliasing& strengths) { (void)strengths; }
+    virtual anti_aliasing get_anti_aliasing() const { return {}; }
 
     // ============== Frame Management ==============
     virtual void begin_frame() = 0;      // ClearBackBuffer

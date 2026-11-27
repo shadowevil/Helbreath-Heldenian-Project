@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <initializer_list>
 #include <thread>
 
 // Fragment shader: adds a flat color offset to each pixel before output.
@@ -35,6 +36,73 @@ void main()
     pixel.rgb = clamp(pixel.rgb + colorOffset, 0.0, 1.0);
     pixel.a *= gl_Color.a;
     gl_FragColor = pixel;
+}
+)glsl";
+
+// Fragment shader: the anti-aliased sample (HH-0206), after Helbreath-SDL's banded_sample (HB-0396). Every texel
+// seam gets a blend band, eased by smoothstep below full strength: band.x output px plus band.y texels, at most
+// max_band texels (one art pixel: 1 for UI art, the world supersample for the world target). The band is a box that
+// wide centred on the output pixel, so it treats every seam alike and needs no art-pixel grid: art drawn on any
+// texel (the ground at the camera's sub-pixel origin, an entity on whole pixels) is smoothed the same. Every tap is
+// premultiplied, so a transparent neighbour never darkens an edge. An axis not magnified starts from a one-texel
+// band, not eased (plain linear at 0%). Drawn with each art pixel 1:1 or smaller it is the texture's own sampling;
+// it is never nearest (d-050).
+static constexpr const char* aa_sample_frag_src = R"glsl(
+uniform sampler2D texture;
+uniform vec2 texture_size;
+uniform vec2 band;
+uniform float max_band;
+uniform float ease;
+
+const float magnified_below = 0.99;
+const float base_level_bias = -16.0;
+
+vec4 premultiplied(vec2 texel)
+{
+    vec4 c = texture2D(texture, texel / texture_size, base_level_bias);
+    return vec4(c.rgb * c.a, c.a);
+}
+
+// The shares of the texels before, at and after `position` along one axis under a box `width` texels wide (at most
+// 2) centred on it. Each side's share is at most a half; eased, it follows smoothstep, which at a width of one
+// texel or less is the eased seam ramp of the one seam the box crosses.
+vec3 box_weights(float position, float width, float eased)
+{
+    float from_edge = fract(position);
+    float half_width = 0.5 * width;
+    float before = clamp(half_width - from_edge, 0.0, 1.0) / width;
+    float after = clamp(from_edge + half_width - 1.0, 0.0, 1.0) / width;
+    before = mix(before, smoothstep(0.0, 1.0, before), eased);
+    after = mix(after, smoothstep(0.0, 1.0, after), eased);
+    return vec3(before, 1.0 - before - after, after);
+}
+
+vec4 box_row(vec2 centre, vec3 w)
+{
+    return w.x * premultiplied(centre - vec2(1.0, 0.0)) + w.y * premultiplied(centre)
+         + w.z * premultiplied(centre + vec2(1.0, 0.0));
+}
+
+void main()
+{
+    vec2 uv = gl_TexCoord[0].xy;
+    vec4 plain = texture2D(texture, uv);
+    vec2 texel = uv * texture_size;
+
+    vec2 per_pixel = max(fwidth(texel), vec2(1.0e-5));
+    vec2 magnified = step(per_pixel, vec2(magnified_below));
+    vec2 one_pixel = mix(vec2(1.0), per_pixel, magnified);
+    vec2 width = min(band.x * one_pixel + band.y, vec2(max_band));
+    vec2 eased = magnified * ease;
+    vec3 wx = box_weights(texel.x, width.x, eased.x);
+    vec3 wy = box_weights(texel.y, width.y, eased.y);
+    vec2 centre = floor(texel) + 0.5;
+    vec4 result = wy.x * box_row(centre - vec2(0.0, 1.0), wx) + wy.y * box_row(centre, wx)
+                + wy.z * box_row(centre + vec2(0.0, 1.0), wx);
+
+    vec4 straight = result.a > 0.0 ? vec4(result.rgb / result.a, result.a) : vec4(0.0);
+    bool pass_through = all(greaterThanEqual(per_pixel, vec2(magnified_below * max_band)));
+    gl_FragColor = (pass_through ? plain : straight) * gl_Color;
 }
 )glsl";
 
@@ -190,6 +258,8 @@ bool SFMLRenderer::CreateRenderTextures()
         printf("[Shader] WARNING: Failed to load additive offset shader (glare will degrade to plain additive)\n");
     }
 
+    load_aa_shaders();
+
     m_texturesCreated = true;
     return true;
 }
@@ -197,6 +267,63 @@ bool SFMLRenderer::CreateRenderTextures()
 const sf::Shader* SFMLRenderer::get_additive_offset_shader() const
 {
     return m_additive_offset_shader_loaded ? &m_additive_offset_shader : nullptr;
+}
+
+void SFMLRenderer::load_aa_shaders()
+{
+    m_aa_shaders_loaded = sf::Shader::isAvailable()
+        && m_world_aa_shader.loadFromMemory(aa_sample_frag_src, sf::Shader::Type::Fragment)
+        && m_ui_aa_shader.loadFromMemory(aa_sample_frag_src, sf::Shader::Type::Fragment);
+    if (!m_aa_shaders_loaded)
+    {
+        // The closest choice left at every strength: the plain bilinear world composite and UI draws (d-050)
+        hb::logger::warn("Anti-aliasing shader unavailable: the world and UI draw plain bilinear at every strength");
+        return;
+    }
+    for (sf::Shader* shader : {&m_world_aa_shader, &m_ui_aa_shader})
+        shader->setUniform("texture", sf::Shader::CurrentTexture);
+    // UI art: one texel per art pixel, always eased (its 100% draws without the shader)
+    m_ui_aa_shader.setUniform("ease", 1.0f);
+    m_ui_aa_shader.setUniform("max_band", 1.0f);
+    m_ui_aa_texture_size = {};
+    update_aa_uniforms();
+}
+
+sf::Glsl::Vec2 SFMLRenderer::aa_band(int strength, float art_pixel_texels)
+{
+    // (1 - s) output px plus s of an art pixel: 0% the one-px seam, 100% a whole art pixel
+    constexpr float percent_per_unit = 100.0f;
+    const float s = static_cast<float>(strength) / percent_per_unit;
+    return {1.0f - s, s * art_pixel_texels};
+}
+
+void SFMLRenderer::update_aa_uniforms()
+{
+    if (!m_aa_shaders_loaded)
+        return;
+    // The world's 100% blends linearly over one game pixel at every seam: for art on the game-pixel grid that is
+    // plain bilinear of the logical-size world. Its band waits for end_world, which knows the supersample.
+    m_world_aa_shader.setUniform("ease", m_anti_aliasing.world >= hb::shared::render::aa_strength_full ? 0.0f : 1.0f);
+    m_ui_aa_shader.setUniform("band", aa_band(m_anti_aliasing.ui, 1.0f));
+}
+
+void SFMLRenderer::set_anti_aliasing(const hb::shared::render::anti_aliasing& strengths)
+{
+    m_anti_aliasing = {hb::shared::render::snap_aa_strength(strengths.world),
+                       hb::shared::render::snap_aa_strength(strengths.ui)};
+    update_aa_uniforms();
+}
+
+const sf::Shader* SFMLRenderer::ui_aa_shader(const sf::Texture& texture)
+{
+    if (!m_aa_shaders_loaded || m_anti_aliasing.ui >= hb::shared::render::aa_strength_full)
+        return nullptr;
+    if (texture.getSize() != m_ui_aa_texture_size)
+    {
+        m_ui_aa_texture_size = texture.getSize();
+        m_ui_aa_shader.setUniform("texture_size", sf::Glsl::Vec2(sf::Vector2f(m_ui_aa_texture_size)));
+    }
+    return &m_ui_aa_shader;
 }
 
 sf::FloatRect SFMLRenderer::inset_source(sf::FloatRect src, sf::Vector2u texture_size)
@@ -752,10 +879,21 @@ void SFMLRenderer::end_world()
         world_sprite.setPosition(m_world_rect.position);
 
         // The final upscale is always bilinear (d-050); applied only during the composite so internal
-        // logical rendering remains unchanged
+        // logical rendering remains unchanged. The anti-aliasing shader's pass-through reads through it.
         const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(true);
 
-        m_render_window->draw(world_sprite, sf::RenderStates(sf::BlendAlpha));
+        sf::RenderStates states(sf::BlendAlpha);
+        if (m_aa_shaders_loaded)
+        {
+            // A game pixel is m_world_supersample target texels; the band is centred on every texel seam, so the
+            // camera's sub-pixel origin and each entity's whole-pixel origin are smoothed alike (no grid to align)
+            const float art_pixel_texels = static_cast<float>(m_world_supersample);
+            m_world_aa_shader.setUniform("texture_size", sf::Glsl::Vec2(sf::Vector2f(m_world_target.getSize())));
+            m_world_aa_shader.setUniform("max_band", art_pixel_texels);
+            m_world_aa_shader.setUniform("band", aa_band(m_anti_aliasing.world, art_pixel_texels));
+            states.shader = &m_world_aa_shader;
+        }
+        m_render_window->draw(world_sprite, states);
 
         // Restore nearest-neighbor for internal rendering
         const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(false);

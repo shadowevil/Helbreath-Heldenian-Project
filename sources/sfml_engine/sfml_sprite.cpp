@@ -36,12 +36,14 @@ static hb::shared::sprite::BoundRect get_view_bounds(const sf::RenderTarget& tar
 // scaled UI filters bilinear, never nearest (d-050). Bilinear sampling reads half a texel outside the source
 // rect, which would bleed neighbouring frames of packed sheets and seam sliced chrome, so a smoothed draw goes
 // through draw() with its rect's interior edges pulled in half a texel. Needs renderer->wants_ui_smoothing()
-// (screen space, UI scaled) and no m_nearest_filter (the unused bitmap fonts).
+// (screen space, UI scaled) and no m_nearest_filter (the unused bitmap fonts). An alpha-blended draw with no
+// shader of its own also takes the UI anti-aliasing shader (HH-0206), which eases the magnified seams by strength.
 class scoped_ui_smoothing
 {
 public:
-    scoped_ui_smoothing(sf::Texture& texture, const SFMLRenderer* renderer, bool nearest_filter)
+    scoped_ui_smoothing(sf::Texture& texture, SFMLRenderer* renderer, bool nearest_filter)
         : m_texture(texture)
+        , m_renderer(renderer)
         , m_active(!nearest_filter && !texture.isSmooth() && renderer && renderer->wants_ui_smoothing())
     {
         if (m_active)
@@ -75,6 +77,8 @@ public:
         };
         states.transform *= sprite.getTransform();
         states.texture = &m_texture;
+        if (states.shader == nullptr && states.blendMode == sf::BlendAlpha)
+            states.shader = m_renderer->ui_aa_shader(m_texture);
         target.draw(quad, 4, sf::PrimitiveType::TriangleStrip, states);
     }
 
@@ -83,6 +87,7 @@ public:
 
 private:
     sf::Texture& m_texture;
+    SFMLRenderer* m_renderer;
     bool m_active;
 };
 

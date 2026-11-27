@@ -261,4 +261,33 @@ inline const resolution_option* nearest_resolution(const std::vector<resolution_
 	return best;
 }
 
+// Anti-aliasing strength in percent (HH-0206, the Helbreath-SDL steps): how far a magnified pixel-art seam is
+// eased, from 0 (a one-output-pixel seam, sharp but never nearest) to 100 (plain bilinear)
+inline constexpr std::array<int, 6> aa_strength_steps{0, 10, 25, 50, 75, 100};
+constexpr int aa_strength_full = 100;
+constexpr int world_aa_strength_default = 0;
+constexpr int ui_aa_strength_default = 50;
+
+// The step nearest a stored strength, so a hand-edited settings file still lands on an offered choice
+[[nodiscard]] constexpr int snap_aa_strength(int percent)
+{
+	int best = aa_strength_steps[0];
+	for (const int step : aa_strength_steps)
+	{
+		const int distance = step > percent ? step - percent : percent - step;
+		const int best_distance = best > percent ? best - percent : percent - best;
+		if (distance < best_distance)
+			best = step;
+	}
+	return best;
+}
+
+// The two strengths (IRenderer::set_anti_aliasing): the world as it is scaled to the window, and the UI art
+// drawn magnified in screen space
+struct anti_aliasing
+{
+	int world = world_aa_strength_default;
+	int ui = ui_aa_strength_default;
+};
+
 } // namespace hb::shared::render

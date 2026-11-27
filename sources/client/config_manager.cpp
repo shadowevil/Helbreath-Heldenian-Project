@@ -95,6 +95,7 @@ void config_manager::set_defaults()
 	m_tile_grid = false;     // Simple tile grid off by default
 	m_patching_grid = false; // Patching debug grid off by default
 	m_reduced_motion = false;
+	m_anti_aliasing = {};    // world 0%, UI 50%, as Helbreath-SDL
 	m_toggle_to_chat = true; // ON = current behavior (Enter required to chat)
 	m_minimap_zoom_level = 1; // Mid tier by default
 
@@ -297,7 +298,16 @@ bool config_manager::load(const char* filename)
 					: render::aspect_mode::letterbox;
 			}
 			// "upscaleSmoothing" and "fontSmoothing" (the old Antialias Buffer and Antialias Font toggles) are
-			// ignored: the upscale and the bundled font are always smooth (d-050, d-049)
+			// ignored: the upscale and the bundled font are always smooth (d-050, d-049). The anti-aliasing strengths
+			// (HH-0206) are their own keys, each snapped to an offered step
+			if (display.contains("worldAntialiasing"))
+			{
+				m_anti_aliasing.world = render::snap_aa_strength(display["worldAntialiasing"].get<int>());
+			}
+			if (display.contains("uiAntialiasing"))
+			{
+				m_anti_aliasing.ui = render::snap_aa_strength(display["uiAntialiasing"].get<int>());
+			}
 			if (display.contains("reducedMotion"))
 			{
 				m_reduced_motion = display["reducedMotion"].get<bool>();
@@ -371,6 +381,8 @@ bool config_manager::save(const char* filename)
 	j["display"]["refreshRate"] = m_display.refresh_rate;
 	j["display"]["backgroundFpsThrottle"] = m_background_fps_throttle;
 	j["display"]["aspect"] = std::string(render::aspect_mode_key(m_display.aspect));
+	j["display"]["worldAntialiasing"] = m_anti_aliasing.world;
+	j["display"]["uiAntialiasing"] = m_anti_aliasing.ui;
 	j["display"]["reducedMotion"] = m_reduced_motion;
 	j["display"]["toggleToChat"] = m_toggle_to_chat;
 	j["display"]["minimapZoomLevel"] = m_minimap_zoom_level;
@@ -653,6 +665,17 @@ void config_manager::set_reduced_motion_enabled(bool enabled)
 	if (m_reduced_motion != enabled)
 	{
 		m_reduced_motion = enabled;
+		m_dirty = true;
+		save();
+	}
+}
+
+void config_manager::set_anti_aliasing(const render::anti_aliasing& strengths)
+{
+	const render::anti_aliasing snapped{render::snap_aa_strength(strengths.world), render::snap_aa_strength(strengths.ui)};
+	if (snapped.world != m_anti_aliasing.world || snapped.ui != m_anti_aliasing.ui)
+	{
+		m_anti_aliasing = snapped;
 		m_dirty = true;
 		save();
 	}
