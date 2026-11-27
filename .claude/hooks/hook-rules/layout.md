@@ -1,0 +1,10 @@
+# Layout
+
+- `server_guard.py` - the one PreToolUse entry point (S1), for `Bash|PowerShell|mcp__terminal__run_in_terminal|Monitor`; `hooklib/procs.py` lists running processes by image name without spawning anything.
+- `doc_size_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit`; `--self-test` runs every rule's cases plus an end-to-end run (never touches the real log).
+- `hooklib/paths.py` - project root (`CLAUDE_PROJECT_DIR`, else the event `cwd`) and anchored relative-path matching. `hooklib/output.py` - ASCII text, locked log append with a 2 MB cap and one rotation, the PostToolUse context JSON.
+- `RULES.md` - the index of rule docs; each rule's full text is in `hook-rules/<id>-<name>.md` (this file is `hook-rules/layout.md`).
+- `rules/<action>/<id>_<name>.py` - one module per rule: its check, message and `SELF_TEST` cases. `rules/__init__.py` collects them.
+- `replay_d1.py` - read-only replay over the project's transcripts. `doc_size_exempt.txt` - D1's documented exceptions.
+- Hits go to `.claude/hooks/log/doc_size_hits.jsonl` (gitignored). Everything is stdlib only, fails open and prints ASCII; nothing blocks.
+

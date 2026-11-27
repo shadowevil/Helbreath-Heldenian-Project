@@ -1,5 +1,5 @@
 """PostToolUse entry point for Write|Edit|MultiEdit: rule F1, no nearest-neighbour scaling of the UI or
-the screen (see rules/write/f1_no_nearest_scaling.py and RULES.md).
+the screen (see rules/write/f1_no_nearest_scaling.py and hook-rules/f1-no-nearest-scaling.md).
 
 Never blocks (PostToolUse cannot deny) and fails open: any error exits 0 silently.
   default         LOG-ONLY: a hit appends one row to <root>/.claude/hooks/log/filter_hits.jsonl.

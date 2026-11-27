@@ -1,6 +1,6 @@
 """PreToolUse entry point for Bash|PowerShell|mcp__terminal__run_in_terminal|Monitor: rule S1, only
 the coordinator runs a game server, one at a time (see rules/execute/s1_one_server_coordinator.py,
-hooklib/procs.py and RULES.md).
+hooklib/procs.py and hook-rules/s1-one-server.md).
 
 Fails open: any error exits 0 silently.
   default         LOG-ONLY: a launch match appends one row to <root>/.claude/hooks/log/server_hits.jsonl

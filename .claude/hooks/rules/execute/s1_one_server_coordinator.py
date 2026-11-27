@@ -32,6 +32,7 @@ PS_JOIN_RE = re.compile(r"Start-Process\s+(-FilePath\s+)?\(\s*Join-Path\s[^)]*?(
 SCRIPT_HEAD_RE = re.compile(r"\.(sh|bash|py|ps1|cmd|bat)$", re.I)
 SCRIPT_EXT_RE = re.compile(r"\.(sh|bash|py|ps1|cmd|bat)([\"'\s;|&)]|$)", re.I)
 EXEMPT_SCRIPTS = {"check_server_template.py"}      # product tool: runs Server.exe --write-config-template
+TICKET_CLI_RE = re.compile(r"(^|/)(tickets/(tickets|author)\.py|tickets\.py)$", re.I)   # HH-0197 N1: prose args only
 EXEMPT_ARGS = {"--write-config-template"}           # a template dump, not a running server
 KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "!"}
 NON_START_VERBS ={"stop", "status", "kill", "wait", "tail", "logs", "log", "pid", "--stop", "--status"}
@@ -398,7 +399,7 @@ def _hit(out, ctx, finding):
 
 def _script(script, args, out, ctx, via):
     b = basename(script)
-    if b.lower() in EXEMPT_SCRIPTS or any(a[0].lower() in EXEMPT_ARGS for a in args):
+    if b.lower() in EXEMPT_SCRIPTS or TICKET_CLI_RE.search(script.replace("\\", "/")) or any(a[0].lower() in EXEMPT_ARGS for a in args):
         return
     if args and args[0][0].lower() in NON_START_VERBS:
         return                                   # srv_ctl.py stop <pid>: a control call, not a start
@@ -464,6 +465,90 @@ def _py_code_lines(lines):
         s = _PY_STR.sub("''", s)
         out.append(s.split("#", 1)[0])
     return out
+
+
+NON_LAUNCH_PROGS = {"git", "grep", "egrep", "fgrep", "rg", "findstr", "tasklist", "taskkill", "pgrep",
+                    "pkill", "wmic", "ls", "dir", "cat", "type", "echo", "file", "ldd", "stat", "head", "tail",
+                    "cp", "copy", "mv", "move", "rm", "del", "sha256sum", "certutil", "tar", "diff", "cmp"}
+_FIRST_LIT = re.compile(r"""^\s*(?:\w+\s*=\s*)?[\[(]*\s*[rRbBuUfF]{0,2}(["'])(.*?)\1""", re.S)
+
+
+def _first_arg(code, start):
+    """Text of the first argument of the call whose '(' is at code[start]; runs to the end of the
+    code when the scan cannot close it (the caller then treats it as naming everything)."""
+    depth, quote, i = 0, "", start + 1
+    while i < len(code):
+        c = code[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = ""
+        elif c in "\"'":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == "," and depth == 0:
+            break
+        i += 1
+    return code[start + 1:i]
+
+
+_PLAIN_LIT = re.compile(r"(?<!\w)[rRbBuU]{0,2}('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")")
+_LIT_SHELL = re.compile(r"^\s*(?:\w+\s*=\s*)?[\[(]?[\s,]*[\])]?\s*$")
+
+
+def _pure_literal(arg):
+    """True when the argument is only plain string literals (one string, or a flat list or tuple of
+    them): no f-string, name, '+', conditional or call, so its value is what it reads as."""
+    return bool(_LIT_SHELL.match(_PLAIN_LIT.sub("", arg)))
+
+
+def _benign_head(arg):
+    """True when the spawn's first argument is a literal command whose program only inspects or
+    copies (git, tasklist, taskkill ...), so a server name after it is an operand, not a launch.
+    A list form is judged by its first element; a shell string by every segment."""
+    m = _FIRST_LIT.match(arg)
+    if not m or not _pure_literal(arg):
+        return False                             # no literal head, or a computed argument: cannot tell
+    lit, listed = m.group(2), bool(re.match(r"\s*(?:\w+\s*=\s*)?[\[(]", arg))
+    segs = [lit] if listed else re.split(r"[;&|]+", lit)
+    for seg in segs:
+        toks = seg.split()
+        if not toks:
+            continue
+        prog = basename(toks[0]).lower()
+        prog = prog[:-4] if prog.endswith(".exe") else prog
+        if prog not in NON_LAUNCH_PROGS or is_server(toks[0]):
+            return False
+    return True
+
+
+def inline_spawns_server(code, live):
+    """HH-0197 N2: the server name must sit in the spawn's own first argument, and not behind a
+    program that only names it (git grep, tasklist, taskkill /IM). A spawn word without a call
+    (Start-Process inside a string) or a first argument with no literal (a variable) cannot be
+    judged, so it keeps the old rule: the name anywhere in the code. Returns the name or None."""
+    if not SPAWN_RE.search(live) or not SERVER_TEXT_RE.search(code):
+        return None
+    for m in SPAWN_RE.finditer(code):
+        j = m.end()
+        while j < len(code) and code[j] in " \t":
+            j += 1
+        if j >= len(code) or code[j] != "(":
+            return SERVER_TEXT_RE.search(code).group(1)
+        arg = _first_arg(code, j)
+        hit = SERVER_TEXT_RE.search(arg)
+        if hit:
+            if not _benign_head(arg):
+                return hit.group(1)
+        elif not _pure_literal(arg):             # computed first argument (+, name, f-string): old rule
+            return SERVER_TEXT_RE.search(code).group(1)
+    return None
 
 
 def body_launches(text, name):
@@ -645,8 +730,8 @@ def _prog(toks, ps, depth, out, ctx):
             if o in ("-c", "-e", "--eval"):
                 code = rest[i + 1][0] if i + 1 < len(rest) else ""
                 live = "\n".join(_py_code_lines(code.splitlines())) if key != "node" else code
-                if SPAWN_RE.search(live) and SERVER_TEXT_RE.search(code):   # spawn in code, name anywhere
-                    b = SERVER_TEXT_RE.search(code).group(1)
+                b = inline_spawns_server(code, live)       # name in the spawn's first argument
+                if b:
                     _hit(out, ctx, {"kind": "inline_spawn", "binary": b, "confidence": MEDIUM})
                 return
             if o == "-m":
@@ -885,6 +970,55 @@ body={"C:/p/go.py":"import subprocess\nsubprocess.Popen([\"Server.exe\"])\n"}
 print(s1.classify("python go.py", False, read_script=body.get, cwd="C:/p")) ' ''', None, None),
     ("S2: ps prose argument", True,
      r'''python .claude\tools\tickets\author.py --title "never start C:\p\game\server\Server.exe from an agent"''', None, None),
+]
+
+SELF_TEST += [
+    # HH-0197 N1: the ticket CLIs take prose; a server path in a body or comment is not a launch
+    ("N1: tickets.py comment naming a server path", False, "python .claude/tools/tickets/tickets.py comment HH-1 game/server/Server.exe", None, None),
+    ("N1: author.py title naming a server path", False, "python .claude/tools/tickets/author.py --title ./HelbreathServer", None, None),
+    ("N1: tickets.py bare name, ps", True, r"python tickets.py comment HH-1 C:\p\game\server\Server.exe", None, None),
+    ("N1: other script with a server path still fires", False, "python .claude/tools/other.py game/server/Server.exe", MEDIUM, "script_arg"),
+    ("N1: scratch author.py outside tickets/ still fires", False, "python .claude/scratch/x/author.py game/server/Server.exe", MEDIUM, "script_arg"),
+    ("N1: tickets/ look-alike file still fires", False, "python .claude/scratch/tickets_x/mytickets.py game/server/Server.exe", MEDIUM, "script_arg"),
+    # HH-0197 N2: the spawn must run the server, not a program that merely names it
+    ("N2: spawn git grep naming the server", False,
+     r'''python -c "import subprocess; subprocess.run(['git','grep','-n','x','game/server/Server.exe'])"''', None, None),
+    ("N2: spawn tasklist filter", False,
+     r'''python -c "import subprocess; subprocess.run(['tasklist','/FI','IMAGENAME eq Server.exe'])"''', None, None),
+    ("N2: spawn taskkill /IM string", False,
+     r'''python -c "import os; os.system('taskkill /F /IM Server.exe')"''', None, None),
+    ("N2: spawn shell pipeline of inspectors", False,
+     r'''python -c "import os; os.system('tasklist | grep -i server.exe')"''', None, None),
+    ("N2: spawn of another program, name in a later call", False,
+     r'''python -c "import subprocess; subprocess.run(['ls']); print('Server.exe')"''', None, None),
+    ("N2: list form launch", False, r'''python -c "import subprocess; subprocess.Popen(['game/server/Server.exe'])"''', MEDIUM, "inline_spawn"),
+    ("N2: list form launch with args", False,
+     r'''python -c "import subprocess; subprocess.Popen([r'C:\p\Server.exe', '--port', '9'], cwd='C:/p')"''', MEDIUM, "inline_spawn"),
+    ("N2: string form launch", False, r'''python -c "import os; os.system('start Server.exe')"''', MEDIUM, "inline_spawn"),
+    ("N2: cmd /c wrapper launch", False,
+     r'''python -c "import subprocess; subprocess.Popen(['cmd','/c','start','Server.exe'])"''', MEDIUM, "inline_spawn"),
+    ("N2: inspector then launch in one string", False,
+     r'''python -c "import os; os.system('git status && ./Server.exe')"''', MEDIUM, "inline_spawn"),
+    ("N2: variable first argument keeps old rule", False,
+     r'''python -c "import subprocess; exe='Server.exe'; subprocess.Popen([exe])"''', MEDIUM, "inline_spawn"),
+    ("N2: Start-Process inside a powershell string", False,
+     r'''python -c "import subprocess; subprocess.run(['powershell','-c','Start-Process Server.exe'])"''', MEDIUM, "inline_spawn"),
+    ("N2: launch after a harmless spawn", False,
+     r'''python -c "import subprocess; subprocess.run(['git','status']); subprocess.Popen(['Server.exe'])"''', MEDIUM, "inline_spawn"),
+    ("N2: mixed literal plus variable first argument", False,
+     r'''python -c "import subprocess; n='Server.exe'; subprocess.Popen(['./'+n])"''', MEDIUM, "inline_spawn"),
+    ("N2: f-string first argument", False,
+     r'''python -c "import subprocess; n='Server.exe'; subprocess.Popen(f'./{n}')"''', MEDIUM, "inline_spawn"),
+    ("N2: git list concatenated with the server", False,
+     r'''python -c "import subprocess; subprocess.Popen(['git'] + ['Server.exe'])"''', MEDIUM, "inline_spawn"),
+    ("N2: conditional first argument", False,
+     r'''python -c "import subprocess; x=1; subprocess.Popen('git status' if x else 'Server.exe')"''', MEDIUM, "inline_spawn"),
+    ("N2: find -exec can launch", False,
+     r'''python -c "import subprocess; subprocess.run(['find','.','-exec','Server.exe','{}',';'])"''', MEDIUM, "inline_spawn"),
+    ("N2: computed inspector argument, no server name", False,
+     r'''python -c "import subprocess; subprocess.run(['git','status']); subprocess.run(['ls'])"''', None, None),
+    ("N2: path dir named git is still a launch", False,
+     r'''python -c "import subprocess; subprocess.Popen(['C:/git/Server.exe'])"''', MEDIUM, "inline_spawn"),
 ]
 
 # (name, ps, command, expected stops_first, expected stop_pids)
