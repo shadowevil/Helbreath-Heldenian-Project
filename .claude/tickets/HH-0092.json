@@ -1,7 +1,7 @@
 {
   "id": "HH-0092",
   "summary": "Retire the old game_dialogs sheets for the panel kit",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-25T20:24:09Z",
-  "updated": "2026-11-27T10:41:54Z",
+  "updated": "2026-11-27T10:44:26Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "941d01d0"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -29,7 +31,7 @@
       "HH-0098"
     ]
   },
-  "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n\n**2026-11-27:** G7 S3 ticked on HH-0098's live two-player trade check (tester, 2026-11-27; crops build/screenshots/ui-sweep/hh0098_trade_ta.jpg, _tb.jpg). All sub-tickets closed; G9 whole-task check next.\n",
+  "body": "The user, 2026-11-25, sheet by sheet: \"001 - The kit should have all of these\" (HH-0091); \"002 - We can recreate those too\"; \"003 - Should already exist minus the glowing + - buttons - which we can add to the kit and recreate the rest\"; \"004 - The dialog can go as we can recreate it - but the rest can stay.\"; \"005 - that's fine\"; \"006 - We can recreate that as well\"; \"010 - we can remove this entirely since the kit already includes that too\".\n\nSub-tickets block this task, one per sheet; HH-0091 is sheet 001. Sheet 005 is already an empty placeholder. Sheets 007 (exchange window) and 008 (mouse cursor) await the user's ruling.\n\n**Done when:** every live use draws from the kit at the same place and with the same look, the sheet's retired frames are no longer loaded, retired images are archived byte-identical to working/archive/interface/game_dialogs/ with empty manifest placeholders, both builds are clean, and in-client screenshots of each affected dialog are attached.\n\n**Update, 2026-11-25:** sheet 006 stays (HH-0096 won't do); sheet 007 is to be recreated (new sub-ticket). Sheet 008 (mouse cursor) has no ruling and stays.\n\n**Ruling, 2026-11-25:** the user: \"008 - stays because we already updated those\". The mouse cursor sheet stays.\n\n**2026-11-27:** G7 S3 ticked on HH-0098's live two-player trade check (tester, 2026-11-27; crops build/screenshots/ui-sweep/hh0098_trade_ta.jpg, _tb.jpg). All sub-tickets closed; G9 whole-task check next.\n\n**Closed, 2026-11-27:** G9 S1 every live use draws from the kit (only game_dialogs 4 and 6 load; retired sheets are empty placeholders; 11 archives byte-identical). G9 S2 both builds clean; 21 in-client screenshots in build/screenshots/hh0092/ (1.3 MB) covering sheets 001/010, 002, 003, 004, 007 (fresh two-client trade). Shop minus placement matches 3.82 (derived); rendered gap unverified (no 3.82 shot). Test-tool cautions from review: dialog_test item_upgrade does not lock the item (don't move it while open); level_up pending + a confirm click sends the fake allocation; run restore promptly. Commit 941d01d0.\n",
   "comments": [
     {
       "author": "client",
