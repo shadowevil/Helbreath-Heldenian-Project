@@ -1,0 +1,25 @@
+{
+  "id": "HH-0194",
+  "summary": "Login Poll() runs and restarts the shared asio pool context on the main thread",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    10,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:59:39Z",
+  "updated": "2026-11-27T12:59:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0191",
+      "HH-0192"
+    ]
+  },
+  "body": "ASIOSocket::Poll (sources/dependencies/shared/net/asio_socket.cpp:59-60, as of 2026-11-27) calls m_ioContext.poll() and then restart() on the socket's io_context. Login sockets are built on G_pIOPool->get_context() (game.cpp:498, :621), the shared pool context whose threads run() it (io_service_pool.cpp:30). So every login poll can run game sockets' async handlers on the main thread, and restart() is called on a context other threads are running, which is outside asio's contract (a work guard keeps run() alive).\n\nNot reproduced; how many pool threads run, and whether main-thread handler runs have caused faults, is unverified.\n\n**Done when:** login polling no longer runs or restarts the shared pool context (for example, a non-blocking read path that does not touch the io_context, or a dedicated context for login sockets), and a scratch session (logins plus play) runs clean on Windows and Linux.\n\nSource: HH-0191 Opus review, 2026-11-27.\n"
+}

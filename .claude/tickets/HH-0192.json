@@ -1,0 +1,24 @@
+{
+  "id": "HH-0192",
+  "summary": "Login slot never freed when the peer closes without sending (Poll misses the close)",
+  "status": "in_progress",
+  "severity": "high",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    10,
+    1
+  ],
+  "author": "pm",
+  "created": "2026-11-27T12:58:34Z",
+  "updated": "2026-11-27T12:58:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0191"
+    ]
+  },
+  "body": "A login connection that closes without sending anything is never noticed, so its _lclients slot stays taken for the server's lifetime (measured by the HH-0191 editor on a scratch server, 2026-11-27: 21 of 21 silent connect-and-close cycles stayed live on the fixed build).\n\nCause (code read): ASIOSocket::Poll (sources/dependencies/shared/net/asio_socket.cpp:110-128 as of 2026-11-27) only detects the peer's close inside on_read, and on_read runs only when available() > 0; after the peer closes, available() returns 0 with no error. MaxClientLoginSock is 2000 (game.h:66), so 2000 silent connections fill every login slot and lock out logins. Predates HH-0190/HH-0191.\n\n**Done when:** Poll detects a closed peer when available() is 0 (a non-blocking read_some reporting EOF, or would-block for a live peer), the slot is freed, and a scratch server shows N silent connect-and-close cycles returning the live login count to zero while a normal login still works.\n\nSource: HH-0191 editor report, 2026-11-27.\n"
+}
