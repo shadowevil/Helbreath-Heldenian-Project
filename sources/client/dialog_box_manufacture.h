@@ -65,7 +65,7 @@ public:
 	int m_progress{};
 	char m_anim_frame{};
 	char m_result_flag{};
-	char m_result_value{};
+	int m_result_value{};    // the product's purity, or its completion - 100 (-100..100)
 	char m_recipe_valid{};
 	// manufacture_done: the built item's type, which picks the purity or completion line. Kept apart from the
 	// slots, which hold inventory indices (HH-0073)
