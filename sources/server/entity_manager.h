@@ -230,6 +230,24 @@ public:
 
 private:
     // ========================================================================
+    // npc_magic_handler's stages (HH-0135): admit -> power -> the spell's effect (one per magic type) -> pay and
+    // show. npc_magic_admit returns false where the 3.82 function returned.
+    // ========================================================================
+    struct npc_cast_context;
+    bool npc_magic_admit(npc_cast_context& c);
+    void npc_magic_power(npc_cast_context& c);
+    void npc_magic_invisibility(npc_cast_context& c);
+    void npc_magic_hold(npc_cast_context& c);
+    void npc_magic_damage_linear(npc_cast_context& c);
+    void npc_magic_damage_spot(npc_cast_context& c);
+    void npc_magic_hp_up_spot(npc_cast_context& c);
+    void npc_magic_damage_area(npc_cast_context& c);
+    void npc_magic_damage_area_no_spot(npc_cast_context& c);
+    void npc_magic_sp_down_area(npc_cast_context& c);
+    void npc_magic_sp_up_area(npc_cast_context& c);
+    void npc_magic_pay_and_show(npc_cast_context& c);
+
+    // ========================================================================
     // Internal Helpers
     // ========================================================================
 

@@ -465,27 +465,40 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	after_resolve(game, client_h, *route, request);
 }
 
+namespace
+{
+	struct npc_step_result
+	{
+		char map_index;
+		short from_x, from_y, to_x, to_y;
+	};
+
+	// Moves npc_h one tile toward dir on its map: the tile owners, then its position and facing.
+	npc_step_result step_npc(CGame& game, int npc_h, hb::shared::direction::direction dir)
+	{
+		CNpc& npc = *game.m_npc_list[npc_h];
+		npc_step_result step{npc.m_map_index, npc.m_x, npc.m_y, npc.m_x, npc.m_y};
+		hb::shared::direction::ApplyOffset(dir, step.to_x, step.to_y);
+
+		CMap& map = *game.m_map_list[step.map_index];
+		map.clear_owner(0, static_cast<short>(npc_h), hb::shared::owner_class::Npc, step.from_x, step.from_y);
+		map.set_owner(static_cast<short>(npc_h), hb::shared::owner_class::Npc, step.to_x, step.to_y);
+		npc.m_x = step.to_x;
+		npc.m_y = step.to_y;
+		npc.m_dir = dir;
+		return step;
+	}
+}
+
 void npc_move(CGame& game, int npc_h, hb::shared::direction::direction dir)
 {
-	CNpc& npc = *game.m_npc_list[npc_h];
-	const short from_x = npc.m_x;
-	const short from_y = npc.m_y;
-	short to_x = from_x;
-	short to_y = from_y;
-	hb::shared::direction::ApplyOffset(dir, to_x, to_y);
-
-	CMap& map = *game.m_map_list[npc.m_map_index];
-	map.clear_owner(0, static_cast<short>(npc_h), hb::shared::owner_class::Npc, from_x, from_y);
-	map.set_owner(static_cast<short>(npc_h), hb::shared::owner_class::Npc, to_x, to_y);
-	npc.m_x = to_x;
-	npc.m_y = to_y;
-	npc.m_dir = dir;
+	const npc_step_result step = step_npc(game, npc_h, dir);
 
 	// Listeners run before the broadcast, as for players.
 	const entity_ref actor = health::npc(npc_h);
 	reaction_bus& bus = reactions();
 	bus.on_action_started.emit({game, actor, Type::Move, GameClock::GetTimeMS()});
-	bus.on_moved.emit({game, actor, Type::Move, npc.m_map_index, from_x, from_y, npc.m_map_index, to_x, to_y});
+	bus.on_moved.emit({game, actor, Type::Move, step.map_index, step.from_x, step.from_y, step.map_index, step.to_x, step.to_y});
 	broadcast_motion(game, actor, Type::Move, {});
 }
 
@@ -507,6 +520,16 @@ void npc_attack(CGame& game, int npc_h, const npc_attack_request& request)
 	case npc_resolve::none:
 		break;
 	}
+}
+
+void npc_knockback(CGame& game, int npc_h, hb::shared::direction::direction dir)
+{
+	const npc_step_result step = step_npc(game, npc_h, dir);
+
+	const entity_ref actor = health::npc(npc_h);
+	reactions().on_moved.emit({game, actor, Type::DamageMove, step.map_index, step.from_x, step.from_y, step.map_index,
+		step.to_x, step.to_y});
+	broadcast_motion(game, actor, Type::Move, {});
 }
 
 } // namespace hb::server::action

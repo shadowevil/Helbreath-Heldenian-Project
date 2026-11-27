@@ -58,5 +58,36 @@ public:
 	bool pk_log(int action, int attacker_h, int victum_h, char * npc);
 
 private:
+	// calculate_attack_effect's stages (HH-0135), in the order it runs them: attacker -> target -> hit chance ->
+	// base damage -> hit roll -> landed bonuses -> strike (player or NPC: modifiers, the HP funnel, the outcome) ->
+	// weapon wear. A bool stage returns false where the 3.82 function returned 0. The reactions that follow the
+	// HP change or a miss are listeners (action/reactions.cpp).
+	struct attack_context;
+	bool attack_attacker(attack_context& c);
+	bool attack_target(attack_context& c);
+	bool attack_hit_chance(attack_context& c);
+	void attack_base_damage(attack_context& c);
+	bool attack_landed_bonuses(attack_context& c);
+	bool attack_strike_player(attack_context& c);
+	void attack_absorb_player(attack_context& c);
+	void attack_attacker_ability(attack_context& c);
+	void attack_target_ability(attack_context& c);
+	void attack_wear_armor(attack_context& c);
+	void attack_strip_protect_player(attack_context& c);
+	void attack_poison_player(attack_context& c);
+	void attack_outcome_player(attack_context& c);
+	void attack_flinch_player(attack_context& c);
+	void attack_release_hold_player(attack_context& c);
+	void attack_charge_super_player(attack_context& c);
+	bool attack_strike_npc(attack_context& c);
+	bool attack_admit_npc(attack_context& c);
+	void attack_damage_npc(attack_context& c);
+	void attack_strip_protect_npc(attack_context& c);
+	bool attack_outcome_npc(attack_context& c);
+	bool attack_flinch_npc(attack_context& c);
+	void attack_release_hold_npc(attack_context& c);
+	void attack_remaining_exp_npc(attack_context& c);
+	void attack_wear_weapon(attack_context& c);
+
 	CGame* m_game = nullptr;
 };

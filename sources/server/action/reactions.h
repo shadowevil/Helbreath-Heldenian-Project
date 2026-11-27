@@ -63,7 +63,8 @@ struct action_started
 	uint32_t at; // server ms
 };
 
-// A motion left the actor on another tile or another map (players: Move, Run, DamageMove, AttackMove; NPCs: Move).
+// A motion left the actor on another tile or another map (players: Move, Run, DamageMove, AttackMove; NPCs: Move,
+// and DamageMove for a knockback).
 struct moved
 {
 	CGame& game;
@@ -76,7 +77,7 @@ struct moved
 };
 
 // An entity's damage reached a target. Emitted only where the hit is known for certain: the HP funnel, for damage
-// with an entity as its source. A miss, which today is decided inside calculate_attack_effect, emits nothing yet.
+// with an entity as its source. A swing's miss is the missed event.
 struct hit
 {
 	CGame& game;
@@ -84,6 +85,14 @@ struct hit
 	entity_ref source;
 	int damage; // as requested, before any clamp; can be 0
 	hp_cause::type cause;
+};
+
+// A swing or shot failed its hit roll (calculate_attack_effect). The source and target existed at the roll.
+struct missed
+{
+	CGame& game;
+	entity_ref target;
+	entity_ref source;
 };
 
 // A target lost HP (the HP funnel, for a requested loss above 0).
@@ -167,6 +176,7 @@ struct reaction_bus
 	channel<action_started> on_action_started;
 	channel<moved> on_moved;
 	channel<hit> on_hit;
+	channel<missed> on_missed;
 	channel<damaged> on_damaged;
 	channel<killed> on_killed;
 	channel<interrupted> on_interrupted;

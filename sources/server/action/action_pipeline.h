@@ -98,4 +98,8 @@ void npc_move(CGame& game, int npc_h, hb::shared::direction::direction dir);
 // Shows the NPC's attack, then resolves it. npc_h must exist.
 void npc_attack(CGame& game, int npc_h, const npc_attack_request& request);
 
+// Knocks npc_h one tile toward dir (a hit's reaction, not an AI motion: moved only, no action_started), shown as a
+// Move as in 3.82. The caller has checked the tile is free and keeps its own dice picks. npc_h must exist.
+void npc_knockback(CGame& game, int npc_h, hb::shared::direction::direction dir);
+
 } // namespace hb::server::action

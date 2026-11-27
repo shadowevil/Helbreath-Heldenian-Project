@@ -1815,308 +1815,65 @@ void CEntityManager::calc_next_waypoint_destination(int npc_h)
 	m_npc_list[npc_h]->m_tmp_error = 0; // @@@ !!! @@@
 }
 
-void CEntityManager::npc_magic_handler(int npc_h, short dX, short dY, short type)
+// npc_magic_handler's working state, shared by its stages (the 3.82 function's locals, unchanged).
+struct CEntityManager::npc_cast_context
 {
+	int npc_h;
+	short dX, dY, type;
+
 	short  owner_h;
 	char   owner_type;
 	int err, sX, sY, tX, tY, result, whether_bonus, magic_attr;
-	bool no_effect = false;
-	uint32_t  time = GameClock::GetTimeMS();
+	bool no_effect;
+	uint32_t  time;
+};
 
-	if (m_npc_list[npc_h] == nullptr) return;
-	if ((dX < 0) || (dX >= m_map_list[m_npc_list[npc_h]->m_map_index]->m_size_x) ||
-		(dY < 0) || (dY >= m_map_list[m_npc_list[npc_h]->m_map_index]->m_size_y)) return;
+void CEntityManager::npc_magic_handler(int npc_h, short dX, short dY, short type)
+{
+	npc_cast_context c{npc_h, dX, dY, type};
+	c.no_effect = false;
+	c.time = GameClock::GetTimeMS();
 
-	if ((type < 0) || (type >= 100))     return;
-	if (m_game->m_magic_config_list[type] == nullptr) return;
+	if (!npc_magic_admit(c)) return;
 
-	if (m_map_list[m_npc_list[npc_h]->m_map_index]->m_is_attack_enabled == false) return;
+	npc_magic_power(c);
 
-	result = m_npc_list[npc_h]->m_magic_hit_ratio;
-
-	whether_bonus = m_game->m_magic_manager->get_weather_magic_bonus_effect(type, m_map_list[m_npc_list[npc_h]->m_map_index]->m_weather_status);
-
-	magic_attr = m_game->m_magic_config_list[type]->m_attribute;
-
-	if (m_game->m_magic_config_list[type]->m_delay_time == 0) {
-		switch (m_game->m_magic_config_list[type]->m_type) {
+	if (m_game->m_magic_config_list[c.type]->m_delay_time == 0) {
+		switch (m_game->m_magic_config_list[c.type]->m_type) {
 		case hb::shared::magic::Invisibility:
-			switch (m_game->m_magic_config_list[type]->m_value_4) {
-			case 1:
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-
-				switch (owner_type) {
-				case hb::shared::owner_class::Player:
-					if (m_game->m_client_list[owner_h] == nullptr) { no_effect = true; break; }
-					if (m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { no_effect = true; break; }
-					m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[type]->m_value_4;
-					m_game->m_status_effect_manager->set_invisibility_flag(owner_h, owner_type, true);
-					m_game->m_combat_manager->remove_from_target(owner_h, hb::shared::owner_class::Player);
-					break;
-
-				case hb::shared::owner_class::Npc:
-					if (m_npc_list[owner_h] == nullptr) { no_effect = true; break; }
-					if (m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { no_effect = true; break; }
-					m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[type]->m_value_4;
-					m_game->m_status_effect_manager->set_invisibility_flag(owner_h, owner_type, true);
-					// NPC    .
-					m_game->m_combat_manager->remove_from_target(owner_h, hb::shared::owner_class::Npc);
-					break;
-				}
-
-				if (!no_effect) {
-					m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Invisibility, time + (m_game->m_magic_config_list[type]->m_last_time * 1000),
-						owner_h, owner_type, 0, 0, 0, m_game->m_magic_config_list[type]->m_value_4, 0, 0);
-
-					if (owner_type == hb::shared::owner_class::Player)
-						m_game->send_notify_msg(0, owner_h, Notify::MagicEffectOn, hb::shared::magic::Invisibility, m_game->m_magic_config_list[type]->m_value_4, 0, 0);
-				}
-				break;
-
-			case 2:
-				// dX, dY  8  Invisibility  Object   .
-				for(int ix = dX - 8; ix <= dX + 8 && !no_effect; ix++)
-					for(int iy = dY - 8; iy <= dY + 8 && !no_effect; iy++) {
-						m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-						if (owner_h != 0) {
-							switch (owner_type) {
-							case hb::shared::owner_class::Player:
-								if (m_game->m_client_list[owner_h] == nullptr) { no_effect = true; break; }
-								if (m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
-									if (m_game->m_client_list[owner_h]->m_type != 66) {
-										m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
-										m_game->m_status_effect_manager->set_invisibility_flag(owner_h, owner_type, false);
-										m_game->m_delay_event_manager->remove_from_delay_event_list(owner_h, owner_type, hb::shared::magic::Invisibility);
-									}
-								}
-								break;
-
-							case hb::shared::owner_class::Npc:
-								if (m_npc_list[owner_h] == nullptr) { no_effect = true; break; }
-								if (m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
-									if (m_game->m_client_list[owner_h]->m_type != 66) {
-										m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
-										m_game->m_status_effect_manager->set_invisibility_flag(owner_h, owner_type, false);
-										m_game->m_delay_event_manager->remove_from_delay_event_list(owner_h, owner_type, hb::shared::magic::Invisibility);
-									}
-								}
-								break;
-							}
-						}
-					}
-				break;
-			}
+			npc_magic_invisibility(c);
 			break;
 
 		case hb::shared::magic::HoldObject:
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false) {
-
-				switch (owner_type) {
-				case hb::shared::owner_class::Player:
-					if (m_game->m_client_list[owner_h] == nullptr) { no_effect = true; break; }
-					if (m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) { no_effect = true; break; }
-					if (m_game->m_client_list[owner_h]->m_add_poison_resistance >= 500) { no_effect = true; break; }
-					m_game->m_client_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = (char)m_game->m_magic_config_list[type]->m_value_4;
-					break;
-
-				case hb::shared::owner_class::Npc:
-					if (m_npc_list[owner_h] == nullptr) { no_effect = true; break; }
-					if (m_npc_list[owner_h]->m_magic_level >= 6) { no_effect = true; break; }
-					if (m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) { no_effect = true; break; }
-					m_npc_list[owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = (char)m_game->m_magic_config_list[type]->m_value_4;
-					break;
-				}
-
-				if (!no_effect) {
-					m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::HoldObject, time + (m_game->m_magic_config_list[type]->m_last_time * 1000),
-						owner_h, owner_type, 0, 0, 0, m_game->m_magic_config_list[type]->m_value_4, 0, 0);
-
-					if (owner_type == hb::shared::owner_class::Player)
-						m_game->send_notify_msg(0, owner_h, Notify::MagicEffectOn, hb::shared::magic::HoldObject, m_game->m_magic_config_list[type]->m_value_4, 0, 0);
-				}
-			}
+			npc_magic_hold(c);
 			break;
 
 		case hb::shared::magic::DamageLinear:
-			sX = m_npc_list[npc_h]->m_x;
-			sY = m_npc_list[npc_h]->m_y;
-
-			for(int i = 2; i < 10; i++) {
-				err = 0;
-				CMisc::GetPoint2(sX, sY, dX, dY, &tX, &tY, &err, i);
-
-				// tx, ty
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, tX, tY);
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, tX, tY);
-				if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-					(m_game->m_client_list[owner_h]->m_hp > 0)) {
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-				}
-
-				// tx-1, ty
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, tX - 1, tY);
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, tX - 1, tY);
-				if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-					(m_game->m_client_list[owner_h]->m_hp > 0)) {
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-				}
-
-				// tx+1, ty
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, tX + 1, tY);
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, tX + 1, tY);
-				if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-					(m_game->m_client_list[owner_h]->m_hp > 0)) {
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-				}
-
-				// tx, ty-1
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, tX, tY - 1);
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, tX, tY - 1);
-				if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-					(m_game->m_client_list[owner_h]->m_hp > 0)) {
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-				}
-
-				// tx, ty+1
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, tX, tY + 1);
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-				m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, tX, tY + 1);
-				if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-					(m_game->m_client_list[owner_h]->m_hp > 0)) {
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-				}
-
-				if ((abs(tX - dX) <= 1) && (abs(tY - dY) <= 1)) break;
-			}
-
-			for(int iy = dY - m_game->m_magic_config_list[type]->m_value_3; iy <= dY + m_game->m_magic_config_list[type]->m_value_3; iy++)
-				for(int ix = dX - m_game->m_magic_config_list[type]->m_value_2; ix <= dX + m_game->m_magic_config_list[type]->m_value_2; ix++) {
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
-					if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-						(m_game->m_client_list[owner_h]->m_hp > 0)) {
-						if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-							m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-					}
-				}
-
-			// dX, dY
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-				m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, false, magic_attr);
-
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, dX, dY);
-			if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-				(m_game->m_client_list[owner_h]->m_hp > 0)) {
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, false, magic_attr);
-			}
+			npc_magic_damage_linear(c);
 			break;
 
 		case hb::shared::magic::DamageSpot:
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-				m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
-
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, dX, dY);
-			if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-				(m_game->m_client_list[owner_h]->m_hp > 0)) {
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
-			}
+			npc_magic_damage_spot(c);
 			break;
 
 		case hb::shared::magic::HpUpSpot:
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			m_game->m_combat_manager->effect_hp_up_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6);
+			npc_magic_hp_up_spot(c);
 			break;
 
 		case hb::shared::magic::DamageArea:
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-				m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
-
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, dX, dY);
-			if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-				(m_game->m_client_list[owner_h]->m_hp > 0)) {
-				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-					m_game->m_combat_manager->effect_damage_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
-			}
-
-			for(int iy = dY - m_game->m_magic_config_list[type]->m_value_3; iy <= dY + m_game->m_magic_config_list[type]->m_value_3; iy++)
-				for(int ix = dX - m_game->m_magic_config_list[type]->m_value_2; ix <= dX + m_game->m_magic_config_list[type]->m_value_2; ix++) {
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot_damage_move(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, dX, dY, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
-					if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-						(m_game->m_client_list[owner_h]->m_hp > 0)) {
-						if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-							m_game->m_combat_manager->effect_damage_spot_damage_move(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, dX, dY, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-					}
-				}
+			npc_magic_damage_area(c);
 			break;
 
 		case hb::shared::magic::DamageAreaNoSpot:
-			for(int iy = dY - m_game->m_magic_config_list[type]->m_value_3; iy <= dY + m_game->m_magic_config_list[type]->m_value_3; iy++)
-				for(int ix = dX - m_game->m_magic_config_list[type]->m_value_2; ix <= dX + m_game->m_magic_config_list[type]->m_value_2; ix++) {
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_damage_spot_damage_move(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, dX, dY, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_dead_owner(&owner_h, &owner_type, ix, iy);
-					if ((owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[owner_h] != nullptr) &&
-						(m_game->m_client_list[owner_h]->m_hp > 0)) {
-						if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-							m_game->m_combat_manager->effect_damage_spot_damage_move(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, dX, dY, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9 + whether_bonus, false, magic_attr);
-					}
-				}
+			npc_magic_damage_area_no_spot(c);
 			break;
 
 		case hb::shared::magic::SpDownArea:
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-				m_game->m_combat_manager->effect_sp_down_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6);
-			for(int iy = dY - m_game->m_magic_config_list[type]->m_value_3; iy <= dY + m_game->m_magic_config_list[type]->m_value_3; iy++)
-				for(int ix = dX - m_game->m_magic_config_list[type]->m_value_2; ix <= dX + m_game->m_magic_config_list[type]->m_value_2; ix++) {
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-					if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[npc_h]->m_dir, owner_h, owner_type, result) == false)
-						m_game->m_combat_manager->effect_sp_down_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9);
-				}
+			npc_magic_sp_down_area(c);
 			break;
 
 		case hb::shared::magic::SpUpArea:
-			m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-			m_game->m_combat_manager->effect_sp_up_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6);
-			for(int iy = dY - m_game->m_magic_config_list[type]->m_value_3; iy <= dY + m_game->m_magic_config_list[type]->m_value_3; iy++)
-				for(int ix = dX - m_game->m_magic_config_list[type]->m_value_2; ix <= dX + m_game->m_magic_config_list[type]->m_value_2; ix++) {
-					m_map_list[m_npc_list[npc_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-					m_game->m_combat_manager->effect_sp_up_spot(npc_h, hb::shared::owner_class::Npc, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_7, m_game->m_magic_config_list[type]->m_value_8, m_game->m_magic_config_list[type]->m_value_9);
-				}
+			npc_magic_sp_up_area(c);
 			break;
 
 		}
@@ -2126,15 +1883,342 @@ void CEntityManager::npc_magic_handler(int npc_h, short dX, short dY, short type
 
 	}
 
+	npc_magic_pay_and_show(c);
+
+}
+
+// Whether the NPC may cast here: it exists, the tile is on the map, the spell exists, attacks are allowed.
+bool CEntityManager::npc_magic_admit(npc_cast_context& c)
+{
+	if (m_npc_list[c.npc_h] == nullptr) return false;
+	if ((c.dX < 0) || (c.dX >= m_map_list[m_npc_list[c.npc_h]->m_map_index]->m_size_x) ||
+		(c.dY < 0) || (c.dY >= m_map_list[m_npc_list[c.npc_h]->m_map_index]->m_size_y)) return false;
+
+	if ((c.type < 0) || (c.type >= 100))     return false;
+	if (m_game->m_magic_config_list[c.type] == nullptr) return false;
+
+	if (m_map_list[m_npc_list[c.npc_h]->m_map_index]->m_is_attack_enabled == false) return false;
+	return true;
+}
+
+// The cast's hit ratio, weather bonus and element.
+void CEntityManager::npc_magic_power(npc_cast_context& c)
+{
+	c.result = m_npc_list[c.npc_h]->m_magic_hit_ratio;
+
+	c.whether_bonus = m_game->m_magic_manager->get_weather_magic_bonus_effect(c.type, m_map_list[m_npc_list[c.npc_h]->m_map_index]->m_weather_status);
+
+	c.magic_attr = m_game->m_magic_config_list[c.type]->m_attribute;
+}
+
+// Invisibility: hides the target (value 4 = 1) or reveals everyone within 8 tiles (2).
+void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
+{
+	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
+	case 1:
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+
+		switch (c.owner_type) {
+		case hb::shared::owner_class::Player:
+			if (m_game->m_client_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { c.no_effect = true; break; }
+			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
+			m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, true);
+			m_game->m_combat_manager->remove_from_target(c.owner_h, hb::shared::owner_class::Player);
+			break;
+
+		case hb::shared::owner_class::Npc:
+			if (m_npc_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+			if (m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { c.no_effect = true; break; }
+			m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
+			m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, true);
+			// NPC    .
+			m_game->m_combat_manager->remove_from_target(c.owner_h, hb::shared::owner_class::Npc);
+			break;
+		}
+
+		if (!c.no_effect) {
+			m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Invisibility, c.time + (m_game->m_magic_config_list[c.type]->m_last_time * 1000),
+				c.owner_h, c.owner_type, 0, 0, 0, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
+
+			if (c.owner_type == hb::shared::owner_class::Player)
+				m_game->send_notify_msg(0, c.owner_h, Notify::MagicEffectOn, hb::shared::magic::Invisibility, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
+		}
+		break;
+
+	case 2:
+		// dX, dY  8  Invisibility  Object   .
+		for(int ix = c.dX - 8; ix <= c.dX + 8 && !c.no_effect; ix++)
+			for(int iy = c.dY - 8; iy <= c.dY + 8 && !c.no_effect; iy++) {
+				m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
+				if (c.owner_h != 0) {
+					switch (c.owner_type) {
+					case hb::shared::owner_class::Player:
+						if (m_game->m_client_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
+							if (m_game->m_client_list[c.owner_h]->m_type != 66) {
+								m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
+								m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, false);
+								m_game->m_delay_event_manager->remove_from_delay_event_list(c.owner_h, c.owner_type, hb::shared::magic::Invisibility);
+							}
+						}
+						break;
+
+					case hb::shared::owner_class::Npc:
+						if (m_npc_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+						if (m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) {
+							if (m_game->m_client_list[c.owner_h]->m_type != 66) {
+								m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
+								m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, false);
+								m_game->m_delay_event_manager->remove_from_delay_event_list(c.owner_h, c.owner_type, hb::shared::magic::Invisibility);
+							}
+						}
+						break;
+					}
+				}
+			}
+		break;
+	}
+}
+
+// Hold: freezes the target unless it resists.
+void CEntityManager::npc_magic_hold(npc_cast_context& c)
+{
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
+
+		switch (c.owner_type) {
+		case hb::shared::owner_class::Player:
+			if (m_game->m_client_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) { c.no_effect = true; break; }
+			if (m_game->m_client_list[c.owner_h]->m_add_poison_resistance >= 500) { c.no_effect = true; break; }
+			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
+			break;
+
+		case hb::shared::owner_class::Npc:
+			if (m_npc_list[c.owner_h] == nullptr) { c.no_effect = true; break; }
+			if (m_npc_list[c.owner_h]->m_magic_level >= 6) { c.no_effect = true; break; }
+			if (m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) { c.no_effect = true; break; }
+			m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
+			break;
+		}
+
+		if (!c.no_effect) {
+			m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::HoldObject, c.time + (m_game->m_magic_config_list[c.type]->m_last_time * 1000),
+				c.owner_h, c.owner_type, 0, 0, 0, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
+
+			if (c.owner_type == hb::shared::owner_class::Player)
+				m_game->send_notify_msg(0, c.owner_h, Notify::MagicEffectOn, hb::shared::magic::HoldObject, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
+		}
+	}
+}
+
+// A line of damage from the NPC to the target, an area around it, then the target tile.
+void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
+{
+	c.sX = m_npc_list[c.npc_h]->m_x;
+	c.sY = m_npc_list[c.npc_h]->m_y;
+
+	for(int i = 2; i < 10; i++) {
+		c.err = 0;
+		CMisc::GetPoint2(c.sX, c.sY, c.dX, c.dY, &c.tX, &c.tY, &c.err, i);
+
+		// tx, ty
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY);
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.tX, c.tY);
+		if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+			(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+		}
+
+		// tx-1, ty
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX - 1, c.tY);
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.tX - 1, c.tY);
+		if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+			(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+		}
+
+		// tx+1, ty
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX + 1, c.tY);
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.tX + 1, c.tY);
+		if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+			(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+		}
+
+		// tx, ty-1
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY - 1);
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.tX, c.tY - 1);
+		if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+			(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+		}
+
+		// tx, ty+1
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY + 1);
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.tX, c.tY + 1);
+		if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+			(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+		}
+
+		if ((abs(c.tX - c.dX) <= 1) && (abs(c.tY - c.dY) <= 1)) break;
+	}
+
+	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
+		for(int ix = c.dX - m_game->m_magic_config_list[c.type]->m_value_2; ix <= c.dX + m_game->m_magic_config_list[c.type]->m_value_2; ix++) {
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+				(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+					m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+			}
+		}
+
+	// dX, dY
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+		m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, false, c.magic_attr);
+
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+		(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, false, c.magic_attr);
+	}
+}
+
+// Damage on the target tile.
+void CEntityManager::npc_magic_damage_spot(npc_cast_context& c)
+{
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+		m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
+
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+		(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
+	}
+}
+
+// Heals the target tile.
+void CEntityManager::npc_magic_hp_up_spot(npc_cast_context& c)
+{
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	m_game->m_combat_manager->effect_hp_up_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6);
+}
+
+// Damage on the target tile, then knockback damage around it.
+void CEntityManager::npc_magic_damage_area(npc_cast_context& c)
+{
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+		m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
+
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+		(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
+	}
+
+	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
+		for(int ix = c.dX - m_game->m_magic_config_list[c.type]->m_value_2; ix <= c.dX + m_game->m_magic_config_list[c.type]->m_value_2; ix++) {
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot_damage_move(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, c.dX, c.dY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+				(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+					m_game->m_combat_manager->effect_damage_spot_damage_move(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, c.dX, c.dY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+			}
+		}
+}
+
+// Knockback damage around the target tile.
+void CEntityManager::npc_magic_damage_area_no_spot(npc_cast_context& c)
+{
+	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
+		for(int ix = c.dX - m_game->m_magic_config_list[c.type]->m_value_2; ix <= c.dX + m_game->m_magic_config_list[c.type]->m_value_2; ix++) {
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_damage_spot_damage_move(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, c.dX, c.dY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if ((c.owner_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.owner_h] != nullptr) &&
+				(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
+				if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+					m_game->m_combat_manager->effect_damage_spot_damage_move(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, c.dX, c.dY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
+			}
+		}
+}
+
+// Drains SP on the target tile and around it.
+void CEntityManager::npc_magic_sp_down_area(npc_cast_context& c)
+{
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+		m_game->m_combat_manager->effect_sp_down_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6);
+	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
+		for(int ix = c.dX - m_game->m_magic_config_list[c.type]->m_value_2; ix <= c.dX + m_game->m_magic_config_list[c.type]->m_value_2; ix++) {
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
+			if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
+				m_game->m_combat_manager->effect_sp_down_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9);
+		}
+}
+
+// Restores SP on the target tile and around it.
+void CEntityManager::npc_magic_sp_up_area(npc_cast_context& c)
+{
+	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
+	m_game->m_combat_manager->effect_sp_up_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6);
+	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
+		for(int ix = c.dX - m_game->m_magic_config_list[c.type]->m_value_2; ix <= c.dX + m_game->m_magic_config_list[c.type]->m_value_2; ix++) {
+			m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
+			m_game->m_combat_manager->effect_sp_up_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9);
+		}
+}
+
+// Pays the mana and shows the spell to the clients near the NPC.
+void CEntityManager::npc_magic_pay_and_show(npc_cast_context& c)
+{
 	// Mana .
-	m_npc_list[npc_h]->m_mana -= m_game->m_magic_config_list[type]->m_value_1; // value1 Mana Cost
-	if (m_npc_list[npc_h]->m_mana < 0)
-		m_npc_list[npc_h]->m_mana = 0;
+	m_npc_list[c.npc_h]->m_mana -= m_game->m_magic_config_list[c.type]->m_value_1; // value1 Mana Cost
+	if (m_npc_list[c.npc_h]->m_mana < 0)
+		m_npc_list[c.npc_h]->m_mana = 0;
 
 	// .  + 100
-	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonType::Magic, m_npc_list[npc_h]->m_map_index,
-		m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, dX, dY, (type + 100), m_npc_list[npc_h]->m_type);
-
+	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonType::Magic, m_npc_list[c.npc_h]->m_map_index,
+		m_npc_list[c.npc_h]->m_x, m_npc_list[c.npc_h]->m_y, c.dX, c.dY, (c.type + 100), m_npc_list[c.npc_h]->m_type);
 }
 
 EntityRelationship CEntityManager::get_npc_relationship(int npc_h, int viewer_h)

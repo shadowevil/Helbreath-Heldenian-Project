@@ -299,3 +299,5 @@ Server internals, action overhaul P4 begins (HH-0135): monster health changes go
 A character that dies while logged out now logs back in alive with 30 HP, as in 3.82, instead of standing at 0 HP with a Restart that did nothing (HH-0160). The 30 HP save rule was lost when saves moved to SQLite in January.
 
 Server internals, action overhaul P4 continues (HH-0135): timed effects (freeze and hold release, buff and spell expiry, crusade meteors) run on a new scheduler instead of a 60000-slot scan; effects that end in the same second now run in the order they started. Gameplay is otherwise unchanged.
+
+Server internals, action overhaul P4 (HH-0135): the attack and magic handlers are split into small stages, and monster knockback goes through the shared pipeline. Gameplay is unchanged.
