@@ -597,7 +597,8 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 
 		std::string resultBuf;
 		if (m_done_item_type == hb::shared::item::item_type::material) {
-			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG32, m_result_value);
+			// m_result_value is a char: format it as a number, as 3.82's %d did (HH-0182)
+			resultBuf = std::format(DRAW_DIALOGBOX_SKILLDLG32, static_cast<int>(m_result_value));
 			put_string(sX + adj_x + 33 + 11, sY + adj_y + 215 - 45, resultBuf.c_str(), hb::client::dialog_text::role::label);
 		}
 		else {

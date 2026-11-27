@@ -385,3 +385,5 @@ Server internals (HH-0149): the player, world and map stores moved to sources/se
 Server internals (HH-0149): map_loaders reformatted to the project brace style and 13 unused locals removed from player_store. No behaviour change.
 
 Manufacturing works again (HH-0181): the client recipe file is generated from the server's recipe table (sources/build_tools/gen_client_recipes.py) with item ids, and the client matches ingredients by id as the server does, so recipes show their real names and can be built. The unused sprite columns are gone, and three recipes now read their correct maximum skill.
+
+The manufacture result for a material shows its purity as a number again (HH-0182), as 3.82 did, instead of a stray letter.
