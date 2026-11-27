@@ -2978,9 +2978,9 @@ void MagicManager::reload_magic_configs()
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
-	if (!EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
 	{
-		hb::logger::log("Magic config reload failed: gamedata.db unavailable");
+		hb::logger::log("Magic config reload failed: {} unavailable", configDbPath);
 		return;
 	}
 

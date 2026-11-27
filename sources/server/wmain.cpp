@@ -21,6 +21,8 @@
 #include "server_log_channels.h"
 #include "version.h"
 #include "db/database_set.h"
+#include "db/world_content.h"
+#include "db/world_schema.h"
 
 #include <optional>
 #include <string>
@@ -223,15 +225,21 @@ int main(int argc, char** argv)
 		return hb::server::config::config_refused_exit_code;
 	}
 
-	// The four Schemata SQLite databases (HH-0143); the existing stores are untouched and keep their own files.
+	// The four Schemata SQLite databases (HH-0143); world is created and seeded from its model and migrations
+	// (HH-0144). The existing stores are untouched and keep their own files.
 	hb::server::db::database_set schemata_databases;
 	hb::server::db::database_paths database_files;
 	database_files.files = boot_config->values.paths.databases;
 	// Nothing reads them yet, so a failed open is logged and the server carries on; this becomes fatal when the
 	// first store moves onto them
-	if (!schemata_databases.open(database_files))
+	if (!schemata_databases.open(database_files, hb::server::db::schema_hook()))
 	{
 		hb::logger::error("Schemata databases did not open; continuing without them");
+	}
+	else
+	{
+		// the content loaders may read world.db from here on (when db/world_content.h switches them to it)
+		hb::server::db::set_world_content_file(database_files.path(hb::server::db::schema_kind::world));
 	}
 
 	// Create I/O service pool

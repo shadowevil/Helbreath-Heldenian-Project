@@ -472,6 +472,9 @@
       <Filter>Console</Filter>
     </ClInclude>
     <ClInclude Include="db\database_set.h" />
+    <ClInclude Include="db\world_content.h" />
+    <ClInclude Include="db\world_model.h" />
+    <ClInclude Include="db\world_schema.h" />
     <ClInclude Include="item_manager.h" />
     <ClInclude Include="magic_manager.h" />
     <ClInclude Include="skill_manager.h" />
@@ -641,6 +644,9 @@
     </ClCompile>
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="db\database_set.cpp" />
+    <ClCompile Include="db\world_content.cpp" />
+    <ClCompile Include="db\world_model.cpp" />
+    <ClCompile Include="db\world_schema.cpp" />
     <ClCompile Include="..\dependencies\shared\net\asio_socket.cpp">
       <Filter>Shared\Network</Filter>
     </ClCompile>

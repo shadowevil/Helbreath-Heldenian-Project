@@ -19,7 +19,15 @@ sources/database/
   extract_databases.py   .db -> this directory (read-only on the .db)
   verify_roundtrip.py    this directory -> in-memory DB, compared with the originals
   build_databases.py     this directory -> gamedata.db + mapinfo.db (+ schema_sql_generated.h)
+  world/data/            the Schemata world.db's data migrations (HH-0144; structure: sources/server/db/world_model.cpp)
+  build_world_seed.py    gamedata/ + mapinfo/ sidecars -> world/data/0001_seed_world_content.sql (--check: is it current)
+  compare_world.py       world.db vs the legacy gamedata.db + mapinfo.db: columns, keys, indexes, rows, typeof()
 ```
+
+World (HH-0144, transitional until HH-0149): the world tables' `.data.sql` sidecars stay the edit point; run
+`build_world_seed.py` after editing one. A world.db that already ran an older 0001 refuses the changed file (its
+hash is recorded); in DEV stop the server and delete that world.db, which the next start rebuilds. Never delete a world migration file: deploy prunes it from
+`game/server/migrations/world/` and every world.db that recorded it is refused at boot; supersede it with a baseline.
 
 Per table `<t>`:
 

@@ -47,6 +47,10 @@ struct attribute_secondary_type_entry
 // Opens the generated gamedata.db (never creates it) after checking its meta against this binary; see
 // database_gate.h. *outCreated is always false; it is kept for the existing callers.
 bool EnsureGameConfigDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
+// The handle the static-content loaders read (items, NPCs, magic, shops, ... and scaling_profiles): world.db when
+// hb::server::db::content_from_world is set (HH-0144), else the same gamedata.db as EnsureGameConfigDatabase.
+// Formulas and the operator tables (admins, permissions, banned list) always go through EnsureGameConfigDatabase.
+bool EnsureWorldContentDatabase(sqlite3** outDb, std::string& outPath, bool* outCreated);
 bool SaveItemConfigs(sqlite3* db, CItem* const* itemList, int maxItems);
 bool LoadItemConfigs(sqlite3* db, CItem** itemList, int maxItems);
 bool LoadActiveMaps(sqlite3* db, CGame* game);
@@ -82,4 +86,7 @@ bool HasGameConfigRows(sqlite3* db, const char* tableName);
 void CloseGameConfigDatabase(sqlite3* db);
 
 namespace hb::shared { class formula_engine; }
+// Clears the engine and loads the formulas table (gamedata.db; external files later, d-044 amendment).
 bool LoadFormulas(sqlite3* db, hb::shared::formula_engine& engine);
+// Adds the scaling_profiles rows to the engine (world content); call after LoadFormulas, before validate().
+bool LoadScalingProfiles(sqlite3* db, hb::shared::formula_engine& engine);

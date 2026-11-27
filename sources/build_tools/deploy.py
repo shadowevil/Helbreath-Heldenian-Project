@@ -14,10 +14,11 @@ Sources, per target (relative to the repo root):
 	server  bin/server/<config>/<exe>     -> game/server/
 	        staged/server/**              -> game/server/**
 	        staged/shared/mapdata/**      -> game/server/mapdata/**   (map.cpp loads "mapdata/<map>.amd")
-	        generated DBs                 -> game/server/              (hook, disabled until Phase E lands)
+	        sources/database/world/data/*.sql -> game/server/migrations/world/  (Schemata seed, HH-0144)
+	        generated DBs                -> game/server/              (hook, disabled until Phase E lands)
 
 Safety rules - game/ also holds runtime state that a deploy must never lose:
-	* Only files planned from bin/ or staged/ are ever written. Anything else in game/ is never touched.
+	* Only files planned from bin/, staged/ or sources/database/world/data/ are ever written. Anything else in game/ is never touched.
 	* Protected paths (account DBs, every *.db, logs, settings.json, server.local.json, server_config.json,
 	  gameconfigs/, GameData/, cache/, save/) are never written, never deleted, whatever bin/ or staged/ contain.
 	  The server.json template in staged/server/ is deployed like any static file.
@@ -122,6 +123,13 @@ BIN_FILES = {
 STAGED_SOURCES = {
 	"client": (("client", ""), ("shared/mapdata", "mapdata")),
 	"server": (("server", ""), ("shared/mapdata", "mapdata")),
+}
+# Data migrations of the Schemata databases (HH-0144): (source folder under the repo, destination prefix,
+# file suffix). Shipped like staged files (group "staged"): sources/database/<kind>/data/*.sql ->
+# game/server/migrations/<kind>/, which the server reads at boot (db/world_schema.h migrations_root).
+MIGRATION_SOURCES = {
+	"client": (),
+	"server": (("sources/database/world/data", "migrations/world", ".sql"),),
 }
 
 # Windows resolves these names to devices, whatever the folder or extension.
@@ -402,6 +410,16 @@ def collect_sources(target, config, platform, bin_root):
 				if prefix:
 					rel = prefix + "/" + rel
 				add(rel, src, "staged")
+
+	# one flat folder each: Schemata reads only the files directly in migrations/<kind>/
+	for folder, prefix, suffix in MIGRATION_SOURCES[target]:
+		base = REPO_ROOT / folder
+		if not base.is_dir():
+			continue
+		for name in sorted(os.listdir(base)):
+			src = base / name
+			if src.is_file() and name.lower().endswith(suffix):
+				add(prefix + "/" + name, src, "staged")
 	return sources
 
 

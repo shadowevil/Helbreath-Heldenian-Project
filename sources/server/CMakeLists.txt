@@ -43,6 +43,9 @@ set(SERVER_SOURCES
     crafting_manager.cpp
     database_gate.cpp
     db/database_set.cpp
+    db/world_content.cpp
+    db/world_model.cpp
+    db/world_schema.cpp
     regen_manager.cpp
     delay_event_manager.cpp
     dynamic_object_manager.cpp

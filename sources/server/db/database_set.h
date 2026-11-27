@@ -40,7 +40,7 @@ namespace hb::server::db
 	};
 
 	// Called once per database right after it opens, to create or migrate its tables. Returns false to refuse the
-	// start. No tables exist yet, so the default hook is empty.
+	// start. The server passes world_schema.h's schema_hook(); the default does nothing.
 	using ensure_schema_hook = std::function<bool(schema_kind kind, schemata::driver::Connection& connection)>;
 
 	// Owns the four connections. Opened once at server start by the main thread, closed at shutdown.

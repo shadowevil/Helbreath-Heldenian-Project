@@ -1031,24 +1031,50 @@ bool CGame::init()
 	apply_server_config(m_loaded_server_config.values);
 	ensure_game_config_defaults();
 
+	// gamedata.db: formulas and the operator tables (they leave it in HH-0146 and the formulas move to files)
+	{
+		sqlite3* operator_db = nullptr;
+		std::string operator_db_path;
+		bool operator_db_created = false;
+		if (!EnsureGameConfigDatabase(&operator_db, operator_db_path, &operator_db_created)) {
+			hb::logger::error("Cannot start server: gamedata.db unavailable");
+			return false;
+		}
+		if (operator_db_created) {
+			hb::logger::error("Cannot start server: gamedata.db missing configuration data");
+			CloseGameConfigDatabase(operator_db);
+			return false;
+		}
+		if (!LoadFormulas(operator_db, m_formula_engine))
+		{
+			hb::logger::error("Cannot start server: formula data missing in gamedata.db");
+			CloseGameConfigDatabase(operator_db);
+			return false;
+		}
+		if (!LoadBannedListConfig(operator_db, this)) {
+			hb::logger::error("Cannot start server: banned list unavailable in gamedata.db");
+			CloseGameConfigDatabase(operator_db);
+			return false;
+		}
+		LoadAdminConfig(operator_db, this);
+		LoadCommandPermissions(operator_db, this);
+		CloseGameConfigDatabase(operator_db);
+	}
+
+	// The static content: world.db or gamedata.db, by the HH-0144 switch (db/world_content.h)
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
-	hb::logger::log("Loading game data from gamedata.db");
-	bool configDbReady = EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated);
+	bool configDbReady = EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated);
 	if (!configDbReady) {
-		hb::logger::error("Cannot start server: gamedata.db unavailable");
+		hb::logger::error("Cannot start server: game content unavailable");
 		return false;
 	}
-	if (configDbCreated) {
-		hb::logger::error("Cannot start server: gamedata.db missing configuration data");
-		CloseGameConfigDatabase(configDb);
-		return false;
-	}
+	hb::logger::log("Loading game data from {}", configDbPath);
 
-	if (!LoadFormulas(configDb, m_formula_engine))
+	if (!LoadScalingProfiles(configDb, m_formula_engine))
 	{
-		hb::logger::error("Cannot start server: formula data missing in gamedata.db");
+		hb::logger::error("Cannot start server: scaling_profiles unreadable in {}", configDbPath);
 		CloseGameConfigDatabase(configDb);
 		return false;
 	}
@@ -1065,15 +1091,6 @@ bool CGame::init()
 
 	for (int i = 1; i < level_exp_table_size; i++)
 		m_level_exp_table[i] = get_level_exp(i);
-
-	if (!LoadBannedListConfig(configDb, this)) {
-		hb::logger::error("Cannot start server: banned list unavailable in gamedata.db");
-		CloseGameConfigDatabase(configDb);
-		return false;
-	}
-
-	LoadAdminConfig(configDb, this);
-	LoadCommandPermissions(configDb, this);
 
 	srand((unsigned)std::time(0));
 
@@ -3178,7 +3195,7 @@ void CGame::reload_attribute_types()
 	sqlite3* configDb = nullptr;
 	std::string dbPath;
 	bool created = false;
-	if (!EnsureGameConfigDatabase(&configDb, dbPath, &created)) return;
+	if (!EnsureWorldContentDatabase(&configDb, dbPath, &created)) return;
 
 	m_attribute_prefix_types.clear();
 	m_attribute_secondary_types.clear();
@@ -12414,24 +12431,31 @@ void CGame::on_start_game_signal()
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
-	bool configDbReady = EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated);
+	bool configDbReady = EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated);
 	if (configDbReady && !configDbCreated && HasGameConfigRows(configDb, "crusade_structures")) {
 		loaded_crusade = LoadCrusadeConfig(configDb, this);
 	}
-	if (configDbReady && !configDbCreated && !event_schedule_matches(configDb, m_loaded_server_config.values)) {
-		hb::logger::warn("gamedata.db event_schedule differs from server.json events.* - the table is no longer read; "
-			"the schedule in server.json (and server.local.json) applies");
-	}
-
-	if (!loaded_crusade) {
-		hb::logger::error("Crusade configs missing in gamedata.db");
-	}
-
-	m_war_manager->link_strike_point_map_index();
-
 	if (configDb != nullptr) {
 		CloseGameConfigDatabase(configDb);
 	}
+
+	// event_schedule never moved to world.db; it is compared in gamedata.db whichever file holds the content
+	sqlite3* legacy_db = nullptr;
+	std::string legacy_db_path;
+	bool legacy_db_created = false;
+	if (EnsureGameConfigDatabase(&legacy_db, legacy_db_path, &legacy_db_created)) {
+		if (!legacy_db_created && !event_schedule_matches(legacy_db, m_loaded_server_config.values)) {
+			hb::logger::warn("gamedata.db event_schedule differs from server.json events.* - the table is no longer read; "
+				"the schedule in server.json (and server.local.json) applies");
+		}
+		CloseGameConfigDatabase(legacy_db);
+	}
+
+	if (!loaded_crusade) {
+		hb::logger::error("Crusade configs missing in {}", configDbPath);
+	}
+
+	m_war_manager->link_strike_point_map_index();
 
 	m_war_manager->read_crusade_guid_file("GameData/CrusadeGUID.txt");
 	m_war_manager->read_apocalypse_guid_file("GameData/ApocalypseGUID.txt");
@@ -12705,9 +12729,9 @@ void CGame::reload_npc_configs()
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
-	if (!EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
 	{
-		hb::logger::log("NPC config reload failed: gamedata.db unavailable");
+		hb::logger::log("NPC config reload failed: {} unavailable", configDbPath);
 		return;
 	}
 
@@ -12737,9 +12761,9 @@ void CGame::reload_shop_configs()
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
-	if (!EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
 	{
-		hb::logger::log("Shop config reload failed: gamedata.db unavailable");
+		hb::logger::log("Shop config reload failed: {} unavailable", configDbPath);
 		return;
 	}
 
@@ -12807,7 +12831,7 @@ void CGame::reload_color_palette()
 	sqlite3* configDb = nullptr;
 	std::string dbPath;
 	bool created = false;
-	if (!EnsureGameConfigDatabase(&configDb, dbPath, &created)) return;
+	if (!EnsureWorldContentDatabase(&configDb, dbPath, &created)) return;
 
 	m_color_palette.clear();
 	LoadColorPalette(configDb, m_color_palette);
@@ -14553,6 +14577,15 @@ bool CGame::reload_formulas()
 	hb::shared::formula_engine temp_engine;
 	bool ok = LoadFormulas(db, temp_engine);
 	CloseGameConfigDatabase(db);
+
+	// scaling_profiles is world content (HH-0144)
+	sqlite3* content_db = nullptr;
+	std::string content_db_path;
+	if (ok)
+	{
+		ok = EnsureWorldContentDatabase(&content_db, content_db_path, nullptr) && LoadScalingProfiles(content_db, temp_engine);
+		CloseGameConfigDatabase(content_db);
+	}
 
 	if (!ok)
 	{

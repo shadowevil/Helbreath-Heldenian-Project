@@ -626,9 +626,9 @@ void SkillManager::reload_skill_configs()
 	sqlite3* configDb = nullptr;
 	std::string configDbPath;
 	bool configDbCreated = false;
-	if (!EnsureGameConfigDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
+	if (!EnsureWorldContentDatabase(&configDb, configDbPath, &configDbCreated) || configDbCreated)
 	{
-		hb::logger::log("Skill config reload failed: gamedata.db unavailable");
+		hb::logger::log("Skill config reload failed: {} unavailable", configDbPath);
 		return;
 	}
 

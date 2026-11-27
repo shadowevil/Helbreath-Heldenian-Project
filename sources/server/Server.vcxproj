@@ -332,6 +332,9 @@
     <ClInclude Include="..\dependencies\shared\log\log_backend.h" />
     <ClInclude Include="server_log_channels.h" />
     <ClInclude Include="db\database_set.h" />
+    <ClInclude Include="db\world_content.h" />
+    <ClInclude Include="db\world_model.h" />
+    <ClInclude Include="db\world_schema.h" />
     <ClInclude Include="config\key_table.h" />
   </ItemGroup>
   <ItemGroup>
@@ -374,6 +377,9 @@
     <ClCompile Include="tile.cpp" />
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="db\database_set.cpp" />
+    <ClCompile Include="db\world_content.cpp" />
+    <ClCompile Include="db\world_model.cpp" />
+    <ClCompile Include="db\world_schema.cpp" />
     <ClCompile Include="config\key_table.cpp" />
     <ClCompile Include="server_console.cpp" />
     <ClCompile Include="server_command.cpp" />

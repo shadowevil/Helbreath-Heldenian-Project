@@ -303,3 +303,5 @@ Server internals, action overhaul P4 continues (HH-0135): timed effects (freeze 
 Server internals, action overhaul P4 (HH-0135): the attack and magic handlers are split into small stages, and monster knockback goes through the shared pipeline. Gameplay is unchanged.
 
 Server clean-ups (HH-0159, HH-0157, HH-0156): the restart path clears monster, client and map slots properly, the unused event-schedule loaders are gone, and `Server --write-config-template <path>` with `sources/build_tools/check_server_template.py` checks that `server.json` matches the server's built-in template.
+
+Server internals, world database phase 1 (HH-0144): the server now builds `db/world.db` from a seed migration that deploy ships to `migrations/world/`, holding the same game content as gamedata.db and mapinfo.db (41 tables, 5833 rows compared identical by `sources/database/compare_world.py`). The game still reads its content from the old files; switching over is a later step. Gameplay is unchanged.
