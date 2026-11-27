@@ -69,7 +69,7 @@ void EntityMotion::queue_move(direction dir, uint32_t duration)
 //=============================================================================
 // update - update interpolation each frame
 //=============================================================================
-void EntityMotion::update(uint32_t currentTime)
+void EntityMotion::update(uint32_t currentTime, float fraction)
 {
     if (!m_is_moving) return;
     if (m_duration == 0) {
@@ -81,23 +81,22 @@ void EntityMotion::update(uint32_t currentTime)
     // Calculate elapsed time. A step started this update can be a millisecond ahead of the render's time
     // (m_cur_time is read before the frame counter): that is 0 elapsed, not a wrapped one that ends the slide
     if (static_cast<int32_t>(currentTime - m_start_time) < 0) return;
-    uint32_t elapsed = currentTime - m_start_time;
+    const uint32_t elapsed = currentTime - m_start_time;
 
     // Calculate m_progress (0.0 to 1.0)
-    m_progress = static_cast<float>(elapsed) / static_cast<float>(m_duration);
+    m_progress = (static_cast<float>(elapsed) + fraction) / static_cast<float>(m_duration);
 
     // Check for completion
     if (m_progress >= 1.0f) {
         if (m_has_pending) {
-            // Chain into next movement seamlessly
-            // Overshoot time carries into next movement
-            uint32_t overshoot = elapsed - m_duration;
+            // Chain into next movement seamlessly: it starts where this one ends, so the overshoot carries into it
+            // (exact even when the fraction rounds the progress up to 1 a millisecond early)
             direction pendDir = m_pending_direction;
             uint32_t pendDur = m_pending_duration;
             m_has_pending = false;
-            start_move(pendDir, currentTime - overshoot, pendDur);
+            start_move(pendDir, m_start_time + m_duration, pendDur);
             // Recursively update with remaining time
-            update(currentTime);
+            update(currentTime, fraction);
             return;
         }
         else {

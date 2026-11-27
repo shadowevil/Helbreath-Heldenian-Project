@@ -581,11 +581,21 @@ void Screen_OnGame::on_render()
     // update all dialog boxes first (before drawing)
     m_game->get_dialog_box_manager().update_all();
 
-    // update entity motion interpolation for all tiles
-    uint32_t time = m_game->m_cur_time;
+    // update entity motion interpolation for all tiles, at the time this frame is expected on screen (HH-0140 G3 S2):
+    // paced presents (vsync at the monitor's rate, or a frame cap) reach the screen one period apart
+    double present_period_ms = 0.0;
+    if (const auto* window = m_game->get_window())
+    {
+        const auto& display = window->get_display_settings();
+        const double hz = display.vsync ? window->get_refresh_rate() : static_cast<double>(display.refresh_rate);
+        if (hz > 0.0)
+            present_period_ms = 1000.0 / hz;
+    }
+    const hb::client::frame_time drawn = m_display_clock.next(present_period_ms);
+    const uint32_t time = drawn.ms;
     for (int y = 0; y < MapDataSizeY; y++) {
         for (int x = 0; x < MapDataSizeX; x++) {
-            m_game->m_map_data->m_data[x][y].m_motion.update(time);
+            m_game->m_map_data->m_data[x][y].m_motion.update(time, drawn.fraction);
         }
     }
 

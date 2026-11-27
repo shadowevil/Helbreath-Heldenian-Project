@@ -84,8 +84,8 @@ struct EntityMotion {
     void queue_move(direction dir, uint32_t duration);
 
     // update interpolation - call every frame
-    // currentTime: current game time in milliseconds
-    void update(uint32_t currentTime);
+    // currentTime: current game time in milliseconds; fraction: the part of the next millisecond (the display clock's)
+    void update(uint32_t currentTime, float fraction = 0.0f);
 
     // stop movement smoothly (at current position)
     void stop();

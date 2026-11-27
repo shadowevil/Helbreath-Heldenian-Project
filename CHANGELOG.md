@@ -357,3 +357,5 @@ Interface text is easier to read at every window size (HH-0170): it uses regular
 The HP, MP and SP numbers sit centred up and down in their gauges at every UI scale (HH-0171).
 
 The HUD button tooltips (System Menu and the others) stay inside the window at every UI scale (HH-0174).
+
+Moving characters and creatures are drawn at the time the frame is expected on screen rather than when it was prepared (HH-0140), so with vsync or a frame cap each frame moves them by an even amount; a step now starts exactly where the last one ended.

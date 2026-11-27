@@ -19,6 +19,7 @@
 #include "world_overlay_queue.h"
 #include "item_tooltip.h"
 #include "player_status_data.h"
+#include "display_clock.h"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -183,6 +184,8 @@ private:
     // whole pixels and walkers do not shimmer against the ground or each other.
     float m_camera_subpixel_x = 0.0f;
     float m_camera_subpixel_y = 0.0f;
+    // The time each frame draws motion at: the expected display time, not the update's (HH-0140 G3 S2)
+    hb::client::display_clock m_display_clock;
     // Does not nest: the destructor restores the camera's origin, not an enclosing scope's
     class entity_subpixel_scope
     {

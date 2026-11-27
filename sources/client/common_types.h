@@ -79,6 +79,13 @@ public:
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - s_startTime);
         return static_cast<uint32_t>(elapsed.count());
     }
+
+    // The same clock with its fraction and no wrap: get_time_ms() is its whole part, modulo 2^32
+    static double get_time_ms_precise() {
+        if (!s_initialized) initialize();
+
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s_startTime).count();
+    }
 };
 
 // ============================================================================
