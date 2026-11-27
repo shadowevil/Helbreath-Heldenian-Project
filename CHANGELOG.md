@@ -482,3 +482,5 @@ Smooth corrections (HH-0134 C7): when the server refuses a step, the player glid
 Ice resistance matches 3.82 (HH-0215): the freeze roll uses 3.82's formula (resist floor 10, NPCs resist half their magic resist, the attacker's ice ratio counts) and admins are immune; the ice weapon's freeze on players now respects ice resistance too.
 
 Spell casting has its own message (HH-0134 C8): the spell, its target tile and the target's id travel in named fields instead of a shared command layout, and a short or malformed cast is refused.
+
+The in-game help no longer lists chat commands this server does not have (/fi, /setpf, /pf, /hold, /free, /tgt, /rep+, /rep-), per the ruling to leave the 3.82 extras out (d-054).
