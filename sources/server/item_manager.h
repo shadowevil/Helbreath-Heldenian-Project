@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 
@@ -41,7 +42,7 @@ public:
 	int set_item_count_by_id(int client_h, short item_id, uint64_t count);
 	uint64_t get_item_count_by_id(int client_h, short item_id);
 	int get_item_space_left(int client_h);
-	void set_item_pos(int client_h, char* data);
+	void set_item_pos(int client_h, char* data, std::size_t msg_size);
 	int get_item_weight(CItem* item, int count);
 	bool copy_item_contents(CItem* original, CItem* copy);
 	bool check_item_receive_condition(int client_h, CItem* item);
@@ -79,11 +80,11 @@ public:
 	// Bank
 	bool set_item_to_bank_item(int client_h, CItem* item);
 	bool set_item_to_bank_item(int client_h, short item_index);
-	void request_retrieve_item_handler(int client_h, char* data);
+	void request_retrieve_item_handler(int client_h, char* data, std::size_t msg_size);
 
 	// Shop / purchase / sell
 	void request_purchase_item_handler(int client_h, const char* item_name, int num, int item_id = 0);
-	void request_sell_item_list_handler(int client_h, char* data);
+	void request_sell_item_list_handler(int client_h, char* data, std::size_t msg_size);
 	void req_sell_item_handler(int client_h, char item_id, char sell_to_whom, int num, const char* item_name);
 	void req_sell_item_confirm_handler(int client_h, char item_id, int num, const char* string);
 
@@ -95,7 +96,7 @@ public:
 	void request_repair_all_items_confirm_handler(int client_h);
 
 	// Crafting
-	void build_item_handler(int client_h, char* data);
+	void build_item_handler(int client_h, char* data, std::size_t msg_size);
 
 	// Upgrade
 	bool check_is_item_upgrade_success(int client_h, int item_index, int som_h, bool bonus = false);
@@ -105,7 +106,7 @@ public:
 	void get_hero_mantle_handler(int client_h, int item_id, const char* string);
 
 	// Slate
-	void req_create_slate_handler(int client_h, char* data);
+	void req_create_slate_handler(int client_h, char* data, std::size_t msg_size);
 	void set_slate_flag(int client_h, short type, bool flag);
 
 	// Logging

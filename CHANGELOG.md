@@ -461,3 +461,5 @@ Network safety (HH-0209): motion requests and replies are checked against their 
 Ice from monsters matches 3.82 (HH-0214): Frost and Nizie cast their ice spell and roll one freeze, with no extra melee swing; Beholder and Ice Golem freeze at level 2 (actions slowed twice) and then swing.
 
 Anti-aliasing is back (HH-0206), the way Helbreath-SDL offers it: System menu settings for World and UI smoothing at 0/10/25/50/75/100%, defaults World 0% (sharp, never blocky) and UI 50%. The smoothing treats every pixel edge alike, so the ground and walking characters are smoothed the same.
+
+Packet size checks (HH-0210, HH-0211 server half): the server and the client refuse a message too short to hold its header, and every server handler now checks what actually arrived before reading it; a forged short message is logged and counted, and repeated ones disconnect. Normal play's shorter command layouts are still accepted.

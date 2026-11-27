@@ -3,6 +3,7 @@
 #include "packet_headers.h"
 #include "net_constants.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace hb {
@@ -195,5 +196,32 @@ namespace net {
 	static_assert(sizeof(PacketCommandMotion) == 17, "PacketCommandMotion wire size changed");
 	static_assert(sizeof(PacketCommandMotionAttack) == 25, "PacketCommandMotionAttack wire size changed");
 	static_assert(sizeof(PacketCommandMotionMagic) == 19, "PacketCommandMotionMagic wire size changed");
+
+	// The CommandCommon layouts: the server requires the base and reads v1-v3 from any layout long enough, and the
+	// text and v4 only from a whole WithString (client_common_handler), so WithTime and WithString must agree up to
+	// the text.
+	static_assert(sizeof(PacketCommandCommonBase) == 11, "PacketCommandCommonBase wire size changed");
+	static_assert(sizeof(PacketCommandCommonWithTime) == 27, "PacketCommandCommonWithTime wire size changed");
+	static_assert(sizeof(PacketCommandCommonWithString) == 69, "PacketCommandCommonWithString wire size changed");
+	static_assert(sizeof(PacketCommandCommonItems) == 18, "PacketCommandCommonItems wire size changed");
+	static_assert(sizeof(PacketCommandCommonBuild) == 59, "PacketCommandCommonBuild wire size changed");
+	static_assert(offsetof(PacketCommandCommonWithTime, time_ms) == offsetof(PacketCommandCommonWithString, text),
+		"WithTime and WithString must share the base and v1-v3");
+
+	// The other request wire sizes: the server refuses a request shorter than its struct (HH-0211).
+	static_assert(sizeof(PacketRequestPanning) == 7, "PacketRequestPanning wire size changed");
+	static_assert(sizeof(PacketRequestSetItemPos) == 11, "PacketRequestSetItemPos wire size changed");
+	static_assert(sizeof(PacketCommandCheckConnection) == 17, "PacketCommandCheckConnection wire size changed");
+	static_assert(sizeof(PacketRequestLevelUpSettings) == 18, "PacketRequestLevelUpSettings wire size changed");
+	static_assert(sizeof(PacketRequestStateChange) == 18, "PacketRequestStateChange wire size changed");
+	static_assert(sizeof(PacketRequestSellItemListEntry) == 5, "PacketRequestSellItemListEntry wire size changed");
+	static_assert(sizeof(PacketRequestSellItemList) == 70, "PacketRequestSellItemList wire size changed");
+	static_assert(sizeof(PacketRequestRetrieveItem) == 7, "PacketRequestRetrieveItem wire size changed");
+	static_assert(sizeof(PacketRequestAngel) == sizeof(PacketHeader) + hb::shared::limits::NpcNameLen + 4,
+		"PacketRequestAngel wire size changed");
+	static_assert(sizeof(PacketRequestInitPlayer) == sizeof(PacketHeader) + hb::shared::limits::CharNameLen + hb::shared::limits::AccountNameLen
+		+ hb::shared::limits::AccountPassLen + 22, "PacketRequestInitPlayer wire size changed");
+	static_assert(sizeof(PacketCommandChatMsgHeader) == sizeof(PacketHeader) + 4 + hb::shared::limits::CharNameLen + 1,
+		"PacketCommandChatMsgHeader wire size changed");
 }
 }

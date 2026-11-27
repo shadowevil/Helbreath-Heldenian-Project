@@ -1493,7 +1493,7 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 	calc_total_item_effect(client_h, item_index, true);
 }
 
-void ItemManager::request_retrieve_item_handler(int client_h, char* data)
+void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::size_t msg_size)
 {
 	char bank_item_index;
 	int j, ret, item_weight;
@@ -1501,8 +1501,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data)
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketRequestRetrieveItem>(
-		data, sizeof(hb::net::PacketRequestRetrieveItem));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestRetrieveItem>(client_h, data, msg_size);
 	if (!pkt) return;
 	bank_item_index = static_cast<char>(pkt->item_slot);
 	//wh remove
@@ -3904,14 +3903,14 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id, const char*
 	}
 }
 
-void ItemManager::set_item_pos(int client_h, char* data)
+void ItemManager::set_item_pos(int client_h, char* data, std::size_t msg_size)
 {
 	char item_index;
 	short sX, sY;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestSetItemPos>(data, sizeof(hb::net::PacketRequestSetItemPos));
+	const auto* req = m_game->packet_or_refuse<hb::net::PacketRequestSetItemPos>(client_h, data, msg_size);
 	if (!req) return;
 	item_index = static_cast<char>(req->dir);
 	sX = req->x;
@@ -4394,7 +4393,7 @@ bool ItemManager::check_item_receive_condition(int client_h, CItem* item)
 	return false;
 }
 
-void ItemManager::build_item_handler(int client_h, char* data)
+void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_size)
 {
 	char name[hb::shared::limits::ItemNameLen], element_item_id[6];
 	int    x, z, match, count, player_skill_level, result, total_value, result_value, temp, item_count[hb::shared::limits::MaxItems];
@@ -4407,8 +4406,7 @@ void ItemManager::build_item_handler(int client_h, char* data)
 	if (m_game->m_client_list[client_h] == 0) return;
 	m_game->m_client_list[client_h]->m_skill_msg_recv_count++;
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCommonBuild>(
-		data, sizeof(hb::net::PacketCommandCommonBuild));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketCommandCommonBuild>(client_h, data, msg_size);
 	if (!pkt) return;
 	std::memset(name, 0, sizeof(name));
 	memcpy(name, pkt->name, sizeof(pkt->name));
@@ -4843,14 +4841,14 @@ bool ItemManager::generate_item_attributes(CItem* item)
 	return true;
 }
 
-void ItemManager::request_sell_item_list_handler(int client_h, char* data)
+void ItemManager::request_sell_item_list_handler(int client_h, char* data, std::size_t msg_size)
 {
 	int amount;
 	char index;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestSellItemList>(data, sizeof(hb::net::PacketRequestSellItemList));
+	const auto* req = m_game->packet_or_refuse<hb::net::PacketRequestSellItemList>(client_h, data, msg_size);
 	if (!req) return;
 
 	for(int i = 0; i < 12; i++) {
@@ -5203,7 +5201,7 @@ bool ItemManager::check_and_convert_plus_weapon_item(int client_h, int item_inde
 	return false;
 }
 
-void ItemManager::req_create_slate_handler(int client_h, char* data)
+void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t msg_size)
 {
 	int ret;
 	char item_id[4], ctr[4];
@@ -5219,8 +5217,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data)
 		item_id[i] = 0;
 		ctr[i] = 0;
 	}
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCommonItems>(
-		data, sizeof(hb::net::PacketCommandCommonItems));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketCommandCommonItems>(client_h, data, msg_size);
 	if (!pkt) return;
 
 	// 14% chance of creating slates

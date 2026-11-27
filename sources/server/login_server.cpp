@@ -97,6 +97,9 @@ namespace
 	// Caps the version-refusal warnings an unauthenticated peer can force.
 	hb::server::refusal_log_limiter version_refusal_log;
 
+	// Caps the short-message warnings an unauthenticated peer can force (LoginServer::refuse_short_request).
+	hb::server::refusal_log_limiter short_request_log;
+
 	static_assert(sizeof(hb::net::PacketLogClockSkew) == sizeof(hb::net::PacketHeader) + sizeof(std::uint32_t),
 		"PacketLogClockSkew is the header plus the server window");
 
@@ -163,6 +166,20 @@ hb::server::db::player_db* OpenAccountDatabaseIfExists(const char* account_name)
 		return nullptr;
 	}
 	return hb::server::db::open_player_database();
+}
+
+void LoginServer::refuse_short_request(int h, std::string_view what, std::size_t msg_size, std::size_t expected)
+{
+	const hb::server::refusal_log_limiter::verdict logged = short_request_log.note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+	{
+		hb::logger::warn<hb::log_channel::security>("{} further short login message(s) not logged", logged.suppressed);
+	}
+	if (logged.log)
+	{
+		hb::logger::warn<hb::log_channel::security>("Login message refused (short {}): IP={} size={} expected={}", what,
+			G_pGame->_lclients[h] ? G_pGame->_lclients[h]->ip : "?", msg_size, expected);
+	}
 }
 
 void LoginServer::activated()
@@ -345,7 +362,7 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 	return LogIn::Ok;
 }
 
-void LoginServer::response_character(int h, char* data)
+void LoginServer::response_character(int h, char* data, size_t msg_size)
 {
 	char name[hb::shared::limits::AccountNameLen] = {};
 	char acc[hb::shared::limits::AccountNameLen] = {};
@@ -354,8 +371,12 @@ void LoginServer::response_character(int h, char* data)
 
 	char gender, skin, hairstyle, haircolor, under, str, vit, dex, intl, mag, chr;
 
-	const auto* req = hb::net::PacketCast<hb::net::CreateCharacterRequest>(data, sizeof(hb::net::CreateCharacterRequest));
-	if (!req) return;
+	const auto* req = hb::net::PacketCast<hb::net::CreateCharacterRequest>(data, msg_size);
+	if (!req)
+	{
+		refuse_short_request(h, "create character", msg_size, sizeof(hb::net::CreateCharacterRequest));
+		return;
+	}
 
 	std::memcpy(name, req->character_name, sizeof(req->character_name));
 	std::memcpy(acc, req->account_name, sizeof(req->account_name));
@@ -673,15 +694,19 @@ void LoginServer::response_character(int h, char* data)
 	send_login_msg(LogResMsg::NewCharacterCreated, LogResMsg::NewCharacterCreated, resp_data, cp2 - resp_data, h);
 }
 
-void LoginServer::delete_character(int h, char* data)
+void LoginServer::delete_character(int h, char* data, size_t msg_size)
 {
 	char name[hb::shared::limits::AccountNameLen] = {};
 	char acc[hb::shared::limits::AccountNameLen] = {};
 	char password[hb::shared::limits::AccountPassLen] = {};
 	char world_name[32] = {};
 
-	const auto* req = hb::net::PacketCast<hb::net::DeleteCharacterRequest>(data, sizeof(hb::net::DeleteCharacterRequest));
-	if (!req) return;
+	const auto* req = hb::net::PacketCast<hb::net::DeleteCharacterRequest>(data, msg_size);
+	if (!req)
+	{
+		refuse_short_request(h, "delete character", msg_size, sizeof(hb::net::DeleteCharacterRequest));
+		return;
+	}
 
 	std::memcpy(name, req->character_name, sizeof(req->character_name));
 	std::memcpy(acc, req->account_name, sizeof(req->account_name));
@@ -731,15 +756,19 @@ void LoginServer::delete_character(int h, char* data)
 	send_login_msg(LogResMsg::CharacterDeleted, LogResMsg::CharacterDeleted, resp_data, cp2 - resp_data, h);
 }
 
-void LoginServer::change_password(int h, char* data)
+void LoginServer::change_password(int h, char* data, size_t msg_size)
 {
 	char acc[hb::shared::limits::AccountNameLen] = {};
 	char password[hb::shared::limits::AccountPassLen] = {};
 	char new_pw[hb::shared::limits::AccountPassLen] = {};
 	char new_pw_conf[hb::shared::limits::AccountPassLen] = {};
 
-	const auto* req = hb::net::PacketCast<hb::net::ChangePasswordRequest>(data, sizeof(hb::net::ChangePasswordRequest));
-	if (!req) return;
+	const auto* req = hb::net::PacketCast<hb::net::ChangePasswordRequest>(data, msg_size);
+	if (!req)
+	{
+		refuse_short_request(h, "change password", msg_size, sizeof(hb::net::ChangePasswordRequest));
+		return;
+	}
 
 	std::memcpy(acc, req->account_name, sizeof(req->account_name));
 	LowercaseInPlace(acc, sizeof(acc));
@@ -783,7 +812,7 @@ void LoginServer::change_password(int h, char* data)
 	}
 }
 
-void LoginServer::create_new_account(int h, char* data)
+void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 {
 	char name[hb::shared::limits::AccountNameLen] = {};
 	char password[hb::shared::limits::AccountPassLen] = {};
@@ -792,8 +821,12 @@ void LoginServer::create_new_account(int h, char* data)
 	if (G_pGame->_lclients[h] == 0)
 		return;
 
-	const auto* req = hb::net::PacketCast<hb::net::CreateAccountRequest>(data, sizeof(hb::net::CreateAccountRequest));
-	if (!req) return;
+	const auto* req = hb::net::PacketCast<hb::net::CreateAccountRequest>(data, msg_size);
+	if (!req)
+	{
+		refuse_short_request(h, "create account", msg_size, sizeof(hb::net::CreateAccountRequest));
+		return;
+	}
 
 	std::strncpy(name, req->account_name, sizeof(req->account_name) - 1);
 	LowercaseInPlace(name, sizeof(name));

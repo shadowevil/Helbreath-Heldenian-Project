@@ -27,6 +27,7 @@ extern bool G_bRunning;
 #include "action_id_server.h"
 #include "net_messages.h"
 #include "packet/packet_map.h"
+#include "packet/packet_helpers.h"
 #include "server_messages.h"
 #include "misc.h"
 #include "network_msg.h"
@@ -340,15 +341,15 @@ public:
 
 	void request_help_handler(int client_h);
 	
-	void check_connection_handler(int client_h, char *data, bool already_responded = false);
+	void check_connection_handler(int client_h, char* data, std::size_t msg_size, bool already_responded = false);
 
 	void aging_map_sector_info();
 	void update_map_sector_info();
 	void activate_special_ability_handler(int client_h);
 	void join_party_handler(int client_h, int v1, const char * member_name);
-	void request_shop_contents_handler(int client_h, char * data);
+	void request_shop_contents_handler(int client_h, char* data, std::size_t msg_size);
 	void request_restart_handler(int client_h);
-	int request_panning_map_data_request(int client_h, char * data);
+	int request_panning_map_data_request(int client_h, char* data, std::size_t msg_size);
 	void request_check_account_password_handler(char * data, size_t msg_size);
 	void request_noticement_handler(int client_h, char * data);
 
@@ -387,7 +388,7 @@ public:
 	void check_and_notify_player_connection(int client_h, char * pMsg, uint32_t size);
 	int calc_total_weight(int client_h);
 	int get_follower_number(short owner_h, char owner_type);
-	void request_full_object_data(int client_h, char * data);
+	void request_full_object_data(int client_h, char* data, std::size_t msg_size);
 	int calc_max_load(int client_h);
 	void request_civil_right_handler(int client_h, char * data);
 	bool check_limited_user(int client_h);
@@ -412,7 +413,7 @@ public:
 	int  client_motion_stop_handler(int client_h, short sX, short sY, direction dir);
 
 	
-	void client_common_handler(int client_h, char * data);
+	void client_common_handler(int client_h, char* data, std::size_t msg_size);
 	bool get_msg_queue(char * pFrom, char * data, size_t* msg_size, int * index, char * key, std::uint64_t* connection_id);
 	void msg_process();
 	// connection_id: the sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180)
@@ -443,7 +444,7 @@ public:
 	void fill_player_map_object(hb::net::PacketMapDataObjectPlayer& obj, short owner_h, int viewer_h);
 	void fill_npc_map_object(hb::net::PacketMapDataObjectNpc& obj, short owner_h, int viewer_h);
 	void request_init_data_handler(int client_h, char * data, char key, size_t msg_size = 0);
-	void request_init_player_handler(int client_h, char * data, char key);
+	void request_init_player_handler(int client_h, char* data, char key, std::size_t msg_size);
 
 	// Login-to-game handoff. request_enter_game (behind the version gate, after the password verified and
 	// the Confirm went out) records each admitted entry; request_init_player_handler admits a game-port
@@ -472,6 +473,18 @@ public:
 	int client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
 		hb::shared::action::motion_reject::type& blocked_reason);
 	void client_motion_handler(int client_h, char* data, std::size_t msg_size);
+	// Refuses a client message shorter than the struct its handler reads (HH-0209 to HH-0211): a rate-capped
+	// security line, and a violation on the player's counter, which disconnects at its threshold. Only a forged
+	// client sends one. The client may be deleted here, so the caller returns at once without touching it.
+	void refuse_short_packet(int client_h, const char* data, std::size_t msg_size, std::size_t expected);
+	// The message as T when the whole struct arrived; otherwise refuse_short_packet and nullptr.
+	template <typename T>
+	const T* packet_or_refuse(int client_h, const char* data, std::size_t msg_size)
+	{
+		const T* pkt = hb::net::PacketCast<T>(data, msg_size);
+		if (pkt == nullptr) refuse_short_packet(client_h, data, msg_size, sizeof(T));
+		return pkt;
+	}
 	bool init();
 
 	// New 06/05/2004

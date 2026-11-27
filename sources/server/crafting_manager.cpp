@@ -50,7 +50,7 @@ void CraftingManager::cleanup_arrays()
 	}
 }
 
-void CraftingManager::req_create_portion_handler(int client_h, char* data)
+void CraftingManager::req_create_portion_handler(int client_h, char* data, std::size_t msg_size)
 {
 	char cI[6], portion_name[hb::shared::limits::ItemNameLen];
 	int    ret, j, erase_req, skill_limit, skill_level, result, difficulty;
@@ -68,8 +68,7 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 		item_number[i] = 0;
 	}
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCommonItems>(
-		data, sizeof(hb::net::PacketCommandCommonItems));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketCommandCommonItems>(client_h, data, msg_size);
 	if (!pkt) return;
 	for(int i = 0; i < 6; i++) {
 		cI[i] = static_cast<char>(pkt->item_ids[i]);
@@ -230,7 +229,7 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data)
 }
 
 ///		Snoopy: Added Crafting to the same file than potions
-void CraftingManager::req_create_crafting_handler(int client_h, char* data)
+void CraftingManager::req_create_crafting_handler(int client_h, char* data, std::size_t msg_size)
 {
 	char cI[6], crafting_name[hb::shared::limits::ItemNameLen];
 	int    ret, j, erase_req, risk_level, difficulty, needed_contrib = 0;
@@ -249,8 +248,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data)
 		item_number[i] = 0;
 		item_purity[i] = -1;
 	}
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCommonBuild>(
-		data, sizeof(hb::net::PacketCommandCommonBuild));
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketCommandCommonBuild>(client_h, data, msg_size);
 	if (!pkt) return;
 	for(int i = 0; i < 6; i++) {
 		cI[i] = static_cast<char>(pkt->item_ids[i]);

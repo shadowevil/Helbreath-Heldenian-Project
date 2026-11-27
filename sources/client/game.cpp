@@ -1442,7 +1442,8 @@ bool CGame::cache_process_attribute_types(char* data, uint32_t msg_size)
 
 void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 {
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
+	// A message shorter than its header (an empty body included) is ignored (HH-0210).
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return;
 	m_last_net_msg_id = header->msg_id;
 	m_last_net_msg_time = GameClock::get_time_ms();
@@ -2180,7 +2181,7 @@ bool CGame::retry_login_with_server_window(uint32_t server_window)
 
 void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 {
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
 	if (!header) return;
 	uint16_t response = header->msg_type;
 
@@ -2224,9 +2225,12 @@ void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_note_packet("packet_in", "login", data, msg_size); // id and size only: login replies carry account data
 #endif
+	// A message shorter than its header (an empty body included) is ignored (HH-0210).
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	if (!header) return;
+
 	// Intercept balance config — sent before login response, must not close socket
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
-	if (header && header->msg_id == MsgId::BalanceConfigContents)
+	if (header->msg_id == MsgId::BalanceConfigContents)
 	{
 		cache_process_balance_config(data, msg_size);
 		return;

@@ -223,7 +223,7 @@ NetworkMessageManager::NetworkMessageManager(CGame* game)
 
 bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_t msg_size)
 {
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return false;
 
 	if (msg_id == MsgId::Notify)

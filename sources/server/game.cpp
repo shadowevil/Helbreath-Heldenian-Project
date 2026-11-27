@@ -1141,35 +1141,35 @@ bool CGame::init()
 	return true;
 }
 
-namespace
+void CGame::refuse_short_packet(int client_h, const char* data, std::size_t msg_size, std::size_t expected)
 {
-	// Drops a motion request shorter than its struct, with no reply: it never reaches the pipeline, and a short base
-	// has no seq to echo. Only a forged client sends one, so it counts as a violation like the pipeline's timing
-	// refusals (enough of them disconnect). The line is capped per player, as the pipeline's refusal lines are.
-	void refuse_short_motion(CGame& game, int client_h, std::uint16_t action, std::size_t msg_size, std::size_t expected)
-	{
-		CClient& client = *game.m_client_list[client_h];
-		const hb::server::refusal_log_limiter::verdict logged =
-			client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
-		if (logged.suppressed > 0)
-		{
-			hb::logger::warn<log_channel::security>("{} further motion refusal(s) not logged for player={}",
-				logged.suppressed, client.m_char_name);
-		}
-		if (logged.log)
-		{
-			hb::logger::warn<log_channel::security>("Motion refused (short packet): IP={} player={} action={} size={} expected={}",
-				client.m_ip_address, client.m_char_name, action, msg_size, expected);
-		}
+	if (m_client_list[client_h] == nullptr) return;
+	CClient& client = *m_client_list[client_h];
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	const std::uint32_t msg_id = header ? header->msg_id : 0;
+	const std::uint16_t msg_type = header ? header->msg_type : 0;
 
-		if (client.m_action_state.record_violation(GameClock::GetTimeMS()))
-		{
-			hb::logger::warn<log_channel::security>("Forged packets: IP={} player={}, sustained short motion requests, disconnected",
-				client.m_ip_address, client.m_char_name);
-			game.delete_client(client_h, true, true);
-		}
+	const hb::server::refusal_log_limiter::verdict logged =
+		client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+	{
+		hb::logger::warn<log_channel::security>("{} further packet refusal(s) not logged for player={}",
+			logged.suppressed, client.m_char_name);
 	}
-} // namespace
+	if (logged.log)
+	{
+		hb::logger::warn<log_channel::security>("Packet refused (short): IP={} player={} msg_id=0x{:X} type=0x{:X} size={} expected={}",
+			client.m_ip_address, client.m_char_name, msg_id, msg_type, msg_size, expected);
+	}
+
+	if (client.m_action_state.record_violation(GameClock::GetTimeMS()))
+	{
+		hb::logger::warn<log_channel::security>("Forged packets: IP={} player={}, sustained short packets, disconnected",
+			client.m_ip_address, client.m_char_name);
+		// a connection that never loaded a character (a short init request) has nothing to save
+		delete_client(client_h, client.m_is_init_complete, true);
+	}
+}
 
 void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size)
 {
@@ -1178,16 +1178,9 @@ void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size
 	if (m_client_list[client_h]->m_is_killed) return;
 
 	// Every cast below takes the received size, so a short request is refused rather than read past its end (into the
-	// previous message's bytes left in the buffer). The action is read for the refusal line only, and only when at
-	// least the header arrived.
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	const std::uint16_t action = header ? header->msg_type : 0;
-	const auto* base = hb::net::PacketCast<hb::net::PacketCommandMotionBase>(data, msg_size);
-	if (!base)
-	{
-		refuse_short_motion(*this, client_h, action, msg_size, sizeof(hb::net::PacketCommandMotionBase));
-		return;
-	}
+	// previous message's bytes left in the buffer). A refused request gets no reply: a short base has no seq to echo.
+	const auto* base = packet_or_refuse<hb::net::PacketCommandMotionBase>(client_h, data, msg_size);
+	if (!base) return;
 
 	hb::server::action::motion_request request{};
 	request.action = base->header.msg_type;
@@ -1198,24 +1191,16 @@ void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size
 	request.client_time = base->time_ms;
 
 	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) {
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionAttack>(data, msg_size);
-		if (!pkt)
-		{
-			refuse_short_motion(*this, client_h, action, msg_size, sizeof(hb::net::PacketCommandMotionAttack));
-			return;
-		}
+		const auto* pkt = packet_or_refuse<hb::net::PacketCommandMotionAttack>(client_h, data, msg_size);
+		if (!pkt) return;
 		request.dx = pkt->target_x;
 		request.dy = pkt->target_y;
 		request.type = pkt->attack_type;
 		request.target_id = pkt->target_id;
 	}
 	else if (request.action == Type::Magic) {
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandMotionMagic>(data, msg_size);
-		if (!pkt)
-		{
-			refuse_short_motion(*this, client_h, action, msg_size, sizeof(hb::net::PacketCommandMotionMagic));
-			return;
-		}
+		const auto* pkt = packet_or_refuse<hb::net::PacketCommandMotionMagic>(client_h, data, msg_size);
+		if (!pkt) return;
 		request.magic_type = pkt->magic_type;
 	}
 
@@ -1414,7 +1399,7 @@ namespace
 	hb::server::refusal_log_limiter init_data_refusal_log;
 } // namespace
 
-void CGame::request_init_player_handler(int client_h, char* data, char key)
+void CGame::request_init_player_handler(int client_h, char* data, char key, std::size_t msg_size)
 {
 	
 	char char_name[hb::shared::limits::CharNameLen], account_name[hb::shared::limits::AccountNameLen], account_password[hb::shared::limits::AccountPassLen], txt[120];
@@ -1431,8 +1416,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key)
 	std::memset(m_client_list[client_h]->m_account_name, 0, sizeof(m_client_list[client_h]->m_account_name));
 	std::memset(m_client_list[client_h]->m_account_password, 0, sizeof(m_client_list[client_h]->m_account_password));
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestInitPlayer>(
-		data, sizeof(hb::net::PacketRequestInitPlayer));
+	const auto* req = packet_or_refuse<hb::net::PacketRequestInitPlayer>(client_h, data, msg_size);
 	if (!req) return;
 
 	memcpy(char_name, req->player, hb::shared::limits::CharNameLen - 1);
@@ -1671,11 +1655,10 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		return;
 	}
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestInitPlayer>(
-		data, sizeof(hb::net::PacketRequestInitPlayer));
-	if (!req) {
-		return;
-	}
+	// The init-data request is an init-player request with the config cache hashes appended (PacketRequestInitDataEx);
+	// a request without the hashes is valid and gets every config sent.
+	const auto* req = packet_or_refuse<hb::net::PacketRequestInitPlayer>(client_h, data, msg_size);
+	if (!req) return;
 
 	std::memset(player_name, 0, sizeof(player_name));
 	memcpy(player_name, req->player, hb::shared::limits::CharNameLen - 1);
@@ -1693,16 +1676,19 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	// Send configs FIRST so the client has item/magic/skill definitions
 	// before receiving player data that references them.
 	std::string clientItemHash, clientMagicHash, clientSkillHash, clientNpcHash, clientMapHash, clientBalanceHash, clientColorPaletteHash, clientAttributeTypeHash;
-	if (msg_size >= sizeof(hb::net::PacketRequestInitDataEx)) {
-		const auto* exReq = reinterpret_cast<const hb::net::PacketRequestInitDataEx*>(data);
-		clientItemHash = exReq->itemConfigHash;
-		clientMagicHash = exReq->magicConfigHash;
-		clientSkillHash = exReq->skillConfigHash;
-		clientNpcHash = exReq->npcConfigHash;
-		clientMapHash = exReq->mapConfigHash;
-		clientBalanceHash = exReq->balanceConfigHash;
-		clientColorPaletteHash = exReq->colorPaletteConfigHash;
-		clientAttributeTypeHash = exReq->attributeTypeConfigHash;
+	if (const auto* exReq = hb::net::PacketCast<hb::net::PacketRequestInitDataEx>(data, msg_size)) {
+		// Bounded by the field: a forged client may leave a hash unterminated (HH-0211)
+		const auto hash_of = [](const char (&field)[sizeof(exReq->itemConfigHash)]) {
+			return std::string(field, strnlen(field, sizeof(field)));
+		};
+		clientItemHash = hash_of(exReq->itemConfigHash);
+		clientMagicHash = hash_of(exReq->magicConfigHash);
+		clientSkillHash = hash_of(exReq->skillConfigHash);
+		clientNpcHash = hash_of(exReq->npcConfigHash);
+		clientMapHash = hash_of(exReq->mapConfigHash);
+		clientBalanceHash = hash_of(exReq->balanceConfigHash);
+		clientColorPaletteHash = hash_of(exReq->colorPaletteConfigHash);
+		clientAttributeTypeHash = hash_of(exReq->attributeTypeConfigHash);
 	}
 
 	bool item_cache_valid    = (!clientItemHash.empty() && clientItemHash == m_config_hash[0]);
@@ -5032,11 +5018,17 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		return;
 	}
 
-	auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
-	if (!header) return;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandChatMsgHeader>(data, sizeof(hb::net::PacketCommandChatMsgHeader));
-	if (!pkt) return;
+	// The text follows the struct, and the client always sends at least its terminator: a message with no text byte
+	// is refused. The text is cut at the last byte received, so nothing below reads past the message.
+	auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandChatMsgHeader>(data, msg_size);
+	if (!header || !pkt || msg_size == sizeof(hb::net::PacketCommandChatMsgHeader))
+	{
+		refuse_short_packet(client_h, data, msg_size, sizeof(hb::net::PacketCommandChatMsgHeader) + 1);
+		return;
+	}
 	char* message = data + sizeof(hb::net::PacketCommandChatMsgHeader);
+	data[msg_size - 1] = 0;
 
 	hb::logger::debug<log_channel::chat>("[ChatMsg] client={} pkt->name='{}' expected='{}' msgSize={}",
 		client_h, pkt->name, m_client_list[client_h]->m_char_name, msg_size);
@@ -5145,8 +5137,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		// Not a recognized command - fall through as normal chat
 		break;
 	}
-
-	data[msg_size - 1] = 0;
 
 	if ((m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse] == 1) && (dice(1, 3) != 2)) {
 		// Confuse Language
@@ -5650,9 +5640,16 @@ void CGame::msg_process()
 			// Update activity tracking (client messages arrive only through this queue)
 			m_client_list[client_h]->m_time = time;
 
-			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-				data, sizeof(hb::net::PacketHeader));
-			if (!header) break;
+			// data is always m_msg_buffer, so only the received size tells a real header from the previous message's
+			// bytes still in the buffer: a message with an empty body arrives with size 0 (HH-0210)
+			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+			if (!header)
+			{
+				m_client_list[client_h]->m_last_msg_id = 0;
+				m_client_list[client_h]->m_last_msg_size = msg_size;
+				refuse_short_packet(client_h, data, msg_size, sizeof(hb::net::PacketHeader));
+				break;
+			}
 
 			m_client_list[client_h]->m_last_msg_id = header->msg_id;
 			m_client_list[client_h]->m_last_msg_time = time;
@@ -5680,7 +5677,7 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::RequestSellItemList:
-				m_item_manager->request_sell_item_list_handler(client_h, data);
+				m_item_manager->request_sell_item_list_handler(client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestRestart:
@@ -5688,7 +5685,7 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::RequestPanning:
-				request_panning_map_data_request(client_h, data);
+				request_panning_map_data_request(client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestNoticement:
@@ -5696,15 +5693,15 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::RequestSetItemPos:
-				m_item_manager->set_item_pos(client_h, data);
+				m_item_manager->set_item_pos(client_h, data, msg_size);
 				break;
 
 			case MsgId::request_full_object_data:
-				request_full_object_data(client_h, data);
+				request_full_object_data(client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestRetrieveItem:
-				m_item_manager->request_retrieve_item_handler(client_h, data);
+				m_item_manager->request_retrieve_item_handler(client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestCivilRight:
@@ -5720,7 +5717,7 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::RequestInitPlayer:
-				request_init_player_handler(client_h, data, key);
+				request_init_player_handler(client_h, data, key, msg_size);
 				break;
 
 			case MsgId::RequestInitData:
@@ -5742,7 +5739,7 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::CommandCommon:
-				client_common_handler(client_h, data);
+				client_common_handler(client_h, data, msg_size);
 				break;
 
 			case MsgId::CommandMotion:
@@ -5752,7 +5749,7 @@ void CGame::msg_process()
 			case MsgId::CommandCheckConnection:
 				// Ping response already sent from I/O thread for accurate latency.
 				// Still run handler for speedhack detection (skip duplicate send).
-				check_connection_handler(client_h, data, true);
+				check_connection_handler(client_h, data, msg_size, true);
 				break;
 
 			case MsgId::RequestServerTime:
@@ -5785,13 +5782,12 @@ void CGame::msg_process()
 				break;
 
 			case MSGID_REQUEST_SHOP_CONTENTS:
-				request_shop_contents_handler(client_h, data);
+				request_shop_contents_handler(client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestConfigData:
 			{
-				const auto* reqPkt = hb::net::PacketCast<hb::net::PacketRequestConfigData>(
-					data, sizeof(hb::net::PacketRequestConfigData));
+				const auto* reqPkt = packet_or_refuse<hb::net::PacketRequestConfigData>(client_h, data, msg_size);
 				if (!reqPkt) break;
 				if (time - m_client_list[client_h]->m_last_config_request_time < 30000) break;
 				m_client_list[client_h]->m_last_config_request_time = time;
@@ -5831,25 +5827,31 @@ void CGame::msg_process()
 			if (client_h < 0 || client_h >= MaxClientLoginSock || _lclients[client_h] == nullptr ||
 				_lclients[client_h]->connection_id != connection_id) break;
 
-			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(
-				data, sizeof(hb::net::PacketHeader));
-			if (!header) break;
+			// As for a game client: the received size, not the buffer, says whether a header arrived (HH-0210). A
+			// headerless message is not handled, but its connection is closed as every login message's is.
+			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+			if (!header)
+			{
+				g_login->refuse_short_request(client_h, "header", msg_size, sizeof(hb::net::PacketHeader));
+				delete_login_client(client_h);
+				break;
+			}
 
 			switch (header->msg_id) {
 			case MsgId::RequestCreateNewAccount:
-				g_login->create_new_account(client_h, data);
+				g_login->create_new_account(client_h, data, msg_size);
 				break;
 			case MsgId::request_login:
 				g_login->request_login(client_h, data, msg_size);
 				break;
 			case MsgId::RequestCreateNewCharacter: //message from client
-				g_login->response_character(client_h, data);
+				g_login->response_character(client_h, data, msg_size);
 				break;
 			case MsgId::RequestDeleteCharacter:
-				g_login->delete_character(client_h, data);
+				g_login->delete_character(client_h, data, msg_size);
 				break;
 			case MsgId::RequestChangePassword:
-				g_login->change_password(client_h, data);
+				g_login->change_password(client_h, data, msg_size);
 				break;
 			case MsgId::request_enter_game:
 				g_login->request_enter_game(client_h, data, msg_size);
@@ -5876,7 +5878,7 @@ bool CGame::get_msg_queue(char* pFrom, char* data, size_t* msg_size, int* index,
 	return m_msgQueue.pop(pFrom, data, msg_size, index, key, connection_id);
 }
 
-void CGame::client_common_handler(int client_h, char* data)
+void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size)
 {
 	uint16_t command;
 	short sX, sY;
@@ -5888,18 +5890,35 @@ void CGame::client_common_handler(int client_h, char* data)
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_is_killed) return;
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketCommandCommonWithString>(
-		data, sizeof(hb::net::PacketCommandCommonWithString));
-	if (!req) return;
-	command = req->base.header.msg_type;
-	sX = req->base.x;
-	sY = req->base.y;
-	dir = static_cast<direction>(req->base.dir);
-	v1 = req->v1;
-	v2 = req->v2;
-	v3 = req->v3;
-	string = req->text;
-	v4 = req->v4;
+	// CommandCommon arrives in several layouts that share PacketCommandCommonBase: WithTime (v1-v3 and a time),
+	// WithString (v1-v3, text, v4), Items and Build (the crafting commands, read by their own handlers). Only the base
+	// is required; the fields are read from a zeroed WithString copy of the bytes received, so a field the layout did
+	// not carry reads 0, never the previous message's bytes. The text and v4 are read only from a whole WithString
+	// (a WithTime's time would otherwise land in the text), and the text is always terminated.
+	if (!hb::net::PacketCast<hb::net::PacketCommandCommonBase>(data, msg_size))
+	{
+		refuse_short_packet(client_h, data, msg_size, sizeof(hb::net::PacketCommandCommonBase));
+		return;
+	}
+	hb::net::PacketCommandCommonWithString req{};
+	if (msg_size >= sizeof(req))
+	{
+		std::memcpy(&req, data, sizeof(req));
+		req.text[sizeof(req.text) - 1] = '\0';
+	}
+	else
+	{
+		std::memcpy(&req, data, std::min(msg_size, offsetof(hb::net::PacketCommandCommonWithString, text)));
+	}
+	command = req.base.header.msg_type;
+	sX = req.base.x;
+	sY = req.base.y;
+	dir = static_cast<direction>(req.base.dir);
+	v1 = req.v1;
+	v2 = req.v2;
+	v3 = req.v3;
+	string = req.text;
+	v4 = req.v4;
 	switch (command) {
 
 		//50Cent - Repair All
@@ -5915,12 +5934,12 @@ void CGame::client_common_handler(int client_h, char* data)
 
 		// Crafting
 	case CommonType::CraftItem:
-		m_crafting_manager->req_create_crafting_handler(client_h, data);
+		m_crafting_manager->req_create_crafting_handler(client_h, data, msg_size);
 		break;
 
 		// New 15/05/2004
 	case CommonType::ReqCreateSlate:
-		m_item_manager->req_create_slate_handler(client_h, data);
+		m_item_manager->req_create_slate_handler(client_h, data, msg_size);
 		break;
 
 		// 2.06 - by KLKS
@@ -5971,7 +5990,7 @@ void CGame::client_common_handler(int client_h, char* data)
 
 	case CommonType::BuildItem:
 		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::BuildItem");
-		m_item_manager->build_item_handler(client_h, data);
+		m_item_manager->build_item_handler(client_h, data, msg_size);
 		break;
 
 	case CommonType::QuestAccepted:
@@ -6018,7 +6037,7 @@ void CGame::client_common_handler(int client_h, char* data)
 
 	case CommonType::ReqCreatePortion:
 		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqCreatePortion");
-		m_crafting_manager->req_create_portion_handler(client_h, data);
+		m_crafting_manager->req_create_portion_handler(client_h, data, msg_size);
 		break;
 
 	case CommonType::ReqGetFishThisTime:
@@ -6110,8 +6129,7 @@ void CGame::client_common_handler(int client_h, char* data)
 	{
 		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::Magic");
 		// Parse as PacketCommandCommonWithTime to get target object ID from time_ms field
-		const auto* magicReq = hb::net::PacketCast<hb::net::PacketCommandCommonWithTime>(
-			data, sizeof(hb::net::PacketCommandCommonWithTime));
+		const auto* magicReq = hb::net::PacketCast<hb::net::PacketCommandCommonWithTime>(data, msg_size);
 		uint16_t targetObjectID = magicReq ? static_cast<uint16_t>(magicReq->time_ms) : 0;
 		m_magic_manager->player_magic_handler(client_h, v1, v2, (v3 - 100), false, 0, targetObjectID);
 	}
@@ -9090,8 +9108,7 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_gizon_item_upgrade_left <= 0) return;
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketRequestStateChange>(
-		data, sizeof(hb::net::PacketRequestStateChange));
+	const auto* pkt = packet_or_refuse<hb::net::PacketRequestStateChange>(client_h, data, msg_size);
 	if (!pkt) return;
 
 	int16_t str = pkt->str;
@@ -9298,7 +9315,7 @@ void CGame::level_up_settings_handler(int client_h, char* data, size_t msg_size)
 		return;
 	}
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestLevelUpSettings>(data, sizeof(hb::net::PacketRequestLevelUpSettings));
+	const auto* req = packet_or_refuse<hb::net::PacketRequestLevelUpSettings>(client_h, data, msg_size);
 	if (!req) return;
 
 	str = req->str;
@@ -9460,7 +9477,7 @@ int CGame::calc_max_load(int client_h)
 		* hb::shared::balance::weight_units_per_stone;
 }
 
-void CGame::request_full_object_data(int client_h, char* data)
+void CGame::request_full_object_data(int client_h, char* data, std::size_t msg_size)
 {
 	uint16_t object_id;
 	int ret;
@@ -9469,8 +9486,8 @@ void CGame::request_full_object_data(int client_h, char* data)
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
-	if (!header) return;
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	if (!header) return;   // msg_process has refused a message shorter than its header
 	object_id = header->msg_type;
 	time = GameClock::GetTimeMS();
 
@@ -10865,7 +10882,7 @@ void CGame::request_check_account_password_handler(char* data, size_t msg_size)
 		}
 }
 
-int CGame::request_panning_map_data_request(int client_h, char* data)
+int CGame::request_panning_map_data_request(int client_h, char* data, std::size_t msg_size)
 {
 	direction dir;
 	char mapData[3000];
@@ -10880,7 +10897,7 @@ int CGame::request_panning_map_data_request(int client_h, char* data)
 	dX = m_client_list[client_h]->m_x;
 	dY = m_client_list[client_h]->m_y;
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestPanning>(data, sizeof(hb::net::PacketRequestPanning));
+	const auto* req = packet_or_refuse<hb::net::PacketRequestPanning>(client_h, data, msg_size);
 	if (!req) return 0;
 	dir = static_cast<direction>(req->dir);
 	if ((dir <= 0) || (dir > 8)) return 0;
@@ -10993,7 +11010,7 @@ void CGame::request_restart_handler(int client_h)
 	}
 }
 
-void CGame::request_shop_contents_handler(int client_h, char* data)
+void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t msg_size)
 {
 	if (m_client_list[client_h] == 0) return;
 	if (!m_is_shop_data_available) {
@@ -11001,7 +11018,7 @@ void CGame::request_shop_contents_handler(int client_h, char* data)
 		return;
 	}
 
-	const auto* req = hb::net::PacketCast<hb::net::PacketShopRequest>(data, sizeof(hb::net::PacketShopRequest));
+	const auto* req = packet_or_refuse<hb::net::PacketShopRequest>(client_h, data, msg_size);
 	if (!req) return;
 
 	int16_t npc_config_id = req->npcConfigId;
@@ -11252,14 +11269,14 @@ void CGame::aging_map_sector_info()
 
 // New 14/05/2004 Changed
 
-void CGame::check_connection_handler(int client_h, char* data, bool already_responded)
+void CGame::check_connection_handler(int client_h, char* data, std::size_t msg_size, bool already_responded)
 {
 	uint32_t time_rcv, time, time_gap_client, time_gap_server;
 
 	if (m_client_list[client_h] == 0) return;
 
 	time = GameClock::GetTimeMS();
-	const auto* req = hb::net::PacketCast<hb::net::PacketCommandCheckConnection>(data, sizeof(hb::net::PacketCommandCheckConnection));
+	const auto* req = packet_or_refuse<hb::net::PacketCommandCheckConnection>(client_h, data, msg_size);
 	if (!req) return;
 	time_rcv = req->time_ms;
 
@@ -13757,7 +13774,7 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 		m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 		return;
 	}
-	const auto* req = hb::net::PacketCast<hb::net::PacketRequestAngel>(data, sizeof(hb::net::PacketRequestAngel));
+	const auto* req = packet_or_refuse<hb::net::PacketRequestAngel>(client_h, data, msg_size);
 	if (!req) return;
 	angel = req->angel_id;
 
