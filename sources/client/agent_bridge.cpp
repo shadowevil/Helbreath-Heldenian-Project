@@ -25,6 +25,7 @@
 #include "animation/animation_data.h"
 #include "animation/tuning.h"
 #include "build_item_manager.h"
+#include "dialog_box_item_upgrade.h"
 #include "dialog_box_manufacture.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
@@ -219,6 +220,7 @@ namespace hb::client
 		{"frame_trace", &agent_bridge::run_frame_trace, "action capacity max object_id"},
 		{"anim_tune", &agent_bridge::run_anim_tune, "action object_id anim dir speed_pct loop paused frame path"},
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
+		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3201,8 +3203,8 @@ namespace hb::client
 	}
 
 	// manufacture_test (HH-0073): drives the manufacture dialog into states a live session rarely reaches.
-	// open {progress, skill} (re)opens the recipe list; skill loads the recipe file and lists it as if Manufacturing
-	// were that high (client side only); progress >= 0 then picks that display slot, as a click would;
+	// open {progress, skill} (re)opens the recipe list; skill lists it as if Manufacturing were that high (client
+	// side only); progress >= 0 then picks that display slot, as a click would;
 	// success {item_id, item_count} and fail feed a made-up build-item result through the real crafting handler;
 	// clear {index} empties one recipe display slot, as a rebuild would; status reports. Every reply carries the
 	// dialog's state.
@@ -3228,12 +3230,7 @@ namespace hb::client
 			{
 				return true;
 			}
-			// skill lists the recipes as if Manufacturing were that high; only this client-side rebuild sees it.
-			// The client never loads the recipe file on its own, so skill loads it too
-			if (args.contains("skill"))
-			{
-				result["recipes_loaded"] = build_item_manager::get().load_recipes();
-			}
+			// skill lists the recipes as if Manufacturing were that high; only this client-side rebuild sees it
 			const uint8_t held_skill = skill;
 			skill = static_cast<uint8_t>(list_skill);
 			dialogs.disable_dialog_box(DialogBoxId::Manufacture);
@@ -3285,6 +3282,182 @@ namespace hb::client
 		result["slot_1"] = manufacture->m_slot_1;
 		result["recipes"] = static_cast<int>(std::count_if(recipes.begin(), recipes.end(),
 			[](const auto& recipe) { return recipe != nullptr; }));
+		return true;
+	}
+
+	namespace
+	{
+		// The player values dialog_test overrides, held until restore puts them back
+		struct dialog_test_held
+		{
+			bool held = false;
+			int lu_point = 0;
+			int16_t lu_str = 0;
+			int gizon = 0;
+		};
+		dialog_test_held g_dialog_test_held;
+
+		bool has_item(const CGame& game, int index)
+		{
+			return index >= 0 && index < hb::shared::limits::MaxItems && game.m_player->m_item_list[index] != nullptr;
+		}
+	}
+
+	// dialog_test (HH-0092): opens a dialog in a state a test character cannot reach, with made-up client-side values.
+	// It sends nothing itself and changes nothing on the server, but an open dialog runs its own update: the crusade
+	// dialogs request middleland's map status every 10 s, as they do live, and a click sends what a click sends.
+	// Close it with close_window, then restore.
+	//   item_upgrade {stones, item}: the stone upgrade with its slot panel; item (an inventory index) fills the slot
+	//   majestic {points}: the majestic stat table with that many points
+	//   level_up {points, pending}: level-up with points to spend (hover a + to light it); pending adds strength
+	//   crusade {role}: the soldier (1), constructor (2) or commander (3) dialog
+	//   manufacture {progress, items}: a recipe as buildable, with items (inventory indices) in its slots
+	//   restore: puts back the level-up points, pending strength and majestic points it changed
+	bool agent_bridge::run_dialog_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		Screen_OnGame* on_game = active_game.on_game();
+		if (on_game == nullptr || !in_world(active_game))
+		{
+			error = "dialog_test needs the world (not logged in)";
+			return true;
+		}
+		DialogBoxManager& dialogs = on_game->get_dialog_box_manager();
+		CPlayer& player = *active_game.m_player;
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		const auto hold = [&]
+		{
+			if (!g_dialog_test_held.held)
+			{
+				g_dialog_test_held = {true, player.m_lu_point, player.m_lu_str, on_game->m_gizon_item_upgrade_left};
+			}
+		};
+		const auto reopen = [&](DialogBoxId::Type id, int type)
+		{
+			dialogs.disable_dialog_box(id);
+			dialogs.enable_dialog_box(id, type, 0, 0);
+		};
+
+		if (name == "item_upgrade")
+		{
+			int stones = 3;
+			int item = -1;
+			if (!read_int(args, "stones", false, 0, 99, stones, error) || !read_int(args, "item", false, -1, hb::shared::limits::MaxItems - 1, item, error))
+			{
+				return true;
+			}
+			if (item >= 0 && !has_item(active_game, item))
+			{
+				error = "'item' is an empty inventory slot";
+				return true;
+			}
+			reopen(DialogBoxId::ItemUpgrade, static_cast<int>(DialogBox_ItemUpgrade::mode::select_upgrade_type));
+			auto* upgrade = dialogs.get_dialog_as<DialogBox_ItemUpgrade>(DialogBoxId::ItemUpgrade);
+			upgrade->m_mode = DialogBox_ItemUpgrade::mode::stone_upgrade;
+			upgrade->m_stone_xelima_count = stones;
+			upgrade->m_stone_merien_count = stones;
+			upgrade->m_selected_item_index = item;
+		}
+		else if (name == "majestic")
+		{
+			int points = 50;
+			if (!read_int(args, "points", false, 1, 9999, points, error))
+			{
+				return true;
+			}
+			hold();
+			on_game->m_gizon_item_upgrade_left = points;
+			reopen(DialogBoxId::ChangeStatsMajestic, 0);
+		}
+		else if (name == "level_up")
+		{
+			int points = 10;
+			int pending = 0;
+			if (!read_int(args, "points", false, 1, 9999, points, error) || !read_int(args, "pending", false, 0, 99, pending, error))
+			{
+				return true;
+			}
+			hold();
+			player.m_lu_point = points;
+			player.m_lu_str = static_cast<int16_t>(pending);
+			reopen(DialogBoxId::LevelUpSetting, 0);
+		}
+		else if (name == "crusade")
+		{
+			int role = 1;
+			if (!read_int(args, "role", false, 1, 3, role, error))
+			{
+				return true;
+			}
+			constexpr DialogBoxId::Type roles[] = {DialogBoxId::CrusadeSoldier, DialogBoxId::CrusadeConstructor, DialogBoxId::CrusadeCommander};
+			reopen(roles[role - 1], 0);
+		}
+		else if (name == "manufacture")
+		{
+			auto& recipes = build_item_manager::get().get_display_list();
+			int progress = 0;
+			if (!read_int(args, "progress", false, 0, static_cast<int>(recipes.size()) - 1, progress, error))
+			{
+				return true;
+			}
+			std::array<int, 6> slots;
+			slots.fill(-1);
+			const auto items = args.find("items");
+			if (items != args.end())
+			{
+				if (!items->is_array() || items->size() > slots.size())
+				{
+					error = "'items' must be an array of up to 6 inventory indices";
+					return true;
+				}
+				for (std::size_t i = 0; i < items->size(); ++i)
+				{
+					const json& index = (*items)[i];
+					if (!index.is_number_integer() || !has_item(active_game, index.get<int>()))
+					{
+						error = std::format("'items'[{}] is not an inventory index holding an item", i);
+						return true;
+					}
+					slots[i] = index.get<int>();
+				}
+			}
+			// Opening rebuilds the recipe list, so the slot is checked after it
+			reopen(DialogBoxId::Manufacture, DialogBoxId::Magic);
+			if (!recipes[progress])
+			{
+				error = std::format("no recipe is listed at {}", progress);
+				return true;
+			}
+			recipes[progress]->m_build_enabled = true;
+			auto* manufacture = dialogs.get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture);
+			manufacture->m_mode = DialogBox_Manufacture::mode::manufacture_waiting;
+			manufacture->m_progress = progress;
+			manufacture->m_slot_1 = slots[0];
+			manufacture->m_slot_2 = slots[1];
+			manufacture->m_slot_3 = slots[2];
+			manufacture->m_slot_4 = slots[3];
+			manufacture->m_slot_5 = slots[4];
+			manufacture->m_slot_6 = slots[5];
+		}
+		else if (name == "restore")
+		{
+			if (g_dialog_test_held.held)
+			{
+				player.m_lu_point = g_dialog_test_held.lu_point;
+				player.m_lu_str = g_dialog_test_held.lu_str;
+				on_game->m_gizon_item_upgrade_left = g_dialog_test_held.gizon;
+				g_dialog_test_held = {};
+			}
+		}
+		else
+		{
+			error = "'action' must be \"item_upgrade\", \"majestic\", \"level_up\", \"crusade\", \"manufacture\" or \"restore\"";
+			return true;
+		}
+		result["lu_point"] = player.m_lu_point;
+		result["lu_str"] = player.m_lu_str;
+		result["majestic_points"] = on_game->m_gizon_item_upgrade_left;
+		result["holding"] = g_dialog_test_held.held;
 		return true;
 	}
 }

@@ -377,3 +377,5 @@ The manufacture dialog no longer reads outside the inventory after a successful 
 The client loads the manufacture recipes at startup, as 3.82 did (HH-0179), so the recipe list is no longer empty; it shows an error and stops if contents/bitemcfg.txt is missing or broken. Recipe item names still need matching to the item list (HH-0181) before manufacturing works.
 
 Fixed a server crash when a client timed out (HH-0178): a cancelled network read or write could finish after its connection was freed. Sockets are now kept alive by their pending operations, closed on their own network thread, and an error from an old connection can no longer remove the player who took its slot.
+
+Testing builds: a dialog_test bridge command opens the item-upgrade, majestic, level-up, crusade and manufacture dialogs in set states for screenshots (HH-0092). The old game_dialogs sheets are fully retired for the panel kit.
