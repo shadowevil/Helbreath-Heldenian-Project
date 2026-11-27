@@ -1,7 +1,7 @@
 {
   "id": "HH-0226",
   "summary": "Ice weapon freezes missing: ice GBH (766) and ice weapon vs NPC",
-  "status": "in_progress",
+  "status": "wont_do",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T19:59:52Z",
-  "updated": "2026-11-27T20:19:31Z",
+  "updated": "2026-11-27T20:30:14Z",
   "links": {
     "commits": [
-      "e9c4822f"
+      "e9c4822f",
+      "56805842"
     ],
     "files": [],
     "tickets": [],
@@ -22,7 +23,7 @@
       "HH-0215"
     ]
   },
-  "body": "Found by the HH-0215 review, 2026-11-27 (by search; unverified live): three 3.82 ice-weapon freezes have no counterpart in our server: the ice GBH (item 766) freezing a player or NPC target (org 3.82-bundle Game.cpp:61931, 61941) and the ice special-ability weapon freezing an NPC target (Game.cpp:62457). Our NPC-target attack path has no special-ability freeze; only a type-7 damage bonus (sources/server/combat_manager.cpp:3318 as of 2026-11-27).\n\n**Done when:** each is ported as 3.82 (gated by check_resisting_ice_success with dir 0 and ratio 50), seen live, reviewed.\n\nSource: HH-0215 reviewer and editor reports, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** e9c4822f. Ice GBH (766) freeze at the end of attack_landed_bonuses (player level 1 10 s + notify, NPC level 2 5 s; 3.82 61923-61949) and the ice special-ability weapon vs NPC (level 2 20 s; 3.82 62445-62464), both via check_resisting_ice_success(0, ..., 50). Review PASS. Other NPC-target special abilities and NPC poisoning remain unported (noted in code). Live check pending the deploy.\n\n**Re-check against 2.20, 2026-11-27 (pm):** this port used the community 3.82 bundle, which d-055 rules out. Being re-checked against the official 2.20-Game-Server-Source; community-only parts will be reverted.\n",
+  "body": "Found by the HH-0215 review, 2026-11-27 (by search; unverified live): three 3.82 ice-weapon freezes have no counterpart in our server: the ice GBH (item 766) freezing a player or NPC target (org 3.82-bundle Game.cpp:61931, 61941) and the ice special-ability weapon freezing an NPC target (Game.cpp:62457). Our NPC-target attack path has no special-ability freeze; only a type-7 damage bonus (sources/server/combat_manager.cpp:3318 as of 2026-11-27).\n\n**Done when:** each is ported as 3.82 (gated by check_resisting_ice_success with dir 0 and ratio 50), seen live, reviewed.\n\nSource: HH-0215 reviewer and editor reports, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** e9c4822f. Ice GBH (766) freeze at the end of attack_landed_bonuses (player level 1 10 s + notify, NPC level 2 5 s; 3.82 61923-61949) and the ice special-ability weapon vs NPC (level 2 20 s; 3.82 62445-62464), both via check_resisting_ice_success(0, ..., 50). Review PASS. Other NPC-target special abilities and NPC poisoning remain unported (noted in code). Live check pending the deploy.\n\n**Re-check against 2.20, 2026-11-27 (pm):** this port used the community 3.82 bundle, which d-055 rules out. Being re-checked against the official 2.20-Game-Server-Source; community-only parts will be reverted.\n\n### 2.20 audit (d-055, refined rule)\n\n- **Ice GBH item 766, always-on freeze (case b, reverted).** 2.20 hg220 Game.cpp has no item 766 and no always-on weapon freeze. 3.82 added it (game382.cpp:61923-61948, \"SNOOPY Added Ice GBH\"). Removed it from `attack_power_player` in combat_manager.cpp.\n- **Ice weapon (special ability 2) vs an NPC (case b, reverted).** In 2.20, attacker special abilities apply only to player targets (hg220 13265-13300). The one NPC-target check is the Demon Slayer bonus on type 31, ability 7 (13929-13934), not an activated-ability switch. 3.82 added activated weapon effects on NPCs (game382 62443+, \"Snoopy: Added possibility of activated weapons effect on npcs\"). Removed `attack_attacker_ability_npc`, its call and its declaration.\n- **For the user to evaluate:**\n  1. Ice GBH (766) freezes on every landed hit: player 10 s at level 1, NPC 5 s at level 2, resist ratio 50.\n  2. Activated weapon abilities on NPCs (3.82 game382 62443+): ice 20 s at level 2, Xelima double damage 1 in 3, Medusa hold, and the rest. Only the ice weapon had been ported.\n\n**Won't do as ported, 2026-11-27 (pm):** 56805842 removed both freezes: the ice GBH (766) is a 3.82 addition (game382 61925 'SNOOPY Added Ice GBH'; no 766 in 2.20) and activated weapon abilities on NPCs are too (game382 62443; 2.20 applies them to players only). Both filed for the user to evaluate (d-055). Sonnet review PASS against both sources; server build 0 errors.\n",
   "comments": [
     {
       "author": "server",

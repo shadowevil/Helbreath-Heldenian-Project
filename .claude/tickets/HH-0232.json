@@ -1,0 +1,21 @@
+{
+  "id": "HH-0232",
+  "summary": "Evaluate: monsters casting Blizzard / ice line (Wyvern), a 3.82 addition",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T20:30:15Z",
+  "updated": "2026-11-27T20:30:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "New in the 3.82 bundle: NPCs can cast the ice line spell (type 26, Blizzard; game382.cpp 21024 'Added by Snoopy'). 2.20's NPC magic handler stops at Ice. Today our Wyvern still picks spell 91 (entity_manager.cpp ~700-702, magic level 12, itself 3.82-only): it pays the mana and shows the effect with no damage or freeze. Decide whether to add the NPC cast or remove the Wyvern's pick.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055)."
+}

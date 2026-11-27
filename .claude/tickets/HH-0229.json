@@ -1,0 +1,24 @@
+{
+  "id": "HH-0229",
+  "summary": "Remove dead action-timing code left after HH-0202",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T20:23:40Z",
+  "updated": "2026-11-27T20:23:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0202"
+    ]
+  },
+  "body": "Left by HH-0202, 2026-11-27 (review-verified): now-unused action-timing code - action_result.h client_clock_fast/batch_too_fast and their to_string cases; client.h m_magic_freq_time, m_move_freq_time, m_attack_freq_time, m_is_move_blocked, client_time, m_is_attack_mode_change, m_magic_confirm (write-only, setters in client.cpp and magic_manager.cpp), the msg recv counts and last-action times; MagicManager::check_client_magic_frequency (magic_manager.cpp ~2939-2962, .h:40); the never-firing 'casting without precast' check (magic_manager.cpp ~531-536); and the unread time_ms in the motion request (drop at the next protocol bump). Per d-049, remove them.\n\n**Done when:** removed, both sides build (Windows and Linux), reviewed.\n\nSource: HH-0202 review, 2026-11-27."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "HH-0231",
+  "summary": "Evaluate: activated weapon abilities on monsters, a 3.82 addition",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T20:30:15Z",
+  "updated": "2026-11-27T20:30:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "New in the 3.82 bundle: activated weapon special abilities also work on NPC targets (ice 20 s, Xelima double damage, Medusa hold and others; game382.cpp 62443+ 'Snoopy: Added possibility of activated weapons effect on npcs'). 2.20 applies them to player targets only (hg220 13265-13312). For the user to decide.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055)."
+}
