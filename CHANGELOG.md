@@ -469,3 +469,5 @@ Debug Menu tabs (HH-0208, test builds only): the Debug Menu has the System Menu'
 Server hardening (HH-0217): eight old server handlers that copied a received message into a fixed buffer without a limit now bound the copy. None of them is reached in play today.
 
 Server fixes (HH-0218 to HH-0222): party member names are sent where 3.82 and the client put them; the Heldenian teleport reply carries its message id so the client can read it; a player profile is sent with its text; eight server handlers that nothing called are removed.
+
+NPCs act on 3.82's 300 ms rhythm (HH-0223): monsters step and attack at their action time rounded up to 300 ms, as in 3.82 (Slime every 2.4 s, Orc every 1.5 s), instead of up to 10% faster; the rest of the server still runs every 20 ms.

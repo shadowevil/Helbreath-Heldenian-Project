@@ -4956,8 +4956,21 @@ int CGame::spawn_map_npcs_from_database(hb::server::db::content_source& db, int 
 
 void CGame::npc_process()
 {
-	if (m_entity_manager != 0)
-		m_entity_manager->process_entities();
+	if (m_entity_manager == nullptr)
+		return;
+
+	// Run the NPC pass only on 300 ms boundaries, as 3.82 did; int32 diff is wrap-safe
+	const uint32_t now = GameClock::GetTimeMS();
+	if (static_cast<int32_t>(now - m_next_npc_process_time) < 0)
+		return;
+
+	constexpr uint32_t interval = hb::server::config::npc_process_interval_ms;
+	m_next_npc_process_time += interval;
+	// After a stall, resume from now instead of replaying missed passes
+	if (static_cast<int32_t>(now - m_next_npc_process_time) >= 0)
+		m_next_npc_process_time = now + interval;
+
+	m_entity_manager->process_entities();
 }
 
 void CGame::broadcast_server_message(const char* message)
