@@ -1,7 +1,7 @@
 {
   "id": "HH-0193",
   "summary": "No login idle timeout: a silent open connection holds a login slot forever",
-  "status": "open",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T12:58:34Z",
-  "updated": "2026-11-27T12:58:34Z",
+  "updated": "2026-11-27T13:20:08Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,22 @@
       "HH-0191"
     ]
   },
-  "body": "A login connection that connects and then neither sends nor closes holds its _lclients slot forever: there is no login idle timeout (HH-0191 editor, 2026-11-27). 2000 such connections (MaxClientLoginSock) lock out every login.\n\nAdding a timeout is new behaviour, so the value is the user's call: for example, drop a login connection with no complete message within N seconds of accept, or idle for N seconds between messages. Check the Original-Helbreath 3.82 source for what the original login server did before choosing.\n\n**Done when:** the user has picked the rule and value, it is implemented, and a scratch server shows an idle connection dropped after N seconds while a normal login (which may sit on character select) is unaffected.\n\nSource: HH-0191 editor report, 2026-11-27.\n"
+  "body": "A login connection that connects and then neither sends nor closes holds its _lclients slot forever: there is no login idle timeout (HH-0191 editor, 2026-11-27). 2000 such connections (MaxClientLoginSock) lock out every login.\n\nAdding a timeout is new behaviour, so the value is the user's call: for example, drop a login connection with no complete message within N seconds of accept, or idle for N seconds between messages. Check the Original-Helbreath 3.82 source for what the original login server did before choosing.\n\n**Done when:** the user has picked the rule and value, it is implemented, and a scratch server shows an idle connection dropped after N seconds while a normal login (which may sit on character select) is unaffected.\n\nSource: HH-0191 editor report, 2026-11-27.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T13:14:45Z",
+      "body": "**2026-11-27 (server-editor): research only, what 3.82 did with an idle connection.** Source: Original-Helbreath/History @ 358cb9e3, `community/3.82-bundle/Sources/Server` (read with `gh api`, not cloned).\n\n**No 3.82 login server source exists in the org** (measured). The 3.82 bundle holds only the game server (HGserver). The login side was separate binaries (`configs/3.82-bundle/HMLServer.cfg`, `WLserver.cfg`, `GateServer.cfg`, configs only); none of the three configs has a timeout or idle setting (grep). The only log-server source in the org is `2.20-Main-Log-Server-Source`, a Ghidra decompile of the 2.20 `MainServer.exe` (archived, \"no original source exists\"); its `decomp/` files and `2.20-Documentation/research/servers/official-mainserver.md` show no idle timeout (grep for time/close/idle). So what the 3.82 login server did with an idle login connection is **unknown from the org's sources**.\n\n**What the 3.82 game server did with an idle game-port connection** (measured, file:line in that tree):\n\n| what | where |\n|---|---|\n| `#define DEF_CLIENTTIMEOUT 10000` (ms) | `Game.h:64` |\n| `m_iVariableTimeOut = DEF_CLIENTTIMEOUT;` at startup | `Game.cpp:750` |\n| `ClientConnectionCheckTime` setting: if above 8000 ms, timeout = that + 3000 ms (accepted 2450-19900) | `Game.cpp:6081` (case 31, from `:6040`) |\n| `CheckClientResponseTime()` \"executed every 3 seconds\" | defined `Game.cpp:4214`, called from `OnTimer` every 3000 ms at `Game.cpp:53115` |\n| logged-in client idle > timeout: \"Client Timeout\", `DeleteClient(i, TRUE, TRUE)` (saved) | `Game.cpp:4235-4239` |\n| not yet init-complete (connected, no character loaded) idle > timeout + 2000 ms: \"Client Timeout before m_bIsInitComplete\", `DeleteClient(i, FALSE, FALSE)` | `Game.cpp:4240-4243` |\n| `m_dwTime` (the idle clock) is set at accept and on every received message | `Game.cpp:343` (bAccept), `:387` (OnClientSocketEvent) |\n\nSo the 3.82 game server dropped a silent connection that never logged in after about 12 s (10 s + 2 s, checked every 3 s, so 12-15 s), and a logged-in idle client after 10 s. Our server keeps the same shape on the game port (`game.cpp` timeout loop, `client_timeout_ms` 30000 in server.json) but the login port, which 3.82 handled in a separate binary, has no equivalent. A login timeout modelled on this would be \"drop a login connection with no complete message within N s of accept\", with 12 s as the 3.82 game-port analogue (derived, not a 3.82 login-server value)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T13:19:13Z",
+      "body": "**2026-11-27 (server-editor), correction to the finding above:** \"No 3.82 login server source exists in the org\" overstates it; read it as **not found**. Searched: the History repo tree for paths matching login/lserver/logserver/gate (only configs matched), the listing of `community/3.82-bundle/Sources` (Client, Dependencies, Documentation, Server), the three 3.82 login-side configs, and the org's repository list (2.20 repos only; the 2.20 Main Log server is a decompile with no idle timeout found). Not read: the bundle's `Documentation` folder and `README.txt`."
+    },
+    {
+      "author": "pm",
+      "at": "2026-11-27T13:20:07Z",
+      "body": "**Needs your decision (pm, 2026-11-27):** what should drop a login connection that stays open and silent?\n\n- 3.82's login server source is not in the org, so its rule is unknown. The nearest 3.82 figure is the game port: a connection that never logged in was dropped after about 12 s (10 s timeout + 2 s, checked every 3 s; Game.cpp:4240-4243).\n- My recommendation: drop a login connection that has sent no complete message within 12 s of accept (3.82's game-port figure), checked on the existing timer. Character select is unaffected if it only bounds the first message; whether a later idle limit is also wanted (and how long a player may sit on the login connection) is the part I can't settle without you.\n- Options: (1) 12 s to first message only (recommended); (2) 12 s to first message plus an idle limit between messages, value yours; (3) a different value."
+    }
+  ]
 }
