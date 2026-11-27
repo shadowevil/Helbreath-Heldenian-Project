@@ -217,7 +217,6 @@ int SpellAoE::calculate_tiles(const spell_aoe_params& params,
 	case hb::shared::magic::Resurrection:
 	case hb::shared::magic::Scan:
 	case hb::shared::magic::Invisibility:
-	case hb::shared::magic::Haste:
 		count = add_unique(outTiles, count, outMax, targetX, targetY);
 		break;
 

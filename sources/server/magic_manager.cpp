@@ -224,9 +224,6 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 
 	if (m_game->m_magic_config_list[c.type]->m_delay_time == 0) {
 		switch (m_game->m_magic_config_list[c.type]->m_type) {
-		case hb::shared::magic::Haste:
-			if (!player_magic_haste(c)) return;
-			break;
 		case hb::shared::magic::DamageSpot:
 			player_magic_damage_spot(c);
 			break;
@@ -714,40 +711,9 @@ bool MagicManager::player_magic_civil_rules(player_cast_context& c)
 			case 16: // hb::shared::magic::Confuse
 			case 17: // hb::shared::magic::Poison
 			case 32: // hb::shared::magic::Resurrection
-			case hb::shared::magic::Haste:
 				return false;
 			}
 		}
-	}
-	return true;
-}
-
-// The Haste spell's effect.
-bool MagicManager::player_magic_haste(player_cast_context& c)
-{
-	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
-	case 1:
-		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
-
-		switch (c.owner_type) {
-		case hb::shared::owner_class::Player:
-			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-			if (c.owner_h == c.client_h) { player_magic_finish(c); return false; }
-			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Haste] != 0) { player_magic_finish(c); return false; }
-			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Haste] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
-			m_game->m_status_effect_manager->set_haste_flag(c.owner_h, c.owner_type, true);
-			break;
-
-		case hb::shared::owner_class::Npc:
-			{ player_magic_finish(c); return false; }
-			break;
-		}
-		m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Haste, c.time + (m_game->m_magic_config_list[c.type]->m_last_time * 1000),
-			c.owner_h, c.owner_type, 0, 0, 0, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
-
-		if (c.owner_type == hb::shared::owner_class::Player)
-			m_game->send_notify_msg(0, c.owner_h, Notify::MagicEffectOn, hb::shared::magic::Haste, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
-		break;
 	}
 	return true;
 }

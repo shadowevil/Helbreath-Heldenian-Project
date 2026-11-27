@@ -572,7 +572,6 @@ void effect_manager::draw_effects_impl()
 			case EffectType::RECALL: // Recall
 			case EffectType::SUMMON_CREATURE: // Summon-Creature
 			case EffectType::INVISIBILITY: // Invisibility
-			case EffectType::HASTE: // Haste
 				temp_frame = m_effect_list[i]->m_frame;
 				if (temp_frame < 0) break;
 				dX = (m_effect_list[i]->m_dest_x * 32) - m_game->m_Camera.get_x();

@@ -13,7 +13,6 @@ public:
 	// Status effect flags
 	void set_hero_flag(short owner_h, char owner_type, bool status);
 	void set_berserk_flag(short owner_h, char owner_type, bool status);
-	void set_haste_flag(short owner_h, char owner_type, bool status);
 	void set_poison_flag(short owner_h, char owner_type, bool status);
 	void set_defense_shield_flag(short owner_h, char owner_type, bool status);
 	void set_magic_protection_flag(short owner_h, char owner_type, bool status);

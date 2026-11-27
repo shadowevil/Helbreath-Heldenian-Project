@@ -68,8 +68,8 @@ bool animator::update(uint32_t now, const play_modifiers& modifiers)
 
 	const library& clips = library::get();
 	m_frame_ms = static_cast<int16_t>(hb::shared::action::animation_frame_time_ms(m_action,
-		clips.find(m_owner_type, m_action).frame_ms, clips.find(m_owner_type, Type::Run).frame_ms,
-		modifiers.attack_delay, modifiers.magic_mastered, modifiers.frozen, modifiers.haste));
+		clips.find(m_owner_type, m_action).frame_ms,
+		modifiers.attack_delay, modifiers.magic_mastered, modifiers.frozen));
 
 	// The clock starts on the first update, as in 3.82: a tile outside the processed window does not run its clip.
 	const uint32_t elapsed = m_started ? now - m_last_update_ms : 0;

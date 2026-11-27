@@ -69,7 +69,7 @@ struct HB_PACKED PlayerStatus
 
 	// Player effect flags
 	bool slate_exp;
-	bool haste;
+	bool reserved_slot; // was haste (HH-0233): kept so the wire layout is unchanged; nothing sets or reads it
 	bool gm_mode;
 	bool illusion_movement;
 	bool slate_invincible;

@@ -55,22 +55,6 @@ void StatusEffectManager::set_berserk_flag(short owner_h, char owner_type, bool 
 	}
 }
 
-void StatusEffectManager::set_haste_flag(short owner_h, char owner_type, bool status)
-{
-	switch (owner_type) {
-	case hb::shared::owner_class::Player:
-		if (m_game->m_client_list[owner_h] == 0) return;
-		if (status)
-			m_game->m_client_list[owner_h]->m_status.haste = true;
-		else m_game->m_client_list[owner_h]->m_status.haste = false;
-		m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
-		break;
-
-	case hb::shared::owner_class::Npc:
-		break;
-	}
-}
-
 void StatusEffectManager::set_poison_flag(short owner_h, char owner_type, bool status)
 {
 	switch (owner_type) {

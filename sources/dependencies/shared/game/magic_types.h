@@ -39,6 +39,4 @@ namespace hb::shared::magic {
 	constexpr int Inhibition                = 31;
 	constexpr int Resurrection              = 32;
 	constexpr int Scan                      = 33;
-
-	constexpr int Haste                     = 45;
 } // namespace hb::shared::magic

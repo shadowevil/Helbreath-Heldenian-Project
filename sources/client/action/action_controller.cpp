@@ -29,7 +29,7 @@ namespace
 
 	uint32_t duration_of(int action, const timing_status& status)
 	{
-		return act::action_duration_ms(action, status.attack_delay, status.magic_mastered, status.frozen, status.haste);
+		return act::action_duration_ms(action, status.attack_delay, status.magic_mastered, status.frozen);
 	}
 
 #ifdef DEF_CLAUDE_TESTING
@@ -97,15 +97,15 @@ void action_controller::begin(int action, uint32_t now, const timing_status& sta
 	case Type::Attack:
 	case Type::AttackMove:
 		// The whole animation (13 frames for the dash); never before the swing time the server checks.
-		m_swing_floor = now + static_cast<uint32_t>(act::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste));
+		m_swing_floor = now + static_cast<uint32_t>(act::effective_swing_time_ms(status.attack_delay, status.frozen));
 		m_ends_at = now + duration;
 		if (action == Type::AttackMove)
 		{
-			m_motion_end = now + act::slide_duration_ms(action, status.frozen, status.haste);
+			m_motion_end = now + act::slide_duration_ms(action, status.frozen);
 		}
 		break;
 	case Type::DamageMove:
-		m_motion_end = now + act::slide_duration_ms(action, status.frozen, status.haste);
+		m_motion_end = now + act::slide_duration_ms(action, status.frozen);
 		m_ends_at = now + duration;
 		break;
 	default: // GetItem, Magic

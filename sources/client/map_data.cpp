@@ -92,14 +92,14 @@ namespace
 		{
 			const auto& clips = hb::client::animation::library::get();
 			const auto& walk = clips.find(owner_type, Type::Move);
-			const int frame_ms = animation_frame_time_ms(Type::Move, walk.frame_ms, clips.find(owner_type, Type::Run).frame_ms,
-				0, false, status.frozen, status.haste);
+			const int frame_ms = animation_frame_time_ms(Type::Move, walk.frame_ms,
+				0, false, status.frozen);
 			if (frame_ms > 0)
 			{
 				return static_cast<uint32_t>((walk.max_frame + 1) * frame_ms);
 			}
 		}
-		return EntityMotion::get_duration_for_action(action, status.haste, status.frozen);
+		return EntityMotion::get_duration_for_action(action, status.frozen);
 	}
 
 	// The tile slide of a moving action, as set_owner started it before HH-0140 (G3 replaces it with motion clocks).
@@ -1267,7 +1267,7 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 			{
 				// The animator advances by elapsed ms at the clip's frame time through the shared status rule (HH-0140).
 				const hb::client::animation::play_modifiers modifiers{ m_data[dX][dY].m_status.attack_delay,
-					m_data[dX][dY].m_status.frozen, m_data[dX][dY].m_status.haste, m_game->m_player->m_skill_mastery[4] == 100 };
+					m_data[dX][dY].m_status.frozen, m_game->m_player->m_skill_mastery[4] == 100 };
 #ifdef DEF_CLAUDE_TESTING
 				// The tuning view's held entity plays its clip on the view's clock, with no frame events and no finish
 				// handling (HH-0140 G4 S5)

@@ -3,7 +3,7 @@
 // Plays the clips of animation_data.h. Time is in ms: each update adds the time since the previous one and crosses
 // as many frames as fit at the current frame time, carrying the remainder, so playback speed does not depend on the
 // update rate. The frame time is the clip's base time through the shared status rule
-// (hb::shared::action::animation_frame_time_ms: attack delay, frozen, haste, magic mastery), recomputed every update
+// (hb::shared::action::animation_frame_time_ms: attack delay, frozen, magic mastery), recomputed every update
 // so a status change applies mid-action.
 //
 // Interrupt rules (3.82, kept as they were):
@@ -33,7 +33,6 @@ struct play_modifiers
 {
 	int attack_delay = 0;
 	bool frozen = false;
-	bool haste = false;
 	bool magic_mastered = false; // the local player's magic mastery is 100; applies to every entity (a 3.82 quirk)
 };
 

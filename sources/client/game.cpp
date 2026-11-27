@@ -4813,7 +4813,6 @@ namespace
 		hb::client::action::timing_status status;
 		status.attack_delay = player.m_playerStatus.attack_delay;
 		status.frozen = player.m_playerStatus.frozen;
-		status.haste = player.m_playerStatus.haste;
 		status.magic_mastered = player.m_skill_mastery[4] == 100; // skill 4 is magic
 		status.quick_actions = config_manager::get().is_quick_actions_enabled();
 		return status;

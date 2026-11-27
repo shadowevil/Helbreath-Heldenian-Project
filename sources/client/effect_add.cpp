@@ -713,7 +713,6 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 			case EffectType::RECALL: // Recall
 			case EffectType::SUMMON_CREATURE: // Summon
 			case EffectType::INVISIBILITY: // Invi
-			case EffectType::HASTE: // Haste
 				m_effect_list[i]->m_max_frame = 12;
 				m_effect_list[i]->m_frame_time = 80;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;

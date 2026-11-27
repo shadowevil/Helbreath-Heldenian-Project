@@ -40,7 +40,6 @@ struct timing_status
 {
 	int attack_delay = 0;
 	bool frozen = false;
-	bool haste = false;
 	bool magic_mastered = false; // magic skill mastery is 100
 	bool quick_actions = false;  // the Quick Actions setting: chained steps unlock before the slide ends
 };

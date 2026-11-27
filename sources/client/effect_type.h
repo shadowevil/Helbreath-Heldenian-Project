@@ -170,7 +170,6 @@ enum class EffectType : short
 
 	CANCELLATION = 176,             // (Circle 9)
 	ILLUSION_MOVEMENT = 177,
-	HASTE = 178,
 
 	ILLUSION = 180,
 	METEOR_STRIKE_DESCENDING = 181,

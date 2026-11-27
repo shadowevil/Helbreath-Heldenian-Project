@@ -199,28 +199,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_run(int indexX, int indexY, 
 		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
-
-		// Haste trail effect
-		if (state.m_status.haste)
-		{
-			int bodyDirIndex = eq.m_body_index + (state.m_dir - 1);
-			for (int i = 1; i <= 5; i++)
-			{
-				int tx = fix_x, ty = fix_y;
-				switch (state.m_dir) {
-				case 1: ty += i * 5; break;
-				case 2: tx -= i * 5; ty += i * 5; break;
-				case 3: tx -= i * 5; break;
-				case 4: tx -= i * 5; ty -= i * 5; break;
-				case 5: ty -= i * 5; break;
-				case 6: tx += i * 5; ty -= i * 5; break;
-				case 7: tx += i * 5; break;
-				case 8: tx += i * 5; ty += i * 5; break;
-				}
-				m_game.m_sprite[bodyDirIndex]->draw(tx, ty, state.m_frame,
-					hb::shared::sprite::DrawParams::tinted_alpha(126, 192, 242, 0.7f));
-			}
-		}
 	}
 	else if (state.m_name[0] != '\0')
 	{

@@ -77,7 +77,7 @@ namespace
 	int swing_ms(const CClient& client)
 	{
 		const auto& status = client.m_status;
-		return act::effective_swing_time_ms(status.attack_delay, status.frozen, status.haste);
+		return act::effective_swing_time_ms(status.attack_delay, status.frozen);
 	}
 
 	// Status-adjusted length of an action as the client times it (action_timing.h, action_duration_ms).
@@ -85,7 +85,7 @@ namespace
 	{
 		const auto& status = client.m_status;
 		return act::action_duration_ms(action, status.attack_delay, client.m_skill_mastery[magic_skill] == full_mastery,
-			status.frozen, status.haste);
+			status.frozen);
 	}
 
 	// The shortest time an honest client waits after this action before it can send the next one, from the client

@@ -152,7 +152,7 @@ def build_json(cells, owners, players, events):
 	head = ('{\n'
 		'\t"_about": "Animation clips per entity kind (HH-0140, d-042). Generated from the tables it replaced: players from '
 		'shared action_defs, NPCs from the CMapData m_stFrame constructor, events from the object_frame_counter switches. '
-		'frames = frame count (last index + 1); frame_ms = base ms per frame before haste/frozen/attack delay; loop defaults '
+		'frames = frame count (last index + 1); frame_ms = base ms per frame before frozen/attack delay; loop defaults '
 		'to false (every action is one-shot today); events = [{frame, name, value}], fired once for every frame the clip '
 		'crosses (frame = frames fires as the clip finishes); names are the dispatcher\'s (CMapData::fire_frame_event); '
 		'an unknown name is dropped with a warning. Owner types no kind lists use the kind named default; player types no '

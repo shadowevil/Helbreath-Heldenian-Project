@@ -133,10 +133,6 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 			if (ev.m_effect_type == hb::shared::magic::Berserk)
 				m_game->m_status_effect_manager->set_berserk_flag(ev.m_target_handle, hb::shared::owner_class::Player, false);
 
-			// Haste
-			if (ev.m_effect_type == hb::shared::magic::Haste)
-				m_game->m_status_effect_manager->set_haste_flag(ev.m_target_handle, hb::shared::owner_class::Player, false);
-
 			// Confusion
 			if (ev.m_effect_type == hb::shared::magic::Confuse)
 				switch (ev.m_v1) {

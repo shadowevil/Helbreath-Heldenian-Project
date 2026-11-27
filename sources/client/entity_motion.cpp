@@ -246,7 +246,7 @@ void EntityMotion::get_direction_start_offset(direction dir, int16_t& outX, int1
 //=============================================================================
 // get_duration_for_action - get movement duration for an action type
 //=============================================================================
-uint32_t EntityMotion::get_duration_for_action(int action, bool hasHaste, bool frozen)
+uint32_t EntityMotion::get_duration_for_action(int action, bool frozen)
 {
     switch (action) {
         case Type::Move:
@@ -260,5 +260,5 @@ uint32_t EntityMotion::get_duration_for_action(int action, bool hasHaste, bool f
     }
 
     // The shared slide time (action_timing.h); for Move and Run it is also what the controller unlocks by.
-    return hb::shared::action::slide_duration_ms(action, frozen, hasHaste);
+    return hb::shared::action::slide_duration_ms(action, frozen);
 }

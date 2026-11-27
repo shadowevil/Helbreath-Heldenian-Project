@@ -119,5 +119,5 @@ struct EntityMotion {
     static void get_direction_start_offset(direction dir, int16_t& outX, int16_t& outY);
 
     // get movement duration for an action type
-    static uint32_t get_duration_for_action(int action, bool hasHaste = false, bool frozen = false);
+    static uint32_t get_duration_for_action(int action, bool frozen = false);
 };

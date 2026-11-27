@@ -163,7 +163,6 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	m_game->m_status_effect_manager->set_berserk_flag(client_h, hb::shared::owner_class::Player, false);
 	m_game->m_status_effect_manager->set_invisibility_flag(client_h, hb::shared::owner_class::Player, false);
 	m_game->m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
-	m_game->m_status_effect_manager->set_haste_flag(client_h, hb::shared::owner_class::Player, false);
 
 	if (m_game->m_client_list[client_h]->m_is_exchange_mode) {
 		ex_h = m_game->m_client_list[client_h]->m_exchange_h;
