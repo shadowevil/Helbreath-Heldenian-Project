@@ -1,7 +1,7 @@
 {
   "id": "HH-0230",
   "summary": "Evaluate: Ice GBH (item 766), a 3.82 addition",
-  "status": "user_review",
+  "status": "wont_do",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T20:30:14Z",
-  "updated": "2026-11-27T20:30:14Z",
+  "updated": "2026-11-27T23:19:08Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "New in the 3.82 community bundle, not in 2.20: the Ice GBH (item 766) freezes on every landed hit without activation - players level 1 for 10 s, NPCs level 2 for 5 s, resisted with ratio 50 (game382.cpp 61925-61950; its glow at 14122). Ported in e9c4822f, removed in 56805842. For the user to decide whether to add it.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055)."
+  "body": "New in the 3.82 community bundle, not in 2.20: the Ice GBH (item 766) freezes on every landed hit without activation - players level 1 for 10 s, NPCs level 2 for 5 s, resisted with ratio 50 (game382.cpp 61925-61950; its glow at 14122). Ported in e9c4822f, removed in 56805842. For the user to decide whether to add it.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055).\n\n**User, 2026-11-27:** \"Not a real item, user made from custom sources.\" (d-057). Not added.\n"
 }

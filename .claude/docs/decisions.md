@@ -77,6 +77,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-045 Schemata is an external library, vendored unedited in sources/dependencies/external/schemata/ (refresh.md pins the commit); never referenced from the local checkout. Read before wiring or refreshing Schemata.
 - d-052 NPC frame times follow what the Original-Helbreath client sources agree on (narrows d-040 for NPCs). Read before changing NPC animation timings.
 - d-053 Animation frames are skipped only to catch up with real time after a stall. Read before changing the animator's update loop.
+- d-061 NPC frame times match the official 2.20 client (narrows d-052). Read before changing NPC animation timings.
 
 ## Graphics protocol (`decisions/graphics-protocol.md`)
 - d-038 Display capabilities (real refresh rate, window modes, mode lists) are specified in the graphics protocol and implemented by every backend, never called on SFML directly. Read before adding a display or window feature.
@@ -85,3 +86,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-054 The 3.82 chat commands the server never registered (/join, /fi, /setpf, /pf, /rep+, /rep-, /hold, /free, /tgt, manual Heldenian start) stay out. Read before restoring a 3.82 chat command.
 - d-055 Baseline is the official 2.20 sources; where the 3.82 bundle updates a 2.20 mechanism use 3.82, where it adds a whole new feature the user evaluates first (refines d-015). Read before porting any original formula or rule.
 - d-056 Haste is not an original spell and is removed (spell, status and timing term). Read before adding a speed-up status or spell.
+- d-057 The Ice GBH (item 766) is not an original item; not added. Read before adding a freeze weapon.
+- d-058 Activated weapon abilities work on players only, as in 2.20. Read before changing weapon special abilities.
+- d-059 Monsters casting the ice line spell (Blizzard) pay the mana and deal its damage (3.82 port). Read before changing NPC magic.
+- d-060 No elemental damage system; one general magic resist, poison and freeze only. Read before adding any element damage or resist.

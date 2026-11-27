@@ -22,3 +22,31 @@
 - Quote: "Also haste is not an original spell so if it still exists we need to remove it".
 - Decided: the Haste spell (magic 78, magic type 45) and the haste status it sets are removed from client, server, shared code and the world data; action timing has no haste term.
 - Recorded in: HH-0233.
+
+## d-057 The Ice GBH (item 766) is not an original item
+
+- Date: 2026-11-27.
+- Quote: "Not a real item, user made from custom sources."
+- Decided: no Ice GBH and no freeze-on-every-hit weapon; item 766 is not added.
+- Recorded in: HH-0230.
+
+## d-058 Activated weapon abilities work on players only
+
+- Date: 2026-11-27.
+- Quote: "Only players not monsters."
+- Decided: activated weapon special abilities (ice, Xelima, Medusa and the rest) apply to player targets only, as in 2.20; the 3.82 extension to monsters is not added.
+- Recorded in: HH-0231.
+
+## d-059 Monsters cast the ice line spell (Blizzard) for real
+
+- Date: 2026-11-27.
+- Quote: "I would say add it and monster pays the mana and deals damage."
+- Decided: an NPC that picks the ice line spell (magic type 26, e.g. the Wyvern) pays the mana and the spell deals its damage, ported from the 3.82 bundle.
+- Recorded in: HH-0232.
+
+## d-060 No elemental damage system
+
+- Date: 2026-11-27.
+- Quote: "No we can leave it gone - Helbreath only had Poison and freezing effects and a general magic resist which covered all magic damage."
+- Decided: the 3.82 elemental damage system (air, earth, fire, water add-damage from wands and add-effects) stays out; magic damage is covered by the one general magic resist; the only element effects are poison and freeze.
+- Recorded in: HH-0224, HH-0227.

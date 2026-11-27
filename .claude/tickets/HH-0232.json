@@ -1,7 +1,7 @@
 {
   "id": "HH-0232",
   "summary": "Evaluate: monsters casting Blizzard / ice line (Wyvern), a 3.82 addition",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-27T20:30:15Z",
-  "updated": "2026-11-27T20:30:15Z",
+  "updated": "2026-11-27T23:19:08Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "New in the 3.82 bundle: NPCs can cast the ice line spell (type 26, Blizzard; game382.cpp 21024 'Added by Snoopy'). 2.20's NPC magic handler stops at Ice. Today our Wyvern still picks spell 91 (entity_manager.cpp ~700-702, magic level 12, itself 3.82-only): it pays the mana and shows the effect with no damage or freeze. Decide whether to add the NPC cast or remove the Wyvern's pick.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055)."
+  "body": "New in the 3.82 bundle: NPCs can cast the ice line spell (type 26, Blizzard; game382.cpp 21024 'Added by Snoopy'). 2.20's NPC magic handler stops at Ice. Today our Wyvern still picks spell 91 (entity_manager.cpp ~700-702, magic level 12, itself 3.82-only): it pays the mana and shows the effect with no damage or freeze. Decide whether to add the NPC cast or remove the Wyvern's pick.\n\n**Done when:** the user decides; if yes, ported from the 3.82 bundle, reviewed, seen live.\n\nSource: 2.20 audit, 2026-11-27 (d-055).\n\n**User, 2026-11-27:** \"I would say add it and monster pays the mana and deals damage.\" (d-059). Port the 3.82 NPC ice line cast (type 26); the earlier port (e9c4822f, review-fixed to the 5-tile line) was removed in 56805842 and is the starting point.\n"
 }

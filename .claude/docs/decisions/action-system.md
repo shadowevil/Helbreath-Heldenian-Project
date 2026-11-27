@@ -70,3 +70,10 @@
 - Quote: "Skipping is fine only when catching up to where it should be."
 - Decided: the time-based animator plays every frame in normal play; it may advance several frames in one update only to catch up with real time after a stall (frame events of the crossed frames still fire). No other frame skipping.
 - Recorded in: `sources/client/animation/animator.cpp` (update loop); HH-0140.
+
+## d-061 NPC frame times match the 2.20 client
+
+- Date: 2026-11-27.
+- Quote: "We should match that of 2.20 - as I don't think any of them need updating but we can tweak as needed later."
+- Decided: NPC animation frame times (move and the other clips) take the official 2.20 client's values; later tweaks are separate decisions. Narrows d-052.
+- Recorded in: HH-0140.
