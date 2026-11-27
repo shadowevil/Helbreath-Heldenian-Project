@@ -820,7 +820,7 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
 						npc_magic_handler(npc_h, dX, dY, 57);
 					if ((m_game->m_client_list[target_h]->m_hp > 0) &&
-						(m_game->m_combat_manager->check_resisting_ice_success(m_npc_list[npc_h]->m_dir, target_h, hb::shared::owner_class::Player, m_npc_list[npc_h]->m_magic_hit_ratio) == false)) {
+						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Player, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
 						if (m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(target_h, hb::shared::owner_class::Player, true);
@@ -837,7 +837,7 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
 						npc_magic_handler(npc_h, dX, dY, 57);
 					if ((m_npc_list[target_h]->m_hp > 0) &&
-						(m_game->m_combat_manager->check_resisting_ice_success(m_npc_list[npc_h]->m_dir, target_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_magic_hit_ratio) == false)) {
+						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
 						if (m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
 							m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
 							m_game->m_status_effect_manager->set_ice_flag(target_h, hb::shared::owner_class::Npc, true);
@@ -848,16 +848,18 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 				}
 				break;
 			}
-			// Fall through to Beholder case (Frost/Nizie also deal ranged physical damage)
+			// 3.82 (NpcBehavior_Attack ~11660): Frost and Nizie end here, no melee swing and no second freeze roll
+			break;
 
 		case 53: // Beholder
+		case 65: // Ice Golem
 			switch (target_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[target_h] != 0) {
 					if ((m_game->m_client_list[target_h]->m_hp > 0) &&
-						(m_game->m_combat_manager->check_resisting_ice_success(m_npc_list[npc_h]->m_dir, target_h, hb::shared::owner_class::Player, m_npc_list[npc_h]->m_magic_hit_ratio) == false)) {
+						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Player, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
 						if (m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
-							m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
+							m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 2; // 3.82: level 2 (action time slowed twice)
 							m_game->m_status_effect_manager->set_ice_flag(target_h, hb::shared::owner_class::Player, true);
 							m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Ice, time + (5 * 1000),
 								target_h, hb::shared::owner_class::Player, 0, 0, 0, 1, 0, 0);
@@ -870,9 +872,9 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 			case hb::shared::owner_class::Npc:
 				if (m_npc_list[target_h] != 0) {
 					if ((m_npc_list[target_h]->m_hp > 0) &&
-						(m_game->m_combat_manager->check_resisting_ice_success(m_npc_list[npc_h]->m_dir, target_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_magic_hit_ratio) == false)) {
+						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
 						if (m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
-							m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 1;
+							m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Ice] = 2;
 							m_game->m_status_effect_manager->set_ice_flag(target_h, hb::shared::owner_class::Npc, true);
 							m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Ice, time + (5 * 1000),
 								target_h, hb::shared::owner_class::Npc, 0, 0, 0, 1, 0, 0);
@@ -1125,8 +1127,12 @@ void CEntityManager::process_entities()
             action_time = m_npc_list[i]->m_action_time;
         }
 
-        if (m_npc_list[i]->m_magic_effect_status[hb::shared::magic::Ice] != 0)
+        // 3.82 NpcProcess: x1.5 for ice level >= 1, and x1.5 again for level >= 2 (compounding)
+        if (m_npc_list[i]->m_magic_effect_status[hb::shared::magic::Ice] >= 1) {
             action_time += (action_time / 2);
+            if (m_npc_list[i]->m_magic_effect_status[hb::shared::magic::Ice] >= 2)
+                action_time += (action_time / 2);
+        }
 
         if ((time - m_npc_list[i]->m_time) > action_time) {
             m_npc_list[i]->m_time = time;

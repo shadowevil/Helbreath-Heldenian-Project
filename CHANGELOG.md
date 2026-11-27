@@ -457,3 +457,5 @@ Protocol 3 (HH-0134 C6): every motion request carries a sequence number and ever
 NPC timing (HH-0212, HH-0213): NPC wander jitter and attack timing match 3.82 again (up to 0.3 s of random delay and a 600 ms attack floor; the server had multiplied these millisecond values by 15), and a fast NPC can no longer freeze when its attack-time reduction would wrap below zero.
 
 Network safety (HH-0209): motion requests and replies are checked against their real received length on both sides; a short request is refused, logged (rate-limited) and counted toward the disconnect threshold, and a short reply is ignored. The wire sizes are pinned at compile time.
+
+Ice from monsters matches 3.82 (HH-0214): Frost and Nizie cast their ice spell and roll one freeze, with no extra melee swing; Beholder and Ice Golem freeze at level 2 (actions slowed twice) and then swing.
