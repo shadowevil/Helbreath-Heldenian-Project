@@ -77,3 +77,10 @@
 - Quote: "We should match that of 2.20 - as I don't think any of them need updating but we can tweak as needed later."
 - Decided: NPC animation frame times (move and the other clips) take the official 2.20 client's values; later tweaks are separate decisions. Narrows d-052.
 - Recorded in: HH-0140.
+
+## d-062 Movement is smooth at every frame rate, not only with vsync
+
+- Date: 2026-11-27.
+- Quote: "I just tested movement - vsync is much smoother - but it needs to be smooth at all frames - as much as it can be."
+- Decided: the HH-0140 acceptance bar is movement as smooth as it can be at any frame rate and frame cap, vsync on or off; vsync alone passing is not enough.
+- Recorded in: HH-0140.

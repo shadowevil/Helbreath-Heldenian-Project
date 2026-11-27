@@ -78,6 +78,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-052 NPC frame times follow what the Original-Helbreath client sources agree on (narrows d-040 for NPCs). Read before changing NPC animation timings.
 - d-053 Animation frames are skipped only to catch up with real time after a stall. Read before changing the animator's update loop.
 - d-061 NPC frame times match the official 2.20 client (narrows d-052). Read before changing NPC animation timings.
+- d-062 Movement must be as smooth as possible at every frame rate, vsync on or off (HH-0140 acceptance). Read before changing frame pacing, interpolation or the frame limiter.
 
 ## Graphics protocol (`decisions/graphics-protocol.md`)
 - d-038 Display capabilities (real refresh rate, window modes, mode lists) are specified in the graphics protocol and implemented by every backend, never called on SFML directly. Read before adding a display or window feature.
