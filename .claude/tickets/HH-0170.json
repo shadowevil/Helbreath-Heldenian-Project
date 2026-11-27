@@ -1,7 +1,7 @@
 {
   "id": "HH-0170",
   "summary": "UI Tahoma reads far too thin; consider the bold face",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T06:05:02Z",
-  "updated": "2026-11-27T07:10:29Z",
+  "updated": "2026-11-27T07:28:42Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,6 +23,11 @@
       "author": "client",
       "at": "2026-11-27T07:10:29Z",
       "body": "Client editor, 2026-11-27 (uncommitted; checkpoints fcad4d7d, 62d282a3, d1caa8cc, f59c067f, 5a5cda01, a9a51bc1):\n\n- Final weight per the user's ruling (\"This font is acceptable\", the Character Info dialog before the bold change): the bundled font is the regular `wine_tahoma.ttf` drawn with the kit's 0.5 px faux bold (`bundled_bold_dx`, every draw doubled +0.5 logical px, blended by a smooth glyph texture). The bold face is used only by the HP/MP/SP numbers (user: they stay as they are). Kit recipes are back to HEAD (regular + 0.5 faux bold).\n- Text is rasterised at the output resolution at a fitted size (the integer size whose reference-line width best matches 1x) instead of floor(logical x scale). Measured, regular face 12 px: reference width 322.0 at 1x; 1.28x floor 297.7 (-7.5%) -> fitted 325.0 (+0.9%); 1.6x floor 303.8 (-5.7%) -> fitted 324.4 (+0.7%).\n- Stem width vs the user's accepted Character Info crop at 1.28x: user 1.64 / 1.40 px (\"Health\" / \"Mana\"), ours 1.65 / 1.63 px (measured, coverage-weighted).\n- No nearest on UI or screen scaling: the Antialias Buffer and Antialias Font toggles are removed (old settings keys ignored), the world composite is always bilinear, the panel kit sheet is smooth, and screen-space pixel-art sprites filter bilinear when the UI is scaled; a region-clamp shader keeps each atlas piece's lookups inside its rect.\n- Top status bar (FPS / PING / FRAME and its breakdown) stays plain regular Tahoma, no faux bold (user exception).\n- Crops: build/screenshots/hh0170/*_1x.png and *_1_28x.png (create_char, select_card, sysmenu, chat, dialog, topbar, hud_gauges)."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-27T07:28:36Z",
+      "body": "Client editor, 2026-11-27 (uncommitted; new checkpoint af10352d):\n\n- Correction to G1: the title still says \"bold face\". The ruling now is the regular face + 0.5 px faux bold (see the comment below). The CLI cannot rename a goal.\n- Atlas bleed protection changed: the per-draw region-clamp shader cost too much. Measured (Debug, 1400x1050, System Menu open): about 38.4-39.7 ms per frame with the shader against 24.6-26.2 ms without it. It is replaced by a half-texel inset: each interior edge of a scaled screen-space draw's source rect is pulled in 0.5 texel (`SFMLRenderer::inset_source`, used by draw_texture_region and by the sprite draws in sfml_sprite.cpp). 1:1 draws are unchanged.\n- After the change (measured, same setup): FRAME 17.1 ms with no dialog; 18.5 / 20.6 ms with the System Menu open (two samples).\n- Atlas-edge check (measured, 1400x1050): a 470x180 crop of the flat System Menu inset, enlarged 4x with nearest, shows no grid. No row or column departs from its neighbours by more than 6 luminance levels. The frame edge strip shows no row seams.\n- Builds: Windows Debug -NoDeploy succeeded (0 errors, sfml_sprite.cpp and sfml_renderer.cpp recompiled); Linux `build_client_linux.sh nodeploy` reports \"Built target HelbreathClient\", exit 0."
     }
   ],
   "goals": [
@@ -92,14 +97,14 @@
     {
       "id": "G3",
       "title": "Builds and live crops",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Windows and Linux builds clean",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T07:28:35Z",
+          "done": "2026-11-27T07:28:35Z"
         },
         {
           "id": "S2",
