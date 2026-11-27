@@ -1,6 +1,7 @@
 #include "action_pipeline.h"
 #include "broadcast.h"
 #include "health.h"
+#include "motion_reply.h"
 #include "reactions.h"
 
 #include <algorithm>
@@ -31,6 +32,7 @@ namespace
 	namespace act = hb::shared::action;
 	namespace Type = hb::shared::action::Type;
 	namespace action_result = hb::shared::action::action_result;
+	namespace motion_reject = hb::shared::action::motion_reject;
 
 	// Which 3.82 client-clock (time_ms) check guards an action.
 	namespace clock_check
@@ -239,20 +241,21 @@ namespace
 		return action_result::accepted;
 	}
 
-	// Refuses one request: MotionReject (the client snaps back, clears its command count and carries on), then the
-	// gross-abuse check. Refusal lines are capped per player (refusal_log_limiter: 5 a minute), so one hacked client
-	// can neither flood the security log nor hide another's lines; the disconnect line is always written.
+	// Refuses one request the gates caught: MotionReject (the client snaps back, clears its command count and carries
+	// on), then the gross-abuse check. reason goes to the client in a later cycle; detail names the refusal in the
+	// log. Refusal lines are capped per player (refusal_log_limiter: 5 a minute), so one hacked client can neither
+	// flood the security log nor hide another's lines; the disconnect line is always written.
 	// timing: only timing refusals add up to a disconnect. An unclaimable DamageMove is worth at most one tile, and a
 	// stale one a client replays (after a teleport or death) must not count against it.
-	void refuse(CGame& game, int client_h, const motion_request& request, std::string_view reason, bool timing,
-		uint32_t now)
+	void refuse(CGame& game, int client_h, const motion_request& request, motion_reject::type reason,
+		std::string_view detail, bool timing, uint32_t now)
 	{
-		game.send_object_motion_reject_msg(client_h);
-		CClient* client = game.m_client_list[client_h];
-		if (client == nullptr)
+		// The security line below is the log: no second, debug line.
+		if (!motion_reply::reject(game, client_h, reason, false))
 		{
 			return;
 		}
+		CClient* client = game.m_client_list[client_h];
 
 		const uint32_t debt = client->m_action_state.debt_ms(now);
 		const hb::server::refusal_log_limiter::verdict logged =
@@ -265,32 +268,32 @@ namespace
 		if (logged.log)
 		{
 			hb::logger::warn<log_channel::security>("Motion refused ({}): IP={} player={} action={} debt={}ms",
-				reason, client->m_ip_address, client->m_char_name, request.action, debt);
+				detail, client->m_ip_address, client->m_char_name, request.action, debt);
 		}
 
 		if (timing && client->m_action_state.record_violation(now))
 		{
 			hb::logger::warn<log_channel::security>("Speed hack: IP={} player={}, sustained motion timing refusals ({}), disconnected",
-				client->m_ip_address, client->m_char_name, reason);
+				client->m_ip_address, client->m_char_name, detail);
 			game.delete_client(client_h, true, true);
 		}
 	}
 
 	// The existing handler for each action. Returns 0 (dropped), 1 (accepted), 2 (rejected: position desync) or,
-	// from client_motion_move_handler, move_blocked.
-	int resolve(CGame& game, int client_h, motion_request& request)
+	// from client_motion_move_handler, move_blocked with blocked_reason set.
+	int resolve(CGame& game, int client_h, motion_request& request, motion_reject::type& blocked_reason)
 	{
 		switch (request.action)
 		{
 		case Type::stop:
 			return game.client_motion_stop_handler(client_h, request.x, request.y, request.dir);
 		case Type::Run:
-			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 1);
+			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 1, blocked_reason);
 		case Type::Move:
-			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 2);
+			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 2, blocked_reason);
 		case Type::DamageMove:
 		case Type::AttackMove:
-			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 0);
+			return game.client_motion_move_handler(client_h, request.x, request.y, request.dir, 0, blocked_reason);
 		case Type::Attack:
 			game.m_combat_manager->check_attack_type(client_h, &request.type);
 			return game.client_motion_attack_handler(client_h, request.x, request.y, request.dx, request.dy, request.type,
@@ -413,10 +416,10 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		case action_state::knockback_claim::taken:
 			break;
 		case action_state::knockback_claim::none_pending:
-			refuse(game, client_h, request, "no_knockback_pending", false, now);
+			refuse(game, client_h, request, motion_reject::knockback_invalid, "no_knockback_pending", false, now);
 			return;
 		case action_state::knockback_claim::wrong_dir:
-			refuse(game, client_h, request, "knockback_wrong_dir", false, now);
+			refuse(game, client_h, request, motion_reject::knockback_invalid, "knockback_wrong_dir", false, now);
 			return;
 		}
 	}
@@ -426,7 +429,7 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	const action_result::type verdict = validate(*client, *route, request, sent_action, now, cost_ms);
 	if (verdict != action_result::accepted)
 	{
-		refuse(game, client_h, request, act::to_string(verdict), true, now);
+		refuse(game, client_h, request, motion_reject::too_fast, act::to_string(verdict), true, now);
 		return;
 	}
 
@@ -434,7 +437,8 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	const short from_x = client->m_x;
 	const short from_y = client->m_y;
 	const char from_map = client->m_map_index;
-	const int result = resolve(game, client_h, request);
+	motion_reject::type blocked_reason = motion_reject::unspecified;
+	const int result = resolve(game, client_h, request, blocked_reason);
 	client = game.m_client_list[client_h];
 	if (client != nullptr)
 	{
@@ -454,11 +458,21 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 		}
 		else if (result == 2)
 		{
-			game.send_object_motion_reject_msg(client_h);
+			// Not through refuse(): a desync is not abuse, and it must not spend the security log's quota.
+			motion_reply::reject(game, client_h, motion_reject::bad_origin, true);
 		}
-		else if (route->charge_failed && (result == move_blocked || result == 0))
+		else if (result == move_blocked)
 		{
-			// Blocked (MoveReject and a NullAction broadcast already sent) or a bad direction (dropped).
+			// Every move kind, DamageMove included, gets its MoveReject; only the routes that charge pay for it.
+			// move_reject returns false exactly when it disconnected the client.
+			if (motion_reply::move_reject(game, client_h, blocked_reason) && route->charge_failed)
+			{
+				client->m_action_state.begin(request.action, now, failed_move_cost_ms);
+			}
+		}
+		else if (route->charge_failed && result == 0)
+		{
+			// A bad direction (dropped).
 			client->m_action_state.begin(request.action, now, failed_move_cost_ms);
 		}
 	}

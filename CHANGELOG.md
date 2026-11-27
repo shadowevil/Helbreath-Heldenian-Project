@@ -439,3 +439,5 @@ HUD (HH-0200): the EXP bar and its leather bar snap every edge to whole window p
 NPC animation (HH-0173, d-052): NPC walk frame times now use the value every Original-Helbreath client source agrees on (3.51, 2.20, 3.82 and others) instead of the faster values inherited from the project's base source; for example a Slime takes 960 ms per tile instead of 504. 77 cells changed; player timings unchanged.
 
 Debug tools (HH-0204): the animation tuning view moved off the System Menu into a new Debug Menu (Ctrl+Shift+D in game), which exists only in Debug builds. The System Menu is back to its four tabs.
+
+Server internals (HH-0134 C1-C2): motion rejects go through one motion_reply module, and a blocked move now carries a reason (held, blocked by an entity, blocked by terrain) that the server logs (rate-limited). The messages the client receives are unchanged.

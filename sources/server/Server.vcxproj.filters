@@ -444,6 +444,9 @@
     <ClInclude Include="action\health.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="action\motion_reply.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="action\reactions.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -566,6 +569,9 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="action\health.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\motion_reply.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="action\reactions.cpp">

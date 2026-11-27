@@ -1177,12 +1177,12 @@ void CGame::client_motion_handler(int client_h, char* data)
 	hb::server::action::handle_motion(*this, client_h, request);
 }
 
-int CGame::client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type)
+int CGame::client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type,
+	motion_reject::type& blocked_reason)
 {
 	char moveMapData[3000];
 	class CTile* tile;
 	uint32_t time;
-	uint16_t object_id;
 	short dX, dY, d_otype, top_item;
 	int   ret, size, damage;
 	bool  ret_ok, is_blocked = false;
@@ -1341,44 +1341,21 @@ int CGame::client_motion_move_handler(int client_h, short sX, short sY, directio
 		}
 	}
 	else {
-		m_client_list[client_h]->m_is_move_blocked = true;
-
-		object_id = (uint16_t)client_h;
-		writer.Reset();
-		auto* pkt = writer.Append<hb::net::PacketResponseMotionMoveReject>();
-		pkt->header.msg_id = MsgId::ResponseMotion;
-		pkt->header.msg_type = Confirm::MoveReject;
-		pkt->object_id = static_cast<std::uint16_t>(object_id);
-		pkt->x = m_client_list[object_id]->m_x;
-		pkt->y = m_client_list[object_id]->m_y;
-		pkt->type = m_client_list[object_id]->m_type;
-		pkt->dir = static_cast<std::uint8_t>(m_client_list[object_id]->m_dir);
-		std::memcpy(pkt->name, m_client_list[object_id]->m_char_name, sizeof(pkt->name));
-		pkt->appearance = build_broadcast_appearance(object_id);
+		// The pipeline sends MoveReject and the NullAction broadcast, and charges the attempt. Hold Object first:
+		// the player cannot step anywhere, whoever stands on the tile.
+		if (m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0)
 		{
-			auto pktStatus = m_client_list[object_id]->m_status;
-			pktStatus.pk = (m_client_list[object_id]->m_player_kill_count != 0) ? 1 : 0;
-			pktStatus.citizen = (m_client_list[object_id]->m_side != 0) ? 1 : 0;
-			pktStatus.aresden = (m_client_list[object_id]->m_side == 1) ? 1 : 0;
-			pktStatus.hunter = m_client_list[object_id]->m_is_player_civil ? 1 : 0;
-			pktStatus.relationship = m_combat_manager->get_player_relationship(object_id, client_h);
-			pkt->status = pktStatus;
+			blocked_reason = motion_reject::held;
 		}
-		pkt->padding = 0;
-
-		ret = m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			delete_client(client_h, true, true);
-			return 0;
+		else if (m_map_list[m_client_list[client_h]->m_map_index]->get_is_move_allowed_tile(dX, dY))
+		{
+			blocked_reason = motion_reject::blocked_entity;
 		}
-		// locobans
-		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgId::EventMotion, Type::NullAction, 0, 0, 0);
-		return hb::server::action::move_blocked; // the action pipeline charges the attempt
+		else
+		{
+			blocked_reason = motion_reject::blocked_terrain;
+		}
+		return hb::server::action::move_blocked;
 	}
 
 	return 1;
@@ -9566,31 +9543,6 @@ int CGame::get_follower_number(short owner_h, char owner_type)
 		}
 
 	return total;
-}
-
-void CGame::send_object_motion_reject_msg(int client_h)
-{
-	int     ret;
-
-	m_client_list[client_h]->m_is_move_blocked = true; // v2.171
-
-	// Send motion reject response.
-	hb::net::PacketResponseMotionReject pkt{};
-	pkt.header.msg_id = MsgId::ResponseMotion;
-	pkt.header.msg_type = Confirm::MotionReject;
-	pkt.x = m_client_list[client_h]->m_x;
-	pkt.y = m_client_list[client_h]->m_y;
-	ret = m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	switch (ret) {
-	case sock::Event::QueueFull:
-	case sock::Event::SocketError:
-	case sock::Event::CriticalError:
-	case sock::Event::SocketClosed:
-		// Socket error while sending motion reject.
-		delete_client(client_h, true, true);
-		return;
-	}
-	return;
 }
 
 int CGame::calc_total_weight(int client_h)

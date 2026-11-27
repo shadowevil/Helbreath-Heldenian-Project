@@ -17,7 +17,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # ---------------------------------------------------------------------------
-# Server sources (63 .cpp files)
+# Server sources (77 .cpp files)
 # ---------------------------------------------------------------------------
 set(SERVER_SOURCES
     db/player_store.cpp
@@ -26,6 +26,7 @@ set(SERVER_SOURCES
     action/action_state.cpp
     action/broadcast.cpp
     action/health.cpp
+    action/motion_reply.cpp
     action/reactions.cpp
     action/scheduler.cpp
     client.cpp

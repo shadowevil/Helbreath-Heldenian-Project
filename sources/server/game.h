@@ -35,6 +35,7 @@ extern bool G_bRunning;
 #include "dynamic_object.h"
 #include "delay_event.h"
 #include "version.h"
+#include "game/action/action_result.h"
 #include "util/hmac.h"
 #include "fish.h"
 #include "dynamic_object.h"
@@ -385,7 +386,6 @@ public:
 	void set_player_profile(int client_h, char * pMsg, size_t msg_size);
 	void check_and_notify_player_connection(int client_h, char * pMsg, uint32_t size);
 	int calc_total_weight(int client_h);
-	void send_object_motion_reject_msg(int client_h);
 	int get_follower_number(short owner_h, char owner_type);
 	void request_full_object_data(int client_h, char * data);
 	int calc_max_load(int client_h);
@@ -467,7 +467,10 @@ public:
 		std::string_view password);
 	std::vector<pending_game_entry> m_pending_game_entries;
 
-	int client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type);
+	// Returns 0 (dropped), 1 (moved, MoveConfirm sent), 2 (position desync) or hb::server::action::move_blocked with
+	// blocked_reason set; the action pipeline sends the reject.
+	int client_motion_move_handler(int client_h, short sX, short sY, direction dir, char move_type,
+		hb::shared::action::motion_reject::type& blocked_reason);
 	void client_motion_handler(int client_h, char * data);
 	bool init();
 

@@ -18,7 +18,8 @@
 // action_started (and moved), sends the one motion broadcast, then resolves in the 3.82 order: an NPC's swing is
 // broadcast before its damage lands.
 //
-// The wire is unchanged: no new replies, the clients see the same 3.82 messages.
+// The wire is unchanged: no new replies, the clients see the same 3.82 messages. Every refusal leaves through
+// motion_reply.h with a motion_reject reason, logged for now.
 
 #pragma once
 
@@ -42,8 +43,8 @@ struct motion_request
 	uint32_t client_time;                    // the client's own clock, ms
 };
 
-// client_motion_move_handler's answer when the step was blocked and MoveReject already sent (besides 0 dropped,
-// 1 accepted, 2 position desync).
+// client_motion_move_handler's answer when the step was blocked (besides 0 dropped, 1 accepted, 2 position desync).
+// The pipeline then sends MoveReject and the NullAction broadcast (motion_reply.h).
 constexpr int move_blocked = 3;
 
 // Runs one request for client_h, which must exist, be initialised and be alive. client_h may be disconnected on
