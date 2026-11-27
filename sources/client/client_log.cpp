@@ -2,8 +2,13 @@
 #include "log_backend.h"
 #include "client_log_channels.h"
 #include "client_log_observer.h"
+#ifdef _DEBUG
+#include "benchmark.h"
+#endif
 #include <atomic>
 #include <iostream>
+#include <string>
+#include <string_view>
 #include <type_traits>
 
 static constexpr std::string_view channel_filenames[] =
@@ -13,6 +18,28 @@ static constexpr std::string_view channel_filenames[] =
 };
 static_assert(std::size(channel_filenames) == static_cast<size_t>(hb::log_channel::count));
 
+#ifdef _DEBUG
+// The console shows the raw escape bytes when virtual-terminal processing is off, so drop the colour
+// sequences (ESC [ ... final byte) from the console copy; the log files never carry them
+static std::string strip_ansi(std::string_view line)
+{
+	std::string out;
+	out.reserve(line.size());
+	for (size_t i = 0; i < line.size(); ++i)
+	{
+		if (line[i] == '\x1b' && i + 1 < line.size() && line[i + 1] == '[')
+		{
+			i += 2;
+			while (i < line.size() && (line[i] < '@' || line[i] > '~')) ++i;
+			continue;
+		}
+		out.push_back(line[i]);
+	}
+	return out;
+}
+
+#endif
+
 class client_log_backend : public hb::logger::log_backend
 {
 protected:
@@ -20,7 +47,10 @@ protected:
 	{
 #ifdef _DEBUG
 		(void)channel;
-		std::cout << colored_line << '\n';
+		if (DebugConsole::ansi_colors_enabled())
+			std::cout << colored_line << '\n';
+		else
+			std::cout << strip_ansi(colored_line) << '\n';
 #else
 		(void)channel; (void)colored_line;
 #endif

@@ -321,3 +321,5 @@ The spell shout over the head sits at its 3.82 height again (HH-0163): it starts
 Text above heads sits where 3.82 put it (HH-0164): chat, damage numbers, skill gains, "Level up!" and the spell shout use the 3.82 height (65 px above the character), rise and timing for their kind, including the 1 px settle after the rise and the 650 ms delay on skill gains.
 
 The manufacture dialog no longer crashes when its recipe slot empties while it is open (HH-0073): the waiting, in-progress and done views go back to the recipe list instead, and recipes past the 127th can be opened.
+
+The client's debug console shows coloured log lines without raw escape codes, however the client was started (HH-0078): it writes to its own console directly, and drops the colour codes when that console cannot show them.

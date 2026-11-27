@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-25T15:49:01Z",
-  "updated": "2026-11-26T20:28:02Z",
+  "updated": "2026-11-27T04:16:37Z",
   "links": {
     "commits": [],
     "files": [],
@@ -50,28 +50,28 @@
     {
       "id": "G2",
       "title": "Fix console setup",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Open CONOUT$ directly (CreateFileW) and enable VT on that handle",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:16:37Z",
+          "done": "2026-11-27T04:16:37Z"
         },
         {
           "id": "S2",
           "title": "Drop colour codes in the client backend when VT cannot be enabled",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:16:37Z",
+          "done": "2026-11-27T04:16:37Z"
         },
         {
           "id": "S3",
           "title": "Check the SetConsoleMode return value",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-27T04:16:37Z",
+          "done": "2026-11-27T04:16:37Z"
         }
       ]
     },
