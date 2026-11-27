@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:53:26Z",
-  "updated": "2026-11-27T17:55:44Z",
+  "updated": "2026-11-27T17:56:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -31,6 +31,11 @@
       "author": "server",
       "at": "2026-11-27T17:55:44Z",
       "body": "Gap closed (checkpoint da4c251a). 3.82 Game.cpp ~11668-11705: case 53 Beholder / 65 IceGolem / 99 Ice Elemental set m_cMagicEffectStatus[ICE] = 2 (player and NPC targets), notify ON sends 1, release delay 5 s; Frost 63 / Nizie 79 set 1 (~11620-11660).\nOurs: sources/server/entity_manager.cpp npc melee ice block (case 53, now also case 65) sets melee_ice_level: 2 for 53/65, 1 for 63/79 (they fall through into this block, so they must stay at 1). Ice Elemental (99) is not added: no npc_configs row and no owner_type constant in our world data; only Beholder (id 20) and Ice Golem (id 19, type 65) exist.\nExpiry: delay_event_manager.cpp:113+ MagicRelease resets status to 0 and clears the frozen flag for any level (player: sends MagicEffectOff with the stored level; client HandleMagicEffectOff for Ice ignores the value, network_messages_skills.cpp:331). No stuck freeze. Note: Warm potion cure (item_manager.cpp:1907) tests == 1 only, same as 3.82 line 30686, so a level-2 freeze cannot be cured early (matches original).\nLive check: not run (no server control, no build by editor)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-27T17:56:28Z",
+      "body": "Resist-check args matched to 3.82 (same checkpoint da4c251a): all four NPC melee ice call sites in entity_manager.cpp (Frost/Nizie and Beholder/IceGolem, player and NPC target) now pass direction -1 and m_magic_hit_ratio / 8, as 3.82 Game.cpp NpcBehavior_Attack ~11630-11695 does (bCheckResistingIceSuccess(-1, target, type, m_iMagicHitRatio/8)).\nFINDING (scale): our CombatManager::check_resisting_ice_success (combat_manager.cpp:1474) IGNORES both attacker_dir and hit_ratio, so the /8 and -1 change nothing at runtime. 3.82 bCheckResistingIceSuccess (Game.cpp:33030) rolls dice(1, 100 + iHitRatio) against the resist and floors the resist at 10; ours rolls dice(1,100), floors at 1, and for NPCs uses resist_magic - resist_magic/3 (3.82: resist_magic/2); 3.82 also returns true for admin players. All spell ice paths share this function. Porting the function to 3.82 is a separate ticket (affects every ice cast); not done here.\nIce Elemental (99) has no NPC row in our world data (npc_configs has Beholder id 20 and Ice Golem id 19 type 65 only), so it was not added."
     }
   ]
 }
