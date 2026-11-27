@@ -367,3 +367,5 @@ All player data now lives in one server database, db/player.db (HH-0146): accoun
 Server internals (HH-0149): the legacy gamedata/mapinfo database gate, the old game-config writers and the schema-header generator are removed; nothing called them since content moved to world.db and players to player.db. Gameplay is unchanged.
 
 Testing builds: the system menu has an Animation tab (HH-0140) to drive the animation tuning view: pick a creature, action, facing and speed, pause, loop, step frames, reload the timings and release. Release builds keep the four usual tabs.
+
+Server internals (HH-0149): player database statements now free themselves, and a few database updates that ignored a failed parameter bind (level and stat caps, command permissions) now skip the write instead of saving an empty value. Gameplay is unchanged.
