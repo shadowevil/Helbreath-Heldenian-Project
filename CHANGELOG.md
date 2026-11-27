@@ -393,3 +393,5 @@ A manufactured weapon's completion reads as 3.82 showed it (HH-0184): a -100 res
 A character's creation date is kept when it is saved (HH-0175); before this, every save overwrote it with the save time.
 
 Database source (HH-0149): the old per-table schema dumps are gone; the world content's source is the `.data.sql` sidecars plus world/tables.txt, and 0001 is generated from them. build_databases.py extracts a world.db edit or keeps a hand edit, refuses when both changed, when world.db predates the current 0001, or when world.db is TEST/PROD or open, and checks everything before writing anything; a failed write restores what it had written. `--dry-run` prints the exact plan.
+
+Tools (HH-0149): the world editing tools under tools/ open world.db through tools/world_db.py (HB_WORLD_DB, else the server's configured path) instead of the retired gamedata.db/MapInfo.db, and a wrong path is an error, never a new empty database. The port fixed the creation-item tool's durability column, the item rename tool's gender column, an emoji that crashed the drops scripts on this console, and removed table-structure changes the tools made themselves.

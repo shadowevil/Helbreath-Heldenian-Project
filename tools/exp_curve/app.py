@@ -1,7 +1,7 @@
 """
 Exp Curve — Level XP Curve Visualizer & Formula Editor
 
-Reads the level_exp formula from formulas/level.json, NPC XP from gamedata.db and max_level from
+Reads the level_exp formula from formulas/level.json, NPC XP from world.db (tools/world_db.py) and max_level from
 server.json (with server.local.json over it), then serves a browser-based chart tool that lets
 you visualize and experiment with XP curve formulas.
 
@@ -12,13 +12,16 @@ Then open http://localhost:8082 in your browser.
 import json
 import os
 import re
-import sqlite3
+import sys
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
+
 PORT = 8082
 SERVER_DIR = Path(__file__).resolve().parent / "../../game/server"
-DB_PATH = SERVER_DIR / "gamedata.db"
+DB_PATH = required_world_db_path()
 FORMULA_PATH = SERVER_DIR / "formulas" / "level.json"
 
 
@@ -74,7 +77,7 @@ def get_npcs():
     """Read all monsters with exp > 0 from DB, sorted by avg XP ascending."""
     npcs = []
     try:
-        conn = sqlite3.connect(str(DB_PATH))
+        conn = open_world(DB_PATH, read_only=True)
         cur = conn.cursor()
         cur.execute(
             "SELECT name, exp_min, exp_max, hp_min, hp_max FROM npc_configs "

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Rename minimap images from map names to their server map_list index.
 
-The server loads maps from the mapinfo.db 'maps' table ordered alphabetically
+The server loads maps from the world.db 'maps' table ordered alphabetically
 by map_name. The index in m_map_list[] is simply the alphabetical position.
 
 This script reads the database to build the name->index mapping, then renames
@@ -9,34 +9,35 @@ all matching PNG files in the target directory from {name}.png to {index}.png.
 """
 
 import sys
-import sqlite3
 import shutil
 from contextlib import closing
 from pathlib import Path
 
-# Repo root is two levels up (tools/map_renderer/); file name is case-sensitive on Linux
-DEFAULT_DB = Path(__file__).resolve().parents[2] / "Binaries" / "Server" / "MapInfo.db"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from world_db import open_world, required_world_db_path
 
 def get_map_indices(db_path):
     """Read map names from database, return {lowercase_name: index} dict."""
-    with closing(sqlite3.connect(db_path)) as conn:
+    with closing(open_world(db_path, read_only=True)) as conn:
         rows = conn.execute("SELECT map_name FROM maps ORDER BY map_name;").fetchall()
     return {row[0].lower(): i for i, row in enumerate(rows)}
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: rename_to_index.py <directory> [--db path/to/mapinfo.db] [--dry-run]")
+        print("Usage: rename_to_index.py <directory> [--db path/to/world.db] [--dry-run]")
         sys.exit(1)
 
     input_dir = Path(sys.argv[1])
     dry_run = "--dry-run" in sys.argv
 
     # Optional --db flag
-    db_path = DEFAULT_DB
+    db_path = None
     if "--db" in sys.argv:
         db_idx = sys.argv.index("--db")
         if db_idx + 1 < len(sys.argv):
             db_path = sys.argv[db_idx + 1]
+    if db_path is None:
+        db_path = required_world_db_path()  # resolved only when --db is not given
 
     if not input_dir.is_dir():
         print(f"Not a directory: {input_dir}")

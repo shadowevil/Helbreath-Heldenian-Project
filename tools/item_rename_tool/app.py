@@ -1,19 +1,24 @@
 """
-Item Rename Tool for Helbreath GameConfigs.db
+Item Rename Tool for the Helbreath world database (world.db, tools/world_db.py)
 Hosts a web interface to rename items with update/revert support.
+Edits land in world.db; write them back with sources/database/build_databases.py.
 """
 
 import sqlite3
 import os
+import sys
 import json
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "Binaries", "Server", "gamedata.db")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
+
+DB_PATH = required_world_db_path()
 BACKUP_FILE = os.path.join(os.path.dirname(__file__), "original_names.json")
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -232,8 +237,8 @@ function renderItems() {
     for (const item of items) {
         const orig = originals[String(item.item_id)] || item.name;
         const isModified = item.name !== orig;
-        const genderLabel = item.gender_limit === 1 ? 'Male' : item.gender_limit === 2 ? 'Female' : 'Any';
-        const genderClass = item.gender_limit === 1 ? 'gender-male' : item.gender_limit === 2 ? 'gender-female' : 'gender-any';
+        const genderLabel = item.gender_requirement === 1 ? 'Male' : item.gender_requirement === 2 ? 'Female' : 'Any';
+        const genderClass = item.gender_requirement === 1 ? 'gender-male' : item.gender_requirement === 2 ? 'gender-female' : 'gender-any';
         if (filter && !item.name.toLowerCase().includes(filter)
             && !orig.toLowerCase().includes(filter)
             && !String(item.item_id).includes(filter)
@@ -418,14 +423,14 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _send_items(self):
         conn = get_db()
         try:
-            rows = conn.execute("SELECT item_id, name, gender_limit FROM items ORDER BY item_id").fetchall()
+            rows = conn.execute("SELECT item_id, name, gender_requirement FROM items ORDER BY item_id").fetchall()
         except sqlite3.OperationalError:
             conn.close()
             self._send_json({"items": [], "originals": {}})
             return
         conn.close()
         originals = load_originals()
-        items = [{"item_id": r["item_id"], "name": r["name"], "gender_limit": r["gender_limit"]} for r in rows]
+        items = [{"item_id": r["item_id"], "name": r["name"], "gender_requirement": r["gender_requirement"]} for r in rows]
         self._send_json({"items": items, "originals": originals})
 
     def _handle_update(self):

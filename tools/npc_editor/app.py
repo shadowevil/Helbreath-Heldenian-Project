@@ -1,15 +1,20 @@
 """
-NPC Editor Tool for Helbreath gamedata.db
+NPC Editor Tool for the Helbreath world database (world.db, tools/world_db.py)
 Hosts a web interface to edit NPC stats with staging/commit/revert support.
+Edits land in world.db; write them back with sources/database/build_databases.py.
 """
 
 import sqlite3
 import os
+import sys
 import json
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "Binaries", "Server", "gamedata.db")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
+
+DB_PATH = required_world_db_path()
 SNAPSHOT_PATH = os.path.join(os.path.dirname(__file__), "original_npcs.json")
 
 MUTABLE_COLUMNS = [
@@ -28,7 +33,7 @@ ALL_COLUMNS = ["npc_id"] + MUTABLE_COLUMNS
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 

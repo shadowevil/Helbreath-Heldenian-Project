@@ -2,7 +2,8 @@
 drop_manager_server.py
 
 Simple HTTP server for the Drop Manager.
-Provides API endpoints to read/write drop data from GameConfigs.db.
+Provides API endpoints to read/write drop data in the world database (world.db, tools/world_db.py).
+Edits land in world.db; write them back with sources/database/build_databases.py.
 
 Usage: python drop_manager_server.py
 Then open http://localhost:8080 in your browser.
@@ -16,10 +17,14 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from world_db import open_world, required_world_db_path
 
 PORT = 8888
 SERVER_DIR = Path(__file__).parent / '../../game/server'
-DB_PATH = SERVER_DIR / 'gamedata.db'
+DB_PATH = required_world_db_path()
 CHANGELOG_PATH = Path(__file__).parent / 'changelog.txt'
 
 # Maps frontend setting keys to drop_rates keys in server.json / server.local.json
@@ -166,7 +171,7 @@ class DropManagerHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(data).encode('utf-8'))
     
     def get_conn(self):
-        return sqlite3.connect(str(DB_PATH.resolve()))
+        return open_world(DB_PATH)
     
     def get_items(self):
         try:

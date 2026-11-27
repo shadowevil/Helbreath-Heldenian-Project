@@ -1,8 +1,9 @@
 """
 EXPORT CURRENT DROPS TO RESTORE SCRIPT
 =======================================
-This script reads the CURRENT state of GameConfigs.db and generates
-a restore_all_drops.py script that can recreate that exact state.
+This script reads the CURRENT drop state of world.db (tools/world_db.py) and generates
+a restore_all_drops.py script that can recreate that exact state (in world.db; write it back into the
+source with sources/database/build_databases.py).
 
 Usage: python export_drops_snapshot.py
 Output: Creates/overwrites restore_all_drops.py with current data
@@ -10,14 +11,18 @@ Output: Creates/overwrites restore_all_drops.py with current data
 
 import json
 import re
-import sqlite3
 import os
 import inspect
+import sys
 from datetime import datetime
 
-SERVER_DIR = '../../game/server'
-DB_PATH = SERVER_DIR + '/gamedata.db'
-OUTPUT_PATH = 'restore_all_drops.py'
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from world_db import open_world, required_world_db_path
+
+SERVER_DIR = os.path.join(HERE, '..', '..', 'game', 'server')
+DB_PATH = required_world_db_path()
+OUTPUT_PATH = os.path.join(HERE, 'restore_all_drops.py')
 
 
 def read_server_config(folder):
@@ -94,7 +99,7 @@ def export():
         print(f"Error: {DB_PATH} not found.")
         return
     
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH, read_only=True)
     cursor = conn.cursor()
     
     # Fetch all data
@@ -131,7 +136,7 @@ def export():
     script = f'''"""
 MASTER DROP RESTORE SCRIPT
 ===========================
-Auto-generated snapshot from gamedata.db
+Auto-generated snapshot from world.db
 Generated: {timestamp}
 
 Usage: python restore_all_drops.py
@@ -139,11 +144,15 @@ Usage: python restore_all_drops.py
 
 import json
 import re
-import sqlite3
 import os
+import sys
 
-SERVER_DIR = '../../game/server'
-DB_PATH = SERVER_DIR + '/gamedata.db'
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from world_db import open_world, required_world_db_path
+
+SERVER_DIR = os.path.join(HERE, '..', '..', 'game', 'server')
+DB_PATH = required_world_db_path()
 
 
 {LOCAL_WRITER_SRC}
@@ -153,7 +162,7 @@ def restore():
         print(f"Error: {{DB_PATH}} not found.")
         return
     
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     cursor = conn.cursor()
     
     print("Clearing existing drop data...")
@@ -190,7 +199,7 @@ def restore():
     conn.commit()
     conn.close()
     
-    print("\\n✅ ALL DROPS RESTORED SUCCESSFULLY!")
+    print("\\nOK: all drops restored")
     print(f"   - Drop tables: {{len(DROP_TABLES)}} entries")
     print(f"   - Drop entries: {{len(DROP_ENTRIES)}} entries")
     print(f"   - NPC links: {{len(NPC_LINKS)}} entries")
@@ -202,7 +211,7 @@ if __name__ == "__main__":
     with open(OUTPUT_PATH, 'w', encoding='utf-8') as f:
         f.write(script)
     
-    print(f"✅ Snapshot exported to {OUTPUT_PATH}")
+    print(f"OK: snapshot exported to {OUTPUT_PATH}")
     print(f"   - Drop tables: {len(tables)}")
     print(f"   - Drop entries: {len(entries)}")
     print(f"   - NPC configs: {len(configs)}")

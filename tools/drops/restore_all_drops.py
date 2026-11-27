@@ -1,19 +1,24 @@
 """
 MASTER DROP RESTORE SCRIPT
 ===========================
-Auto-generated snapshot from GameConfigs.db
-Generated: 2026-01-21 17:44:08
+Snapshot of the drop tables, restored into world.db (tools/world_db.py)
+Generated: 2026-01-21 17:44:08, from the database the drops then lived in; its paths were ported to world.db by
+hand (HH-0149), in the form export_drops_snapshot.py now writes.
 
 Usage: python restore_all_drops.py
 """
 
 import json
 import re
-import sqlite3
 import os
+import sys
 
-SERVER_DIR = 'game/server'
-DB_PATH = SERVER_DIR + '/gamedata.db'
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from world_db import open_world, required_world_db_path
+
+SERVER_DIR = os.path.join(HERE, '..', '..', 'game', 'server')
+DB_PATH = required_world_db_path()
 
 
 def set_local_values(folder, changes):
@@ -60,7 +65,7 @@ def restore():
         print(f"Error: {DB_PATH} not found.")
         return
     
-    conn = sqlite3.connect(DB_PATH)
+    conn = open_world(DB_PATH)
     cursor = conn.cursor()
     
     print("Clearing existing drop data...")
@@ -94,7 +99,7 @@ def restore():
     conn.commit()
     conn.close()
     
-    print("\n✅ ALL DROPS RESTORED SUCCESSFULLY!")
+    print("\nOK: all drops restored")
     print(f"   - Drop tables: {len(DROP_TABLES)} entries")
     print(f"   - Drop entries: {len(DROP_ENTRIES)} entries")
     print(f"   - NPC links: {len(NPC_LINKS)} entries")
