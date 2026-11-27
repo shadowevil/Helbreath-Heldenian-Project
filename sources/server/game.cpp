@@ -14152,16 +14152,16 @@ void CGame::enforce_max_level(int new_max)
 			"lu_pool = (?1 - 1) * ?3 - (?2 * 6 - ?4) "
 			"WHERE level > ?1";
 
-		hb::server::db::player_stmt* stmt = nullptr;
-		if (player_prepare(db, sql, &stmt) == hb::server::db::player_ok)
+		auto stmt = db->prepare(sql);
+		if (stmt)
 		{
-			player_bind_int(stmt, 1, new_max);
-			player_bind_int(stmt, 2, base);
-			player_bind_int(stmt, 3, gain);
-			player_bind_int(stmt, 4, base_total);
-			if (player_step(stmt) == hb::server::db::player_done)
-				offline_count = player_changes(db);
-			player_finalize(stmt);
+			const bool bound = stmt->bind_int(1, new_max) == hb::server::db::player_ok
+				&& stmt->bind_int(2, base) == hb::server::db::player_ok
+				&& stmt->bind_int(3, gain) == hb::server::db::player_ok
+				&& stmt->bind_int(4, base_total) == hb::server::db::player_ok;
+			if (bound && stmt->step() == hb::server::db::player_done)
+				offline_count = db->changes();
+			stmt.reset();
 		}
 	}
 
@@ -14224,13 +14224,12 @@ void CGame::enforce_max_stat_value(int new_max)
 			"dex = MIN(dex, ?1), mag = MIN(mag, ?1), chr = MIN(chr, ?1) "
 			"WHERE str > ?1 OR intl > ?1 OR vit > ?1 OR dex > ?1 OR mag > ?1 OR chr > ?1";
 
-		hb::server::db::player_stmt* stmt = nullptr;
-		if (player_prepare(db, sql, &stmt) == hb::server::db::player_ok)
+		auto stmt = db->prepare(sql);
+		if (stmt)
 		{
-			player_bind_int(stmt, 1, new_max);
-			if (player_step(stmt) == hb::server::db::player_done)
-				offline_count = player_changes(db);
-			player_finalize(stmt);
+			if (stmt->bind_int(1, new_max) == hb::server::db::player_ok && stmt->step() == hb::server::db::player_done)
+				offline_count = db->changes();
+			stmt.reset();
 		}
 	}
 
@@ -14277,15 +14276,15 @@ void CGame::enforce_base_stat_value()
 			"str = ?1, intl = ?1, vit = ?1, dex = ?1, mag = ?1, chr = ?1, "
 			"lu_pool = MAX(0, (level - 1) * ?2 - (?1 * 6 - ?3))";
 
-		hb::server::db::player_stmt* stmt = nullptr;
-		if (player_prepare(db, sql, &stmt) == hb::server::db::player_ok)
+		auto stmt = db->prepare(sql);
+		if (stmt)
 		{
-			player_bind_int(stmt, 1, base);
-			player_bind_int(stmt, 2, gain);
-			player_bind_int(stmt, 3, base_total);
-			if (player_step(stmt) == hb::server::db::player_done)
-				offline_count = player_changes(db);
-			player_finalize(stmt);
+			const bool bound = stmt->bind_int(1, base) == hb::server::db::player_ok
+				&& stmt->bind_int(2, gain) == hb::server::db::player_ok
+				&& stmt->bind_int(3, base_total) == hb::server::db::player_ok;
+			if (bound && stmt->step() == hb::server::db::player_done)
+				offline_count = db->changes();
+			stmt.reset();
 		}
 	}
 

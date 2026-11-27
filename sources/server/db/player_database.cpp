@@ -132,18 +132,16 @@ namespace hb::server::db
 		return column >= 0 && column < m_statement->column_count() && !m_statement->is_null(column);
 	}
 
-	int player_db::prepare(const char* sql, player_stmt** out)
+	std::unique_ptr<player_stmt> player_db::prepare(const char* sql)
 	{
-		*out = nullptr;
 		try
 		{
-			*out = new player_stmt(m_connection->prepare(sql), *this);
-			return player_ok;
+			return std::make_unique<player_stmt>(m_connection->prepare(sql), *this);
 		}
 		catch (const std::exception& failure)
 		{
 			m_error = failure.what();
-			return player_error;
+			return nullptr;
 		}
 	}
 
@@ -235,9 +233,9 @@ namespace hb::server::db
 		return logged(db, db->rollback(), "ROLLBACK");
 	}
 
-	void player_copy_text(player_stmt* stmt, int column, char* dest, std::size_t dest_size)
+	void player_copy_text(const player_stmt& stmt, int column, char* dest, std::size_t dest_size)
 	{
-		const unsigned char* text = stmt->column_text(column);
+		const unsigned char* text = stmt.column_text(column);
 		if (text == nullptr)
 		{
 			if (dest_size > 0)

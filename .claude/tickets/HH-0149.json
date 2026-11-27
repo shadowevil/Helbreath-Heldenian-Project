@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:42:45Z",
-  "updated": "2026-11-27T08:44:51Z",
+  "updated": "2026-11-27T08:54:41Z",
   "links": {
     "commits": [],
     "files": [],
@@ -60,9 +60,9 @@
         {
           "id": "S4",
           "title": "C2: player_database RAII (unique_ptr statements)",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-27T08:44:51Z",
-          "done": null
+          "done": "2026-11-27T08:54:41Z"
         },
         {
           "id": "S5",

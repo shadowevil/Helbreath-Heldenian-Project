@@ -1,0 +1,24 @@
+{
+  "id": "HH-0175",
+  "summary": "Character save overwrites characters.created_at with the save time",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T08:56:10Z",
+  "updated": "2026-11-27T08:56:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0146"
+    ]
+  },
+  "body": "Every character save overwrites `characters.created_at` with the time of the save, so the column no longer records when a character was made. `SaveCharacterSnapshot` (`sources/server/account_sqlite_store.cpp`, as of 2026-11-27) upserts the characters row with the current time in `created_at`. The same upsert SQL was there before HH-0149 C2 and before the player.db move (HH-0146), so the old per-account files likely did the same (unverified).\n\n| item | value |\n|---|---|\n| live row after a save | created_at 02:28:01 on 2026-11-27 (measured, HH-0149 editor) |\n| scratch row after a save | created_at 02:50:12 (measured) |\n| original creation times | already lost for every character that has saved (derived) |\n\n**Done when:** a save leaves `created_at` unchanged (checked by reading the row before and after a save on a scratch server), and character creation still sets it.\n\nSource: HH-0149 C2 editor report, 2026-11-27.\n"
+}

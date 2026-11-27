@@ -1068,7 +1068,7 @@ void LoginServer::local_save_player_data(int h)
 	if (db == nullptr) return;
 
 	if (!SaveCharacterSnapshot(db, G_pGame->m_client_list[h])) {
-		hb::logger::error("SaveCharacterSnapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, player_errmsg(db));
+		hb::logger::error("SaveCharacterSnapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, db->last_error());
 	}
 	if (G_pGame->m_client_list[h]->m_block_list_dirty) {
 		if (SaveBlockList(db, G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {

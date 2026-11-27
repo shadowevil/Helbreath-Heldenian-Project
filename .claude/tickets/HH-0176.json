@@ -1,0 +1,24 @@
+{
+  "id": "HH-0176",
+  "summary": "Disconnect before login still runs SaveCharacterSnapshot; logs FOREIGN KEY constraint failed",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-27T08:56:10Z",
+  "updated": "2026-11-27T08:56:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0146"
+    ]
+  },
+  "body": "A connection that disconnects before it logs in still runs `SaveCharacterSnapshot` with an empty account and character name. The save fails on the characters table's foreign key to accounts, and the server logs \"FOREIGN KEY constraint failed\" twice per such connection. Nothing is written, so no data is harmed, but the errors hide real ones and each costs a pointless transaction.\n\n| item | value |\n|---|---|\n| live server.log lines of this kind | 10, from the pre-C2 binary (measured, HH-0149 editor) |\n| scratch server, 9 raw flood sockets | 18 [ERROR] lines, 2 per socket (measured) |\n| introduced by | the player.db move (HH-0146) is likely; the old per-account store had no FK across accounts (unverified) |\n\n**Done when:** a connection that never logged in causes no save attempt and no error line on disconnect (checked with raw connections to a scratch server), and a logged-in character still saves.\n\nSource: HH-0149 C2 editor report, 2026-11-27.\n"
+}

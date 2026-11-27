@@ -33,9 +33,9 @@ namespace
         return player_exec_logged(db, sql);
     }
 
-    bool PrepareAndBindText(player_stmt* stmt, int idx, const char* value)
+    bool PrepareAndBindText(player_stmt& stmt, int idx, const char* value)
     {
-        return player_bind_text(stmt, idx, value) == player_ok;
+        return stmt.bind_text(idx, value) == player_ok;
     }
 
 }
@@ -55,8 +55,8 @@ bool SaveBannedListConfig(account_db* db, const CGame* game)
         return false;
     }
 
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "INSERT INTO banned_list(ip_address) VALUES(?);", &stmt) != player_ok) {
+    auto stmt = db->prepare("INSERT INTO banned_list(ip_address) VALUES(?);");
+    if (!stmt) {
         RollbackTransaction(db);
         return false;
     }
@@ -65,16 +65,16 @@ bool SaveBannedListConfig(account_db* db, const CGame* game)
         if (game->m_banned_list[i].banned_ip_address[0] == 0) {
             continue;
         }
-        player_reset(stmt);
-        if (!PrepareAndBindText(stmt, 1, game->m_banned_list[i].banned_ip_address) ||
-            player_step(stmt) != player_done) {
-            player_finalize(stmt);
+        stmt->reset();
+        if (!PrepareAndBindText(*stmt, 1, game->m_banned_list[i].banned_ip_address) ||
+            stmt->step() != player_done) {
+            stmt.reset();
             RollbackTransaction(db);
             return false;
         }
     }
 
-    player_finalize(stmt);
+    stmt.reset();
     if (!CommitTransaction(db)) {
         RollbackTransaction(db);
         return false;
@@ -92,21 +92,21 @@ bool LoadBannedListConfig(account_db* db, CGame* game)
         std::memset(game->m_banned_list[i].banned_ip_address, 0, sizeof(game->m_banned_list[i].banned_ip_address));
     }
 
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "SELECT ip_address FROM banned_list ORDER BY ip_address;", &stmt) != player_ok) {
+    auto stmt = db->prepare("SELECT ip_address FROM banned_list ORDER BY ip_address;");
+    if (!stmt) {
         return false;
     }
 
     int index = 0;
-    while (player_step(stmt) == player_row) {
+    while (stmt->step() == player_row) {
         if (index >= MaxBanned) {
             break;
         }
-        player_copy_text(stmt, 0, game->m_banned_list[index].banned_ip_address, sizeof(game->m_banned_list[index].banned_ip_address));
+        player_copy_text(*stmt, 0, game->m_banned_list[index].banned_ip_address, sizeof(game->m_banned_list[index].banned_ip_address));
         index++;
     }
 
-    player_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -125,8 +125,8 @@ bool SaveAdminConfig(account_db* db, const CGame* game)
         return false;
     }
 
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "INSERT INTO admins(account_name, character_name, approved_ip, admin_level) VALUES(?,?,?,?);", &stmt) != player_ok) {
+    auto stmt = db->prepare("INSERT INTO admins(account_name, character_name, approved_ip, admin_level) VALUES(?,?,?,?);");
+    if (!stmt) {
         RollbackTransaction(db);
         return false;
     }
@@ -135,19 +135,19 @@ bool SaveAdminConfig(account_db* db, const CGame* game)
         if (game->m_admin_list[i].m_account_name[0] == 0) {
             continue;
         }
-        player_reset(stmt);
-        if (!PrepareAndBindText(stmt, 1, game->m_admin_list[i].m_account_name) ||
-            !PrepareAndBindText(stmt, 2, game->m_admin_list[i].m_char_name) ||
-            !PrepareAndBindText(stmt, 3, game->m_admin_list[i].approved_ip) ||
-            player_bind_int(stmt, 4, game->m_admin_list[i].m_admin_level) != player_ok ||
-            player_step(stmt) != player_done) {
-            player_finalize(stmt);
+        stmt->reset();
+        if (!PrepareAndBindText(*stmt, 1, game->m_admin_list[i].m_account_name) ||
+            !PrepareAndBindText(*stmt, 2, game->m_admin_list[i].m_char_name) ||
+            !PrepareAndBindText(*stmt, 3, game->m_admin_list[i].approved_ip) ||
+            stmt->bind_int(4, game->m_admin_list[i].m_admin_level) != player_ok ||
+            stmt->step() != player_done) {
+            stmt.reset();
             RollbackTransaction(db);
             return false;
         }
     }
 
-    player_finalize(stmt);
+    stmt.reset();
     if (!CommitTransaction(db)) {
         RollbackTransaction(db);
         return false;
@@ -166,26 +166,26 @@ bool LoadAdminConfig(account_db* db, CGame* game)
     }
     game->m_admin_count = 0;
 
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "SELECT account_name, character_name, approved_ip, admin_level FROM admins ORDER BY account_name;", &stmt) != player_ok) {
+    auto stmt = db->prepare("SELECT account_name, character_name, approved_ip, admin_level FROM admins ORDER BY account_name;");
+    if (!stmt) {
         return false;
     }
 
     int index = 0;
-    while (player_step(stmt) == player_row) {
+    while (stmt->step() == player_row) {
         if (index >= MaxAdmins) {
             break;
         }
-        player_copy_text(stmt, 0, game->m_admin_list[index].m_account_name, sizeof(game->m_admin_list[index].m_account_name));
-        player_copy_text(stmt, 1, game->m_admin_list[index].m_char_name, sizeof(game->m_admin_list[index].m_char_name));
-        player_copy_text(stmt, 2, game->m_admin_list[index].approved_ip, sizeof(game->m_admin_list[index].approved_ip));
-        game->m_admin_list[index].m_admin_level = player_column_int(stmt, 3);
+        player_copy_text(*stmt, 0, game->m_admin_list[index].m_account_name, sizeof(game->m_admin_list[index].m_account_name));
+        player_copy_text(*stmt, 1, game->m_admin_list[index].m_char_name, sizeof(game->m_admin_list[index].m_char_name));
+        player_copy_text(*stmt, 2, game->m_admin_list[index].approved_ip, sizeof(game->m_admin_list[index].approved_ip));
+        game->m_admin_list[index].m_admin_level = stmt->column_int(3);
         if (game->m_admin_list[index].m_admin_level < 1)
             game->m_admin_list[index].m_admin_level = 1;
         index++;
     }
 
-    player_finalize(stmt);
+    stmt.reset();
     game->m_admin_count = index;
     return true;
 }
@@ -205,25 +205,25 @@ bool SaveCommandPermissions(account_db* db, const CGame* game)
         return false;
     }
 
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "INSERT INTO admin_command_permissions(command, admin_level, description) VALUES(?,?,?);", &stmt) != player_ok) {
+    auto stmt = db->prepare("INSERT INTO admin_command_permissions(command, admin_level, description) VALUES(?,?,?);");
+    if (!stmt) {
         RollbackTransaction(db);
         return false;
     }
 
     for (const auto& pair : game->m_command_permissions) {
-        player_reset(stmt);
-        player_bind_text(stmt, 1, pair.first.c_str());
-        player_bind_int(stmt, 2, pair.second.admin_level);
-        player_bind_text(stmt, 3, pair.second.description.c_str());
-        if (player_step(stmt) != player_done) {
-            player_finalize(stmt);
+        stmt->reset();
+        const bool bound = stmt->bind_text(1, pair.first.c_str()) == player_ok
+            && stmt->bind_int(2, pair.second.admin_level) == player_ok
+            && stmt->bind_text(3, pair.second.description.c_str()) == player_ok;
+        if (!bound || stmt->step() != player_done) {
+            stmt.reset();
             RollbackTransaction(db);
             return false;
         }
     }
 
-    player_finalize(stmt);
+    stmt.reset();
     if (!CommitTransaction(db)) {
         RollbackTransaction(db);
         return false;
@@ -239,15 +239,15 @@ bool LoadCommandPermissions(account_db* db, CGame* game)
 
     game->m_command_permissions.clear();
 
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "SELECT command, admin_level, description FROM admin_command_permissions;", &stmt) != player_ok) {
+    auto stmt = db->prepare("SELECT command, admin_level, description FROM admin_command_permissions;");
+    if (!stmt) {
         return false;
     }
 
-    while (player_step(stmt) == player_row) {
-        const char* name = reinterpret_cast<const char*>(player_column_text(stmt, 0));
-        int level = player_column_int(stmt, 1);
-        const char* desc = reinterpret_cast<const char*>(player_column_text(stmt, 2));
+    while (stmt->step() == player_row) {
+        const char* name = reinterpret_cast<const char*>(stmt->column_text(0));
+        int level = stmt->column_int(1);
+        const char* desc = reinterpret_cast<const char*>(stmt->column_text(2));
         if (name != nullptr) {
             CommandPermission perm;
             perm.admin_level = level;
@@ -256,7 +256,7 @@ bool LoadCommandPermissions(account_db* db, CGame* game)
         }
     }
 
-    player_finalize(stmt);
+    stmt.reset();
     return true;
 }
 
@@ -265,15 +265,15 @@ bool AddBannedIp(account_db* db, const char* ip_address)
     if (db == nullptr || ip_address == nullptr || ip_address[0] == 0) {
         return false;
     }
-    player_stmt* stmt = nullptr;
-    if (player_prepare(db, "INSERT OR IGNORE INTO banned_list(ip_address) VALUES(?);", &stmt) != player_ok) {
-        hb::logger::error("SQLite: banned IP insert prepare failed: {}", player_errmsg(db));
+    auto stmt = db->prepare("INSERT OR IGNORE INTO banned_list(ip_address) VALUES(?);");
+    if (!stmt) {
+        hb::logger::error("SQLite: banned IP insert prepare failed: {}", db->last_error());
         return false;
     }
-    const bool ok = PrepareAndBindText(stmt, 1, ip_address) && player_step(stmt) == player_done;
+    const bool ok = PrepareAndBindText(*stmt, 1, ip_address) && stmt->step() == player_done;
     if (!ok) {
-        hb::logger::error("SQLite: banned IP insert failed: {}", player_errmsg(db));
+        hb::logger::error("SQLite: banned IP insert failed: {}", db->last_error());
     }
-    player_finalize(stmt);
+    stmt.reset();
     return ok;
 }
