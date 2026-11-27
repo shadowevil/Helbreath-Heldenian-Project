@@ -301,3 +301,5 @@ A character that dies while logged out now logs back in alive with 30 HP, as in 
 Server internals, action overhaul P4 continues (HH-0135): timed effects (freeze and hold release, buff and spell expiry, crusade meteors) run on a new scheduler instead of a 60000-slot scan; effects that end in the same second now run in the order they started. Gameplay is otherwise unchanged.
 
 Server internals, action overhaul P4 (HH-0135): the attack and magic handlers are split into small stages, and monster knockback goes through the shared pipeline. Gameplay is unchanged.
+
+Server clean-ups (HH-0159, HH-0157, HH-0156): the restart path clears monster, client and map slots properly, the unused event-schedule loaders are gone, and `Server --write-config-template <path>` with `sources/build_tools/check_server_template.py` checks that `server.json` matches the server's built-in template.

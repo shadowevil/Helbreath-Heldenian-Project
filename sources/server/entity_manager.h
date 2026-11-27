@@ -213,6 +213,12 @@ public:
      */
     CNpc** get_entity_array() const { return m_npc_list; }
 
+    /**
+     * delete every NPC, null its slot, and reset the active list, entity
+     * count and per-slot GUIDs. The next GUID stays monotonic.
+     */
+    void clear_all();
+
     // ========================================================================
     // Configuration
     // ========================================================================

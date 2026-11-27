@@ -1,7 +1,7 @@
 {
   "id": "HH-0159",
   "summary": "init() leaves dangling NPC/client/map pointers if it ever runs twice (auto-reboot path)",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T22:47:46Z",
-  "updated": "2026-11-26T22:47:46Z",
+  "updated": "2026-11-27T00:23:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,35 @@
       "HH-0155"
     ]
   },
-  "body": "CGame::init() deletes NPCs (and clients, maps) without clearing their slots in the shared entity-manager array (`sources/server/game.cpp:845-849`, as of 2026-11-26). Harmless on first boot (slots start null), but a second init() would leave dangling pointers: create_entity skips them, ~CEntityManager deletes them again (the HH-0155 crash), and the active count / GUIDs are not reset. The only second init() is the auto-reboot branch (game.cpp ~12333), which needs m_shutdown_code 3 or 4 - nothing sets those today, so the path is dead.\n\n**Done when:** init() clears the slots (or the entity manager gets a clear_all() that also resets its active list, count and GUIDs), or the dead auto-reboot branch is removed.\n\nSource: HH-0155 Opus review, 2026-11-26.\n"
+  "body": "CGame::init() deletes NPCs (and clients, maps) without clearing their slots in the shared entity-manager array (`sources/server/game.cpp:845-849`, as of 2026-11-26). Harmless on first boot (slots start null), but a second init() would leave dangling pointers: create_entity skips them, ~CEntityManager deletes them again (the HH-0155 crash), and the active count / GUIDs are not reset. The only second init() is the auto-reboot branch (game.cpp ~12333), which needs m_shutdown_code 3 or 4 - nothing sets those today, so the path is dead.\n\n**Done when:** init() clears the slots (or the entity manager gets a clear_all() that also resets its active list, count and GUIDs), or the dead auto-reboot branch is removed.\n\nSource: HH-0155 Opus review, 2026-11-26.\n\n**2026-11-27 (server-editor, checkpoint d82684ba):** Added `CEntityManager::clear_all()` (entity_manager.cpp, declared in entity_manager.h): deletes every NPC, nulls the slot, zeroes the per-slot GUID, resets the active count and total. `m_next_guid` is left monotonic on purpose (no GUID reuse). `CGame::init()` (game.cpp) now calls `m_entity_manager->clear_all()` instead of the NPC loop, and nulls the client and map slots after delete. The dead auto-reboot branch was left alone. Debug server build: 0 warnings, 0 errors (measured). Linux build pending at the end of the batch.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Clear slots in init()",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add CEntityManager::clear_all()",
+          "status": "done",
+          "started": "2026-11-27T00:23:18Z",
+          "done": "2026-11-27T00:23:18Z"
+        },
+        {
+          "id": "S2",
+          "title": "Null client and map slots in init()",
+          "status": "done",
+          "started": "2026-11-27T00:23:19Z",
+          "done": "2026-11-27T00:23:19Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-11-27T00:23:19Z",
+          "done": "2026-11-27T00:23:19Z"
+        }
+      ]
+    }
+  ]
 }

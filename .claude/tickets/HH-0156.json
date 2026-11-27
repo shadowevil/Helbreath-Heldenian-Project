@@ -1,7 +1,7 @@
 {
   "id": "HH-0156",
   "summary": "Keep staged server.json in step with the key table template",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T21:07:41Z",
-  "updated": "2026-11-26T21:07:41Z",
+  "updated": "2026-11-27T00:31:53Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,35 @@
       "HH-0145"
     ]
   },
-  "body": "Two copies of the server config template exist with nothing keeping them in step: `staged/server/server.json` and `commented_template()` in `sources/server/config/key_table.cpp` (as of 2026-11-26). The HH-0145 review compared them by eye and they match today.\n\n**Done when:** a server flag or build step regenerates `staged/server/server.json` from the key table, or a check fails the build when they differ.\n\nSource: HH-0145 Opus review, 2026-11-26, finding 8.\n"
+  "body": "Two copies of the server config template exist with nothing keeping them in step: `staged/server/server.json` and `commented_template()` in `sources/server/config/key_table.cpp` (as of 2026-11-26). The HH-0145 review compared them by eye and they match today.\n\n**Done when:** a server flag or build step regenerates `staged/server/server.json` from the key table, or a check fails the build when they differ.\n\nSource: HH-0145 Opus review, 2026-11-26, finding 8.\n\n**2026-11-27 (server-editor, checkpoint 4ecd5121):** Added the server flag `--write-config-template <path>`: wmain.cpp main(argc, argv) checks it first, before the banner, logger, databases or sockets, writes the template through the new public hb::server::config::write_config_template (server_config.h/.cpp, same commented_template(template_header()) the missing-file path uses) and returns 0 (1 with a message on stderr on failure). Added sources/build_tools/check_server_template.py <server binary>: writes the template to build/check_server_template/server.json and diffs it against staged/server/server.json (line endings ignored); exit 0 match, 1 short diff, 2 usage. Not wired into the build. Result against the built Debug Server.exe: OK, 141 lines match (measured); a negative test with a changed staged line gave exit 1 and a 3-line diff (measured). To wire it: add a post-build step in sources/build.ps1 after the Server target succeeds that runs the script against the built server and fails the build on a non-zero exit (Release/CI only, to keep Debug builds fast). Debug server build: 0 warnings, 0 errors (measured).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Template sync check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add --write-config-template flag",
+          "status": "done",
+          "started": "2026-11-27T00:31:52Z",
+          "done": "2026-11-27T00:31:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Add check_server_template.py",
+          "status": "done",
+          "started": "2026-11-27T00:31:52Z",
+          "done": "2026-11-27T00:31:52Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build and run the check",
+          "status": "done",
+          "started": "2026-11-27T00:31:52Z",
+          "done": "2026-11-27T00:31:52Z"
+        }
+      ]
+    }
+  ]
 }

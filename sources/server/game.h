@@ -116,7 +116,6 @@ constexpr int MaxQuestType              = 200;
 constexpr int MaxConstructNum           = 10;
 constexpr int MaxSchedule               = 10;
 constexpr int MaxApocalypse             = 7;
-constexpr int MaxHeldenian              = 10;
 // Combat constants
 constexpr int MinimumHitRatio           = 15;
 constexpr int MaximumHitRatio           = 99;
@@ -720,14 +719,6 @@ public:
 		int hour;
 		int minute;
 	} m_apocalypse_schedule_start[hb::server::config::MaxApocalypse];
-
-	struct {
-		int day;
-		int start_hour;
-		int start_minute;
-		int end_hour;
-		int end_minute;
-	} m_heldenian_schedule[hb::server::config::MaxHeldenian];
 
 	struct {
 		int day;

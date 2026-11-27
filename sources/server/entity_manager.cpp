@@ -80,6 +80,18 @@ CEntityManager::~CEntityManager()
     }
 }
 
+void CEntityManager::clear_all()
+{
+	for(int i = 0; i < MaxNpcs; i++)
+	{
+		delete m_npc_list[i];
+		m_npc_list[i] = nullptr;
+		m_entity_guid[i] = 0;
+	}
+	m_active_entity_count = 0;
+	m_total_entities = 0;
+}
+
 // ========================================================================
 // Configuration
 // ========================================================================

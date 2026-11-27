@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -152,4 +153,9 @@ namespace hb::server::config
 	// Create gameconfigs/ and its default files (an empty bannedlist.cfg) when missing.
 	// Existing files are never touched. Returns false (and logs) when one cannot be created.
 	bool ensure_game_config_defaults();
+
+	// Write the commented template (what a missing server.json is created from) to `file` and return true; on
+	// failure fill `error`. Touches no database or socket and does not log: the `--write-config-template` flag
+	// uses it so a check can diff the result against staged/server/server.json (HH-0156).
+	[[nodiscard]] bool write_config_template(const std::filesystem::path& file, std::string& error);
 }

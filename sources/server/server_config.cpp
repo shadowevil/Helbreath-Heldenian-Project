@@ -578,6 +578,11 @@ namespace hb::server::config
 		return loaded_server_config{to_values(loaded.document), loaded.document.dump()};
 	}
 
+	bool write_config_template(const std::filesystem::path& file, std::string& error)
+	{
+		return settings::write_text_atomic(file, table().commented_template(template_header()), error);
+	}
+
 	bool ensure_game_config_defaults()
 	{
 		const std::filesystem::path dir = "gameconfigs";

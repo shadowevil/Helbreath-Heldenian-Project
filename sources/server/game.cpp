@@ -840,13 +840,19 @@ bool CGame::init()
 		delete _lsock;
 
 	for(int i = 0; i < MaxClients; i++)
-		if (m_client_list[i] != 0) delete m_client_list[i];
+	{
+		delete m_client_list[i];
+		m_client_list[i] = nullptr;
+	}
 
-	for(int i = 0; i < MaxNpcs; i++)
-		if (m_npc_list[i] != 0) delete m_npc_list[i];
+	// NPCs live in the entity manager's array; it deletes them and resets its own bookkeeping.
+	m_entity_manager->clear_all();
 
 	for(int i = 0; i < MaxMaps; i++)
-		if (m_map_list[i] != 0) delete m_map_list[i];
+	{
+		delete m_map_list[i];
+		m_map_list[i] = nullptr;
+	}
 
 	for(int i = 0; i < MaxItemTypes; i++)
 		if (m_item_config_list[i] != 0) delete m_item_config_list[i];
@@ -882,14 +888,6 @@ bool CGame::init()
 		m_apocalypse_schedule_start[i].day = -1;
 		m_apocalypse_schedule_start[i].hour = -1;
 		m_apocalypse_schedule_start[i].minute = -1;
-	}
-
-	for(int i = 0; i < MaxHeldenian; i++) {
-		m_heldenian_schedule[i].day = -1;
-		m_heldenian_schedule[i].start_hour = -1;
-		m_heldenian_schedule[i].start_minute = -1;
-		m_heldenian_schedule[i].end_hour = -1;
-		m_heldenian_schedule[i].end_minute = -1;
 	}
 
 	for(int i = 0; i < MaxApocalypse; i++) {
@@ -12386,7 +12384,7 @@ namespace
 		std::vector<row> stored;
 		sqlite3_stmt* stmt = nullptr;
 		const char* sql = "SELECT event_type, schedule_index, day, start_hour, start_minute, end_hour, end_minute "
-			"FROM event_schedule WHERE event_type <> 'heldenian';"; // nothing reads heldenian rows; HH-0157 removes the table
+			"FROM event_schedule WHERE event_type <> 'heldenian';"; // nothing reads heldenian rows; the table drop waits on a sql_release decision (HH-0157)
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
 			return true; // no table: nothing to disagree with
 		const auto column_or_none = [stmt](int column)

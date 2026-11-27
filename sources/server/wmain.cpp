@@ -17,6 +17,7 @@
 #include "io_service_pool.h"
 #include "concurrent_msg_queue.h"
 #include "log.h"
+#include "server_config.h"
 #include "server_log_channels.h"
 #include "version.h"
 #include "db/database_set.h"
@@ -124,8 +125,28 @@ void PollAllSockets()
 
 // --- Entry point ---
 
-int main()
+int main(int argc, char** argv)
 {
+	// `--write-config-template <path>`: write the commented server.json template and exit before the banner,
+	// logger, databases or sockets start (HH-0156; sources/build_tools/check_server_template.py uses it).
+	for (int i = 1; i < argc; ++i)
+	{
+		if (std::strcmp(argv[i], "--write-config-template") != 0)
+			continue;
+		if (i + 1 >= argc)
+		{
+			std::fprintf(stderr, "--write-config-template needs a path\n");
+			return 1;
+		}
+		std::string error;
+		if (!hb::server::config::write_config_template(argv[i + 1], error))
+		{
+			std::fprintf(stderr, "cannot write the template to %s: %s\n", argv[i + 1], error.c_str());
+			return 1;
+		}
+		return 0;
+	}
+
 	// Register signal handlers for graceful shutdown
 	std::signal(SIGINT, signal_handler);
 	std::signal(SIGTERM, signal_handler);

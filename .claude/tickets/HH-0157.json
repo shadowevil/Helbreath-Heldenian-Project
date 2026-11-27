@@ -1,7 +1,7 @@
 {
   "id": "HH-0157",
   "summary": "Remove dead event_schedule loaders and table after JSON events",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "database",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T21:07:41Z",
-  "updated": "2026-11-26T21:07:41Z",
+  "updated": "2026-11-27T00:26:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,35 @@
       "HH-0145"
     ]
   },
-  "body": "Since HH-0145 the crusade and apocalypse schedules come from `events.*` in server.json; the `event_schedule` table in gamedata.db is no longer read. `LoadScheduleConfig` / `SaveScheduleConfig` are dead code and the Heldenian rows are not loaded (nothing reads `m_heldenian_schedule`). The tracked rows in `sources/database/gamedata/event_schedule.data.sql` match the new defaults (verified by the review).\n\n**Done when:** the dead loaders and `m_heldenian_schedule` are removed and the table is dropped from `sources/database/gamedata/` (with a schema migration), or kept on a stated reason.\n\nSource: HH-0145 Opus review, 2026-11-26, finding 6.\n"
+  "body": "Since HH-0145 the crusade and apocalypse schedules come from `events.*` in server.json; the `event_schedule` table in gamedata.db is no longer read. `LoadScheduleConfig` / `SaveScheduleConfig` are dead code and the Heldenian rows are not loaded (nothing reads `m_heldenian_schedule`). The tracked rows in `sources/database/gamedata/event_schedule.data.sql` match the new defaults (verified by the review).\n\n**Done when:** the dead loaders and `m_heldenian_schedule` are removed and the table is dropped from `sources/database/gamedata/` (with a schema migration), or kept on a stated reason.\n\nSource: HH-0145 Opus review, 2026-11-26, finding 6.\n\n**2026-11-27 (server-editor, checkpoint d079f776):** Code part done. Removed SaveScheduleConfig and LoadScheduleConfig (game_config_sqlite_store.cpp/.h, about 180 lines, no callers), the unused m_heldenian_schedule member and its reset loop in CGame::init() (game.h, game.cpp), and the then-unused constexpr MaxHeldenian (game.h). Kept the boot-time event_schedule_matches() warning and the table. The event_schedule table drop in sources/database/gamedata/ is NOT done: it is a schema change that touches sql_release, which needs the user decision; it waits for that. Debug server build: 0 errors (measured). Note: game.cpp is also in the HH-0159 checkpoint d82684ba, so d079f776 holds both tickets game.cpp changes.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Remove dead schedule loaders",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Remove SaveScheduleConfig/LoadScheduleConfig",
+          "status": "done",
+          "started": "2026-11-27T00:26:47Z",
+          "done": "2026-11-27T00:26:47Z"
+        },
+        {
+          "id": "S2",
+          "title": "Remove m_heldenian_schedule",
+          "status": "done",
+          "started": "2026-11-27T00:26:47Z",
+          "done": "2026-11-27T00:26:47Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-11-27T00:26:47Z",
+          "done": "2026-11-27T00:26:47Z"
+        }
+      ]
+    }
+  ]
 }
