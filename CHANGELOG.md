@@ -484,3 +484,5 @@ Ice resistance matches 3.82 (HH-0215): the freeze roll uses 3.82's formula (resi
 Spell casting has its own message (HH-0134 C8): the spell, its target tile and the target's id travel in named fields instead of a shared command layout, and a short or malformed cast is refused.
 
 The in-game help no longer lists chat commands this server does not have (/fi, /setpf, /pf, /hold, /free, /tgt, /rep+, /rep-), per the ruling to leave the 3.82 extras out (d-054).
+
+More 3.82 ice (HH-0225, HH-0226): monsters with ice spells cast them and can freeze you; the ice GBH freezes players and monsters it hits, and the ice special-ability weapon freezes monsters as well as players. Every freeze is resisted the 3.82 way.
