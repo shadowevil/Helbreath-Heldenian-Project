@@ -1,7 +1,7 @@
 {
   "id": "HH-0224",
   "summary": "Water elemental damage bonus (m_iAddDamageWater) missing",
-  "status": "wont_do",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-27T19:57:20Z",
-  "updated": "2026-11-27T20:19:30Z",
+  "updated": "2026-11-27T20:20:43Z",
   "links": {
     "commits": [
       "c4ede1b5",
@@ -23,7 +23,7 @@
       "HH-0215"
     ]
   },
-  "body": "3.82 gives players a water damage bonus (m_iAddDamageWater) from item 259 wand/shield variants (Game.cpp:35105-35148) and uses it for the ice attack ratio (iIceAtkRatio = m_iAddDamageWater * 4) in the ice resist roll. Our server has no such field, so the ratio is always 0 (the 3.82 value for anyone without those items).\n\n**Done when:** compared with 3.82; the bonus is read from the items and feeds ice_atk_ratio, measured live with and without the item; reviewed.\n\nSource: HH-0215 editor report, 2026-11-27 (3.82 = Original-Helbreath History/community/3.82-bundle/Sources/Server/Game.cpp).\n\n**Committed, 2026-11-27 (pm):** c4ede1b5. Sonnet review PASS line by line against the org 3.82-bundle Game.cpp (reset 35027-35030, item 259 block 35100-35152, cases 7-10 value3 lines, ice ratio 18272). Its files compiled (objs newer; a full server build was failing only in HH-0202's in-progress files). Live check (wand 259 with a water-positive touch value, ice freeze rate with and without) pending. Left out, filed separately: purity bonuses, item_effect_value6 absorption, element damage in magic damage, wands 982/984.\n\n**Won't do, reverted 2026-11-27 (pm):** Per d-055 (user, 2026-11-27: \"Yes, use 2.20\"): the source used, History/community/3.82-bundle, is a 2020 private-server bundle the org labels not official; the official 2.20 game server (Original-Helbreath/2.20-Game-Server-Source) has no m_iAddDamage* fields at all. c4ede1b5 reverted in 9eacc0d6 (item 259's mana save went with it).\n",
+  "body": "3.82 gives players a water damage bonus (m_iAddDamageWater) from item 259 wand/shield variants (Game.cpp:35105-35148) and uses it for the ice attack ratio (iIceAtkRatio = m_iAddDamageWater * 4) in the ice resist roll. Our server has no such field, so the ratio is always 0 (the 3.82 value for anyone without those items).\n\n**Done when:** compared with 3.82; the bonus is read from the items and feeds ice_atk_ratio, measured live with and without the item; reviewed.\n\nSource: HH-0215 editor report, 2026-11-27 (3.82 = Original-Helbreath History/community/3.82-bundle/Sources/Server/Game.cpp).\n\n**Committed, 2026-11-27 (pm):** c4ede1b5. Sonnet review PASS line by line against the org 3.82-bundle Game.cpp (reset 35027-35030, item 259 block 35100-35152, cases 7-10 value3 lines, ice ratio 18272). Its files compiled (objs newer; a full server build was failing only in HH-0202's in-progress files). Live check (wand 259 with a water-positive touch value, ice freeze rate with and without) pending. Left out, filed separately: purity bonuses, item_effect_value6 absorption, element damage in magic damage, wands 982/984.\n\n**Won't do, reverted 2026-11-27 (pm):** Per d-055 (user, 2026-11-27: \"Yes, use 2.20\"): the source used, History/community/3.82-bundle, is a 2020 private-server bundle the org labels not official; the official 2.20 game server (Original-Helbreath/2.20-Game-Server-Source) has no m_iAddDamage* fields at all. c4ede1b5 reverted in 9eacc0d6 (item 259's mana save went with it).\n\n**For your evaluation, 2026-11-27 (pm), per refined d-055:** the 3.82 bundle's elemental damage system (m_iAddDamageAir/Earth/Fire/Water from item 259 wand variants and add-effect cases 7-10, feeding spell damage and the ice freeze chance) does not exist in 2.20, so it is a whole new feature: reverted (9eacc0d6) and parked here for the user to decide whether to add it. HH-0227 holds the rest of that system.\n",
   "comments": [
     {
       "author": "server",
