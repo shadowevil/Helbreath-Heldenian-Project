@@ -1,7 +1,7 @@
 {
   "id": "HH-0165",
   "summary": "Normal Direction-Bow shots use no arrows (3.82 uses one)",
-  "status": "open",
+  "status": "blocked",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T04:45:42Z",
-  "updated": "2026-11-27T04:45:42Z",
+  "updated": "2026-11-27T05:25:06Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0139"
     ]
   },
-  "body": "Normal (attack type 2) Direction-Bow shots use no arrows on this server, while 3.82 uses one per shot. The arrow use in the Direction-Bow loop depends on `hit_main_target`, which needs the target tile, and `game.cpp` (around :5529, as of 2026-11-26) skips setting the target tile for type 2, so normal shots are free. This predates HH-0139.\n\n| Check | Result |\n|---|---|\n| 4 normal clicks on a Stone Golem, Fx5127, dglv2 | arrows stayed at 494 (measured, F6 inventory and DB) |\n| 5 normal shots at rabbits, Tz4423 | arrows stayed at 500 (measured) |\n| Damage from normal shots | unverified (one \"-4\" seen, possibly damage to the player) |\n| 3.82 | `iClientMotion_Attack_Handler` (Original-Helbreath History repo, community/3.82-bundle/Sources/Server/Game.cpp, about line 10790) also leaves the target tile 0 for type 2, but depletes on the loop pass whose tile equals the aim tile (`bDirArrowNotTgt` FALSE, passed as `bDontDepleteArrow`), so one arrow per normal shot (read from source) |\n\nFix direction: deplete on the pass whose tile equals the aim tile, as 3.82 does, independent of the target tile.\n\n**Done when:** a normal Direction-Bow shot uses exactly one arrow and a critical shot still uses one, measured live, and normal shots still deal damage.\n\nSource: HH-0139 tester live run and 3.82 source read, 2026-11-26, .claude/scratch/tester/hh0139/notes.md.\n"
+  "body": "Normal (attack type 2) Direction-Bow shots use no arrows on this server, while 3.82 uses one per shot. The arrow use in the Direction-Bow loop depends on `hit_main_target`, which needs the target tile, and `game.cpp` (around :5529, as of 2026-11-26) skips setting the target tile for type 2, so normal shots are free. This predates HH-0139.\n\n| Check | Result |\n|---|---|\n| 4 normal clicks on a Stone Golem, Fx5127, dglv2 | arrows stayed at 494 (measured, F6 inventory and DB) |\n| 5 normal shots at rabbits, Tz4423 | arrows stayed at 500 (measured) |\n| Damage from normal shots | unverified (one \"-4\" seen, possibly damage to the player) |\n| 3.82 | `iClientMotion_Attack_Handler` (Original-Helbreath History repo, community/3.82-bundle/Sources/Server/Game.cpp, about line 10790) also leaves the target tile 0 for type 2, but depletes on the loop pass whose tile equals the aim tile (`bDirArrowNotTgt` FALSE, passed as `bDontDepleteArrow`), so one arrow per normal shot (read from source) |\n\nFix direction: deplete on the pass whose tile equals the aim tile, as 3.82 does, independent of the target tile.\n\n**Done when:** a normal Direction-Bow shot uses exactly one arrow and a critical shot still uses one, measured live, and normal shots still deal damage.\n\nSource: HH-0139 tester live run and 3.82 source read, 2026-11-26, .claude/scratch/tester/hh0139/notes.md.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-27T05:25:06Z",
+      "body": "Server editor, 2026-11-27: fix in place, not committed. Checkpoint 71b0f12f.\n\n- 3.82 reference: Original-Helbreath/History community/3.82-bundle/Sources/Server/Game.cpp lines 10799-10805. The walk runs i = 1..11, `bDirArrowNotTgt` is FALSE when the tile equals the aim tile, and that value goes in as `bDontDepleteArrow`, so the aim-tile pass uses the arrow.\n- Fix (game.cpp, Direction-Bow block): the walk skips the aim tile and hits the tiles on the way without using an arrow. The aim tile is then always hit once after the walk, using the arrow (arrow_use false). `hit_main_target` is gone. This gives one arrow per shot, normal or critical, at any distance, including an adjacent aim tile, which our walk (starting at step 2) never reaches. The critical path is unchanged.\n- Builds: Windows Debug -NoDeploy 0 errors, 0 warnings; Linux nodeploy see the report.\n- Live measurement BLOCKED: the client's login address is hard-coded to 127.0.0.1:2500 (sources/client/global_def.h:32-34), and the live server holds 2500. A scratch server cannot take that port without the live one stopping. Measuring on the live server needs a redeploy (stop and restart). Waiting on the coordinator.\n- Other 3.82 differences left alone: the walk is i = 2..9 (3.82: 1..11), and 3.82 also hits tX+-1 on critical shots. Both change who gets hit, so they are not part of this ticket."
+    }
+  ]
 }

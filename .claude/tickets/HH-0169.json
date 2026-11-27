@@ -1,0 +1,24 @@
+{
+  "id": "HH-0169",
+  "summary": "Client login address and port are hard-coded (no override for scratch servers)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-27T05:26:35Z",
+  "updated": "2026-11-27T05:26:35Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0165"
+    ]
+  },
+  "body": "The client always logs in to 127.0.0.1:2500: the address and port are fixed in code (sources/client/global_def.h:32-34, as of 2026-11-26), with no settings key or command-line override (server editor, read). A scratch server cannot take port 2500 while the local server runs, so agents cannot test server changes end to end without stopping the local server (HH-0165 was blocked on this).\n\n**Done when:** the client takes a login host/port from a command-line flag (for example `--login-port=N`) or settings.json, the default stays 127.0.0.1:2500, and a client started with the flag logs in to a scratch server on another port (measured).\n\nSource: HH-0165 server editor report, 2026-11-26.\n"
+}
