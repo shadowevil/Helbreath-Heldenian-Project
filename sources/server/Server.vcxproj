@@ -184,7 +184,6 @@
   <ItemGroup>
     <ClInclude Include="account_sqlite_store.h" />
     <ClInclude Include="operator_store.h" />
-    <ClInclude Include="database_gate.h" />
     <ClInclude Include="action_id_server.h" />
     <ClInclude Include="build_item.h" />
     <ClInclude Include="client.h" />
@@ -350,7 +349,6 @@
   <ItemGroup>
     <ClCompile Include="account_sqlite_store.cpp" />
     <ClCompile Include="operator_store.cpp" />
-    <ClCompile Include="database_gate.cpp" />
     <ClCompile Include="client.cpp" />
     <ClCompile Include="common_types.cpp" />
     <ClCompile Include="entity_manager.cpp" />
@@ -446,12 +444,6 @@
        when the value changes so an unchanged source state does not recompile. -->
   <Target Name="GenerateBuildId" BeforeTargets="ClCompile">
     <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_build_id.py&quot; --environment $(HbEnvironment) --configuration $(Configuration) --output &quot;$(HbGeneratedDir)build_id_generated.h&quot;$(HbFreshSourceSwitch)$(HbCleanVerifiedSwitch)" />
-  </Target>
-  <!-- Schema header: gamedata/mapinfo fingerprints (byte-identical to build_databases.py's header), from
-       sources/database. Header only: no DB is built or touched here.
-       Rewritten only when the content changes, so an unchanged source does not recompile. -->
-  <Target Name="GenerateServerSchema" BeforeTargets="ClCompile">
-    <Exec Command="&quot;$(HbPython)&quot; &quot;$(HbSourcesDir)build_tools\gen_server_schema.py&quot; --environment $(HbEnvironment) --schema-out &quot;$(HbGeneratedDir)schema_sql_generated.h&quot;" />
   </Target>
   <!-- Release seed: one file shared with the client. Writes a seed only when none exists, so a lone build
        reuses the current one; only build_release.ps1 rolls a new seed. Debug never reads it. -->

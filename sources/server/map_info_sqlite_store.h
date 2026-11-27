@@ -6,9 +6,6 @@ class CMap;
 
 // The map tables are world content: the source is hb::server::db::open_world_content() (db/world_content.h)
 
-// Load all map names from database (returns count, fills mapNames array)
-int GetMapNamesFromDatabase(hb::server::db::content_source& db, char mapNames[][11], int maxMaps);
-
 // Load complete map configuration from database into CMap object
 bool LoadMapConfig(hb::server::db::content_source& db, const char* map_name, CMap* map);
 

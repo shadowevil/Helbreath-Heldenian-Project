@@ -63,9 +63,6 @@
     <ClInclude Include="operator_store.h">
       <Filter>Database</Filter>
     </ClInclude>
-    <ClInclude Include="database_gate.h">
-      <Filter>Database</Filter>
-    </ClInclude>
     <ClInclude Include="action_id_server.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -500,9 +497,6 @@
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="operator_store.cpp">
-      <Filter>Database</Filter>
-    </ClCompile>
-    <ClCompile Include="database_gate.cpp">
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="client.cpp">

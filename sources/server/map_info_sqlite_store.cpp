@@ -44,29 +44,6 @@ namespace
 	}
 }
 
-int GetMapNamesFromDatabase(hb::server::db::content_source& db, char mapNames[][11], int maxMaps)
-{
-	if (!db || mapNames == nullptr) {
-		return 0;
-	}
-
-	const char* sql = "SELECT map_name FROM maps ORDER BY map_name;";
-	auto stmt = db.prepare(sql);
-	if (!stmt) {
-		hb::logger::log("MapInfo SQLite: GetMapNames prepare failed: {}", db.last_error());
-		return 0;
-	}
-
-	int count = 0;
-	while (stmt->step() && count < maxMaps) {
-		CopyColumnText(*stmt, 0, mapNames[count], 11);
-		count++;
-	}
-
-	stmt.reset();
-	return count;
-}
-
 bool LoadMapBaseSettings(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
 	if (!db || map_name == nullptr || map == nullptr) {

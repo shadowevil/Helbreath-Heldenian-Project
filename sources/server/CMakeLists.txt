@@ -42,7 +42,6 @@ set(SERVER_SOURCES
     common_types.cpp
     config/key_table.cpp
     crafting_manager.cpp
-    database_gate.cpp
     db/database_set.cpp
     db/content_reader.cpp
     db/gamedata_schema.cpp
@@ -162,21 +161,6 @@ endif()
 
 # Build ID header (CMake binary dir) and release seed include dirs, regenerated before every build
 hb_add_versioning(HelbreathServer)
-
-# Schema header from sources/database (gamedata/mapinfo fingerprints), written before every build into the same
-# per-channel folder hb_add_versioning puts on the include path. Header only: no DB is built or touched.
-# Rewritten only when the content changes.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-string(TOLOWER ${HB_ACTIVE_ENVIRONMENT} HB_SERVER_CHANNEL_DIR)
-set(HB_SERVER_GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/generated/${HB_SERVER_CHANNEL_DIR})
-add_custom_target(HelbreathServer_schema ALL
-    COMMAND ${Python3_EXECUTABLE} ${HB_BUILD_TOOLS_DIR}/gen_server_schema.py
-        --environment ${HB_ACTIVE_ENVIRONMENT}
-        --schema-out ${HB_SERVER_GENERATED_DIR}/schema_sql_generated.h
-    BYPRODUCTS ${HB_SERVER_GENERATED_DIR}/schema_sql_generated.h
-    COMMENT "Writing the schema header for HelbreathServer"
-    VERBATIM)
-add_dependencies(HelbreathServer HelbreathServer_schema)
 
 # ---------------------------------------------------------------------------
 # Preprocessor definitions
