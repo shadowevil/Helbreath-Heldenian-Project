@@ -401,3 +401,5 @@ A connection that closes before logging in no longer runs a character save (HH-0
 Client internals (HH-0184 follow-up): the manufacture result value is held as an int, so a -100 result cannot read as 156 on platforms where char is unsigned. No visible change.
 
 Database docs (HH-0149): sources/database/README.md, the versioning, architecture and build docs, and CLAUDE.md describe world.db and player.db and the sidecar-plus-build_databases.py workflow; the seed scripts write through a temp file in the same folder.
+
+A character whose items, bank, equipment, magic or skills fail to read is no longer let in with that part empty (HH-0186): the login is refused and nothing is saved, so a later save cannot wipe the real rows.

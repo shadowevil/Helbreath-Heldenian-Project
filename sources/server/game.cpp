@@ -4518,6 +4518,13 @@ bool CGame::load_player_data_from_db(int client_h)
 	if (!load_character_state(db, m_client_list[client_h]->m_char_name, state)) {
 		return false;
 	}
+	// A part that fails to read fails the whole load, so the client is deleted unsaved and a half-loaded character
+	// never overwrites its rows (HH-0186)
+	const auto part_failed = [&](const char* part) {
+		hb::logger::error("Character load failed reading {} for '{}': {}", part,
+			hb::server::escape_log_text(m_client_list[client_h]->m_char_name), db->last_error());
+		return false;
+	};
 	// player.db holds every account's characters: only the logged-in account's character loads
 	if (hb_stricmp(state.account_name, m_client_list[client_h]->m_account_name) != 0) {
 		hb::logger::warn<hb::log_channel::security>("Character load refused: '{}' belongs to another account than '{}'",
@@ -4624,7 +4631,9 @@ bool CGame::load_player_data_from_db(int client_h)
 
 	std::vector<AccountDbIndexedValue> positionsX;
 	std::vector<AccountDbIndexedValue> positionsY;
-	load_character_item_positions(db, m_client_list[client_h]->m_char_name, positionsX, positionsY);
+	if (!load_character_item_positions(db, m_client_list[client_h]->m_char_name, positionsX, positionsY)) {
+		return part_failed("item positions");
+	}
 	for (size_t i = 0; i < positionsX.size(); i++) {
 		int slot = positionsX[i].index;
 		if (slot >= 0 && slot < hb::shared::limits::MaxItems) {
@@ -4634,7 +4643,9 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbItemRow> items;
-	load_character_items(db, m_client_list[client_h]->m_char_name, items);
+	if (!load_character_items(db, m_client_list[client_h]->m_char_name, items)) {
+		return part_failed("items");
+	}
 	for (const auto& item : items) {
 		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxItems) {
 			continue;
@@ -4671,7 +4682,9 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbBankItemRow> bankItems;
-	load_character_bank_items(db, m_client_list[client_h]->m_char_name, bankItems);
+	if (!load_character_bank_items(db, m_client_list[client_h]->m_char_name, bankItems)) {
+		return part_failed("bank items");
+	}
 	for (const auto& item : bankItems) {
 		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxBankItems) {
 			continue;
@@ -4706,7 +4719,9 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbIndexedValue> equips;
-	load_character_item_equips(db, m_client_list[client_h]->m_char_name, equips);
+	if (!load_character_item_equips(db, m_client_list[client_h]->m_char_name, equips)) {
+		return part_failed("item equips");
+	}
 	for (const auto& equip : equips) {
 		if (equip.index >= 0 && equip.index < hb::shared::limits::MaxItems) {
 			m_client_list[client_h]->m_is_item_equipped[equip.index] = (equip.value != 0);
@@ -4768,7 +4783,9 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_magic_mastery[i] = 0;
 	}
 	std::vector<AccountDbIndexedValue> magicMastery;
-	load_character_magic_mastery(db, m_client_list[client_h]->m_char_name, magicMastery);
+	if (!load_character_magic_mastery(db, m_client_list[client_h]->m_char_name, magicMastery)) {
+		return part_failed("magic mastery");
+	}
 	for (const auto& entry : magicMastery) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxMagicType) {
 			m_client_list[client_h]->m_magic_mastery[entry.index] = (char)entry.value;
@@ -4780,7 +4797,9 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_skill_progress[i] = 0;
 	}
 	std::vector<AccountDbIndexedValue> skillMastery;
-	load_character_skill_mastery(db, m_client_list[client_h]->m_char_name, skillMastery);
+	if (!load_character_skill_mastery(db, m_client_list[client_h]->m_char_name, skillMastery)) {
+		return part_failed("skill mastery");
+	}
 	for (const auto& entry : skillMastery) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxSkillType) {
 			m_client_list[client_h]->m_skill_mastery[entry.index] = (unsigned char)entry.value;
@@ -4788,7 +4807,9 @@ bool CGame::load_player_data_from_db(int client_h)
 	}
 
 	std::vector<AccountDbIndexedValue> skillSsn;
-	load_character_skill_ssn(db, m_client_list[client_h]->m_char_name, skillSsn);
+	if (!load_character_skill_ssn(db, m_client_list[client_h]->m_char_name, skillSsn)) {
+		return part_failed("skill ssn");
+	}
 	for (const auto& entry : skillSsn) {
 		if (entry.index >= 0 && entry.index < hb::shared::limits::MaxSkillType) {
 			m_client_list[client_h]->m_skill_progress[entry.index] = entry.value;
@@ -4877,7 +4898,6 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 
 	ret_ok = load_player_data_from_db(client_h);
 	if (ret_ok == false) {
-		std::snprintf(G_cTxt, sizeof(G_cTxt), "(HACK?) Character(%s) data error!", m_client_list[client_h]->m_char_name);
 		delete_client(client_h, false, true);
 		return;
 	}

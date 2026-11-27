@@ -284,9 +284,13 @@ bool load_character_items(account_db* db, const char* character_name, std::vecto
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outItems.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbItemRow row = {};
 		int col = 0;
@@ -315,7 +319,8 @@ bool load_character_items(account_db* db, const char* character_name, std::vecto
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_character_bank_items(account_db* db, const char* character_name, std::vector<AccountDbBankItemRow>& outItems)
@@ -338,9 +343,13 @@ bool load_character_bank_items(account_db* db, const char* character_name, std::
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outItems.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbBankItemRow row = {};
 		int col = 0;
@@ -366,7 +375,8 @@ bool load_character_bank_items(account_db* db, const char* character_name, std::
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_character_item_positions(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outPositionsX, std::vector<AccountDbIndexedValue>& outPositionsY)
@@ -385,10 +395,14 @@ bool load_character_item_positions(account_db* db, const char* character_name, s
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outPositionsX.clear();
 	outPositionsY.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbIndexedValue pos_x = {};
 		AccountDbIndexedValue pos_y = {};
@@ -401,7 +415,8 @@ bool load_character_item_positions(account_db* db, const char* character_name, s
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_character_item_equips(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outEquips)
@@ -420,9 +435,13 @@ bool load_character_item_equips(account_db* db, const char* character_name, std:
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outEquips.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbIndexedValue equip = {};
 		equip.index = stmt->column_int(0);
@@ -431,7 +450,8 @@ bool load_character_item_equips(account_db* db, const char* character_name, std:
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_character_magic_mastery(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery)
@@ -450,9 +470,13 @@ bool load_character_magic_mastery(account_db* db, const char* character_name, st
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outMastery.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbIndexedValue row = {};
 		row.index = stmt->column_int(0);
@@ -461,7 +485,8 @@ bool load_character_magic_mastery(account_db* db, const char* character_name, st
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_character_skill_mastery(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outMastery)
@@ -480,9 +505,13 @@ bool load_character_skill_mastery(account_db* db, const char* character_name, st
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outMastery.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbIndexedValue row = {};
 		row.index = stmt->column_int(0);
@@ -491,7 +520,8 @@ bool load_character_skill_mastery(account_db* db, const char* character_name, st
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_character_skill_ssn(account_db* db, const char* character_name, std::vector<AccountDbIndexedValue>& outValues)
@@ -510,9 +540,13 @@ bool load_character_skill_ssn(account_db* db, const char* character_name, std::v
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	if (!PrepareAndBindText(*stmt, 1, character_name))
+	{
+		return false;
+	}
 	outValues.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		AccountDbIndexedValue row = {};
 		row.index = stmt->column_int(0);
@@ -521,7 +555,8 @@ bool load_character_skill_ssn(account_db* db, const char* character_name, std::v
 	}
 
 	stmt.reset();
-	return true;
+	// a read error ends the loop early: anything but done is a failed load (HH-0186)
+	return step == player_done;
 }
 
 bool load_equipped_item_appearances(account_db* db, const char* character_name, std::vector<AccountDbEquippedItem>& outItems)
