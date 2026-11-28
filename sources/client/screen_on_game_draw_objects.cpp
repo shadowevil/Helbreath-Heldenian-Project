@@ -6,6 +6,7 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "action/action_handlers.h"
 #include "weather_manager.h"
 #include "item_name_formatter.h"
 #include "item_tooltip.h"
@@ -55,86 +56,16 @@ void Screen_OnGame::place_entity_draws(int data_x, int data_y)
 	m_world_overlay.follow(hb::client::world_overlay_queue::shift_now(m_game->m_Camera, m_game->m_Renderer));
 }
 
-// --- DrawObject dispatcher functions ---
+// --- DrawObject dispatchers: the action's row picks the renderer function (action/action_handlers.h) ---
 
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_stop(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
+hb::shared::sprite::BoundRect Screen_OnGame::draw_object_for(const hb::client::action::action_handler& handler, int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
 {
+	if (handler.draw_player == nullptr || handler.draw_npc == nullptr)
+		return {0, -1, 0, 0};
 	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_stop(indexX, indexY, sX, sY, trans, time);
+		return (m_player_renderer.*handler.draw_player)(indexX, indexY, sX, sY, trans, time);
 	else
-		return m_npc_renderer.draw_stop(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_move(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_move(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_run(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_run(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_run(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_attack(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_attack(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_attack(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_attack_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_attack_move(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_attack_move(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_magic(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_magic(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_magic(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_get_item(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_get_item(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_get_item(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_damage(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_damage(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_damage(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_damage_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_damage_move(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_damage_move(indexX, indexY, sX, sY, trans, time);
-}
-
-hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_dying(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
-{
-	if (m_game->m_entity_state.is_player())
-		return m_player_renderer.draw_dying(indexX, indexY, sX, sY, trans, time);
-	else
-		return m_npc_renderer.draw_dying(indexX, indexY, sX, sY, trans, time);
+		return (m_npc_renderer.*handler.draw_npc)(indexX, indexY, sX, sY, trans, time);
 }
 
 hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_dead(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
@@ -369,47 +300,8 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_move_offset_y = 0;
 					hb::shared::sprite::BoundRect bounds = {0, -1, 0, 0};
 					place_entity_draws(dX, dY);
-					switch (m_game->m_entity_state.m_action) {
-					case Type::stop:
-						bounds = draw_object_on_stop(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Move:
-						bounds = draw_object_on_move(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::DamageMove:
-						bounds = draw_object_on_damage_move(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Run:
-						bounds = draw_object_on_run(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Attack:
-						bounds = draw_object_on_attack(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::AttackMove:
-						bounds = draw_object_on_attack_move(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Magic:
-						bounds = draw_object_on_magic(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::GetItem:
-						bounds = draw_object_on_get_item(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Damage:
-						bounds = draw_object_on_damage(indexX, indexY, ix, iy, false, time);
-						break;
-
-					case Type::Dying:
-						bounds = draw_object_on_dying(indexX, indexY, ix, iy, false, time);
-						break;
-					}
+					if (const auto* handler = hb::client::action::find_handler(m_game->m_entity_state.m_action))
+						bounds = draw_object_for(*handler, indexX, indexY, ix, iy, false, time);
 					place_entity_draws(-1, 0);
 
 					// Build picking info for living object
@@ -715,110 +607,79 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 			} else {
 				// A corpse never moves: the tile's motion belongs to whoever stands on it
 				place_entity_draws((focusAction == ObjectDead) ? -1 : focusDataX, focusDataY);
-				switch (focusAction) {
-				case Type::stop:
-					draw_object_on_stop(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-				case Type::Move:
-					switch (focusOwnerType) {
-					case 1:
-					case 2:
-					case 3: // Human M
-					case 4:
-					case 5:
-					case 6: // Human F
-
-					case hb::shared::owner::Troll: // Troll.
-					case hb::shared::owner::Ogre: // Ogre
-					case hb::shared::owner::Liche: // Liche
-					case hb::shared::owner::Demon: // DD
-					case hb::shared::owner::Unicorn: // Uni
-					case hb::shared::owner::WereWolf: // WW
-					case hb::shared::owner::LightWarBeetle: // LWB
-					case hb::shared::owner::GodsHandKnight: // GHK
-					case hb::shared::owner::GodsHandKnightCK: // GHKABS
-					case hb::shared::owner::TempleKnight: // TK
-					case hb::shared::owner::BattleGolem: // BG
-					case hb::shared::owner::Stalker: // SK
-					case hb::shared::owner::HellClaw: // HC
-					case hb::shared::owner::TigerWorm: // TW
-					case hb::shared::owner::Catapult: // CP
-					case hb::shared::owner::Gargoyle: // GG
-					case hb::shared::owner::Beholder: // BB
-					case hb::shared::owner::DarkElf: // DE
-					case hb::shared::owner::Bunny: // Rabbit
-					case hb::shared::owner::Cat: // Cat
-					case hb::shared::owner::GiantFrog: // Frog
-					case hb::shared::owner::MountainGiant: // MG
-					case hb::shared::owner::Ettin: // Ettin
-					case hb::shared::owner::CannibalPlant: // Plant
-					case hb::shared::owner::Rudolph: // Rudolph
-					case hb::shared::owner::DireBoar: // DireBoar
-					case hb::shared::owner::Frost: // Frost
-					case hb::shared::owner::IceGolem: // Ice-Golem
-					case hb::shared::owner::Wyvern: // Wyvern
-					case hb::shared::owner::Dragon: // Dragon..........Ajouts par Snoopy
-					case hb::shared::owner::Centaur: // Centaur
-					case hb::shared::owner::ClawTurtle: // ClawTurtle
-					case hb::shared::owner::FireWyvern: // FireWyvern
-					case hb::shared::owner::GiantCrayfish: // GiantCrayfish
-					case hb::shared::owner::GiLizard: // Gi Lizard
-					case hb::shared::owner::GiTree: // Gi Tree
-					case hb::shared::owner::MasterOrc: // Master Orc
-					case hb::shared::owner::Minaus: // Minaus
-					case hb::shared::owner::Nizie: // Nizie
-					case hb::shared::owner::Tentocle: // Tentocle
-					case hb::shared::owner::Abaddon: // Abaddon
-					case hb::shared::owner::Sorceress: // Sorceress
-					case hb::shared::owner::ATK: // ATK
-					case hb::shared::owner::MasterElf: // MasterElf
-					case hb::shared::owner::DSK: // DSK
-					case hb::shared::owner::HBT: // HBT
-					case hb::shared::owner::CT: // CT
-					case hb::shared::owner::Barbarian: // Barbarian
-					case hb::shared::owner::AGC: // AGC
-					case hb::shared::owner::Gate: // Gate
-						break;
-
-					default: // 10..27
-						m_game->m_entity_state.m_frame = m_game->m_entity_state.m_frame * 2;
-						break;
-					}
-
-					draw_object_on_move(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::DamageMove:
-					draw_object_on_damage_move(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Run:
-					draw_object_on_run(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Attack:
-					draw_object_on_attack(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::AttackMove:
-					draw_object_on_attack_move(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Magic:
-					draw_object_on_magic(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Damage:
-					draw_object_on_damage(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case Type::Dying:
-					draw_object_on_dying(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
-
-				case ObjectDead:
+				const auto* handler = hb::client::action::find_handler(focusAction);
+				if (focusAction == ObjectDead) {
 					draw_object_on_dead(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
-					break;
+				}
+				else if (handler != nullptr && handler->draws_focus) {
+					// A walking NPC other than these draws its focus walk from frame*2
+					if (focusAction == Type::Move) {
+						switch (focusOwnerType) {
+						case 1:
+						case 2:
+						case 3: // Human M
+						case 4:
+						case 5:
+						case 6: // Human F
+
+						case hb::shared::owner::Troll: // Troll.
+						case hb::shared::owner::Ogre: // Ogre
+						case hb::shared::owner::Liche: // Liche
+						case hb::shared::owner::Demon: // DD
+						case hb::shared::owner::Unicorn: // Uni
+						case hb::shared::owner::WereWolf: // WW
+						case hb::shared::owner::LightWarBeetle: // LWB
+						case hb::shared::owner::GodsHandKnight: // GHK
+						case hb::shared::owner::GodsHandKnightCK: // GHKABS
+						case hb::shared::owner::TempleKnight: // TK
+						case hb::shared::owner::BattleGolem: // BG
+						case hb::shared::owner::Stalker: // SK
+						case hb::shared::owner::HellClaw: // HC
+						case hb::shared::owner::TigerWorm: // TW
+						case hb::shared::owner::Catapult: // CP
+						case hb::shared::owner::Gargoyle: // GG
+						case hb::shared::owner::Beholder: // BB
+						case hb::shared::owner::DarkElf: // DE
+						case hb::shared::owner::Bunny: // Rabbit
+						case hb::shared::owner::Cat: // Cat
+						case hb::shared::owner::GiantFrog: // Frog
+						case hb::shared::owner::MountainGiant: // MG
+						case hb::shared::owner::Ettin: // Ettin
+						case hb::shared::owner::CannibalPlant: // Plant
+						case hb::shared::owner::Rudolph: // Rudolph
+						case hb::shared::owner::DireBoar: // DireBoar
+						case hb::shared::owner::Frost: // Frost
+						case hb::shared::owner::IceGolem: // Ice-Golem
+						case hb::shared::owner::Wyvern: // Wyvern
+						case hb::shared::owner::Dragon: // Dragon..........Ajouts par Snoopy
+						case hb::shared::owner::Centaur: // Centaur
+						case hb::shared::owner::ClawTurtle: // ClawTurtle
+						case hb::shared::owner::FireWyvern: // FireWyvern
+						case hb::shared::owner::GiantCrayfish: // GiantCrayfish
+						case hb::shared::owner::GiLizard: // Gi Lizard
+						case hb::shared::owner::GiTree: // Gi Tree
+						case hb::shared::owner::MasterOrc: // Master Orc
+						case hb::shared::owner::Minaus: // Minaus
+						case hb::shared::owner::Nizie: // Nizie
+						case hb::shared::owner::Tentocle: // Tentocle
+						case hb::shared::owner::Abaddon: // Abaddon
+						case hb::shared::owner::Sorceress: // Sorceress
+						case hb::shared::owner::ATK: // ATK
+						case hb::shared::owner::MasterElf: // MasterElf
+						case hb::shared::owner::DSK: // DSK
+						case hb::shared::owner::HBT: // HBT
+						case hb::shared::owner::CT: // CT
+						case hb::shared::owner::Barbarian: // Barbarian
+						case hb::shared::owner::AGC: // AGC
+						case hb::shared::owner::Gate: // Gate
+							break;
+
+						default: // 10..27
+							m_game->m_entity_state.m_frame = m_game->m_entity_state.m_frame * 2;
+							break;
+						}
+					}
+					draw_object_for(*handler, m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
 				}
 				place_entity_draws(-1, 0);
 			}

@@ -473,6 +473,9 @@
     <ClInclude Include="action\action_controller.h">
       <Filter>Entities\Action</Filter>
     </ClInclude>
+    <ClInclude Include="action\action_handlers.h">
+      <Filter>Entities\Action</Filter>
+    </ClInclude>
     <ClInclude Include="action\reconcile.h">
       <Filter>Entities\Action</Filter>
     </ClInclude>
@@ -1170,6 +1173,9 @@
       <Filter>Entities\Action</Filter>
     </ClCompile>
     <ClCompile Include="action\action_controller.cpp">
+      <Filter>Entities\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_handlers.cpp">
       <Filter>Entities\Action</Filter>
     </ClCompile>
     <ClCompile Include="action\reconcile.cpp">

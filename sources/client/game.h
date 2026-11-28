@@ -267,6 +267,11 @@ public:
 	// EntityUpdates: decodes the whole frame, then applies its entries in order (a refused frame applies none)
 	void entity_updates_handler(const char* data, uint32_t msg_size);
 	void apply_entity_event(entity_event& ev);
+	// apply_entity_event's reactions by action, after set_owner (the client action rows' on_event, HH-0265 C5)
+	void react_to_cast(const entity_event& ev);  // Magic: the spell's name over the caster
+	void react_to_dying(const entity_event& ev); // Dying: the killing blow's damage text
+	void react_to_hit(const entity_event& ev);   // Damage, DamageMove: damage text; the local player's hit lock
+	void react_to_swing(const entity_event& ev); // Attack, AttackMove: the local player's swing logs value3's magic name
 #ifdef DEF_CLAUDE_TESTING
 	// Debug hooks on the EntityUpdates path (HH-0207 T6, HH-0237), driven by the bridge command entity_test.
 	static constexpr std::size_t entity_test_max_held = 8;

@@ -395,12 +395,14 @@ namespace action_def_checks::pins
 	// C4 client folds, each column pinned to the switch or list it replaced (2026-11-28):
 	//   moves          - map_data start_tile_slide and the five set_owner ApplyOffset switches, entity_motion
 	//                    get_duration_for_action: Move, Run, DamageMove, AttackMove;
-	//   interruptible  - network_messages_combat HandleSpellInterrupted (and on_damaged): Magic;
+	//   interruptible  - network_messages_combat HandleSpellInterrupted, read with the client controller's on_damaged
+	//                    and the server's action_state: Magic;
 	//   lock_rule      - action_controller begin and unlock_path_of: stop turn_floor, Move and Run step_chain, Attack
 	//                    and AttackMove swing, DamageMove slide_then_frames, the default (GetItem, Magic, the rest)
 	//                    frames;
 	//   places_by_tile - map_data set_owner use_abs_pos: stop, Move, Run, DamageMove, Damage, AttackMove, Dying.
-	// is_step (game.cpp mouse handling, map_data start_tile_slide chains) is Move and Run, through the step column.
+	// is_step (game.cpp mouse handling, apply_entity_event's local-player skip and react_to_hit's while_walking (C5),
+	// map_data start_tile_slide chains) is Move and Run, through the step column.
 	namespace lock = lock_kind;
 	//                                                 moves  intr   lock                     by tile
 	static_assert(client_columns_are(Type::stop,       false, false, lock::turn_floor,        true));

@@ -358,6 +358,7 @@
     <ClInclude Include="player_controller.h" />
     <ClInclude Include="action\intent_resolver.h" />
     <ClInclude Include="action\action_controller.h" />
+    <ClInclude Include="action\action_handlers.h" />
     <ClInclude Include="action\reconcile.h" />
     <ClInclude Include="animation\animation_data.h" />
     <ClInclude Include="animation\animator.h" />
@@ -620,6 +621,7 @@
     <ClCompile Include="player_controller.cpp" />
     <ClCompile Include="action\intent_resolver.cpp" />
     <ClCompile Include="action\action_controller.cpp" />
+    <ClCompile Include="action\action_handlers.cpp" />
     <ClCompile Include="action\reconcile.cpp" />
     <ClCompile Include="animation\animation_data.cpp" />
     <ClCompile Include="animation\legacy_frame_table.cpp" />

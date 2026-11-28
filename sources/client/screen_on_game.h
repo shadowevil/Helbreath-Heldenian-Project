@@ -29,6 +29,7 @@
 #include "net_constants.h"
 
 class CPlayer;
+namespace hb::client::action { struct action_handler; }
 
 class Screen_OnGame : public IGameScreen
 {
@@ -77,16 +78,9 @@ public:
     void draw_angel(int sprite, short sX, short sY, char frame, uint32_t time);
     void dk_glare(int weapon_color, int16_t weapon_item_id, int* weapon_glare);
     void abaddon_corpse(int sX, int sY);
-    hb::shared::sprite::BoundRect draw_object_on_stop(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_run(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_attack(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_attack_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_magic(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_get_item(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_damage(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_damage_move(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
-    hb::shared::sprite::BoundRect draw_object_on_dying(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
+    // The entity in m_entity_state performing the row's action, by the player or NPC renderer; an undrawn row
+    // (NullAction) draws nothing and returns the empty rect.
+    hb::shared::sprite::BoundRect draw_object_for(const hb::client::action::action_handler& handler, int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
     hb::shared::sprite::BoundRect draw_object_on_dead(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
 
 private:

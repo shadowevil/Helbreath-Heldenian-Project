@@ -56,6 +56,7 @@
 #include "chat_manager.h"
 #include "item_name_formatter.h"
 #include "combat_system.h"
+#include "action/action_handlers.h"
 #include "action/intent_resolver.h"
 #include "action/reconcile.h"
 #include "inventory_manager.h"
@@ -5642,12 +5643,11 @@ void CGame::process_motion_commands(uint16_t action_type)
 
 		if ((m_player->m_player_type >= 0) && (m_player->m_player_type > 6))
 		{
-			switch (m_player->m_Controller.get_command()) {
-			case Type::Run:
-			case Type::Magic:
-			case Type::GetItem:
+			const hb::client::action::action_handler* handler =
+				hb::client::action::find_handler(m_player->m_Controller.get_command());
+			if (handler != nullptr && !handler->polymorph_ok)
+			{
 				m_player->m_Controller.set_command(Type::stop);
-				break;
 			}
 		}
 
@@ -6149,7 +6149,6 @@ void CGame::apply_entity_event(entity_event& ev)
 	const auto value1 = ev.value1;
 	const auto value2 = ev.value2;
 	const auto value3 = ev.value3;
-	std::string text;
 
 	switch (ev.what) {
 	case entity_event::kind::appear:
@@ -6207,7 +6206,7 @@ void CGame::apply_entity_event(entity_event& ev)
 				m_player->m_is_combat_mode = false;
 			}
 		}
-		if (m_player->m_Controller.get_command() != Type::Run && m_player->m_Controller.get_command() != Type::Move) { m_map_data->set_owner(object_id, map_x, map_y, owner_type, move_dir, appearance, status, name, (char)event_type, value1, value2, value3, location, 0, npc_config_id); }
+		if (!is_step(m_player->m_Controller.get_command())) { m_map_data->set_owner(object_id, map_x, map_y, owner_type, move_dir, appearance, status, name, (char)event_type, value1, value2, value3, location, 0, npc_config_id); }
 #ifdef DEF_CLAUDE_TESTING
 		else
 		{
@@ -6220,57 +6219,59 @@ void CGame::apply_entity_event(entity_event& ev)
 	}
 	else { m_map_data->set_owner(object_id, map_x, map_y, owner_type, move_dir, appearance, status, name, (char)event_type, value1, value2, value3, location, 0, npc_config_id); }
 
-	switch (event_type) {
-	case Type::Magic: // Casting
-		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
-		if (const CMagic* magic = magic_config(value1))
-		{
-			text = std::format("{}!", magic->m_name);
-			get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, m_cur_time,
-				hb::shared::object_id::ToRealID(object_id), m_map_data.get());
-		}
-		break;
+	if (const hb::client::action::action_handler* handler = hb::client::action::find_handler(event_type);
+		handler != nullptr && handler->on_event != nullptr)
+	{
+		(this->*handler->on_event)(ev);
+	}
+}
 
-	case Type::Dying:
-		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
-		get_floating_text().add_damage_from_value(value1, ev.damage_flags, true, m_cur_time,
-			hb::shared::object_id::ToRealID(object_id), m_map_data.get());
-		break;
+void CGame::react_to_cast(const entity_event& ev)
+{
+	get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(ev.object_id));
+	if (const CMagic* magic = magic_config(ev.value1))
+	{
+		const std::string text = std::format("{}!", magic->m_name);
+		get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, m_cur_time,
+			hb::shared::object_id::ToRealID(ev.object_id), m_map_data.get());
+	}
+}
 
-	case Type::Damage:
-	case Type::DamageMove:
-		if (name == m_player->m_player_name)
-		{
-			// Walking, set_owner above did not start the hit reaction: the step plays on
-			const bool while_walking = (m_player->m_Controller.get_command() == Type::Run)
-				|| (m_player->m_Controller.get_command() == Type::Move);
-			// Cancel spell casting if in the animation phase (Type::Magic)
-			if (m_player->m_Controller.get_command() == Type::Magic)
-				m_player->m_Controller.set_command(Type::stop);
-			on_game()->m_is_get_pointing_mode = false;
-			on_game()->m_point_command_type = -1;
-			clear_skill_using_status();
-			// Lock the controller until the hit reaction has played (its duration in the shared table).
-			// Without this, quick actions allows immediate movement after being hit.
-			m_player->m_Controller.set_command(Type::stop);
-			m_player->m_Controller.action().on_damaged(event_type, GameClock::get_time_ms(), action_timing(*m_player), while_walking);
-		}
-		get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(object_id));
-		get_floating_text().add_damage_from_value(value1, ev.damage_flags, false, m_cur_time,
-			hb::shared::object_id::ToRealID(object_id), m_map_data.get());
-		break;
+void CGame::react_to_dying(const entity_event& ev)
+{
+	get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(ev.object_id));
+	get_floating_text().add_damage_from_value(ev.value1, ev.damage_flags, true, m_cur_time,
+		hb::shared::object_id::ToRealID(ev.object_id), m_map_data.get());
+}
 
-	case Type::Attack:
-	case Type::AttackMove:
-		if (object_id == m_player->m_player_object_id + hb::shared::object_id::NearbyOffset)
+void CGame::react_to_hit(const entity_event& ev)
+{
+	if (ev.name == m_player->m_player_name)
+	{
+		// Walking, set_owner did not start the hit reaction: the step plays on
+		const bool while_walking = is_step(m_player->m_Controller.get_command());
+		on_game()->m_is_get_pointing_mode = false;
+		on_game()->m_point_command_type = -1;
+		clear_skill_using_status();
+		// Lock the controller until the hit reaction has played (its duration in the shared table); this also
+		// cancels a cast in its animation phase. Without it, quick actions allows immediate movement after being hit.
+		m_player->m_Controller.set_command(Type::stop);
+		m_player->m_Controller.action().on_damaged(ev.event_type, GameClock::get_time_ms(), action_timing(*m_player),
+			while_walking);
+	}
+	get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(ev.object_id));
+	get_floating_text().add_damage_from_value(ev.value1, ev.damage_flags, false, m_cur_time,
+		hb::shared::object_id::ToRealID(ev.object_id), m_map_data.get());
+}
+
+void CGame::react_to_swing(const entity_event& ev)
+{
+	if (ev.object_id == m_player->m_player_object_id + hb::shared::object_id::NearbyOffset)
+	{
+		if (const CMagic* magic = magic_config(ev.value3))
 		{
-			if (const CMagic* magic = magic_config(value3))
-			{
-				text = magic->m_name;
-				add_event_list(text.c_str(), 10);
-			}
+			add_event_list(magic->m_name.c_str(), 10);
 		}
-		break;
 	}
 }
 
