@@ -41,6 +41,8 @@ Polling mode, two sockets (game `m_pGSock`, login `m_pLSock`). Handlers split ac
 ### Rendering (SFMLEngine)
 Abstract interfaces (`IRenderer`, `IWindow`, `ISprite`, `IBitmapFont`) with SFML implementations. Render order: clear → tiles → lighting → entities (z-ordered) → dialogs → particles → present. Sprites load from per-asset folders (`sprites/index.json`, each folder's `manifest.json` and images) via `SFMLSpriteFactory` and `sprite_folder.h`; textures load lazily on first draw. A sprite record may carry `"art_scale": N` (image pixels per logical pixel, absent = 1) for a high-resolution sheet: its frames and pivots stay in image pixels in the manifest, `GetFrameRect` reports them divided by N, and the frame draws at that logical size with smooth, mipmapped sampling (HH-0083; first use the 4x magic numeral sheet, now `interface/magic_numerals` sprite 0, HH-0085).
 
+Frame pacing, tile batch and sub-pixel camera (HH-0239): `.claude/docs/architecture/frame-pacing-and-camera.md`; read before touching the main loop, frame cap, ground-tile drawing, the camera or the world composite.
+
 ### Entity System
 - `CPlayer` — Full player state. `CPlayerRenderer`/`CNpcRenderer` — separated rendering.
 - `AnimationState` — 10 animation types with frame timing.
