@@ -6402,7 +6402,7 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 				}
 				m_game->m_npc_list[owner_h]->m_appearance.special_frame = 1;
 				m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
-				hb::logger::log("Agriculture: skill={} type={} plant={} at ({},{}) total={}", m_game->m_npc_list[owner_h]->m_crop_skill, m_game->m_npc_list[owner_h]->m_crop_type, npc_name, tX, tY, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_agriculture);
+				hb::logger::log("Agriculture: skill={} type={} plant={} at ({},{}) total={}", static_cast<int>(m_game->m_npc_list[owner_h]->m_crop_skill), static_cast<int>(m_game->m_npc_list[owner_h]->m_crop_type), npc_name, tX, tY, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_agriculture);
 				return true;
 			}
 		}
