@@ -1,7 +1,7 @@
 {
   "id": "HH-0262",
   "summary": "war_manager naming-value leaks (kit path, Heldenian towers) and a dX/dY loop bound",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T14:05:12Z",
-  "updated": "2026-11-28T14:21:56Z",
+  "updated": "2026-11-28T14:33:25Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "e0c932d1"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0257"
     ]
   },
-  "body": "Two naming-value leaks in `sources/server/war_manager.cpp`, both pre-existing and found by the HH-0257 C2 Opus review (2026-11-28, by code reading):\n- **Construction-kit path (about :494):** returns without calling `set_naming_value_empty`. In the same loop, the bound `iy <= dX + 5` should test `dY`.\n- **Heldenian tower start (about :1188-1190):** takes a naming value, then hits `break`. One value leaks on every Heldenian start.\n\nA map has a fixed pool of naming values. Each leak makes the next NPC spawn on that map fail sooner (`get_empty_naming_value` returns -1).\n\n**Done when:** both paths free the naming value, or fetch it only after their checks; the `dY` bound is fixed; the change is reviewed and committed.\n\nSource: HH-0257 C2 review, 2026-11-28.\n"
+  "body": "Two naming-value leaks in `sources/server/war_manager.cpp`, both pre-existing and found by the HH-0257 C2 Opus review (2026-11-28, by code reading):\n- **Construction-kit path (about :494):** returns without calling `set_naming_value_empty`. In the same loop, the bound `iy <= dX + 5` should test `dY`.\n- **Heldenian tower start (about :1188-1190):** takes a naming value, then hits `break`. One value leaks on every Heldenian start.\n\nA map has a fixed pool of naming values. Each leak makes the next NPC spawn on that map fail sooner (`get_empty_naming_value` returns -1).\n\n**Done when:** both paths free the naming value, or fetch it only after their checks; the `dY` bound is fixed; the change is reviewed and committed.\n\nSource: HH-0257 C2 review, 2026-11-28.\n\n**Done, 2026-11-28 (pm):** e0c932d1.\n- The kit scan's early return now frees the naming value.\n- The bound is now `dY + 5`.\n- The Heldenian tower start fetches the value after its checks.\n- No other leaks found in the file.\n- Sonnet review PASS: every path is balanced, with no double free.\n- Windows and Linux builds pass.\n- Not checked live: the kit path needs a crusade commander, and the Heldenian start has no trigger (d-054). The fix is small and fully reviewed.\n"
 }
