@@ -50,3 +50,10 @@
 - Quote: "No we can leave it gone - Helbreath only had Poison and freezing effects and a general magic resist which covered all magic damage."
 - Decided: the 3.82 elemental damage system (air, earth, fire, water add-damage from wands and add-effects) stays out; magic damage is covered by the one general magic resist; the only element effects are poison and freeze.
 - Recorded in: HH-0224, HH-0227.
+
+## d-065 Observer mode is removed until it is rebuilt properly
+
+- Date: 2026-11-27.
+- Quote: "We can actually remove observer mode - I will eventually want to add it in but correctly" (asked after a review found the leftover observer camera kept a sub-pixel offset; on "Unless you think it's complete already?", it was not: the 2.20 admin /setobservermode toggle is gone, so nothing can turn it on).
+- Decided: the leftover observer mode is taken out of the client and the server. A correct observer mode is a later feature, designed fresh.
+- Recorded in: HH-0246.

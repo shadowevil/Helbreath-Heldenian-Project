@@ -93,3 +93,4 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-058 Activated weapon abilities work on players only, as in 2.20. Read before changing weapon special abilities.
 - d-059 Monsters casting the ice line spell (Blizzard) pay the mana and deal its damage (3.82 port). Read before changing NPC magic.
 - d-060 No elemental damage system; one general magic resist, poison and freeze only. Read before adding any element damage or resist.
+- d-065 Observer mode is removed until it is rebuilt properly as its own feature. Read before adding any spectator or observer camera.
