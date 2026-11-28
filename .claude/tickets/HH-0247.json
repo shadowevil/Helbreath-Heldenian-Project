@@ -1,7 +1,7 @@
 {
   "id": "HH-0247",
   "summary": "Idle Skeletons trigger repeated full-object requests every 2 s",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T05:43:22Z",
-  "updated": "2026-11-28T05:43:22Z",
+  "updated": "2026-11-28T05:45:31Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0237"
     ]
   },
-  "body": "Three idle Skeletons (ids 17904, 17906, 17907) near Mg produced repeated `entity_updates_fallback` records (`request_full_object_data`) every 2 s, in cycles (round 17, 2026-11-27, client 88de78c3, resurr2, journal). They were listed and idle. Either the client keeps asking for entities it already holds, or the server withholds the reply so the HH-0237 retry (3 tries, 2 s apart) re-arms.\n\n| fact | status |\n|---|---|\n| fallback every 2 s in cycles for 3 idle Skeletons | measured (journal) |\n| why the client asks | unknown |\n| whether the server answers | unknown |\n\n**Done when:** the trigger is found (client: which update path calls request_full_object_data for these ids; server: whether it answers), fixed if it is a fault, and a 2-minute journal near Skeletons shows no repeated fallback for entities already held.\n\nSource: round 17 report, .claude/scratch/tester/deploy_1127_r17/."
+  "body": "Three idle Skeletons (ids 17904, 17906, 17907) near Mg produced repeated `entity_updates_fallback` records (`request_full_object_data`) every 2 s, in cycles (round 17, 2026-11-27, client 88de78c3, resurr2, journal). They were listed and idle. Either the client keeps asking for entities it already holds, or the server withholds the reply so the HH-0237 retry (3 tries, 2 s apart) re-arms.\n\n| fact | status |\n|---|---|\n| fallback every 2 s in cycles for 3 idle Skeletons | measured (journal) |\n| why the client asks | unknown |\n| whether the server answers | unknown |\n\n**Done when:** the trigger is found (client: which update path calls request_full_object_data for these ids; server: whether it answers), fixed if it is a fault, and a 2-minute journal near Skeletons shows no repeated fallback for entities already held.\n\nSource: round 17 report, .claude/scratch/tester/deploy_1127_r17/.\n\n**Investigation, 2026-11-27 (researcher, read-only):**\n- **The retry cannot re-arm for a held id** (verified): `retry_full_data_requests` drops an entry once `holds_owner(id)` is true (`map_data.cpp:254-280`). The ids are in the NPC range with no kind mismatch. So a repeat every 2 s means the entity is on no tile of the window, although the bridge lists it.\n- **Candidate 1** (derived, leading): set_owner refuses the reply silently when the destination tile is occupied (`map_data.cpp:1022-1033`), after the old tile was already cleared (`:645`/`:792`). The entity ends up on neither tile, the next body-less update takes the unknown-id branch (`:977`), and the cycle repeats.\n- **Candidate 2** (derived): the reply lands outside the window and is dropped (`:625-629`, `:744-749`).\n- **The server answers** (derived): an NPC request is refused only for a null slot or when not in view (range 3), and a viewer who got the range-0 update passes.\n- **Next:** Debug journal records at the set_owner occupied refusal (id, tile, occupant id) and at the window drops; reproduce; then fix. Likely fix: a reply is authoritative, so evict a stale occupant whose id is not the reply id and is not the local player.\n"
 }
