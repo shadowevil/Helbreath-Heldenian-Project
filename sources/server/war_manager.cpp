@@ -144,10 +144,12 @@ void WarManager::global_start_crusade_mode()
 	hb::time::local_time SysTime{};
 
 	SysTime = hb::time::local_time::now();
-	if (m_game->m_latest_crusade_day_of_week != -1) {
-		if (m_game->m_latest_crusade_day_of_week == SysTime.day_of_week) return;
-	}
-	else m_game->m_latest_crusade_day_of_week = SysTime.day_of_week;
+	// At most one crusade per calendar day. 2.20 stored only the weekday, and only on the first start, so each
+	// scheduled weekday fired once per process run; the date is recorded on every start (HH-0260, d-069).
+	const int today = SysTime.year * 10000 + SysTime.month * 100 + SysTime.day;
+	if (m_game->m_latest_crusade_date == today)
+		return;
+	m_game->m_latest_crusade_date = today;
 
 	crusade_guid = GameClock::GetTimeMS();
 

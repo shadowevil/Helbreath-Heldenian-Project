@@ -629,7 +629,7 @@ public:
 	// Crusade Schedule
 	bool m_is_crusade_war_starter;
 	bool m_is_apocalypse_starter;
-	int m_latest_crusade_day_of_week;
+	int m_latest_crusade_date; // yyyymmdd of the last crusade start, -1 before the first (HH-0260)
 
 	char  m_day_or_night;
  	int   m_skill_progress_threshold[102];

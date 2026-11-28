@@ -925,9 +925,11 @@ bool CGame::init()
 	m_last_heldenian_winner = 0;
 	m_last_crusade_date = -1;
 	m_final_shutdown_count = 0;
-	m_is_crusade_war_starter = false;
+	// 2.20 set this only on the one game server named in WarSchedule.cfg; this server holds every map, so it always
+	// runs the events.crusade schedule (HH-0260).
+	m_is_crusade_war_starter = true;
 	m_is_apocalypse_starter = false;
-	m_latest_crusade_day_of_week = -1;
+	m_latest_crusade_date = -1;
 
 	m_heldenian_initiated = false;
 	m_heldenian_type = false;
