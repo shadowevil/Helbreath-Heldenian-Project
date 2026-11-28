@@ -527,3 +527,4 @@ Farming fix (HH-0256): seed bags plant crops again on farm tiles; planting on a 
 Server fix (HH-0257): town guards spawn again when a player attacks another in Aresden, Elvine or Default; Energy Spheres no longer fail silently.
 Client fix (HH-0255): a monster that stepped onto your tile, or was pushed off its own, now reappears as soon as its tile is free, even if it only attacks or stands still.
 GM commands (HH-0261): /begincrusadetotalwar and /endcrusadetotalwar are back (GameMaster, with /gm on), as in 2.20.
+War fix (HH-0257): crusade structures, construction kits (Aresden can now build cannon towers), summoned war units (on the summoner's side) and Heldenian towers and gates find their monsters again; players can no longer summon generators or mana stones.

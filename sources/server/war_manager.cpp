@@ -47,6 +47,77 @@ using namespace hb::server::skill;
 extern char G_cTxt[512];
 extern char G_cData50000[50000];
 
+namespace
+{
+
+// War NPC kinds by npc_type. sided: one config row per side (1 Aresden, 2 Elvine);
+// otherwise the type has a single row, whatever its side (HH-0257, d-068, d-070).
+// summonable: a client may request it through the summon handler; the rest are crusade structures only.
+struct war_npc_kind
+{
+	short npc_type;
+	bool sided;
+	bool summonable;
+};
+
+// 36-39 stay non-summonable until the 2.20 construct-location gate (Game.cpp 48815-48880) has its guild construct location storage (HH-0263).
+constexpr war_npc_kind war_npc_kinds[] =
+{
+	{ 36, true, false },  // Arrow Guard Tower
+	{ 37, true, false },  // Cannon Guard Tower
+	{ 38, true, false },  // Mana Collector
+	{ 39, true, false },  // Detector
+	{ 40, true, false },  // Energy Shield Generator
+	{ 41, true, false },  // Grand Magic Generator
+	{ 42, false, false }, // Mana Stone (neutral)
+	{ 43, true, true },  // Light War Beetle
+	{ 44, false, true }, // God's Hand Knight
+	{ 45, false, true }, // God's Hand Knight (absorb)
+	{ 46, false, true }, // Temple Knight
+	{ 47, false, true }, // Battle Golem
+	{ 51, true, true },  // Catapult
+	{ 82, true, true },  // Sorceress (3.82)
+	{ 83, true, true },  // Ancient Temple Knight (3.82)
+	{ 84, true, true },  // Elf Master (3.82)
+	{ 85, true, true },  // Dark Shadow Knight (3.82)
+	{ 86, true, true },  // Heavy Battle Tank (3.82)
+	{ 87, true, true },  // Crossbow Turret (3.82)
+	{ 88, true, true },  // Barbarian (3.82)
+	{ 89, true, true },  // Ancient Giant Cannon (3.82)
+};
+
+// Construction kit type 1..4 -> npc_type.
+constexpr short kit_npc_types[] = { 36, 37, 38, 39 };
+
+bool is_war_side(int side)
+{
+	return (side == 1) || (side == 2);
+}
+
+bool is_summonable_war_npc(int npc_type)
+{
+	for (const war_npc_kind& kind : war_npc_kinds)
+	{
+		if (kind.npc_type == npc_type) return kind.summonable;
+	}
+	return false;
+}
+
+// npc_id of the war NPC of this type for this side, or -1 (unknown type, or a sided type without side 1 or 2).
+int war_npc_config_id(CGame& game, int npc_type, int side)
+{
+	for (const war_npc_kind& kind : war_npc_kinds)
+	{
+		if (kind.npc_type != npc_type) continue;
+		if (kind.sided == false) return game.find_npc_config_id(kind.npc_type, -1);
+		if (is_war_side(side) == false) return -1;
+		return game.find_npc_config_id(kind.npc_type, static_cast<char>(side));
+	}
+	return -1;
+}
+
+} // namespace
+
 void WarManager::crusade_war_starter()
 {
 	hb::time::local_time SysTime{};
@@ -157,10 +228,9 @@ void WarManager::manual_end_crusade_mode(int winner_side)
 void WarManager::create_crusade_structures()
 {
 	int z, tX, tY, naming_value;
-	char name[6], npc_name[hb::shared::limits::NpcNameLen], npc_way_point[11];
+	char name[6], npc_way_point[11];
 
 	std::memset(name, 0, sizeof(name));
-	std::memset(npc_name, 0, sizeof(npc_name));
 	std::memset(npc_way_point, 0, sizeof(npc_way_point));
 
 	for(int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
@@ -177,54 +247,32 @@ void WarManager::create_crusade_structures()
 						name[0] = '_';
 						name[1] = z + 65;
 
+						// Sided structures exist on aresden and elvine only; the Mana Stone is neutral and goes anywhere.
+						int structure_side = 0;
+						if (strcmp(m_game->m_map_list[z]->m_name, "aresden") == 0) structure_side = 1;
+						else if (strcmp(m_game->m_map_list[z]->m_name, "elvine") == 0) structure_side = 2;
+
+						int npc_config_id = -1;
 						switch (m_game->m_crusade_structures[i].type) {
 						case 36:
-							if (strcmp(m_game->m_map_list[z]->m_name, "aresden") == 0)
-								strcpy(npc_name, "AGT-Aresden");
-							else if (strcmp(m_game->m_map_list[z]->m_name, "elvine") == 0)
-								strcpy(npc_name, "AGT-Elvine");
-							break;
-
 						case 37:
-							if (strcmp(m_game->m_map_list[z]->m_name, "aresden") == 0)
-								strcpy(npc_name, "CGT-Aresden");
-							else if (strcmp(m_game->m_map_list[z]->m_name, "elvine") == 0)
-								strcpy(npc_name, "CGT-Elvine");
-							break;
-
 						case 40:
-							if (strcmp(m_game->m_map_list[z]->m_name, "aresden") == 0)
-								strcpy(npc_name, "ESG-Aresden");
-							else if (strcmp(m_game->m_map_list[z]->m_name, "elvine") == 0)
-								strcpy(npc_name, "ESG-Elvine");
-							break;
-
 						case 41:
-							if (strcmp(m_game->m_map_list[z]->m_name, "aresden") == 0)
-								strcpy(npc_name, "GMG-Aresden");
-							else if (strcmp(m_game->m_map_list[z]->m_name, "elvine") == 0)
-								strcpy(npc_name, "GMG-Elvine");
-							break;
-
 						case 42:
-							strcpy(npc_name, "ManaStone");
-							break;
-
-						default:
-							strcpy(npc_name, "Unknown");
+							npc_config_id = war_npc_config_id(*m_game, m_game->m_crusade_structures[i].type, structure_side);
 							break;
 						}
 
 						tX = (int)m_game->m_crusade_structures[i].x;
 						tY = (int)m_game->m_crusade_structures[i].y;
-						int npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
-						if (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[z]->m_name, 0, 0, MoveType::Random,
-							&tX, &tY, npc_way_point, 0, 0, -1, false) == false) {
-							// NameValue .
+						if ((npc_config_id == -1) || (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[z]->m_name, 0, 0, MoveType::Random,
+							&tX, &tY, npc_way_point, 0, 0, -1, false) == false))
+						{
+							// NameValue is freed
 							m_game->m_map_list[z]->set_naming_value_empty(naming_value);
 						}
 						else {
-							hb::logger::log("Creating Crusade Structure({}) at {}({}, {})", npc_name, m_game->m_crusade_structures[i].map_name, tX, tY);
+							hb::logger::log("Creating Crusade Structure({}) at {}({}, {})", m_game->m_npc_config_list[npc_config_id]->m_npc_name, m_game->m_crusade_structures[i].map_name, tX, tY);
 						}
 					}
 				}
@@ -439,7 +487,7 @@ void WarManager::check_commander_construction_point(int client_h)
 bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, int time_cost, int client_h)
 {
 	int naming_value, tX, tY;
-	char npc_name[hb::shared::limits::NpcNameLen], name[hb::shared::limits::NpcNameLen], npc_waypoint[11], owner_type;
+	char name[hb::shared::limits::NpcNameLen], npc_waypoint[11], owner_type;
 	short owner_h;
 
 	if ((m_game->m_is_crusade_mode == false) || (m_game->m_client_list[client_h]->m_crusade_duty != 2)) return false;
@@ -462,24 +510,14 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 			}
 
 		// NPC .
-		std::memset(npc_name, 0, sizeof(npc_name));
-		if (m_game->m_client_list[client_h]->m_side == 1) {
-			switch (type) {
-			case 1: strcpy(npc_name, "AGT-Aresden"); break;
-			case 2: strcpy(npc_name, "CGT-Aresen"); break;
-			case 3: strcpy(npc_name, "MS-Aresden"); break;
-			case 4: strcpy(npc_name, "DT-Aresden"); break;
-			}
+		if (is_war_side(m_game->m_client_list[client_h]->m_side) == false)
+		{
+			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
+			return false;
 		}
-		else if (m_game->m_client_list[client_h]->m_side == 2) {
-			switch (type) {
-			case 1: strcpy(npc_name, "AGT-Elvine"); break;
-			case 2: strcpy(npc_name, "CGT-Elvine"); break;
-			case 3: strcpy(npc_name, "MS-Elvine"); break;
-			case 4: strcpy(npc_name, "DT-Elvine"); break;
-			}
-		}
-		else return false;
+		int npc_config_id = -1;
+		if ((type >= 1) && (type <= 4))
+			npc_config_id = war_npc_config_id(*m_game, kit_npc_types[type - 1], m_game->m_client_list[client_h]->m_side);
 
 		std::memset(name, 0, sizeof(name));
 		std::snprintf(name, sizeof(name), "XX%d", naming_value);
@@ -490,14 +528,14 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 
 		tX = (int)dX;
 		tY = (int)dY;
-		int npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
-		if (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, (rand() % 9),
-			MoveType::Random, &tX, &tY, npc_waypoint, 0, 0, -1, false, false) == false) {
+		if ((npc_config_id == -1) || (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, (rand() % 9),
+			MoveType::Random, &tX, &tY, npc_waypoint, 0, 0, -1, false, false) == false))
+		{
 			// NameValue .
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 		}
 		else {
-			hb::logger::log("Structure({}) construction begin({},{})!", npc_name, tX, tY);
+			hb::logger::log("Structure({}) construction begin({},{})!", m_game->m_npc_config_list[npc_config_id]->m_npc_name, tX, tY);
 			return true;
 		}
 	}
@@ -942,7 +980,7 @@ void WarManager::map_status_handler(int client_h, int mode, const char* map_name
 
 void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, char type, char num, char mode)
 {
-	char name[6], npc_name[hb::shared::limits::NpcNameLen], map_name[11], npc_way_point[11], owner_type;
+	char name[6], map_name[11], npc_way_point[11], owner_type;
 	int x;
 	int naming_value, tX, tY;
 	int ret;
@@ -957,7 +995,6 @@ void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, c
 	}
 
 	std::memset(npc_way_point, 0, sizeof(npc_way_point));
-	std::memset(npc_name, 0, sizeof(npc_name));
 	std::memset(map_name, 0, sizeof(map_name));
 
 	if (type < 0) return;
@@ -982,124 +1019,21 @@ void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, c
 			name[0] = '_';
 			name[1] = m_game->m_client_list[client_h]->m_map_index + 65;
 
-			switch (type) {
-			case 43: // Light War Beetle
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "LWB-Aresden"); break;
-				case 2: strcpy(npc_name, "LWB-Elvine"); break;
-				}
-				break;
-
-			case 36: // Arrow Guard Tower
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "AGT-Aresden"); break;
-				case 2: strcpy(npc_name, "AGT-Elvine"); break;
-				}
-				break;
-
-			case 37: // Cannon Guard Tower
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "CGT-Aresden"); break;
-				case 2: strcpy(npc_name, "CGT-Elvine"); break;
-				}
-				break;
-
-			case 38: // Mana Collector
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "MS-Aresden"); break;
-				case 2: strcpy(npc_name, "MS-Elvine"); break;
-				}
-				break;
-
-			case 39: // Detector
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "DT-Aresden"); break;
-				case 2: strcpy(npc_name, "DT-Elvine"); break;
-				}
-				break;
-
-			case 51: // Catapult
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "CP-Aresden"); break;
-				case 2: strcpy(npc_name, "CP-Elvine"); break;
-				}
-				break;
-
-			case 44:
-				strcpy(npc_name, "GHK");
-				break;
-
-			case 45:
-				strcpy(npc_name, "GHKABS");
-				break;
-
-			case 46:
-				strcpy(npc_name, "TK");
-				break;
-
-			case 47:
-				strcpy(npc_name, "BG");
-				break;
-
-			case 82:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "Sor-Aresden"); break;
-				case 2: strcpy(npc_name, "Sor-Elvine"); break;
-				}
-				break;
-
-			case 83:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "ATK-Aresden"); break;
-				case 2: strcpy(npc_name, "ATK-Elvine"); break;
-				}
-				break;
-
-			case 84:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "Elf-Aresden"); break;
-				case 2: strcpy(npc_name, "Elf-Elvine"); break;
-				}
-				break;
-
-			case 85:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "DSK-Aresden"); break;
-				case 2: strcpy(npc_name, "DSK-Elvine"); break;
-				}
-				break;
-
-			case 86:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "HBT-Aresden"); break;
-				case 2: strcpy(npc_name, "HBT-Elvine"); break;
-				}
-				break;
-
-			case 87:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "CT-Aresden"); break;
-				case 2: strcpy(npc_name, "CT-Elvine"); break;
-				}
-				break;
-
-			case 88:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "Bar-Aresden"); break;
-				case 2: strcpy(npc_name, "Bar-Elvine"); break;
-				}
-				break;
-
-			case 89:
-				switch (m_game->m_client_list[client_h]->m_side) {
-				case 1: strcpy(npc_name, "AGC-Aresden"); break;
-				case 2: strcpy(npc_name, "AGC-Elvine"); break;
-				}
-				break;
+			// One lookup by (type, side). A unit whose row is on the other side (GHK, TK, BG) or
+			// is neutral still spawns on the summoner's side: change_side overrides the row's side.
+			const int summoner_side = m_game->m_client_list[client_h]->m_side;
+			const char spawn_side = is_war_side(summoner_side) ? static_cast<char>(summoner_side) : static_cast<char>(-1);
+			int npc_config_id = -1;
+			if (is_summonable_war_npc(type)) npc_config_id = war_npc_config_id(*m_game, type, summoner_side);
+			if (npc_config_id == -1)
+			{
+				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
+				m_game->send_notify_msg(0, client_h, Notify::cannot_construct, 1, 0, 0, 0);
+				return;
 			}
 
 			//testcode
-			hb::logger::log("Request Summon War Unit ({}) ({})", type, npc_name);
+			hb::logger::log("Request Summon War Unit ({}) ({})", type, m_game->m_npc_config_list[npc_config_id]->m_npc_name);
 
 			tX = (int)dX;
 			tY = (int)dY;
@@ -1156,12 +1090,11 @@ void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, c
 				return;
 			}
 
-			int npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
 			if (mode == 0) {
-				ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Follow, &tX, &tY, npc_way_point, 0, 0, -1, false, false, false, false);
+				ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Follow, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
 				if (m_game->m_entity_manager != 0) m_game->m_entity_manager->set_npc_follow_mode(name, m_game->m_client_list[client_h]->m_char_name, hb::shared::owner_class::Player);
 			}
-			else ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Guard, &tX, &tY, npc_way_point, 0, 0, -1, false, false, false, false);
+			else ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Guard, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
 
 			if (ret == false) {
 				// NameValue .
@@ -1213,7 +1146,7 @@ void WarManager::global_start_heldenian_mode()
 
 void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldenian_guid)
 {
-	int x, z, naming_value;
+	int x, naming_value;
 	char name[hb::shared::limits::CharNameLen], npc_waypoint_index[10], side, owner_type;
 	short owner_h;
 	int ret;
@@ -1279,12 +1212,11 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							dX = m_game->m_map_list[x]->m_heldenian_tower[i].x;
 							dY = m_game->m_map_list[x]->m_heldenian_tower[i].y;
 							side = m_game->m_map_list[x]->m_heldenian_tower[i].side;
-							int npc_config_id = -1;
-							for (z = 0; z < MaxNpcTypes; z++) {
-								if (m_game->m_npc_config_list[z] == 0) break;
-								if (m_game->m_npc_config_list[z]->m_type == m_game->m_map_list[x]->m_heldenian_tower[i].type_id) {
-									npc_config_id = z;
-								}
+							int npc_config_id = m_game->find_npc_config_id(m_game->m_map_list[x]->m_heldenian_tower[i].type_id, side);
+							if (npc_config_id == -1)
+							{
+								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
+								continue;
 							}
 							std::memset(name, 0, sizeof(name));
 							std::snprintf(name, sizeof(name), "XX%d", naming_value);
@@ -1315,13 +1247,14 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 						if (naming_value != -1) {
 							dX = m_game->m_map_list[x]->m_heldenian_gate_door[i].x;
 							dY = m_game->m_map_list[x]->m_heldenian_gate_door[i].y;
-							side = m_game->m_last_heldenian_winner;
-							int npc_config_id = -1;
-							for (z = 0; z < MaxNpcTypes; z++) {
-								if (m_game->m_npc_config_list[z] == 0) break;
-								if (m_game->m_npc_config_list[z]->m_type == 91) {
-									npc_config_id = z;
-								}
+							// Gate of the winner's side; with no winner (0 or -1) the Elvine gate row spawns neutral.
+							const bool has_winner = is_war_side(m_game->m_last_heldenian_winner);
+							side = has_winner ? m_game->m_last_heldenian_winner : static_cast<char>(0);
+							int npc_config_id = m_game->find_npc_config_id(91, has_winner ? side : static_cast<char>(2));
+							if (npc_config_id == -1)
+							{
+								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
+								continue;
 							}
 							std::memset(name, 0, sizeof(name));
 							std::snprintf(name, sizeof(name), "XX%d", naming_value);
