@@ -1492,6 +1492,10 @@ bool CombatManager::check_resisting_ice_success(direction attacker_dir, short ta
 		if (m_game->m_npc_list[target_h] == 0) return false;
 		target_ice_resist_ratio = m_game->m_npc_list[target_h]->m_resist_magic / 2;
 		break;
+
+	default:
+		// Any other owner class holds nothing that could resist; never leave the ratio unset (HH-0245)
+		return false;
 	}
 
 	if (target_ice_resist_ratio < 10) target_ice_resist_ratio = 10;
