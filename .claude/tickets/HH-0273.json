@@ -1,7 +1,7 @@
 {
   "id": "HH-0273",
   "summary": "W1 memory safety: client-indexed out-of-bounds reads and writes",
-  "status": "open",
+  "status": "in_progress",
   "severity": "critical",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-28T20:59:38Z",
+  "updated": "2026-11-28T22:00:42Z",
   "links": {
     "commits": [],
     "files": [],
