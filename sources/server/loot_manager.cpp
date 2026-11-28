@@ -291,7 +291,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 				m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability--;
 				m_game->send_notify_msg(0, client_h, Notify::CurDurability, m_game->m_client_list[client_h]->m_alter_item_drop_index, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability, 0, 0);
 			}
-			m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name);
+			m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name, false);
 
 			m_game->m_client_list[client_h]->m_alter_item_drop_index = -1;
 			return;
@@ -306,7 +306,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 						m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability--;
 						m_game->send_notify_msg(0, client_h, Notify::CurDurability, m_game->m_client_list[client_h]->m_alter_item_drop_index, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_instance.cur_durability, 0, 0);
 					}
-					m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name);
+					m_game->m_item_manager->drop_item_handler(client_h, m_game->m_client_list[client_h]->m_alter_item_drop_index, -1, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_alter_item_drop_index]->m_name, false);
 					m_game->m_client_list[client_h]->m_alter_item_drop_index = -1;
 					return;
 				}
@@ -347,7 +347,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 			// 10%    .
 		}
 
-		else m_game->m_item_manager->drop_item_handler(client_h, item_index, -1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name);
+		else m_game->m_item_manager->drop_item_handler(client_h, item_index, -1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name, false);
 	}
 }
 

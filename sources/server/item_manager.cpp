@@ -346,6 +346,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 	if ((amount != -1) && (amount < 0)) return;
+	if (by_player && is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
 
 	if ((m_game->m_client_list[client_h]->m_item_list[item_index]->is_stackable()) &&
 		(amount == -1))
@@ -1130,9 +1131,10 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
-	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
+	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 	if (amount <= 0) return;
+	if (is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
 
 	std::memset(char_name, 0, sizeof(char_name));
 
@@ -1949,6 +1951,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
+	if (is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
 
 	namespace item_type = hb::shared::item::item_type;
 	namespace item_sub_type = hb::shared::item::item_sub_type;
@@ -2649,6 +2652,7 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, char sell_to
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
 	if (num <= 0) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) return;
+	if (is_offered_in_exchange(client_h, item_id)) return; // offered slots are locked (HH-0272, H4)
 
 	// Can't sell gold
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
@@ -2826,6 +2830,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
 	if (num <= 0) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) return;
+	if (is_offered_in_exchange(client_h, item_id)) return; // offered slots are locked (HH-0272, H4)
 
 	// Can't sell gold
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold) return;
@@ -4021,6 +4026,7 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 	if (m_game->m_client_list[client_h] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
+	if (amount < 1) return; // the client's amount dialog sends no amount below 1
 	if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount)) return;
 	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
 	if (m_game->m_client_list[client_h]->m_is_exchange_mode) return;
@@ -4054,31 +4060,16 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 				std::memset(m_game->m_client_list[client_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[client_h]->m_exchange_name));
 				strcpy(m_game->m_client_list[client_h]->m_exchange_name, m_game->m_client_list[owner_h]->m_char_name);
 
-				//Clear items in the list
-				m_game->m_client_list[client_h]->exchange_count = 0;
-				m_game->m_client_list[owner_h]->exchange_count = 0;
-				for(int i = 0; i < 4; i++) {
-					//Clear the trader
-					m_game->m_client_list[client_h]->m_exchange_item_id[i] = 0;
-					m_game->m_client_list[client_h]->m_exchange_item_index[i] = -1;
-					m_game->m_client_list[client_h]->m_exchange_item_amount[i] = 0;
-					//Clear the guy we're trading with
-					m_game->m_client_list[owner_h]->m_exchange_item_id[i] = 0;
-					m_game->m_client_list[owner_h]->m_exchange_item_index[i] = -1;
-					m_game->m_client_list[owner_h]->m_exchange_item_amount[i] = 0;
-				}
-
-				m_game->m_client_list[client_h]->m_exchange_item_index[m_game->m_client_list[client_h]->exchange_count] = (char)item_index;
-				m_game->m_client_list[client_h]->m_exchange_item_amount[m_game->m_client_list[client_h]->exchange_count] = amount;
-
-				m_game->m_client_list[client_h]->m_exchange_item_id[m_game->m_client_list[client_h]->exchange_count] = m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num;
+				// both sides start with no offers and no confirm, whatever an earlier exchange left
+				reset_exchange_offers(client_h);
+				reset_exchange_offers(owner_h);
+				record_exchange_offer(client_h, item_index, amount);
 
 				m_game->m_client_list[owner_h]->m_is_exchange_mode = true;
 				m_game->m_client_list[owner_h]->m_exchange_h = client_h;
 				std::memset(m_game->m_client_list[owner_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[owner_h]->m_exchange_name));
 				strcpy(m_game->m_client_list[owner_h]->m_exchange_name, m_game->m_client_list[client_h]->m_char_name);
 
-				m_game->m_client_list[client_h]->exchange_count++;
 				m_game->send_exchange_item_notify(client_h, client_h, Notify::OpenExchangeWindow, item_index + 1000,
 					m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 
@@ -4100,7 +4091,10 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
-	if (m_game->m_client_list[client_h]->exchange_count > 4) return;	//only 4 items trade
+	// The window holds max_exchange_items offers and the client fills no more; a further offer would write past the
+	// offer arrays (HH-0272, H3).
+	if (m_game->m_client_list[client_h]->exchange_count >= CClient::max_exchange_items) return;
+	if (amount < 1) return; // the client's amount dialog sends no amount below 1
 
 	if ((m_game->m_client_list[client_h]->m_is_exchange_mode) && (m_game->m_client_list[client_h]->m_exchange_h != 0)) {
 		ex_h = m_game->m_client_list[client_h]->m_exchange_h;
@@ -4111,6 +4105,16 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 			if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 			if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 			if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount)) return;
+			// The offers are frozen from the first confirm, so a trade never completes with contents a confirm did not
+			// cover (HH-0272). The client keeps a confirmed player waiting with no button to confirm again, so the confirms
+			// cannot simply be reset, and a silently refused add leaves the client's window slot and lock out of step.
+			// Cancelling the trade closes both windows and unlocks every item through the client's cancel handler.
+			if (m_game->m_client_list[client_h]->m_is_exchange_confirm || m_game->m_client_list[ex_h]->m_is_exchange_confirm)
+			{
+				clear_exchange_status(ex_h);
+				clear_exchange_status(client_h);
+				return;
+			}
 
 			//No Duplicate items
 			for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
@@ -4121,12 +4125,7 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 				}
 			}
 
-			m_game->m_client_list[client_h]->m_exchange_item_index[m_game->m_client_list[client_h]->exchange_count] = (char)item_index;
-			m_game->m_client_list[client_h]->m_exchange_item_amount[m_game->m_client_list[client_h]->exchange_count] = amount;
-
-			m_game->m_client_list[client_h]->m_exchange_item_id[m_game->m_client_list[client_h]->exchange_count] = m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num;
-
-			m_game->m_client_list[client_h]->exchange_count++;
+			record_exchange_offer(client_h, item_index, amount);
 			m_game->send_exchange_item_notify(client_h, client_h, Notify::set_exchange_item, item_index + 1000,
 				m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 
@@ -4142,7 +4141,8 @@ void ItemManager::confirm_exchange_item(int client_h)
 {
 	int ex_h;
 	int item_weight_a, item_weight_b, weight_left_a, weight_left_b, amount_left;
-	CItem* item_a[4], * item_b[4], * item_acopy[4], * item_bcopy[4];
+	CItem* item_a[CClient::max_exchange_items], * item_b[CClient::max_exchange_items];
+	CItem* item_acopy[CClient::max_exchange_items], * item_bcopy[CClient::max_exchange_items];
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
@@ -4164,36 +4164,27 @@ void ItemManager::confirm_exchange_item(int client_h)
 				m_game->m_client_list[client_h]->m_is_exchange_confirm = true;
 				if (m_game->m_client_list[ex_h]->m_is_exchange_confirm) {
 
-					//Check all items
-					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
-						if ((m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]] == 0) ||
-							(m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_id_num != m_game->m_client_list[client_h]->m_exchange_item_id[i])) {
-							clear_exchange_status(client_h);
-							clear_exchange_status(ex_h);
-							return;
-						}
-					}
-					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
-						if ((m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]] == 0) ||
-							(m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_id_num != m_game->m_client_list[ex_h]->m_exchange_item_id[i])) {
-							clear_exchange_status(client_h);
-							clear_exchange_status(ex_h);
-							return;
-						}
+					// Every offered slot on both sides must still hold the item the partner was shown, with at least the
+					// offered amount, before anything is created or counted (HH-0272, H4).
+					if (!exchange_offers_intact(client_h) || !exchange_offers_intact(ex_h))
+					{
+						clear_exchange_status(client_h);
+						clear_exchange_status(ex_h);
+						return;
 					}
 
 					weight_left_a = m_game->calc_max_load(client_h) - m_game->calc_total_weight(client_h);
 					weight_left_b = m_game->calc_max_load(ex_h) - m_game->calc_total_weight(ex_h);
 
-					//Calculate weight for items
+					// The weight of every offer on each side (it used to keep only the last offer's)
 					item_weight_a = 0;
 					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
-						item_weight_a = get_item_weight(m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]],
+						item_weight_a += get_item_weight(m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]],
 							m_game->m_client_list[client_h]->m_exchange_item_amount[i]);
 					}
 					item_weight_b = 0;
 					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
-						item_weight_b = get_item_weight(m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]],
+						item_weight_b += get_item_weight(m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]],
 							m_game->m_client_list[ex_h]->m_exchange_item_amount[i]);
 					}
 
@@ -4204,15 +4195,19 @@ void ItemManager::confirm_exchange_item(int client_h)
 						return;
 					}
 
+					// Each side must have the slots the transfer needs, or a received item would land on the ground (2.20
+					// checked for a free slot here). client_h receives first, while its own offers still fill their slots;
+					// ex_h receives after its offers have left.
+					if ((exchange_slots_needed(ex_h, client_h, false) > get_item_space_left(client_h)) ||
+						(exchange_slots_needed(client_h, ex_h, true) > get_item_space_left(ex_h) + exchange_slots_vacated(ex_h)))
+					{
+						clear_exchange_status(client_h);
+						clear_exchange_status(ex_h);
+						return;
+					}
+
 					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
 						if (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->is_stackable()) {
-
-							if (static_cast<uint32_t>(m_game->m_client_list[client_h]->m_exchange_item_amount[i]) >
-								m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_instance.count) {
-								clear_exchange_status(client_h);
-								clear_exchange_status(ex_h);
-								return;
-							}
 							item_a[i] = new CItem;
 							init_item_attr(item_a[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_name);
 							item_a[i]->m_instance.count = m_game->m_client_list[client_h]->m_exchange_item_amount[i];
@@ -4235,13 +4230,6 @@ void ItemManager::confirm_exchange_item(int client_h)
 
 					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
 						if (m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->is_stackable()) {
-
-							if (static_cast<uint32_t>(m_game->m_client_list[ex_h]->m_exchange_item_amount[i]) >
-								m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_instance.count) {
-								clear_exchange_status(client_h);
-								clear_exchange_status(ex_h);
-								return;
-							}
 							item_b[i] = new CItem;
 							init_item_attr(item_b[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_name);
 							item_b[i]->m_instance.count = m_game->m_client_list[ex_h]->m_exchange_item_amount[i];
@@ -4302,21 +4290,14 @@ void ItemManager::confirm_exchange_item(int client_h)
 					}
 
 					m_game->m_client_list[client_h]->m_is_exchange_mode = false;
-					m_game->m_client_list[client_h]->m_is_exchange_confirm = false;
 					std::memset(m_game->m_client_list[client_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[client_h]->m_exchange_name));
 					m_game->m_client_list[client_h]->m_exchange_h = 0;
-					m_game->m_client_list[client_h]->exchange_count = 0;
+					reset_exchange_offers(client_h);
 
 					m_game->m_client_list[ex_h]->m_is_exchange_mode = false;
-					m_game->m_client_list[ex_h]->m_is_exchange_confirm = false;
 					std::memset(m_game->m_client_list[ex_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[ex_h]->m_exchange_name));
 					m_game->m_client_list[ex_h]->m_exchange_h = 0;
-					m_game->m_client_list[ex_h]->exchange_count = 0;
-
-					for(int i = 0; i < 4; i++) {
-						m_game->m_client_list[client_h]->m_exchange_item_index[i] = -1;
-						m_game->m_client_list[ex_h]->m_exchange_item_index[i] = -1;
-					}
+					reset_exchange_offers(ex_h);
 
 					m_game->send_notify_msg(0, client_h, Notify::ExchangeItemComplete, 0, 0, 0, 0);
 					m_game->send_notify_msg(0, ex_h, Notify::ExchangeItemComplete, 0, 0, 0, 0);
@@ -5463,9 +5444,154 @@ void ItemManager::clear_exchange_status(int to_h)
 	m_game->m_client_list[to_h]->m_exchange_h = 0;
 
 	m_game->m_client_list[to_h]->m_is_exchange_mode = false;
+	// 2.20 cleared the confirm here; without it a cancelled trade's confirm carried into the next one (HH-0272)
+	reset_exchange_offers(to_h);
 
 	std::memset(m_game->m_client_list[to_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[to_h]->m_exchange_name));
 
+}
+
+void ItemManager::reset_exchange_offers(int client_h)
+{
+	CClient& client = *m_game->m_client_list[client_h];
+	client.m_is_exchange_confirm = false;
+	client.exchange_count = 0;
+	for (int i = 0; i < CClient::max_exchange_items; i++)
+	{
+		client.m_exchange_item_id[i] = 0;
+		client.m_exchange_item_index[i] = -1;
+		client.m_exchange_item_amount[i] = 0;
+		client.m_exchange_item_data[i] = {};
+	}
+}
+
+// Records an offer of a validated, occupied slot, as the partner is shown it. The caller checks there is room.
+void ItemManager::record_exchange_offer(int client_h, int item_index, int amount)
+{
+	CClient& client = *m_game->m_client_list[client_h];
+	const CItem& item = *client.m_item_list[item_index];
+	const int offer = client.exchange_count++;
+	client.m_exchange_item_index[offer] = static_cast<char>(item_index);
+	client.m_exchange_item_amount[offer] = amount;
+	client.m_exchange_item_id[offer] = item.m_id_num;
+	client.m_exchange_item_data[offer] = item.m_instance;
+}
+
+// Whether item_index is one of the slots the client has offered in its open exchange. The client locks an offered
+// slot, so an honest client never drops, gives, sells or uses one.
+bool ItemManager::is_offered_in_exchange(int client_h, int item_index) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	if (!client.m_is_exchange_mode) return false;
+	for (int i = 0; i < client.exchange_count; i++)
+	{
+		if (client.m_exchange_item_index[i] == item_index) return true;
+	}
+	return false;
+}
+
+namespace
+{
+	// The fields the partner was shown or that make the item worth something, all but the count.
+	bool same_instance_apart_from_count(const hb::shared::item::item_instance_data& a, const hb::shared::item::item_instance_data& b)
+	{
+		return (a.touch_effect_type == b.touch_effect_type) && (a.touch_effect_value1 == b.touch_effect_value1) &&
+			(a.touch_effect_value2 == b.touch_effect_value2) && (a.touch_effect_value3 == b.touch_effect_value3) &&
+			(a.special_effect_value1 == b.special_effect_value1) && (a.special_effect_value2 == b.special_effect_value2) &&
+			(a.special_effect_value3 == b.special_effect_value3) && (a.cur_durability == b.cur_durability) &&
+			(a.item_color == b.item_color) && (a.custom_made == b.custom_made) && (a.prefix_type == b.prefix_type) &&
+			(a.prefix_value == b.prefix_value) && (a.secondary_type == b.secondary_type) &&
+			(a.secondary_value == b.secondary_value) && (a.enchant_bonus == b.enchant_bonus);
+	}
+}
+
+// Whether every offered slot still holds the item recorded at offer time: same id and attributes, and for a stack
+// at least the offered amount (the 2.20 rule), for a single item the same count. An honest client cannot change an
+// offered slot, since it locks it.
+bool ItemManager::exchange_offers_intact(int client_h) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	for (int i = 0; i < client.exchange_count; i++)
+	{
+		const int index = client.m_exchange_item_index[i];
+		if ((index < 0) || (index >= hb::shared::limits::MaxItems)) return false;
+		const CItem* item = client.m_item_list[index];
+		if ((item == nullptr) || (item->m_id_num != client.m_exchange_item_id[i])) return false;
+
+		const hb::shared::item::item_instance_data& offered = client.m_exchange_item_data[i];
+		if (!same_instance_apart_from_count(item->m_instance, offered)) return false;
+		if (item->is_stackable())
+		{
+			if (item->m_instance.count < static_cast<uint64_t>(client.m_exchange_item_amount[i])) return false;
+		}
+		else if (item->m_instance.count != offered.count)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// Whether confirm empties the client's slot item_index: an offered single item, or a stack offered in full.
+bool ItemManager::exchange_vacates_slot(int client_h, int item_index) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	for (int i = 0; i < client.exchange_count; i++)
+	{
+		if (client.m_exchange_item_index[i] != item_index) continue;
+		const CItem* item = client.m_item_list[item_index];
+		return !item->is_stackable() || (item->m_instance.count <= static_cast<uint64_t>(client.m_exchange_item_amount[i]));
+	}
+	return false;
+}
+
+// How many slots the client's offers vacate when the exchange goes through.
+int ItemManager::exchange_slots_vacated(int client_h) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	int vacated = 0;
+	for (int i = 0; i < client.exchange_count; i++)
+	{
+		if (exchange_vacates_slot(client_h, client.m_exchange_item_index[i])) vacated++;
+	}
+	return vacated;
+}
+
+// How many new slots receiver_h needs for giver_h's offers. A stack merges into any item of its id the receiver still
+// holds (add_client_item_list), so it needs no slot; when the receiver's own offers leave first, a slot they vacate is
+// no merge target. Two stacks of one id from the giver need one slot between them.
+int ItemManager::exchange_slots_needed(int giver_h, int receiver_h, bool receiver_offers_leave_first) const
+{
+	const CClient& giver = *m_game->m_client_list[giver_h];
+	const CClient& receiver = *m_game->m_client_list[receiver_h];
+
+	auto receiver_keeps_id = [&](short id_num)
+	{
+		for (int slot = 0; slot < hb::shared::limits::MaxItems; slot++)
+		{
+			const CItem* held = receiver.m_item_list[slot];
+			if ((held == nullptr) || (held->m_id_num != id_num)) continue;
+			if (receiver_offers_leave_first && exchange_vacates_slot(receiver_h, slot)) continue;
+			return true;
+		}
+		return false;
+	};
+
+	short new_stack_ids[CClient::max_exchange_items]{};
+	int new_stacks = 0;
+	int needed = 0;
+	for (int i = 0; i < giver.exchange_count; i++)
+	{
+		const CItem* item = giver.m_item_list[giver.m_exchange_item_index[i]];
+		if (item->is_stackable())
+		{
+			if (receiver_keeps_id(item->m_id_num)) continue;
+			if (std::find(new_stack_ids, new_stack_ids + new_stacks, item->m_id_num) != new_stack_ids + new_stacks) continue;
+			new_stack_ids[new_stacks++] = item->m_id_num;
+		}
+		needed++;
+	}
+	return needed;
 }
 
 void ItemManager::cancel_exchange_item(int client_h)

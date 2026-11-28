@@ -247,10 +247,13 @@ public:
 	bool  m_is_exchange_mode;			// Is In Exchange Mode? 
 	int   m_exchange_h;					// Client ID to Exchanging with 
 	char  m_exchange_name[hb::shared::limits::CharNameLen];	// Name of Client to Exchanging with
-	short m_exchange_item_id[4];	// Item ID to validate exchange hasn't been tampered
+	static constexpr int max_exchange_items = 4; // the exchange window holds 4 offers a side
+	short m_exchange_item_id[max_exchange_items];	// Item ID to validate exchange hasn't been tampered
 
-	char  m_exchange_item_index[4];		// ItemID to Exchange
-	int   m_exchange_item_amount[4];		// Ammount to exchange with
+	char  m_exchange_item_index[max_exchange_items];		// ItemID to Exchange
+	int   m_exchange_item_amount[max_exchange_items];		// Ammount to exchange with
+	// each offered item as the partner was shown it; confirm refuses a slot that no longer matches (HH-0272, H4)
+	hb::shared::item::item_instance_data m_exchange_item_data[max_exchange_items]{};
 
 	bool  m_is_exchange_confirm;			// Has the user hit confirm? 
 	int	  exchange_count;				//Keeps track of items which are on list

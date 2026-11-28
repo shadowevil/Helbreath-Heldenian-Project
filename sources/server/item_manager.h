@@ -117,6 +117,13 @@ public:
 private:
 	bool is_stocked_on_map(int client_h, short item_id) const;
 	void log_purchase_refusal(int client_h, const char* reason, int item_id, int num);
+	void reset_exchange_offers(int client_h);
+	void record_exchange_offer(int client_h, int item_index, int amount);
+	bool is_offered_in_exchange(int client_h, int item_index) const;
+	bool exchange_offers_intact(int client_h) const;
+	bool exchange_vacates_slot(int client_h, int item_index) const;
+	int exchange_slots_vacated(int client_h) const;
+	int exchange_slots_needed(int giver_h, int receiver_h, bool receiver_offers_leave_first) const;
 
 	CGame* m_game = nullptr;
 };
