@@ -144,6 +144,8 @@ public:
 	{
 		char index;
 		int32_t price;
+		short item_id; // the item quoted for, which confirm repairs only if the slot still holds it (HH-0273)
+		hb::shared::item::item_instance_data item_data;
 	} m_repair_all[hb::shared::limits::MaxItems];
 
 	int m_attack_dice_throw_sm;

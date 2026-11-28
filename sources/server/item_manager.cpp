@@ -3797,6 +3797,7 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id, const char*
 	CItem* item;
 
 	if (m_game->m_client_list[client_h] == 0) return;
+	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_game->m_client_list[client_h]->m_enemy_kill_count < 100) return;
 	if (m_game->m_client_list[client_h]->m_side == 0) return;
 	if (get_item_space_left(client_h) == 0) {
@@ -3804,87 +3805,23 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id, const char*
 		return;
 	}
 
-	//Prevents a crash if item dosent exist
-	if (m_game->m_item_config_list[item_id] == 0)  return;
-
+	// The price of each hero item, in enemy kills and contribution. The whitelist runs before item_id indexes anything,
+	// and nothing is spent until the item is in the bag (HH-0273).
+	int kill_cost = 0;
+	int contribution_cost = 0;
 	switch (item_id) {
-		// Hero Cape
-	case 400: //Aresden HeroCape
-	case 401: //Elvine HeroCape
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 300) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 300;
-		break;
-
-		// Hero Helm
-	case 403: //Aresden HeroHelm(M)
-	case 404: //Aresden HeroHelm(W)
-	case 405: //Elvine HeroHelm(M)
-	case 406: //Elvine HeroHelm(W)
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 150) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 150;
-		if (m_game->m_client_list[client_h]->m_contribution < 20) return;
-		m_game->m_client_list[client_h]->m_contribution -= 20;
-		break;
-
-		// Hero Cap
-	case 407: //Aresden HeroCap(M)
-	case 408: //Aresden HeroCap(W)
-	case 409: //Elvine HeroHelm(M)
-	case 410: //Elvine HeroHelm(W)
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 100) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 100;
-		if (m_game->m_client_list[client_h]->m_contribution < 20) return;
-		m_game->m_client_list[client_h]->m_contribution -= 20;
-		break;
-
-		// Hero Armour
-	case 411: //Aresden HeroArmour(M)
-	case 412: //Aresden HeroArmour(W)
-	case 413: //Elvine HeroArmour(M)
-	case 414: //Elvine HeroArmour(W)
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 300) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 300;
-		if (m_game->m_client_list[client_h]->m_contribution < 30) return;
-		m_game->m_client_list[client_h]->m_contribution -= 30;
-		break;
-
-		// Hero Robe
-	case 415: //Aresden HeroRobe(M)
-	case 416: //Aresden HeroRobe(W)
-	case 417: //Elvine HeroRobe(M)
-	case 418: //Elvine HeroRobe(W)
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 200) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 200;
-		if (m_game->m_client_list[client_h]->m_contribution < 20) return;
-		m_game->m_client_list[client_h]->m_contribution -= 20;
-		break;
-
-		// Hero Hauberk
-	case 419: //Aresden HeroHauberk(M)
-	case 420: //Aresden HeroHauberk(W)
-	case 421: //Elvine HeroHauberk(M)
-	case 422: //Elvine HeroHauberk(W)
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 100) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 100;
-		if (m_game->m_client_list[client_h]->m_contribution < 10) return;
-		m_game->m_client_list[client_h]->m_contribution -= 10;
-		break;
-
-		// Hero Leggings
-	case 423: //Aresden HeroLeggings(M)
-	case 424: //Aresden HeroLeggings(W)
-	case 425: //Elvine HeroLeggings(M)
-	case 426: //Elvine HeroLeggings(W)
-		if (m_game->m_client_list[client_h]->m_enemy_kill_count < 150) return;
-		m_game->m_client_list[client_h]->m_enemy_kill_count -= 150;
-		if (m_game->m_client_list[client_h]->m_contribution < 15) return;
-		m_game->m_client_list[client_h]->m_contribution -= 15;
-		break;
-
-	default:
-		return;
-		break;
+	case 400: case 401: kill_cost = 300; break;                          // Hero Cape
+	case 403: case 404: case 405: case 406: kill_cost = 150; contribution_cost = 20; break; // Hero Helm
+	case 407: case 408: case 409: case 410: kill_cost = 100; contribution_cost = 20; break; // Hero Cap
+	case 411: case 412: case 413: case 414: kill_cost = 300; contribution_cost = 30; break; // Hero Armour
+	case 415: case 416: case 417: case 418: kill_cost = 200; contribution_cost = 20; break; // Hero Robe
+	case 419: case 420: case 421: case 422: kill_cost = 100; contribution_cost = 10; break; // Hero Hauberk
+	case 423: case 424: case 425: case 426: kill_cost = 150; contribution_cost = 15; break; // Hero Leggings
+	default: return;
 	}
+	if ((m_game->m_client_list[client_h]->m_enemy_kill_count < kill_cost) ||
+		(m_game->m_client_list[client_h]->m_contribution < contribution_cost))
+		return;
 
 	// Server-authoritative correction for all hero items.
 	// Don't trust the client's item_id — derive the correct variant
@@ -3921,6 +3858,8 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id, const char*
 
 			if (add_client_item_list(client_h, item, &erase_req)) {
 				if (m_game->m_client_list[client_h]->m_cur_weight_load < 0) m_game->m_client_list[client_h]->m_cur_weight_load = 0;
+				m_game->m_client_list[client_h]->m_enemy_kill_count -= kill_cost;
+				m_game->m_client_list[client_h]->m_contribution -= contribution_cost;
 
 				hb::logger::log<log_channel::events>("get HeroItem : Char({}) Player-EK({}) Player-Contr({}) Hero Obtained({})", m_game->m_client_list[client_h]->m_char_name, m_game->m_client_list[client_h]->m_enemy_kill_count, m_game->m_client_list[client_h]->m_contribution, item->m_name);
 
@@ -4488,7 +4427,7 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 	for(int i = 0; i < 6; i++)
 		if (element_item_id[i] != -1) {
 			// Item ID.
-			if ((element_item_id[i] < 0) || (element_item_id[i] > hb::shared::limits::MaxItems)) return;
+			if ((element_item_id[i] < 0) || (element_item_id[i] >= hb::shared::limits::MaxItems)) return;
 			if (m_game->m_client_list[client_h]->m_item_list[element_item_id[i]] == 0) return;
 		}
 
@@ -5268,7 +5207,8 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 		for(int i = 0; i < 4; i++) {
 			item_id[i] = static_cast<char>(pkt->item_ids[i]);
 
-			if (m_game->m_client_list[client_h]->m_item_list[item_id[i]] == 0 || item_id[i] > hb::shared::limits::MaxItems) {
+			// the index is range-checked before it reads the bag (HH-0273)
+			if ((item_id[i] < 0) || (item_id[i] >= hb::shared::limits::MaxItems) || (m_game->m_client_list[client_h]->m_item_list[item_id[i]] == 0)) {
 				is_slate_present = false;
 				m_game->send_notify_msg(0, client_h, Notify::SlateCreateFail, 0, 0, 0, 0);
 				return;
@@ -6627,6 +6567,8 @@ void ItemManager::request_repair_all_items_handler(int client_h)
 				}
 				m_game->m_client_list[client_h]->m_repair_all[m_game->m_client_list[client_h]->total_item_repair].index = i;
 				m_game->m_client_list[client_h]->m_repair_all[m_game->m_client_list[client_h]->total_item_repair].price = price;
+				m_game->m_client_list[client_h]->m_repair_all[m_game->m_client_list[client_h]->total_item_repair].item_id = m_game->m_client_list[client_h]->m_item_list[i]->m_id_num;
+				m_game->m_client_list[client_h]->m_repair_all[m_game->m_client_list[client_h]->total_item_repair].item_data = m_game->m_client_list[client_h]->m_item_list[i]->m_instance;
 				m_game->m_client_list[client_h]->total_item_repair++;
 			}
 		}
@@ -6634,17 +6576,10 @@ void ItemManager::request_repair_all_items_handler(int client_h)
 	m_game->send_notify_msg(0, client_h, Notify::RepairAllPrices, 0, 0, 0, 0);
 }
 
-void ItemManager::request_repair_all_items_delete_handler(int client_h, int index)
+// No client sends ReqRepairAllDelete, and the old body wrote m_repair_all at a client index with no bounds check
+// (HH-0273). It does nothing until the game.cpp case that calls it is deleted, and then it goes too (d-075).
+void ItemManager::request_repair_all_items_delete_handler(int /*client_h*/, int /*index*/)
 {
-	
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
-
-	for(int i = index; i < m_game->m_client_list[client_h]->total_item_repair; i++) {
-		m_game->m_client_list[client_h]->m_repair_all[i] = m_game->m_client_list[client_h]->m_repair_all[i + 1];
-	}
-	m_game->m_client_list[client_h]->total_item_repair--;
-	m_game->send_notify_msg(0, client_h, Notify::RepairAllPrices, 0, 0, 0, 0);
 }
 
 void ItemManager::request_repair_all_items_confirm_handler(int client_h)
@@ -6655,8 +6590,21 @@ void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_game->m_client_list[client_h]->m_is_processing_allowed == false) return;
 
+	// A quoted slot is repaired, and charged for, only while it still holds the item quoted: same id, attributes,
+	// durability and count. An item swapped in after the quote is neither repaired nor charged (HH-0273).
+	CClient& client = *m_game->m_client_list[client_h];
+	auto still_quoted = [&](int entry)
+	{
+		const int index = client.m_repair_all[entry].index;
+		if ((index < 0) || (index >= hb::shared::limits::MaxItems)) return false;
+		const CItem* item = client.m_item_list[index];
+		return (item != nullptr) && (item->m_id_num == client.m_repair_all[entry].item_id) &&
+			(item->m_instance.count == client.m_repair_all[entry].item_data.count) &&
+			same_instance_apart_from_count(item->m_instance, client.m_repair_all[entry].item_data);
+	};
+
 	for(int i = 0; i < m_game->m_client_list[client_h]->total_item_repair; i++) {
-		totalPrice += m_game->m_client_list[client_h]->m_repair_all[i].price;
+		if (still_quoted(i)) totalPrice += m_game->m_client_list[client_h]->m_repair_all[i].price;
 	}
 
 	if (get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold) < static_cast<uint64_t>(totalPrice))
@@ -6682,11 +6630,15 @@ void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 	{
 		for(int i = 0; i < m_game->m_client_list[client_h]->total_item_repair; i++)
 		{
-			if (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_repair_all[i].index] != 0) {
+			if (still_quoted(i)) {
 				m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_repair_all[i].index]->m_instance.cur_durability = m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_repair_all[i].index]->m_durability;
 				m_game->send_notify_msg(0, client_h, Notify::ItemRepaired, m_game->m_client_list[client_h]->m_repair_all[i].index, m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_repair_all[i].index]->m_instance.cur_durability, 0, 0);
 			}
 		}
-		m_game->calc_total_weight(set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold) - totalPrice));
+		// the quote is spent: a second confirm without a new quote repairs and charges nothing
+		m_game->m_client_list[client_h]->total_item_repair = 0;
+		set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold) - totalPrice);
+		// this passed set_item_count_by_id's result (a weight) as the client handle
+		m_game->calc_total_weight(client_h);
 	}
 }

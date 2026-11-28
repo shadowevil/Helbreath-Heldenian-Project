@@ -200,23 +200,6 @@ void CMap::set_owner(short owner, char owner_class, short sX, short sY)
 	tile->m_owner_class = owner_class;
 }
 
-char _tmp_cMoveDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
-char _tmp_cMoveDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
-bool CMap::check_fly_space_available(short sX, char sY, direction dir, short owner)
-{
-	class CTile* tile;
-	short dX, dY;
-
-	if ((dir <= 0) || (dir > 8)) return 0;
-	dX = _tmp_cMoveDirX[dir] + sX;
-	dY = _tmp_cMoveDirY[dir] + sY;
-	if ((dX < 20) || (dX >= m_size_x - 20) || (dY < 20) || (dY >= m_size_y - 20)) return 0;
-	tile = (class CTile*)(m_tile + sX + sY * m_size_x);
-	if (tile->m_owner != 0) return 0;
-	tile->m_owner = owner;
-	return 1;
-}
-
 void CMap::set_dead_owner(short owner, char owner_class, short sX, short sY)
 {
 	class CTile* tile;

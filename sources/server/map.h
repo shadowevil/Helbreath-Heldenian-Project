@@ -60,7 +60,6 @@ class CMap
 {
 public:
 	
-	bool check_fly_space_available(short sX, char sY, direction dir, short owner);
 	bool get_is_farm(short tX, short tY);
 	void restore_strike_points();
 	bool remove_crusade_structure_info(short sX, short sY);
