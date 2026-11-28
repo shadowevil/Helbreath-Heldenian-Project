@@ -224,7 +224,7 @@ namespace hb::client
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
 		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
-		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame"},
+		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame x y radius"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3789,6 +3789,9 @@ namespace hb::client
 	//     omitted. Hold, walk the entity out of the map window, release (HH-0237)
 	//   release: handles every held frame now
 	//   clear: disarms forget and hold and discards held frames
+	//   tile {x, y}: one map cell's raw owner fields (HH-0247): object_id, owner_type, name, and the dead owner's, with
+	//     the window origin. A cell a departed owner left keeps its id with owner_type 0
+	//   cell_dump {x, y, radius 0..8}: every cell in the square that holds an owner id or a dead owner, as `cells`
 	//   status: the reply fields only
 	// Every reply carries forget_armed, hold_armed and the number of held frames.
 	bool agent_bridge::run_entity_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
@@ -3891,9 +3894,62 @@ namespace hb::client
 			result["bytes"] = bytes.size();
 			active_game.entity_updates_handler(bytes.data(), static_cast<uint32_t>(bytes.size()));
 		}
+		else if (name == "tile" || name == "cell_dump")
+		{
+			int tile_x = 0;
+			int tile_y = 0;
+			int radius = 0;
+			if (!read_int(args, "x", true, 0, 65535, tile_x, error) || !read_int(args, "y", true, 0, 65535, tile_y, error)
+				|| (name == "cell_dump" && !read_int(args, "radius", false, 0, 8, radius, error)))
+			{
+				return true;
+			}
+			const CMapData& map = *active_game.m_map_data;
+			result["pivot"] = {map.m_pivot_x, map.m_pivot_y};
+			const auto cell_json = [&](int x, int y)
+			{
+				const CTile& cell = map.m_data[x - map.m_pivot_x][y - map.m_pivot_y];
+				return json{{"tile", {x, y}}, {"object_id", cell.m_object_id}, {"owner_type", cell.m_owner_type}, {"name", cell.m_owner_name},
+					{"dead_object_id", cell.m_dead_object_id}, {"dead_owner_type", cell.m_dead_owner_type}};
+			};
+			const auto in_window = [&](int x, int y)
+			{
+				return x >= map.m_pivot_x && y >= map.m_pivot_y && x < map.m_pivot_x + hb::client::config::MapDataSizeX
+					&& y < map.m_pivot_y + hb::client::config::MapDataSizeY;
+			};
+			if (name == "tile")
+			{
+				if (!in_window(tile_x, tile_y))
+				{
+					error = "tile is outside the map window";
+					return true;
+				}
+				result["cell"] = cell_json(tile_x, tile_y);
+			}
+			else
+			{
+				json cells = json::array();
+				for (int y = tile_y - radius; y <= tile_y + radius; y++)
+				{
+					for (int x = tile_x - radius; x <= tile_x + radius; x++)
+					{
+						if (!in_window(x, y))
+						{
+							continue;
+						}
+						const CTile& cell = map.m_data[x - map.m_pivot_x][y - map.m_pivot_y];
+						if (cell.m_object_id != 0 || cell.m_owner_type != 0 || cell.m_dead_object_id != 0)
+						{
+							cells.push_back(cell_json(x, y));
+						}
+					}
+				}
+				result["cells"] = std::move(cells);
+			}
+		}
 		else if (name != "status")
 		{
-			error = "action must be forget, feed, hold, release, clear or status";
+			error = "action must be forget, feed, hold, release, clear, tile, cell_dump or status";
 			return true;
 		}
 		write_status();

@@ -12,6 +12,9 @@
 #include "animation/animation_data.h"
 #include "claude_testing.h"
 #ifdef DEF_CLAUDE_TESTING
+#include "agent_journal.h"
+#endif
+#ifdef DEF_CLAUDE_TESTING
 #include "animation/tuning.h"
 #endif
 #include "game/action/action_timing.h"
@@ -487,6 +490,28 @@ bool CMapData::is_teleport_loc(short sX, short sY)
 	return true;
 }
 
+namespace
+{
+	// HH-0247: set_owner sets `reason` before each early `return false`; Debug journals the drop when the call ends
+	struct owner_outcome
+	{
+		uint16_t object_id;
+		int x;
+		int y;
+		const char* reason = nullptr;
+#ifdef DEF_CLAUDE_TESTING
+		~owner_outcome()
+		{
+			if (reason == nullptr) return;
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_dropped", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("x", x).add("y", y).add("reason", reason);
+			});
+		}
+#endif
+	};
+}
+
 bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction dir, const hb::shared::entity::PlayerAppearance& appearance, const hb::shared::entity::PlayerStatus& status, std::string& name, short action, short v1, short v2, short v3, int pre_loc, int frame, short npcConfigId)
 {
 	int   iX, iY, dX, dY;
@@ -496,13 +521,28 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	int   effect_type, effect_frame, effect_total_frame;
 	bool  use_abs_pos = false;
 	uint16_t original_object_id = object_id;
+#ifdef DEF_CLAUDE_TESTING
+	// HH-0247: an entity whose recorded tile lies outside the map window is dropped; the record names the tile and the window origin
+	const auto note_window_drop = [&](int tile_x, int tile_y)
+	{
+		hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_out_of_window", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("object_id", object_id).add("x", tile_x).add("y", tile_y).add("pivot_x", m_pivot_x).add("pivot_y", m_pivot_y);
+		});
+	};
+#endif
+	owner_outcome outcome{ original_object_id, sX, sY };
 	hb::shared::entity::PlayerStatus localStatus = status;
 	hb::shared::entity::PlayerAppearance localAppearance = appearance;
 	short localNpcConfigId = npcConfigId;
 	// Track old motion offset for seamless tile transitions during continuous movement
 	carried_slide old_slide;
 
-	if ((m_pivot_x == -1) || (m_pivot_y == -1)) return false;
+	if ((m_pivot_x == -1) || (m_pivot_y == -1))
+	{
+		outcome.reason = "no_pivot";
+		return false;
+	}
 	tmp_name.clear();
 	tmp_name = name;
 	time = m_frame_time;
@@ -527,8 +567,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = m_object_id_cache_loc_y[object_id] - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_out_of_window";
 				return false;
 			}
 
@@ -548,6 +592,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_effect_type = 0;
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_removed";
 				return false;
 			}
 		}
@@ -557,8 +602,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = abs(m_object_id_cache_loc_y[object_id]) - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_out_of_window";
 				return false;
 			}
 			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
@@ -570,6 +619,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_data[iX][iY].m_dead_chat_msg = 0;
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "left_view_dead_fade";
 				return false;
 			}
 		}
@@ -590,6 +640,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					m_object_id_cache_loc_x[object_id] = 0;
 					m_object_id_cache_loc_y[object_id] = 0;
 					m_data[iX][iY].m_effect_type = 0;
+					outcome.reason = "left_view_removed";
 					return false;
 				}
 
@@ -602,10 +653,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					m_data[iX][iY].m_dead_chat_msg = 0;
 					m_object_id_cache_loc_x[object_id] = 0;
 					m_object_id_cache_loc_y[object_id] = 0;
+					outcome.reason = "left_view_dead_fade";
 					return false;
 				}
 			}
 		name.clear();
+		outcome.reason = "left_view_not_found";
 		return false;
 	}
 	chat_index = 0;
@@ -624,8 +677,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = m_object_id_cache_loc_y[object_id] - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "old_cache_out_of_window";
 				return false;
 			}
 			if (m_data[iX][iY].m_object_id == object_id)
@@ -658,8 +715,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = abs(m_object_id_cache_loc_y[object_id]) - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "old_cache_out_of_window";
 				return false;
 			}
 			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
@@ -736,15 +797,23 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		if (action != Type::NullAction)// ObjectID
 			object_id = hb::shared::object_id::ToRealID(object_id);
 		// v1.5 Crash
-		if (hb::shared::object_id::IsNearbyOffset(object_id)) return false;
+		if (hb::shared::object_id::IsNearbyOffset(object_id))
+		{
+			outcome.reason = "nearby_id_unresolved";
+			return false;
+		}
 		if (m_object_id_cache_loc_x[object_id] > 0)
 		{
 			iX = m_object_id_cache_loc_x[object_id] - m_pivot_x;
 			iY = m_object_id_cache_loc_y[object_id] - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "old_cache_out_of_window";
 				return false;
 			}
 			if (m_data[iX][iY].m_object_id == object_id)
@@ -772,6 +841,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				{
 					m_game->request_full_object_data(object_id);
 					name.clear();
+					outcome.reason = "dest_occupied_asked_full_data";
 					return false;
 				}
 				chat_index = m_data[iX][iY].m_chat_msg;
@@ -810,8 +880,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			iY = abs(m_object_id_cache_loc_y[object_id]) - m_pivot_y;
 			if ((iX < 0) || (iX >= MapDataSizeX) || (iY < 0) || (iY >= MapDataSizeY))
 			{
+#ifdef DEF_CLAUDE_TESTING
+				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
+#endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
+				outcome.reason = "old_cache_out_of_window";
 				return false;
 			}
 			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
@@ -839,6 +913,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				{
 					m_game->request_full_object_data(object_id);
 					name.clear();
+					outcome.reason = "dest_occupied_asked_full_data";
 					return false;
 				}
 				chat_index = m_data[iX][iY].m_dead_chat_msg;
@@ -891,6 +966,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						{
 							m_game->request_full_object_data(object_id);
 							name.clear();
+							outcome.reason = "dest_occupied_asked_full_data";
 							return false;
 						}
 						chat_index = m_data[iX][iY].m_chat_msg;
@@ -946,6 +1022,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						{
 							m_game->request_full_object_data(object_id);
 							name.clear();
+							outcome.reason = "dest_occupied_asked_full_data";
 							return false;
 						}
 						chat_index = m_data[iX][iY].m_dead_chat_msg;
@@ -978,6 +1055,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				m_game->request_full_object_data(object_id);
 			}
 			name.clear();
+			outcome.reason = "old_not_found";
 			return false;
 		}
 	}
@@ -1021,14 +1099,25 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 
 	if (m_data[dX][dY].m_owner_type != 0)
 	{
+#ifdef DEF_CLAUDE_TESTING
+		// HH-0247: the reply is refused here; found_old true means the old tile was already cleared on this path
+		hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_refused", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("object_id", object_id).add("x", dX + m_pivot_x).add("y", dY + m_pivot_y)
+				.add("occupant_id", m_data[dX][dY].m_object_id).add("occupant_type", m_data[dX][dY].m_owner_type)
+				.add("old_tile_cleared", found_old).add("pre_loc", pre_loc);
+		});
+#endif
 		if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
 			&& (m_data[dX][dY].m_object_id == static_cast<uint16_t>(m_game->m_player->m_player_object_id)))
 		{
 			m_game->request_full_object_data(object_id);
+			outcome.reason = "dest_occupied_by_player_asked_full_data";
 			return false;
 		}
 		else
 		{
+			outcome.reason = "dest_occupied";
 			return false;
 		}
 	}

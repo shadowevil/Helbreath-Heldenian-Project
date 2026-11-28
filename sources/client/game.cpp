@@ -6225,6 +6225,15 @@ void CGame::apply_entity_event(entity_event& ev)
 			}
 		}
 		if (m_player->m_Controller.get_command() != Type::Run && m_player->m_Controller.get_command() != Type::Move) { m_map_data->set_owner(object_id, map_x, map_y, owner_type, move_dir, appearance, status, name, (char)event_type, value1, value2, value3, location, 0, npc_config_id); }
+#ifdef DEF_CLAUDE_TESTING
+		else
+		{
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_event_skipped", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("reason", "local_player_moving");
+			});
+		}
+#endif
 	}
 	else { m_map_data->set_owner(object_id, map_x, map_y, owner_type, move_dir, appearance, status, name, (char)event_type, value1, value2, value3, location, 0, npc_config_id); }
 
@@ -6348,7 +6357,16 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_updates", [&](hb::client::journal_fields& fields)
 	{
-		fields.add("entries", entries.size()).add("bytes", msg_size).add("replayed", m_entity_test.replaying);
+		// Each entry as id:op:body (body 1 = it carries a whole entity), the first 32 of them (HH-0247)
+		constexpr std::size_t max_listed = 32;
+		std::string list;
+		for (std::size_t i = 0; i < entries.size() && i < max_listed; i++)
+		{
+			if (i != 0) list += ',';
+			list += std::format("{}:{}:{}", entries[i].object_id, static_cast<int>(entries[i].op), entries[i].has_body ? 1 : 0);
+		}
+		fields.add("entries", entries.size()).add("bytes", msg_size).add("replayed", m_entity_test.replaying)
+			.add("list", list).add("list_truncated", entries.size() > max_listed);
 	});
 	if (m_entity_test.hold_armed && !m_entity_test.replaying)
 	{
@@ -6459,7 +6477,22 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 			// full data (request_full_object_data) when it cannot
 			ev.object_id = static_cast<uint16_t>(entry.object_id + hb::shared::object_id::NearbyOffset);
 		}
+#ifdef DEF_CLAUDE_TESTING
+		// An entry with a body, or for an id the client does not hold: what the apply left (HH-0247)
+		const bool held_before = m_map_data->holds_owner(static_cast<uint16_t>(entry.object_id));
 		apply_entity_event(ev);
+		if (entry.has_body || !held_before)
+		{
+			const bool held_after = m_map_data->holds_owner(static_cast<uint16_t>(entry.object_id));
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_entry_applied", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", entry.object_id).add("op", static_cast<int>(entry.op)).add("has_body", entry.has_body)
+					.add("x", ev.map_x).add("y", ev.map_y).add("held_before", held_before).add("held_after", held_after);
+			});
+		}
+#else
+		apply_entity_event(ev);
+#endif
 	}
 }
 
