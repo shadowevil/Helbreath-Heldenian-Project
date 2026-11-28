@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:39Z",
-  "updated": "2026-11-28T22:11:57Z",
+  "updated": "2026-11-28T22:27:37Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "540a2b72"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0266"
     ]
   },
-  "body": "Fix the GizonItemUpgradeLeft layout. Add a logging `default:` to `send_notify_msg`. Angel refusals get an answer. S2C findings 1, 2 and 9.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+  "body": "Fix the GizonItemUpgradeLeft layout. Add a logging `default:` to `send_notify_msg`. Angel refusals get an answer. S2C findings 1, 2 and 9.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 540a2b72. Opus review PASS. The byte layouts match the client handlers; the default log is bounded by a bitset and no current id hits it; the angel spend is now atomic. Comment nit fixed by the PM. Windows and Linux server builds pass. Noted: game.cpp:8786 now shows 'Item upgrade is possible.' on earning a majestic point (intended). The angel handler has no alive check (pre-existing), queued for the combat editor's next game.cpp cycle. Live test pending.\n"
 }
