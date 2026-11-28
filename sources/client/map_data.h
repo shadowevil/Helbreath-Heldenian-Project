@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 using hb::shared::direction::direction;
 
@@ -61,19 +62,29 @@ public:
 private:
 	// An entity the client had to take off, or keep off, the map while the server holds it as known (HH-0252): evicted
 	// by another owner, or refused because the local player holds its tile. set_owner places it again at its next
-	// update that names a tile; a leave or a new map discards it. Debug journals owner_pending, owner_pending_placed
-	// and owner_pending_cleared.
+	// update that names a tile, by an update that names none once its stored tile is free (HH-0255), or when the
+	// local player leaves that tile; a leave or a new map discards it. Debug journals owner_pending,
+	// owner_pending_placed and owner_pending_cleared.
 	struct pending_owner
 	{
+		int x = 0; // the tile (map coordinates) the server named: the refused destination, or the evicted tile
+		int y = 0;
+		direction dir = {};
 		short type = 0;
 		short npc_config_id = -1;
 		hb::shared::entity::PlayerAppearance appearance;
 		hb::shared::entity::PlayerStatus status;
 		std::string name;
+		bool server_named = false; // the tile is one the server named (a refusal), not the client's stale view (an eviction)
 	};
 	static constexpr std::size_t pending_owner_capacity = 64;
 	void hold_pending(uint16_t object_id, pending_owner owner, const char* why);
 	void drop_pending(uint16_t object_id, const char* why);
+	// True when map tile (x, y) is in the window and holds no live owner
+	bool tile_is_free(int x, int y) const;
+	// Places each pending entity whose stored tile is free, through set_owner (HH-0255); runs after the local
+	// player's own placement, which is how it leaves a tile
+	void place_pending_on_free_tiles();
 	std::unordered_map<uint16_t, pending_owner> m_pending_owners;
 
 	// Clears the live owner on map cell (x, y) and its id's cache, so object_id, which the server put there, can take

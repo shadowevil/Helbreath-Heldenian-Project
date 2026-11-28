@@ -230,6 +230,41 @@ void CMapData::drop_pending(uint16_t object_id, [[maybe_unused]] const char* why
 #endif
 }
 
+bool CMapData::tile_is_free(int x, int y) const
+{
+	const int cx = x - m_pivot_x;
+	const int cy = y - m_pivot_y;
+	if ((cx < 0) || (cx >= MapDataSizeX) || (cy < 0) || (cy >= MapDataSizeY)) return false;
+	return m_data[cx][cy].m_owner_type == 0;
+}
+
+void CMapData::place_pending_on_free_tiles()
+{
+	// set_owner changes the store (erase, eviction), so the ids are collected first
+	std::vector<uint16_t> ready;
+	for (const auto& [id, held] : m_pending_owners)
+		if (held.server_named && tile_is_free(held.x, held.y)) ready.push_back(id);
+	for (const uint16_t id : ready)
+	{
+		const auto it = m_pending_owners.find(id);
+		if (it == m_pending_owners.end()) continue; // a placement before it took it
+		const pending_owner held = it->second;
+		if (!tile_is_free(held.x, held.y)) continue;
+		std::string name = held.name;
+		[[maybe_unused]] const bool placed = set_owner(id, held.x, held.y, held.type, held.dir, held.appearance, held.status, name, Type::stop, 0, 0, 0, 0, 0, held.npc_config_id);
+#ifdef DEF_CLAUDE_TESTING
+		if (placed)
+		{
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_placed", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", id).add("action", Type::stop).add("x", held.x).add("y", held.y).add("has_body", true)
+					.add("reason", "player_left_tile");
+			});
+		}
+#endif
+	}
+}
+
 void CMapData::evict_owner(int x, int y, [[maybe_unused]] uint16_t object_id)
 {
 	CTile& tile = m_data[x][y];
@@ -243,7 +278,7 @@ void CMapData::evict_owner(int x, int y, [[maybe_unused]] uint16_t object_id)
 	});
 #endif
 	// The server still holds the occupant as known: it is placed again at its next update that names a tile
-	hold_pending(occupant_id, { tile.m_owner_type, tile.m_npc_config_id, tile.m_appearance, tile.m_status, tile.m_owner_name }, "evicted");
+	hold_pending(occupant_id, { x + m_pivot_x, y + m_pivot_y, tile.m_animation.m_dir, tile.m_owner_type, tile.m_npc_config_id, tile.m_appearance, tile.m_status, tile.m_owner_name }, "evicted");
 	if ((occupant_id < hb::shared::object_id::NpcMax) && (m_object_id_cache_loc_x[occupant_id] > 0))
 	{
 		m_object_id_cache_loc_x[occupant_id] = 0;
@@ -674,7 +709,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		if (!clear_destination(dX, dY))
 		{
 			// A body entry must place (the server has set the bit): it waits for the local player to leave the tile
-			hold_pending(object_id, { static_cast<short>(type), npcConfigId, appearance, status, name }, "player_tile");
+			hold_pending(object_id, { sX, sY, dir, static_cast<short>(type), npcConfigId, appearance, status, name, true }, "player_tile");
 			return false;
 		}
 		if (m_object_id_cache_loc_x[object_id] > 0)
@@ -1045,12 +1080,34 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		if (pending != m_pending_owners.end())
 		{
 			// A pending entity (HH-0252): an update that names its tile (a body entry always does) places it there,
-			// from its own body or the stored one, through the placement below
+			// from its own body or the stored one, through the placement below. One that names none places it on the
+			// tile the server last named, when that is free now (HH-0255); otherwise the entry stays pending and only
+			// the update is dropped.
+			[[maybe_unused]] const char* place_reason = (use_abs_pos || carries_body) ? "tile_update" : "no_tile_update";
 			if (!use_abs_pos && !carries_body)
 			{
-				name.clear();
-				outcome.reason = "pending_no_tile";
-				return false;
+				// A step names where it started: the entity lands one tile on, as on the cache paths
+				int target_x = pending->second.x;
+				int target_y = pending->second.y;
+				switch (action)
+				{
+				case Type::Move:
+				case Type::Run:
+				case Type::DamageMove:
+				case Type::AttackMove:
+					hb::shared::direction::ApplyOffset(dir, target_x, target_y);
+					break;
+				default:
+					break;
+				}
+				if (!tile_is_free(target_x, target_y))
+				{
+					name.clear();
+					outcome.reason = "pending_no_tile";
+					return false;
+				}
+				sX = target_x;
+				sY = target_y;
 			}
 			// A reference, not the iterator: an eviction below can store the occupant and rehash the map
 			const pending_owner& held = pending->second;
@@ -1073,7 +1130,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 #ifdef DEF_CLAUDE_TESTING
 			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_placed", [&](hb::client::journal_fields& fields)
 			{
-				fields.add("object_id", object_id).add("action", action).add("x", sX).add("y", sY).add("has_body", carries_body);
+				fields.add("object_id", object_id).add("action", action).add("x", sX).add("y", sY).add("has_body", carries_body)
+					.add("reason", place_reason);
 			});
 #endif
 			m_pending_owners.erase(object_id);
@@ -1161,7 +1219,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				return false;
 			}
 			// Its old tile is already cleared: it waits for the local player to leave this one
-			hold_pending(object_id, { static_cast<short>(type), localNpcConfigId, localAppearance, localStatus, tmp_name }, "player_tile");
+			hold_pending(object_id, { dX + m_pivot_x, dY + m_pivot_y, dir, static_cast<short>(type), localNpcConfigId, localAppearance, localStatus, tmp_name, true }, "player_tile");
 			outcome.reason = "dest_occupied_by_player";
 			return false;
 		}
@@ -1250,6 +1308,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			m_data[dX][dY].m_effect_type = 0;
 		}
 	}
+	// The local player's placement is how it leaves a tile: a pending entity waiting on that tile can be placed now
+	if ((object_id == local_player_id) && (pre_loc == 0) && !m_pending_owners.empty()) place_pending_on_free_tiles();
 	return true;
 }
 
