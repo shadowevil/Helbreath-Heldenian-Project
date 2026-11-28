@@ -658,6 +658,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				}
 			}
 		name.clear();
+		m_object_id_cache_loc_x[object_id] = 0; // nothing found: the id's cache must not outlive the leave (HH-0250)
+		m_object_id_cache_loc_y[object_id] = 0;
 		outcome.reason = "left_view_not_found";
 		return false;
 	}
@@ -680,12 +682,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 #ifdef DEF_CLAUDE_TESTING
 				note_window_drop(iX + m_pivot_x, iY + m_pivot_y);
 #endif
+				// A body entry is an appear and must place: a stale cache is dropped, not obeyed (HH-0250).
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
-				outcome.reason = "old_cache_out_of_window";
-				return false;
 			}
-			if (m_data[iX][iY].m_object_id == object_id)
+			else if (m_data[iX][iY].m_object_id == object_id)
 			{
 				chat_index = m_data[iX][iY].m_chat_msg;
 				effect_type = m_data[iX][iY].m_effect_type;
@@ -720,10 +721,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 #endif
 				m_object_id_cache_loc_x[object_id] = 0;
 				m_object_id_cache_loc_y[object_id] = 0;
-				outcome.reason = "old_cache_out_of_window";
-				return false;
 			}
-			if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
+			else if ((m_data[iX][iY].m_dead_owner_frame == -1) && (m_data[iX][iY].m_dead_object_id == object_id))
 			{
 				chat_index = m_data[iX][iY].m_dead_chat_msg;
 				effect_type = m_data[iX][iY].m_effect_type;

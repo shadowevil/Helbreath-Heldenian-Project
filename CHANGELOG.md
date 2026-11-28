@@ -518,3 +518,4 @@ Removed the unfinished observer mode (HH-0246, d-065); nothing could turn it on.
 Debug tooling (HH-0207 E6): journal records for the batched entity updates and an entity_test bridge command for testing desync heal, malformed frames and late full-data replies; Debug builds only.
 Network (HH-0207): nearby player and monster updates now travel as one batched message per server pass; a client near a crowd receives about 4-6 messages a second instead of 47-60, and a third of the bytes.
 Debug tooling (HH-0247): journal records for why an entity is placed, skipped or dropped on the map, and bridge tile/cell_dump queries; Debug builds only.
+Client fix (HH-0250): a monster or player whose position the client had cached stale is now placed when its details arrive, instead of staying invisible until a later retry.
