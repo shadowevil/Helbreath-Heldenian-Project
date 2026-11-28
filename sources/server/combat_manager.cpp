@@ -1439,6 +1439,10 @@ bool CombatManager::check_resisting_magic_success(direction attacker_dir, short 
 		target_magic_resist_ratio = m_game->m_npc_list[target_h]->m_resist_magic;
 		protect = m_game->m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::Protect];
 		break;
+
+	default:
+		// An empty tile (or any other owner class) holds nothing that could resist (HH-0238)
+		return false;
 	}
 
 	if (protect == 5) return true;
