@@ -1,7 +1,7 @@
 {
   "id": "HH-0262",
   "summary": "war_manager naming-value leaks (kit path, Heldenian towers) and a dX/dY loop bound",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T14:05:12Z",
-  "updated": "2026-11-28T14:05:12Z",
+  "updated": "2026-11-28T14:21:56Z",
   "links": {
     "commits": [],
     "files": [],
