@@ -1,7 +1,7 @@
 {
   "id": "HH-0253",
   "summary": "HH-0248 C4: ground items and dynamic objects reach every tile the client holds",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:48Z",
-  "updated": "2026-11-28T07:33:19Z",
+  "updated": "2026-11-28T09:20:44Z",
   "links": {
     "commits": [
       "c89e788e"
@@ -22,5 +22,5 @@
       "HH-0248"
     ]
   },
-  "body": "Cycle C4 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C4. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**C4, 2026-11-28 (editor):** checkpoint 6cd0f074. `hb::server::entity_stream::holds_tile(viewer, map, x, y)` (entity_stream.h/.cpp): same map, dx -12..+13, dy -9..+10 (-RangeX..RangeX+1, -CenterY..CenterY+1) = the union of every window a step leaves the client with.\n- `send_ground_item_event` (game.cpp:6223) now uses it.\n- New `CGame::send_dynamic_object_event(msg_type, map, x, y, type, index)` (game.cpp:6232, game.h:436) sends the same TypeBShort wire packet, filtered by `holds_tile`. Sites: dynamic_object_manager.cpp:87 and :129, fishing_manager.cpp:102, plus two the plan did not list: mining_manager.cpp:394 and war_manager.cpp:1689. Magic TypeB events keep their geometry.\n- Wire unchanged. Server Debug build (Windows) passes; Linux build see report. Not committed, not live-tested. Note: y -10 (row above) is no longer sent to, as the client never holds it (derived).\n\n**Committed, 2026-11-28 (pm):** c89e788e.\n- Sonnet review PASS: the bounds were verified against the client's shift per step direction, giving the union dx -12..+13, dy -9..+10. The sends match the old packets, no item or dynamic-object path still uses the old geometry, and dropping row -10 loses nothing.\n- The comment nit is fixed (pm).\n- Windows and Linux server builds pass (the Linux line in the editor's note is superseded).\n- Pending: the live edge-pickup check.\n"
+  "body": "Cycle C4 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C4. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**C4, 2026-11-28 (editor):** checkpoint 6cd0f074. `hb::server::entity_stream::holds_tile(viewer, map, x, y)` (entity_stream.h/.cpp): same map, dx -12..+13, dy -9..+10 (-RangeX..RangeX+1, -CenterY..CenterY+1) = the union of every window a step leaves the client with.\n- `send_ground_item_event` (game.cpp:6223) now uses it.\n- New `CGame::send_dynamic_object_event(msg_type, map, x, y, type, index)` (game.cpp:6232, game.h:436) sends the same TypeBShort wire packet, filtered by `holds_tile`. Sites: dynamic_object_manager.cpp:87 and :129, fishing_manager.cpp:102, plus two the plan did not list: mining_manager.cpp:394 and war_manager.cpp:1689. Magic TypeB events keep their geometry.\n- Wire unchanged. Server Debug build (Windows) passes; Linux build see report. Not committed, not live-tested. Note: y -10 (row above) is no longer sent to, as the client never holds it (derived).\n\n**Committed, 2026-11-28 (pm):** c89e788e.\n- Sonnet review PASS: the bounds were verified against the client's shift per step direction, giving the union dx -12..+13, dy -9..+10. The sends match the old packets, no item or dynamic-object path still uses the old geometry, and dropping row -10 loses nothing.\n- The comment nit is fixed (pm).\n- Windows and Linux server builds pass (the Linux line in the editor's note is superseded).\n- Pending: the live edge-pickup check.\n\n**Live, round 21, 2026-11-28 (Sonnet tester, protocol 4 at 4ea0bb13):**\n- **Corpse on arrival:** verified. Weak NPC corpses last 5 s, so Mv's `/goto Mg0135` cross-map teleport (full init data) stood in for a relog. Slime 20201, and in a second run 21008, were listed DEAD on arrival, and the screenshot shows the corpse.\n- **Slot reuse:** verified via `/spawn`. Slime ids 21009 and 21010 reused a dead slime's slot. The sequence was new, dead, left view, then new again with `held_before` false, and no ghost.\n- **Edge pickup (HH-0253):** verified. With Mg still, Mv dropped and picked up a dagger at +12 columns, +9 rows, +13 columns and +10 rows, and it vanished from Mg's list each time.\n- **Non-admin /invis:** verified.\n- **Journal:** 0 `entity_update_unheld`, `owner_pending*` and `owner_evicted` over about 10,900 events on the two clients.\n- **Unverified:** the lower-admin /invis case and online setadmin (they need the user to type `setadmin` on the server console), and crops.\n\nDone: the edge pickup is verified live at all four edge offsets.\n"
 }
