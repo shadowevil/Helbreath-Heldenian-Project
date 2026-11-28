@@ -386,10 +386,9 @@ void MagicManager::player_magic_finish(player_cast_context& c)
 // Marks the cast confirmed and unpaused; the caster must exist and be initialised.
 bool MagicManager::player_magic_admit(player_cast_context& c)
 {
-	m_game->m_client_list[c.client_h]->m_magic_pause_time = false;
-
 	if (m_game->m_client_list[c.client_h] == 0) return false;
 	if (m_game->m_client_list[c.client_h]->m_is_init_complete == false) return false;
+	m_game->m_client_list[c.client_h]->m_magic_pause_time = false;
 	return true;
 }
 
@@ -2779,9 +2778,10 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 			if (m_game->m_magic_config_list[ret]->m_gold_cost < 0) magic = false;
 			gold_count = m_game->m_item_manager->get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold);
 			if (static_cast<uint64_t>(cost) > gold_count)  magic = false;
+			// Bought spells are studied only in a wizard tower (a "wzdtwr" map, either town's), as in 2.20
+			// (m_bIsOnTower, d-074). The magician who sells them stands only there. A refusal gets MagicStudyFail.
+			if (m_game->m_client_list[client_h]->m_is_inside_wizard_tower == false) magic = false;
 		}
-		//wizard remove
-		//if (m_game->m_client_list[client_h]->m_is_inside_wizard_tower == false && is_purchase) return;
 		if (m_game->m_client_list[client_h]->m_magic_mastery[ret] != 0) return;
 
 		if ((req_int <= (m_game->m_client_list[client_h]->m_int + m_game->m_client_list[client_h]->m_angelic_int)) && (magic)) {

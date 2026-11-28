@@ -2052,11 +2052,12 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 	if ((m_game->m_heldenian_type == 1) && (m_game->m_bt_field_map_index == -1)) return false;
 	if ((m_game->m_heldenian_type == 2) && (m_game->m_godh_map_index == -1)) return false;
 
+	// The edge test first: dX, dY come from the client, and the tile read below must stay on the map (HH-0273).
+	if ((dX < 25) || (dX >= m_game->m_map_list[map_index]->m_size_x - 25) ||
+		(dY < 25) || (dY >= m_game->m_map_list[map_index]->m_size_y - 25)) return false;
 	tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + dX + dY * m_game->m_map_list[map_index]->m_size_x);
 	if (tile->m_attribute != 0) return false;
 	side = m_game->m_last_heldenian_winner;
-	if ((dX < 25) || (dX >= m_game->m_map_list[map_index]->m_size_x - 25) ||
-		(dY < 25) || (dY >= m_game->m_map_list[map_index]->m_size_y - 25)) return false;
 
 	if ((client_h > 0) && (m_game->m_client_list[client_h] != 0)) {
 		if (m_game->m_client_list[client_h]->m_side != side) return false;
