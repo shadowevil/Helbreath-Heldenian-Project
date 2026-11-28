@@ -1,7 +1,7 @@
 {
   "id": "HH-0265",
   "summary": "Plan an action-handler registry so a new action is one row plus one resolver (HH-0130 G7 S2)",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T15:05:30Z",
-  "updated": "2026-11-28T15:05:44Z",
+  "updated": "2026-11-28T15:12:44Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0130"
     ]
   },
-  "body": "HH-0130's last goal, G7 S2 (adding an action is one table row plus one resolver), does not hold. A read-only check on 2026-11-28 counted about 15 places a new action id must touch, about 4 for a new swing style that reuses Attack. The `action_def` row (`action_def.h:51-66`) already drives timing.\n\nThe per-action switches that remain:\n- **Server:** the wire op and `action_of`, the `animation_frame_time_ms` attack cases, `motion_routes` (a fixed `std::array<8>`), `honest_minimum_ms`, `burst_allowance_for`, two `emit_accepted` switches, and the attack-payload parse (`game.cpp` about 1208).\n- **Client:** `action_controller::begin`, `send_motion`, the command execute blocks, the `map_data` / `entity_motion` move switches (which ignore `action_def::moves`), the draw switches, and `animation_data` `action_names` (a fixed `std::array<10>`).\n\nThe user, 2026-11-28, chose \"Plan the registry\".\n\n**Done when:** a plan (`.claude/design/plans/`) designs an action-handler registry (a descriptor table per side) that folds these switches, so a new action is one row plus one resolver. It lists what stays an extra and why, and is split into Mode 1 cycles with live tests that keep the 3.82 feel (d-040 frame timings). The user approves it.\n\nSource: HH-0130 G7 S2 check, 2026-11-28.\n"
+  "body": "HH-0130's last goal, G7 S2 (adding an action is one table row plus one resolver), does not hold. A read-only check on 2026-11-28 counted about 15 places a new action id must touch, about 4 for a new swing style that reuses Attack. The `action_def` row (`action_def.h:51-66`) already drives timing.\n\nThe per-action switches that remain:\n- **Server:** the wire op and `action_of`, the `animation_frame_time_ms` attack cases, `motion_routes` (a fixed `std::array<8>`), `honest_minimum_ms`, `burst_allowance_for`, two `emit_accepted` switches, and the attack-payload parse (`game.cpp` about 1208).\n- **Client:** `action_controller::begin`, `send_motion`, the command execute blocks, the `map_data` / `entity_motion` move switches (which ignore `action_def::moves`), the draw switches, and `animation_data` `action_names` (a fixed `std::array<10>`).\n\nThe user, 2026-11-28, chose \"Plan the registry\".\n\n**Done when:** a plan (`.claude/design/plans/`) designs an action-handler registry (a descriptor table per side) that folds these switches, so a new action is one row plus one resolver. It lists what stays an extra and why, and is split into Mode 1 cycles with live tests that keep the 3.82 feel (d-040 frame timings). The user approves it.\n\nSource: HH-0130 G7 S2 check, 2026-11-28.\n\n**Plan, 2026-11-28:** `.claude/design/plans/hh-0265-action-registry.md` (Opus planner).\n- **Switches:** 23, verified (16 more than the original check found).\n- **Design:** a shared `action_def` gets enum columns for name, step, frame and lock rules, budget, burst, wire op and request shape. There is one function-pointer handler table per side. No wire change and no protocol bump.\n- **Result:** a new action that reuses an existing wire op touches 4 places with no new functions. One with its own wire op touches about 8.\n- **Cycles:** C1-C7. Each runs a two-client battery and a no-feel-change timing check pinned in C1 (d-040).\n- **Waiting on the user:** approval, plus four questions: the `map_data:584` list, the GetItem focus highlight, shrinking `TotalAction` from 15 to 11, and swing style as its own id or as an `attack_type`.\n"
 }
