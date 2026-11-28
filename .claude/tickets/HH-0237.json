@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T22:46:13Z",
-  "updated": "2026-11-27T23:08:51Z",
+  "updated": "2026-11-28T01:51:16Z",
   "links": {
     "commits": [
       "da80e426"
@@ -22,7 +22,7 @@
       "HH-0207"
     ]
   },
-  "body": "Pre-existing, made visible by the HH-0207 E5 client review (2026-11-27, verified by reading): when the full-object reply arrives while its tile is outside the client's map window (e.g. the pivot lags during the player's own run), the placement branch (map_data.cpp ~443) drops it; further body-less entries within 2 s send no new request (should_request_full_data, map_data.cpp ~46-56, ~896), so an idle creature stays invisible until its next action. Not permanent.\n\n**Done when:** a suppressed id is retried once its 2 s window ends (a per-frame retry pass), reviewed, and a live check shows the entity appears without acting.\n\nSource: HH-0207 E5 client review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** da80e426. Every throttled request queues a check for when its 2 s window ends; if the id is still not placed, it asks again, at most 3 requests per id, 32-slot table, never id 0, cancelled on leave, cleared on init. Sonnet review PASS after one round (v1 only queued on a suppressed update, missing the idle case). Client build 0 errors. Live check (an idle entity appears without acting) pending the deploy.\n",
+  "body": "Pre-existing, made visible by the HH-0207 E5 client review (2026-11-27, verified by reading): when the full-object reply arrives while its tile is outside the client's map window (e.g. the pivot lags during the player's own run), the placement branch (map_data.cpp ~443) drops it; further body-less entries within 2 s send no new request (should_request_full_data, map_data.cpp ~46-56, ~896), so an idle creature stays invisible until its next action. Not permanent.\n\n**Done when:** a suppressed id is retried once its 2 s window ends (a per-frame retry pass), reviewed, and a live check shows the entity appears without acting.\n\nSource: HH-0207 E5 client review, 2026-11-27.\n\n**Committed, 2026-11-27 (pm):** da80e426. Every throttled request queues a check for when its 2 s window ends; if the id is still not placed, it asks again, at most 3 requests per id, 32-slot table, never id 0, cancelled on leave, cleared on init. Sonnet review PASS after one round (v1 only queued on a suppressed update, missing the idle case). Client build 0 errors. Live check (an idle entity appears without acting) pending the deploy.\n\n**Live, round 12, 2026-11-27 (tester):** unverified - GM /spawn places on the GM's own tile, so the off-window reply case could not be forced; 5/5 new Crops appeared within 0.7 s in two runs, none late.\n",
   "comments": [
     {
       "author": "client",

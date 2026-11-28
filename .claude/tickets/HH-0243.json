@@ -1,0 +1,24 @@
+{
+  "id": "HH-0243",
+  "summary": "Idle client disconnected with async error -127",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-28T01:51:16Z",
+  "updated": "2026-11-28T01:51:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0207"
+    ]
+  },
+  "body": "Mg0135's connection dropped once in round 12 (2026-11-27 19:37:13, deploy 31b60540): server log 'disconnected, async error=-127', the client showed Overlay_ConnectionLost, during an idle stretch, no client or server warning before it. The build had HH-0207 E5 (batched entity writes), HH-0239 C0-C2 (frame pacing; an unfocused client now updates ~90 Hz) and earlier socket changes (E2 batched async_write). Unknown whether any of them caused it.\n\n| fact | status |\n|---|---|\n| one disconnect, error -127 | measured (server log) |\n| what -127 means in our socket layer | unknown |\n| cause | unknown |\n\n**Done when:** -127 is traced to its source in asio_socket / the server's error handling, the cause is found or ruled out against E2/E5/C0-C2, fixed if it is ours, and a long idle session (30 min) shows no drop.\n\nSource: round 12 report, .claude/scratch/tester/deploy_1127_r12/."
+}
