@@ -1,0 +1,49 @@
+{
+  "ticket": "HH-0265",
+  "cycle": "C7 (action count 15 -> 11 from the shared table)",
+  "date": "2026-11-28",
+  "build_id": "0.2.52-alpha:DEV.41868+60199",
+  "timing": {
+    "walk": {
+      "n": 36,
+      "median": 560.0,
+      "min": 540,
+      "max": 560
+    },
+    "run": {
+      "n": 27,
+      "median": 310,
+      "min": 299,
+      "max": 320
+    },
+    "attack": {
+      "n": 11,
+      "median": 630,
+      "min": 630,
+      "max": 631,
+      "note": "unarmed; LongSword had to be unequipped first"
+    },
+    "magic": {
+      "n": 15,
+      "median": 1500,
+      "min": 1500,
+      "max": 1512,
+      "unlock": {
+        "animation_end": 16,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 16
+      }
+    }
+  },
+  "expected_ms": {
+    "walk": 560,
+    "run": 310,
+    "attack": 630,
+    "magic": 1500
+  },
+  "animations_json": "1320 of 1320 cells equal the 3.82 tables and carry the 3.82 frame events (11 x 120), no warning or error in either client log",
+  "debug_menu_action_list": "Stop, Move, Run, Attack, Magic, Get Item, Damage, Damage Move, Attack Move, Action 9, Dying (11 rows, list ends at Dying)",
+  "bridge_anim_range": "anim_tune hold: anim 0 and 10 ok; 11, 14, 15 refused with 'anim' must be an integer in 0..10",
+  "security_lines_since_700996": 0
+}
