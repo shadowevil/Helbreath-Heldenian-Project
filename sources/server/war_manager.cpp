@@ -76,14 +76,16 @@ constexpr war_npc_kind war_npc_kinds[] =
 	{ 46, false, true }, // Temple Knight
 	{ 47, false, true }, // Battle Golem
 	{ 51, true, true },  // Catapult
-	{ 82, true, true },  // Sorceress (3.82)
-	{ 83, true, true },  // Ancient Temple Knight (3.82)
-	{ 84, true, true },  // Elf Master (3.82)
-	{ 85, true, true },  // Dark Shadow Knight (3.82)
-	{ 86, true, true },  // Heavy Battle Tank (3.82)
-	{ 87, true, true },  // Crossbow Turret (3.82)
-	{ 88, true, true },  // Barbarian (3.82)
-	{ 89, true, true },  // Ancient Giant Cannon (3.82)
+	// 82-89 cost 0 construction points (in 3.82 too), and the summon handler's only gate is that cost, so a client
+	// could summon them anywhere at any time; they stay non-summonable until they have a cost (HH-0264).
+	{ 82, true, false }, // Sorceress (3.82)
+	{ 83, true, false }, // Ancient Temple Knight (3.82)
+	{ 84, true, false }, // Elf Master (3.82)
+	{ 85, true, false }, // Dark Shadow Knight (3.82)
+	{ 86, true, false }, // Heavy Battle Tank (3.82)
+	{ 87, true, false }, // Crossbow Turret (3.82)
+	{ 88, true, false }, // Barbarian (3.82)
+	{ 89, true, false }, // Ancient Giant Cannon (3.82)
 };
 
 // Construction kit type 1..4 -> npc_type.
@@ -995,6 +997,9 @@ void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, c
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
+	// War units exist only in a crusade. 2.20 relied on construction points alone, but a crafted duty request can grant
+	// a commander's points outside one (HH-0264).
+	if (m_game->m_is_crusade_mode == false) return;
 	//hbest - crusade units summon mapcheck
 	if (((strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, "toh3") == 0) || (strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, "icebound") == 0))) {
 		return;
