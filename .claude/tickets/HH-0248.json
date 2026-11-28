@@ -1,7 +1,7 @@
 {
   "id": "HH-0248",
   "summary": "Adopt SDL's interest management: per-client known sets for entities, ground items and objects (task)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,16 +13,15 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:14:21Z",
-  "updated": "2026-11-28T09:26:48Z",
+  "updated": "2026-11-28T13:48:36Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "4ea0bb13"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0207"
-    ],
-    "blocks": [
-      "HH-0241"
     ],
     "blocked_by": [
       "HH-0249",
@@ -33,5 +32,5 @@
       "HH-0254"
     ]
   },
-  "body": "The user, 2026-11-28: \"But I would go ahead and adopt SDL's handling of Entities, items on ground and objects and dynamic objects if possible\" (d-067).\n\n**Today:** the server sends body-less entity updates by geometry and hopes the client holds the entity. The gaps are patched by the client's full-object request with HH-0237's retries, `reintroduce_player` for /invis (HH-0240), the admin-level visibility re-run (HH-0241, which covers only the subject side) and the unplaced-id cycle (HH-0247).\n\n**SDL** (read-only reference, `C:\\Users\\ShadowEvil\\source\\Helbreath-SDL\\Helbreath\\src\\server\\`):\n- Each session holds `known_ids`, `known_object_ids` and `known_teleport_tiles` (`world_runtime.h:1169-1178`).\n- `stream_entity_to` (`world_runtime_streaming.cpp:45-162`) reconciles: in interest and unknown gives an appear with the full body; known and in interest gives nothing; known and out gives a leave.\n- `broadcast_to_observers_of` sends only to sessions that know the subject.\n- Concealment is an interest test; `refresh_concealment` and `restream_subject` re-run it.\n\n**Scope:** entities (players, NPCs), items on the ground, static map objects and dynamic objects. A plan comes first (`.claude/design/plans/hh-0248-interest-management.md`), then sub-tasks per kind.\n\n**Done when:** every streamed kind follows the known-set rule, the client has no full-object request or retry path, visibility changes (invis, admin level, death, map change) re-run the reconcile for both sides, it is reviewed, and a live crowd check shows no missing, ghost or duplicate entity with traffic no worse than HH-0207's M2.\n\nSource: user, 2026-11-28.\n\n**Plan, 2026-11-28 (planner, Opus):** `.claude/design/plans/hh-0248-interest-management.md` plus 4 sidecars. Sub-tasks: C1 HH-0249, C1b HH-0250, C2 HH-0251, C3 HH-0252, C4 HH-0253, C5 HH-0254.\n- Ground items and dynamic objects follow the rule by tile, with the client window as the known set: there is no item id on the wire.\n- Static map objects are not streamed by our server.\n- Q2 (protocol 4 at C3) and Q4 (keep entities in map data): taken as planned (pm).\n- Q3 (edge flapping): only if C1 traffic exceeds M2.\n- Q1 (spell invisibility as an interest test): asked of the user.\n\n**Roll-up, 2026-11-28 (round 20):** C3 (HH-0252) is done: protocol 4 is live, and the full-object request and retry path are gone. Live: 0 unheld updates, the eviction-pending chain is correct, the lists matched and the map changes were clean. Done: C1, C1b, C3. Verified and awaiting live checks: C2 (HH-0251) and C4 (HH-0253). C5 (HH-0254) is open: corpse at login, respawn, edge pickup, crops and the lower-admin /invis case. The follow-up for a pending entity that only attacks or idles is HH-0255.\n"
+  "body": "The user, 2026-11-28: \"But I would go ahead and adopt SDL's handling of Entities, items on ground and objects and dynamic objects if possible\" (d-067).\n\n**Today:** the server sends body-less entity updates by geometry and hopes the client holds the entity. The gaps are patched by the client's full-object request with HH-0237's retries, `reintroduce_player` for /invis (HH-0240), the admin-level visibility re-run (HH-0241, which covers only the subject side) and the unplaced-id cycle (HH-0247).\n\n**SDL** (read-only reference, `C:\\Users\\ShadowEvil\\source\\Helbreath-SDL\\Helbreath\\src\\server\\`):\n- Each session holds `known_ids`, `known_object_ids` and `known_teleport_tiles` (`world_runtime.h:1169-1178`).\n- `stream_entity_to` (`world_runtime_streaming.cpp:45-162`) reconciles: in interest and unknown gives an appear with the full body; known and in interest gives nothing; known and out gives a leave.\n- `broadcast_to_observers_of` sends only to sessions that know the subject.\n- Concealment is an interest test; `refresh_concealment` and `restream_subject` re-run it.\n\n**Scope:** entities (players, NPCs), items on the ground, static map objects and dynamic objects. A plan comes first (`.claude/design/plans/hh-0248-interest-management.md`), then sub-tasks per kind.\n\n**Done when:** every streamed kind follows the known-set rule, the client has no full-object request or retry path, visibility changes (invis, admin level, death, map change) re-run the reconcile for both sides, it is reviewed, and a live crowd check shows no missing, ghost or duplicate entity with traffic no worse than HH-0207's M2.\n\nSource: user, 2026-11-28.\n\n**Plan, 2026-11-28 (planner, Opus):** `.claude/design/plans/hh-0248-interest-management.md` plus 4 sidecars. Sub-tasks: C1 HH-0249, C1b HH-0250, C2 HH-0251, C3 HH-0252, C4 HH-0253, C5 HH-0254.\n- Ground items and dynamic objects follow the rule by tile, with the client window as the known set: there is no item id on the wire.\n- Static map objects are not streamed by our server.\n- Q2 (protocol 4 at C3) and Q4 (keep entities in map data): taken as planned (pm).\n- Q3 (edge flapping): only if C1 traffic exceeds M2.\n- Q1 (spell invisibility as an interest test): asked of the user.\n\n**Roll-up, 2026-11-28 (round 20):** C3 (HH-0252) is done: protocol 4 is live, and the full-object request and retry path are gone. Live: 0 unheld updates, the eviction-pending chain is correct, the lists matched and the map changes were clean. Done: C1, C1b, C3. Verified and awaiting live checks: C2 (HH-0251) and C4 (HH-0253). C5 (HH-0254) is open: corpse at login, respawn, edge pickup, crops and the lower-admin /invis case. The follow-up for a pending entity that only attacks or idles is HH-0255.\n\n**Done, 2026-11-28 (pm):** every streamed kind follows the known-set rule: entities (C1, C1b, C2, C3) and ground items and dynamic objects (C4, holds_tile). The client has no full-object request or retry path (protocol 4). Visibility changes re-run the reconcile for both sides. All cycles were reviewed and live-checked (HH-0254). Follow-ups: HH-0255 (pending entity that only attacks or idles), HH-0257 (NPC config lookups). The user, 2026-11-28, asked whether they would type `setadmin` on the server console for the online level-change check, and answered: \"Skip, close anyway\". The online setadmin and lower-admin /invis cases are therefore unverified live; they rest on the Opus review of C2 (582570d4).\n"
 }
