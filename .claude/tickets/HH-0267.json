@@ -1,7 +1,7 @@
 {
   "id": "HH-0267",
   "summary": "Audit: client-side decisions that should be server-authoritative",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,9 +13,11 @@
   ],
   "author": "pm",
   "created": "2026-11-28T19:24:00Z",
-  "updated": "2026-11-28T19:47:31Z",
+  "updated": "2026-11-28T19:47:39Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "512d1203"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [

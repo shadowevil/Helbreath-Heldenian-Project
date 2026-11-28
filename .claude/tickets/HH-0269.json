@@ -1,7 +1,7 @@
 {
   "id": "HH-0269",
   "summary": "Audit: server-to-client packets, one deliberate purpose each",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,9 +13,11 @@
   ],
   "author": "pm",
   "created": "2026-11-28T19:24:01Z",
-  "updated": "2026-11-28T19:47:32Z",
+  "updated": "2026-11-28T19:47:39Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "512d1203"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
