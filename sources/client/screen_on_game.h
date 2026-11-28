@@ -137,8 +137,6 @@ public:
         short current_count = 0;
         std::string target_name;
     } m_quest;
-    bool m_is_observer_mode = false;
-    bool m_is_observer_commanded = false;
     uint32_t m_special_ability_setting_time = 0;
     bool m_is_f1_help_window_enabled = false;
     struct {

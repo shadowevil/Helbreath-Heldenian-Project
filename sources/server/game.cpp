@@ -1418,7 +1418,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 {
 	
 	char char_name[hb::shared::limits::CharNameLen], account_name[hb::shared::limits::AccountNameLen], account_password[hb::shared::limits::AccountPassLen], txt[120];
-	bool is_observer_mode;
 
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete) return;
@@ -1461,8 +1460,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	memcpy(txt, account_password, hb::shared::limits::AccountPassLen - 1);
 	std::memset(account_password, 0, sizeof(account_password));
 	memcpy(account_password, txt, hb::shared::limits::AccountPassLen - 1);
-
-	is_observer_mode = (req->is_observer != 0);
 
 	// The game port admits only a connection that request_enter_game let through the version gate and the
 	// password check, from the same address with the same password, before any duplicate-session handling can
@@ -1518,8 +1515,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	memcpy(m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
 	memcpy(m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
 	memcpy(m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
-
-	m_client_list[client_h]->m_is_observer_mode = is_observer_mode;
 
 	// Admin validation
 	m_client_list[client_h]->m_admin_index = -1;
@@ -1887,21 +1882,17 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	init_header->header.msg_id = MsgId::ResponseInitData;
 	init_header->header.msg_type = MsgType::Confirm;
 
-	if (m_client_list[client_h]->m_is_observer_mode == false)
+	// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
+	// so get_empty_position searches near a valid point instead of (-1,-1).
+	// Use the destination map's location_name (not player's m_location) to ensure
+	// randomization even for players with location "NONE".
+	if (m_client_list[client_h]->m_x == -1 && m_client_list[client_h]->m_y == -1)
 	{
-		// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
-		// so get_empty_position searches near a valid point instead of (-1,-1).
-		// Use the destination map's location_name (not player's m_location) to ensure
-		// randomization even for players with location "NONE".
-		if (m_client_list[client_h]->m_x == -1 && m_client_list[client_h]->m_y == -1)
-		{
-			get_map_initial_point(m_client_list[client_h]->m_map_index,
-				&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y,
-				m_map_list[m_client_list[client_h]->m_map_index]->m_location_name);
-		}
-		get_empty_position(&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y, m_client_list[client_h]->m_map_index);
+		get_map_initial_point(m_client_list[client_h]->m_map_index,
+			&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y,
+			m_map_list[m_client_list[client_h]->m_map_index]->m_location_name);
 	}
-	else get_map_initial_point(m_client_list[client_h]->m_map_index, &m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y);
+	get_empty_position(&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y, m_client_list[client_h]->m_map_index);
 
 	init_header->player_object_id = static_cast<std::int16_t>(client_h);
 	init_header->pivot_x = static_cast<std::int16_t>(m_client_list[client_h]->m_x - hb::shared::view::PlayerPivotOffsetX);
@@ -1922,14 +1913,12 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 
 	init_header->contribution = m_client_list[client_h]->m_contribution;
 
-	if (m_client_list[client_h]->m_is_observer_mode == false) {
-		m_map_list[m_client_list[client_h]->m_map_index]->set_owner(client_h,
-			hb::shared::owner_class::Player,
-			m_client_list[client_h]->m_x,
-			m_client_list[client_h]->m_y);
-	}
+	m_map_list[m_client_list[client_h]->m_map_index]->set_owner(client_h,
+		hb::shared::owner_class::Player,
+		m_client_list[client_h]->m_x,
+		m_client_list[client_h]->m_y);
 
-	init_header->observer_mode = static_cast<std::uint8_t>(m_client_list[client_h]->m_is_observer_mode);
+	init_header->reserved_slot = 0;
 	init_header->rating = m_client_list[client_h]->m_rating;
 	init_header->hp = m_client_list[client_h]->m_hp;
 	init_header->discount = 0;
@@ -2112,7 +2101,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 
 	// v1.42
 	if (memcmp(m_client_list[client_h]->m_map_name, "fightzone", 9) == 0) {
-		sprintf(G_cTxt, "Char(%s)-Enter(%s) Observer(%d)", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name, m_client_list[client_h]->m_is_observer_mode);
+		sprintf(G_cTxt, "Char(%s)-Enter(%s)", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
 		hb::logger::log<log_channel::log_events>("{}", G_cTxt);
 	}
 
@@ -3271,25 +3260,6 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 			std::memset(m_client_list[client_h]->m_locked_map_name, 0, sizeof(m_client_list[client_h]->m_locked_map_name));
 			strcpy(m_client_list[client_h]->m_locked_map_name, "bisle");
 			m_client_list[client_h]->m_locked_map_time = 10 * 60;
-		}
-
-		if (m_client_list[client_h]->m_is_observer_mode) {
-			std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
-			if (m_client_list[client_h]->m_side == 0) {
-				switch (dice(1, 2)) {
-				case 1:
-					memcpy(m_client_list[client_h]->m_map_name, "aresden", 7);
-					break;
-				case 2:
-					memcpy(m_client_list[client_h]->m_map_name, "elvine", 6);
-					break;
-				}
-			}
-			else {
-				memcpy(m_client_list[client_h]->m_map_name, m_client_list[client_h]->m_location, 10);
-			}
-			m_client_list[client_h]->m_x = -1;
-			m_client_list[client_h]->m_y = -1;
 		}
 
 		if (memcmp(m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
@@ -4663,8 +4633,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		return;
 	}
 
-	if (m_client_list[client_h]->m_is_observer_mode) return;
-
 	// v1.432-2
 	int st_x, st_y;
 	if (m_map_list[m_client_list[client_h]->m_map_index] != 0) {
@@ -5273,10 +5241,6 @@ void CGame::msg_process()
 
 			case MsgId::RequestRestart:
 				request_restart_handler(client_h);
-				break;
-
-			case MsgId::RequestPanning:
-				request_panning_map_data_request(client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestNoticement:
@@ -6774,15 +6738,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.phase = static_cast<int16_t>(v1);
-		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		break;
-	}
-	case Notify::ObserverMode:
-	{
-		hb::net::PacketNotifyObserverMode pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.enabled = static_cast<int16_t>(v1);
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -8335,21 +8290,17 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 	init_header->header.msg_id = MsgId::ResponseInitData;
 	init_header->header.msg_type = MsgType::Confirm;
 
-	if (m_client_list[client_h]->m_is_observer_mode == false)
+	// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
+	// so get_empty_position searches near a valid point instead of (-1,-1).
+	// Use the destination map's location_name (not player's m_location) to ensure
+	// randomization even for players with location "NONE".
+	if (m_client_list[client_h]->m_x == -1 && m_client_list[client_h]->m_y == -1)
 	{
-		// When dest is -1,-1 (teleport to initial points), resolve to a random spawn first
-		// so get_empty_position searches near a valid point instead of (-1,-1).
-		// Use the destination map's location_name (not player's m_location) to ensure
-		// randomization even for players with location "NONE".
-		if (m_client_list[client_h]->m_x == -1 && m_client_list[client_h]->m_y == -1)
-		{
-			get_map_initial_point(m_client_list[client_h]->m_map_index,
-				&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y,
-				m_map_list[m_client_list[client_h]->m_map_index]->m_location_name);
-		}
-		get_empty_position(&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y, m_client_list[client_h]->m_map_index);
+		get_map_initial_point(m_client_list[client_h]->m_map_index,
+			&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y,
+			m_map_list[m_client_list[client_h]->m_map_index]->m_location_name);
 	}
-	else get_map_initial_point(m_client_list[client_h]->m_map_index, &m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y);
+	get_empty_position(&m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y, m_client_list[client_h]->m_map_index);
 
 	init_header->player_object_id = static_cast<std::int16_t>(client_h);
 	init_header->pivot_x = static_cast<std::int16_t>(m_client_list[client_h]->m_x - hb::shared::view::PlayerPivotOffsetX);
@@ -8370,14 +8321,12 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 
 	init_header->contribution = m_client_list[client_h]->m_contribution;
 
-	if (m_client_list[client_h]->m_is_observer_mode == false) {
-		m_map_list[m_client_list[client_h]->m_map_index]->set_owner(client_h,
-			hb::shared::owner_class::Player,
-			m_client_list[client_h]->m_x,
-			m_client_list[client_h]->m_y);
-	}
+	m_map_list[m_client_list[client_h]->m_map_index]->set_owner(client_h,
+		hb::shared::owner_class::Player,
+		m_client_list[client_h]->m_x,
+		m_client_list[client_h]->m_y);
 
-	init_header->observer_mode = static_cast<std::uint8_t>(m_client_list[client_h]->m_is_observer_mode);
+	init_header->reserved_slot = 0;
 	init_header->rating = m_client_list[client_h]->m_rating;
 	init_header->hp = m_client_list[client_h]->m_hp;
 	init_header->discount = 0;
@@ -8524,7 +8473,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 	// v1.42
 	// 2002-7-4
 	if (memcmp(m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
-		hb::logger::log<log_channel::log_events>("Player '{}' entered map '{}' (observer={})", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name, m_client_list[client_h]->m_is_observer_mode);
+		hb::logger::log<log_channel::log_events>("Player '{}' entered map '{}'", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
 	}
 
 	// Crusade
@@ -10266,59 +10215,6 @@ void CGame::request_check_account_password_handler(char* data, size_t msg_size)
 		}
 }
 
-int CGame::request_panning_map_data_request(int client_h, char* data, std::size_t msg_size)
-{
-	direction dir;
-	char mapData[3000];
-	short dX, dY;
-	int   ret, size;
-
-	if (m_client_list[client_h] == 0) return 0;
-	if (m_client_list[client_h]->m_is_observer_mode == false) return 0;
-	if (m_client_list[client_h]->m_is_killed) return 0;
-	if (m_client_list[client_h]->m_is_init_complete == false) return 0;
-
-	dX = m_client_list[client_h]->m_x;
-	dY = m_client_list[client_h]->m_y;
-
-	const auto* req = packet_or_refuse<hb::net::PacketRequestPanning>(client_h, data, msg_size);
-	if (!req) return 0;
-	dir = static_cast<direction>(req->dir);
-	if ((dir <= 0) || (dir > 8)) return 0;
-
-	hb::shared::direction::ApplyOffset(dir, dX, dY);
-
-	m_client_list[client_h]->m_x = dX;
-	m_client_list[client_h]->m_y = dY;
-	m_client_list[client_h]->m_dir = dir;
-
-	size = compose_move_map_data((short)(dX - hb::shared::view::CenterX), (short)(dY - hb::shared::view::CenterY), client_h, dir, mapData);
-
-	hb::net::PacketWriter writer;
-	writer.Reserve(sizeof(hb::net::PacketResponsePanningHeader) + size);
-
-	auto* pkt = writer.Append<hb::net::PacketResponsePanningHeader>();
-	pkt->header.msg_id = MsgId::ResponsePanning;
-	pkt->header.msg_type = Confirm::MoveConfirm;
-	pkt->x = static_cast<int16_t>(dX - hb::shared::view::CenterX);
-	pkt->y = static_cast<int16_t>(dY - hb::shared::view::CenterY);
-	pkt->dir = static_cast<uint8_t>(dir);
-
-	writer.AppendBytes(mapData, size);
-
-	ret = m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-	switch (ret) {
-	case sock::Event::QueueFull:
-	case sock::Event::SocketError:
-	case sock::Event::CriticalError:
-	case sock::Event::SocketClosed:
-		delete_client(client_h, true, true);
-		return 0;
-	}
-
-	return 1;
-}
-
 void CGame::request_restart_handler(int client_h)
 {
 	char  tmp_map[32];
@@ -11010,7 +10906,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 		m_client_list[client_h]->m_x,
 		m_client_list[client_h]->m_y);
 
-	init_header->observer_mode = static_cast<std::uint8_t>(m_client_list[client_h]->m_is_observer_mode);
+	init_header->reserved_slot = 0;
 	init_header->rating = m_client_list[client_h]->m_rating;
 	init_header->hp = m_client_list[client_h]->m_hp;
 	init_header->discount = 0;

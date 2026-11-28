@@ -16,7 +16,7 @@ namespace net {
 		char player[hb::shared::limits::CharNameLen];
 		char account[hb::shared::limits::AccountNameLen];
 		char password[hb::shared::limits::AccountPassLen];
-		uint8_t is_observer;
+		uint8_t reserved_slot; // was is_observer (HH-0246): kept so the wire layout is unchanged; sent as 0, ignored on read
 		char server[20];
 		uint8_t padding;
 		// --- Cache extension ---

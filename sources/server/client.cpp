@@ -236,7 +236,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_hero_armour_bonus = 0;
 
 	m_is_neutral      = false;
-	m_is_observer_mode = false;
 
 	// 2000.8.1
 	m_special_event_id = 200081;

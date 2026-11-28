@@ -514,3 +514,4 @@ Server fix (HH-0238): a monster's area spell no longer reads unset values on emp
 Admins (HH-0241): changing an online invisible admin's level updates who can see them at once. GM /regen (HH-0244) now refuses a dead target instead of half-reviving it.
 Server fix (HH-0245): the freeze resist check can no longer read an unset value.
 Smoother camera (HH-0239, d-062): the camera now follows the player by fractions of a pixel, so the view moves an even amount every frame at any frame rate instead of pausing every other frame; standing still stays pixel-sharp, and clicks pick what is drawn under the cursor while moving.
+Removed the unfinished observer mode (HH-0246, d-065); nothing could turn it on. A proper observer mode is a later feature.

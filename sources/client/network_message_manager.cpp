@@ -153,7 +153,6 @@ namespace NetworkMessageHandlers {
 	void HandleEnemyKillReward(CGame* game, char* data, uint32_t msg_size);
 	void HandleGlobalAttackMode(CGame* game, char* data, uint32_t msg_size);
 	void HandleDamageMove(CGame* game, char* data, uint32_t msg_size);
-	void HandleObserverMode(CGame* game, char* data, uint32_t msg_size);
 	void HandleSuperAttackLeft(CGame* game, char* data, uint32_t msg_size);
 	void HandleSafeAttackMode(CGame* game, char* data, uint32_t msg_size);
 	// Skills
@@ -303,7 +302,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::EnemyKillReward: NetworkMessageHandlers::HandleEnemyKillReward(m_game, data, msg_size); return true;
 		case Notify::GlobalAttackMode: NetworkMessageHandlers::HandleGlobalAttackMode(m_game, data, msg_size); return true;
 		case Notify::DamageMove: NetworkMessageHandlers::HandleDamageMove(m_game, data, msg_size); return true;
-		case Notify::ObserverMode: NetworkMessageHandlers::HandleObserverMode(m_game, data, msg_size); return true;
 		case Notify::SuperAttackLeft: NetworkMessageHandlers::HandleSuperAttackLeft(m_game, data, msg_size); return true;
 		case Notify::SafeAttackMode: NetworkMessageHandlers::HandleSafeAttackMode(m_game, data, msg_size); return true;
 		// Skills

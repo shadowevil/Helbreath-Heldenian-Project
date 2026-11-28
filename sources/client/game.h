@@ -207,7 +207,6 @@ public:
 	// draw_dialog_boxs REMOVED — use get_dialog_box_manager().draw_all()
 	std::string format_comma_number(uint64_t value);
 
-	void response_panning_handler(char* data, uint32_t msg_size);
 	void set_ilusion_effect(int owner_h);
 	void noticement_handler(char* data, uint32_t msg_size);
 	CItem* get_item_config(int item_id) const;
@@ -419,7 +418,6 @@ public:
 	uint32_t m_check_connection_time;
 	hb::client::server_clock m_server_clock;   // The server's wall clock as the client estimates it (HH-0137)
 	uint32_t m_restart_count_time;
-	uint32_t m_observer_cam_time;
 	uint32_t m_damaged_time;
 
 	//v2.2

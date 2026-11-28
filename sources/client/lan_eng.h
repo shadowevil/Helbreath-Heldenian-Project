@@ -346,8 +346,6 @@
 #define	NOTIFY_MSG_HANDLER37	"Aresden {} : Goal in!"
 #define	NOTIFY_MSG_HANDLER38	"Energy sphere was dropped in ({}, {}) of middleland!"
 #define	NOTIFY_MSG_HANDLER39	"A player who push energy sphere to the portal of his city will earn Contribution."
-#define	NOTIFY_MSG_HANDLER40	"Observer Mode On. Press 'SHIFT + ESC' to Log Out..."
-#define	NOTIFY_MSG_HANDLER41	"Observer Mode Off"
 #define	NOTIFY_MSG_HANDLER42	"Item manufacture success!"
 #define	NOTIFY_MSG_HANDLER43	"Failed on manufacturing item."
 #define	NOTIFY_MSG_HANDLER44	"Congratulations! You completed your quest!"

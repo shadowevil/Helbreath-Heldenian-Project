@@ -966,8 +966,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 	if (status.berserk) text += DRAW_OBJECT_NAME50;//" Berserk"
 	if (status.frozen) text += DRAW_OBJECT_NAME51;//" Frozen"
 	queue_name_line(screen_x, screen_y, 0, text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-	if (m_is_observer_mode == true) queue_name_line(screen_x, screen_y, 14, text, hb::shared::text::TextStyle::with_shadow(GameColors::NeutralNamePlate));
-	else if (m_game->m_player->m_is_confusion || (m_ilusion_owner_h != 0))
+	if (m_game->m_player->m_is_confusion || (m_ilusion_owner_h != 0))
 	{
 		queue_name_line(screen_x, screen_y, 14, DRAW_OBJECT_NAME87, hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled)); // "(Unknown)" v2.171
 	}

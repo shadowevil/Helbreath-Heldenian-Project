@@ -41,13 +41,6 @@ namespace net {
 		char text[1];
 	};
 
-	struct HB_PACKED PacketResponsePanningHeader {
-		PacketHeader header;
-		int16_t x;
-		int16_t y;
-		uint8_t dir;
-	};
-
 	struct HB_PACKED PacketResponseChargedTeleport {
 		PacketHeader header;
 		int16_t reason;
@@ -172,7 +165,7 @@ namespace net {
 		uint8_t sprite_alpha;
 		uint8_t weather_status;
 		int32_t contribution;
-		uint8_t observer_mode;
+		uint8_t reserved_slot; // was observer_mode (HH-0246): kept so the wire layout is unchanged; sent as 0, ignored on read
 		int32_t rating;
 		int32_t hp;
 		uint8_t discount;

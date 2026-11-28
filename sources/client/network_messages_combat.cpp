@@ -208,26 +208,6 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_damage_move_amount = pkt->amount;
 	}
 
-	void HandleObserverMode(CGame* game, char* data, uint32_t msg_size)
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyObserverMode>(data, msg_size);
-		if (!pkt) return;
-		if (pkt->enabled == 1)
-		{
-			game->add_event_list(NOTIFY_MSG_HANDLER40); // "Observer Mode On. Press 'SHIFT + ESC' to Log Out..."
-			game->on_game()->m_is_observer_mode = true;
-			game->m_observer_cam_time = GameClock::get_time_ms();
-			std::string name = game->m_player->m_player_name;
-			game->m_map_data->set_owner(game->m_player->m_player_object_id, -1, -1, 0, direction{}, hb::shared::entity::PlayerAppearance{}, hb::shared::entity::PlayerStatus{}, name, 0, 0, 0, 0);
-		}
-		else
-		{
-			game->add_event_list(NOTIFY_MSG_HANDLER41); // "Observer Mode Off"
-			game->on_game()->m_is_observer_mode = false;
-			game->m_map_data->set_owner(game->m_player->m_player_object_id, game->m_player->m_player_x, game->m_player->m_player_y, game->m_player->m_player_type, game->m_player->m_player_dir, game->m_player->m_playerAppearance, game->m_player->m_playerStatus, game->m_player->m_player_name, Type::stop, 0, 0, 0);
-		}
-	}
-
 	void HandleSuperAttackLeft(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySuperAttackLeft>(data, msg_size);

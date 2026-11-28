@@ -343,8 +343,6 @@ void DialogBoxManager::update_all()
 
 void DialogBoxManager::draw_all()
 {
-	if (m_game.on_game() && m_game.on_game()->m_is_observer_mode) return;
-
 	// Underlay layer: drawn first (underneath everything)
 	for (uint8_t id : m_underlay_order)
 	{

@@ -629,15 +629,6 @@ void CGame::draw_cursor()
 	switch (GameModeManager::get_mode()) {
 	case GameMode::MainGame:
 		// In-game uses context-sensitive cursor from CursorTarget
-		if (on_game()->m_is_observer_mode) {
-			// Observer mode shows a small crosshair instead of cursor sprite
-			m_Renderer->draw_pixel(mouse_x, mouse_y, hb::shared::render::Color::White());
-			m_Renderer->draw_pixel(mouse_x + 1, mouse_y, hb::shared::render::Color::White());
-			m_Renderer->draw_pixel(mouse_x - 1, mouse_y, hb::shared::render::Color::White());
-			m_Renderer->draw_pixel(mouse_x, mouse_y + 1, hb::shared::render::Color::White());
-			m_Renderer->draw_pixel(mouse_x, mouse_y - 1, hb::shared::render::Color::White());
-			return;
-		}
 		cursor = CursorTarget::get_cursor_type();
 		break;
 
@@ -1781,7 +1772,7 @@ void CGame::connection_establish_handler(char where)
 		std::snprintf(req.player, sizeof(req.player), "%s", m_selected_char_name.c_str());
 		std::snprintf(req.account, sizeof(req.account), "%s", m_account_name.c_str());
 		std::snprintf(req.password, sizeof(req.password), "%s", m_account_password.c_str());
-		req.is_observer = static_cast<uint8_t>(on_game()->m_is_observer_mode);
+		req.reserved_slot = 0;
 		std::snprintf(req.server, sizeof(req.server), "%s", m_game_server_name.c_str());
 		req.padding = 0;
 		send_game_packet(req);
@@ -1813,7 +1804,7 @@ void CGame::init_player_response_handler(char* data, uint32_t msg_size)
 		std::snprintf(req.player, sizeof(req.player), "%s", m_selected_char_name.c_str());
 		std::snprintf(req.account, sizeof(req.account), "%s", m_account_name.c_str());
 		std::snprintf(req.password, sizeof(req.password), "%s", m_account_password.c_str());
-		req.is_observer = static_cast<uint8_t>(on_game()->m_is_observer_mode);
+		req.reserved_slot = 0;
 		std::snprintf(req.server, sizeof(req.server), "%s", m_game_server_name.c_str());
 		std::snprintf(req.itemConfigHash, sizeof(req.itemConfigHash), "%s",
 			LocalCacheManager::get().get_hash(ConfigCacheType::Items).c_str());
@@ -3867,38 +3858,6 @@ void CGame::set_ilusion_effect(int owner_h)
 	(void)nameBuf_IE; // Unused
 }
 
-void CGame::response_panning_handler(char* data, uint32_t msg_size)
-{
-	direction dir;
-	short sX, sY;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponsePanningHeader>(data, msg_size);
-	if (!pkt) return;
-	// The map data follows the header: a reply whose block does not fit is ignored before the camera moves.
-	const char* map_data = data + sizeof(hb::net::PacketResponsePanningHeader);
-	const std::size_t map_data_size = msg_size - sizeof(hb::net::PacketResponsePanningHeader);
-	if (!map_data_fits(map_data, map_data_size)) return;
-	sX = pkt->x;
-	sY = pkt->y;
-	dir = static_cast<direction>(pkt->dir);
-
-	switch (dir) {
-	case direction::north: m_Camera.move_destination(0, -32); m_player->m_player_y--; break;
-	case direction::northeast: m_Camera.move_destination(32, -32); m_player->m_player_y--; m_player->m_player_x++; break;
-	case direction::east: m_Camera.move_destination(32, 0); m_player->m_player_x++; break;
-	case direction::southeast: m_Camera.move_destination(32, 32); m_player->m_player_y++; m_player->m_player_x++; break;
-	case direction::south: m_Camera.move_destination(0, 32); m_player->m_player_y++; break;
-	case direction::southwest: m_Camera.move_destination(-32, 32); m_player->m_player_y++; m_player->m_player_x--; break;
-	case direction::west: m_Camera.move_destination(-32, 0); m_player->m_player_x--; break;
-	case direction::northwest: m_Camera.move_destination(-32, -32); m_player->m_player_y--; m_player->m_player_x--; break;
-	default: break;
-	}
-
-	m_map_data->shift_map_data(dir);
-	read_map_data(sX, sY, map_data, map_data_size);
-
-	on_game()->m_is_observer_commanded = false;
-}
-
 /*********************************************************************************************************************
 ** void CGame::create_screen_shot()										(snoopy)									**
 **  description			:: Fixed Screen Shots																		**
@@ -4993,38 +4952,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 	short dialog_x = 0, dialog_y = 0;
 	direction move_dir = direction{};
 
-	// Fixed by Snoopy
-	if ((on_game()->m_is_observer_commanded == false) && (on_game()->m_is_observer_mode == true))
-	{
-		// Edge panning reads the world mouse: in stretch the world's edges are the window's, past the UI rect
-		const hb::shared::geometry::GamePoint world_mouse = hb::client::world_mouse();
-		const short edge_x = static_cast<short>(world_mouse.x);
-		const short edge_y = static_cast<short>(world_mouse.y);
-		if ((edge_x == 0) && (edge_y == 0) && (m_Camera.get_destination_x() > 32 * VIEW_TILE_WIDTH()) && (m_Camera.get_destination_y() > 32 * VIEW_TILE_HEIGHT()))
-			send_game_packet(hb::net::make_panning_request(8));
-		else if ((edge_x == LOGICAL_MAX_X()) && (edge_y == 0) && (m_Camera.get_destination_x() < 32 * m_map_data->m_map_size_x - 32 * VIEW_TILE_WIDTH()) && (m_Camera.get_destination_y() > 32 * VIEW_TILE_HEIGHT()))
-			send_game_packet(hb::net::make_panning_request(2));
-		else if ((edge_x == LOGICAL_MAX_X()) && (edge_y == LOGICAL_MAX_Y()) && (m_Camera.get_destination_x() < 32 * m_map_data->m_map_size_x - 32 * VIEW_TILE_WIDTH()) && (m_Camera.get_destination_y() < 32 * m_map_data->m_map_size_y - 32 * VIEW_TILE_HEIGHT()))
-			send_game_packet(hb::net::make_panning_request(4));
-		else if ((edge_x == 0) && (edge_y == LOGICAL_MAX_Y()))
-			send_game_packet(hb::net::make_panning_request(6));
-		else if ((edge_x == 0) && (m_Camera.get_destination_x() > 32 * VIEW_TILE_WIDTH()))
-			send_game_packet(hb::net::make_panning_request(7));
-		else if ((edge_x == LOGICAL_MAX_X()) && (m_Camera.get_destination_x() < 32 * m_map_data->m_map_size_x - 32 * VIEW_TILE_WIDTH()))
-			send_game_packet(hb::net::make_panning_request(3));
-		else if ((edge_y == 0) && (m_Camera.get_destination_y() > 32 * VIEW_TILE_HEIGHT()))
-			send_game_packet(hb::net::make_panning_request(1));
-		else if ((edge_y == LOGICAL_MAX_Y()) && (m_Camera.get_destination_y() < 32 * m_map_data->m_map_size_y - 32 * VIEW_TILE_HEIGHT()))
-			send_game_packet(hb::net::make_panning_request(5));
-		else return;
-
-		on_game()->m_is_observer_commanded = true;
-		m_arrow_pressed = 0;
-		return;
-	}
-
-	if (on_game()->m_is_observer_mode == true) return;
-
 	if (hb::shared::input::is_alt_down()) // [ALT]
 		m_player->m_super_attack_mode = true;
 	else m_player->m_super_attack_mode = false;
@@ -6013,7 +5940,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	std::string text, prev_location;
 
 	char map_filename[32]{};
-	bool is_observer = false;
 	uint32_t file_size = 0;
 
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
@@ -6106,7 +6032,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 		break;
 	}
 	m_player->m_contribution = pkt->contribution;
-	is_observer = pkt->observer_mode != 0;
 	m_player->m_hp = pkt->hp;
 	m_discount = static_cast<char>(pkt->discount);
 
@@ -6164,13 +6089,10 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	});
 #endif
 
-	if (is_observer == false)
-	{
-		m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-			m_player->m_playerAppearance, // v1.4
-			m_player->m_playerStatus, m_player->m_player_name,
-			Type::stop, 0, 0, 0);
-	}
+	m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+		m_player->m_playerAppearance, // v1.4
+		m_player->m_playerStatus, m_player->m_player_name,
+		Type::stop, 0, 0, 0);
 
 	m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
 	read_map_data(pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor, map_data_size);

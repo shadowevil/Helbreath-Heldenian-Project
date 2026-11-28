@@ -419,12 +419,7 @@ void Screen_OnGame::hotkey_escape()
 			return;
 		}
 
-		if ((m_is_observer_mode == true) && (hb::shared::input::is_shift_down())) {
-			if (m_logout_count == -1) { m_logout_count = 1; m_logout_count_time = GameClock::get_time_ms(); }
-			get_dialog_box_manager().disable_dialog_box(DialogBoxId::SystemMenu);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		}
-		else if (m_logout_count != -1) {
+		if (m_logout_count != -1) {
 			if (m_game->m_force_disconn == false) {
 				m_logout_count = -1;
 				m_game->add_event_list(DLGBOX_CLICK_SYSMENU2, 10);

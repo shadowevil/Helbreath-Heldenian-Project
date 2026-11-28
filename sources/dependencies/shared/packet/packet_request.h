@@ -35,11 +35,6 @@ namespace net {
 		int32_t teleport_id;
 	};
 
-	struct HB_PACKED PacketRequestPanning : packet_base {
-		PacketHeader header;
-		uint8_t dir;
-	};
-
 	struct HB_PACKED PacketRequestSetItemPos : packet_base {
 		PacketHeader header;
 		uint8_t dir;
@@ -69,7 +64,7 @@ namespace net {
 		char player[hb::shared::limits::CharNameLen];
 		char account[hb::shared::limits::AccountNameLen];
 		char password[hb::shared::limits::AccountPassLen];
-		uint8_t is_observer;
+		uint8_t reserved_slot; // was is_observer (HH-0246): kept so the wire layout is unchanged; sent as 0, ignored on read
 		char server[20];
 		uint8_t padding;
 	};
@@ -221,7 +216,6 @@ namespace net {
 		"WithTime and WithString must share the base and v1-v3");
 
 	// The other request wire sizes: the server refuses a request shorter than its struct (HH-0211).
-	static_assert(sizeof(PacketRequestPanning) == 7, "PacketRequestPanning wire size changed");
 	static_assert(sizeof(PacketRequestSetItemPos) == 11, "PacketRequestSetItemPos wire size changed");
 	static_assert(sizeof(PacketCommandCheckConnection) == 17, "PacketCommandCheckConnection wire size changed");
 	static_assert(sizeof(PacketRequestLevelUpSettings) == 18, "PacketRequestLevelUpSettings wire size changed");

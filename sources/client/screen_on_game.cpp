@@ -169,8 +169,6 @@ void Screen_OnGame::on_initialize()
     m_quest.y = 0;
     m_quest.range = 0;
     m_quest.is_quest_completed = false;
-    m_is_observer_mode = false;
-    m_is_observer_commanded = false;
     m_special_ability_setting_time = 0;
     m_is_f1_help_window_enabled = false;
     for (int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
@@ -566,14 +564,6 @@ void Screen_OnGame::on_update()
 
     m_game->m_Camera.update(m_time);
 
-    // Observer mode camera (additional updates for keyboard-driven movement)
-    if (m_is_observer_mode) {
-        if ((m_time - m_game->m_observer_cam_time) > 25) {
-            m_game->m_observer_cam_time = m_time;
-            m_game->m_Camera.update(m_time);
-        }
-    }
-
     // Glare color shift — triangle wave: 0..200..0 over 4 seconds.
     // Used as a channel reduction for non-primary colors in additive glare rendering.
     // Range 0-200 matches original DDraw proportion (0-25 on 5-bit channels ≈ 81%).
@@ -606,32 +596,29 @@ void Screen_OnGame::on_render()
     // This ensures viewport and entity position use the same motion offset.
     // The camera takes the player's exact slide position (HH-0239 C3); its whole-pixel origin is floored and the
     // remainder is the camera's sub-pixel part (exactly 0 at rest: whole tiles plus a zero offset).
-    if (!m_is_observer_mode)
+    int playerDX = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
+    int playerDY = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
+    if (playerDX >= 0 && playerDX < MapDataSizeX && playerDY >= 0 && playerDY < MapDataSizeY)
     {
-        int playerDX = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
-        int playerDY = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
-        if (playerDX >= 0 && playerDX < MapDataSizeX && playerDY >= 0 && playerDY < MapDataSizeY)
+        // Only apply motion offset when alive — dead players don't move,
+        // but NPCs walking over the corpse tile update its motion state
+        double camX = (m_game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16;
+        double camY = (m_game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16;
+        if (m_game->m_player->m_hp > 0)
         {
-            // Only apply motion offset when alive — dead players don't move,
-            // but NPCs walking over the corpse tile update its motion state
-            double camX = (m_game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16;
-            double camY = (m_game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16;
-            if (m_game->m_player->m_hp > 0)
-            {
-                const auto& motion = m_game->m_map_data->m_data[playerDX][playerDY].m_motion;
-                camX += motion.m_current_offset_x;
-                camY += motion.m_current_offset_y;
-            }
-            m_game->m_Camera.snap_to(camX, camY);
-
-            // Recalculate viewport to match snapped camera
-            int val = m_game->m_Camera.get_x() - (m_pivot_x * 32);
-            m_sDivX = val / 32;
-            m_sModX = val % 32;
-            val = m_game->m_Camera.get_y() - (m_pivot_y * 32);
-            m_sDivY = val / 32;
-            m_sModY = val % 32;
+            const auto& motion = m_game->m_map_data->m_data[playerDX][playerDY].m_motion;
+            camX += motion.m_current_offset_x;
+            camY += motion.m_current_offset_y;
         }
+        m_game->m_Camera.snap_to(camX, camY);
+
+        // Recalculate viewport to match snapped camera
+        int val = m_game->m_Camera.get_x() - (m_pivot_x * 32);
+        m_sDivX = val / 32;
+        m_sModX = val % 32;
+        val = m_game->m_Camera.get_y() - (m_pivot_y * 32);
+        m_sDivY = val / 32;
+        m_sModY = val % 32;
     }
 
     // Apply camera shake after position snap so it affects rendering

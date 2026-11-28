@@ -98,13 +98,4 @@ inline PacketCommandCastMagic make_cast_magic(int16_t player_x, int16_t player_y
 	return pkt;
 }
 
-// Build a panning request packet.
-inline PacketRequestPanning make_panning_request(uint8_t dir)
-{
-	PacketRequestPanning pkt{};
-	pkt.header.msg_id = hb::shared::net::MsgId::RequestPanning;
-	pkt.dir = dir;
-	return pkt;
-}
-
 } // namespace hb::net

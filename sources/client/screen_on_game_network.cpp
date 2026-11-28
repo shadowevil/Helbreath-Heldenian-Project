@@ -67,10 +67,6 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		m_game->retrieve_item_handler(data, msg_size);
 		return true;
 
-	case MsgId::ResponsePanning:
-		m_game->response_panning_handler(data, msg_size);
-		return true;
-
 	case MSGID_RESPONSE_SHOP_CONTENTS:
 		shop_manager::get().handle_response(data, msg_size);
 		return true;

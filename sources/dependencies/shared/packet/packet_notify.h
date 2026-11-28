@@ -224,11 +224,6 @@ namespace net {
 		uint8_t enabled;
 	};
 
-	struct HB_PACKED PacketNotifyObserverMode {
-		PacketHeader header;
-		int16_t enabled;
-	};
-
 	struct HB_PACKED PacketNotifyCrusade {
 		PacketHeader header;
 		int32_t crusade_mode;

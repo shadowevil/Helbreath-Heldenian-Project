@@ -279,7 +279,6 @@ public:
 	int   m_max_attack_power_l;
 
 	bool  m_is_neutral;
-	bool  m_is_observer_mode;
 
 	int   m_special_event_id;
 

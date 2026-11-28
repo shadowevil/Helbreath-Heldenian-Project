@@ -348,7 +348,6 @@ public:
 	void join_party_handler(int client_h, int v1, const char * member_name);
 	void request_shop_contents_handler(int client_h, char* data, std::size_t msg_size);
 	void request_restart_handler(int client_h);
-	int request_panning_map_data_request(int client_h, char* data, std::size_t msg_size);
 	void request_check_account_password_handler(char * data, size_t msg_size);
 	void request_noticement_handler(int client_h, char * data);
 
