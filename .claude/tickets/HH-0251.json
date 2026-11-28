@@ -1,7 +1,7 @@
 {
   "id": "HH-0251",
   "summary": "HH-0248 C2: /invis and setadmin re-run the reconcile for both sides",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:47Z",
-  "updated": "2026-11-28T07:09:24Z",
+  "updated": "2026-11-28T07:22:00Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "582570d4"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0248"
     ]
   },
-  "body": "Cycle C2 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C2. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**From the C1 review, 2026-11-28:** after any online admin level change, call `entity_stream::reconcile_viewer(*game, client_h)` as well, so the changed player's own view is re-run whether or not it is invisible (`cmd_set_admin.cpp:17-30`). This is the viewer side HH-0241 missed.\n"
+  "body": "Cycle C2 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C2. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**From the C1 review, 2026-11-28:** after any online admin level change, call `entity_stream::reconcile_viewer(*game, client_h)` as well, so the changed player's own view is re-run whether or not it is invisible (`cmd_set_admin.cpp:17-30`). This is the viewer side HH-0241 missed.\n\n**C2, 2026-11-28 (editor):** checkpoint 4a9059d9, server only, wire unchanged.\n- `game_cmd_invis.cpp`: /invis toggles the flag, then `reconcile_subject`, then a state publish (refreshes the invisible + GM status for viewers that kept the player, and the owner). The explicit Reject and both `reintroduce_player` calls are gone.\n- `cmd_set_admin.cpp`: `apply_online_admin_level` sets the level, runs `reconcile_subject` when invisible, and always `reconcile_viewer` (the viewer side HH-0241 missed).\n- `reintroduce_player` removed from `entity_stream.h/.cpp` (no callers, d-049).\n- Spell invisibility untouched (no ruling).\n- Windows Debug server build: passed (0 warnings, 0 errors). Linux: see report.\n- Live checks (unverified): /invis on and off with two admin levels; setadmin raising and lowering a viewer past an invisible admin, typed at the console.\n\n**Committed, 2026-11-28 (pm):** 582570d4.\n- Opus review PASS WITH FIXES: the order and the invariant were verified. A lower viewer is never re-added; setadmin handles both sides, self and offline. The stale reconcile() comment is fixed (pm).\n- Windows and Linux server builds pass.\n- Pending: the live /invis check with two admin levels, and the console setadmin check.\n"
 }
