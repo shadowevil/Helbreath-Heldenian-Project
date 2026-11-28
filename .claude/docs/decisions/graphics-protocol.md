@@ -14,3 +14,10 @@
 - Quote: "We should batch draw calls to get it below 1ms" (about the measured 6.45 ms tile loop, one draw call per tile, ~700 a frame).
 - Decided: the map tile stage is batched through the graphics protocol and must take under 1 ms per frame, measured with frame_trace.
 - Recorded in: HH-0239 (cycle C4).
+
+## d-066 The camera moves by sub-pixels: smooth over crisp while moving
+
+- Date: 2026-11-27.
+- Quote: "Smooth, keep it" (asked after trying the deployed C3 camera: is it smooth, and is moving at 1x too soft? The options were to keep the continuous sub-pixel shift, or to snap it to whole pixels for sharpness).
+- Decided: the world is composited at the camera's sub-pixel offset at every scale. While moving, the scene may be slightly soft (measured about 11% lower edge strength at 1x) and the followed player up to 0.5 output px off whole pixels. At rest the offset is exactly 0 and frames are pixel-sharp. Do not snap the composite offset to the pixel grid.
+- Recorded in: HH-0239 (C3, 600b83d1).
