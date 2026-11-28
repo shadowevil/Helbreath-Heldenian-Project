@@ -1,7 +1,7 @@
 {
   "id": "HH-0207",
   "summary": "Adopt SDL's minimal, batched NPC/player update protocol",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T17:30:17Z",
-  "updated": "2026-11-28T04:25:51Z",
+  "updated": "2026-11-28T05:04:59Z",
   "links": {
     "commits": [
       "39c97dba",
@@ -246,13 +246,13 @@
     {
       "id": "G7",
       "title": "E6: Debug journal records (entity_updates count, bytes, refusals, fallbacks)",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "client journal records",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-28T05:04:59Z",
           "done": null
         },
         {
