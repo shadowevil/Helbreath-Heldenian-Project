@@ -291,8 +291,24 @@ void action_controller::clear_in_flight()
 	m_in_flight = 0;
 }
 
+uint32_t action_controller::oldest_age_ms(uint32_t now) const
+{
+	if (m_in_flight == 0)
+	{
+		return 0;
+	}
+	const int32_t age = static_cast<int32_t>(now - m_ring[m_ring_head].sent_at); // wrap-safe; never negative below
+	return age > 0 ? static_cast<uint32_t>(age) : 0;
+}
+
 void action_controller::update(uint32_t now)
 {
+	// Age out first, dead or alive: an aged-out request only leaves the ring (no position correction; a reject does
+	// that), and the settle below lifts the awaiting state once the count is under the limit.
+	while (m_in_flight > 0 && oldest_age_ms(now) > in_flight_max_age_ms)
+	{
+		pop_oldest();
+	}
 	if (m_state == controller_state::locked)
 	{
 		return;

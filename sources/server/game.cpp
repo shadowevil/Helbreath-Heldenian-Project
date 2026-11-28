@@ -38,6 +38,7 @@
 #include "game/action/action_timing.h"
 #include "action/action_pipeline.h"
 #include "action/health.h"
+#include "action/motion_reply.h"
 #include "action/reactions.h"
 #include "item/item_attributes.h"
 #include "object_id_range.h"
@@ -1178,7 +1179,18 @@ void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size
 {
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
-	if (m_client_list[client_h]->m_is_killed) return;
+	if (m_client_list[client_h]->m_is_killed)
+	{
+		// A dead player's request still gets its reply, so the client's in-flight count drains (HH-0243). The reason
+		// is the existing `invalid` (the server could not run it); the client treats it as a stop.
+		const auto* dead_base = hb::net::PacketCast<hb::net::PacketCommandMotionBase>(data, msg_size);
+		if (dead_base)
+		{
+			hb::server::action::motion_reply::reject(*this, client_h, dead_base->seq,
+				hb::shared::action::motion_reject::invalid, 0, false);
+		}
+		return;
+	}
 
 	// Every cast below takes the received size, so a short request is refused rather than read past its end (into the
 	// previous message's bytes left in the buffer). A refused request gets no reply: a short base has no seq to echo.

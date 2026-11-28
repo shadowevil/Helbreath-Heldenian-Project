@@ -64,6 +64,11 @@ struct in_flight_request
 	uint32_t sent_at = 0; // client ms
 };
 
+// A request unanswered this long is forgotten (HH-0243), so the count drains when a reply never comes. Well inside the
+// lag watchdog's window (7 checks 2 s apart), past any reply a slow server still sends; a reply that arrives later is
+// stale and moves nothing.
+constexpr uint32_t in_flight_max_age_ms = 3000;
+
 // A turn in place, a refused request or a spell target click: the next command waits this long after the last send.
 // The server's failed_move_cost_ms is 95% of it.
 constexpr uint32_t turn_floor_ms = 100;
@@ -128,8 +133,14 @@ public:
 	// Forget the requests in flight: clears the ring (a teleport is requested).
 	void clear_in_flight();
 
-	// Per frame: ends a finished action and starts its hold.
+	// Per frame: forgets requests older than in_flight_max_age_ms, ends a finished action and starts its hold.
 	void update(uint32_t now);
+
+	// Age in ms of the oldest request in flight, 0 when none.
+	[[nodiscard]] uint32_t oldest_age_ms(uint32_t now) const;
+
+	// The lock is the death lock (on_killed).
+	[[nodiscard]] bool is_dead() const { return m_state == controller_state::locked; }
 
 	[[nodiscard]] controller_state::type state() const { return m_state; }
 

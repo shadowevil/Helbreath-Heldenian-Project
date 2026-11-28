@@ -1902,6 +1902,10 @@ void CGame::on_timer()
 				m_net_lag_count++;
 				if (m_net_lag_count >= 7)
 				{
+					const auto& lag_action = m_player->m_Controller.action();
+					hb::logger::warn("Lag watchdog: closing link, in_flight={} oldest_age_ms={} hp={} dead={}",
+						static_cast<int>(lag_action.in_flight()), lag_action.oldest_age_ms(time), m_player->m_hp,
+						lag_action.is_dead());
 					change_game_mode(GameMode::ConnectionLost);
 					game_link().close();
 					return;
@@ -4853,13 +4857,14 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 
 	case Confirm::MotionReject:
 	{
-		if (m_player->m_hp <= 0) return;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseMotionReject>(packet_data, msg_size);
 		if (!pkt) return;
 		// Stale: the answer to a request already given up (sent before an earlier reject or a teleport). The
-		// earlier reject has placed the player; this one must not move it again.
+		// earlier reject has placed the player; this one must not move it again. Retired before the HP check, so a
+		// reject always drains its request (HH-0243).
 		const std::optional<hb::client::action::in_flight_request> rejected = controller.retire(pkt->seq);
 		if (!rejected) return;
+		if (m_player->m_hp <= 0) return; // dead: the request is cleared, the player is not moved
 		namespace action = hb::client::action;
 
 		// The drawn position, from the server tile's centre: the predicted tile plus its slide at the map's frame time
