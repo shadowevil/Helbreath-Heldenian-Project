@@ -1,9 +1,10 @@
 // action_handlers.h: the client's row per action (HH-0265 C5, the action-handler registry).
 //
 // The shared row (game/action/action_def.h) holds what both sides agree on; this row holds what only the client does
-// with an action: which renderer function draws an entity performing it, whether the focus highlight redraws it, how
-// the client reacts when an entity update carries it, and whether a polymorphed player may send it. The draw and event
-// bodies stay where they are (CPlayerRenderer, CNpcRenderer, CGame); the rows only pick them.
+// with an action: how the local player performs it as a command, which renderer function draws an entity performing
+// it, whether the focus highlight redraws it, how the client reacts when an entity update carries it, and whether a
+// polymorphed player may send it. The bodies stay where they are (CGame, CPlayerRenderer, CNpcRenderer); the rows only
+// pick them.
 //
 // The fields are member pointers, so this header includes the classes they point into: MSVC picks a member pointer's
 // size from the complete class, and every file must see the same one.
@@ -24,10 +25,16 @@ using player_draw_fn = hb::shared::sprite::BoundRect (CPlayerRenderer::*)(int in
 using npc_draw_fn = hb::shared::sprite::BoundRect (CNpcRenderer::*)(int indexX, int indexY, int sX, int sY,
 	bool trans, uint32_t time);
 using event_fn = void (CGame::*)(const entity_event& ev);
+using execute_fn = void (CGame::*)(uint16_t action_type);
 
 struct action_handler
 {
 	int id; // hb::shared::action::Type value
+
+	// process_motion_commands runs it for the local player's current command, after the shared checks (dead, locked,
+	// in flight, polymorph, knockback): checks, turn, send, predict, set_owner, begin, in the block's own order.
+	// nullptr = the command does nothing there (stop, the reactions, NullAction).
+	execute_fn execute;
 
 	// Draws a player or an NPC performing the action. nullptr = not drawn (NullAction). Both are set or neither.
 	player_draw_fn draw_player;

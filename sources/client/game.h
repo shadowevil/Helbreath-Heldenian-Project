@@ -373,6 +373,13 @@ public:
 	bool process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	bool process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	void process_motion_commands(uint16_t action_type);
+	// process_motion_commands' per-command blocks (the client action rows' execute, HH-0265 C6); action_type is the
+	// clicked attack type
+	void execute_step(uint16_t action_type);     // Move, Run, DamageMove
+	void execute_swing(uint16_t action_type);    // Attack
+	void execute_dash(uint16_t action_type);     // AttackMove
+	void execute_get_item(uint16_t action_type); // GetItem
+	void execute_cast(uint16_t action_type);     // Magic
 	void on_game_socket_event();  // dispatches the game link's events from the network thread
 	void dispatch_link_events(ServerType server);
 	void handle_key_down(KeyCode key);

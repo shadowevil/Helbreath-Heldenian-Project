@@ -5626,14 +5626,6 @@ void CGame::process_motion_commands(uint16_t action_type)
 	// the teleport tile or sending stale movement to the server.
 	if (teleport_manager::get().is_active()) return;
 
-	direction move_dir = direction{};
-	std::string dest_name;
-	short dest_owner_type = 0;
-	hb::shared::entity::PlayerStatus dest_owner_status;
-	bool has_owner = false;
-	std::string text;
-
-
 	if (m_player->m_Controller.get_command() != Type::stop)
 	{
 		if (m_player->m_hp <= 0) return;
@@ -5693,220 +5685,246 @@ void CGame::process_motion_commands(uint16_t action_type)
 			m_player->m_damage_move_amount = 0;
 		}
 
-		switch (m_player->m_Controller.get_command()) {
-		case Type::Run:
-		case Type::Move:
-		case Type::DamageMove: // v1.43
-
-			if (m_player->m_paralyze) return;
-			has_owner = m_map_data->get_owner(m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), dest_name, &dest_owner_type, &dest_owner_status, &m_comm_object_id); // v1.4
-
-			if ((m_player->m_player_x == m_player->m_Controller.get_destination_x()) && (m_player->m_player_y == m_player->m_Controller.get_destination_y()))
-			{
-				m_player->m_Controller.set_command(Type::stop);
-				// Apply pending stop direction if set (from right-click while moving)
-				direction pending_dir = m_player->m_Controller.get_pending_stop_dir();
-				if (pending_dir != 0)
-				{
-					m_player->m_player_dir = pending_dir;
-					send_motion(Type::stop, pending_dir);
-					m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
-						m_player->m_player_type, pending_dir, m_player->m_playerAppearance,
-						m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
-					m_player->m_Controller.clear_pending_stop_dir();
-				}
-			}
-			else if ((abs(m_player->m_player_x - m_player->m_Controller.get_destination_x()) <= 1) && (abs(m_player->m_player_y - m_player->m_Controller.get_destination_y()) <= 1) &&
-				(has_owner == true) && (dest_owner_type != 0))
-				m_player->m_Controller.set_command(Type::stop);
-			else if ((abs(m_player->m_player_x - m_player->m_Controller.get_destination_x()) <= 2) && (abs(m_player->m_player_y - m_player->m_Controller.get_destination_y()) <= 2) &&
-				(m_map_data->m_tile[m_player->m_Controller.get_destination_x()][m_player->m_Controller.get_destination_y()].m_bIsMoveAllowed == false))
-				m_player->m_Controller.set_command(Type::stop);
-			else
-			{
-				// After a swing or a cast, walking waits out the post-action hold (the command stays, so a held button
-				// walks on once it ends). A knockback (DamageMove) never waits.
-				if ((m_player->m_Controller.get_command() != Type::DamageMove)
-					&& !m_player->m_Controller.action().can_move(GameClock::get_time_ms()))
-					return;
-				if (m_player->m_Controller.get_command() == Type::Move)
-				{
-					if (config_manager::get().is_running_mode_enabled() || hb::shared::input::is_shift_down()) m_player->m_Controller.set_command(Type::Run);
-				}
-				if (m_player->m_Controller.get_command() == Type::Run)
-				{
-					if ((config_manager::get().is_running_mode_enabled() == false) && (hb::shared::input::is_shift_down() == false)) m_player->m_Controller.set_command(Type::Move);
-					if (m_player->m_sp < 1) m_player->m_Controller.set_command(Type::Move);
-				}
-
-				move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true);
-				// Snoopy: Illusion Movement
-				if ((m_illusion_mvt == true) && (m_player->m_Controller.get_command() != Type::DamageMove))
-				{
-					move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true, true);
-				}
-				if (move_dir != 0)
-				{
-					// Cancel logout countdown on movement
-					if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
-					{
-						on_game()->m_logout_count = -1;
-						add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
-					}
-
-					send_step(m_player->m_Controller.get_command(), move_dir);
-				}
-			}
-
-			if (m_player->m_Controller.get_command() == Type::DamageMove)
-			{
-				on_game()->m_is_get_pointing_mode = false;
-				on_game()->m_point_command_type = -1;
-				clear_skill_using_status();
-				m_player->m_Controller.set_command(Type::stop);
-			}
-			break;
-
-		case Type::Attack:
-			move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y());
-			// Snoopy: Illusion movement
-			if (m_illusion_mvt == true)
-			{
-				move_dir = static_cast<direction>(move_dir + 4);
-				if (move_dir > 8) move_dir = static_cast<direction>(move_dir - 8);
-			}
-			if (move_dir != 0)
-			{
-				// Cancel logout countdown on attack
-				if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
-				{
-					on_game()->m_logout_count = -1;
-					add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
-				}
-
-				if ((action_type == 2) || (action_type == 25))
-				{
-					if (has_item_with_sub_type(hb::shared::item::item_sub_type::ammo) == false)
-						action_type = 0;
-				}
-				m_player->m_player_dir = move_dir;
-				m_last_attack_target_id = m_comm_object_id;
-				send_motion(Type::Attack, move_dir, motion_payload{
-					.target_x = static_cast<int16_t>(m_player->m_Controller.get_destination_x()),
-					.target_y = static_cast<int16_t>(m_player->m_Controller.get_destination_y()),
-					.attack_type = static_cast<int16_t>(action_type),
-					.target_id = static_cast<uint16_t>(m_comm_object_id)});
-				m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-					m_player->m_playerAppearance,
-					m_player->m_playerStatus, m_player->m_player_name,
-					Type::Attack,
-					m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
-				m_player->m_Controller.action().begin(Type::Attack, GameClock::get_time_ms(), action_timing(*m_player));
-			}
-			m_player->m_Controller.set_command(Type::stop);
-			break;
-
-		case Type::AttackMove:
-			if (m_player->m_paralyze) return;
-			has_owner = m_map_data->get_owner(m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), dest_name, &dest_owner_type, &dest_owner_status, &m_comm_object_id);
-			if ((m_player->m_player_x == m_player->m_Controller.get_destination_x()) && (m_player->m_player_y == m_player->m_Controller.get_destination_y()))
-				m_player->m_Controller.set_command(Type::stop);
-			else if ((abs(m_player->m_player_x - m_player->m_Controller.get_destination_x()) <= 1) && (abs(m_player->m_player_y - m_player->m_Controller.get_destination_y()) <= 1) &&
-				(has_owner == true) && (dest_owner_type != 0))
-				m_player->m_Controller.set_command(Type::stop);
-			else
-			{
-				move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true);
-				// Snoopy: Illusion mvt
-				if (m_illusion_mvt == true)
-				{
-					move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true, true);
-				}
-				if (move_dir != 0)
-				{
-					// Cancel logout countdown on attack-move
-					if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
-					{
-						on_game()->m_logout_count = -1;
-						add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
-					}
-
-					m_player->m_player_dir = move_dir;
-					m_last_attack_target_id = m_comm_object_id;
-					send_motion(Type::AttackMove, move_dir, motion_payload{
-						.target_x = static_cast<int16_t>(m_player->m_Controller.get_destination_x()),
-						.target_y = static_cast<int16_t>(m_player->m_Controller.get_destination_y()),
-						.attack_type = static_cast<int16_t>(action_type),
-						.target_id = static_cast<uint16_t>(m_comm_object_id)});
-					switch (move_dir) {
-					case direction::north:	m_player->m_player_y--; break;
-					case direction::northeast:	m_player->m_player_y--; m_player->m_player_x++;	break;
-					case direction::east:	m_player->m_player_x++; break;
-					case direction::southeast:	m_player->m_player_x++; m_player->m_player_y++;	break;
-					case direction::south:	m_player->m_player_y++; break;
-					case direction::southwest:	m_player->m_player_x--; m_player->m_player_y++;	break;
-					case direction::west:	m_player->m_player_x--; break;
-					case direction::northwest:	m_player->m_player_x--; m_player->m_player_y--;	break;
-					default: break;
-					}
-
-					m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-						m_player->m_playerAppearance,
-						m_player->m_playerStatus, m_player->m_player_name,
-						m_player->m_Controller.get_command(), m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
-					m_player->m_Controller.action().begin(Type::AttackMove, GameClock::get_time_ms(), action_timing(*m_player));
-					m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
-				}
-			}
-			m_player->m_Controller.set_command(Type::stop);
-			break;
-
-		case Type::GetItem:
-			// Cancel logout countdown on get item
-			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
-			{
-				on_game()->m_logout_count = -1;
-				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
-			}
-
-			send_motion(Type::GetItem, m_player->m_player_dir);
-			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-				m_player->m_playerAppearance,
-				m_player->m_playerStatus, m_player->m_player_name,
-				Type::GetItem, 0, 0, 0);
-			m_player->m_Controller.action().begin(Type::GetItem, GameClock::get_time_ms(), action_timing(*m_player));
-			m_player->m_Controller.set_command(Type::stop);
-			break;
-
-		case Type::Magic:
-			// Cancel logout countdown on magic cast
-			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
-			{
-				on_game()->m_logout_count = -1;
-				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
-			}
-
-			send_motion(Type::Magic, m_player->m_player_dir, motion_payload{.magic_type = static_cast<int16_t>(m_casting_magic_type)});
-			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-				m_player->m_playerAppearance,
-				m_player->m_playerStatus, m_player->m_player_name,
-				Type::Magic, m_casting_magic_type, 0, 0);
-			m_player->m_Controller.action().begin(Type::Magic, GameClock::get_time_ms(), action_timing(*m_player));
-			// Only enter targeting mode if the cast wasn't interrupted by damage
-			if (on_game()->m_point_command_type >= 100 && on_game()->m_point_command_type < 200)
-				on_game()->m_is_get_pointing_mode = true;
-			m_player->m_Controller.set_command(Type::stop);
-			get_floating_text().remove_by_object_id(m_player->m_player_object_id);
-			{
-				text = std::format("{}!", m_magic_cfg_list[m_casting_magic_type]->m_name);
-				get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, GameClock::get_time_ms(),
-					m_player->m_player_object_id, m_map_data.get());
-			}
-			return;
-
-		default:
-			break;
+		// The command's execute (action/action_handlers.h); stop, the reactions and an id with no row do nothing
+		if (const hb::client::action::action_handler* handler =
+			hb::client::action::find_handler(m_player->m_Controller.get_command());
+			handler != nullptr && handler->execute != nullptr)
+		{
+			(this->*handler->execute)(action_type);
 		}
+	}
+}
+
+// Move, Run and a knockback (DamageMove): one step toward the destination, or stop there
+void CGame::execute_step(uint16_t /*action_type*/)
+{
+	direction move_dir = direction{};
+	std::string dest_name;
+	short dest_owner_type = 0;
+	hb::shared::entity::PlayerStatus dest_owner_status;
+	bool has_owner = false;
+
+	if (m_player->m_paralyze) return;
+	has_owner = m_map_data->get_owner(m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), dest_name, &dest_owner_type, &dest_owner_status, &m_comm_object_id); // v1.4
+
+	if ((m_player->m_player_x == m_player->m_Controller.get_destination_x()) && (m_player->m_player_y == m_player->m_Controller.get_destination_y()))
+	{
+		m_player->m_Controller.set_command(Type::stop);
+		// Apply pending stop direction if set (from right-click while moving)
+		direction pending_dir = m_player->m_Controller.get_pending_stop_dir();
+		if (pending_dir != 0)
+		{
+			m_player->m_player_dir = pending_dir;
+			send_motion(Type::stop, pending_dir);
+			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
+				m_player->m_player_type, pending_dir, m_player->m_playerAppearance,
+				m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
+			m_player->m_Controller.clear_pending_stop_dir();
+		}
+	}
+	else if ((abs(m_player->m_player_x - m_player->m_Controller.get_destination_x()) <= 1) && (abs(m_player->m_player_y - m_player->m_Controller.get_destination_y()) <= 1) &&
+		(has_owner == true) && (dest_owner_type != 0))
+		m_player->m_Controller.set_command(Type::stop);
+	else if ((abs(m_player->m_player_x - m_player->m_Controller.get_destination_x()) <= 2) && (abs(m_player->m_player_y - m_player->m_Controller.get_destination_y()) <= 2) &&
+		(m_map_data->m_tile[m_player->m_Controller.get_destination_x()][m_player->m_Controller.get_destination_y()].m_bIsMoveAllowed == false))
+		m_player->m_Controller.set_command(Type::stop);
+	else
+	{
+		// After a swing or a cast, walking waits out the post-action hold (the command stays, so a held button
+		// walks on once it ends). A knockback (DamageMove) never waits.
+		if ((m_player->m_Controller.get_command() != Type::DamageMove)
+			&& !m_player->m_Controller.action().can_move(GameClock::get_time_ms()))
+			return;
+		if (m_player->m_Controller.get_command() == Type::Move)
+		{
+			if (config_manager::get().is_running_mode_enabled() || hb::shared::input::is_shift_down()) m_player->m_Controller.set_command(Type::Run);
+		}
+		if (m_player->m_Controller.get_command() == Type::Run)
+		{
+			if ((config_manager::get().is_running_mode_enabled() == false) && (hb::shared::input::is_shift_down() == false)) m_player->m_Controller.set_command(Type::Move);
+			if (m_player->m_sp < 1) m_player->m_Controller.set_command(Type::Move);
+		}
+
+		move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true);
+		// Snoopy: Illusion Movement
+		if ((m_illusion_mvt == true) && (m_player->m_Controller.get_command() != Type::DamageMove))
+		{
+			move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true, true);
+		}
+		if (move_dir != 0)
+		{
+			// Cancel logout countdown on movement
+			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
+			{
+				on_game()->m_logout_count = -1;
+				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+			}
+
+			send_step(m_player->m_Controller.get_command(), move_dir);
+		}
+	}
+
+	if (m_player->m_Controller.get_command() == Type::DamageMove)
+	{
+		on_game()->m_is_get_pointing_mode = false;
+		on_game()->m_point_command_type = -1;
+		clear_skill_using_status();
+		m_player->m_Controller.set_command(Type::stop);
+	}
+}
+
+// Attack: one swing at the destination tile
+void CGame::execute_swing(uint16_t action_type)
+{
+	direction move_dir = direction{};
+
+	move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y());
+	// Snoopy: Illusion movement
+	if (m_illusion_mvt == true)
+	{
+		move_dir = static_cast<direction>(move_dir + 4);
+		if (move_dir > 8) move_dir = static_cast<direction>(move_dir - 8);
+	}
+	if (move_dir != 0)
+	{
+		// Cancel logout countdown on attack
+		if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
+		{
+			on_game()->m_logout_count = -1;
+			add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+		}
+
+		if ((action_type == 2) || (action_type == 25))
+		{
+			if (has_item_with_sub_type(hb::shared::item::item_sub_type::ammo) == false)
+				action_type = 0;
+		}
+		m_player->m_player_dir = move_dir;
+		m_last_attack_target_id = m_comm_object_id;
+		send_motion(Type::Attack, move_dir, motion_payload{
+			.target_x = static_cast<int16_t>(m_player->m_Controller.get_destination_x()),
+			.target_y = static_cast<int16_t>(m_player->m_Controller.get_destination_y()),
+			.attack_type = static_cast<int16_t>(action_type),
+			.target_id = static_cast<uint16_t>(m_comm_object_id)});
+		m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+			m_player->m_playerAppearance,
+			m_player->m_playerStatus, m_player->m_player_name,
+			Type::Attack,
+			m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
+		m_player->m_Controller.action().begin(Type::Attack, GameClock::get_time_ms(), action_timing(*m_player));
+	}
+	m_player->m_Controller.set_command(Type::stop);
+}
+
+// AttackMove: a dash one tile toward the destination with a swing
+void CGame::execute_dash(uint16_t action_type)
+{
+	direction move_dir = direction{};
+	std::string dest_name;
+	short dest_owner_type = 0;
+	hb::shared::entity::PlayerStatus dest_owner_status;
+	bool has_owner = false;
+
+	if (m_player->m_paralyze) return;
+	has_owner = m_map_data->get_owner(m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), dest_name, &dest_owner_type, &dest_owner_status, &m_comm_object_id);
+	if ((m_player->m_player_x == m_player->m_Controller.get_destination_x()) && (m_player->m_player_y == m_player->m_Controller.get_destination_y()))
+		m_player->m_Controller.set_command(Type::stop);
+	else if ((abs(m_player->m_player_x - m_player->m_Controller.get_destination_x()) <= 1) && (abs(m_player->m_player_y - m_player->m_Controller.get_destination_y()) <= 1) &&
+		(has_owner == true) && (dest_owner_type != 0))
+		m_player->m_Controller.set_command(Type::stop);
+	else
+	{
+		move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true);
+		// Snoopy: Illusion mvt
+		if (m_illusion_mvt == true)
+		{
+			move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true, true);
+		}
+		if (move_dir != 0)
+		{
+			// Cancel logout countdown on attack-move
+			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
+			{
+				on_game()->m_logout_count = -1;
+				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+			}
+
+			m_player->m_player_dir = move_dir;
+			m_last_attack_target_id = m_comm_object_id;
+			send_motion(Type::AttackMove, move_dir, motion_payload{
+				.target_x = static_cast<int16_t>(m_player->m_Controller.get_destination_x()),
+				.target_y = static_cast<int16_t>(m_player->m_Controller.get_destination_y()),
+				.attack_type = static_cast<int16_t>(action_type),
+				.target_id = static_cast<uint16_t>(m_comm_object_id)});
+			switch (move_dir) {
+			case direction::north:	m_player->m_player_y--; break;
+			case direction::northeast:	m_player->m_player_y--; m_player->m_player_x++;	break;
+			case direction::east:	m_player->m_player_x++; break;
+			case direction::southeast:	m_player->m_player_x++; m_player->m_player_y++;	break;
+			case direction::south:	m_player->m_player_y++; break;
+			case direction::southwest:	m_player->m_player_x--; m_player->m_player_y++;	break;
+			case direction::west:	m_player->m_player_x--; break;
+			case direction::northwest:	m_player->m_player_x--; m_player->m_player_y--;	break;
+			default: break;
+			}
+
+			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+				m_player->m_playerAppearance,
+				m_player->m_playerStatus, m_player->m_player_name,
+				m_player->m_Controller.get_command(), m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
+			m_player->m_Controller.action().begin(Type::AttackMove, GameClock::get_time_ms(), action_timing(*m_player));
+			m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
+		}
+	}
+	m_player->m_Controller.set_command(Type::stop);
+}
+
+// GetItem: pick up what lies under the player
+void CGame::execute_get_item(uint16_t /*action_type*/)
+{
+	// Cancel logout countdown on get item
+	if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
+	{
+		on_game()->m_logout_count = -1;
+		add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+	}
+
+	send_motion(Type::GetItem, m_player->m_player_dir);
+	m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+		m_player->m_playerAppearance,
+		m_player->m_playerStatus, m_player->m_player_name,
+		Type::GetItem, 0, 0, 0);
+	m_player->m_Controller.action().begin(Type::GetItem, GameClock::get_time_ms(), action_timing(*m_player));
+	m_player->m_Controller.set_command(Type::stop);
+}
+
+// Magic: the cast animation of the spell being cast
+void CGame::execute_cast(uint16_t /*action_type*/)
+{
+	std::string text;
+
+	// Cancel logout countdown on magic cast
+	if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
+	{
+		on_game()->m_logout_count = -1;
+		add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+	}
+
+	send_motion(Type::Magic, m_player->m_player_dir, motion_payload{.magic_type = static_cast<int16_t>(m_casting_magic_type)});
+	m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
+		m_player->m_playerAppearance,
+		m_player->m_playerStatus, m_player->m_player_name,
+		Type::Magic, m_casting_magic_type, 0, 0);
+	m_player->m_Controller.action().begin(Type::Magic, GameClock::get_time_ms(), action_timing(*m_player));
+	// Only enter targeting mode if the cast wasn't interrupted by damage
+	if (on_game()->m_point_command_type >= 100 && on_game()->m_point_command_type < 200)
+		on_game()->m_is_get_pointing_mode = true;
+	m_player->m_Controller.set_command(Type::stop);
+	get_floating_text().remove_by_object_id(m_player->m_player_object_id);
+	{
+		text = std::format("{}!", m_magic_cfg_list[m_casting_magic_type]->m_name);
+		get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, GameClock::get_time_ms(),
+			m_player->m_player_object_id, m_map_data.get());
 	}
 }
 
