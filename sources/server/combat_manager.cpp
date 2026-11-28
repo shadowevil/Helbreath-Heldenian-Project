@@ -2,6 +2,9 @@
 #include "game.h"
 #include "owner_type.h"
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include "refusal_log.h"
 #include "status_effect_manager.h"
 #include "war_manager.h"
 #include "skill_manager.h"
@@ -1745,60 +1748,152 @@ EntityRelationship CombatManager::get_player_relationship(int owner_h, int viewe
 	return EntityRelationship::Neutral;
 }
 
+namespace
+{
+	// StormBringer: a long sword with its own normal swing (type 5) and critical (type 30), as the client picks them
+	// (client/combat_system.cpp get_attack_type).
+	constexpr int storm_bringer_id = 845;
+
+	// The item id in the hand the weapon class is read from (CClient::get_equipped_weapon_class), -1 for none.
+	int equipped_weapon_id(const CClient& client)
+	{
+		int slot = client.m_item_equipment_status[to_int(EquipPos::RightHand)];
+		if (slot == -1) slot = client.m_item_equipment_status[to_int(EquipPos::TwoHand)];
+		if (slot == -1 || client.m_item_list[slot] == nullptr) return -1;
+		return client.m_item_list[slot]->m_id_num;
+	}
+
+	// Big mobs and the gate: the client lets any weapon swing at them from 2 tiles (client/action/intent_resolver.cpp
+	// is_large_target, which tests the NPC's owner type).
+	bool is_large_target(short npc_type)
+	{
+		namespace owner = hb::shared::owner;
+		return npc_type == owner::Wyvern || npc_type == owner::FireWyvern || npc_type == owner::Abaddon
+			|| npc_type == owner::Gate;
+	}
+}
+
+// The attack type the server accepts for the player's weapon and mastery: a critical the player cannot make falls
+// back to a plain swing (2.20 _CheckAttackType), and so, since HH-0270 H1, does a critical for another weapon class
+// than the equipped one, a StormBringer type without the StormBringer, and any type the client never sends. The
+// honest set (client/combat_system.cpp get_attack_type, client/game.cpp execute_swing): 0 a bow with no arrows, 1,
+// 2 a bow, 5 the StormBringer, 20-27 the criticals and 30 the StormBringer critical.
 void CombatManager::check_attack_type(int client_h, short* spType)
 {
-	if (m_game->m_client_list[client_h] == 0) return;
-	auto wc = m_game->m_client_list[client_h]->get_equipped_weapon_class();
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return;
+	const auto wc = client->get_equipped_weapon_class();
+	const bool storm_bringer = equipped_weapon_id(*client) == storm_bringer_id;
+	// A critical needs a count left, full mastery of its skill and a weapon of its class.
+	const auto critical_allowed = [&](int skill, bool weapon_fits)
+	{
+		return weapon_fits && client->m_super_attack_left > 0 && client->m_skill_mastery[skill] >= 100;
+	};
+	constexpr short plain_swing = 1;
 
 	switch (*spType) {
+	case 0:
+	case 1:
+		break;
+
 	case 2:
-		// Effect  .
-		if (m_game->m_client_list[client_h]->m_arrow_index == -1) *spType = 0;
-		if (wc != weapon_class::bow) *spType = 1;
+		if (client->m_arrow_index == -1) *spType = 0;
+		if (wc != weapon_class::bow) *spType = plain_swing;
+		break;
+
+	case 5:
+		if (!storm_bringer) *spType = plain_swing;
 		break;
 
 	case 20:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[5] < 100) *spType = 1;
+		if (!critical_allowed(5, wc == weapon_class::none)) *spType = plain_swing;
 		break;
 
 	case 21:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[7] < 100) *spType = 1;
+		if (!critical_allowed(7, wc == weapon_class::dagger || wc == weapon_class::short_sword)) *spType = plain_swing;
 		break;
 
 	case 22:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[9] < 100) *spType = 1;
+		if (!critical_allowed(9, wc == weapon_class::fencing)) *spType = plain_swing;
 		break;
 
 	case 23:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)   *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[8] < 100) *spType = 1;
+		if (!critical_allowed(8, wc == weapon_class::long_sword)) *spType = plain_swing;
 		break;
 
 	case 24:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[10] < 100) *spType = 1;
+		if (!critical_allowed(10, wc == weapon_class::axe)) *spType = plain_swing;
 		break;
 
 	case 25:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 2;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[6] < 100) *spType = 2;
-		if (m_game->m_client_list[client_h]->m_arrow_index == -1)      *spType = 0;
-		if (wc != weapon_class::bow) *spType = 1;
+		if (!critical_allowed(6, true)) *spType = 2;
+		if (client->m_arrow_index == -1) *spType = 0;
+		if (wc != weapon_class::bow) *spType = plain_swing;
 		break;
 
 	case 26:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[14] < 100) *spType = 1;
+		if (!critical_allowed(14, wc == weapon_class::hammer)) *spType = plain_swing;
 		break;
 
 	case 27:
-		if (m_game->m_client_list[client_h]->m_super_attack_left <= 0)  *spType = 1;
-		if (m_game->m_client_list[client_h]->m_skill_mastery[21] < 100) *spType = 1;
+		if (!critical_allowed(21, wc == weapon_class::wand)) *spType = plain_swing;
+		break;
+
+	case 30:
+		if (!storm_bringer) *spType = plain_swing;
+		else if (!critical_allowed(8, true)) *spType = 5;
+		break;
+
+	default:
+	{
+		// No client sends it: a forged packet. Logged, capped per player, and swung as a plain swing.
+		const hb::server::refusal_log_limiter::verdict logged =
+			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<log_channel::security>("{} further attack type refusal(s) not logged for player={}",
+				logged.suppressed, client->m_char_name);
+		}
+		if (logged.log)
+		{
+			hb::logger::warn<log_channel::security>("Attack type refused: IP={} player={} type={}, swung as a plain swing",
+				client->m_ip_address, client->m_char_name, *spType);
+		}
+		*spType = plain_swing;
 		break;
 	}
+	}
+}
+
+bool CombatManager::in_swing_reach(int client_h, short type, short dX, short dY, short owner, char owner_type) const
+{
+	const CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return false;
+	if (type == 2 || type == 25) return true; // bow shots: no melee limit (HH-0267 M1 is separate)
+
+	// The reach per attack type, as the server had it (a superset of the client's in_reach): the StormBringer's
+	// normal swing (type 5) 4 (the client swings it from 3), its critical 5, fencing 4, long sword 3, axe, hammer and
+	// wand 2, the rest 1 (a plain swing with the StormBringer included, such as the forced dash swing). check_attack_type
+	// has already turned a type 5 without the StormBringer into a plain swing.
+	int reach = 1;
+	switch (type)
+	{
+	case 30: reach = 5; break;
+	case 5:
+	case 22: reach = 4; break;
+	case 23: reach = 3; break;
+	case 24:
+	case 26:
+	case 27: reach = 2; break;
+	default: break;
+	}
+	// The client's 2-tile rule for big targets, keyed on the NPC on the target tile.
+	if (owner_type == hb::shared::owner_class::Npc && owner > 0 && owner < MaxNpcs && m_game->m_npc_list[owner] != nullptr
+		&& is_large_target(m_game->m_npc_list[owner]->m_type))
+	{
+		reach = std::max(reach, 2);
+	}
+	return std::abs(client->m_x - dX) <= reach && std::abs(client->m_y - dY) <= reach;
 }
 
 void CombatManager::check_fire_bluring(char map_index, int sX, int sY)

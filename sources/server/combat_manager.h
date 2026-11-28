@@ -41,6 +41,9 @@ public:
 
 	// Attack type helpers
 	void check_attack_type(int client_h, short * spType);
+	// True when the player can land a swing of this attack type from its tile on (dX, dY), which (owner,
+	// owner_type) occupies. Bow shots (types 2 and 25) are not limited here.
+	bool in_swing_reach(int client_h, short type, short dX, short dY, short owner, char owner_type) const;
 	int  get_weapon_skill_type(int client_h);
 	int  get_combo_attack_bonus(int skill, int combo_count);
 

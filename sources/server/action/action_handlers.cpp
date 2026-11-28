@@ -93,21 +93,25 @@ namespace
 		}
 	}
 
-	void pause_magic(CGame&, int, CClient& client, const motion_request&)
+	// The precast: one spell release may follow it (action_state::take_precast).
+	void pause_magic(CGame&, int, CClient& client, const motion_request& request)
 	{
 		client.m_magic_pause_time = true;
+		client.m_action_state.note_precast(request.magic_type, client.m_map_index, client.m_x, client.m_y);
 	}
 
 	// ---- After the broadcast
 
 	// The swing lands from the tile the dash reached. Its answer is ignored: the dash's MoveConfirm is the one reply,
-	// and a swing that cannot land draws no reject.
+	// and a swing that cannot land draws no reject. It is always a plain swing, whatever type the client sent, as
+	// 2.20 forced (wType = 1, "a dash clears the critical flag"): no critical, no bow reach, no count spent (HH-0270 C1).
 	void land_dash_swing(CGame& game, int client_h, const motion_request& request)
 	{
+		constexpr short plain_swing = 1;
 		const CClient* client = game.m_client_list[client_h];
 		if (client != nullptr)
 		{
-			game.client_motion_attack_handler(client_h, client->m_x, client->m_y, request.dx, request.dy, request.type,
+			game.client_motion_attack_handler(client_h, client->m_x, client->m_y, request.dx, request.dy, plain_swing,
 				request.dir, request.target_id, true);
 		}
 	}
@@ -213,7 +217,7 @@ namespace
 
 	constexpr bool reads_magic_fields(const action_handler& row)
 	{
-		return row.payload == magic_payload;
+		return row.before == pause_magic || row.payload == magic_payload;
 	}
 
 	constexpr bool shapes_match_readers()

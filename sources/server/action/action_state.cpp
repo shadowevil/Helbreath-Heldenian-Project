@@ -51,6 +51,42 @@ void action_state::begin(int action, uint32_t now, uint32_t cost_ms)
 	m_started_at = now;
 	m_budget_start = budget_start;
 	m_ends_at = budget_start + std::min(cost_ms, max_action_cost_ms);
+	// Any other action but a turn or a pickup ends the targeting the precast opened. The honest client sends neither
+	// a step nor a swing in between, but a click on its own tile picks up before it leaves targeting mode
+	// (client/game.cpp process_left_click); the release's tile check still holds.
+	namespace Type = hb::shared::action::Type;
+	if (action != Type::Magic && action != Type::stop && action != Type::GetItem)
+	{
+		m_precast = {};
+	}
+}
+
+void action_state::note_precast(int magic_type, char map_index, short x, short y)
+{
+	m_precast = {magic_type, map_index, x, y};
+}
+
+action_state::release_claim action_state::take_precast(int magic_type, uint32_t now, char map_index, short x, short y)
+{
+	const pending_precast precast = m_precast;
+	m_precast = {}; // one release per precast, whatever the verdict
+	if (precast.magic_type < 0)
+	{
+		return release_claim::none_pending;
+	}
+	if (precast.magic_type != magic_type)
+	{
+		return release_claim::wrong_spell;
+	}
+	if (precast.map_index != map_index || precast.x != x || precast.y != y)
+	{
+		return release_claim::moved;
+	}
+	if (!within_budget(now, burst_allowance_ms))
+	{
+		return release_claim::too_early;
+	}
+	return release_claim::taken;
 }
 
 void action_state::interrupt(uint32_t at)

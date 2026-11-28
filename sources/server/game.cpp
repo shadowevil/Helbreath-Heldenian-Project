@@ -4909,7 +4909,7 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 {
 	uint32_t time, exp;
 	int     tdX = 0, tdY = 0;
-	short   owner, abs_x, abs_y;
+	short   owner;
 	char    owner_type;
 	bool    near_attack = false, var_AC = false;
 	short item_index;
@@ -4939,7 +4939,8 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 		}
 
 		m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
-		if ((owner == hb::shared::object_id::ToNpcIndex(target_object_id)) && (m_npc_list[owner] != 0)) {
+		if ((owner_type == hb::shared::owner_class::Npc) && (owner == hb::shared::object_id::ToNpcIndex(target_object_id))
+			&& (m_npc_list[owner] != 0)) {
 			tdX = m_npc_list[owner]->m_x;
 			dX = tdX;
 			tdY = m_npc_list[owner]->m_y;
@@ -4976,45 +4977,25 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 		}
 	}
 
-	abs_x = abs(sX - dX);
-	abs_y = abs(sY - dY);
-	if ((type != 2) && (type < 20)) {
-		if (var_AC == false) {
-			item_index = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-			if (item_index != -1) {
-				if (m_client_list[client_h]->m_item_list[item_index] == 0) return 0;
-				if (m_client_list[client_h]->m_item_list[item_index]->m_id_num == 845) {
-					if ((abs_x > 4) || (abs_y > 4)) type = 0;
-				}
-				else {
-					if ((abs_x > 1) || (abs_y > 1)) type = 0;
-				}
-			}
-			else {
-				if ((abs_x > 1) || (abs_y > 1)) type = 0;
-			}
-		}
-		else {
-			dir = CMisc::get_next_move_dir(sX, sY, dX, dY);
-			if ((m_map_list[m_client_list[client_h]->m_map_index]->check_fly_space_available(
-				sX, static_cast<char>(sY), dir, owner)))
-				type = 0;
-		}
+	// A melee swing (not a bow, not a critical) not aimed at a targeted NPC fails on a two-hand slot that names no item,
+	// as before HH-0270.
+	if ((type != 2) && (type < 20) && (var_AC == false)) {
+		item_index = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
+		if ((item_index != -1) && (m_client_list[client_h]->m_item_list[item_index] == 0)) return 0;
 	}
-	else if (type >= 20) {
-		short max_range;
-		switch (type) {
-		case 30: max_range = 5; break; // StormBlade critical
-		case 22: max_range = 4; break; // Esterk
-		case 23: max_range = 3; break; // Long Sword
-		case 24: max_range = 2; break; // Axe
-		case 26: max_range = 2; break; // Hammer
-		case 27: max_range = 2; break; // Wand
-		case 25: max_range = 0; break; // Bow - ranged, no melee limit
-		default: max_range = 1; break; // Boxing (20), Dagger/SS (21)
-		}
-		if ((max_range > 0) && ((abs_x > max_range) || (abs_y > max_range))) type = 0;
+	// Facing the NPC the target id named on the aimed tile.
+	if (var_AC)
+	{
+		const auto facing = CMisc::get_next_move_dir(sX, sY, dX, dY);
+		if (facing != 0) dir = facing;
 	}
+
+	// Every swing is range-checked against the tile it lands on, a targeted NPC's included (HH-0270 C2: that case used
+	// to call check_fly_space_available, which tested the attacker's own tile and so never refused). Out of reach the
+	// swing still plays but does no damage (type 0), as in 2.20. Not logged: a target that stepped away trips it in
+	// honest play.
+	m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
+	if ((type != 0) && !m_combat_manager->in_swing_reach(client_h, type, dX, dY, owner, owner_type)) type = 0;
 
 	m_skill_manager->clear_skill_using_status(client_h);
 	m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(0, client_h, hb::shared::owner_class::Player, sX, sY);
@@ -5457,6 +5438,59 @@ bool CGame::get_msg_queue(char* pFrom, char* data, size_t* msg_size, int* index,
 	return m_msgQueue.pop(pFrom, data, msg_size, index, key, connection_id);
 }
 
+namespace
+{
+	// A spell release (CommonType::Magic) must follow its precast, an accepted Magic motion of the same spell on the
+	// same tile, and is bounded by the shared action budget, with the same burst allowance as the next motion
+	// (action_state::take_precast, HH-0270 H2). Without a precast a modified client casts with no warning to others and
+	// no window for damage to interrupt it. A refused release is dropped, as the cast gates drop theirs (no mana
+	// spent). The log is capped per player: a timing refusal, which jitter can cause, is a plain note; the others go to
+	// the security log.
+	bool claim_spell_release(CClient* client, short magic_type)
+	{
+		if (client == nullptr)
+		{
+			return false;
+		}
+		using claim = hb::server::action::action_state::release_claim;
+		const claim verdict = client->m_action_state.take_precast(magic_type, GameClock::GetTimeMS(), client->m_map_index,
+			client->m_x, client->m_y);
+		if (verdict == claim::taken)
+		{
+			return true;
+		}
+		client->m_magic_pause_time = false; // no cast in progress for damage to interrupt (player_magic_admit's reset)
+
+		std::string_view reason;
+		switch (verdict)
+		{
+		case claim::none_pending: reason = "no_precast"; break;
+		case claim::wrong_spell:  reason = "wrong_spell"; break;
+		case claim::moved:        reason = "moved_since_precast"; break;
+		case claim::too_early:    reason = "before_cast_time"; break;
+		case claim::taken:        break;
+		}
+		const hb::server::refusal_log_limiter::verdict logged =
+			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<log_channel::security>("{} further spell release refusal(s) not logged for player={}",
+				logged.suppressed, client->m_char_name);
+		}
+		if (logged.log && verdict == claim::too_early)
+		{
+			hb::logger::log("Spell release refused ({}): IP={} player={} magic={}",
+				reason, client->m_ip_address, client->m_char_name, magic_type);
+		}
+		else if (logged.log)
+		{
+			hb::logger::warn<log_channel::security>("Spell release refused ({}): IP={} player={} magic={}",
+				reason, client->m_ip_address, client->m_char_name, magic_type);
+		}
+		return false;
+	}
+} // namespace
+
 void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size)
 {
 	uint16_t command;
@@ -5710,6 +5744,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		// The spell release: its own layout, read whole (a short one is refused and may delete the client)
 		const auto* cast = packet_or_refuse<hb::net::PacketCommandCastMagic>(client_h, data, msg_size);
 		if (cast == nullptr) return;
+		if (!claim_spell_release(m_client_list[client_h], cast->magic_type)) return;
 		m_magic_manager->player_magic_handler(client_h, cast->target_x, cast->target_y, cast->magic_type, false, 0,
 			cast->target_object_id);
 	}

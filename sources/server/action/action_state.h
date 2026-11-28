@@ -112,6 +112,26 @@ public:
 	// (reversed) each knockback's steps also count the opposite way.
 	[[nodiscard]] knockback_claim take_knockback(hb::shared::direction::direction dir, bool reversed, uint32_t now);
 
+	// An accepted Magic motion (the precast) of spell magic_type, on map_index at (x, y): one spell release may follow
+	// it (HH-0270 H2). A later precast replaces it.
+	void note_precast(int magic_type, char map_index, short x, short y);
+
+	enum class release_claim : uint8_t
+	{
+		taken,
+		none_pending, // no precast, or a step, swing, release or later precast has used it up since
+		wrong_spell,  // the release names another spell than the precast showed
+		moved,        // the player is no longer on the precast's map and tile (a teleport)
+		too_early,    // the shared action budget is past its burst allowance (as it would refuse the next motion)
+	};
+
+	// Uses up the pending precast for a release of magic_type made on map_index at (x, y). The release is bounded by
+	// the shared action budget, with the same burst allowance as the next motion, not by a floor of its own: the
+	// honest client sends it only once the cast lock has ended, so it passes for the reason the next motion does, and
+	// a lag stall that delivers precast and release together still fits the allowance. The client's targeting mode
+	// has no time limit, so neither has the precast.
+	[[nodiscard]] release_claim take_precast(int magic_type, uint32_t now, char map_index, short x, short y);
+
 	// This player's cap on refusal log lines.
 	hb::server::refusal_log_limiter& refusal_log() { return m_refusal_log; }
 
@@ -134,6 +154,13 @@ private:
 	};
 	std::array<pending_knockback, max_pending_knockbacks> m_knockbacks{}; // oldest first
 	std::size_t m_knockback_count = 0;
+	struct pending_precast
+	{
+		int magic_type = -1; // -1: none pending
+		char map_index = -1;
+		short x = 0, y = 0;
+	};
+	pending_precast m_precast;
 	hb::server::refusal_log_limiter m_refusal_log;
 
 	// Drops the pending knockbacks whose window has passed.
