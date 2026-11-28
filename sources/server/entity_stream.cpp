@@ -322,8 +322,7 @@ bool append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry,
 	if (!socket.has_open_batch()) game.m_entity_batch_dirty.push_back(viewer_h);
 	// A failure here is the close of the full PREVIOUS batch (the cap), and this entry still goes into a new one, so it
 	// is placed. The entries lost with that batch keep their bits: the send only fails when the queue is full or the
-	// socket is dead, which ends the client, and until C3 a client that misses a body recovers through
-	// request_full_object_data.
+	// socket is dead, which ends the client.
 	log_send_failure(viewer_h, socket.append_batch_entry(shared_net::MsgId::EntityUpdates,
 		std::span<const std::uint8_t>(bytes.data(), size), hb::net::entity_updates_max_bytes, key));
 	return true;
@@ -439,10 +438,11 @@ void publish_entity(CGame& game, action::entity_ref subject, entity_op::type op,
 		}
 
 		// The viewer has just gained the subject. A dying subject appears as a corpse and the dying entry is dropped;
-		// an op that can carry the body carries it (an entity walking in slides in at the edge); any other op follows
-		// an appear without one.
+		// a state is the appear itself (the client finds a state only by a held id, so it cannot place one); an op
+		// that can carry the body carries it (an entity walking in slides in at the edge); any other op follows an
+		// appear without one.
 		bool placed = false;
-		if ((op == entity_op::dying) || (op == entity_op::appear))
+		if ((op == entity_op::dying) || (op == entity_op::appear) || (op == entity_op::state))
 		{
 			placed = append_appear(game, viewer_h, *who, body_of(), (op == entity_op::dying) || who->killed, key);
 		}
@@ -548,20 +548,6 @@ void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject)
 {
 	if ((subject.owner_type == owner_class::Player) && (subject.handle == viewer_h)) return;
 	viewer.m_known_entities.set(wire_id(subject));
-}
-
-void send_full_object(CGame& game, int viewer_h, action::entity_ref subject)
-{
-	// Never more than reconcile would admit: off the map, out of interest or hidden, the viewer gets nothing, as if
-	// the id did not exist. 2.20's RequestFullObjectData had no such check; it is tightened on purpose (HH-0234).
-	CClient* viewer = game.m_client_list[viewer_h];
-	if (viewer == nullptr) return;
-	const auto who = view_of(game, subject);
-	// The viewer's own player is never sent: a stop with the body would put its walking character back on the tile
-	if (!who || is_self(*who, viewer_h) || !visible_to(*who, *viewer, viewer_h)) return;
-
-	if (append_appear(game, viewer_h, *who, make_body(game, *who), who->killed, next_key()))
-		mark_known(*viewer, viewer_h, who->ref);
 }
 
 void flush(CGame& game)

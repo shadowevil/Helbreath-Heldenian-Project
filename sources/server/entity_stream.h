@@ -63,7 +63,7 @@ private:
 
 // Admin invisibility: a viewer of the same or a lower admin level does not see the player at all (the player still
 // sees itself). The one rule for every path that could reveal a player to another (publish, reconcile, map data, the
-// full-object reply, the Debug /traffic chat command).
+// Debug /traffic chat command).
 [[nodiscard]] bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int viewer_h);
 
 // The viewer's interest: same map, and (x, y) within x +-RangeX (12), y +-CenterY (9) of the viewer. This is the core
@@ -108,11 +108,6 @@ void reconcile_viewer(CGame& game, int viewer_h);
 // Records that a map data entry about the subject was written for the viewer (it carries the whole body). The
 // viewer's own player is not recorded.
 void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject);
-
-// Appends one stop entry with the whole body for the subject to the viewer's batch (the reply to
-// request_full_object_data) and records the subject as known. Nothing is sent when the subject does not exist, is
-// out of the viewer's interest or is hidden from it.
-void send_full_object(CGame& game, int viewer_h, action::entity_ref subject);
 
 // Sends every open batch, in the order the clients opened them. Send failures are logged, never acted on: a dead
 // socket is cleaned up by its own read path.

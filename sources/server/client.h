@@ -60,8 +60,6 @@ public:
 	uint32_t m_last_msg_id;
 	uint32_t m_last_msg_time;
 	size_t m_last_msg_size;
-	uint32_t m_last_full_object_id;
-	uint32_t m_last_full_object_time;
 
 	CClient(asio::io_context& ctx);
 	virtual ~CClient();

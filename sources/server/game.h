@@ -382,7 +382,6 @@ public:
 	void restore_player_characteristics(int client_h);
 	int calc_total_weight(int client_h);
 	int get_follower_number(short owner_h, char owner_type);
-	void request_full_object_data(int client_h, char* data, std::size_t msg_size);
 	int calc_max_load(int client_h);
 	void request_civil_right_handler(int client_h, char * data);
 	bool check_limited_user(int client_h);

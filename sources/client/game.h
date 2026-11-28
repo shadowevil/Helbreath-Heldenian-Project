@@ -241,7 +241,6 @@ public:
 	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
 	void load_text_dlg_contents(int type);
 	int  load_text_dlg_contents2(int type);
-	void request_full_object_data(uint16_t object_id);
 	void retrieve_item_handler(char* data, uint32_t msg_size);
 	void civil_right_admission_handler(char* data, uint32_t msg_size);
 	void request_teleport_and_wait_data();

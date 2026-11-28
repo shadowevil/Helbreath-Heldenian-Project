@@ -1965,22 +1965,6 @@ void CGame::add_event_list(const char* txt, char color, bool dup_allow)
 	event_list_manager::get().add_event(txt, color, dup_allow);
 }
 
-void CGame::request_full_object_data(uint16_t object_id)
-{
-#ifdef DEF_CLAUDE_TESTING
-	// An update named an id the client does not hold (or a retry after a lost reply): the heal of HH-0207
-	hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_updates_fallback", [&](hb::client::journal_fields& fields)
-	{
-		fields.add("object_id", object_id);
-	});
-#endif
-	hb::net::PacketHeader header{};
-	header.msg_id = MsgId::request_full_object_data;
-	header.msg_type = object_id;
-	send_game_packet_raw(reinterpret_cast<const char*>(&header), sizeof(header), false);
-}
-
-
 namespace
 {
 	// Whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its
@@ -6183,7 +6167,6 @@ void CGame::apply_entity_event(entity_event& ev)
 		return;
 
 	case entity_event::kind::leave:
-		m_map_data->cancel_full_data_retry(object_id);
 		m_map_data->set_owner(object_id, -1, -1, owner_type, move_dir, appearance, status, name, Type::stop, 0, 0, 0, 0, 0, npc_config_id);
 		get_floating_text().remove_by_object_id(object_id);
 		return;
@@ -6397,7 +6380,8 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 #ifdef DEF_CLAUDE_TESTING
 		if (m_entity_test.forget_armed && entry.has_body && (entry.object_id == m_entity_test.forget_id))
 		{
-			// Applied as a body-less stop on the same tile: the client must treat the id as unknown and ask for its full data
+			// Applied as a body-less stop on the same tile: the client must drop it as unheld (entity_update_unheld) and
+			// ask for nothing. With no request path, the id stays unheld until it leaves and enters again (HH-0248)
 			m_entity_test.forget_armed = false;
 			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_test_forced_unknown", [&](hb::client::journal_fields& fields)
 			{
@@ -6473,8 +6457,8 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 		}
 		else
 		{
-			// An update for an entity the client should know: set_owner finds it by the offset id, and asks for its
-			// full data (request_full_object_data) when it cannot
+			// An update for an entity the client holds: set_owner finds it by the offset id, and drops the update when
+			// it cannot (entity_update_unheld, a broken invariant; HH-0248)
 			ev.object_id = static_cast<uint16_t>(entry.object_id + hb::shared::object_id::NearbyOffset);
 		}
 #ifdef DEF_CLAUDE_TESTING

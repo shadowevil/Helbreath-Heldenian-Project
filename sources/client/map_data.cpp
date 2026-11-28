@@ -22,13 +22,13 @@
 #include "audio_manager.h"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 
 
@@ -42,50 +42,6 @@ using namespace hb::shared::direction;
 namespace
 {
 	constexpr uint32_t corpse_linger_time_ms = 1000;
-	constexpr uint32_t full_data_request_interval_ms = 2000;
-	std::array<uint32_t, hb::shared::object_id::NpcMax> g_last_full_data_request_ms{};
-	// An update without a body for an id this client does not hold asks for the entity's full data, at most once per
-	// 2 s per id: most EntityUpdates entries name a tile now, and an id whose reply cannot be placed must not ask on
-	// every step.
-	// Every throttled request is checked when its window ends (HH-0237): the reply can land while its tile is outside
-	// the map window and be dropped, and an idle entity then sends no update to ask again. An id still unplaced is
-	// asked again, up to full_data_retry_attempts requests in all; a new throttled request starts the count over.
-	// One entry per id, a fixed table; when it is full the id is not checked (the entity is then seen at its next
-	// action, as before).
-	constexpr size_t full_data_retry_capacity = 32;
-	constexpr int full_data_retry_attempts = 3;
-	struct full_data_retry
-	{
-		uint16_t object_id = 0;
-		int attempts = 0;
-	};
-	std::array<full_data_retry, full_data_retry_capacity> g_full_data_retries{};
-	size_t g_full_data_retry_count = 0;
-
-	void queue_full_data_retry(uint16_t object_id)
-	{
-		if (object_id == 0) return; // holds_owner(0) would match every empty tile
-		const auto end = g_full_data_retries.begin() + g_full_data_retry_count;
-		const auto it = std::find_if(g_full_data_retries.begin(), end, [object_id](const full_data_retry& r) { return r.object_id == object_id; });
-		if (it != end)
-		{
-			it->attempts = 1;
-			return;
-		}
-		if (g_full_data_retry_count < full_data_retry_capacity)
-			g_full_data_retries[g_full_data_retry_count++] = { object_id, 1 };
-	}
-
-	bool should_request_full_data(uint16_t object_id)
-	{
-		if (hb::shared::object_id::IsNearbyOffset(object_id)) return false;
-
-		const uint32_t now = GameClock::get_time_ms();
-		if (now - g_last_full_data_request_ms[object_id] < full_data_request_interval_ms) return false;
-		g_last_full_data_request_ms[object_id] = now;
-		queue_full_data_retry(object_id);
-		return true;
-	}
 
 	// The slide an entity was in when it left its old tile, as it stands at set_owner's time (not at the last
 	// render, a frame earlier), and when it reaches (or reached) its tile centre.
@@ -229,19 +185,17 @@ void CMapData::init()
 		m_object_id_cache_loc_x[x] = 0;
 		m_object_id_cache_loc_y[x] = 0;
 	}
-	g_full_data_retry_count = 0; // the ids belonged to the old map
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::animation::tuning::get().forget(); // the tiles it held are gone with the map
+	if (!m_pending_owners.empty())
+	{
+		hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_cleared", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("object_id", 0).add("count", m_pending_owners.size()).add("reason", "map_init");
+		});
+	}
 #endif
-}
-
-void CMapData::cancel_full_data_retry(uint16_t object_id)
-{
-	if (hb::shared::object_id::IsNearbyOffset(object_id)) object_id = hb::shared::object_id::ToRealID(object_id);
-	const auto end = g_full_data_retries.begin() + g_full_data_retry_count;
-	const auto it = std::find_if(g_full_data_retries.begin(), end, [object_id](const full_data_retry& r) { return r.object_id == object_id; });
-	if (it == end) return;
-	*it = g_full_data_retries[--g_full_data_retry_count];
+	m_pending_owners.clear(); // the ids belonged to the old map
 }
 
 bool CMapData::holds_owner(uint16_t object_id) const
@@ -252,34 +206,57 @@ bool CMapData::holds_owner(uint16_t object_id) const
 	return false;
 }
 
-// Per frame: a queued id whose 2 s window has ended is dropped when it is placed (or out of attempts), else asked
-// for again and kept for the next window. At most one request per id per window, full_data_retry_attempts in all.
-void CMapData::retry_full_data_requests()
+void CMapData::hold_pending(uint16_t object_id, pending_owner owner, [[maybe_unused]] const char* why)
 {
-	if (g_full_data_retry_count == 0) return;
-	if ((m_pivot_x == -1) || (m_pivot_y == -1)) return;
-
-	const uint32_t now = GameClock::get_time_ms();
-	size_t i = 0;
-	while (i < g_full_data_retry_count)
+	if ((object_id == 0) || hb::shared::object_id::IsNearbyOffset(object_id)) return;
+	const bool stored = (m_pending_owners.size() < pending_owner_capacity) || m_pending_owners.contains(object_id);
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::net_packet, stored ? "owner_pending" : "owner_pending_cleared", [&](hb::client::journal_fields& fields)
 	{
-		full_data_retry& retry = g_full_data_retries[i];
-		const uint16_t object_id = retry.object_id;
-		if (now - g_last_full_data_request_ms[object_id] < full_data_request_interval_ms)
-		{
-			i++;
-			continue;
-		}
-		if (holds_owner(object_id) || (retry.attempts >= full_data_retry_attempts))
-		{
-			retry = g_full_data_retries[--g_full_data_retry_count];
-			continue;
-		}
-		retry.attempts++;
-		g_last_full_data_request_ms[object_id] = now;
-		m_game->request_full_object_data(object_id);
-		i++;
+		fields.add("object_id", object_id).add("type", owner.type).add("reason", stored ? why : "full");
+	});
+#endif
+	if (stored) m_pending_owners.insert_or_assign(object_id, std::move(owner));
+}
+
+void CMapData::drop_pending(uint16_t object_id, [[maybe_unused]] const char* why)
+{
+	if (m_pending_owners.erase(object_id) == 0) return;
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_cleared", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("object_id", object_id).add("reason", why);
+	});
+#endif
+}
+
+void CMapData::evict_owner(int x, int y, [[maybe_unused]] uint16_t object_id)
+{
+	CTile& tile = m_data[x][y];
+	const uint16_t occupant_id = tile.m_object_id;
+#ifdef DEF_CLAUDE_TESTING
+	// Any count above 0 is a server that put two live owners on one tile, or a missed leave: investigate (HH-0248)
+	hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_evicted", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("object_id", object_id).add("occupant_id", occupant_id).add("occupant_type", tile.m_owner_type)
+			.add("x", x + m_pivot_x).add("y", y + m_pivot_y);
+	});
+#endif
+	// The server still holds the occupant as known: it is placed again at its next update that names a tile
+	hold_pending(occupant_id, { tile.m_owner_type, tile.m_npc_config_id, tile.m_appearance, tile.m_status, tile.m_owner_name }, "evicted");
+	if ((occupant_id < hb::shared::object_id::NpcMax) && (m_object_id_cache_loc_x[occupant_id] > 0))
+	{
+		m_object_id_cache_loc_x[occupant_id] = 0;
+		m_object_id_cache_loc_y[occupant_id] = 0;
 	}
+	tile.m_object_id = 0;
+	tile.m_owner_type = 0;
+	tile.m_npc_config_id = -1;
+	tile.m_owner_name.clear();
+	tile.m_motion.reset();
+	m_game->get_floating_text().clear(tile.m_chat_msg);
+	tile.m_chat_msg = 0;
+	tile.m_effect_type = 0;
 }
 
 CMapData::~CMapData()
@@ -532,6 +509,26 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	};
 #endif
 	owner_outcome outcome{ original_object_id, sX, sY };
+	const uint16_t local_player_id = static_cast<uint16_t>(m_game->m_player->m_player_object_id);
+	// The tile the server puts another entity on, checked before its old tile is cleared (HH-0248). The server is
+	// authoritative, so a live occupant is evicted; a dying one is left for the corpse move below. The local player is
+	// never evicted: the entity keeps its old tile, and the next update that names a tile places it. The local
+	// player's own placement is not checked here, nor a corpse (pre_loc 1), which takes the dead layer and shares its
+	// tile with a live owner.
+	const auto clear_destination = [&](int x, int y)
+	{
+		const CTile& dest = m_data[x][y];
+		if ((pre_loc != 0) || (object_id == local_player_id) || (dest.m_owner_type == 0) || (dest.m_object_id == object_id)
+			|| (dest.m_animation.m_action == Type::Dying))
+			return true;
+		if (dest.m_object_id == local_player_id)
+		{
+			outcome.reason = "dest_occupied_by_player";
+			return false;
+		}
+		evict_owner(x, y, object_id);
+		return true;
+	};
 	hb::shared::entity::PlayerStatus localStatus = status;
 	hb::shared::entity::PlayerAppearance localAppearance = appearance;
 	short localNpcConfigId = npcConfigId;
@@ -561,6 +558,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		&& ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX)
 			|| (sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)))
 	{
+		drop_pending(object_id, "leave");
 		if (m_object_id_cache_loc_x[object_id] > 0)
 		{
 			iX = m_object_id_cache_loc_x[object_id] - m_pivot_x;
@@ -673,6 +671,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		tmp_name = name;
 		dX = sX - m_pivot_x;
 		dY = sY - m_pivot_y;
+		if (!clear_destination(dX, dY))
+		{
+			// A body entry must place (the server has set the bit): it waits for the local player to leave the tile
+			hold_pending(object_id, { static_cast<short>(type), npcConfigId, appearance, status, name }, "player_tile");
+			return false;
+		}
 		if (m_object_id_cache_loc_x[object_id] > 0)
 		{
 			iX = m_object_id_cache_loc_x[object_id] - m_pivot_x;
@@ -835,12 +839,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						break;
 					}
 				}
-				if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
-					&& (m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+				if (!clear_destination(dX, dY))
 				{
-					m_game->request_full_object_data(object_id);
 					name.clear();
-					outcome.reason = "dest_occupied_asked_full_data";
 					return false;
 				}
 				chat_index = m_data[iX][iY].m_chat_msg;
@@ -907,12 +908,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 						break;
 					}
 				}
-				if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id)) &&
-					(m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+				if (!clear_destination(dX, dY))
 				{
-					m_game->request_full_object_data(object_id);
 					name.clear();
-					outcome.reason = "dest_occupied_asked_full_data";
 					return false;
 				}
 				chat_index = m_data[iX][iY].m_dead_chat_msg;
@@ -960,12 +958,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 								break;
 							}
 						}
-						if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
-							&& (m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+						if (!clear_destination(dX, dY))
 						{
-							m_game->request_full_object_data(object_id);
 							name.clear();
-							outcome.reason = "dest_occupied_asked_full_data";
 							return false;
 						}
 						chat_index = m_data[iX][iY].m_chat_msg;
@@ -1016,12 +1011,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 								break;
 							}
 						}
-						if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id)) &&
-							(m_data[dX][dY].m_owner_type != 0) && (m_data[dX][dY].m_object_id != object_id))
+						if (!clear_destination(dX, dY))
 						{
-							m_game->request_full_object_data(object_id);
 							name.clear();
-							outcome.reason = "dest_occupied_asked_full_data";
 							return false;
 						}
 						chat_index = m_data[iX][iY].m_dead_chat_msg;
@@ -1048,11 +1040,58 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					}
 				}
 		}
+		const bool carries_body = !hb::shared::object_id::IsNearbyOffset(original_object_id);
+		const auto pending = found_old ? m_pending_owners.end() : m_pending_owners.find(object_id);
+		if (pending != m_pending_owners.end())
+		{
+			// A pending entity (HH-0252): an update that names its tile (a body entry always does) places it there,
+			// from its own body or the stored one, through the placement below
+			if (!use_abs_pos && !carries_body)
+			{
+				name.clear();
+				outcome.reason = "pending_no_tile";
+				return false;
+			}
+			// A reference, not the iterator: an eviction below can store the occupant and rehash the map
+			const pending_owner& held = pending->second;
+			dX = sX - m_pivot_x;
+			dY = sY - m_pivot_y;
+			if (!clear_destination(dX, dY))
+			{
+				name.clear();
+				return false; // still the local player's tile: it stays pending
+			}
+			if (!carries_body)
+			{
+				type = held.type;
+				localNpcConfigId = held.npc_config_id;
+				localAppearance = held.appearance;
+				localStatus = held.status;
+				tmp_name = held.name;
+			}
+			name = tmp_name;
+#ifdef DEF_CLAUDE_TESTING
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_pending_placed", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("action", action).add("x", sX).add("y", sY).add("has_body", carries_body);
+			});
+#endif
+			m_pending_owners.erase(object_id);
+			m_object_id_cache_loc_x[object_id] = (pre_loc == 0) ? sX : -sX;
+			m_object_id_cache_loc_y[object_id] = (pre_loc == 0) ? sY : -sY;
+			found_old = true;
+		}
 		if (!found_old)
 		{
-			if (should_request_full_data(object_id)) {
-				m_game->request_full_object_data(object_id);
-			}
+#ifdef DEF_CLAUDE_TESTING
+			// An update for an id this client does not hold. The server sends the body before any update, so each one
+			// is a broken invariant (HH-0248): it is dropped, and nothing is asked for. Any count above 0 is investigated.
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_update_unheld", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("action", action).add("x", sX).add("y", sY)
+					.add("has_body", carries_body);
+			});
+#endif
 			name.clear();
 			outcome.reason = "old_not_found";
 			return false;
@@ -1096,30 +1135,40 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		}
 	}
 
-	if (m_data[dX][dY].m_owner_type != 0)
+	// A corpse (pre_loc 1) takes the dead layer and shares its tile with a live owner. A live entity whose tile is still
+	// held (the corpse move above did not free it) evicts the occupant, as clear_destination does; only the local
+	// player's own placement, or a tile the local player holds, is refused.
+	if ((pre_loc == 0) && (m_data[dX][dY].m_owner_type != 0))
 	{
-#ifdef DEF_CLAUDE_TESTING
-		// HH-0247: the reply is refused here; found_old true means the old tile was already cleared on this path
-		hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_refused", [&](hb::client::journal_fields& fields)
+		if ((object_id != local_player_id) && (m_data[dX][dY].m_object_id != local_player_id))
 		{
-			fields.add("object_id", object_id).add("x", dX + m_pivot_x).add("y", dY + m_pivot_y)
-				.add("occupant_id", m_data[dX][dY].m_object_id).add("occupant_type", m_data[dX][dY].m_owner_type)
-				.add("old_tile_cleared", found_old).add("pre_loc", pre_loc);
-		});
-#endif
-		if ((object_id != static_cast<uint16_t>(m_game->m_player->m_player_object_id))
-			&& (m_data[dX][dY].m_object_id == static_cast<uint16_t>(m_game->m_player->m_player_object_id)))
-		{
-			m_game->request_full_object_data(object_id);
-			outcome.reason = "dest_occupied_by_player_asked_full_data";
-			return false;
+			evict_owner(dX, dY, object_id);
 		}
 		else
 		{
-			outcome.reason = "dest_occupied";
+#ifdef DEF_CLAUDE_TESTING
+			// HH-0247: found_old true means the old tile was already cleared on this path
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_refused", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", object_id).add("x", dX + m_pivot_x).add("y", dY + m_pivot_y)
+					.add("occupant_id", m_data[dX][dY].m_object_id).add("occupant_type", m_data[dX][dY].m_owner_type)
+					.add("old_tile_cleared", found_old).add("pre_loc", pre_loc);
+			});
+#endif
+			if (object_id == local_player_id)
+			{
+				outcome.reason = "dest_occupied";
+				return false;
+			}
+			// Its old tile is already cleared: it waits for the local player to leave this one
+			hold_pending(object_id, { static_cast<short>(type), localNpcConfigId, localAppearance, localStatus, tmp_name }, "player_tile");
+			outcome.reason = "dest_occupied_by_player";
 			return false;
 		}
 	}
+
+	// Held again by any other path (a body entry, a stale tile found): a pending copy is stale
+	if (!m_pending_owners.empty()) drop_pending(object_id, "held");
 
 	if (pre_loc == 0)
 	{
@@ -1221,7 +1270,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	long  lPan;
 
 	ret = 0;
-	retry_full_data_requests();
 	time = real_time = GameClock::get_time_ms();
 	if ((time - m_frame_time) >= 1)
 		m_frame_time = time;

@@ -18,7 +18,9 @@
 #include "tile_spr.h"
 #include "action_id_client.h"
 #include "object_id_range.h"
+#include <cstddef>
 #include <string>
+#include <unordered_map>
 
 using hb::shared::direction::direction;
 
@@ -53,12 +55,31 @@ public:
 	bool is_teleport_loc(short sX, short sY);
 	bool get_is_locatable(short sX, short sY);
 	bool set_item(short sX, short sY, short item_id, const hb::shared::item::item_instance_data& data, bool drop_effect = true);
-	void cancel_full_data_retry(uint16_t object_id); // the entity left: drop its queued full-data retry (HH-0237)
 	bool holds_owner(uint16_t object_id) const; // a live or dead body of the id is on a tile
 	int  object_frame_counter(const std::string& player_name, short view_point_x, short view_point_y);
 
 private:
-	void retry_full_data_requests();
+	// An entity the client had to take off, or keep off, the map while the server holds it as known (HH-0252): evicted
+	// by another owner, or refused because the local player holds its tile. set_owner places it again at its next
+	// update that names a tile; a leave or a new map discards it. Debug journals owner_pending, owner_pending_placed
+	// and owner_pending_cleared.
+	struct pending_owner
+	{
+		short type = 0;
+		short npc_config_id = -1;
+		hb::shared::entity::PlayerAppearance appearance;
+		hb::shared::entity::PlayerStatus status;
+		std::string name;
+	};
+	static constexpr std::size_t pending_owner_capacity = 64;
+	void hold_pending(uint16_t object_id, pending_owner owner, const char* why);
+	void drop_pending(uint16_t object_id, const char* why);
+	std::unordered_map<uint16_t, pending_owner> m_pending_owners;
+
+	// Clears the live owner on map cell (x, y) and its id's cache, so object_id, which the server put there, can take
+	// the cell (HH-0248); the occupant is held pending. Two live owners never share a tile; Debug journals
+	// owner_evicted.
+	void evict_owner(int x, int y, uint16_t object_id);
 	// The frame events of the tile's clip on the frames its last update crossed (HH-0140).
 	void fire_frame_events(int dX, int dY, int dist, long pan);
 	// One frame event of the tile (dX, dY); it reads its own frame, not the frame the update landed on.

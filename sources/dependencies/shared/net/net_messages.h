@@ -70,7 +70,6 @@ namespace MsgId
 		RequestAngel                            = 0x0FC9421E,
 		RequestRetrieveItem                     = 0x0DF30751,
 		ResponseRetrieveItem                    = 0x0DF30752,
-		request_full_object_data                   = 0x0DF40000,
 		RequestTeleport                         = 0x0EA03201,
 		RequestTeleportAuth                     = 0x0EA03203,
 		RequestHeldenianScroll                  = 0x3D001244,

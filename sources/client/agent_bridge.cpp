@@ -3776,9 +3776,10 @@ namespace hb::client
 	}
 
 	// entity_test (HH-0207 T6 and T7, HH-0237): hooks on the EntityUpdates path; the journal (net.packet, net.warnings)
-	// shows what each did: entity_updates, entity_updates_refused, entity_updates_fallback, entity_test_*.
+	// shows what each did: entity_updates, entity_updates_refused, entity_update_unheld, entity_test_*.
 	//   forget {object_id}: the next entry WITH a body for that id (appear or state) is applied as a body-less stop on
-	//     its tile, so the client sees an update for an id it does not hold and must send request_full_object_data (T6).
+	//     its tile, so the client sees an update for an id it does not hold: it must drop it (entity_update_unheld) and
+	//     send nothing (HH-0248). The id then stays unheld until it leaves and enters the view again.
 	//     Arm it before the entity comes into view; an id the client already holds just stops
 	//   feed {frame, object_id}: handles a hand-built frame through the real handler, to see it refused and the session
 	//     survive (T7). frame: valid (one leave entry for object_id, default 29999, accepted), truncated (the valid
@@ -3820,7 +3821,6 @@ namespace hb::client
 					error = "'object_id' must be 1..65535";
 					return true;
 				}
-				// request_full_object_data is throttled to one per 2 s per id (map_data.cpp): a second forget inside it sends nothing
 				hooks.forget_armed = true;
 				hooks.forget_id = static_cast<uint16_t>(object_id);
 			}

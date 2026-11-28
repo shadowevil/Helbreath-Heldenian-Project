@@ -5264,10 +5264,6 @@ void CGame::msg_process()
 				m_item_manager->set_item_pos(client_h, data, msg_size);
 				break;
 
-			case MsgId::request_full_object_data:
-				request_full_object_data(client_h, data, msg_size);
-				break;
-
 			case MsgId::RequestRetrieveItem:
 				m_item_manager->request_retrieve_item_handler(client_h, data, msg_size);
 				break;
@@ -9045,37 +9041,6 @@ int CGame::calc_max_load(int client_h)
 		hb::shared::calc::angelic_str{(double)m_client_list[client_h]->m_angelic_str},
 		hb::shared::calc::level{(double)m_client_list[client_h]->m_level})
 		* hb::shared::balance::weight_units_per_stone;
-}
-
-void CGame::request_full_object_data(int client_h, char* data, std::size_t msg_size)
-{
-	uint16_t object_id;
-	uint32_t time;
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_is_init_complete == false) return;
-
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;   // msg_process has refused a message shorter than its header
-	object_id = header->msg_type;
-	time = GameClock::GetTimeMS();
-
-	if ((object_id != m_client_list[client_h]->m_last_full_object_id) ||
-		(time - m_client_list[client_h]->m_last_full_object_time) > 1000) {
-		m_client_list[client_h]->m_last_full_object_id = object_id;
-		m_client_list[client_h]->m_last_full_object_time = time;
-	}
-
-	hb::server::action::entity_ref subject;
-	if (hb::shared::object_id::is_player_id(object_id)) {
-		subject = {object_id, hb::shared::owner_class::Player};
-	}
-	else {
-		subject = {hb::shared::object_id::ToNpcIndex(object_id), hb::shared::owner_class::Npc};
-	}
-
-	// An entry in the client's batch, sent at the end of the pass; a failed send is logged there like every entry's
-	hb::server::entity_stream::send_full_object(*this, client_h, subject);
 }
 
 int CGame::get_follower_number(short owner_h, char owner_type)

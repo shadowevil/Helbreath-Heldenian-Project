@@ -35,8 +35,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_last_msg_id = 0;
 	m_last_msg_time = 0;
 	m_last_msg_size = 0;
-	m_last_full_object_id = 0;
-	m_last_full_object_time = 0;
 	m_afk_activity_time = 0;
 
 	m_angelic_str = m_angelic_int = m_angelic_dex = m_angelic_mag = 0;
