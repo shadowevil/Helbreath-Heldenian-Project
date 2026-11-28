@@ -1,0 +1,24 @@
+{
+  "id": "HH-0258",
+  "summary": "npc_configs rows 85-96 all named Catapult; map_apocalypse_boss points at a Mana Collector",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-11-28T09:56:47Z",
+  "updated": "2026-11-28T09:56:47Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0257"
+    ]
+  },
+  "body": "In `sources/database/gamedata/npc_configs.data.sql`, rows 85-96 are all named 'Catapult', but by type they are the crusade invasion units XB, XW, XY, YB, YW and YY (npc_types 1-6, per `History/community/3.82-bundle/Server/Core/NPC.cfg`). The client shows the name the server sends, so players see 'Catapult' for all of them. Also, `map_apocalypse_boss.npc_id = 71` points at the Elvine Mana Collector; no code reads this field today. Both come from the HH-0257 plan (2026-11-28, Opus planner, read from the data and the 3.82 cfg; not checked live).\n\n**Done when:** rows 85-96 carry their real names (the user decides whether these 3.82 units stay, per HH-0257's open question), the apocalypse boss id is corrected or the field removed, `build_databases.py` is run, and the change is reviewed and committed.\n\nSource: `.claude/design/plans/hh-0257-npc-config-lookup.md`.\n"
+}
