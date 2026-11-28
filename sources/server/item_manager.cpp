@@ -27,6 +27,11 @@
 #include "string_compat.h"
 #include "time_utils.h"
 #include "action/health.h"
+#include "refusal_log.h"
+
+#include <algorithm>
+#include <chrono>
+#include <vector>
 
 using namespace hb::shared::net;
 using namespace hb::shared::direction;
@@ -950,31 +955,41 @@ void ItemManager::request_purchase_item_handler(int client_h, const char* item_n
 	// New 18/05/2004
 	if (m_game->m_client_list[client_h]->m_is_processing_allowed == false) return;
 
-	// Determine item ID and count from client-provided item ID
-	short resolved_item_id = 0;
+	// The client's buy button refuses a quantity above the bag's free slots, so it never asks for more than the bag
+	// holds (HH-0271, M3). The bound also caps the loop below, which once ran up to 2^31 passes.
+	if ((num < 1) || (num > hb::shared::limits::MaxItems))
+	{
+		log_purchase_refusal(client_h, "quantity out of range", item_id, num);
+		return;
+	}
+
+	// The client sends an id from the shop list the server gave it, and every listed id has a priced config.
+	// An id with no config returns here once instead of spinning the loop (M3).
+	if ((item_id <= 0) || (item_id >= MaxItemTypes) || (m_game->m_item_config_list[item_id] == nullptr) ||
+		(m_game->m_item_config_list[item_id]->m_sell_price == 0))
+	{
+		log_purchase_refusal(client_h, "item not for sale", item_id, num);
+		return;
+	}
+	const short resolved_item_id = static_cast<short>(item_id);
 	item_count = 1;
 
-	if (item_id > 0 && item_id < MaxItemTypes) {
-		resolved_item_id = static_cast<short>(item_id);
-	}
-	else {
-		// No valid item ID provided
+	// Only a shop on this map sells, and only what it stocks (C3). The client opens the shop by clicking its
+	// keeper on this map and lists only that shop's ids, so an honest purchase always passes.
+	if (!is_stocked_on_map(client_h, resolved_item_id))
+	{
+		log_purchase_refusal(client_h, "item not stocked by a shop on this map", item_id, num);
 		return;
 	}
 
 	for(int i = 1; i <= num; i++) {
 
 		item = new CItem;
-		bool init_ok = init_item_attr(item, resolved_item_id);
-		if (init_ok == false) {
+		if (init_item_attr(item, resolved_item_id) == false) {
 			delete item;
+			return;
 		}
 		else {
-
-			if (item->m_sell_price == 0) {
-				delete item;
-				return;
-			}
 
 			item->m_instance.count = item_count;
 
@@ -1057,8 +1072,51 @@ void ItemManager::request_purchase_item_handler(int client_h, const char* item_n
 					m_game->delete_client(client_h, true, true);
 					return;
 				}
+				// the rest would not fit either: one notice, not one per remaining pass (M3)
+				return;
 			}
 		}
+	}
+}
+
+// Whether a shop keeper on the client's map stocks item_id. The shop dialog stays open anywhere on the map
+// (only a map change closes it) and the keeper can be 18 tiles from the far wall of a shop interior (measured,
+// gshop and bsmith), so the keeper's map is the shop context, not a tile range. In 2.20 being on a shop map was
+// the whole check (m_bIsOnShop); the stock check is new (HH-0271, C3).
+bool ItemManager::is_stocked_on_map(int client_h, short item_id) const
+{
+	if (!m_game->m_is_shop_data_available) return false;
+	const char map_index = m_game->m_client_list[client_h]->m_map_index;
+
+	for (int npc_h = 0; npc_h < MaxNpcs; npc_h++)
+	{
+		const CNpc* npc = m_game->m_npc_list[npc_h];
+		if ((npc == nullptr) || npc->m_is_killed || (npc->m_map_index != map_index)) continue;
+
+		const auto mapping = m_game->m_npc_shop_mappings.find(npc->m_npc_config_id);
+		if (mapping == m_game->m_npc_shop_mappings.end()) continue;
+		const auto shop = m_game->m_shop_data.find(mapping->second);
+		if (shop == m_game->m_shop_data.end()) continue;
+
+		const std::vector<int16_t>& stock = shop->second.item_ids;
+		if (std::find(stock.begin(), stock.end(), item_id) != stock.end()) return true;
+	}
+	return false;
+}
+
+// A refused purchase is logged to the security channel, capped per client by its refusal limiter.
+void ItemManager::log_purchase_refusal(int client_h, const char* reason, int item_id, int num)
+{
+	CClient& client = *m_game->m_client_list[client_h];
+	const hb::server::refusal_log_limiter::verdict logged = client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+	{
+		hb::logger::warn<log_channel::security>("{} further refusal(s) not logged for player={}", logged.suppressed, client.m_char_name);
+	}
+	if (logged.log)
+	{
+		hb::logger::warn<log_channel::security>("Purchase refused ({}): IP={} player={} map={} item_id={} quantity={}",
+			reason, client.m_ip_address, client.m_char_name, client.m_map_name, item_id, num);
 	}
 }
 

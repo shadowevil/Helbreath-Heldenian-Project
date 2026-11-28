@@ -115,5 +115,8 @@ public:
 	bool check_good_item(CItem* item);
 
 private:
+	bool is_stocked_on_map(int client_h, short item_id) const;
+	void log_purchase_refusal(int client_h, const char* reason, int item_id, int num);
+
 	CGame* m_game = nullptr;
 };

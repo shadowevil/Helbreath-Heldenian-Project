@@ -540,3 +540,4 @@ Internal (HH-0265 C4): the client's action lock, request shape, movement lists, 
 Internal (HH-0265 C5): the client draws, highlights and reacts to each action through one handler table; no gameplay change.
 Internal (HH-0265 C6): the client runs each requested action (step, swing, dash, pick up, cast) through the handler table; no gameplay change.
 Internal (HH-0265 C7): the client's action count is deduced from the shared table (15 -> 11); the agent bridge reads the table; docs say how to add an action.
+Security fix (HH-0271): shops sell only what a keeper on your map stocks, quantities are capped at 50, and a bad item id can no longer hang the server.
