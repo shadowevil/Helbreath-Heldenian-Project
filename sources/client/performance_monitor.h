@@ -40,7 +40,7 @@ enum class ProfileStage {
 //   // In game loop:
 //   FrameTiming::begin_frame();
 //   // ... update and render ...
-//   FrameTiming::end_frame();
+//   FrameTiming::end_frame(rendered);
 //
 //   double dt = FrameTiming::get_delta_time();  // Seconds since last frame
 //
@@ -57,7 +57,7 @@ class FrameTiming
 public:
 	static void initialize();
 	static void begin_frame();
-	static void end_frame();
+	static void end_frame(bool rendered);  // rendered: the iteration drew a frame (its profile counts)
 
 	// Accessors
 	static double get_delta_time();        // Seconds since last frame
@@ -66,7 +66,6 @@ public:
 	// Profiling
 	static void set_profiling_enabled(bool enabled);
 	static bool is_profiling_enabled();
-	static void set_frame_rendered(bool rendered);  // Call after skip check in RenderFrame
 	static void begin_profile(ProfileStage stage);
 	static void end_profile(ProfileStage stage);
 	static double get_profile_time_ms(ProfileStage stage);      // Current frame time
@@ -87,7 +86,6 @@ private:
 	// Profiling data
 	static constexpr int STAGE_COUNT = static_cast<int>(ProfileStage::COUNT);
 	static bool s_profilingEnabled;
-	static bool s_bFrameRendered;  // True when RenderFrame actually presents
 	static TimePoint s_stageStart[STAGE_COUNT];
 	static double s_stageTimeMS[STAGE_COUNT];     // Current frame timing
 	static double s_stageAccumMS[STAGE_COUNT];    // Accumulated for averaging

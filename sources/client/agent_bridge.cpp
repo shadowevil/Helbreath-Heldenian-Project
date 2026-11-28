@@ -2963,8 +2963,8 @@ namespace hb::client
 			std::vector<double> present;
 			present.reserve(samples.size());
 			double work_total = 0.0, work_max = 0.0, call_total = 0.0, call_max = 0.0, draw_total = 0.0, draw_max = 0.0;
-			double texture_total = 0.0, texture_max = 0.0;
-			std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0;
+			double texture_total = 0.0, texture_max = 0.0, background_total = 0.0, background_max = 0.0;
+			std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0, background_draws = 0;
 			int unlock[4] = {};
 			int world = 0, moving = 0, still_while_moving = 0, still_while_moving_fractional = 0;
 			int tracked = 0, tracked_moving = 0;
@@ -2992,6 +2992,9 @@ namespace hb::client
 					++world;
 					draw_total += sample.draw_objects_ms;
 					draw_max = std::max(draw_max, sample.draw_objects_ms);
+					background_total += sample.background_ms;
+					background_max = std::max(background_max, sample.background_ms);
+					background_draws += sample.background_draws;
 					if (sample.moving)
 					{
 						++moving;
@@ -3032,6 +3035,8 @@ namespace hb::client
 			if (world > 0)
 			{
 				summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
+				summary["background_ms"] = {{"avg", round_ms(background_total / world)}, {"max", round_ms(background_max)}};
+				summary["background_draws_per_frame"] = round_ms(static_cast<double>(background_draws) / world);
 			}
 			return summary;
 		}
@@ -3060,7 +3065,8 @@ namespace hb::client
 			}
 			const hb::shared::render::IRenderer* renderer = active_game.m_Renderer;
 			trace.arm(static_cast<std::size_t>(capacity), renderer ? renderer->get_texture_load_count() : 0,
-				renderer ? renderer->get_texture_load_ms() : 0.0, static_cast<std::uint16_t>(object_id));
+				renderer ? renderer->get_texture_load_ms() : 0.0, renderer ? renderer->get_pacing_spin_ms() : 0.0,
+				static_cast<std::uint16_t>(object_id));
 		}
 		else if (name == "read")
 		{
@@ -3082,7 +3088,7 @@ namespace hb::client
 				"camera_fdx", "camera_fdy", "moving", "progress", "offset_x", "offset_y", "draw_objects_ms", "texture_loads",
 				"texture_ms", "resident_gpu_mb", "resident_cpu_mb", "tracked_found", "tracked_tile_x", "tracked_tile_y",
 				"tracked_moving", "tracked_progress", "tracked_offset_x", "tracked_offset_y", "tracked_action",
-				"tracked_anim_frame"};
+				"tracked_anim_frame", "background_ms", "background_draws", "pacing_spin_ms"};
 			result["tracked_id"] = trace.tracked_id();
 			json rows = json::array();
 			const std::size_t first = held.size() - std::min(held.size(), static_cast<std::size_t>(max));
@@ -3095,7 +3101,8 @@ namespace hb::client
 					round_ms(s.progress), round_ms(s.offset_x), round_ms(s.offset_y), round_ms(s.draw_objects_ms),
 					s.texture_loads, round_ms(s.texture_ms), to_mb(s.resident_gpu_bytes), to_mb(s.resident_cpu_bytes),
 					s.tracked_found, s.tracked_tile_x, s.tracked_tile_y, s.tracked_moving, round_ms(s.tracked_progress),
-					round_ms(s.tracked_offset_x), round_ms(s.tracked_offset_y), s.tracked_action, s.tracked_anim_frame});
+					round_ms(s.tracked_offset_x), round_ms(s.tracked_offset_y), s.tracked_action, s.tracked_anim_frame,
+					round_ms(s.background_ms), s.background_draws, round_ms(s.pacing_spin_ms)});
 			}
 			result["rows"] = std::move(rows);
 		}

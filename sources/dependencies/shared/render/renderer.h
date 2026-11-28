@@ -27,6 +27,20 @@ struct world_subpixel
     float y = 0.0f;
 };
 
+// How presents are paced this frame (IRenderer::get_frame_pacing)
+struct frame_pacing
+{
+    // The period presents are paced at, in ms: the engine's frame cap (wait_frame), else under vsync the display's
+    // refresh period when the backend knows it; 0 when nothing paces them (unlimited, or vsync at an unknown rate)
+    double period_ms = 0.0;
+    // True when the display paces (vsync: the present waits for the refresh) and the engine does not schedule frames
+    bool display_paced = false;
+    // How long ago, in ms, this frame's scheduled start was: wait_frame's deadline under the engine's cap (an exact
+    // grid while frames fit, the overrun's end when one did not), else when wait_frame last returned. Meaningful
+    // only under the engine's cap (period_ms > 0 and not display_paced)
+    double frame_age_ms = 0.0;
+};
+
 class IRenderer
 {
 public:
@@ -52,7 +66,20 @@ public:
     virtual void begin_frame() = 0;      // ClearBackBuffer
     virtual void end_frame() = 0;        // Flip/Present
     virtual bool end_frame_check_lost_surface() = 0;  // Flip and return true if surface lost
-    virtual bool was_frame_presented() const { return true; }  // False if frame was skipped by limiter
+    // Frame pacing, called once per loop iteration after the present. Under a frame cap (the player's, the
+    // background throttle, or the backend's stand-in for a vsync the driver ignores) it waits for the next frame
+    // deadline: an absolute grid that advances one cap period per frame, so the average rate is exactly the cap. A
+    // frame that ends past its deadline does not wait and the grid restarts from now, so a slow frame is never
+    // followed by a burst of catch-up frames nor by a full extra period. With no cap (unlimited, or vsync, whose
+    // present waits for the display) it returns at once. Under the backend's background throttle (an unfocused
+    // window) it also wakes every update tick (about 10 ms) before the deadline, so the loop keeps updating while
+    // frames are drawn at the throttle's rate.
+    virtual void wait_frame() {}
+    // Whether this iteration draws and presents a frame: false only while wait_frame woke for an update tick under
+    // the background throttle, before the frame deadline. Every iteration's update runs regardless.
+    virtual bool frame_due() const { return true; }
+    // How the current frame is paced, for the client's display clock (display_clock)
+    virtual frame_pacing get_frame_pacing() const { return {}; }
 
     // ============== World / Screen Space ==============
     // Draws go to one "current target". After begin_frame they go to the window through the UI view,
@@ -105,6 +132,11 @@ public:
     // for pixel-exact picking)
     virtual uint64_t get_resident_gpu_bytes() const { return 0; }
     virtual uint64_t get_resident_cpu_bytes() const { return 0; }
+    // Running total since start: draw calls the backend submitted for sprite art (one per sprite draw today; a
+    // batched draw counts once). A stage's share is the difference between two reads.
+    virtual uint64_t get_sprite_draw_count() const { return 0; }
+    // Running total since start: ms wait_frame spent spinning on the CPU for the last part of its waits
+    virtual double get_pacing_spin_ms() const { return 0.0; }
 
     // ============== Primitive Rendering ==============
     // All rect-based primitives use (x, y, w, h) format, consistent with hb::shared::geometry::GameRectangle.

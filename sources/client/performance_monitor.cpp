@@ -85,7 +85,6 @@ double FrameTiming::s_accumulator = 0.0;
 uint32_t FrameTiming::s_profileFrameCount = 0;
 
 bool FrameTiming::s_profilingEnabled = false;
-bool FrameTiming::s_bFrameRendered = false;
 FrameTiming::TimePoint FrameTiming::s_stageStart[FrameTiming::STAGE_COUNT];
 double FrameTiming::s_stageTimeMS[FrameTiming::STAGE_COUNT] = { 0 };
 double FrameTiming::s_stageAccumMS[FrameTiming::STAGE_COUNT] = { 0 };
@@ -116,7 +115,6 @@ void FrameTiming::begin_frame()
 	if (s_deltaTime > 0.1) s_deltaTime = 0.1;
 
 	// reset per-frame profiling times
-	s_bFrameRendered = false;
 	if (s_profilingEnabled)
 	{
 		std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
@@ -124,10 +122,10 @@ void FrameTiming::begin_frame()
 	}
 }
 
-void FrameTiming::end_frame()
+void FrameTiming::end_frame(bool rendered)
 {
-	// End total frame profiling — only count frames that were actually rendered
-	if (s_profilingEnabled && s_bFrameRendered)
+	// End total frame profiling, for drawn frames only (an update-only tick under the background throttle is not one)
+	if (s_profilingEnabled && rendered)
 	{
 		end_profile(ProfileStage::FrameTotal);
 
@@ -188,11 +186,6 @@ void FrameTiming::set_profiling_enabled(bool enabled)
 bool FrameTiming::is_profiling_enabled()
 {
 	return s_profilingEnabled;
-}
-
-void FrameTiming::set_frame_rendered(bool rendered)
-{
-	s_bFrameRendered = rendered;
 }
 
 void FrameTiming::begin_profile(ProfileStage stage)

@@ -409,14 +409,22 @@ bool CGame::on_start()
 }
 
 // on_run: Called every main loop iteration by application::run()
-// Runs logic update unconditionally, then frame-limited render.
+// One logic update and, when a frame is due, one drawn and presented frame; then the engine paces to the frame
+// cap (HH-0239). A frame is always due except under the unfocused background throttle.
 void CGame::on_run()
 {
 	on_update();
 
+	// Timing spans every iteration, so updates step with the real loop delta (GameModeManager fades)
 	FrameTiming::begin_frame();
-	on_render();
-	FrameTiming::end_frame();
+	const bool rendered = m_Renderer->frame_due();
+	if (rendered)
+	{
+		on_render();
+	}
+	FrameTiming::end_frame(rendered);
+
+	m_Renderer->wait_frame();
 }
 
 void CGame::on_uninitialize()
@@ -771,7 +779,7 @@ void CGame::update_holiday_tiles()
 	}
 }
 
-// on_render: render only — gated by engine frame limiting
+// on_render: render only, every iteration (the engine paces after the present: on_run)
 // Handles: clear backbuffer -> draw -> fade overlay -> cursor -> flip
 void CGame::on_render()
 {
@@ -780,13 +788,6 @@ void CGame::on_render()
 	m_Renderer->begin_frame();
 	FrameTiming::end_profile(ProfileStage::ClearBuffer);
 
-	// Engine frame limiter decided to skip this frame — return early
-	// Prevents wasted draw calls and keeps behavior identical across all screens
-	if (!m_Renderer->was_frame_presented())
-		return;
-
-	// Mark frame as rendered so FrameTiming only accumulates profiling for real frames
-	FrameTiming::set_frame_rendered(true);
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::frame_trace::get().begin_render();
 #endif
@@ -842,7 +843,7 @@ void CGame::on_render()
 	FrameTiming::end_profile(ProfileStage::Flip);
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::frame_trace::get().after_present(m_Renderer->get_delta_time_ms(),
-		m_Renderer->get_texture_load_count(), m_Renderer->get_texture_load_ms(),
+		m_Renderer->get_texture_load_count(), m_Renderer->get_texture_load_ms(), m_Renderer->get_pacing_spin_ms(),
 		m_Renderer->get_resident_gpu_bytes(), m_Renderer->get_resident_cpu_bytes());
 	// one presented frame advances the agent input queue by one step
 	if (m_agent_bridge)

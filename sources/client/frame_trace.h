@@ -3,11 +3,11 @@
 // frame_trace.h: a per-drawn-frame ring buffer of frame pacing and world-view state (HH-0141), read through the
 // agent bridge's frame_trace command (arm / read / clear). Debug builds only (DEF_CLAUDE_TESTING, d-027).
 //
-// The frame loop runs one logic update per iteration and draws only when the frame limiter lets it, so several
-// updates can fall between two drawn frames: what the updates report (unlock paths, update count) is latched
-// into the pending sample and committed with the drawn frame at its present. Texture loads are counted by the
-// renderer as running totals (IRenderer::get_texture_load_count / get_texture_load_ms); a sample holds the
-// difference since the previous present, so loads fired from updates and draws alike are counted.
+// The frame loop runs one logic update per iteration and draws when a frame is due (every iteration, except under
+// the unfocused background throttle): what the updates report (unlock paths, update count) is latched into the
+// pending sample and committed with the drawn frame at its present. Texture loads and the pacing spin are counted
+// by the renderer as running totals (IRenderer::get_texture_load_count / get_texture_load_ms / get_pacing_spin_ms);
+// a sample holds the difference since the previous present, so loads fired from updates and draws alike count.
 // One other entity can be followed (arm's object_id): its tile, slide and animation frame as each frame draws them,
 // for remote motion (stop-and-go between steps).
 // Header-only: one recorder for the process, used from the main thread only.
@@ -61,6 +61,8 @@ namespace hb::client
 		float offset_x = 0.0f;
 		float offset_y = 0.0f;
 		double draw_objects_ms = 0.0;
+		double background_ms = 0.0;       // the map tile stage (draw_background)
+		std::uint32_t background_draws = 0;  // sprite draw calls it submitted (IRenderer::get_sprite_draw_count)
 
 		// the tracked entity (arm's object_id) as drawn this frame; found false leaves the rest zero
 		bool tracked_found = false;
@@ -75,6 +77,7 @@ namespace hb::client
 
 		std::uint32_t texture_loads = 0;  // since the previous present
 		double texture_ms = 0.0;
+		double pacing_spin_ms = 0.0;      // the frame cap's CPU spin since the previous present
 		std::uint64_t resident_gpu_bytes = 0;  // loaded sprite textures at the present
 		std::uint64_t resident_cpu_bytes = 0;  // and their collision images
 	};
@@ -98,9 +101,11 @@ namespace hb::client
 		// The entity followed per frame (0 = none); the world screen looks it up only while armed
 		std::uint16_t tracked_id() const { return m_armed ? m_tracked_id : 0; }
 
-		// Start recording into an empty ring; the texture totals are the renderer's at this moment
-		void arm(std::size_t capacity, std::uint64_t texture_loads, double texture_ms, std::uint16_t tracked_id)
+		// Start recording into an empty ring; the texture and spin totals are the renderer's at this moment
+		void arm(std::size_t capacity, std::uint64_t texture_loads, double texture_ms, double pacing_spin_ms,
+			std::uint16_t tracked_id)
 		{
+			m_pacing_spin_ms = pacing_spin_ms;
 			m_tracked_id = tracked_id;
 			m_ring.assign(std::clamp<std::size_t>(capacity, 1, max_capacity), frame_sample{});
 			m_head = 0;
@@ -192,6 +197,15 @@ namespace hb::client
 			}
 		}
 
+		void note_background(double ms, std::uint64_t draws)
+		{
+			if (m_armed)
+			{
+				m_pending.background_ms += ms;
+				m_pending.background_draws += static_cast<std::uint32_t>(draws);
+			}
+		}
+
 		void begin_render()
 		{
 			if (m_armed)
@@ -209,7 +223,7 @@ namespace hb::client
 		}
 
 		// Commit the drawn frame; present_ms and the texture totals come from the renderer after its present
-		void after_present(double present_ms, std::uint64_t texture_loads, double texture_ms,
+		void after_present(double present_ms, std::uint64_t texture_loads, double texture_ms, double pacing_spin_ms,
 			std::uint64_t resident_gpu_bytes, std::uint64_t resident_cpu_bytes)
 		{
 			if (!m_armed)
@@ -229,6 +243,8 @@ namespace hb::client
 			sample.resident_cpu_bytes = resident_cpu_bytes;
 			m_texture_loads = texture_loads;
 			m_texture_ms = texture_ms;
+			sample.pacing_spin_ms = pacing_spin_ms - m_pacing_spin_ms;
+			m_pacing_spin_ms = pacing_spin_ms;
 			if (sample.in_world)
 			{
 				if (m_has_last_camera)
@@ -284,6 +300,7 @@ namespace hb::client
 		clock::time_point m_present_start{};
 		std::uint64_t m_texture_loads = 0;
 		double m_texture_ms = 0.0;
+		double m_pacing_spin_ms = 0.0;
 		bool m_has_last_camera = false;
 		int m_last_camera_x = 0;
 		int m_last_camera_y = 0;

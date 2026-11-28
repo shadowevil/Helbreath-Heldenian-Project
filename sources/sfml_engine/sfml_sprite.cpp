@@ -60,6 +60,8 @@ public:
     // edges pulled in half a texel (SFMLRenderer::inset_source), so its lookups stay inside the frame
     void draw(sf::RenderTarget& target, const sf::Sprite& sprite, sf::RenderStates states) const
     {
+        if (m_renderer)
+            m_renderer->note_sprite_draw();
         if (!m_active)
         {
             target.draw(sprite, states);
@@ -311,6 +313,8 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         states.blendMode = sf::BlendAlpha;
 
         target->draw(sprite, states);
+        if (m_renderer)
+            m_renderer->note_sprite_draw();
 
         // Update bounds (approximate)
         m_boundRect.left = drawX;

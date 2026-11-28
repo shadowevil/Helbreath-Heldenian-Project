@@ -582,16 +582,9 @@ void Screen_OnGame::on_render()
     m_game->get_dialog_box_manager().update_all();
 
     // update entity motion interpolation for all tiles, at the time this frame is expected on screen (HH-0140 G3 S2):
-    // paced presents (vsync at the monitor's rate, or a frame cap) reach the screen one period apart
-    double present_period_ms = 0.0;
-    if (const auto* window = m_game->get_window())
-    {
-        const auto& display = window->get_display_settings();
-        const double hz = display.vsync ? window->get_refresh_rate() : static_cast<double>(display.refresh_rate);
-        if (hz > 0.0)
-            present_period_ms = 1000.0 / hz;
-    }
-    const hb::client::frame_time drawn = m_display_clock.next(present_period_ms);
+    // the frame's one instant from the engine's pacing (HH-0239), which the camera (it follows the player's motion),
+    // every entity and the frame trace draw with
+    const hb::client::frame_time drawn = m_display_clock.next(m_game->m_Renderer->get_frame_pacing());
     const uint32_t time = drawn.ms;
     for (int y = 0; y < MapDataSizeY; y++) {
         for (int x = 0; x < MapDataSizeX; x++) {
@@ -694,7 +687,16 @@ void Screen_OnGame::on_render()
 #endif
 
     FrameTiming::begin_profile(ProfileStage::draw_background);
+#ifdef DEF_CLAUDE_TESTING
+    const auto background_start = std::chrono::steady_clock::now();
+    const uint64_t background_draws_before = m_game->m_Renderer->get_sprite_draw_count();
+#endif
     draw_background(m_sDivX, m_sModX, m_sDivY, m_sModY);
+#ifdef DEF_CLAUDE_TESTING
+    hb::client::frame_trace::get().note_background(
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - background_start).count(),
+        m_game->m_Renderer->get_sprite_draw_count() - background_draws_before);
+#endif
     FrameTiming::end_profile(ProfileStage::draw_background);
 
     FrameTiming::begin_profile(ProfileStage::draw_effect_lights);

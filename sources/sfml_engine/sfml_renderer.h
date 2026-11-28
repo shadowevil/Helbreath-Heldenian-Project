@@ -40,7 +40,9 @@ public:
     void begin_frame() override;
     void end_frame() override;
     bool end_frame_check_lost_surface() override;
-    bool was_frame_presented() const override;
+    bool frame_due() const override { return m_frame_due; }
+    void wait_frame() override;
+    hb::shared::render::frame_pacing get_frame_pacing() const override;
 
     // World / Screen Space
     void begin_world() override;
@@ -74,6 +76,10 @@ public:
         ++m_texture_load_count;
         m_texture_load_ms += ms;
     }
+    uint64_t get_sprite_draw_count() const override { return m_sprite_draw_count; }
+    double get_pacing_spin_ms() const override { return m_pacing_spin_ms; }
+    // Called by SFMLSprite for each draw call it submits
+    void note_sprite_draw() { ++m_sprite_draw_count; }
 
     // Primitive Rendering
     void draw_pixel(int x, int y, const hb::shared::render::Color& color) override;
@@ -187,8 +193,9 @@ public:
     void set_fullscreen_stretch(bool stretch);
 
     // Engine-owned frame rate control (called from SFMLWindow): the software cap in Hz, fractional so it can
-    // match the display's exact period; 0 = no cap (unlimited, or vsync pacing)
-    void SetFramerateLimit(double rate_hz);
+    // match the display's exact period; 0 = no cap (unlimited, or vsync pacing). background: the cap is the
+    // unfocused throttle, which limits drawn frames only; the loop still ticks every background_update_tick
+    void SetFramerateLimit(double rate_hz, bool background);
     double GetFramerateLimit() const;
     // Vsync on (SFMLWindow::push_display_state, after every apply and window create): watch the present
     // gaps, and if the driver ignores the swap interval (the median gap well under the refresh period) cap
@@ -287,9 +294,10 @@ private:
     static constexpr double vsync_paced_grid_share = 0.75;
     static constexpr double vsync_paced_spread_ratio = 0.2;      // p10-p50 spread within a fifth of the median
     static constexpr int vsync_unpaced_windows_needed = 3;       // unpaced windows in a row before the cap (any rate)
-    // Under the fallback cap: p25-p75 spread over a quarter of the cap's period, and over the cap's own sleep
-    // jitter, means a display paces; that many recovered windows in a row lift it, doubling after each lift
-    // (2, 4, 8); once the last allowed spread lift is undone the cap stays until set_vsync_watch resets
+    // Under the fallback cap: p25-p75 spread over a quarter of the cap's period, and over the floor (the cap's
+    // own pacing jitter plus the render work's), means a display paces; that many recovered windows in a row
+    // lift it, doubling after each lift (2, 4, 8); once the last allowed spread lift is undone the cap stays
+    // until set_vsync_watch resets
     static constexpr double vsync_recovered_spread_ratio = 0.25;
     static constexpr double vsync_recovered_spread_floor_ms = 2.5;
     static constexpr int vsync_lift_windows_needed = 2;
@@ -311,9 +319,14 @@ private:
     bool m_vsync_blocking_seen = false;  // presents blocked in this context: vsync honoured, the watch stops
     std::vector<double> m_vsync_samples;
     std::vector<double> m_vsync_call_samples;
-    bool m_skip_frame;
-    std::chrono::steady_clock::time_point m_lastPresentTime;
-    std::chrono::steady_clock::duration m_targetFrameDuration;
+    // wait_frame's grid: the deadline the current frame started at, advanced one m_frame_period per presented frame
+    std::chrono::steady_clock::time_point m_frame_deadline;
+    std::chrono::steady_clock::duration m_frame_period;
+    bool m_background_cap = false;  // the cap is the unfocused throttle (SetFramerateLimit)
+    bool m_presented = false;       // end_frame presented since the last wait_frame
+    bool m_frame_due = true;        // frame_due: the deadline was reached
+    // Under the background throttle the loop wakes at least this often, so updates keep running at about 100 Hz
+    static constexpr std::chrono::milliseconds background_update_tick{10};
 
     // Frame metrics (tracked at actual present)
     uint32_t m_fps;
@@ -323,6 +336,9 @@ private:
     std::chrono::steady_clock::time_point m_lastPresentedFrameTime;
     uint64_t m_texture_load_count = 0;
     double m_texture_load_ms = 0.0;
+    uint64_t m_sprite_draw_count = 0;
+    double m_pacing_spin_ms = 0.0;
+    void pace_until(std::chrono::steady_clock::time_point deadline);  // precise_sleep_until, its spin counted
 
     // Ambient light level
     char m_ambient_light_level;

@@ -8,6 +8,7 @@
 #include "sfml_sprite.h"
 #include "renderer_factory.h"
 #include "log.h"
+#include "precise_sleep.h"
 #include <SFML/Graphics/Image.hpp>
 #include "text_renderer.h"
 #include <SFML/Graphics/Sprite.hpp>
@@ -123,9 +124,8 @@ SFMLRenderer::SFMLRenderer()
     , m_fullscreen(false)
     , m_fullscreen_stretch(false)
     , m_fps_limit(0.0)
-    , m_skip_frame(false)
-    , m_lastPresentTime(std::chrono::steady_clock::now())
-    , m_targetFrameDuration(std::chrono::steady_clock::duration::zero())
+    , m_frame_deadline(std::chrono::steady_clock::now())
+    , m_frame_period(std::chrono::steady_clock::duration::zero())
     , m_fps(0)
     , m_framesThisSecond(0)
     , m_delta_time(0.0)
@@ -404,9 +404,10 @@ bool SFMLRenderer::is_fullscreen_stretch() const
     return m_fullscreen_stretch;
 }
 
-void SFMLRenderer::SetFramerateLimit(double rate_hz)
+void SFMLRenderer::SetFramerateLimit(double rate_hz, bool background)
 {
     m_requested_fps_limit = rate_hz > 0.0 ? rate_hz : 0.0;
+    m_background_cap = background && m_requested_fps_limit > 0.0;
     apply_frame_cap();
 }
 
@@ -500,10 +501,10 @@ void SFMLRenderer::watch_vsync(double present_ms, double call_ms)
     {
         // Under the fallback cap an ignored swap interval presents on the cap's own steady period; gaps spread
         // over whole refreshes instead mean the display paces after all (the driver honours vsync again, or
-        // the verdict was wrong). The cap's own 1 ms sleep spreads its gaps by a millisecond or two, a large
-        // share of a 144 Hz period, hence the floor. Several such windows in a row lift it, twice as many after
-        // each lift that had to be undone; after the last allowed spread lift is undone the cap stays for this
-        // context (something other than the display fakes the spread) and only a blocking present lifts it.
+        // the verdict was wrong). Under the cap the gaps still spread by the render work's own variation (the
+        // cap sleeps after the present), a millisecond or two, a large share of a 144 Hz period, hence the
+        // floor. Several such windows in a row lift it, twice as many after each lift that had to be undone;
+        // after the last allowed spread lift is undone the cap stays for this context (something other than the display fakes the spread) and only a blocking present lifts it.
         if (m_vsync_lifts >= vsync_max_spread_lifts)
             return;
         const double period_ms = 1000.0 / m_vsync_fallback_hz;
@@ -574,11 +575,73 @@ void SFMLRenderer::watch_vsync(double present_ms, double call_ms)
 void SFMLRenderer::apply_frame_cap()
 {
     m_fps_limit = m_requested_fps_limit > 0.0 ? m_requested_fps_limit : m_vsync_fallback_hz;
+    const auto period = m_fps_limit > 0.0
+        ? std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.0 / m_fps_limit))
+        : std::chrono::steady_clock::duration::zero();
+    if (period != m_frame_period)
+    {
+        // A new cap starts its grid from now
+        m_frame_period = period;
+        m_frame_deadline = std::chrono::steady_clock::now();
+    }
+}
+
+void SFMLRenderer::wait_frame()
+{
+    const auto now = std::chrono::steady_clock::now();
+    const bool presented = m_presented;
+    m_presented = false;
+    m_frame_due = true;
+    if (m_frame_period == std::chrono::steady_clock::duration::zero())
+    {
+        m_frame_deadline = now;
+        return;
+    }
+    if (presented)
+    {
+        m_frame_deadline += m_frame_period;
+        if (m_frame_deadline <= now)
+        {
+            // The frame overran its deadline: start the next one now, no catch-up burst and no extra wait
+            m_frame_deadline = now;
+            return;
+        }
+    }
+    else if (m_frame_deadline <= now)
+    {
+        return;  // a throttled loop reached the frame it is waiting for
+    }
+    // Foreground: sleep to the deadline. Under the background throttle wake at least every update tick (a plain
+    // sleep: the tick needs no precision, and spinning would cost the CPU the throttle saves) and draw only once
+    // the deadline is reached
+    if (m_background_cap && m_frame_deadline - now > background_update_tick)
+    {
+        std::this_thread::sleep_for(background_update_tick);
+        m_frame_due = false;
+        return;
+    }
+    pace_until(m_frame_deadline);
+}
+
+void SFMLRenderer::pace_until(std::chrono::steady_clock::time_point deadline)
+{
+    const auto spun = hb::shared::util::precise_sleep_until(deadline);
+    m_pacing_spin_ms += std::chrono::duration<double, std::milli>(spun).count();
+}
+
+hb::shared::render::frame_pacing SFMLRenderer::get_frame_pacing() const
+{
+    hb::shared::render::frame_pacing pacing;
     if (m_fps_limit > 0.0)
-        m_targetFrameDuration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-            std::chrono::duration<double>(1.0 / m_fps_limit));
-    else
-        m_targetFrameDuration = std::chrono::steady_clock::duration::zero();
+        pacing.period_ms = 1000.0 / m_fps_limit;
+    else if (m_vsync_watch && m_vsync_monitor_hz > 0.0)
+    {
+        pacing.period_ms = 1000.0 / m_vsync_monitor_hz;
+        pacing.display_paced = true;
+    }
+    pacing.frame_age_ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m_frame_deadline).count();
+    return pacing;
 }
 
 uint64_t SFMLRenderer::get_resident_gpu_bytes() const
@@ -603,21 +666,6 @@ void SFMLRenderer::begin_frame()
     {
         (void)m_render_window->setActive(true);
     }
-
-    // Engine-owned frame limiting: skip this frame if not enough time has elapsed
-    // Unlimited (0) always renders; so does vsync, whose present waits for the display (SFMLWindow sets 0)
-    if (m_fps_limit > 0.0)
-    {
-        auto now = std::chrono::steady_clock::now();
-        if ((now - m_lastPresentTime) < m_targetFrameDuration)
-        {
-            m_skip_frame = true;
-            // Sleep 1ms to avoid spinning the CPU (accurate with timeBeginPeriod(1))
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            return;
-        }
-    }
-    m_skip_frame = false;
 
     update_output_rects();
 
@@ -988,9 +1036,6 @@ void SFMLRenderer::pop_world_rect_view()
 
 void SFMLRenderer::end_frame()
 {
-    if (m_skip_frame)
-        return;
-
     // A world pass a screen left open still reaches the window
     end_world();
 
@@ -998,21 +1043,10 @@ void SFMLRenderer::end_frame()
     {
         const auto present_start = std::chrono::steady_clock::now();
         m_render_window->display();
+        m_presented = true;
 
         // Track frame metrics at the actual point of present
         auto now = std::chrono::steady_clock::now();
-
-        if (m_fps_limit > 0.0)
-        {
-            // Advance deadline by exact target duration to prevent timing drift
-            // (snapping to 'now' would accumulate overshoot from sleep granularity)
-            m_lastPresentTime += m_targetFrameDuration;
-
-            // If we've fallen behind by more than one frame, snap to avoid catch-up burst
-            if ((now - m_lastPresentTime) >= m_targetFrameDuration)
-                m_lastPresentTime = now;
-        }
-
         auto elapsed = std::chrono::duration<double>(now - m_lastPresentedFrameTime);
         m_delta_time = elapsed.count();
         m_lastPresentedFrameTime = now;
@@ -1031,16 +1065,9 @@ void SFMLRenderer::end_frame()
 
 bool SFMLRenderer::end_frame_check_lost_surface()
 {
-    if (m_skip_frame)
-        return false;
     end_frame();
     // SFML doesn't have surface loss like DirectDraw
     return false;
-}
-
-bool SFMLRenderer::was_frame_presented() const
-{
-    return !m_skip_frame;
 }
 
 uint32_t SFMLRenderer::get_fps() const

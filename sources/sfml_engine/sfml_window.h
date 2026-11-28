@@ -105,6 +105,8 @@ private:
     // (the present paces), else the refresh setting (0 = unlimited), at the monitor's exact rate when it
     // rounds to the setting
     double current_frame_cap() const;
+    // Unfocused with the background throttle on: the cap limits the drawn frames only, the loop keeps updating
+    bool background_throttled() const;
 
     // Convert SFML key to abstract KeyCode
     static KeyCode SfmlKeyToKeyCode(sf::Keyboard::Key key);

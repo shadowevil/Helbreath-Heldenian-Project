@@ -68,7 +68,8 @@ bool SFMLWindow::realize()
     if (!m_renderWindow.isOpen())
         return false;
 
-    // Request 1ms timer resolution for accurate sleep-based frame limiting
+    // 1 ms timer resolution, so the frame cap's sleeps (SFMLRenderer::wait_frame, precise_sleep_until) wake
+    // within a millisecond or two and only the remainder is spun
     hb::platform::set_timer_resolution(1);
 
     m_realized = true;
@@ -390,7 +391,7 @@ void SFMLWindow::push_display_state()
     {
         renderer->set_fullscreen(render::is_fullscreen(m_display.mode));
         renderer->set_fullscreen_stretch(m_display.aspect == render::aspect_mode::stretch);
-        renderer->SetFramerateLimit(current_frame_cap());
+        renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
         renderer->set_vsync_watch(m_display.vsync, get_refresh_rate());
     }
     update_cursor_clip();
@@ -401,9 +402,14 @@ double SFMLWindow::get_refresh_rate() const
     return hb::platform::get_window_refresh_rate(m_handle);
 }
 
+bool SFMLWindow::background_throttled() const
+{
+    return !m_active && m_background_fps_limit > 0;
+}
+
 double SFMLWindow::current_frame_cap() const
 {
-    if (!m_active && m_background_fps_limit > 0)
+    if (background_throttled())
         return m_background_fps_limit;
     // Real vsync: display() waits for the refresh, so a software cap would only beat against it (the
     // renderer caps by itself if the driver ignores vsync: SFMLRenderer::set_vsync_watch)
@@ -544,7 +550,7 @@ bool SFMLWindow::process_messages()
             update_cursor_clip();
             // Restore the user's frame cap
             if (SFMLRenderer* renderer = sfml_renderer())
-                renderer->SetFramerateLimit(current_frame_cap());
+                renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
             if (m_event_handler)
                 m_event_handler->on_activate(true);
         }
@@ -557,7 +563,7 @@ bool SFMLWindow::process_messages()
 #endif
             // Throttle rendering to save CPU/GPU while window is not focused (current_frame_cap)
             if (SFMLRenderer* renderer = sfml_renderer())
-                renderer->SetFramerateLimit(current_frame_cap());
+                renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
             if (m_event_handler)
                 m_event_handler->on_activate(false);
         }
@@ -783,7 +789,7 @@ void SFMLWindow::wait_for_message()
             (void)m_renderWindow.setActive(true);
             apply_cursor_grab();
             if (SFMLRenderer* renderer = sfml_renderer())
-                renderer->SetFramerateLimit(current_frame_cap());
+                renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
             if (m_event_handler)
                 m_event_handler->on_activate(true);
         }
@@ -792,7 +798,7 @@ void SFMLWindow::wait_for_message()
         {
             m_active = false;
             if (SFMLRenderer* renderer = sfml_renderer())
-                renderer->SetFramerateLimit(current_frame_cap());
+                renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
             if (m_event_handler)
                 m_event_handler->on_activate(false);
         }

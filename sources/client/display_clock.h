@@ -3,20 +3,26 @@
 // display_clock.h: the time a world frame draws its motion at (HH-0140 G3 S2).
 //
 // The game time read at the start of an update lands a varying work time before the frame reaches the screen, so
-// motion sampled with it is uneven against what the eye sees (measured 77-126% per-frame speed at 60 Hz). When
-// presents are paced (vsync or a frame cap) the frames reach the screen one period apart, so the display clock steps
-// by whole periods (a dropped frame counts as two) and drifts slowly toward the real render start; unpaced, a frame
-// is shown as soon as it is drawn, so it draws at its render start. The grid holds only while the smoothed render
-// interval sits near a whole number of periods: a client slower than its period (19 ms frames at 60 Hz) or a wrong
-// monitor rate would otherwise lag the render start and catch up with a double step every few frames, so it draws at
-// the render start too. The time never goes back: a frame that would draw earlier than the last one holds it instead,
-// since an earlier time slides entities backwards. The result is in GameClock milliseconds with a fraction, for
-// EntityMotion::update.
+// motion sampled with it is uneven against what the eye sees (measured 77-126% per-frame speed at 60 Hz). Each frame
+// draws at one instant, taken once (HH-0239):
+// - Under the engine's frame cap the instant is the frame's scheduled start (IRenderer::get_frame_pacing()
+//   .frame_age_ms): the cap's absolute deadline grid while frames fit, so they step by exactly one period; the
+//   overrun's end when one did not, so a slow frame draws at its real time.
+// - Unpaced, a frame is shown as soon as it is drawn, so it draws at its render start.
+// - When the display paces (vsync) frames reach the screen one refresh apart, so the clock steps by whole periods (a
+//   dropped frame counts as two) and drifts slowly toward the real render start. That grid holds only while the
+//   smoothed render interval sits near a whole number of periods: a client slower than its period (19 ms frames at
+//   60 Hz) or a wrong monitor rate would otherwise lag the render start and catch up with a double step every few
+//   frames, so it draws at the render start too. (Under the engine's cap that stepping lagged up to 9 ms when work
+//   straddled the period, measured at cap 100; the deadline grid needs no smoothing.)
+// The time never goes back: a frame that would draw earlier than the last one holds it instead, since an earlier time
+// slides entities backwards. The result is in GameClock milliseconds with a fraction, for EntityMotion::update.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 #include "common_types.h"
+#include "renderer.h"
 
 namespace hb::client
 {
@@ -29,13 +35,20 @@ namespace hb::client
 	class display_clock
 	{
 	public:
-		// The time to draw this frame's motion at. period_ms is the present period when presents are paced, 0 when not.
-		frame_time next(double period_ms)
+		// The time to draw this frame's motion at; call once per frame with the renderer's pacing for it
+		frame_time next(const hb::shared::render::frame_pacing& pacing)
 		{
+			const double period_ms = pacing.period_ms;
 			const double now = GameClock::get_time_ms_precise();
 			const double previous = m_display;
 			m_interval = m_started ? m_interval + (now - m_last_render - m_interval) * interval_follow : period_ms;
-			if (m_started && locked(period_ms))
+			if (!pacing.display_paced)
+			{
+				// Unpaced, the render start: a frame shows as soon as it is drawn, and the update before it is not drawn
+				const double instant = period_ms > 0.0 ? now - pacing.frame_age_ms : now;
+				m_display = m_started ? std::max(instant, previous) : instant;
+			}
+			else if (m_started && locked(period_ms))
 			{
 				const double frames = std::max(1.0, std::round((now - m_last_render) / period_ms));
 				m_display += frames * period_ms;
