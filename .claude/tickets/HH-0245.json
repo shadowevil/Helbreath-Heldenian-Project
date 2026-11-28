@@ -1,0 +1,24 @@
+{
+  "id": "HH-0245",
+  "summary": "check_resisting_ice_success reads an uninitialised local on empty tiles",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T04:16:54Z",
+  "updated": "2026-11-28T04:16:54Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0238"
+    ]
+  },
+  "body": "check_resisting_ice_success (`sources/server/combat_manager.cpp:1481-1495` as of 2026-11-27) has the same defect HH-0238 fixed in check_resisting_magic_success: its switch over the target class has no default, so `target_ice_resist_ratio` is read uninitialised when the tile is empty (class 0). Found by the HH-0238 review, verified by reading.\n\n**Done when:** it returns early for an empty tile, reviewed, both builds pass.\n\nSource: HH-0238 review, 2026-11-27."
+}
