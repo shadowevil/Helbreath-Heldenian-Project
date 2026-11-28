@@ -1,7 +1,7 @@
 {
   "id": "HH-0263",
   "summary": "Restore guild construct location (2.20) so war-structure summons 36-39 can be gated",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T14:09:26Z",
-  "updated": "2026-11-28T14:51:11Z",
+  "updated": "2026-11-28T15:01:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0257"
     ]
   },
-  "body": "In 2.20, war-structure summons (types 36-39: arrow tower, cannon tower, mana collector, detector) were allowed only within 10 tiles of the guild's construct location. They were capped per guild by `DEF_MAXCONSTRUCTNUM` (2.20 `Game.cpp:48815-48880`; 3.82 is identical at `community/3.82-bundle/Sources/Server/Game.cpp:46855-46880`). Our server has none of the storage this needs. There is no client construct map name or X/Y, no guild construct or teleport location array with GUID and counts, and `request_set_guild_construct_loc_handler` and `request_set_guild_teleport_loc_handler` in `war_manager.cpp` are empty stubs. `MaxConstructNum = 10` exists in `game.h:120` but has no users. Found by the HH-0257 C2 editor, 2026-11-28, by code reading.\n\nUntil this exists, HH-0257 C2 keeps 36-39 non-summonable. Before C2 they never summoned either, because the name lookup failed. Without the gate, any commander could place free towers anywhere with no cap.\n\n**Done when:** a commander can set the guild construct location (the 2.20 packet and handler), it is stored per guild, and the summon handler applies the 2.20/3.82 gate (codes 2 and 3) with 36-39 summonable again. It is reviewed, and a live crusade check builds a tower near the location and is refused far from it and over the cap.\n\nSource: HH-0257 C2 editor report, 2026-11-28.\n"
+  "body": "In 2.20, war-structure summons (types 36-39: arrow tower, cannon tower, mana collector, detector) were allowed only within 10 tiles of the guild's construct location. They were capped per guild by `DEF_MAXCONSTRUCTNUM` (2.20 `Game.cpp:48815-48880`; 3.82 is identical at `community/3.82-bundle/Sources/Server/Game.cpp:46855-46880`). Our server has none of the storage this needs. There is no client construct map name or X/Y, no guild construct or teleport location array with GUID and counts, and `request_set_guild_construct_loc_handler` and `request_set_guild_teleport_loc_handler` in `war_manager.cpp` are empty stubs. `MaxConstructNum = 10` exists in `game.h:120` but has no users. Found by the HH-0257 C2 editor, 2026-11-28, by code reading.\n\nUntil this exists, HH-0257 C2 keeps 36-39 non-summonable. Before C2 they never summoned either, because the name lookup failed. Without the gate, any commander could place free towers anywhere with no cap.\n\n**Done when:** a commander can set the guild construct location (the 2.20 packet and handler), it is stored per guild, and the summon handler applies the 2.20/3.82 gate (codes 2 and 3) with 36-39 summonable again. It is reviewed, and a live crusade check builds a tower near the location and is refused far from it and over the cap.\n\nSource: HH-0257 C2 editor report, 2026-11-28.\n\n**Plan, 2026-11-28:** `.claude/design/plans/hh-0263-construct-location.md` (Opus planner).\n- **Blocker:** with guilds removed (506f7f1a), nobody can take commander or constructor duty through the UI, and the 2.20 location storage is per guild.\n- **Design:** one location per side, a live-NPC count, a fail-closed gate, a reset per crusade, and `protocol_version` 4 -> 5.\n- **Cycles:** two.\n- **Waiting on the user:** who may be commander without guilds, the cap per side, which duty may build, and whether to harden duty selection (shared with HH-0264).\n"
 }
