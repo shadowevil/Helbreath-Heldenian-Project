@@ -2,6 +2,7 @@
 #include "floating_text_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
+#include "game/action/action_def.h"
 #ifdef TESTER_ONLY
 // TESTER MENU — includes (tester builds only)
 #include "dialog_box_item_creator.h"
@@ -233,7 +234,7 @@ namespace NetworkMessageHandlers {
 
 	void HandleSpellInterrupted(CGame* game, char* data, uint32_t msg_size)
 	{
-		if (game->m_player->m_Controller.get_command() == Type::Magic)
+		if (is_interruptible(game->m_player->m_Controller.get_command()))
 			game->m_player->m_Controller.set_command(Type::stop);
 		game->on_game()->m_is_get_pointing_mode = false;
 		game->on_game()->m_point_command_type = -1;

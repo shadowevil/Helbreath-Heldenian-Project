@@ -1,6 +1,6 @@
 // action_def.h: one row of gameplay timing per action (HH-0131, P0 of the action-system overhaul), plus the shared
-// rules both sides read by action (HH-0265): clip key, step kind, frame modifier, budget rule, burst, wire op and
-// request shape.
+// rules both sides read by action (HH-0265): clip key, step kind, frame modifier, budget rule, burst, wire op,
+// request shape, the client lock rule and whether an offset-id update places the entity by tile.
 //
 // This table is GAMEPLAY timing: the durations the client and server agree on. Client sprite
 // presentation is separate: the client's animation clips (client/animation/, loaded from
@@ -85,6 +85,20 @@ namespace request_shape_kind
 	};
 }
 
+// How the client action controller locks the local player after sending the action (action_controller::begin). The
+// server's budget (honest_minimum_ms) assumes these locks.
+namespace lock_kind
+{
+	enum type : uint8_t
+	{
+		frames = 0,        // the whole action
+		turn_floor,        // turn_floor_ms: a turn in place
+		step_chain,        // the step's slide; with Quick Actions chained behind the last slide, unlocking early
+		swing,             // the whole action, never before the swing time; a moving swing (AttackMove) also slides
+		slide_then_frames, // the tile slide, and the lock the whole action (DamageMove)
+	};
+}
+
 struct action_def
 {
 	int id;                       // hb::shared::action::Type value
@@ -93,7 +107,7 @@ struct action_def
 	bool loops;                   // animation repeats instead of ending
 	bool moves;                   // crosses one tile while it plays
 	hit_timing::type hit;         // when the effect lands
-	bool interruptible;           // taking damage cancels it (client action controller, server action_state)
+	bool interruptible;           // taking damage cancels it (client controller, spell interrupt; server action_state)
 	bool blocking;                // the local player cannot quick-turn while it plays (client action controller)
 	uint16_t post_action_hold_ms; // after the action ends, movement (Move, Run) waits this long; other actions do not
 	std::string_view name;        // the action's key in contents/animations.json; empty = not a clip key
@@ -103,6 +117,10 @@ struct action_def
 	burst_kind::type burst;
 	hb::net::entity_op::type wire_op; // the EntityUpdates op the action travels as
 	request_shape_kind::type request_shape;
+	lock_kind::type lock_rule;
+	// An offset-id update (EntityUpdates pos) of this action places the entity on the tile it names instead of stepping
+	// it by dir (client map_data set_owner). Deliberately not the wire pos part: Damage is in, GetItem is out.
+	bool places_by_tile;
 };
 
 // The hold after a swing or a cast before the player may walk: keeps a step from cutting the end of the animation
@@ -114,7 +132,8 @@ constexpr uint16_t post_action_move_hold_ms = 100;
 // The old client NPC table also held an unused player copy that disagreed on GetItem (150 ms there, 75 here); it was
 // never read and is gone (HH-0140).
 // Ids are sparse (Dying = 10, NullAction = 100): look rows up with find_def(), never index by id.
-// Columns after hold: name, step, frame modifier, budget rule, burst allowance, wire op, request shape.
+// Columns after hold: name, step, frame modifier, budget rule, burst allowance, wire op, request shape, lock rule,
+// places by tile.
 inline constexpr auto action_defs = []
 {
 	using hit_timing::instant;
@@ -124,23 +143,24 @@ inline constexpr auto action_defs = []
 	namespace burst = burst_kind;
 	namespace op = hb::net::entity_op;
 	namespace shape = request_shape_kind;
+	namespace lock = lock_kind;
 	constexpr uint16_t hold = post_action_move_hold_ms;
 	return std::to_array<action_def>({
-		//  id               max  ms  loops  moves  hit      intr   block  hold  name           step        frame mod           budget              burst          wire op          request
-		{ Type::stop,        14, 60, false, false, instant, false, false, 0,    "stop",        step::none, fmod::none,          budget::none,       burst::normal, op::stop,        shape::plain },
-		{ Type::Move,         7, 70, false, true,  instant, false, false, 0,    "move",        step::walk, fmod::none,          budget::step_chain, burst::normal, op::move,        shape::plain },
-		{ Type::Run,          7, 39, false, true,  instant, false, false, 0,    "run",         step::run,  fmod::none,          budget::step_chain, burst::normal, op::run,         shape::plain },
-		{ Type::Attack,       7, 78, false, false, instant, false, true,  hold, "attack",      step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack,      shape::attack },
-		{ Type::Magic,       15, 88, false, false, instant, true,  true,  hold, "magic",       step::none, fmod::magic_mastery, budget::frames,     burst::normal, op::magic,       shape::magic },
-		{ Type::GetItem,      3, 75, false, false, instant, false, true,  0,    "get_item",    step::none, fmod::none,          budget::frames,     burst::normal, op::get_item,    shape::plain },
-		{ Type::Damage,       7, 70, false, false, instant, false, true,  0,    "damage",      step::none, fmod::none,          budget::none,       burst::normal, op::damage,      shape::plain }, // 3+4
-		{ Type::DamageMove,   3, 50, false, true,  instant, false, true,  0,    "damage_move", step::none, fmod::none,          budget::none,       burst::normal, op::damage_move, shape::plain },
-		{ Type::AttackMove,  12, 78, false, true,  instant, false, true,  hold, "attack_move", step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack_move, shape::attack },
-		{ Type::Dying,       12, 80, false, false, instant, false, false, 0,    "dying",       step::none, fmod::none,          budget::none,       burst::normal, op::dying,       shape::plain },
+		//  id               max  ms  loops  moves  hit      intr   block  hold  name           step        frame mod           budget              burst          wire op          request        lock                     by tile
+		{ Type::stop,        14, 60, false, false, instant, false, false, 0,    "stop",        step::none, fmod::none,          budget::none,       burst::normal, op::stop,        shape::plain,  lock::turn_floor,        true },
+		{ Type::Move,         7, 70, false, true,  instant, false, false, 0,    "move",        step::walk, fmod::none,          budget::step_chain, burst::normal, op::move,        shape::plain,  lock::step_chain,        true },
+		{ Type::Run,          7, 39, false, true,  instant, false, false, 0,    "run",         step::run,  fmod::none,          budget::step_chain, burst::normal, op::run,         shape::plain,  lock::step_chain,        true },
+		{ Type::Attack,       7, 78, false, false, instant, false, true,  hold, "attack",      step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack,      shape::attack, lock::swing,             false },
+		{ Type::Magic,       15, 88, false, false, instant, true,  true,  hold, "magic",       step::none, fmod::magic_mastery, budget::frames,     burst::normal, op::magic,       shape::magic,  lock::frames,            false },
+		{ Type::GetItem,      3, 75, false, false, instant, false, true,  0,    "get_item",    step::none, fmod::none,          budget::frames,     burst::normal, op::get_item,    shape::plain,  lock::frames,            false },
+		{ Type::Damage,       7, 70, false, false, instant, false, true,  0,    "damage",      step::none, fmod::none,          budget::none,       burst::normal, op::damage,      shape::plain,  lock::frames,            true }, // 3+4
+		{ Type::DamageMove,   3, 50, false, true,  instant, false, true,  0,    "damage_move", step::none, fmod::none,          budget::none,       burst::normal, op::damage_move, shape::plain,  lock::slide_then_frames, true },
+		{ Type::AttackMove,  12, 78, false, true,  instant, false, true,  hold, "attack_move", step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack_move, shape::attack, lock::swing,             true },
+		{ Type::Dying,       12, 80, false, false, instant, false, false, 0,    "dying",       step::none, fmod::none,          budget::none,       burst::normal, op::dying,       shape::plain,  lock::frames,            true },
 		// NullAction carries no animation of its own: 0 frames, 0 ms, and no clip key. Consumers must not use this row
 		// as stop's timing; the client plays stop for a player action with no clip (hb::client::animation::library::find).
 		// On the wire it is the idle state with the whole body.
-		{ Type::NullAction,   0,  0, false, false, instant, false, false, 0,    "",            step::none, fmod::none,          budget::none,       burst::normal, op::state,       shape::plain },
+		{ Type::NullAction,   0,  0, false, false, instant, false, false, 0,    "",            step::none, fmod::none,          budget::none,       burst::normal, op::state,       shape::plain,  lock::frames,            false },
 	});
 }();
 
@@ -186,6 +206,44 @@ constexpr const action_def* find_def_by_name(std::string_view name)
 		}
 	}
 	return nullptr;
+}
+
+// Column reads by id. Ids with no row (-1 for no command, MsgType values in set_owner, NPC-only ids) read false, or
+// lock_kind::frames.
+
+// A step (Move, Run).
+constexpr bool is_step(int id)
+{
+	const action_def* row = find_def(id);
+	return row != nullptr && row->step != step_kind::none;
+}
+
+// Crosses one tile while it plays (the moves column).
+constexpr bool crosses_tile(int id)
+{
+	const action_def* row = find_def(id);
+	return row != nullptr && row->moves;
+}
+
+// An offset-id update of it places the entity on the tile it names (the places_by_tile column).
+constexpr bool is_placed_by_tile(int id)
+{
+	const action_def* row = find_def(id);
+	return row != nullptr && row->places_by_tile;
+}
+
+// Taking damage cancels it (the interruptible column).
+constexpr bool is_interruptible(int id)
+{
+	const action_def* row = find_def(id);
+	return row != nullptr && row->interruptible;
+}
+
+// How the client locks after sending it.
+constexpr lock_kind::type lock_rule_of(int id)
+{
+	const action_def* row = find_def(id);
+	return row != nullptr ? row->lock_rule : lock_kind::frames;
 }
 
 // Base duration of one play of the action, before status modifiers.
@@ -266,6 +324,18 @@ namespace action_def_checks
 		const action_def* row = find_def_by_name(name);
 		return row != nullptr && row->id == id;
 	}
+
+	// The client columns (HH-0265 C4), each read through its by-id helper so the helper is pinned with the column.
+	constexpr bool client_columns_are(int id, bool moves, bool interruptible, lock_kind::type lock_rule,
+		bool places_by_tile)
+	{
+		const action_def* row = find_def(id);
+		return row != nullptr && row->moves == moves && crosses_tile(id) == moves &&
+			row->interruptible == interruptible && is_interruptible(id) == interruptible &&
+			row->lock_rule == lock_rule && lock_rule_of(id) == lock_rule &&
+			row->places_by_tile == places_by_tile && is_placed_by_tile(id) == places_by_tile &&
+			is_step(id) == (row->step != step_kind::none);
+	}
 }
 
 namespace action_def_checks::pins
@@ -321,6 +391,32 @@ namespace action_def_checks::pins
 	static_assert(name_maps_to("dying", Type::Dying));
 	static_assert(find_def_by_name("") == nullptr);
 	static_assert(find_def_by_name("null_action") == nullptr);
+
+	// C4 client folds, each column pinned to the switch or list it replaced (2026-11-28):
+	//   moves          - map_data start_tile_slide and the five set_owner ApplyOffset switches, entity_motion
+	//                    get_duration_for_action: Move, Run, DamageMove, AttackMove;
+	//   interruptible  - network_messages_combat HandleSpellInterrupted (and on_damaged): Magic;
+	//   lock_rule      - action_controller begin and unlock_path_of: stop turn_floor, Move and Run step_chain, Attack
+	//                    and AttackMove swing, DamageMove slide_then_frames, the default (GetItem, Magic, the rest)
+	//                    frames;
+	//   places_by_tile - map_data set_owner use_abs_pos: stop, Move, Run, DamageMove, Damage, AttackMove, Dying.
+	// is_step (game.cpp mouse handling, map_data start_tile_slide chains) is Move and Run, through the step column.
+	namespace lock = lock_kind;
+	//                                                 moves  intr   lock                     by tile
+	static_assert(client_columns_are(Type::stop,       false, false, lock::turn_floor,        true));
+	static_assert(client_columns_are(Type::Move,       true,  false, lock::step_chain,        true));
+	static_assert(client_columns_are(Type::Run,        true,  false, lock::step_chain,        true));
+	static_assert(client_columns_are(Type::Attack,     false, false, lock::swing,             false));
+	static_assert(client_columns_are(Type::Magic,      false, true,  lock::frames,            false));
+	static_assert(client_columns_are(Type::GetItem,    false, false, lock::frames,            false));
+	static_assert(client_columns_are(Type::Damage,     false, false, lock::frames,            true));
+	static_assert(client_columns_are(Type::DamageMove, true,  false, lock::slide_then_frames, true));
+	static_assert(client_columns_are(Type::AttackMove, true,  false, lock::swing,             true));
+	static_assert(client_columns_are(Type::Dying,      false, false, lock::frames,            true));
+	static_assert(client_columns_are(Type::NullAction, false, false, lock::frames,            false));
+	static_assert(is_step(Type::Move) && is_step(Type::Run) && !is_step(Type::DamageMove) && !is_step(Type::AttackMove));
+	static_assert(!is_step(-1) && !crosses_tile(-1) && !is_placed_by_tile(-1) && !is_interruptible(-1));
+	static_assert(lock_rule_of(-1) == lock::frames);
 }
 
 } // namespace hb::shared::action

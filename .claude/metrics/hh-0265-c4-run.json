@@ -1,0 +1,344 @@
+{
+  "ticket": "HH-0265",
+  "cycle": "C4 (client action lock, packet shape, step checks, moving-action lists, cancel-cast check on the shared table)",
+  "date": "2026-11-28",
+  "build_id": "0.2.52-alpha:DEV.20097+3032",
+  "characters": "Mv2985 (walk, run, attack, pickup, dash; unarmed, level 19, GM, skills maxed), Mg0135 (magic, Heal; cast cancel)",
+  "actions": {
+    "walk": {
+      "n": 27,
+      "median": 560,
+      "min": 540,
+      "max": 560,
+      "sends": 30,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        552,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560
+      ]
+    },
+    "run": {
+      "n": 27,
+      "median": 310,
+      "min": 300,
+      "max": 320,
+      "sends": 30,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320
+      ]
+    },
+    "attack": {
+      "n": 16,
+      "median": 630.0,
+      "min": 629,
+      "max": 840,
+      "sends": 20,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 1,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        630,
+        840,
+        630,
+        630,
+        631,
+        629,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        631,
+        629,
+        630
+      ]
+    },
+    "magic": {
+      "n": 10,
+      "median": 1501.0,
+      "min": 1500,
+      "max": 1512,
+      "sends": 11,
+      "unlock_bits_sum": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      },
+      "intervals_ms": [
+        1501,
+        1500,
+        1500,
+        1501,
+        1500,
+        1503,
+        1500,
+        1501,
+        1501,
+        1512
+      ]
+    },
+    "pickup": {
+      "n": 12,
+      "median": 390.0,
+      "min": 390,
+      "max": 390,
+      "sends": 13,
+      "unlock_bits_sum": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390
+      ]
+    }
+  },
+  "comparison": {
+    "walk": {
+      "baseline_median": 560,
+      "c3_median": 560,
+      "c4_median": 560,
+      "delta_vs_c3_ms": 0,
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "c3_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "run": {
+      "baseline_median": 310,
+      "c3_median": 310,
+      "c4_median": 310,
+      "delta_vs_c3_ms": 0,
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "c3_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "attack": {
+      "baseline_median": 720,
+      "c3_median": 630.0,
+      "c4_median": 630.0,
+      "delta_vs_c3_ms": 0.0,
+      "c4_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 1,
+        "rotation": 0
+      },
+      "c3_unlock": {
+        "animation_end": 1,
+        "attack_cooldown": 28,
+        "movement": 1,
+        "rotation": 0
+      }
+    },
+    "magic": {
+      "baseline_median": 1510.5,
+      "c3_median": 1500.5,
+      "c4_median": 1501.0,
+      "delta_vs_c3_ms": 0.5,
+      "c4_unlock": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      },
+      "c3_unlock": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      }
+    },
+    "pickup": {
+      "baseline_median": 390.0,
+      "c3_median": 390.0,
+      "c4_median": 390.0,
+      "delta_vs_c3_ms": 0.0,
+      "c4_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "c3_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      }
+    }
+  },
+  "remote_slide": {
+    "run": {
+      "b_tile_gaps_ms": [
+        320,
+        300,
+        320,
+        320,
+        320,
+        300,
+        320,
+        300
+      ],
+      "jumps_over_1_tile": [],
+      "b_lag_after_a_send_ms": [
+        38,
+        48,
+        38,
+        38,
+        48,
+        58,
+        48,
+        58,
+        38
+      ],
+      "a_send_gaps_ms": [
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320
+      ]
+    },
+    "walk": {
+      "b_tile_gaps_ms": [
+        440,
+        540,
+        560,
+        560,
+        580,
+        540,
+        580,
+        560
+      ],
+      "jumps_over_1_tile": [],
+      "b_lag_after_a_send_ms": [
+        39,
+        39,
+        39,
+        39,
+        59,
+        39,
+        59,
+        59
+      ],
+      "a_send_gaps_ms": [
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560
+      ]
+    }
+  },
+  "quick_actions": "no setting: config_manager::is_quick_actions_enabled() is hard-coded true; the first step interval is 540 (walk) and 300 (run) in every chain, then 560 and 310",
+  "dash_attack_move": "ctrl+click at 2 tiles while running (unarmed, skills maxed): AttackMove (action 8) sent 5 times, each moved A one tile, all confirmed; gap from AttackMove to the next action 1120-1124 ms (5 samples); B saw each step as a single tile move",
+  "cast_cancel": "B cast Heal under Direboar and golem attack: 14 casts all confirmed, gaps 894-2087 ms (hits shorten them), 4 DamageMove knockbacks all confirmed, no reject; B walked and recast afterwards (recast confirmed); state shows 1 while it is being hit",
+  "remote_placement": "A's view of B matched B's own tile sequence through 4 knockbacks (113,90)>(114,89)>(113,88)>(112,87)>(111,86) within 0.1 s, and B's corpse was at (111,86) dead on both",
+  "security_lines_after_9870": 0
+}

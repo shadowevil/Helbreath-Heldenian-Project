@@ -4,6 +4,7 @@
 
 #include "entity_motion.h"
 #include "action_id.h"
+#include "game/action/action_def.h"
 #include "game/action/action_timing.h"
 
 
@@ -248,15 +249,9 @@ void EntityMotion::get_direction_start_offset(direction dir, int16_t& outX, int1
 //=============================================================================
 uint32_t EntityMotion::get_duration_for_action(int action, bool frozen)
 {
-    switch (action) {
-        case Type::Move:
-        case Type::Run:
-        case Type::DamageMove:
-        case Type::AttackMove:
-            break;
-        default:
-            action = Type::Move;
-            break;
+    if (!crosses_tile(action))
+    {
+        action = Type::Move;
     }
 
     // The shared slide time (action_timing.h); for Move and Run it is also what the controller unlocks by.

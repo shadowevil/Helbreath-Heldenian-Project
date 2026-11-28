@@ -5043,7 +5043,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 				}
 				return;
 			}
-			if ((m_player->m_Controller.get_command() == Type::Move) || (m_player->m_Controller.get_command() == Type::Run)) { process_motion_commands(action_type); return; }
+			if (is_step(m_player->m_Controller.get_command())) { process_motion_commands(action_type); return; }
 			return;
 		}
 		break;
@@ -5066,7 +5066,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 			}
 			CursorTarget::set_prev_position(mouse_x, mouse_y);
 
-			if ((m_player->m_Controller.get_command() == Type::Move) || (m_player->m_Controller.get_command() == Type::Run)) { process_motion_commands(action_type); return; }
+			if (is_step(m_player->m_Controller.get_command())) { process_motion_commands(action_type); return; }
 			return;
 		}
 		if (left_button == 0) {
@@ -5119,7 +5119,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 	if (m_player->m_Controller.is_command_available() == false)
 	{
 		char cmd = m_player->m_Controller.get_command();
-		if (config_manager::get().is_quick_actions_enabled() && (cmd == Type::Move || cmd == Type::Run))
+		if (config_manager::get().is_quick_actions_enabled() && is_step(cmd))
 		{
 			if (left_button != 0)
 			{
@@ -5568,23 +5568,23 @@ void CGame::send_motion(uint16_t action, direction dir, const motion_payload& pa
 	request.to_x = request.from_x;
 	request.to_y = request.from_y;
 	request.sent_at = GameClock::get_time_ms();
-	if (const hb::shared::action::action_def* row = hb::shared::action::find_def(action); row != nullptr && row->moves)
+	const action_def* row = find_def(action);
+	if (row != nullptr && row->moves)
 	{
 		ApplyOffset(dir, request.to_x, request.to_y);
 	}
 
 	const uint16_t seq = m_player->m_Controller.action().note_sent(request);
-	switch (action)
+	switch (row != nullptr ? row->request_shape : request_shape_kind::plain)
 	{
-	case Type::Attack:
-	case Type::AttackMove:
+	case request_shape_kind::attack:
 		send_game_packet(hb::net::make_motion_attack(action, seq, request.from_x, request.from_y, dir,
 			payload.target_x, payload.target_y, payload.attack_type, payload.target_id));
 		break;
-	case Type::Magic:
+	case request_shape_kind::magic:
 		send_game_packet(hb::net::make_motion_magic(seq, request.from_x, request.from_y, dir, payload.magic_type));
 		break;
-	default:
+	case request_shape_kind::plain:
 		send_game_packet(hb::net::make_motion(action, seq, request.from_x, request.from_y, dir));
 		break;
 	}

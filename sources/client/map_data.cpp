@@ -17,6 +17,7 @@
 #ifdef DEF_CLAUDE_TESTING
 #include "animation/tuning.h"
 #endif
+#include "game/action/action_def.h"
 #include "game/action/action_timing.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
@@ -96,7 +97,7 @@ namespace
 	void start_tile_slide(EntityMotion& motion, short owner_type, int action, direction dir, uint32_t time,
 		const hb::shared::entity::PlayerStatus& status, const carried_slide& old)
 	{
-		if (action != Type::Move && action != Type::Run && action != Type::DamageMove && action != Type::AttackMove)
+		if (!crosses_tile(action))
 		{
 			return;
 		}
@@ -114,7 +115,7 @@ namespace
 		// The drawn slide never lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster
 		// than the slide): the cap holds the lag there, so the entity settles at the server's speed rather than
 		// surging on alternate steps.
-		const bool chains = action == Type::Move || action == Type::Run;
+		const bool chains = is_step(action);
 		const uint32_t max_lag = duration * 3 / 2;
 		uint32_t ends_at = (chains ? old.ends_at : time) + duration;
 		if (static_cast<int32_t>(ends_at - time) > static_cast<int32_t>(max_lag))
@@ -579,11 +580,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	tmp_name = name;
 	time = m_frame_time;
 	effect_type = effect_frame = effect_total_frame = 0;
-	// Offset-id updates that name the entity's tile (EntityUpdates pos) place it there rather than step it by dir
-	if ((hb::shared::object_id::IsNearbyOffset(object_id)) &&
-		((action == Type::stop) || (action == Type::Move) || (action == Type::Run) ||
-			(action == Type::DamageMove) || (action == Type::Damage) ||
-			(action == Type::AttackMove) || (action == Type::Dying))) {
+	// Offset-id updates that name the entity's tile (EntityUpdates pos) place it there rather than step it by dir; the
+	// places_by_tile column, which is not the wire pos part (it has Damage and not GetItem)
+	if (hb::shared::object_id::IsNearbyOffset(object_id) && is_placed_by_tile(action)) {
 		if ((sX >= m_pivot_x) && (sX < m_pivot_x + MapDataSizeX) &&
 			(sY >= m_pivot_y) && (sY < m_pivot_y + MapDataSizeY)) {
 			use_abs_pos = true;
@@ -862,17 +861,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					dX = sX - m_pivot_x;
 					dY = sY - m_pivot_y;
 				}
-				else {
-					switch (action) {
-					case Type::Run:
-					case Type::Move:
-					case Type::DamageMove:
-					case Type::AttackMove:
-						hb::shared::direction::ApplyOffset(dir, dX, dY);
-						break;
-					default:
-						break;
-					}
+				else if (crosses_tile(action)) {
+					hb::shared::direction::ApplyOffset(dir, dX, dY);
 				}
 				if (!clear_destination(dX, dY))
 				{
@@ -931,17 +921,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 					dX = sX - m_pivot_x;
 					dY = sY - m_pivot_y;
 				}
-				else {
-					switch (action) {
-					case Type::Move:
-					case Type::Run:
-					case Type::DamageMove:
-					case Type::AttackMove:
-						hb::shared::direction::ApplyOffset(dir, dX, dY);
-						break;
-					default:
-						break;
-					}
+				else if (crosses_tile(action)) {
+					hb::shared::direction::ApplyOffset(dir, dX, dY);
 				}
 				if (!clear_destination(dX, dY))
 				{
@@ -981,17 +962,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 							dX = sX - m_pivot_x;
 							dY = sY - m_pivot_y;
 						}
-						else {
-							switch (action) {
-							case Type::Run:
-							case Type::Move:
-							case Type::DamageMove:
-							case Type::AttackMove:
-								hb::shared::direction::ApplyOffset(dir, dX, dY);
-								break;
-							default:
-								break;
-							}
+						else if (crosses_tile(action)) {
+							hb::shared::direction::ApplyOffset(dir, dX, dY);
 						}
 						if (!clear_destination(dX, dY))
 						{
@@ -1034,17 +1006,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 							dX = sX - m_pivot_x;
 							dY = sY - m_pivot_y;
 						}
-						else {
-							switch (action) {
-							case Type::Move:
-							case Type::Run:
-							case Type::DamageMove:
-							case Type::AttackMove:
-								hb::shared::direction::ApplyOffset(dir, dX, dY);
-								break;
-							default:
-								break;
-							}
+						else if (crosses_tile(action)) {
+							hb::shared::direction::ApplyOffset(dir, dX, dY);
 						}
 						if (!clear_destination(dX, dY))
 						{
@@ -1089,16 +1052,9 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				// A step names where it started: the entity lands one tile on, as on the cache paths
 				int target_x = pending->second.x;
 				int target_y = pending->second.y;
-				switch (action)
+				if (crosses_tile(action))
 				{
-				case Type::Move:
-				case Type::Run:
-				case Type::DamageMove:
-				case Type::AttackMove:
 					hb::shared::direction::ApplyOffset(dir, target_x, target_y);
-					break;
-				default:
-					break;
 				}
 				if (!tile_is_free(target_x, target_y))
 				{

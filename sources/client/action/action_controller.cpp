@@ -33,22 +33,22 @@ namespace
 	}
 
 #ifdef DEF_CLAUDE_TESTING
-	// The frame trace's names for what ended a lock (frame_trace.h).
+	// The frame trace's names for what ended a lock (frame_trace.h), by the action's lock rule.
 	hb::client::unlock_path::type unlock_path_of(int action)
 	{
-		switch (action)
+		switch (act::lock_rule_of(action))
 		{
-		case Type::Move:
-		case Type::Run:
+		case act::lock_kind::step_chain:
 			return hb::client::unlock_path::movement;
-		case Type::stop:
+		case act::lock_kind::turn_floor:
 			return hb::client::unlock_path::rotation;
-		case Type::Attack:
-		case Type::AttackMove:
+		case act::lock_kind::swing:
 			return hb::client::unlock_path::attack_cooldown;
-		default:
-			return hb::client::unlock_path::animation_end;
+		case act::lock_kind::slide_then_frames:
+		case act::lock_kind::frames:
+			break;
 		}
+		return hb::client::unlock_path::animation_end;
 	}
 #endif
 }
@@ -73,13 +73,12 @@ void action_controller::begin(int action, uint32_t now, const timing_status& sta
 	m_hold_ms = row != nullptr ? row->post_action_hold_ms : 0;
 
 	const uint32_t duration = duration_of(action, status);
-	switch (action)
+	switch (act::lock_rule_of(action))
 	{
-	case Type::stop:
+	case act::lock_kind::turn_floor:
 		m_ends_at = now + turn_floor_ms;
 		break;
-	case Type::Move:
-	case Type::Run:
+	case act::lock_kind::step_chain:
 		if (status.quick_actions)
 		{
 			// A step sent while the last one still slides queues behind it, so the slides run back to back: each
@@ -94,21 +93,20 @@ void action_controller::begin(int action, uint32_t now, const timing_status& sta
 			m_ends_at = m_motion_end;
 		}
 		break;
-	case Type::Attack:
-	case Type::AttackMove:
+	case act::lock_kind::swing:
 		// The whole animation (13 frames for the dash); never before the swing time the server checks.
 		m_swing_floor = now + static_cast<uint32_t>(act::effective_swing_time_ms(status.attack_delay, status.frozen));
 		m_ends_at = now + duration;
-		if (action == Type::AttackMove)
+		if (act::crosses_tile(action)) // the dash slides its tile
 		{
 			m_motion_end = now + act::slide_duration_ms(action, status.frozen);
 		}
 		break;
-	case Type::DamageMove:
+	case act::lock_kind::slide_then_frames:
 		m_motion_end = now + act::slide_duration_ms(action, status.frozen);
 		m_ends_at = now + duration;
 		break;
-	default: // GetItem, Magic
+	case act::lock_kind::frames: // GetItem, Magic, and an id with no row
 		m_ends_at = now + duration;
 		break;
 	}
