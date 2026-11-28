@@ -97,3 +97,5 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-068 The 3.82 NPC content (war units 82-89, spawn entries 34-61, invasion mobs) stays; its lookups are fixed. Before removing 3.82 NPC content.
 - d-069 Bugs present in 2.20 too are fixed in our code, not kept as original behaviour. Before keeping a 2.20 quirk.
 - d-070 A summoned God's Hand Knight takes the summoner's side. Before changing war-unit sides.
+- d-071 Guild-dependent crusade duties (construct location, duty gate) wait for the guild rebuild. Before restoring commander or constructor.
+- d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.

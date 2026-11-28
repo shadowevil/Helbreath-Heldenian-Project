@@ -78,3 +78,17 @@
 - Quote: "Summoner's side" (answering how GHK and GHKABS, side 2 in the 3.82 config, should work when Aresden summons them).
 - Decided: a summoned GHK or GHKABS takes the commander's side, like the other war units.
 - Recorded in: HH-0257.
+
+## d-071 Crusade duties that need a guild wait for the guild rebuild
+
+- Date: 2026-11-28.
+- Quote: "Leave as is for now guilds are going to be rebuilt." (answering who may take Commander and Constructor duty, and so set the construct location, now that guilds are removed).
+- Decided: the guild construct location (HH-0263) and the duty-selection gate are not restored without guilds. They wait for the guild rebuild, and the war-structure summons 36-39 stay disabled until then.
+- Recorded in: HH-0263, HH-0264.
+
+## d-072 The 3.82 war units 82-89 stay unsummonable
+
+- Date: 2026-11-28.
+- Quote: "Keep disabled for now" (answering what the 3.82 war units 82-89 should cost; they cost 0 even in 3.82, so summoning them was a free exploit).
+- Decided: 82-89 stay non-summonable. Their rows stay (Heldenian towers 87 and 89 use them). A cost is decided when crusades are balanced.
+- Recorded in: HH-0264.
