@@ -516,3 +516,4 @@ Server fix (HH-0245): the freeze resist check can no longer read an unset value.
 Smoother camera (HH-0239, d-062): the camera now follows the player by fractions of a pixel, so the view moves an even amount every frame at any frame rate instead of pausing every other frame; standing still stays pixel-sharp, and clicks pick what is drawn under the cursor while moving.
 Removed the unfinished observer mode (HH-0246, d-065); nothing could turn it on. A proper observer mode is a later feature.
 Debug tooling (HH-0207 E6): journal records for the batched entity updates and an entity_test bridge command for testing desync heal, malformed frames and late full-data replies; Debug builds only.
+Network (HH-0207): nearby player and monster updates now travel as one batched message per server pass; a client near a crowd receives about 4-6 messages a second instead of 47-60, and a third of the bytes.
