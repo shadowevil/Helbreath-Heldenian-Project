@@ -526,3 +526,4 @@ Network (HH-0252, protocol 4): the client no longer asks the server to resend a 
 Farming fix (HH-0256): seed bags plant crops again on farm tiles; planting on a tile that already has a crop now says you cannot farm there.
 Server fix (HH-0257): town guards spawn again when a player attacks another in Aresden, Elvine or Default; Energy Spheres no longer fail silently.
 Client fix (HH-0255): a monster that stepped onto your tile, or was pushed off its own, now reappears as soon as its tile is free, even if it only attacks or stands still.
+GM commands (HH-0261): /begincrusadetotalwar and /endcrusadetotalwar are back (GameMaster, with /gm on), as in 2.20.

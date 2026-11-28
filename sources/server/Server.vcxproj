@@ -254,6 +254,8 @@
     <ClInclude Include="game_cmd_come.h" />
     <ClInclude Include="game_cmd_invis.h" />
     <ClInclude Include="game_cmd_save_all.h" />
+    <ClInclude Include="game_cmd_begin_crusade.h" />
+    <ClInclude Include="game_cmd_end_crusade.h" />
     <ClInclude Include="cmd_set_admin.h" />
     <ClInclude Include="cmd_set_cmd_level.h" />
     <ClInclude Include="cmd_save_all.h" />
@@ -423,6 +425,8 @@
     <ClCompile Include="game_cmd_come.cpp" />
     <ClCompile Include="game_cmd_invis.cpp" />
     <ClCompile Include="game_cmd_save_all.cpp" />
+    <ClCompile Include="game_cmd_begin_crusade.cpp" />
+    <ClCompile Include="game_cmd_end_crusade.cpp" />
     <ClCompile Include="cmd_set_admin.cpp" />
     <ClCompile Include="cmd_set_cmd_level.cpp" />
     <ClCompile Include="cmd_save_all.cpp" />

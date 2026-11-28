@@ -69,6 +69,8 @@ set(SERVER_SOURCES
     game_cmd_give_item.cpp
     game_cmd_gm.cpp
     game_cmd_goto.cpp
+    game_cmd_begin_crusade.cpp
+    game_cmd_end_crusade.cpp
     game_cmd_invis.cpp
     game_cmd_regen.cpp
     game_cmd_save_all.cpp
