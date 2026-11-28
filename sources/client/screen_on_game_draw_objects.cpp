@@ -861,7 +861,10 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 	const short pivotX = m_game->m_map_data->m_pivot_x;
 	const short pivotY = m_game->m_map_data->m_pivot_y;
 
-	// draw tiles directly to backbuffer (no caching)
+	// Queue every visible tile into the renderer's tile batch (one draw call per sheet), rebuilt each frame: the sheet
+	// is looked up per cell, so holiday swaps apply. Ground frames fill exactly their cell, so the batch's sheet
+	// order is safe (checked over every map's ground cells, HH-0239).
+	hb::shared::render::IRenderer& renderer = *m_game->m_Renderer;
 	for (int tileY = 0; tileY < visibleTilesY; tileY++)
 	{
 		int indexY = div_y + pivotY + tileY;
@@ -877,10 +880,11 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 			{
 				short spr = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSprite;
 				short spr_frame = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSpriteFrame;
-				m_game->m_tile_spr[spr]->draw(ix - 16, iy - 16, spr_frame, hb::shared::sprite::DrawParams::no_color_key());
+				renderer.draw_tile(*m_game->m_tile_spr[spr], ix - 16, iy - 16, spr_frame);
 			}
 		}
 	}
+	renderer.flush_tile_batch();
 
 	if (m_is_crusade_mode)
 	{

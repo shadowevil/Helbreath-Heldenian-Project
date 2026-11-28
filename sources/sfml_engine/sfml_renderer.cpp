@@ -841,11 +841,66 @@ void SFMLRenderer::apply_target_view()
     m_target->setView(view);
 }
 
+SFMLRenderer::tile_bucket& SFMLRenderer::tile_bucket_for(const sf::Texture& texture)
+{
+    if (m_tile_bucket_last < m_tile_bucket_count && m_tile_buckets[m_tile_bucket_last].texture == &texture)
+        return m_tile_buckets[m_tile_bucket_last];
+    for (std::size_t i = 0; i < m_tile_bucket_count; ++i)
+    {
+        if (m_tile_buckets[i].texture == &texture)
+        {
+            m_tile_bucket_last = i;
+            return m_tile_buckets[i];
+        }
+    }
+    if (m_tile_bucket_count == m_tile_buckets.size())
+        m_tile_buckets.emplace_back();
+    m_tile_bucket_last = m_tile_bucket_count++;
+    tile_bucket& bucket = m_tile_buckets[m_tile_bucket_last];
+    bucket.texture = &texture;  // count is already 0: flush_tile_batch resets every bucket it releases
+    return bucket;
+}
+
+void SFMLRenderer::draw_tile(hb::shared::sprite::ISprite& sheet, int x, int y, int frame)
+{
+    // Every sprite this backend creates is an SFMLSprite; anything else (the missing-sprite NullSprite) draws nothing
+    auto* sprite = dynamic_cast<SFMLSprite*>(&sheet);
+    if (!sprite)
+        return;
+
+    tile_bucket& bucket = tile_bucket_for(sprite->GetTexture());
+    // Grown by doubling and written by index, so a frame's ~500 tiles do not push_back vertex by vertex
+    if (bucket.count + SFMLSprite::tile_vertex_count > bucket.vertices.size())
+        bucket.vertices.resize((std::max)(bucket.vertices.size() * 2, std::size_t{64} * SFMLSprite::tile_vertex_count));
+    if (sprite->tile_vertices(x, y, frame, &bucket.vertices[bucket.count]))
+        bucket.count += SFMLSprite::tile_vertex_count;
+}
+
+void SFMLRenderer::flush_tile_batch()
+{
+    for (std::size_t i = 0; i < m_tile_bucket_count; ++i)
+    {
+        tile_bucket& bucket = m_tile_buckets[i];
+        if (bucket.count > 0 && m_target)
+        {
+            sf::RenderStates states(sf::BlendAlpha);
+            states.texture = bucket.texture;
+            m_target->draw(bucket.vertices.data(), bucket.count, sf::PrimitiveType::Triangles, states);
+            note_sprite_draw();
+        }
+        bucket.texture = nullptr;
+        bucket.count = 0;
+    }
+    m_tile_bucket_count = 0;
+    m_tile_bucket_last = 0;
+}
+
 void SFMLRenderer::begin_world()
 {
     if (m_in_world || !m_texturesCreated)
         return;
 
+    flush_tile_batch();
     fit_world_target();
 
     m_in_world = true;
@@ -908,6 +963,8 @@ void SFMLRenderer::set_world_subpixel(float x, float y)
 
 void SFMLRenderer::end_world()
 {
+    // Also reached from end_frame and fill_output, so a batch left queued on either target is drawn before they go on
+    flush_tile_batch();
     if (!m_in_world)
         return;
 

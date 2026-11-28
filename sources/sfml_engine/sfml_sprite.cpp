@@ -15,6 +15,9 @@
 #include <chrono>
 #include <cmath>
 
+// Night darkening of an alpha-effect sprite (ambient light level 2): RGB scaled by this, in DrawInternal and the tile batch
+static constexpr float night_darkening = 0.7f;
+
 // Visible bounds of the target's current view, in logical coordinates. Using view center/size
 // accounts for views with non-zero origins (e.g. detail LOD) and for the window's UI view,
 // whose logical size differs from the window's pixel size. Rounded outward: a view at a sub-pixel
@@ -216,6 +219,53 @@ void SFMLSprite::draw(int x, int y, int frame, const hb::shared::sprite::DrawPar
     DrawInternal(m_renderer->get_current_target(), x, y, frame, params);
 
     m_inUse = false;
+}
+
+bool SFMLSprite::tile_vertices(int x, int y, int frame, sf::Vertex* out)
+{
+    if (!m_textureLoaded)
+        load_texture();
+
+    if (!m_textureLoaded || !m_renderer || frame < 0 || frame >= static_cast<int>(m_frames.size()))
+        return false;
+
+    if (m_alphaEffect)
+        m_ambient_light_level = m_renderer->get_ambient_light_level();
+    m_lastAccessTime = GameClock::get_time_ms();
+
+    // DrawInternal's placement: the logical frame at its pivot, sampled from the image rect (the same at art scale 1)
+    const hb::shared::sprite::SpriteRect& frame_rect = m_frames[frame];
+    const hb::shared::sprite::SpriteRect& art = art_rect(frame);
+    const float inv_scale = 1.0f / static_cast<float>(m_art_scale);
+    m_boundRect.left = x + frame_rect.pivotX;
+    m_boundRect.top = y + frame_rect.pivotY;
+    m_boundRect.right = m_boundRect.left + frame_rect.width;
+    m_boundRect.bottom = m_boundRect.top + frame_rect.height;
+
+    const float left = x + art.pivotX * inv_scale;
+    const float top = y + art.pivotY * inv_scale;
+    const float right = left + art.width * inv_scale;
+    const float bottom = top + art.height * inv_scale;
+    const float u0 = static_cast<float>(art.x);
+    const float v0 = static_cast<float>(art.y);
+    const float u1 = u0 + art.width;
+    const float v1 = v0 + art.height;
+
+    // DrawInternal's colour for a plain draw: only the night darkening applies
+    sf::Color color = sf::Color::White;
+    if (m_ambient_light_level == 2 && m_alphaEffect)
+    {
+        const auto dark = static_cast<std::uint8_t>(255 * night_darkening);
+        color = sf::Color(dark, dark, dark);
+    }
+
+    out[0] = {{left, top}, color, {u0, v0}};
+    out[1] = {{right, top}, color, {u1, v0}};
+    out[2] = {{left, bottom}, color, {u0, v1}};
+    out[3] = {{left, bottom}, color, {u0, v1}};
+    out[4] = {{right, top}, color, {u1, v0}};
+    out[5] = {{right, bottom}, color, {u1, v1}};
+    return true;
 }
 
 void SFMLSprite::DrawToSurface(void* destSurface, int x, int y, int frame, const hb::shared::sprite::DrawParams& params)
@@ -456,9 +506,9 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // Apply alpha degree darkening (night mode)
         if (m_ambient_light_level == 2 && m_alphaEffect)
         {
-            color.r = static_cast<uint8_t>(color.r * 0.7f);
-            color.g = static_cast<uint8_t>(color.g * 0.7f);
-            color.b = static_cast<uint8_t>(color.b * 0.7f);
+            color.r = static_cast<uint8_t>(color.r * night_darkening);
+            color.g = static_cast<uint8_t>(color.g * night_darkening);
+            color.b = static_cast<uint8_t>(color.b * night_darkening);
         }
 
         sprite.setColor(color);

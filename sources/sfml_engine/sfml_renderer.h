@@ -12,6 +12,8 @@
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Shader.hpp>
+#include <SFML/Graphics/Vertex.hpp>
+#include <cstddef>
 #include <vector>
 #include <string>
 #include <chrono>
@@ -93,6 +95,10 @@ public:
                                const hb::shared::render::Color& color) override;
     void draw_rounded_rect_outline(int x, int y, int w, int h, int radius,
                                 const hb::shared::render::Color& color, int thickness = 1) override;
+
+    // Tile Batch (HH-0239): a vertex array per sheet texture, rebuilt every frame
+    void draw_tile(hb::shared::sprite::ISprite& sheet, int x, int y, int frame) override;
+    void flush_tile_batch() override;
 
     // Text Rendering
     void begin_text_batch() override;
@@ -339,6 +345,20 @@ private:
     uint64_t m_sprite_draw_count = 0;
     double m_pacing_spin_ms = 0.0;
     void pace_until(std::chrono::steady_clock::time_point deadline);  // precise_sleep_until, its spin counted
+
+    // Tile batch: one bucket per sheet texture queued since the last flush, first m_tile_bucket_count in use. A
+    // bucket keeps its vertex storage across frames (vertices past count are stale); textures are never held past a
+    // flush, as a sheet can be unloaded or swapped between frames.
+    struct tile_bucket
+    {
+        const sf::Texture* texture = nullptr;
+        std::vector<sf::Vertex> vertices;
+        std::size_t count = 0;
+    };
+    std::vector<tile_bucket> m_tile_buckets;
+    std::size_t m_tile_bucket_count = 0;
+    std::size_t m_tile_bucket_last = 0;  // the bucket the last tile went to: neighbouring tiles mostly share a sheet
+    tile_bucket& tile_bucket_for(const sf::Texture& texture);
 
     // Ambient light level
     char m_ambient_light_level;

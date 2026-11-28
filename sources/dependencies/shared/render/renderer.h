@@ -15,6 +15,10 @@
 
 #include "render_constants.h"
 
+namespace hb::shared::sprite {
+class ISprite;
+}
+
 namespace hb::shared::render {
 
 // Forward declarations
@@ -156,6 +160,16 @@ public:
                                        const Color& color) = 0;
     virtual void draw_rounded_rect_outline(int x, int y, int w, int h, int radius,
                                         const Color& color, int thickness = 1) = 0;
+
+    // ============== Tile Batch ==============
+    // The map's ground layer. draw_tile queues frame of sheet at (x, y), pivot applied, as a plain draw (no effects;
+    // the sheet's night darkening still applies); the sheet loads on first use and counts as drawn for eviction, like
+    // ISprite::draw. flush_tile_batch draws everything queued on the current target: one draw call per sheet texture,
+    // sheets in the order first queued. The order within a flush is lost, so tiles queued together must not overlap
+    // (every ground frame fills exactly its 32x32 cell). Flush before any other draw; a batch still queued when the
+    // world pass begins or ends, or at the present, is flushed there.
+    virtual void draw_tile(hb::shared::sprite::ISprite& sheet, int x, int y, int frame) = 0;
+    virtual void flush_tile_batch() = 0;
 
     // ============== Text Rendering ==============
     virtual void begin_text_batch() = 0;      // GetBackBufferDC

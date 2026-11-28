@@ -508,3 +508,4 @@ Monsters (HH-0232, d-059): a Wyvern casting Blizzard now deals the spell's damag
 Fix (HH-0240): a GM turning /invis off now reappears properly to other players, instead of as an invisible nameless player; a player leaving view no longer leaves a stale id on its tile.
 Login screen (HH-0242, d-064): the login panel starts fading in 100 ms after the screen appears instead of 500 ms.
 Smoother frames (HH-0239, d-062): with vsync off the frame cap now waits once for a fixed deadline after each frame instead of polling, so the 20 ms hitches are gone (cap 100: 54 -> 97 fps); a game window in the background still handles the network and input while drawing at 5 fps.
+Faster map drawing (HH-0239, d-063): ground tiles are drawn in one batch per tile sheet instead of one call per tile, so the map takes about 0.35 ms a frame instead of 6.3 ms; a 100 or 144 fps cap now holds (was about 90).

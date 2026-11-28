@@ -13,6 +13,8 @@
 #include <SFML/Graphics/Texture.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
+#include <SFML/Graphics/Vertex.hpp>
+#include <cstddef>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -73,6 +75,13 @@ public:
 
     // get the SFML texture
     const sf::Texture& GetTexture() const { return m_texture; }
+
+    // Tile batch (SFMLRenderer::draw_tile): writes tile_vertex_count vertices (two triangles, logical units, texture
+    // coordinates in image pixels) for frame at (x, y), pivot applied, in the colour a plain draw() gets (white, or
+    // the night darkening). Loads the texture on first use and stamps the access time and bounds like draw(). False,
+    // writing nothing, when there is nothing to draw: no image, a failed load or a frame out of range.
+    static constexpr std::size_t tile_vertex_count = 6;
+    bool tile_vertices(int x, int y, int frame, sf::Vertex* out);
 
     // Bytes held by every loaded sprite: textures with mipmaps, and collision images (IRenderer::
     // get_resident_gpu_bytes / get_resident_cpu_bytes). Process-wide totals rather than the renderer's, so a
