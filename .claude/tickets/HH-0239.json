@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T23:24:00Z",
-  "updated": "2026-11-27T23:58:16Z",
+  "updated": "2026-11-28T00:16:55Z",
   "links": {
     "commits": [],
     "files": [
@@ -22,5 +22,84 @@
       "HH-0140"
     ]
   },
-  "body": "User, 2026-11-27: \"When moving with vsync off - map frames lag/stutter but the player and entities move fine - that means the map drawing needs a complete overhaul\". Earlier the same day: \"I just tested movement - vsync is much smoother - but it needs to be smooth at all frames - as much as it can be.\" (d-062).\n\nSo with vsync off the map layer (tiles / background / static objects) stutters while the player and entities, drawn in the same frame, move smoothly. That points at the map draw using a different camera position, a different time base, a cached background refreshed at another cadence, or integer/tile-quantized scrolling - not at the frame pacing as a whole (unverified until measured).\n\n| fact | status |\n|---|---|\n| map stutters with vsync off, entities smooth | user-observed, 2026-11-27 |\n| vsync on is much smoother | user-observed |\n| cause | unknown - to measure |\n\n**Plan first:** a plan in `.claude/design/plans/` (map rendering today: camera source, background cache, scroll update cadence, draw order, per frame vs per tick; what differs from the entity path; the overhaul design; measurements before and after with frame_trace at several caps, vsync off and on).\n\n**Done when:** the map scrolls as smoothly as the entities at every frame rate and cap, vsync on or off (d-062), measured with frame_trace and seen by the user.\n\nSource: user messages, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"Sorry map tiles*\" - it is the map tiles that stutter.\n\n**Research, 2026-11-27 (Opus, measured; plan .claude/design/plans/hh-0239-map-tile-rendering.md):** tiles have no rendering fault of their own: tiles and entities share one camera, one clock and one draw pass (a standing cat's on-screen step matched the tiles' to 0.003-0.008 px). The camera follows the player, so frame-timing error shows only on world-fixed things, and tiles fill the screen. Cause: (1) the frame limiter's snap (sfml_renderer.cpp:609-618, 1009-1013): a frame whose work reaches the cap period resets the schedule, so the next takes work + one period - at cap 100, 20% of frames take ~20 ms (p50 10.4, p90 20.4 ms; 77-82 fps); at cap 144 every frame (57 fps). (2) the tile loop is 6.45 of ~9.3 ms render, ~700 draw calls. (3) a half-pixel camera grid (1.5/2.0 px steps), same with vsync on. The user's video: 204 of 215 stalls freeze the whole picture, not tile crossings. Plan follows Helbreath-SDL (user, 2026-11-27: \"If you follow how SDL's map is rendering it should be super simple as it is smooth\"): one deadline sleep after present, sub-pixel scroll applied once at composite, atlas-batched tiles; keeps fractional entity placement. Cycles C0-C5; C0-C2 (measurement, pacing, clock) dispatched first.\n\n**User, 2026-11-27:** \"We should batch draw calls to get it below 1ms\" (d-063). C4 target: tile stage under 1 ms per frame, measured.\n"
+  "body": "User, 2026-11-27: \"When moving with vsync off - map frames lag/stutter but the player and entities move fine - that means the map drawing needs a complete overhaul\". Earlier the same day: \"I just tested movement - vsync is much smoother - but it needs to be smooth at all frames - as much as it can be.\" (d-062).\n\nSo with vsync off the map layer (tiles / background / static objects) stutters while the player and entities, drawn in the same frame, move smoothly. That points at the map draw using a different camera position, a different time base, a cached background refreshed at another cadence, or integer/tile-quantized scrolling - not at the frame pacing as a whole (unverified until measured).\n\n| fact | status |\n|---|---|\n| map stutters with vsync off, entities smooth | user-observed, 2026-11-27 |\n| vsync on is much smoother | user-observed |\n| cause | unknown - to measure |\n\n**Plan first:** a plan in `.claude/design/plans/` (map rendering today: camera source, background cache, scroll update cadence, draw order, per frame vs per tick; what differs from the entity path; the overhaul design; measurements before and after with frame_trace at several caps, vsync off and on).\n\n**Done when:** the map scrolls as smoothly as the entities at every frame rate and cap, vsync on or off (d-062), measured with frame_trace and seen by the user.\n\nSource: user messages, 2026-11-27.\n\n**User clarification, 2026-11-27:** \"Sorry map tiles*\" - it is the map tiles that stutter.\n\n**Research, 2026-11-27 (Opus, measured; plan .claude/design/plans/hh-0239-map-tile-rendering.md):** tiles have no rendering fault of their own: tiles and entities share one camera, one clock and one draw pass (a standing cat's on-screen step matched the tiles' to 0.003-0.008 px). The camera follows the player, so frame-timing error shows only on world-fixed things, and tiles fill the screen. Cause: (1) the frame limiter's snap (sfml_renderer.cpp:609-618, 1009-1013): a frame whose work reaches the cap period resets the schedule, so the next takes work + one period - at cap 100, 20% of frames take ~20 ms (p50 10.4, p90 20.4 ms; 77-82 fps); at cap 144 every frame (57 fps). (2) the tile loop is 6.45 of ~9.3 ms render, ~700 draw calls. (3) a half-pixel camera grid (1.5/2.0 px steps), same with vsync on. The user's video: 204 of 215 stalls freeze the whole picture, not tile crossings. Plan follows Helbreath-SDL (user, 2026-11-27: \"If you follow how SDL's map is rendering it should be super simple as it is smooth\"): one deadline sleep after present, sub-pixel scroll applied once at composite, atlas-batched tiles; keeps fractional entity placement. Cycles C0-C5; C0-C2 (measurement, pacing, clock) dispatched first.\n\n**User, 2026-11-27:** \"We should batch draw calls to get it below 1ms\" (d-063). C4 target: tile stage under 1 ms per frame, measured.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-28T00:07:53Z",
+      "body": "**C0 in** (checkpoint 2a9ffe12): frame_trace gains `background_ms` and `background_draws` (the backend's sprite draw calls during draw_background, via the new `IRenderer::get_sprite_draw_count` running total, so C4's batching shows as a drop).\n\n**Baseline on the C0 exe** (measured; scratch client from bin/client/Debug, 1920x1080, 59.999 Hz, elvfarm run 208<->217,189, warm, 2 traces per config):\n\n| config | mean fps | present p10/p50/p90 ms | frames over 1.5T | work p50 | background ms | tile draws |\n|---|---|---|---|---|---|---|\n| off, cap 60 | 60.0 | 14.7/16.8/18.6 | 0% | 9.3 | 5.95 | 497 |\n| off, cap 100 | 54.2 | 10.9/20.4/22.1 | 75% (~20 ms) | 9.7 | 6.29 | 494 |\n| off, cap 144 | 58.5 | 15.6/17.0/18.6 | 100% | 9.0 | 5.78 | 494 |\n| off, no cap | 94.0 | 9.4/10.7/11.9 | 0% | 10.1 | 6.54 | 494 |\n| vsync on | 60.0 | 15.3/16.6/18.1 | 0% | 10.0 | 6.44 | 494 |"
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "C0: frame_trace tile-stage ms and draw count (Debug)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "add background_ms and draw count to frame_trace",
+          "status": "done",
+          "started": "2026-11-28T00:07:42Z",
+          "done": "2026-11-28T00:07:42Z"
+        },
+        {
+          "id": "S2",
+          "title": "build and take the before table on the C0 exe",
+          "status": "done",
+          "started": "2026-11-28T00:07:43Z",
+          "done": "2026-11-28T00:07:43Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "C1: engine pacing wait_frame (deadline sleep after present); old limiter removed",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "precise_sleep.h + wait_frame in the protocol and SFML",
+          "status": "done",
+          "started": "2026-11-28T00:07:43Z",
+          "done": "2026-11-28T00:16:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "remove skip gate, 1 ms poll and snap",
+          "status": "done",
+          "started": "2026-11-28T00:16:55Z",
+          "done": "2026-11-28T00:16:55Z"
+        },
+        {
+          "id": "S3",
+          "title": "build and measure",
+          "status": "done",
+          "started": "2026-11-28T00:16:55Z",
+          "done": "2026-11-28T00:16:55Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "C2: display_clock period from engine pacing; one frame instant",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "protocol get_frame_period_ms and display_clock use",
+          "status": "active",
+          "started": "2026-11-28T00:16:55Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "build Windows and Linux, measure",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
