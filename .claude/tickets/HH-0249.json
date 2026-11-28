@@ -1,0 +1,24 @@
+{
+  "id": "HH-0249",
+  "summary": "HH-0248 C1: server known set, interest and reconcile for entities (wire unchanged)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T06:32:47Z",
+  "updated": "2026-11-28T06:32:47Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0248"
+    ]
+  },
+  "body": "Cycle C1 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C1. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28."
+}

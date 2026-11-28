@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:14:21Z",
-  "updated": "2026-11-28T06:14:32Z",
+  "updated": "2026-11-28T06:32:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -24,7 +24,15 @@
     "blocks": [
       "HH-0241",
       "HH-0247"
+    ],
+    "blocked_by": [
+      "HH-0249",
+      "HH-0250",
+      "HH-0251",
+      "HH-0252",
+      "HH-0253",
+      "HH-0254"
     ]
   },
-  "body": "The user, 2026-11-28: \"But I would go ahead and adopt SDL's handling of Entities, items on ground and objects and dynamic objects if possible\" (d-067).\n\n**Today:** the server sends body-less entity updates by geometry and hopes the client holds the entity. The gaps are patched by the client's full-object request with HH-0237's retries, `reintroduce_player` for /invis (HH-0240), the admin-level visibility re-run (HH-0241, which covers only the subject side) and the unplaced-id cycle (HH-0247).\n\n**SDL** (read-only reference, `C:\\Users\\ShadowEvil\\source\\Helbreath-SDL\\Helbreath\\src\\server\\`):\n- Each session holds `known_ids`, `known_object_ids` and `known_teleport_tiles` (`world_runtime.h:1169-1178`).\n- `stream_entity_to` (`world_runtime_streaming.cpp:45-162`) reconciles: in interest and unknown gives an appear with the full body; known and in interest gives nothing; known and out gives a leave.\n- `broadcast_to_observers_of` sends only to sessions that know the subject.\n- Concealment is an interest test; `refresh_concealment` and `restream_subject` re-run it.\n\n**Scope:** entities (players, NPCs), items on the ground, static map objects and dynamic objects. A plan comes first (`.claude/design/plans/hh-0248-interest-management.md`), then sub-tasks per kind.\n\n**Done when:** every streamed kind follows the known-set rule, the client has no full-object request or retry path, visibility changes (invis, admin level, death, map change) re-run the reconcile for both sides, it is reviewed, and a live crowd check shows no missing, ghost or duplicate entity with traffic no worse than HH-0207's M2.\n\nSource: user, 2026-11-28."
+  "body": "The user, 2026-11-28: \"But I would go ahead and adopt SDL's handling of Entities, items on ground and objects and dynamic objects if possible\" (d-067).\n\n**Today:** the server sends body-less entity updates by geometry and hopes the client holds the entity. The gaps are patched by the client's full-object request with HH-0237's retries, `reintroduce_player` for /invis (HH-0240), the admin-level visibility re-run (HH-0241, which covers only the subject side) and the unplaced-id cycle (HH-0247).\n\n**SDL** (read-only reference, `C:\\Users\\ShadowEvil\\source\\Helbreath-SDL\\Helbreath\\src\\server\\`):\n- Each session holds `known_ids`, `known_object_ids` and `known_teleport_tiles` (`world_runtime.h:1169-1178`).\n- `stream_entity_to` (`world_runtime_streaming.cpp:45-162`) reconciles: in interest and unknown gives an appear with the full body; known and in interest gives nothing; known and out gives a leave.\n- `broadcast_to_observers_of` sends only to sessions that know the subject.\n- Concealment is an interest test; `refresh_concealment` and `restream_subject` re-run it.\n\n**Scope:** entities (players, NPCs), items on the ground, static map objects and dynamic objects. A plan comes first (`.claude/design/plans/hh-0248-interest-management.md`), then sub-tasks per kind.\n\n**Done when:** every streamed kind follows the known-set rule, the client has no full-object request or retry path, visibility changes (invis, admin level, death, map change) re-run the reconcile for both sides, it is reviewed, and a live crowd check shows no missing, ghost or duplicate entity with traffic no worse than HH-0207's M2.\n\nSource: user, 2026-11-28.\n\n**Plan, 2026-11-28 (planner, Opus):** `.claude/design/plans/hh-0248-interest-management.md` plus 4 sidecars. Sub-tasks: C1 HH-0249, C1b HH-0250, C2 HH-0251, C3 HH-0252, C4 HH-0253, C5 HH-0254.\n- Ground items and dynamic objects follow the rule by tile, with the client window as the known set: there is no item id on the wire.\n- Static map objects are not streamed by our server.\n- Q2 (protocol 4 at C3) and Q4 (keep entities in map data): taken as planned (pm).\n- Q3 (edge flapping): only if C1 traffic exceeds M2.\n- Q1 (spell invisibility as an interest test): asked of the user.\n"
 }
