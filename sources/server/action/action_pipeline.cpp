@@ -73,44 +73,13 @@ namespace
 	constexpr int magic_skill = 4;
 	constexpr int full_mastery = 100;
 
-	// Expected swing duration for the player's weapon and status (action_timing.h, effective_swing_time_ms).
-	int swing_ms(const CClient& client)
-	{
-		const auto& status = client.m_status;
-		return act::effective_swing_time_ms(status.attack_delay, status.frozen);
-	}
-
-	// Status-adjusted length of an action as the client times it (action_timing.h, action_duration_ms).
-	uint32_t action_ms(const CClient& client, int action)
-	{
-		const auto& status = client.m_status;
-		return act::action_duration_ms(action, status.attack_delay, client.m_skill_mastery[magic_skill] == full_mastery,
-			status.frozen);
-	}
-
-	// The shortest time an honest client waits after this action before it can send the next one, from the client
-	// action controller (client/action/action_controller.cpp). 0 = not budgeted.
+	// The shortest time an honest client waits after this action before it can send the next one: the shared rule
+	// (action_timing.h, honest_minimum_ms) fed this player's status. 0 = not budgeted.
 	uint32_t honest_minimum_ms(const CClient& client, int action)
 	{
-		switch (action)
-		{
-		case Type::Move:
-		case Type::Run:
-			// With Quick Actions the first step of a chain unlocks quick_chain_percent into its slide (the chain then
-			// runs one full duration per step); without them at the slide's end.
-			return action_ms(client, action) * act::quick_chain_percent / 100;
-		case Type::Attack:
-		case Type::AttackMove:
-			// The client's swing floor; AttackMove's longer animation is not counted, as in 3.82.
-			return static_cast<uint32_t>(std::max(swing_ms(client), 0));
-		case Type::Magic:
-		case Type::GetItem:
-			return action_ms(client, action);
-		default:
-			// stop is a turn in place (100 ms client floor, unchecked in 3.82); DamageMove is bounded by the
-			// knockbacks the server sent.
-			return 0;
-		}
+		const auto& status = client.m_status;
+		return act::honest_minimum_ms(action, status.attack_delay, client.m_skill_mastery[magic_skill] == full_mastery,
+			status.frozen);
 	}
 
 	uint32_t budget_cost_ms(const CClient& client, int action)

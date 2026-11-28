@@ -1,0 +1,216 @@
+{
+  "ticket": "HH-0265",
+  "cycle": "C1 (honest-minimum budget rule moved to shared code)",
+  "date": "2026-11-28",
+  "build_id": "0.2.52-alpha:DEV.52115+12662",
+  "config": "Debug client+server, localhost, ping about 0-1 ms, client fps cap 100, vsync off, map elvined1",
+  "method": "client-side motion_sent journal (state.player), intervals between consecutive sends, honest play, 100-300 ms input cadence faster than the lock so the interval is the lock",
+  "unlock_bits": {
+    "movement": 1,
+    "rotation": 2,
+    "animation_end": 4,
+    "attack_cooldown": 8,
+    "note": "counts from frame_trace summary, summed per action; there is no per-send unlock_path in the journal"
+  },
+  "characters": {
+    "Mv2985": "GM, level 19 (levelled during the run), hp 81; attack_delay derived 1 from the 720 ms swing (8*(78+12*1)); running mode toggled off with ctrl+R for walk",
+    "Mg0135": "level 180, hp 975; used for magic because Mv2985 knows no spells; casting Heal; magic mastery and frozen status not read"
+  },
+  "nominal_from_action_timing_h": {
+    "walk": 560,
+    "run": 312,
+    "attack_delay0": 624,
+    "magic": 1408,
+    "pickup": 300
+  },
+  "actions": {
+    "walk": {
+      "n": 27,
+      "median": 560,
+      "min": 540,
+      "max": 560,
+      "sends": 30,
+      "runs": 3,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "action_id": 1,
+      "character": "Mv2985",
+      "intervals_ms": [
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560
+      ]
+    },
+    "run": {
+      "n": 27,
+      "median": 310,
+      "min": 299,
+      "max": 320,
+      "sends": 30,
+      "runs": 3,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "action_id": 2,
+      "character": "Mv2985",
+      "intervals_ms": [
+        299,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        310,
+        300,
+        310,
+        310,
+        320,
+        310,
+        314,
+        310,
+        310,
+        310,
+        299,
+        310,
+        320,
+        304,
+        320,
+        310,
+        310,
+        310,
+        310
+      ]
+    },
+    "attack": {
+      "n": 19,
+      "median": 720,
+      "min": 720,
+      "max": 723,
+      "sends": 20,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 0,
+        "rotation": 0
+      },
+      "action_id": 3,
+      "character": "Mv2985",
+      "intervals_ms": [
+        720,
+        720,
+        720,
+        723,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720,
+        720
+      ]
+    },
+    "magic": {
+      "n": 10,
+      "median": 1510.5,
+      "min": 1500,
+      "max": 1522,
+      "sends": 11,
+      "unlock_bits_sum": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 11
+      },
+      "action_id": 4,
+      "character": "Mg0135",
+      "intervals_ms": [
+        1500,
+        1511,
+        1509,
+        1522,
+        1507,
+        1515,
+        1501,
+        1514,
+        1514,
+        1510
+      ]
+    },
+    "pickup": {
+      "n": 12,
+      "median": 390.0,
+      "min": 390,
+      "max": 390,
+      "sends": 13,
+      "unlock_bits_sum": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "action_id": 5,
+      "character": "Mv2985",
+      "intervals_ms": [
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390
+      ]
+    }
+  },
+  "other_measured": {
+    "knockback": "one DamageMove (action 7) sent dir 2 from (134,37) to (135,36), server confirmed move_confirm, no reject",
+    "reject_forge_origin": "bad_origin, wait_ms 0, reconcile then=repath",
+    "reject_move_burst_n8": "2 confirms then too_fast wait_ms 10 on the 3rd, remaining 5 stale too_fast",
+    "reject_attack_burst_n8": "2 confirms then too_fast wait_ms 284 on the 3rd, remaining 5 stale too_fast"
+  }
+}

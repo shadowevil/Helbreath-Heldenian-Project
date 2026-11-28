@@ -113,6 +113,35 @@ constexpr int effective_swing_time_ms(int attack_delay, bool frozen)
 	return calc::swing_time(attack_delay) + swing_status_adjust_ms(frozen);
 }
 
+// The shortest time an honest client waits after this action before it can send the next one, from the client
+// action controller (client/action/action_controller.cpp): the one rule the client lock and the server's budget
+// read. 0 = not budgeted.
+constexpr uint32_t honest_minimum_ms(int action, int attack_delay, bool magic_mastered, bool frozen)
+{
+	switch (action)
+	{
+	case Type::Move:
+	case Type::Run:
+		// With Quick Actions the first step of a chain unlocks quick_chain_percent into its slide (the chain then
+		// runs one full duration per step); without them at the slide's end.
+		return action_duration_ms(action, attack_delay, magic_mastered, frozen) * quick_chain_percent / 100;
+	case Type::Attack:
+	case Type::AttackMove:
+	{
+		// The client's swing floor; AttackMove's longer animation is not counted, as in 3.82.
+		const int swing_ms = effective_swing_time_ms(attack_delay, frozen);
+		return static_cast<uint32_t>(swing_ms > 0 ? swing_ms : 0);
+	}
+	case Type::Magic:
+	case Type::GetItem:
+		return action_duration_ms(action, attack_delay, magic_mastered, frozen);
+	default:
+		// stop is a turn in place (100 ms client floor, unchecked in 3.82); DamageMove is bounded by the
+		// knockbacks the server sent.
+		return 0;
+	}
+}
+
 // ----------------------------------------------------------------------------
 // Regression checks (values as of 2026-11-26).
 // ----------------------------------------------------------------------------
@@ -152,5 +181,38 @@ namespace action_timing_checks
 }
 static_assert(action_timing_checks::swing_matches_animation(3, false));
 static_assert(action_timing_checks::swing_matches_animation(3, true));
+
+// Magic and GetItem frames: Magic 16 frames x 88 ms (mastered -17, frozen +22), GetItem 4 frames x 75 ms (frozen +18).
+static_assert(frames_duration_ms(Type::Magic, 0, false, false) == 16 * 88);  // 1408
+static_assert(frames_duration_ms(Type::Magic, 0, true, false) == 16 * 71);   // 1136
+static_assert(frames_duration_ms(Type::Magic, 0, false, true) == 16 * 110);  // 1760
+static_assert(frames_duration_ms(Type::Magic, 0, true, true) == 16 * 93);    // 1488
+static_assert(frames_duration_ms(Type::GetItem, 0, false, false) == 4 * 75); // 300
+static_assert(frames_duration_ms(Type::GetItem, 0, false, true) == 4 * 93);  // 372
+
+// Honest minimum. Move and Run: 95% of the duration (560 -> 532, frozen 696 -> 661; 312 -> 296, frozen 384 -> 364).
+static_assert(honest_minimum_ms(Type::Move, 0, false, false) == 532);
+static_assert(honest_minimum_ms(Type::Move, 0, false, true) == 661);
+static_assert(honest_minimum_ms(Type::Run, 0, false, false) == 296);
+static_assert(honest_minimum_ms(Type::Run, 0, false, true) == 364);
+// Attack and AttackMove: the swing time 8 * (78 + 12 * delay), frozen + 8 * 19 = 152 (delay 0: 624, delay 5: 1104).
+static_assert(honest_minimum_ms(Type::Attack, 0, false, false) == 624);
+static_assert(honest_minimum_ms(Type::Attack, 5, false, false) == 1104);
+static_assert(honest_minimum_ms(Type::Attack, 0, false, true) == 776);
+static_assert(honest_minimum_ms(Type::Attack, 5, false, true) == 1256);
+static_assert(honest_minimum_ms(Type::AttackMove, 0, false, false) == 624);
+static_assert(honest_minimum_ms(Type::AttackMove, 5, false, false) == 1104);
+static_assert(honest_minimum_ms(Type::AttackMove, 0, false, true) == 776);
+static_assert(honest_minimum_ms(Type::AttackMove, 5, false, true) == 1256);
+// Magic and GetItem: the whole action (attack delay does not touch them).
+static_assert(honest_minimum_ms(Type::Magic, 0, false, false) == 1408);
+static_assert(honest_minimum_ms(Type::Magic, 5, true, false) == 1136);
+static_assert(honest_minimum_ms(Type::Magic, 0, false, true) == 1760);
+static_assert(honest_minimum_ms(Type::Magic, 5, true, true) == 1488);
+static_assert(honest_minimum_ms(Type::GetItem, 0, false, false) == 300);
+static_assert(honest_minimum_ms(Type::GetItem, 5, false, true) == 372);
+// Not budgeted.
+static_assert(honest_minimum_ms(Type::stop, 5, true, true) == 0);
+static_assert(honest_minimum_ms(Type::DamageMove, 5, true, true) == 0);
 
 } // namespace hb::shared::action
