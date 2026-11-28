@@ -1,0 +1,24 @@
+{
+  "id": "HH-0247",
+  "summary": "Idle Skeletons trigger repeated full-object requests every 2 s",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-28T05:43:22Z",
+  "updated": "2026-11-28T05:43:22Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0237"
+    ]
+  },
+  "body": "Three idle Skeletons (ids 17904, 17906, 17907) near Mg produced repeated `entity_updates_fallback` records (`request_full_object_data`) every 2 s, in cycles (round 17, 2026-11-27, client 88de78c3, resurr2, journal). They were listed and idle. Either the client keeps asking for entities it already holds, or the server withholds the reply so the HH-0237 retry (3 tries, 2 s apart) re-arms.\n\n| fact | status |\n|---|---|\n| fallback every 2 s in cycles for 3 idle Skeletons | measured (journal) |\n| why the client asks | unknown |\n| whether the server answers | unknown |\n\n**Done when:** the trigger is found (client: which update path calls request_full_object_data for these ids; server: whether it answers), fixed if it is a fault, and a 2-minute journal near Skeletons shows no repeated fallback for entities already held.\n\nSource: round 17 report, .claude/scratch/tester/deploy_1127_r17/."
+}
