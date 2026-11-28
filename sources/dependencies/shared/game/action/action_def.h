@@ -1,5 +1,6 @@
 // action_def.h: one row of gameplay timing per action (HH-0131, P0 of the action-system overhaul), plus the shared
-// rules both sides read by action (HH-0265): clip key, step kind, frame modifier, budget rule, burst and wire op.
+// rules both sides read by action (HH-0265): clip key, step kind, frame modifier, budget rule, burst, wire op and
+// request shape.
 //
 // This table is GAMEPLAY timing: the durations the client and server agree on. Client sprite
 // presentation is separate: the client's animation clips (client/animation/, loaded from
@@ -73,6 +74,17 @@ namespace burst_kind
 	};
 }
 
+// Which CommandMotion struct the request arrives as (packet_motion.h); the server reads the extra fields by it.
+namespace request_shape_kind
+{
+	enum type : uint8_t
+	{
+		plain = 0, // PacketCommandMotionBase only
+		attack,    // PacketCommandMotionAttack: target tile, attack type, target id
+		magic,     // PacketCommandMotionMagic: the spell
+	};
+}
+
 struct action_def
 {
 	int id;                       // hb::shared::action::Type value
@@ -90,6 +102,7 @@ struct action_def
 	budget_kind::type budget_rule;
 	burst_kind::type burst;
 	hb::net::entity_op::type wire_op; // the EntityUpdates op the action travels as
+	request_shape_kind::type request_shape;
 };
 
 // The hold after a swing or a cast before the player may walk: keeps a step from cutting the end of the animation
@@ -101,7 +114,7 @@ constexpr uint16_t post_action_move_hold_ms = 100;
 // The old client NPC table also held an unused player copy that disagreed on GetItem (150 ms there, 75 here); it was
 // never read and is gone (HH-0140).
 // Ids are sparse (Dying = 10, NullAction = 100): look rows up with find_def(), never index by id.
-// Columns after hold: name, step, frame modifier, budget rule, burst allowance, wire op.
+// Columns after hold: name, step, frame modifier, budget rule, burst allowance, wire op, request shape.
 inline constexpr auto action_defs = []
 {
 	using hit_timing::instant;
@@ -110,23 +123,24 @@ inline constexpr auto action_defs = []
 	namespace budget = budget_kind;
 	namespace burst = burst_kind;
 	namespace op = hb::net::entity_op;
+	namespace shape = request_shape_kind;
 	constexpr uint16_t hold = post_action_move_hold_ms;
 	return std::to_array<action_def>({
-		//  id               max  ms  loops  moves  hit      intr   block  hold  name           step        frame mod           budget              burst          wire op
-		{ Type::stop,        14, 60, false, false, instant, false, false, 0,    "stop",        step::none, fmod::none,          budget::none,       burst::normal, op::stop },
-		{ Type::Move,         7, 70, false, true,  instant, false, false, 0,    "move",        step::walk, fmod::none,          budget::step_chain, burst::normal, op::move },
-		{ Type::Run,          7, 39, false, true,  instant, false, false, 0,    "run",         step::run,  fmod::none,          budget::step_chain, burst::normal, op::run },
-		{ Type::Attack,       7, 78, false, false, instant, false, true,  hold, "attack",      step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack },
-		{ Type::Magic,       15, 88, false, false, instant, true,  true,  hold, "magic",       step::none, fmod::magic_mastery, budget::frames,     burst::normal, op::magic },
-		{ Type::GetItem,      3, 75, false, false, instant, false, true,  0,    "get_item",    step::none, fmod::none,          budget::frames,     burst::normal, op::get_item },
-		{ Type::Damage,       7, 70, false, false, instant, false, true,  0,    "damage",      step::none, fmod::none,          budget::none,       burst::normal, op::damage }, // 3+4
-		{ Type::DamageMove,   3, 50, false, true,  instant, false, true,  0,    "damage_move", step::none, fmod::none,          budget::none,       burst::normal, op::damage_move },
-		{ Type::AttackMove,  12, 78, false, true,  instant, false, true,  hold, "attack_move", step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack_move },
-		{ Type::Dying,       12, 80, false, false, instant, false, false, 0,    "dying",       step::none, fmod::none,          budget::none,       burst::normal, op::dying },
+		//  id               max  ms  loops  moves  hit      intr   block  hold  name           step        frame mod           budget              burst          wire op          request
+		{ Type::stop,        14, 60, false, false, instant, false, false, 0,    "stop",        step::none, fmod::none,          budget::none,       burst::normal, op::stop,        shape::plain },
+		{ Type::Move,         7, 70, false, true,  instant, false, false, 0,    "move",        step::walk, fmod::none,          budget::step_chain, burst::normal, op::move,        shape::plain },
+		{ Type::Run,          7, 39, false, true,  instant, false, false, 0,    "run",         step::run,  fmod::none,          budget::step_chain, burst::normal, op::run,         shape::plain },
+		{ Type::Attack,       7, 78, false, false, instant, false, true,  hold, "attack",      step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack,      shape::attack },
+		{ Type::Magic,       15, 88, false, false, instant, true,  true,  hold, "magic",       step::none, fmod::magic_mastery, budget::frames,     burst::normal, op::magic,       shape::magic },
+		{ Type::GetItem,      3, 75, false, false, instant, false, true,  0,    "get_item",    step::none, fmod::none,          budget::frames,     burst::normal, op::get_item,    shape::plain },
+		{ Type::Damage,       7, 70, false, false, instant, false, true,  0,    "damage",      step::none, fmod::none,          budget::none,       burst::normal, op::damage,      shape::plain }, // 3+4
+		{ Type::DamageMove,   3, 50, false, true,  instant, false, true,  0,    "damage_move", step::none, fmod::none,          budget::none,       burst::normal, op::damage_move, shape::plain },
+		{ Type::AttackMove,  12, 78, false, true,  instant, false, true,  hold, "attack_move", step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack_move, shape::attack },
+		{ Type::Dying,       12, 80, false, false, instant, false, false, 0,    "dying",       step::none, fmod::none,          budget::none,       burst::normal, op::dying,       shape::plain },
 		// NullAction carries no animation of its own: 0 frames, 0 ms, and no clip key. Consumers must not use this row
 		// as stop's timing; the client plays stop for a player action with no clip (hb::client::animation::library::find).
 		// On the wire it is the idle state with the whole body.
-		{ Type::NullAction,   0,  0, false, false, instant, false, false, 0,    "",            step::none, fmod::none,          budget::none,       burst::normal, op::state },
+		{ Type::NullAction,   0,  0, false, false, instant, false, false, 0,    "",            step::none, fmod::none,          budget::none,       burst::normal, op::state,       shape::plain },
 	});
 }();
 
@@ -219,11 +233,13 @@ static_assert(action_defs.size() == 11);
 namespace action_def_checks
 {
 	constexpr bool columns_are(int id, std::string_view name, step_kind::type step, frame_mod_kind::type frame_mod,
-		budget_kind::type budget_rule, burst_kind::type burst, hb::net::entity_op::type wire_op)
+		budget_kind::type budget_rule, burst_kind::type burst, hb::net::entity_op::type wire_op,
+		request_shape_kind::type request_shape)
 	{
 		const action_def* row = find_def(id);
 		return row != nullptr && row->name == name && row->step == step && row->frame_mod == frame_mod &&
-			row->budget_rule == budget_rule && row->burst == burst && row->wire_op == wire_op;
+			row->budget_rule == budget_rule && row->burst == burst && row->wire_op == wire_op &&
+			row->request_shape == request_shape;
 	}
 
 	// The reverse map is well defined only while every op has at most one row.
@@ -259,18 +275,21 @@ namespace action_def_checks::pins
 	namespace budget = budget_kind;
 	namespace burst = burst_kind;
 	namespace op = hb::net::entity_op;
+	namespace shape = request_shape_kind;
 
-	static_assert(columns_are(Type::stop,       "stop",        step::none, fmod::none,          budget::none,       burst::normal, op::stop));
-	static_assert(columns_are(Type::Move,       "move",        step::walk, fmod::none,          budget::step_chain, burst::normal, op::move));
-	static_assert(columns_are(Type::Run,        "run",         step::run,  fmod::none,          budget::step_chain, burst::normal, op::run));
-	static_assert(columns_are(Type::Attack,     "attack",      step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack));
-	static_assert(columns_are(Type::Magic,      "magic",       step::none, fmod::magic_mastery, budget::frames,     burst::normal, op::magic));
-	static_assert(columns_are(Type::GetItem,    "get_item",    step::none, fmod::none,          budget::frames,     burst::normal, op::get_item));
-	static_assert(columns_are(Type::Damage,     "damage",      step::none, fmod::none,          budget::none,       burst::normal, op::damage));
-	static_assert(columns_are(Type::DamageMove, "damage_move", step::none, fmod::none,          budget::none,       burst::normal, op::damage_move));
-	static_assert(columns_are(Type::AttackMove, "attack_move", step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack_move));
-	static_assert(columns_are(Type::Dying,      "dying",       step::none, fmod::none,          budget::none,       burst::normal, op::dying));
-	static_assert(columns_are(Type::NullAction, "",            step::none, fmod::none,          budget::none,       burst::normal, op::state));
+	// request_shape (HH-0265 C3): the old server client_motion_handler parse, Attack and AttackMove read the attack
+	// struct, Magic the magic struct, everything else the base.
+	static_assert(columns_are(Type::stop,       "stop",        step::none, fmod::none,          budget::none,       burst::normal, op::stop,        shape::plain));
+	static_assert(columns_are(Type::Move,       "move",        step::walk, fmod::none,          budget::step_chain, burst::normal, op::move,        shape::plain));
+	static_assert(columns_are(Type::Run,        "run",         step::run,  fmod::none,          budget::step_chain, burst::normal, op::run,         shape::plain));
+	static_assert(columns_are(Type::Attack,     "attack",      step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack,      shape::attack));
+	static_assert(columns_are(Type::Magic,      "magic",       step::none, fmod::magic_mastery, budget::frames,     burst::normal, op::magic,       shape::magic));
+	static_assert(columns_are(Type::GetItem,    "get_item",    step::none, fmod::none,          budget::frames,     burst::normal, op::get_item,    shape::plain));
+	static_assert(columns_are(Type::Damage,     "damage",      step::none, fmod::none,          budget::none,       burst::normal, op::damage,      shape::plain));
+	static_assert(columns_are(Type::DamageMove, "damage_move", step::none, fmod::none,          budget::none,       burst::normal, op::damage_move, shape::plain));
+	static_assert(columns_are(Type::AttackMove, "attack_move", step::none, fmod::attack_delay,  budget::swing8,     burst::attack, op::attack_move, shape::attack));
+	static_assert(columns_are(Type::Dying,      "dying",       step::none, fmod::none,          budget::none,       burst::normal, op::dying,       shape::plain));
+	static_assert(columns_are(Type::NullAction, "",            step::none, fmod::none,          budget::none,       burst::normal, op::state,       shape::plain));
 
 	// Client action_of: every op with an action maps back to it; appear, leave and count have no row.
 	static_assert(wire_ops_unique());

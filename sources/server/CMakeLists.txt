@@ -22,6 +22,7 @@ endif()
 set(SERVER_SOURCES
     db/player_store.cpp
     operator_store.cpp
+    action/action_handlers.cpp
     action/action_pipeline.cpp
     action/action_state.cpp
     action/broadcast.cpp

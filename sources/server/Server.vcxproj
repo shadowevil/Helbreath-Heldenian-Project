@@ -323,6 +323,7 @@
     <ClInclude Include="..\dependencies\shared\game\action\action_timing.h" />
     <ClInclude Include="..\dependencies\shared\game\action\action_result.h" />
     <ClInclude Include="action\action_state.h" />
+    <ClInclude Include="action\action_handlers.h" />
     <ClInclude Include="action\action_pipeline.h" />
     <ClInclude Include="action\broadcast.h" />
     <ClInclude Include="action\health.h" />
@@ -368,6 +369,7 @@
     <ClCompile Include="loot_manager.cpp" />
     <ClCompile Include="combat_manager.cpp" />
     <ClCompile Include="action\action_state.cpp" />
+    <ClCompile Include="action\action_handlers.cpp" />
     <ClCompile Include="action\action_pipeline.cpp" />
     <ClCompile Include="action\broadcast.cpp" />
     <ClCompile Include="action\health.cpp" />

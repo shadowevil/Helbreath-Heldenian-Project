@@ -35,6 +35,7 @@
 #include "sha256.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include "game/action/action_def.h"
 #include "game/action/action_timing.h"
 #include "action/action_pipeline.h"
 #include "action/health.h"
@@ -1207,18 +1208,30 @@ void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size
 	request.dir = static_cast<direction>(base->dir);
 	// base->time_ms (the client's clock) is not read: timing is gated on the server clock (HH-0202).
 
-	if ((request.action == Type::Attack) || (request.action == Type::AttackMove)) {
+	// The extra fields by the action's request_shape (action_def.h); an id with no row sends only the base.
+	namespace request_shape = hb::shared::action::request_shape_kind;
+	const hb::shared::action::action_def* def = hb::shared::action::find_def(request.action);
+	switch (def != nullptr ? def->request_shape : request_shape::plain)
+	{
+	case request_shape::attack:
+	{
 		const auto* pkt = packet_or_refuse<hb::net::PacketCommandMotionAttack>(client_h, data, msg_size);
 		if (!pkt) return;
 		request.dx = pkt->target_x;
 		request.dy = pkt->target_y;
 		request.type = pkt->attack_type;
 		request.target_id = pkt->target_id;
+		break;
 	}
-	else if (request.action == Type::Magic) {
+	case request_shape::magic:
+	{
 		const auto* pkt = packet_or_refuse<hb::net::PacketCommandMotionMagic>(client_h, data, msg_size);
 		if (!pkt) return;
 		request.magic_type = pkt->magic_type;
+		break;
+	}
+	case request_shape::plain:
+		break;
 	}
 
 	hb::server::action::handle_motion(*this, client_h, request);

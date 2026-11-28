@@ -447,6 +447,9 @@
     <ClInclude Include="action\action_state.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="action\action_handlers.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="action\action_pipeline.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -578,6 +581,9 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="action\action_state.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="action\action_handlers.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="action\action_pipeline.cpp">

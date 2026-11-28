@@ -535,3 +535,4 @@ Security fix (HH-0264): war units can only be summoned during a crusade, and the
 Data fix (HH-0258): the crusade invasion units show their own names (XB-, XW-, XY-, YB-, YW-, YY- Aresden/Elvine) instead of all being called Catapult; the Abaddon map's apocalypse boss points at Abaddon.
 Internal (HH-0265 C1): the server's action budget rule now lives in the shared action timing header, pinned by compile-time checks; no gameplay change.
 Internal (HH-0265 C2): action wire ops, frame-time modifiers, slide choice, budget and burst rules and animation names now come from one shared action table; no gameplay change.
+Internal (HH-0265 C3): the server runs each player action through one handler table (gate, resolve, side effects, broadcast payload); no gameplay change.
