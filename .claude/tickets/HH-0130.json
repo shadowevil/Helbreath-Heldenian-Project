@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:32Z",
-  "updated": "2026-11-27T16:22:59Z",
+  "updated": "2026-11-28T04:24:34Z",
   "links": {
     "commits": [],
     "files": [],
@@ -28,7 +28,7 @@
       "HH-0202"
     ]
   },
-  "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\").",
+  "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\").\n\n**Status sync, 2026-11-27 (pm):** the parent's goals had not followed its sub-tasks since 2026-11-26.\n- HH-0131, HH-0132, HH-0133, HH-0135 (P4) and HH-0202 are done.\n- HH-0134 (P3): sequence ids, typed rejects, reconcile, the cast packet (942d3e7c) and the protocol bump are done. Only typed event payloads remain, moved to HH-0207 (E6/E7 left).\n- HH-0140: schema, loader, animator and frame events are done. Open are G3 S2 (smooth at any frame rate, carried by HH-0239: C0-C2 and C4 landed, C3 in its fix round) and G4 S3 (feel matches 3.82, the user's check).\n- Left before this closes: HH-0207 E6/E7, HH-0239 C3/C5, and the user's feel check (G7).\n",
   "goals": [
     {
       "id": "G1",
@@ -110,27 +110,27 @@
     {
       "id": "G4",
       "title": "HH-0134 P3 protocol",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Sequence ids on requests and replies",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:24:32Z",
+          "done": "2026-11-28T04:24:32Z"
         },
         {
           "id": "S2",
           "title": "Typed reject reasons and client reconcile",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:24:32Z",
+          "done": "2026-11-28T04:24:32Z"
         },
         {
           "id": "S3",
           "title": "Typed payloads and the magic target field; protocol_version bump",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-28T04:24:32Z",
           "done": null
         }
       ]
@@ -138,55 +138,55 @@
     {
       "id": "G5",
       "title": "HH-0135 P4 NPCs and scheduler",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "NPC AI on the shared pipeline",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:24:33Z",
+          "done": "2026-11-28T04:24:33Z"
         },
         {
           "id": "S2",
           "title": "Scheduler replaces delay_event",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:24:33Z",
+          "done": "2026-11-28T04:24:33Z"
         },
         {
           "id": "S3",
           "title": "Split calculate_attack_effect and the magic handler behind reaction events",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:24:33Z",
+          "done": "2026-11-28T04:24:33Z"
         }
       ]
     },
     {
       "id": "G6",
       "title": "HH-0140 animation system",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Animation data schema and loader for players and NPCs",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:24:33Z",
+          "done": "2026-11-28T04:24:33Z"
         },
         {
           "id": "S2",
           "title": "Time-based animator and motion clocks",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-28T04:24:34Z",
           "done": null
         },
         {
           "id": "S3",
           "title": "Frame events and debug tuning view",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-11-28T04:24:34Z",
           "done": null
         }
       ]
