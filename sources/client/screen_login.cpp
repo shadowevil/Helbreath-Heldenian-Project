@@ -47,8 +47,8 @@ constexpr float plate_art_x = 418.0f;
 constexpr float plate_art_y = 328.0f;
 constexpr float panel_scale = 1.8f;
 
-// The original panel fades in after a delay
-constexpr uint32_t fade_delay_ms = 500;
+// The panel fades in after a short delay (d-064; was 500)
+constexpr uint32_t fade_delay_ms = 100;
 constexpr uint32_t fade_duration_ms = 200;
 
 // Labels: gold small caps in Copperplate CC Bold, the sizes in art px (user, 2026-11-25), with the classic drop
@@ -405,7 +405,7 @@ void Screen_Login::on_render()
 			m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
 	}
 
-	// The plate with everything on it fades in: 500ms delay, then 200ms fade
+	// The plate with everything on it fades in: fade_delay_ms, then fade_duration_ms
 	const uint32_t elapsed = get_elapsed_ms();
 	const float alpha = elapsed <= fade_delay_ms ? 0.0f
 		: (std::min)(1.0f, static_cast<float>(elapsed - fade_delay_ms) / static_cast<float>(fade_duration_ms));

@@ -64,3 +64,10 @@
 - Quote: "Yes AvQest is fine to ship" / "We should not have any bitmap fonts anymore".
 - Decided: the client draws no text from sprite-sheet (bitmap) fonts. Bitmap1 (sprite_fonts 000) becomes Black Chancery, Bitmap2 (001) becomes AvQest, and the Numbers font (digits in sprite_fonts 002) moves to a TTF as well. The old sheets are archived (d-035, d-036). AvQest is cleared to ship: its licence (1001Fonts Free For Commercial Use, https://www.1001fonts.com/licenses/ffc.html) bars distributing the font, and the user ruled "Ship the TTF as is" (2026-11-26), so avqest.ttf ships as a loose file.
 - Recorded in: HH-0080 (Bitmap1/Bitmap2), HH-0085 (the numeral sheet).
+
+## d-064 The login panel appears 100 ms after the screen switch
+
+- Date: 2026-11-27.
+- Quote: "I would say move it to 100ms" (asked how the login panel should appear: it waited 500 ms, then faded over 200 ms).
+- Decided: the login panel's fade-in starts 100 ms after the screen switch (was 500 ms); the 200 ms fade stays.
+- Recorded in: HH-0242 (screen_login.cpp fade_delay_ms).

@@ -506,3 +506,4 @@ Server (HH-0236): a spell request with an invalid facing direction is refused li
 Client (HH-0237): a player or monster whose details arrive while it is just off screen is asked for again (up to 3 times, 2 s apart) instead of staying invisible until it moves.
 Monsters (HH-0232, d-059): a Wyvern casting Blizzard now deals the spell's damage along its line and around the target, with a chance to freeze, instead of only showing the effect.
 Fix (HH-0240): a GM turning /invis off now reappears properly to other players, instead of as an invisible nameless player; a player leaving view no longer leaves a stale id on its tile.
+Login screen (HH-0242, d-064): the login panel starts fading in 100 ms after the screen appears instead of 500 ms.
