@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:37Z",
-  "updated": "2026-11-28T21:00:16Z",
+  "updated": "2026-11-28T21:34:50Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "53740e7b"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0266"
     ]
   },
-  "body": "The dash forces its attack type. Add a melee reach table, including the large-mob 2-tile rule. Reject unknown attack types, and check the weapon for types 20-27. A spell release needs an accepted precast of the same spell. Paralysis blocks swings. Findings C1, C2, H1, H2 and H7 in `.claude/design/plans/protocol-authority-audit/`client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+  "body": "The dash forces its attack type. Add a melee reach table, including the large-mob 2-tile rule. Reject unknown attack types, and check the weapon for types 20-27. A spell release needs an accepted precast of the same spell. Paralysis blocks swings. Findings C1, C2, H1, H2 and H7 in `.claude/design/plans/protocol-authority-audit/`client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**H7 note, 2026-11-28 (pm):** no change is needed.\n- The dash is already blocked under HoldObject, because the move fails (`game.cpp` about 1338) and the dash swing runs only after a successful move.\n- Plain swings while paralysed are allowed in 2.20 (`gs_Game.cpp:1218` blocks only moves) and in the 3.82 client.\n- They stay allowed under the 2.20 baseline (d-055).\n\n**Committed, 2026-11-28 (pm):** 53740e7b. Opus review PASS WITH FIXES, all 6 applied: GetItem keeps the precast, the timing comments are corrected, StormBringer reach 4 is for type 5 only, too-early releases are an info log, the old TwoHand-missing behaviour is restored, and a brace fixed. Windows and Linux server builds pass. H7: no change, under the 2.20 baseline. Live test pending (W1 battery).\n"
 }
