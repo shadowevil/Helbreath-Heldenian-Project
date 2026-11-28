@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:32Z",
-  "updated": "2026-11-28T04:25:59Z",
+  "updated": "2026-11-28T06:00:59Z",
   "links": {
     "commits": [],
     "files": [],
@@ -28,7 +28,7 @@
       "HH-0202"
     ]
   },
-  "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\").\n\n**Status sync, 2026-11-27 (pm):** the parent's goals had not followed its sub-tasks since 2026-11-26.\n- HH-0131, HH-0132, HH-0133, HH-0135 (P4) and HH-0202 are done.\n- HH-0134 (P3): sequence ids, typed rejects, reconcile, the cast packet (942d3e7c) and the protocol bump are done. Only typed event payloads remain, moved to HH-0207 (E6/E7 left).\n- HH-0140: schema, loader, animator and frame events are done. Open are G3 S2 (smooth at any frame rate, carried by HH-0239: C0-C2 and C4 landed, C3 in its fix round) and G4 S3 (feel matches 3.82, the user's check).\n- Left before this closes: HH-0207 E6/E7, HH-0239 C3/C5, and the user's feel check (G7).\n",
+  "body": "Rebuild the action command system as an action/reaction system (d-040). Today one `hb::shared::action::Type` is the command, wire type, handler key, animation state and reply code; unlock is decided by the render animation; the server resolves in-line with client-clock anti-cheat that kicks. Plan, traces and the Helbreath-SDL comparison: `.claude/design/plans/action-system-overhaul.md`.\n\n**Done when:** P0-P4 sub-tasks are done, play feels the same as 3.82 (same frame timings), and adding an action is one table row plus one resolver.\n\nSource: user, 2026-11-26 (\"this plan sounds solid. Lets do it\").\n\n**Status sync, 2026-11-27 (pm):** the parent's goals had not followed its sub-tasks since 2026-11-26.\n- HH-0131, HH-0132, HH-0133, HH-0135 (P4) and HH-0202 are done.\n- HH-0134 (P3): sequence ids, typed rejects, reconcile, the cast packet (942d3e7c) and the protocol bump are done. Only typed event payloads remain, moved to HH-0207 (E6/E7 left).\n- HH-0140: schema, loader, animator and frame events are done. Open are G3 S2 (smooth at any frame rate, carried by HH-0239: C0-C2 and C4 landed, C3 in its fix round) and G4 S3 (feel matches 3.82, the user's check).\n- Left before this closes: HH-0207 E6/E7, HH-0239 C3/C5, and the user's feel check (G7).\n\n**Roll-up, 2026-11-28 (pm):** HH-0207 (typed event payloads) and HH-0239 (smooth motion at any frame rate) are done. What remains is HH-0140's feel check and G7 (the user's 3.82 feel, and the one-row-per-action check).\n",
   "goals": [
     {
       "id": "G1",
@@ -178,9 +178,9 @@
         {
           "id": "S2",
           "title": "Time-based animator and motion clocks",
-          "status": "active",
+          "status": "done",
           "started": "2026-11-28T04:24:34Z",
-          "done": null
+          "done": "2026-11-28T06:00:59Z"
         },
         {
           "id": "S3",
