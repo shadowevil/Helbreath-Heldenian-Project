@@ -6327,7 +6327,8 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 {
 	int naming_value, tX, tY;
 	short owner_h;
-	char owner_type, npc_name[hb::shared::limits::NpcNameLen], name[hb::shared::limits::NpcNameLen], npc_waypoint_index[11];
+	char owner_type, name[hb::shared::limits::NpcNameLen], npc_waypoint_index[11];
+	constexpr const char* npc_name = "Crop";
 	int ret;
 
 	if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_agriculture >= 200) {
@@ -6343,20 +6344,28 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 	naming_value = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_empty_naming_value();
 
 	if (naming_value == -1) {
+		hb::logger::warn("Agriculture: no free naming value on map {}", m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name);
 	}
 	else {
 		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-		if (owner_h != 0 && owner_h == hb::shared::owner_class::Npc && m_game->m_npc_list[owner_h]->m_action_limit == 5) {
+		if (owner_h != 0 && owner_type == hb::shared::owner_class::Npc && m_game->m_npc_list[owner_h]->m_action_limit == 5) {
+			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 			m_game->send_notify_msg(0, client_h, Notify::AgricultureNoArea, 0, 0, 0, 0);
 			return false;
 		}
 		else {
 			if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_is_farm(dX, dY) == false) {
+				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 				m_game->send_notify_msg(0, client_h, Notify::AgricultureNoArea, 0, 0, 0, 0);
 				return false;
 			}
 
-			int npc_config_id = m_game->get_npc_config_id_by_name("Crops");
+			int npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
+			if (npc_config_id == -1) {
+				hb::logger::warn("Agriculture: no NPC config named '{}'", npc_name);
+				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
+				return false;
+			}
 			std::memset(name, 0, sizeof(name));
 			std::snprintf(name, sizeof(name), "XX%d", naming_value);
 			name[0] = '_';
@@ -6368,11 +6377,12 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 
 			ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Random, &tX, &tY, npc_waypoint_index, 0, 0, 0, false, true);
 			if (ret == false) {
+				hb::logger::warn("Agriculture: create_new_npc failed for '{}' at ({},{})", npc_name, tX, tY);
 				m_game->m_map_list[map_index]->set_naming_value_empty(naming_value);
 			}
 			else {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, tX, tY);
-				if (m_game->m_npc_list[owner_h] == 0) return 0;
+				if (m_game->m_npc_list[owner_h] == 0) return false;
 				m_game->m_npc_list[owner_h]->m_crop_type = item_effect_value1;
 				switch (item_effect_value1) {
 				case 1: m_game->m_npc_list[owner_h]->m_crop_skill = item_effect_value2; break;

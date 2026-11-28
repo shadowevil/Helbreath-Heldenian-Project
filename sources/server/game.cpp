@@ -7788,9 +7788,13 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 int CGame::get_npc_config_id_by_name(const char* npc_name) const
 {
 	if (npc_name == nullptr || npc_name[0] == 0) return -1;
+	// Stored names are truncated to NpcNameLen - 1 characters, so compare at that width.
+	constexpr size_t max_len = hb::shared::limits::NpcNameLen - 1;
+	const std::string_view wanted(npc_name, strnlen(npc_name, max_len));
 	for (int i = 0; i < MaxNpcTypes; i++) {
 		if (m_npc_config_list[i] != 0) {
-			if (memcmp(npc_name, m_npc_config_list[i]->m_npc_name, hb::shared::limits::NpcNameLen - 1) == 0) {
+			const char* stored = m_npc_config_list[i]->m_npc_name;
+			if (wanted == std::string_view(stored, strnlen(stored, max_len))) {
 				return i;
 			}
 		}
