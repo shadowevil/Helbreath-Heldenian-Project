@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:47Z",
-  "updated": "2026-11-28T06:32:47Z",
+  "updated": "2026-11-28T06:59:56Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0248"
     ]
   },
-  "body": "Cycle C2 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C2. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28."
+  "body": "Cycle C2 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C2. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**From the C1 review, 2026-11-28:** after any online admin level change, call `entity_stream::reconcile_viewer(*game, client_h)` as well, so the changed player's own view is re-run whether or not it is invisible (`cmd_set_admin.cpp:17-30`). This is the viewer side HH-0241 missed.\n"
 }
