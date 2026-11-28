@@ -53,7 +53,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-031 Test accounts and characters without asking: create on the local server, track and reuse. Before an in-game test.
 - d-032 Minimap three-tier pyramid, JPG q92, no 2k level, hidden without art (superseded by d-033). Before changing the minimap.
 - d-033 Two-tier minimap; top tier becomes the parchment map view (supersedes d-032's three tiers). Before changing the minimap or parchment view.
-- d-067 Server tracks what each client knows (SDL known sets) for entities, ground items, map and dynamic objects; no client full-object requests. Before changing server streaming.
+- d-067 Server tracks what each client knows (SDL known sets); no client full-object requests. Before changing server streaming.
 
 ## UI look (`ui-look.md`)
 - d-034 Text uses the classic drop shadow (black copy +1 px right and down), rarely an outline. Before styling recreated text.
@@ -64,17 +64,17 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Before colouring or styling dialog text.
 - d-047 VSync on by default; the frame cap is the fallback. Before changing display defaults.
 - d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046. Before styling Bitmap1 text.
-- d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, never scaled as an image (rasterised at output size, font fitted to the same space at every resolution); no nearest-neighbour on any UI or screen scaling. Before changing fonts, text rendering or scaling.
+- d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
 
 ## Action system and time (`action-system.md`)
-- d-040 Action/reaction overhaul keeps today's feel and frame timings, takes SDL's structure, adopts the 100 ms post-action hold. Before changing actions or combat timing.
+- d-040 Action overhaul keeps today's feel and frame timings, SDL structure, 100 ms post-action hold. Before changing actions or combat timing.
 - d-041 Server time sync like SDL's; the General tab shows date, time and server time with seconds. Before changing time sync or that tab.
 - d-042 Animations rebuilt as a smooth, tweakable system. Before changing animation tables or entity motion.
 - d-043 SDL entity framework on SQLite; databases gamedata / player / world; server config in JSON. Before database, schema or config work.
-- d-044 Database migration rulings: models define structure, ensure may alter, operator tables to player, JSON template + local override, sql_release bump at player cutover. Before database or config work.
+- d-044 Database migration rulings (models define structure, operator tables in player.db, JSON template + local override). Before database or config work.
 - d-049 Cut over completely: no compile switches or parallel old/new paths once the new one is verified. Before planning any migration.
-- d-045 Schemata is an external library, vendored unedited in `sources/dependencies/external/schemata/`; never referenced from the local checkout. Before wiring or refreshing Schemata.
+- d-045 Schemata is vendored unedited in `sources/dependencies/external/schemata/`. Before wiring or refreshing Schemata.
 - d-052 NPC frame times follow what the Original-Helbreath client sources agree on (narrows d-040 for NPCs). Before changing NPC animation timings.
 - d-053 Animation frames are skipped only to catch up with real time after a stall. Before changing the animator's update loop.
 - d-061 NPC frame times match official 2.20 (narrows d-052). Before changing NPC animation timings.
@@ -87,7 +87,7 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 
 ## Gameplay scope against 3.82 (`gameplay-scope.md`)
 - d-054 The 3.82 chat commands the server never registered (incl. manual Heldenian start) stay out. Before restoring a 3.82 chat command.
-- d-055 Baseline is official 2.20 sources; where 3.82 updates a 2.20 mechanism use 3.82, where it adds a whole new feature the user evaluates first. Before porting any original formula or rule.
+- d-055 Baseline is official 2.20; 3.82 where it updates a 2.20 mechanism; a whole new 3.82 feature is evaluated by the user first. Before porting an original formula or rule.
 - d-056 Haste is not an original spell and is removed. Before adding a speed-up status or spell.
 - d-057 The Ice GBH (item 766) is not an original item; not added. Before adding a freeze weapon.
 - d-058 Activated weapon abilities work on players only, as in 2.20. Before changing weapon special abilities.
@@ -99,3 +99,8 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-070 A summoned God's Hand Knight takes the summoner's side. Before changing war-unit sides.
 - d-071 Guild-dependent crusade duties (construct location, duty gate) wait for the guild rebuild. Before restoring commander or constructor.
 - d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.
+
+## Protocol and server authority (`protocol-authority.md`)
+- d-073 Tester menu stays, behind one compile-time flag. Before gating or removing it.
+- d-074 2.20 warehouse-bank and wizard-tower study checks restored. Before changing where bank or study work.
+- d-075 Dead protocol ids are deleted. Before keeping an unused id.

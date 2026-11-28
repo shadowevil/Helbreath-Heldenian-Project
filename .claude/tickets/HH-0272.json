@@ -1,0 +1,24 @@
+{
+  "id": "HH-0272",
+  "summary": "W1 exchange authority: item-count bound, slot-content confirm, lock during exchange",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:38Z",
+  "updated": "2026-11-28T20:59:38Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "Bound the item count to 4. Confirm checks the slot contents. Drop, pickup and give are locked during an exchange. Findings H3 and H4 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+}

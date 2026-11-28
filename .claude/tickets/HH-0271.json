@@ -1,0 +1,24 @@
+{
+  "id": "HH-0271",
+  "summary": "W1 shop authority: stock, NPC proximity, quantity cap",
+  "status": "open",
+  "severity": "critical",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:38Z",
+  "updated": "2026-11-28T20:59:38Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "Buy only what the shop stocks, near its NPC, and cap the quantity (this also fixes the spin DoS). Findings C3 and M3 in client-authority.md, and C2S security item 4.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+}

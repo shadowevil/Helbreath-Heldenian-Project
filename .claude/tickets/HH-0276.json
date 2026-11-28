@@ -1,0 +1,24 @@
+{
+  "id": "HH-0276",
+  "summary": "W1 crusade duty validation",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:39Z",
+  "updated": "2026-11-28T20:59:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "Validate the duty value; the guild-dependent part stays as it is, per d-071. C2S security item 9 and authority finding M10.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+}

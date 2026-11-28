@@ -1,0 +1,24 @@
+{
+  "id": "HH-0279",
+  "summary": "d-074 restore the 2.20 warehouse-bank and wizard-tower study checks",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:39Z",
+  "updated": "2026-11-28T20:59:39Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "User ruling d-074: \"Restore both\". The checks are at `item_manager.cpp:1509` (\"wh remove\") and `magic_manager.cpp:2784` (\"wizard remove\"), and the 2.20 source is the baseline.\n\n**Done when:** the bank works only at a warehouse and spell study only at the wizard tower, verified live.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+}

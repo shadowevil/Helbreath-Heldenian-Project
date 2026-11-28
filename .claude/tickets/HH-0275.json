@@ -1,0 +1,24 @@
+{
+  "id": "HH-0275",
+  "summary": "W1 item-use authority: recall-in-combat timer, use rate limit",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T20:59:38Z",
+  "updated": "2026-11-28T20:59:38Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "The recall-in-combat timer and an item-use rate limit move to the server. Findings H6 and H8 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+}
