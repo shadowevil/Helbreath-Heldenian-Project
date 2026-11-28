@@ -546,3 +546,4 @@ Security fix (HH-0272): trades can no longer overflow, swap an offered item, car
 Security fix (HH-0274): the free city-hall teleport to dglv2 is gone, a teleport needs a fresh approval for your tile, and war units spawn beside the summoner.
 Security fix (HH-0276): crusade duties accept only real duties, only during a crusade and only after login finishes; the 3000 commander points can no longer be re-granted.
 Security fix (HH-0273): client-supplied indexes in hero mantle, build, slate and repair are checked before use; repair-all repairs only the items it quoted; a failed hero-mantle request no longer costs kills.
+Fix (HH-0277): earning a majestic point now says an item upgrade is possible, a full bag says so instead of failing silently, angel requests that fail tell you why and no longer cost points with a full bag, and the server logs any notify it cannot send.

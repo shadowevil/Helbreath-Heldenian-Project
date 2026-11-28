@@ -8,11 +8,13 @@
 #include <filesystem>
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <span>
 #include <string_view>
@@ -5884,7 +5886,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 				else
 				{
 					delete gold_item;
-					send_notify_msg(0, client_h, Notify::CannotCarryMoreItem, 0, 0, 0, 0);
+					m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 				}
 			}
 			else
@@ -6130,7 +6132,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 			else
 			{
 				delete item;
-				send_notify_msg(0, client_h, Notify::CannotCarryMoreItem, 0, 0, 0, 0);
+				m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 				break;
 			}
 		}
@@ -6685,14 +6687,16 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 
 	// NOTE: Notify::ItemAttributeChange now uses send_item_attribute_change() directly
 	// NOTE: Notify::GizoneItemChange now uses send_gizon_item_change() directly
+	// v1 the majestic points left, v2 the reason (1: a point was just earned; the client shows "Item upgrade is
+	// possible."). Matches the client's HandleGizonItemUpgradeLeft (network_messages_items.cpp); before HH-0277 it
+	// was sent in the ItemAttributeChange layout, which put zeros where the reason is read.
 	case Notify::GizonItemUpgradeLeft:
 	{
-		hb::net::PacketNotifyItemAttributeChange pkt{};
+		hb::net::PacketNotifyGizonItemUpgradeLeft pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		pkt.item_index = static_cast<int16_t>(v1);
-		pkt.spec_value1 = static_cast<uint32_t>(v3);
-		pkt.spec_value2 = static_cast<uint32_t>(v4);
+		pkt.left = static_cast<int16_t>(v1);
+		pkt.reason = static_cast<int32_t>(v2);
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -7855,6 +7859,30 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
+	// The angel refusal: client network_messages_angels.cpp HandleAngelFailed (1 failed, 2 too few majestic points,
+	// 3 level too low).
+	case Notify::AngelFailed:
+	{
+		hb::net::PacketNotifyAngelFailed pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<int32_t>(v1);
+		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	default:
+	{
+		// An id with no arm here sends nothing; say so once per id, so a missing arm is visible (HH-0277).
+		static std::bitset<std::numeric_limits<uint16_t>::max() + 1> reported;
+		if (!reported.test(msg_type))
+		{
+			reported.set(msg_type);
+			hb::logger::warn("send_notify_msg: no arm for notify 0x{:04X}, nothing sent (further ones not logged)",
+				msg_type);
+		}
+		break;
+	}
 	}
 
 	switch (ret) {
@@ -13114,7 +13142,15 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 	if (!req) return;
 	angel = req->angel_id;
 
-	if (m_client_list[client_h]->m_gizon_item_upgrade_left < 5) return;
+	// Refusals answer with AngelFailed (client HandleAngelFailed: 1 failed, 2 too few majestic points), HH-0277.
+	constexpr int angel_failed = 1;
+	constexpr int angel_too_few_majestic = 2;
+	constexpr int angel_cost = 5;
+	if (m_client_list[client_h]->m_gizon_item_upgrade_left < angel_cost)
+	{
+		send_notify_msg(0, client_h, Notify::AngelFailed, angel_too_few_majestic, 0, 0, 0);
+		return;
+	}
 
 	switch (angel) {
 	case 1: item_id = hb::shared::item::ItemId::AngelicPendantSTR; break;
@@ -13123,6 +13159,7 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 	case 4: item_id = hb::shared::item::ItemId::AngelicPendantMAG; break;
 	default:
 		hb::logger::log("NPC craft request for invalid item");
+		send_notify_msg(0, client_h, Notify::AngelFailed, angel_failed, 0, 0, 0);
 		return;
 	}
 
@@ -13131,14 +13168,14 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 	item = new CItem;
 	if ((m_item_manager->init_item_attr(item, item_id)))
 	{
-		m_client_list[client_h]->m_gizon_item_upgrade_left -= 5;
-
 		item->set_touch_effect_type(TouchEffectType::UniqueOwner);
 		item->m_instance.touch_effect_value1 = m_client_list[client_h]->m_char_id_num1;
 		item->m_instance.touch_effect_value2 = m_client_list[client_h]->m_char_id_num2;
 		item->m_instance.touch_effect_value3 = m_client_list[client_h]->m_char_id_num3;
 		if (m_item_manager->add_client_item_list(client_h, item, &erase_req))
 		{
+			// Paid only once the pendant is in the bag: a full bag used to cost the points too.
+			m_client_list[client_h]->m_gizon_item_upgrade_left -= angel_cost;
 			if (m_client_list[client_h]->m_cur_weight_load < 0) m_client_list[client_h]->m_cur_weight_load = 0;
 
 			hb::logger::log<log_channel::events>("get Angel : Char({}) Player-Majestic-Points({}) Angel Obtained(ID:{})", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_gizon_item_upgrade_left, item_id);
@@ -13180,6 +13217,7 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 	{
 		hb::logger::log("get_angel_handler: init_item_attr failed for ItemID {}. Item not found in config.", item_id);
 		delete item;
+		send_notify_msg(0, client_h, Notify::AngelFailed, angel_failed, 0, 0, 0);
 	}
 }
 
