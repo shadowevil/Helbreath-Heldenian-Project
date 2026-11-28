@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:48Z",
-  "updated": "2026-11-28T06:32:48Z",
+  "updated": "2026-11-28T07:46:38Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0248"
     ]
   },
-  "body": "Cycle C5 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C5. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28."
+  "body": "Cycle C5 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C5. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**Carried from round 19, 2026-11-28:**\n- Corpse at login: needs a killable NPC on a non-safe map.\n- Crops.\n- M2 walk under the baseline's conditions: walking 3 s legs, same crowd.\n- Edge flapping: 9 sub-second leave/appear pairs in 150 s, plan Q3.\n"
 }

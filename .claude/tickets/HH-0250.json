@@ -1,7 +1,7 @@
 {
   "id": "HH-0250",
   "summary": "HH-0248 C1b: client set_owner cache fix so a body entry always places",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:47Z",
-  "updated": "2026-11-28T06:37:12Z",
+  "updated": "2026-11-28T07:46:38Z",
   "links": {
     "commits": [
       "6b9342ae"
@@ -22,5 +22,5 @@
       "HH-0248"
     ]
   },
-  "body": "Cycle C1b of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C1b. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**C1b, 2026-11-28 (editor):** `sources/client/map_data.cpp` set_owner, checkpoint d7ee81be. Wire unchanged, protocol stays 3.\n- left_view_not_found now zeroes the id's cache x/y before returning.\n- Body entry (real id, action not NullAction): a cache tile outside the window (positive and dead/negative branches) is cleared and the entry places; the old `old_cache_out_of_window` return is gone from these two branches. The body-less branches keep their refusals.\n- Debug `owner_out_of_window` journal note is still written when a stale cache is hit (it is no longer followed by `owner_place_dropped`).\n- Builds: Windows Debug -NoDeploy succeeded; Linux nodeploy succeeded (measured). Live test (crowd walk) not run.\n\n**Committed, 2026-11-28 (pm):** 6b9342ae.\n- Sonnet review PASS: no path newly leaves an id on no tile or on two tiles, body-less entries are unchanged, and the in-window semantics are kept.\n- Windows and Linux client builds pass.\n- Pending: the C1 live test (crowd walk, fallbacks near 0).\n"
+  "body": "Cycle C1b of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C1b. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**C1b, 2026-11-28 (editor):** `sources/client/map_data.cpp` set_owner, checkpoint d7ee81be. Wire unchanged, protocol stays 3.\n- left_view_not_found now zeroes the id's cache x/y before returning.\n- Body entry (real id, action not NullAction): a cache tile outside the window (positive and dead/negative branches) is cleared and the entry places; the old `old_cache_out_of_window` return is gone from these two branches. The body-less branches keep their refusals.\n- Debug `owner_out_of_window` journal note is still written when a stale cache is hit (it is no longer followed by `owner_place_dropped`).\n- Builds: Windows Debug -NoDeploy succeeded; Linux nodeploy succeeded (measured). Live test (crowd walk) not run.\n\n**Committed, 2026-11-28 (pm):** 6b9342ae.\n- Sonnet review PASS: no path newly leaves an id on no tile or on two tiles, body-less entries are unchanged, and the in-window semantics are kept.\n- Windows and Linux client builds pass.\n- Pending: the C1 live test (crowd walk, fallbacks near 0).\n\n**Live, round 19, 2026-11-28 (tester, C1 + C1b deployed):**\n- **Crowd walk (resurr2, 40-50 in view, 4 legs of 30 tiles):** 2 `entity_updates_fallback` in 42 s, against many in rounds 17-18. Both were own-move blocked tiles, healed in 30 ms. At the end Mg's list matched Mv's, 27 of 27 ids with tiles and dead flags (measured).\n- **Elvine farm (12 legs):** 0 fallbacks.\n- **Edge:** Mg stationary, the maximum offset listed was exactly dx 12 / dy 9, with nothing outside. 9 leave/appear pairs under 1 s in 150 s, with no ghost (the edge flapping in plan Q3).\n- **Map change:** only the new map's entities remain.\n- **Two players:** Mv appears and leaves at dx 12; with /invis on, Mv never appears.\n- **M2 idle:** 2.9 msgs/s, 220 B/s (farm, 39 in list), below the baseline of 3.6 and 227.\n- **M2 walk:** 11.6 msgs/s, 389 B/s, running continuously while the crowd thinned from 39 to 4. Not comparable to the 5.7 / 342 baseline (3 s walk legs); re-measure under C5.\n- **Unverified:** corpse at login (nothing could be killed) and crops (no crop field).\n\nDone; the open items move to C5 (HH-0254).\n"
 }
