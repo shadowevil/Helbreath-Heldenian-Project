@@ -7802,6 +7802,29 @@ int CGame::get_npc_config_id_by_name(const char* npc_name) const
 	return -1;
 }
 
+// Returns the npc_id of the one config row with this npc_type (and this side, unless side is -1).
+// No row, or more than one, returns -1 with a warning.
+int CGame::find_npc_config_id(short npc_type, char side) const
+{
+	int found = -1;
+	int matches = 0;
+	for (int i = 0; i < MaxNpcTypes; i++)
+	{
+		const CNpc* config = m_npc_config_list[i];
+		if (config == nullptr) continue;
+		if (config->m_type != npc_type) continue;
+		if (side != -1 && config->m_side != side) continue;
+		if (matches == 0) found = i;
+		matches++;
+	}
+	if (matches != 1)
+	{
+		hb::logger::warn("NPC config lookup: type {} side {} matched {} rows, expected 1", static_cast<int>(npc_type), static_cast<int>(side), matches);
+		return -1;
+	}
+	return found;
+}
+
 bool CGame::init_npc_attr(class CNpc* npc, int npc_config_id, short sClass, char sa)
 {
 	int temp;

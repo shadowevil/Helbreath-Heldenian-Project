@@ -1,5 +1,6 @@
 #include "war_manager.h"
 #include "game.h"
+#include "owner_type.h"
 #include "status_effect_manager.h"
 #include "item.h"
 #include "combat_manager.h"
@@ -1795,7 +1796,12 @@ void WarManager::energy_sphere_processor()
 		cName_Internal[0] = '_';
 		cName_Internal[1] = m_game->m_middleland_map_index + 65;
 
-		int npc_config_id = m_game->get_npc_config_id_by_name("Energy Sphere");
+		int npc_config_id = m_game->find_npc_config_id(hb::shared::owner::EnergySphere, -1);
+		if (npc_config_id == -1)
+		{
+			m_game->m_map_list[m_game->m_middleland_map_index]->set_naming_value_empty(naming_value);
+			return;
+		}
 		if ((m_game->create_new_npc(npc_config_id, cName_Internal, m_game->m_map_list[m_game->m_middleland_map_index]->m_name, (rand() % 5), sa, MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, false)) == false) {
 			m_game->m_map_list[m_game->m_middleland_map_index]->set_naming_value_empty(naming_value);
 			return;

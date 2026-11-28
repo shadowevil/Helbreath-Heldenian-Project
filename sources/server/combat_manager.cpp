@@ -1,5 +1,6 @@
 #include "combat_manager.h"
 #include "game.h"
+#include "owner_type.h"
 #include <algorithm>
 #include "status_effect_manager.h"
 #include "war_manager.h"
@@ -1512,7 +1513,7 @@ bool CombatManager::analyze_criminal_action(int client_h, short dX, short dY, bo
 {
 	int   naming_value, tX, tY;
 	short owner_h;
-	char  owner_type, name[hb::shared::limits::CharNameLen], npc_name[hb::shared::limits::NpcNameLen];
+	char  owner_type, name[hb::shared::limits::CharNameLen];
 	char  npc_waypoint[11];
 
 	if (m_game->m_client_list[client_h] == 0) return false;
@@ -1525,13 +1526,17 @@ bool CombatManager::analyze_criminal_action(int client_h, short dX, short dY, bo
 		if (get_is_player_hostile(client_h, owner_h) != true) {
 			if (is_check) return true;
 
-			std::memset(npc_name, 0, sizeof(npc_name));
+			// Guards exist on three maps only; each map has its own side (npc_type 21: s1 Aresden, s2 Elvine, s0 neutral)
+			constexpr char guard_side_aresden = 1;
+			constexpr char guard_side_elvine = 2;
+			constexpr char guard_side_neutral = 0;
+			char guard_side = -1;
 			if (strcmp(m_game->m_client_list[client_h]->m_map_name, "aresden") == 0)
-				strcpy(npc_name, "Guard-Aresden");
+				guard_side = guard_side_aresden;
 			else if (strcmp(m_game->m_client_list[client_h]->m_map_name, "elvine") == 0)
-				strcpy(npc_name, "Guard-Elvine");
+				guard_side = guard_side_elvine;
 			else  if (strcmp(m_game->m_client_list[client_h]->m_map_name, "default") == 0)
-				strcpy(npc_name, "Guard-Neutral");
+				guard_side = guard_side_neutral;
 
 			naming_value = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_empty_naming_value();
 			if (naming_value == -1) {
@@ -1546,7 +1551,7 @@ bool CombatManager::analyze_criminal_action(int client_h, short dX, short dY, bo
 
 				tX = (int)m_game->m_client_list[client_h]->m_x;
 				tY = (int)m_game->m_client_list[client_h]->m_y;
-				int npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
+				int npc_config_id = (guard_side == -1) ? -1 : m_game->find_npc_config_id(hb::shared::owner::Guard, guard_side);
 				if (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Random,
 					&tX, &tY, npc_waypoint, 0, 0, -1, false, true) == false) {
 					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);

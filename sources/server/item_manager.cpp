@@ -1,5 +1,6 @@
 #include "item_manager.h"
 #include "game.h"
+#include "owner_type.h"
 #include "status_effect_manager.h"
 #include "war_manager.h"
 #include "skill_manager.h"
@@ -6360,9 +6361,9 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 				return false;
 			}
 
-			int npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
+			int npc_config_id = m_game->find_npc_config_id(hb::shared::owner::Crops, -1);
 			if (npc_config_id == -1) {
-				hb::logger::warn("Agriculture: no NPC config named '{}'", npc_name);
+				hb::logger::warn("Agriculture: no NPC config of type {} ('{}')", static_cast<int>(hb::shared::owner::Crops), npc_name);
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 				return false;
 			}
