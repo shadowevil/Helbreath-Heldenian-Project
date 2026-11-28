@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T19:24:00Z",
-  "updated": "2026-11-28T19:24:00Z",
+  "updated": "2026-11-28T19:47:31Z",
   "links": {
     "commits": [],
     "files": [],
@@ -22,5 +22,5 @@
       "HH-0266"
     ]
   },
-  "body": "List every gameplay decision the client makes (it computes, validates or decides an outcome) that the server trusts or never checks. For each: where it is, what the server does with it, the exploit or desync risk, and a proposed move.\n\nRead-only research. The report goes to the parent's plan.\n\n**Done when:** the report is saved and merged into the plan.\n\nSource: User, 2026-11-28: \"Alright now we need to evaluate what decisions the client makes that should move to the server. And we need to evaluate all packets to make sure they are doing one purpose. The one purpose can have many sub-purposes - but a packet should be deliberate and accurate.\""
+  "body": "List every gameplay decision the client makes (it computes, validates or decides an outcome) that the server trusts or never checks. For each: where it is, what the server does with it, the exploit or desync risk, and a proposed move.\n\nRead-only research. The report goes to the parent's plan.\n\n**Done when:** the report is saved and merged into the plan.\n\nSource: User, 2026-11-28: \"Alright now we need to evaluate what decisions the client makes that should move to the server. And we need to evaluate all packets to make sure they are doing one purpose. The one purpose can have many sub-purposes - but a packet should be deliberate and accurate.\"\n\n**Done, 2026-11-28 (pm):** the report is saved as a sidecar of `.claude/design/plans/protocol-authority-audit.md` and merged into it.\n"
 }
