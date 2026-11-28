@@ -72,6 +72,11 @@ constexpr uint32_t knockback_window_ms = 5000;
 // replaces the oldest.
 constexpr std::size_t max_pending_knockbacks = 3;
 
+// How long a RequestTeleportAuth approval waits for its RequestTeleport. The honest client sends it 150 ms after the
+// approval arrives (its fade-out, client/teleport_manager.h) and drops an approval that takes over 2 s from its own
+// auth request; the rest is room for jitter (derived, not measured).
+constexpr uint32_t teleport_approval_window_ms = 4000;
+
 // m_magic_effect_status[Confuse] value of illusion movement: the client reverses the player's steps.
 constexpr int illusion_movement = 4;
 
@@ -132,6 +137,15 @@ public:
 	// has no time limit, so neither has the precast.
 	[[nodiscard]] release_claim take_precast(int magic_type, uint32_t now, char map_index, short x, short y);
 
+	// RequestTeleportAuth approved a tile teleport for the player on map_index at (x, y) (HH-0274). One RequestTeleport
+	// may use it within teleport_approval_window_ms; any accepted motion but a turn (begin) cancels it.
+	void note_teleport_approval(uint32_t now, char map_index, short x, short y);
+
+	// Uses up the pending approval for a RequestTeleport made on map_index at (x, y). False when there is none, it has
+	// expired, or the player is elsewhere. The honest client sends RequestTeleport only after TeleportApproved, once
+	// its fade-out ends (client/teleport_manager.cpp), and cannot move while it waits.
+	[[nodiscard]] bool take_teleport_approval(uint32_t now, char map_index, short x, short y);
+
 	// This player's cap on refusal log lines.
 	hb::server::refusal_log_limiter& refusal_log() { return m_refusal_log; }
 
@@ -161,6 +175,14 @@ private:
 		short x = 0, y = 0;
 	};
 	pending_precast m_precast;
+	struct pending_teleport
+	{
+		bool pending = false;
+		uint32_t until = 0; // server ms it expires
+		char map_index = -1;
+		short x = 0, y = 0;
+	};
+	pending_teleport m_teleport;
 	hb::server::refusal_log_limiter m_refusal_log;
 
 	// Drops the pending knockbacks whose window has passed.

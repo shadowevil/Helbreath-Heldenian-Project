@@ -59,6 +59,12 @@ void action_state::begin(int action, uint32_t now, uint32_t cost_ms)
 	{
 		m_precast = {};
 	}
+	// Any motion but a turn cancels a teleport approval: the honest client stays idle on the tile between
+	// RequestTeleportAuth and RequestTeleport (its input is blocked while the teleport runs).
+	if (action != Type::stop)
+	{
+		m_teleport = {};
+	}
 }
 
 void action_state::note_precast(int magic_type, char map_index, short x, short y)
@@ -106,6 +112,19 @@ void action_state::interrupt(uint32_t at)
 		return;
 	}
 	m_ends_at = at;
+}
+
+void action_state::note_teleport_approval(uint32_t now, char map_index, short x, short y)
+{
+	m_teleport = {true, now + teleport_approval_window_ms, map_index, x, y};
+}
+
+bool action_state::take_teleport_approval(uint32_t now, char map_index, short x, short y)
+{
+	const pending_teleport approval = m_teleport;
+	m_teleport = {}; // one teleport per approval
+	return approval.pending && clock_ahead(approval.until, now) >= 0 && approval.map_index == map_index
+		&& approval.x == x && approval.y == y;
 }
 
 bool action_state::record_violation(uint32_t now)

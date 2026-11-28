@@ -50,6 +50,9 @@ public:
 	// ========================================================================
 	void send_map_status(int client_h);
 	void map_status_handler(int client_h, int mode, const char* map_name);
+	// CommonType::SummonWarUnit: v1 the unit type, v2 the count (always 1; the server makes one), v3 the order (0 follow
+	// the summoner, non-zero holds the spot: the client calls it m_selected_faction). dX, dY are the client's claimed tile and are
+	// not used: the unit spawns beside the summoner's server position.
 	void request_summon_war_unit_handler(int client_h, int dX, int dY, char type, char num, char mode);
 	void request_guild_teleport_handler(int client_h);
 	void request_set_guild_teleport_loc_handler(int client_h, int dX, int dY, int guild_guid, const char* map_name);

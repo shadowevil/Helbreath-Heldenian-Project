@@ -5181,6 +5181,38 @@ bool CGame::get_empty_position(short* pX, short* pY, char map_index)
 	return false;
 }
 
+namespace
+{
+	// RequestTeleport from a client: true when an approval from RequestTeleportAuth waits for it on the player's tile
+	// (action_state::take_teleport_approval). A refusal is dropped and logged to the security log, capped per player;
+	// the honest client never sends RequestTeleport without one.
+	bool claim_teleport_approval(CClient* client)
+	{
+		if (client == nullptr)
+		{
+			return false;
+		}
+		if (client->m_action_state.take_teleport_approval(GameClock::GetTimeMS(), client->m_map_index, client->m_x,
+			client->m_y))
+		{
+			return true;
+		}
+		const hb::server::refusal_log_limiter::verdict logged =
+			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<log_channel::security>("{} further teleport refusal(s) not logged for player={}",
+				logged.suppressed, client->m_char_name);
+		}
+		if (logged.log)
+		{
+			hb::logger::warn<log_channel::security>("Teleport refused (no approved auth): IP={} player={} map={} x={} y={}",
+				client->m_ip_address, client->m_char_name, client->m_map_name, client->m_x, client->m_y);
+		}
+		return false;
+	}
+} // namespace
+
 void CGame::msg_process()
 {
 	char* data, cFrom, key;
@@ -5269,6 +5301,9 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::RequestTeleport:
+				// A client tile teleport must follow an approved RequestTeleportAuth (its enemy-town, force-recall,
+				// tile and level tests) on the same tile (HH-0274). Server-made teleports call the handler directly.
+				if (!claim_teleport_approval(m_client_list[client_h])) break;
 				request_teleport_handler(client_h, data);
 				break;
 
@@ -5333,12 +5368,10 @@ void CGame::msg_process()
 				break;
 
 			case ServerMsgId::RequestCityHallTeleport:
-				if (memcmp(m_client_list[client_h]->m_location, "aresden", 7) == 0) {
-					request_teleport_handler(client_h, "2   ", "dglv2", 263, 258);
-				}
-				else if (memcmp(m_client_list[client_h]->m_location, "elvine", 6) == 0) {
-					request_teleport_handler(client_h, "2   ", "dglv2", 209, 258);
-				}
+				// The client's RequestTeleportList (same id): the city hall teleport menu asks for its list. It used to
+				// teleport the citizen to dglv2 from anywhere (HH-0274, removed). Intentionally does nothing until the
+				// 2.20 teleport list is restored (HH-0280); a case of its own keeps honest clicks out of the
+				// unknown-message log.
 				break;
 
 			case MSGID_REQUEST_SHOP_CONTENTS:
@@ -8917,7 +8950,9 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 		}
 	}
 
-	// All checks pass — approve teleport
+	// All checks pass — approve teleport. The RequestTeleport that follows needs this approval (HH-0274).
+	m_client_list[client_h]->m_action_state.note_teleport_approval(GameClock::GetTimeMS(), m_client_list[client_h]->m_map_index,
+		m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
 	send_notify_msg(0, client_h, Notify::TeleportApproved, 0, 0, 0, 0);
 }
 

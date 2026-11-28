@@ -543,3 +543,4 @@ Internal (HH-0265 C7): the client's action count is deduced from the shared tabl
 Security fix (HH-0271): shops sell only what a keeper on your map stocks, quantities are capped at 50, and a bad item id can no longer hang the server.
 Security fix (HH-0270): dash swings are always normal hits, melee reach is checked on every swing (large monsters from 2 tiles), unknown or mismatched attack types become a plain swing, and a spell release needs its precast.
 Security fix (HH-0272): trades can no longer overflow, swap an offered item, carry a confirm into the next trade, or drop items on the ground; adding an item after a confirm cancels the trade.
+Security fix (HH-0274): the free city-hall teleport to dglv2 is gone, a teleport needs a fresh approval for your tile, and war units spawn beside the summoner.

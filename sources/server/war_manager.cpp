@@ -986,7 +986,7 @@ void WarManager::map_status_handler(int client_h, int mode, const char* map_name
 	}
 }
 
-void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, char type, char num, char mode)
+void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /*dY*/, char type, char num, char mode)
 {
 	char name[6], map_name[11], npc_way_point[11], owner_type;
 	int x;
@@ -1046,8 +1046,11 @@ void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, c
 			//testcode
 			hb::logger::log("Request Summon War Unit ({}) ({})", type, m_game->m_npc_config_list[npc_config_id]->m_npc_name);
 
-			tX = (int)dX;
-			tY = (int)dY;
+			// Spawn beside the summoner, where the server has it: the request's x and y are only the position the
+			// client claims (2.20 used them; an honest client sends its own tile, so the spawn point is the same).
+			// create_new_npc takes the nearest free tile to it (HH-0274).
+			tX = m_game->m_client_list[client_h]->m_x;
+			tY = m_game->m_client_list[client_h]->m_y;
 
 			ret = false;
 			switch (type) {
@@ -1091,7 +1094,7 @@ void WarManager::request_summon_war_unit_handler(int client_h, int dX, int dY, c
 						}
 					}
 
-				if ((dY <= 32) || (dY >= 783)) ret = true;
+				if ((tY <= 32) || (tY >= 783)) ret = true;
 				break;
 			}
 
