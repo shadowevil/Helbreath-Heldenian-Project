@@ -544,3 +544,4 @@ Security fix (HH-0271): shops sell only what a keeper on your map stocks, quanti
 Security fix (HH-0270): dash swings are always normal hits, melee reach is checked on every swing (large monsters from 2 tiles), unknown or mismatched attack types become a plain swing, and a spell release needs its precast.
 Security fix (HH-0272): trades can no longer overflow, swap an offered item, carry a confirm into the next trade, or drop items on the ground; adding an item after a confirm cancels the trade.
 Security fix (HH-0274): the free city-hall teleport to dglv2 is gone, a teleport needs a fresh approval for your tile, and war units spawn beside the summoner.
+Security fix (HH-0276): crusade duties accept only real duties, only during a crusade and only after login finishes; the 3000 commander points can no longer be re-granted.

@@ -367,18 +367,62 @@ void WarManager::sync_middleland_map_info()
 	}
 }
 
+namespace
+{
+	// The crusade duties (m_crusade_duty); 0 is none, the value every crusade start, end and login resets to.
+	namespace crusade_duty
+	{
+		constexpr int none = 0;
+		constexpr int soldier = 1;
+		constexpr int constructor = 2;
+		constexpr int commander = 3;
+	}
+
+	// The construction points a commander starts with (2.20 v2.19).
+	constexpr int commander_construction_points = 3000;
+}
+
+// RequestSelectCrusadeDuty (HH-0276). Only during a crusade, which is the only time the client offers it (the city
+// hall's crusade-job link and the prompt at login both test crusade mode), and only a duty that exists. The duty may
+// change, as in 2.20; the commander's points come only with a first duty of the crusade (2.20 tested the old duty
+// is 0), so re-selecting the commander does not refill them. No guild-master test until the guild rebuild (d-071).
 void WarManager::select_crusade_duty_handler(int client_h, int duty)
 {
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return;
 
-	if (m_game->m_client_list[client_h] == 0) return;
-
-	if (m_game->m_last_crusade_winner == m_game->m_client_list[client_h]->m_side &&
-		m_game->m_client_list[client_h]->m_crusade_guid == 0 && duty == 3) {
-		m_game->m_client_list[client_h]->m_construction_point = 3000;
+	if (duty < crusade_duty::soldier || duty > crusade_duty::commander)
+	{
+		const hb::server::refusal_log_limiter::verdict logged =
+			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<log_channel::security>("{} further crusade duty refusal(s) not logged for player={}",
+				logged.suppressed, client->m_char_name);
+		}
+		if (logged.log)
+		{
+			hb::logger::warn<log_channel::security>("Crusade duty refused: IP={} player={} duty={}",
+				client->m_ip_address, client->m_char_name, duty);
+		}
+		return;
 	}
-	m_game->m_client_list[client_h]->m_crusade_duty = duty;
+	// Out of a crusade: a client that has not yet heard the crusade end. Nothing to reply.
+	if (m_game->m_is_crusade_mode == false) return;
+	// Not yet joined to this crusade: the crusade id is set by the crusade start and by request_init_data_handler, so
+	// a client that holds back its init data would still carry its stored id. An honest client always has it.
+	if (client->m_crusade_guid != m_game->m_crusade_guid) return;
 
-	m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, m_game->m_client_list[client_h]->m_crusade_duty, 0, 0);
+	// The grant keeps its 3.82 terms (the last winner's side, no crusade id yet). With the test above a crusade id of
+	// 0 never reaches it in a crusade, so the grant cannot fire today; HH-0263 decides it with the guild rebuild.
+	if (m_game->m_last_crusade_winner == client->m_side && client->m_crusade_guid == 0 && duty == crusade_duty::commander
+		&& client->m_crusade_duty == crusade_duty::none)
+	{
+		client->m_construction_point = commander_construction_points;
+	}
+	client->m_crusade_duty = duty;
+
+	m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, client->m_crusade_duty, 0, 0);
 }
 
 void WarManager::check_crusade_result_calculation(int client_h)
@@ -1000,6 +1044,9 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 	// War units exist only in a crusade. 2.20 relied on construction points alone, but a crafted duty request can grant
 	// a commander's points outside one (HH-0264).
 	if (m_game->m_is_crusade_mode == false) return;
+	// Joined to this crusade (the id request_init_data_handler or the crusade start sets): a client that holds back
+	// its init data still carries its stored points and id (HH-0276).
+	if (m_game->m_client_list[client_h]->m_crusade_guid != m_game->m_crusade_guid) return;
 	//hbest - crusade units summon mapcheck
 	if (((strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, "toh3") == 0) || (strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, "icebound") == 0))) {
 		return;
