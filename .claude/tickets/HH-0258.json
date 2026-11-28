@@ -1,7 +1,7 @@
 {
   "id": "HH-0258",
   "summary": "npc_configs rows 85-96 all named Catapult; map_apocalypse_boss points at a Mana Collector",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T09:56:47Z",
-  "updated": "2026-11-28T14:51:11Z",
+  "updated": "2026-11-28T15:05:09Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f4a1a77a"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0257"
     ]
   },
-  "body": "In `sources/database/gamedata/npc_configs.data.sql`, rows 85-96 are all named 'Catapult', but by type they are the crusade invasion units XB, XW, XY, YB, YW and YY (npc_types 1-6, per `History/community/3.82-bundle/Server/Core/NPC.cfg`). The client shows the name the server sends, so players see 'Catapult' for all of them. Also, `map_apocalypse_boss.npc_id = 71` points at the Elvine Mana Collector; no code reads this field today. Both come from the HH-0257 plan (2026-11-28, Opus planner, read from the data and the 3.82 cfg; not checked live).\n\n**Done when:** rows 85-96 carry their real names (the user decides whether these 3.82 units stay, per HH-0257's open question), the apocalypse boss id is corrected or the field removed, `build_databases.py` is run, and the change is reviewed and committed.\n\nSource: `.claude/design/plans/hh-0257-npc-config-lookup.md`.\n"
+  "body": "In `sources/database/gamedata/npc_configs.data.sql`, rows 85-96 are all named 'Catapult', but by type they are the crusade invasion units XB, XW, XY, YB, YW and YY (npc_types 1-6, per `History/community/3.82-bundle/Server/Core/NPC.cfg`). The client shows the name the server sends, so players see 'Catapult' for all of them. Also, `map_apocalypse_boss.npc_id = 71` points at the Elvine Mana Collector; no code reads this field today. Both come from the HH-0257 plan (2026-11-28, Opus planner, read from the data and the 3.82 cfg; not checked live).\n\n**Done when:** rows 85-96 carry their real names (the user decides whether these 3.82 units stay, per HH-0257's open question), the apocalypse boss id is corrected or the field removed, `build_databases.py` is run, and the change is reviewed and committed.\n\nSource: `.claude/design/plans/hh-0257-npc-config-lookup.md`.\n\n**Done, 2026-11-28 (pm):** f4a1a77a.\n- Rows 85-96 are now XB-, XW-, XY-, YB-, YW- and YY- Aresden/Elvine, taken verbatim from the 3.82 NPC.cfg codes. The cfg has no descriptive names for them.\n- The `map_apocalypse_boss` abaddon row is npc_id 71 -> 48 (Abaddon, type 81, per 3.82 `abaddon.txt`).\n- Sonnet review PASS.\n- `build_databases.py` regenerated 0001 (the sidecars won), and the deployed server rebuilt world.db. A read of the rebuilt world.db shows the 12 new names, 97 and 98 still Catapult, and abaddon -> 48 (measured).\n- The player-facing name in game was not checked (the invasion units spawn only in a crusade).\n- Note: the server was stopped by closing its tab, which left a WAL behind. The PM checkpointed it into world.db before the build.\n"
 }
