@@ -50,3 +50,14 @@
 - Quote: "Minimap stays as it is, but has two levels, the lower quality full map zoom level. A step up from that which is what we have now. Then we bake 1 parchment at what the tier 3 minimap is now, and replace that so now instead of 3 tier minimap it's 2 tier with a dedicated parchment map view?"
 - Decided: the corner minimap keeps SDL's two lower levels (whole map, mid) and drops the finest level; that level's role moves to one baked parchment per map, shown as the dedicated parchment map view. Supersedes d-032's three tiers.
 - Recorded in: HH-0048.
+
+## d-067 Adopt SDL's server-side interest management for everything streamed to a client
+
+- Date: 2026-11-28.
+- Quote: "But I would go ahead and adopt SDL's handling of Entities, items on ground and objects and dynamic objects if possible" (after the comparison of our full-object requests with SDL's per-connection known sets).
+- Decided: the server tracks what each client knows and reconciles it, following Helbreath-SDL (`world_runtime_streaming.cpp` `stream_entity_to`, `known_ids`, `known_object_ids`):
+  - Entities (players and NPCs), items on the ground, static map objects and dynamic objects each get an appear with the full body when they come into interest, a leave when they go out, and body-less updates only to clients that know them.
+  - Invisibility is an interest test, not a wire flag.
+  - The client-side full-object request and its retries go (d-049: no parallel path).
+  - "If possible": a kind that cannot follow SDL is reported with the reason before it is changed.
+- Recorded in: HH-0248.
