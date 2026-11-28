@@ -12,6 +12,7 @@
 #include "floating_text_manager.h"
 #include "global_def.h"  // before renderer.h: it owns the LOGICAL_* functions render_constants.h would redefine
 #include "renderer.h"
+#include "camera.h"
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -41,14 +42,21 @@ public:
 		return {ui.x, ui.y};
 	}
 
-	// Take the world view's sub-pixel origin as applied now (IRenderer::get_world_subpixel) for names queued from
-	// now on, so a name lands where its entity is drawn, to the nearest unit (HH-0141). Call after each
-	// set_world_subpixel.
-	void follow_world_origin(const hb::shared::render::IRenderer* renderer)
+	// How far left/up of its whole world-target pixel an anchor taken now shows on screen: the composite shifts
+	// the world back by the camera's sub-pixel remainder, and draws made now land the renderer's draw offset (an
+	// entity's own motion fraction, as applied) past theirs (HH-0141, HH-0239 C3)
+	static hb::shared::render::world_offset shift_now(const CCamera& camera, const hb::shared::render::IRenderer* renderer)
 	{
-		const hb::shared::render::world_subpixel applied = renderer ? renderer->get_world_subpixel() : hb::shared::render::world_subpixel{};
-		m_shift_x = applied.x;
-		m_shift_y = applied.y;
+		const hb::shared::render::world_offset placed = renderer ? renderer->get_world_draw_offset() : hb::shared::render::world_offset{};
+		return {static_cast<float>(camera.subpixel_x()) - placed.x, static_cast<float>(camera.subpixel_y()) - placed.y};
+	}
+
+	// Names queued from now on take this shift (shift_now), so a name lands where its entity is drawn, to the
+	// nearest unit. Call after each set_world_draw_offset.
+	void follow(hb::shared::render::world_offset shift)
+	{
+		m_shift_x = shift.x;
+		m_shift_y = shift.y;
 	}
 
 	// A text line anchored at world-target pixels, shifted by offset in UI units
@@ -58,7 +66,7 @@ public:
 	}
 
 	// A floating_text_manager message (chat bubble, damage number) by slot, anchored at world-target pixels. It is
-	// queued after the entities draw, so it brings the sub-pixel origin its anchor was taken under.
+	// queued after the entities draw, so it brings the shift its anchor was taken under.
 	void add_floating_text(int message_index, point anchor, float shift_x, float shift_y)
 	{
 		m_items.emplace_back(floating_text_item{shifted(anchor, shift_x, shift_y), message_index});

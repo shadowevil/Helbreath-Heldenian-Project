@@ -4,7 +4,6 @@
 
 #include "cursor_target.h"
 #include "input.h"
-#include "input_state_helper.h"
 #include <cstring>
 #include <chrono>
 
@@ -12,7 +11,7 @@ using namespace hb::shared::direction;
 
 // Internal state (static, not exposed)
 namespace {
-    // Mouse position (cached from hb::shared::input:: at begin_frame)
+    // Mouse position in world-target units (given to begin_frame)
     int s_mouseX = 0;
     int s_mouseY = 0;
 
@@ -59,12 +58,11 @@ namespace {
 // Frame Lifecycle
 //-----------------------------------------------------------------------------
 
-void CursorTarget::begin_frame()
+void CursorTarget::begin_frame(int mouse_x, int mouse_y)
 {
     // Cache mouse position in world-target units: every hit test here is against world draws
-    const hb::shared::geometry::GamePoint mouse = hb::client::world_mouse();
-    s_mouseX = mouse.x;
-    s_mouseY = mouse.y;
+    s_mouseX = mouse_x;
+    s_mouseY = mouse_y;
 
     // reset focus state
     s_focusedObject = FocusedObject{};

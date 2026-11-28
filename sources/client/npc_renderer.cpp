@@ -1023,7 +1023,8 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 	{
 		if (m_game.get_floating_text().is_valid(state.m_chat_index, state.m_object_id))
 		{
-			m_game.get_floating_text().update_position(state.m_chat_index, static_cast<short>(sX), static_cast<short>(sY), m_game.m_Renderer);
+			m_game.get_floating_text().update_position(state.m_chat_index, static_cast<short>(sX), static_cast<short>(sY),
+				hb::client::world_overlay_queue::shift_now(m_game.m_Camera, m_game.m_Renderer));
 		}
 		else
 		{

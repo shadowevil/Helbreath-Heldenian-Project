@@ -38,29 +38,21 @@ using namespace hb::client::sprite_id;
 
 // --- Sub-pixel entity draws (HH-0141) ---
 
-Screen_OnGame::entity_subpixel_scope::entity_subpixel_scope(Screen_OnGame& screen, int data_x, int data_y)
-	: m_screen(screen)
+void Screen_OnGame::place_entity_draws(int data_x, int data_y)
 {
-	// The renderers draw an entity at its truncated motion offset; the view makes up the rest of its offset
-	// against the camera's. The followed player's remainder is the camera's, so it draws on whole pixels.
+	// The world itself sits on whole pixels until the composite's shift; the followed player's fraction cancels
+	// that shift, to the target's resolution
 	float own_x = 0.0f;
 	float own_y = 0.0f;
 	if (data_x >= 0 && data_x < MapDataSizeX && data_y >= 0 && data_y < MapDataSizeY)
 	{
-		const EntityMotion& motion = screen.m_game->m_map_data->m_data[data_x][data_y].m_motion;
+		const EntityMotion& motion = m_game->m_map_data->m_data[data_x][data_y].m_motion;
 		own_x = motion.m_current_offset_x - std::trunc(motion.m_current_offset_x);
 		own_y = motion.m_current_offset_y - std::trunc(motion.m_current_offset_y);
 	}
-	screen.m_game->m_Renderer->set_world_subpixel(screen.m_camera_subpixel_x - own_x, screen.m_camera_subpixel_y - own_y);
-	// Names follow the origin as applied (snapped to the target's resolution), not as asked
-	screen.m_world_overlay.follow_world_origin(screen.m_game->m_Renderer);
-}
-
-Screen_OnGame::entity_subpixel_scope::~entity_subpixel_scope()
-{
-	// Back to the camera's origin; a name queued outside an entity's scope (a corpse) is drawn under it too
-	m_screen.m_game->m_Renderer->set_world_subpixel(m_screen.m_camera_subpixel_x, m_screen.m_camera_subpixel_y);
-	m_screen.m_world_overlay.follow_world_origin(m_screen.m_game->m_Renderer);
+	m_game->m_Renderer->set_world_draw_offset(own_x, own_y);
+	// Names follow the offset as applied (snapped to the target's resolution), not as asked
+	m_world_overlay.follow(hb::client::world_overlay_queue::shift_now(m_game->m_Camera, m_game->m_Renderer));
 }
 
 // --- DrawObject dispatcher functions ---
@@ -184,7 +176,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	if (div_y < 0 || div_x < 0) return;
 
 	// initialize Picking system for this frame
-	CursorTarget::begin_frame();
+	CursorTarget::begin_frame(mouse_x, mouse_y);
 
 	uint32_t time = m_game->m_cur_time;
 
@@ -376,7 +368,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_move_offset_x = 0;
 					m_game->m_entity_state.m_move_offset_y = 0;
 					hb::shared::sprite::BoundRect bounds = {0, -1, 0, 0};
-					entity_subpixel_scope subpixel(*this, dX, dY);
+					place_entity_draws(dX, dY);
 					switch (m_game->m_entity_state.m_action) {
 					case Type::stop:
 						bounds = draw_object_on_stop(indexX, indexY, ix, iy, false, time);
@@ -418,6 +410,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						bounds = draw_object_on_dying(indexX, indexY, ix, iy, false, time);
 						break;
 					}
+					place_entity_draws(-1, 0);
 
 					// Build picking info for living object
 					TargetObjectInfo info = {};
@@ -721,7 +714,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				// Skip drawing invalid frame
 			} else {
 				// A corpse never moves: the tile's motion belongs to whoever stands on it
-				entity_subpixel_scope subpixel(*this, (focusAction == ObjectDead) ? -1 : focusDataX, focusDataY);
+				place_entity_draws((focusAction == ObjectDead) ? -1 : focusDataX, focusDataY);
 				switch (focusAction) {
 				case Type::stop:
 					draw_object_on_stop(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
@@ -827,6 +820,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					draw_object_on_dead(m_game->m_mcx, m_game->m_mcy, focusSX, focusSY, true, time);
 					break;
 				}
+				place_entity_draws(-1, 0);
 			}
 		}
 	}

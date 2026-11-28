@@ -122,8 +122,9 @@ namespace CursorTarget {
     //-------------------------------------------------------------------------
     // Frame Lifecycle
     //-------------------------------------------------------------------------
-    // Call at start of draw_objects() to reset state
-    void begin_frame();
+    // Call at start of draw_objects() to reset state, with the cursor's world-target point as picking reads it
+    // (Screen_OnGame's, which follows the composite's sub-pixel shift)
+    void begin_frame(int mouse_x, int mouse_y);
 
     // Call at end of draw_objects() to finalize cursor type
     // relationship: server-computed relationship of focused entity (Neutral if no focus)

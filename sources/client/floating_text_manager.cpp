@@ -174,14 +174,13 @@ floating_text* floating_text_manager::get(int index)
 	return nullptr;
 }
 
-void floating_text_manager::update_position(int index, short sX, short sY, const hb::shared::render::IRenderer* renderer)
+void floating_text_manager::update_position(int index, short sX, short sY, hb::shared::render::world_offset shift)
 {
 	if (index >= 0 && index < max_messages && m_messages[index])
 	{
 		floating_text& msg = *m_messages[index];
 		msg.m_x = sX;
 		msg.m_y = sY;
-		const hb::shared::render::world_subpixel shift = renderer ? renderer->get_world_subpixel() : hb::shared::render::world_subpixel{};
 		msg.m_anchor_shift_x = shift.x;
 		msg.m_anchor_shift_y = shift.y;
 	}

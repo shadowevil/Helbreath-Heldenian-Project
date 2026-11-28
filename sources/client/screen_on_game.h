@@ -165,8 +165,12 @@ private:
     // Screen-specific state (previously file-scope static variables)
     short m_sMsX = 0;   // Mouse in UI units: dialogs, tooltips, dragged item
     short m_sMsY = 0;
-    short m_world_mouse_x = 0;  // Mouse in world-target units: tile and object picking
+    short m_world_mouse_x = 0;  // Mouse in world-target units, as read in on_update
     short m_world_mouse_y = 0;
+    // The mouse as picking reads it (tiles and objects): the composite shows the world the camera's sub-pixel
+    // remainder left/up of the target (HH-0239 C3), so the point moves on by the camera's current pick offset
+    short pick_mouse_x() const;
+    short pick_mouse_y() const;
     short m_sMsZ = 0;
     char m_cLB = 0;
     char m_cRB = 0;
@@ -178,26 +182,13 @@ private:
     short m_pivot_x = 0;
     short m_pivot_y = 0;
 
-    // Sub-pixel camera (HH-0141): how far the camera sits past its whole-pixel position (the player's motion
-    // offset less its truncation), in logical units. It is the world view's origin for the ground; each entity
-    // draws at the camera's remainder less its own (entity_subpixel_scope), so the followed player stays on
-    // whole pixels and walkers do not shimmer against the ground or each other.
-    float m_camera_subpixel_x = 0.0f;
-    float m_camera_subpixel_y = 0.0f;
     // The time each frame draws motion at: the expected display time, not the update's (HH-0140 G3 S2)
     hb::client::display_clock m_display_clock;
-    // Does not nest: the destructor restores the camera's origin, not an enclosing scope's
-    class entity_subpixel_scope
-    {
-    public:
-        entity_subpixel_scope(Screen_OnGame& screen, int data_x, int data_y);
-        ~entity_subpixel_scope();
-        entity_subpixel_scope(const entity_subpixel_scope&) = delete;
-        entity_subpixel_scope& operator=(const entity_subpixel_scope&) = delete;
-
-    private:
-        Screen_OnGame& m_screen;
-    };
+    // Entity draws land at their exact motion offset (HH-0141, HH-0239 C3): the renderers place an entity at its
+    // truncated offset and this sets the renderer's sub-pixel draw offset to the rest, from the motion of map data
+    // cell (data_x, data_y); a cell off the map data (a corpse passes -1) or the end of an entity's draw sets 0.
+    // Names queued next follow it.
+    void place_entity_draws(int data_x, int data_y);
 
     uint32_t m_dwPrevChatTime = 0;
     uint32_t m_dwLastBubbleTime = 0;

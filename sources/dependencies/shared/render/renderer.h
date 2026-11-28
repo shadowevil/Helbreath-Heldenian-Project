@@ -24,8 +24,8 @@ namespace hb::shared::render {
 // Forward declarations
 class ITexture;
 
-// The world view's origin in logical units (IRenderer::set_world_subpixel)
-struct world_subpixel
+// A sub-pixel shift in logical units (IRenderer::set_world_draw_offset, the composite's offset)
+struct world_offset
 {
     float x = 0.0f;
     float y = 0.0f;
@@ -95,13 +95,19 @@ public:
     // Screens with no world (menus, login, loading) never call begin_world.
     // end_world is a no-op when no world pass is open; end_frame and fill_output close one left open.
     virtual void begin_world() = 0;
-    virtual void end_world() = 0;
-    // World pass only: the world view's origin in logical units, for a sub-pixel camera (HH-0141). Every
-    // later draw lands offset by -(x, y), resolved to the world target's resolution (a target at logical
-    // size resolves whole units only, so there it stays 0). begin_world resets it to 0.
-    virtual void set_world_subpixel(float x, float y) { (void)x; (void)y; }
-    // The origin set_world_subpixel applied (snapped to the target's resolution); 0 outside a world pass
-    virtual world_subpixel get_world_subpixel() const { return {}; }
+    // Sub-pixel camera (HH-0239 C3): the world draws on whole pixels at the camera's floored origin, and the
+    // composite shifts it back by the camera's remainder (offset_x, offset_y), each in [0, 1) logical units, with the
+    // bilinear filter placing it between output pixels at any scale. An offset of 0 (at rest) composites the target
+    // exactly as drawn. The target keeps one logical unit past the logical size on the right and bottom for the
+    // shift to reveal. end_world() is end_world(0, 0).
+    virtual void end_world(float offset_x, float offset_y) = 0;
+    void end_world() { end_world(0.0f, 0.0f); }
+    // World pass only: later sprite draws land (x, y) logical units past the whole-pixel position they are given
+    // (an entity's own motion fraction; shapes and lines stay put), resolved to the world target's resolution.
+    // Their bounds keep the whole-pixel position. begin_world resets it to 0.
+    virtual void set_world_draw_offset(float x, float y) { (void)x; (void)y; }
+    // The offset set_world_draw_offset applied (snapped to the target's resolution); 0 outside a world pass
+    virtual world_offset get_world_draw_offset() const { return {}; }
     // Fill the whole window in output pixels (fades, dims), ignoring the UI view and clip.
     virtual void fill_output(const Color& color) = 0;
     // Window pixels per UI unit (the UI rect's uniform scale).

@@ -52,7 +52,7 @@ namespace hb::client
 		int camera_y = 0;
 		int camera_dx = 0;                // against the previous drawn world frame
 		int camera_dy = 0;
-		float camera_fx = 0.0f;           // camera_x/y plus the world view's origin as applied (snapped; 0 at 1x)
+		float camera_fx = 0.0f;           // camera_x/y plus the composite's sub-pixel shift (the exact camera, HH-0239 C3)
 		float camera_fy = 0.0f;
 		float camera_fdx = 0.0f;          // against the previous drawn world frame
 		float camera_fdy = 0.0f;

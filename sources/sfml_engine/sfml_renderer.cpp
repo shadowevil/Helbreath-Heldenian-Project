@@ -223,7 +223,7 @@ bool SFMLRenderer::CreateRenderTextures()
     // A new context gets another try at a supersampled target
     m_world_supersample = 1;
     m_world_supersample_limit = max_world_supersample;
-    if (!m_world_target.resize({static_cast<unsigned int>(m_width), static_cast<unsigned int>(m_height)}))
+    if (!m_world_target.resize({static_cast<unsigned int>(m_width + world_margin), static_cast<unsigned int>(m_height + world_margin)}))
     {
         printf("[ERROR] SFMLRenderer::CreateRenderTextures - Failed to create world target\n");
         return false;
@@ -795,10 +795,12 @@ void SFMLRenderer::apply_target_view()
     const sf::Vector2f logical(static_cast<float>(m_width), static_cast<float>(m_height));
 
     // The logical region the view shows and where it lands on the current target, in target pixels.
-    // The world view starts at the sub-pixel origin and fills the whole (possibly supersampled) world target.
+    // The world view shows the logical area and its margin on whole pixels over the whole (possibly supersampled)
+    // world target.
     const sf::Vector2f target_size = m_in_world ? world_target_size() : m_output_size;
+    const sf::Vector2f margin(static_cast<float>(world_margin), static_cast<float>(world_margin));
     const screen_mapping mapping = m_in_world
-        ? screen_mapping{sf::FloatRect(m_world_subpixel, logical), sf::FloatRect({0.f, 0.f}, target_size)}
+        ? screen_mapping{sf::FloatRect({0.f, 0.f}, logical + margin), sf::FloatRect({0.f, 0.f}, target_size)}
         : current_screen_mapping();
     const sf::FloatRect& area = mapping.viewport;
     sf::View view(mapping.view);
@@ -906,7 +908,7 @@ void SFMLRenderer::begin_world()
     m_in_world = true;
     m_target = &m_world_target;
     m_world_clip = logical_area();
-    m_world_subpixel = {0.0f, 0.0f};
+    m_world_draw_offset = {0.0f, 0.0f};
     apply_target_view();
 
     // Clear to TRANSPARENT black (alpha=0) so that sprite alpha compositing works correctly;
@@ -926,7 +928,8 @@ void SFMLRenderer::fit_world_target()
 
     const auto resize_to = [this](int factor)
     {
-        return m_world_target.resize({static_cast<unsigned int>(m_width * factor), static_cast<unsigned int>(m_height * factor)});
+        return m_world_target.resize({static_cast<unsigned int>((m_width + world_margin) * factor),
+                                      static_cast<unsigned int>((m_height + world_margin) * factor)});
     };
     if (resize_to(wanted))
     {
@@ -945,23 +948,18 @@ void SFMLRenderer::fit_world_target()
     m_world_target.setRepeated(false);
 }
 
-void SFMLRenderer::set_world_subpixel(float x, float y)
+void SFMLRenderer::set_world_draw_offset(float x, float y)
 {
     if (!m_in_world)
         return;
 
-    // Snap to whole target pixels: vertices then land on pixel edges and nearest sampling stays exact
+    // Snap to whole target pixels: vertices then land on pixel edges and nearest sampling stays exact. Sprites add
+    // it to their position as they draw (SFMLSprite::draw); the view stays put.
     const float factor = static_cast<float>(m_world_supersample);
-    const sf::Vector2f origin = (m_world_supersample > 1)
-        ? sf::Vector2f{std::round(x * factor) / factor, std::round(y * factor) / factor}
-        : sf::Vector2f{0.0f, 0.0f};
-    if (origin == m_world_subpixel)
-        return;
-    m_world_subpixel = origin;
-    apply_target_view();
+    m_world_draw_offset = {std::round(x * factor) / factor, std::round(y * factor) / factor};
 }
 
-void SFMLRenderer::end_world()
+void SFMLRenderer::end_world(float offset_x, float offset_y)
 {
     // Also reached from end_frame and fill_output, so a batch left queued on either target is drawn before they go on
     flush_tile_batch();
@@ -975,30 +973,39 @@ void SFMLRenderer::end_world()
     {
         m_render_window->setView(output_view());
 
-        // Use explicit source rectangle to avoid including any texture padding
-        // SFML render textures may have internal padding beyond the requested size
-        const sf::Vector2f target_size = world_target_size();
-        sf::IntRect source_rect({0, 0}, {static_cast<int>(target_size.x), static_cast<int>(target_size.y)});
-        sf::Sprite world_sprite(m_world_target.getTexture(), source_rect);
-        world_sprite.setScale({m_world_rect.size.x / target_size.x, m_world_rect.size.y / target_size.y});
-        world_sprite.setPosition(m_world_rect.position);
+        // The logical area's texels, from the camera's sub-pixel remainder into the margin, onto the world rect: the
+        // source moves, not the destination, so nothing bleeds past the world rect. Texture coordinates are in
+        // target pixels, which also keeps out any padding SFML gives the texture past the requested size.
+        const float factor = static_cast<float>(m_world_supersample);
+        const float margin = static_cast<float>(world_margin);
+        const sf::Vector2f from{std::clamp(offset_x, 0.0f, margin) * factor, std::clamp(offset_y, 0.0f, margin) * factor};
+        const sf::Vector2f texels{static_cast<float>(m_width) * factor, static_cast<float>(m_height) * factor};
+        const sf::Vector2f at = m_world_rect.position;
+        const sf::Vector2f size = m_world_rect.size;
+        const sf::Vertex world_quad[4] = {
+            {at, sf::Color::White, from},
+            {{at.x + size.x, at.y}, sf::Color::White, {from.x + texels.x, from.y}},
+            {{at.x, at.y + size.y}, sf::Color::White, {from.x, from.y + texels.y}},
+            {at + size, sf::Color::White, from + texels},
+        };
 
         // The final upscale is always bilinear (d-050); applied only during the composite so internal
         // logical rendering remains unchanged. The anti-aliasing shader's pass-through reads through it.
         const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(true);
 
         sf::RenderStates states(sf::BlendAlpha);
+        states.texture = &m_world_target.getTexture();
         if (m_aa_shaders_loaded)
         {
             // A game pixel is m_world_supersample target texels; the band is centred on every texel seam, so the
-            // camera's sub-pixel origin and each entity's whole-pixel origin are smoothed alike (no grid to align)
+            // camera's sub-pixel shift and each entity's draw offset are smoothed alike (no grid to align)
             const float art_pixel_texels = static_cast<float>(m_world_supersample);
             m_world_aa_shader.setUniform("texture_size", sf::Glsl::Vec2(sf::Vector2f(m_world_target.getSize())));
             m_world_aa_shader.setUniform("max_band", art_pixel_texels);
             m_world_aa_shader.setUniform("band", aa_band(m_anti_aliasing.world, art_pixel_texels));
             states.shader = &m_world_aa_shader;
         }
-        m_render_window->draw(world_sprite, states);
+        m_render_window->draw(world_quad, 4, sf::PrimitiveType::TriangleStrip, states);
 
         // Restore nearest-neighbor for internal rendering
         const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(false);

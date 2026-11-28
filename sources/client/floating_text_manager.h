@@ -8,7 +8,7 @@
 #include "game_constants.h"
 
 class CMapData;
-namespace hb::shared::render { class IRenderer; }
+namespace hb::shared::render { class IRenderer; struct world_offset; }
 namespace hb::client { class world_overlay_queue; }
 
 class floating_text_manager {
@@ -37,10 +37,10 @@ public:
 	void draw_single(int index, short sX, short sY,
 	                uint32_t cur_time, hb::shared::render::IRenderer* renderer);
 
-	// Position updates from entity renderers: the anchor as drawn now, with the world view's sub-pixel origin as
-	// renderer applies it (HH-0141), so a bubble lands where its entity's name does
+	// Position updates from entity renderers: the anchor as drawn now, with its on-screen shift
+	// (world_overlay_queue::shift_now, HH-0141), so a bubble lands where its entity's name does
 	floating_text* get(int index);
-	void update_position(int index, short sX, short sY, const hb::shared::render::IRenderer* renderer);
+	void update_position(int index, short sX, short sY, hb::shared::render::world_offset shift);
 
 	// Check if slot is occupied and matches objectID
 	bool is_valid(int index, int object_id) const;

@@ -2488,8 +2488,10 @@ namespace hb::client
 		{
 			return false;
 		}
-		const int world_x = tile_x * world_tile_size - active_game.m_Camera.get_x();
-		const int world_y = tile_y * world_tile_size - active_game.m_Camera.get_y();
+		// Where the tile shows: the composite draws the world the camera's sub-pixel remainder left/up (rounded, as
+		// picking reads it back)
+		const int world_x = tile_x * world_tile_size - active_game.m_Camera.get_x() - active_game.m_Camera.pick_offset_x();
+		const int world_y = tile_y * world_tile_size - active_game.m_Camera.get_y() - active_game.m_Camera.pick_offset_y();
 		const hb::shared::geometry::GamePoint ui = active_game.m_Renderer->world_to_ui({world_x, world_y});
 		int window_x = ui.x;
 		int window_y = ui.y;
@@ -2511,8 +2513,8 @@ namespace hb::client
 			return false;
 		}
 		const hb::shared::geometry::GamePoint world = active_game.m_Renderer->ui_to_world({ui_x, ui_y});
-		tile_x = floor_div(active_game.m_Camera.get_x() + world.x + world_pick_bias, world_tile_size);
-		tile_y = floor_div(active_game.m_Camera.get_y() + world.y + world_pick_bias, world_tile_size);
+		tile_x = floor_div(active_game.m_Camera.get_x() + active_game.m_Camera.pick_offset_x() + world.x + world_pick_bias, world_tile_size);
+		tile_y = floor_div(active_game.m_Camera.get_y() + active_game.m_Camera.pick_offset_y() + world.y + world_pick_bias, world_tile_size);
 		return true;
 	}
 

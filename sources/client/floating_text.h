@@ -67,7 +67,7 @@ public:
 
 	std::string    m_text;
 	short          m_x, m_y;
-	// The world view's sub-pixel origin when m_x/m_y were taken (floating_text_manager::update_position)
+	// The anchor's on-screen shift when m_x/m_y were taken (floating_text_manager::update_position)
 	float          m_anchor_shift_x = 0.0f, m_anchor_shift_y = 0.0f;
 	uint32_t       m_time;
 	int            m_object_id;

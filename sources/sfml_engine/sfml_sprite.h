@@ -103,8 +103,10 @@ private:
     // use and again after Unload()
     bool load_texture();
 
-    // draw implementation
-    void DrawInternal(sf::RenderTarget* target, int x, int y, int frame, const hb::shared::sprite::DrawParams& params);
+    // draw implementation; placement moves the drawn frame by a fraction of a logical pixel (the world pass's draw
+    // offset, IRenderer::set_world_draw_offset), leaving the bounds on the whole pixels given
+    void DrawInternal(sf::RenderTarget* target, int x, int y, int frame, const hb::shared::sprite::DrawParams& params,
+                      sf::Vector2f placement = {});
 
     // A frame's rect in image pixels (the stored rect; the logical one at art scale 1)
     const hb::shared::sprite::SpriteRect& art_rect(int frame) const

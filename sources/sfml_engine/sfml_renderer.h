@@ -48,12 +48,13 @@ public:
 
     // World / Screen Space
     void begin_world() override;
-    void end_world() override;
-    void set_world_subpixel(float x, float y) override;
-    hb::shared::render::world_subpixel get_world_subpixel() const override
+    using IRenderer::end_world;
+    void end_world(float offset_x, float offset_y) override;
+    void set_world_draw_offset(float x, float y) override;
+    hb::shared::render::world_offset get_world_draw_offset() const override
     {
-        return m_in_world ? hb::shared::render::world_subpixel{m_world_subpixel.x, m_world_subpixel.y}
-                          : hb::shared::render::world_subpixel{};
+        return m_in_world ? hb::shared::render::world_offset{m_world_draw_offset.x, m_world_draw_offset.y}
+                          : hb::shared::render::world_offset{};
     }
     void fill_output(const hb::shared::render::Color& color) override;
     float ui_scale() const override;
@@ -252,18 +253,23 @@ private:
     bool m_texturesCreated;
     sf::RenderTexture m_world_target;   // World pass at logical size x m_world_supersample, composited in end_world
 
-    // Sub-pixel camera (HH-0141): the world target is the logical size times a whole factor (nearest sprites
-    // stay uniform), so the world view's origin can sit between logical pixels; the composite then scales
-    // the larger target onto the world rect. 1 when the world rect is no larger than the logical size.
+    // The world target is the logical size times a whole factor (nearest sprites stay uniform), so an entity's
+    // draw offset can sit between logical pixels; the composite then scales the larger target onto the world rect.
+    // 1 when the world rect is no larger than the logical size.
     static constexpr int max_world_supersample = 2;
     int m_world_supersample_limit = max_world_supersample;  // lowered to 1 for the session if a larger target fails
     int m_world_supersample = 1;
-    sf::Vector2f m_world_subpixel;      // World view origin, logical units, a multiple of 1/m_world_supersample
+    // Logical units the world target extends past the logical size on the right and bottom: what the composite's
+    // sub-pixel shift (end_world's offset, under one unit) reveals (HH-0239 C3)
+    static constexpr int world_margin = 1;
+    sf::Vector2f m_world_draw_offset;   // set_world_draw_offset, logical units, a multiple of 1/m_world_supersample
     // Size the world target for this frame's world rect (begin_world)
     void fit_world_target();
+    // The world target's drawn area, margin included, in target pixels
     sf::Vector2f world_target_size() const
     {
-        return {static_cast<float>(m_width * m_world_supersample), static_cast<float>(m_height * m_world_supersample)};
+        return {static_cast<float>((m_width + world_margin) * m_world_supersample),
+                static_cast<float>((m_height + world_margin) * m_world_supersample)};
     }
 
     // Draw routing

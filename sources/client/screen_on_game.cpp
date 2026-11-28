@@ -268,6 +268,16 @@ bool Screen_OnGame::on_text_input(uint32_t codepoint)
     return false;
 }
 
+short Screen_OnGame::pick_mouse_x() const
+{
+    return static_cast<short>(m_world_mouse_x + m_game->m_Camera.pick_offset_x());
+}
+
+short Screen_OnGame::pick_mouse_y() const
+{
+    return static_cast<short>(m_world_mouse_y + m_game->m_Camera.pick_offset_y());
+}
+
 void Screen_OnGame::on_update()
 {
     std::string G_cTxt;
@@ -550,8 +560,8 @@ void Screen_OnGame::on_update()
     weather_manager::get().update(m_game->m_cur_time);
 
     m_game->command_processor(m_sMsX, m_sMsY,
-        ((m_sDivX + m_pivot_x) * 32 + m_sModX + m_world_mouse_x - 17) / 32 + 1,
-        ((m_sDivY + m_pivot_y) * 32 + m_sModY + m_world_mouse_y - 17) / 32 + 1,
+        ((m_sDivX + m_pivot_x) * 32 + m_sModX + pick_mouse_x() - 17) / 32 + 1,
+        ((m_sDivY + m_pivot_y) * 32 + m_sModY + pick_mouse_y() - 17) / 32 + 1,
         m_cLB, m_cRB);
 
     m_game->m_Camera.update(m_time);
@@ -594,10 +604,8 @@ void Screen_OnGame::on_render()
 
     // Snap camera to player position BEFORE drawing to eliminate character vibration
     // This ensures viewport and entity position use the same motion offset.
-    // The whole-pixel camera truncates the offset as the entity renderers do; the remainder is kept as the
-    // camera's sub-pixel part and applied as the world view's origin (HH-0141).
-    m_camera_subpixel_x = 0.0f;
-    m_camera_subpixel_y = 0.0f;
+    // The camera takes the player's exact slide position (HH-0239 C3); its whole-pixel origin is floored and the
+    // remainder is the camera's sub-pixel part (exactly 0 at rest: whole tiles plus a zero offset).
     if (!m_is_observer_mode)
     {
         int playerDX = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
@@ -606,21 +614,13 @@ void Screen_OnGame::on_render()
         {
             // Only apply motion offset when alive — dead players don't move,
             // but NPCs walking over the corpse tile update its motion state
-            int camX, camY;
+            double camX = (m_game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16;
+            double camY = (m_game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16;
             if (m_game->m_player->m_hp > 0)
             {
-                auto& motion = m_game->m_map_data->m_data[playerDX][playerDY].m_motion;
-                camX = (m_game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32
-                     + static_cast<int>(motion.m_current_offset_x) - 16;
-                camY = (m_game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32
-                     + static_cast<int>(motion.m_current_offset_y) - 16;
-                m_camera_subpixel_x = motion.m_current_offset_x - std::trunc(motion.m_current_offset_x);
-                m_camera_subpixel_y = motion.m_current_offset_y - std::trunc(motion.m_current_offset_y);
-            }
-            else
-            {
-                camX = (m_game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16;
-                camY = (m_game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16;
+                const auto& motion = m_game->m_map_data->m_data[playerDX][playerDY].m_motion;
+                camX += motion.m_current_offset_x;
+                camY += motion.m_current_offset_y;
             }
             m_game->m_Camera.snap_to(camX, camY);
 
@@ -645,24 +645,25 @@ void Screen_OnGame::on_render()
         m_sModY = val % 32;
     }
 
-    // Main scene rendering: world pass into the world target, its view at the camera's sub-pixel origin
+    // Main scene rendering: world pass into the world target on whole pixels at the camera's floored origin;
+    // end_world shifts it back by the camera's sub-pixel remainder
+    const float camera_subpixel_x = static_cast<float>(m_game->m_Camera.subpixel_x());
+    const float camera_subpixel_y = static_cast<float>(m_game->m_Camera.subpixel_y());
     m_game->m_Renderer->begin_world();
-    m_game->m_Renderer->set_world_subpixel(m_camera_subpixel_x, m_camera_subpixel_y);
-    // Names queued outside an entity's scope (corpses) follow the camera's origin as applied
-    m_world_overlay.follow_world_origin(m_game->m_Renderer);
+    // Names queued outside an entity's draw (corpses) take the composite's shift alone
+    m_world_overlay.follow(hb::client::world_overlay_queue::shift_now(m_game->m_Camera, m_game->m_Renderer));
 
 #ifdef DEF_CLAUDE_TESTING
     {
-        // The camera as drawn (the origin as the renderer applied it) and the player's tile motion it followed
-        // (frame_trace, HH-0141)
+        // The camera as drawn (its whole-pixel origin and the composite's sub-pixel shift) and the player's tile
+        // motion it followed (frame_trace, HH-0141)
         const int trace_dx = m_game->m_player->m_player_x - m_game->m_map_data->m_pivot_x;
         const int trace_dy = m_game->m_player->m_player_y - m_game->m_map_data->m_pivot_y;
         EntityMotion motion{};
         if (trace_dx >= 0 && trace_dx < MapDataSizeX && trace_dy >= 0 && trace_dy < MapDataSizeY)
             motion = m_game->m_map_data->m_data[trace_dx][trace_dy].m_motion;
-        const hb::shared::render::world_subpixel applied = m_game->m_Renderer->get_world_subpixel();
         hb::client::frame_trace::get().note_world(time, m_game->m_Camera.get_x(), m_game->m_Camera.get_y(),
-            applied.x, applied.y, motion.m_is_moving, motion.m_progress, motion.m_current_offset_x, motion.m_current_offset_y);
+            camera_subpixel_x, camera_subpixel_y, motion.m_is_moving, motion.m_progress, motion.m_current_offset_x, motion.m_current_offset_y);
 
         // the tracked entity: the loaded cell holding it, whichever path (absolute or nearby offset) placed it
         if (const uint16_t tracked = hb::client::frame_trace::get().tracked_id(); tracked != 0)
@@ -710,7 +711,7 @@ void Screen_OnGame::on_render()
 #ifdef DEF_CLAUDE_TESTING
     const auto draw_objects_start = std::chrono::steady_clock::now();
 #endif
-    draw_objects(m_pivot_x, m_pivot_y, m_sDivX, m_sDivY, m_sModX, m_sModY, m_world_mouse_x, m_world_mouse_y);
+    draw_objects(m_pivot_x, m_pivot_y, m_sDivX, m_sDivY, m_sModX, m_sModY, pick_mouse_x(), pick_mouse_y());
 #ifdef DEF_CLAUDE_TESTING
     hb::client::frame_trace::get().note_draw_objects(
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - draw_objects_start).count());
@@ -756,8 +757,9 @@ void Screen_OnGame::on_render()
         m_game->m_effect_sprites[101]->draw(m_gate_posit_x * 32 - m_game->m_Camera.get_x() - 96, m_gate_posit_y * 32 - m_game->m_Camera.get_y() - 69, m_game->m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
     }
 
-    // Composite the world onto the window; UI from here on draws in screen space
-    m_game->m_Renderer->end_world();
+    // Composite the world onto the window, shifted back by the camera's sub-pixel remainder; UI from here on draws
+    // in screen space
+    m_game->m_Renderer->end_world(camera_subpixel_x, camera_subpixel_y);
 
     // world_overlay layer: names, chat bubbles, damage numbers, above every world draw
     FrameTiming::begin_profile(ProfileStage::DrawChat);
@@ -1100,8 +1102,8 @@ void Screen_OnGame::draw_spell_target_overlay()
     int casterY = m_game->m_player->m_player_y;
 
     // Mouse world tile (same formula as command_processor call on line 383)
-    int targetX = ((m_sDivX + m_pivot_x) * 32 + m_sModX + m_world_mouse_x - 17) / 32 + 1;
-    int targetY = ((m_sDivY + m_pivot_y) * 32 + m_sModY + m_world_mouse_y - 17) / 32 + 1;
+    int targetX = ((m_sDivX + m_pivot_x) * 32 + m_sModX + pick_mouse_x() - 17) / 32 + 1;
+    int targetY = ((m_sDivY + m_pivot_y) * 32 + m_sModY + pick_mouse_y() - 17) / 32 + 1;
 
     spell_aoe_params params;
     params.m_magic_type = magic->m_type;

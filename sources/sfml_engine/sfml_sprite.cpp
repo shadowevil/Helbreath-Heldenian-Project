@@ -216,7 +216,9 @@ void SFMLSprite::draw(int x, int y, int frame, const hb::shared::sprite::DrawPar
     m_inUse = true;
     m_lastAccessTime = GameClock::get_time_ms();
 
-    DrawInternal(m_renderer->get_current_target(), x, y, frame, params);
+    // Inside a world pass, the entity's sub-pixel draw offset (0 elsewhere)
+    const hb::shared::render::world_offset offset = m_renderer->get_world_draw_offset();
+    DrawInternal(m_renderer->get_current_target(), x, y, frame, params, {offset.x, offset.y});
 
     m_inUse = false;
 }
@@ -292,7 +294,8 @@ void SFMLSprite::DrawToSurface(void* destSurface, int x, int y, int frame, const
     m_inUse = false;
 }
 
-void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame, const hb::shared::sprite::DrawParams& params)
+void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame, const hb::shared::sprite::DrawParams& params,
+                              sf::Vector2f placement)
 {
     if (!target)
         return;
@@ -345,7 +348,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // and Y goes negative (upward), we want positive shear to skew left.
 
         sf::Transform transform;
-        transform.translate({baseX, baseY});
+        transform.translate({baseX + placement.x, baseY + placement.y});
 
         // Shear and scale matrix (origin at bottom-left):
         // x' = x + shearX * y
@@ -400,7 +403,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         const float fy = params.m_ignore_pivot ? static_cast<float>(y) : y + art.pivotY * inv_scale;
         sprite.setTextureRect(art_src);
         sprite.setScale({inv_scale, inv_scale});
-        sprite.setPosition({fx, fy});
+        sprite.setPosition({fx + placement.x, fy + placement.y});
     }
     else
     {
@@ -441,7 +444,7 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
             return;
 
         sprite.setTextureRect(sf::IntRect({srcX, srcY}, {srcW, srcH}));
-        sprite.setPosition({static_cast<float>(drawX), static_cast<float>(drawY)});
+        sprite.setPosition({static_cast<float>(drawX) + placement.x, static_cast<float>(drawY) + placement.y});
     }
 
     // Scaled-UI smoothing; set before the blend-mode code reads isSmooth(), so it neither re-toggles nor
