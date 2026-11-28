@@ -671,6 +671,7 @@ void CGame::on_update()
 		hb::client::agent_journal::get().begin_frame(); // events of this iteration carry its frame number
 		m_agent_bridge->poll(*this);
 	}
+	entity_test_pump();
 	hb::client::frame_trace::get().note_update();
 #endif
 
@@ -1966,6 +1967,13 @@ void CGame::add_event_list(const char* txt, char color, bool dup_allow)
 
 void CGame::request_full_object_data(uint16_t object_id)
 {
+#ifdef DEF_CLAUDE_TESTING
+	// An update named an id the client does not hold (or a retry after a lost reply): the heal of HH-0207
+	hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_updates_fallback", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("object_id", object_id);
+	});
+#endif
 	hb::net::PacketHeader header{};
 	header.msg_id = MsgId::request_full_object_data;
 	header.msg_type = object_id;
@@ -5951,6 +5959,9 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 
 	m_player->m_paralyze = false;
 	m_map_data->init();
+#ifdef DEF_CLAUDE_TESTING
+	m_entity_test = entity_test_hooks{}; // a new map: held frames and armed hooks belong to the old one
+#endif
 
 	m_monster_id = 0;
 	m_monster_event_time = 0;
@@ -6304,9 +6315,15 @@ namespace
 		return Type::stop;
 	}
 
-	// A refused EntityUpdates frame: logged once per reason per process. (The E6 Debug journal hooks here.)
+	// A refused EntityUpdates frame: journaled every time (Debug), logged once per reason per process.
 	void on_entity_updates_refused(hb::net::entity_updates_refusal why, uint32_t msg_size)
 	{
+#ifdef DEF_CLAUDE_TESTING
+		hb::client::journal_record(hb::client::journal_channel::net_warnings, "entity_updates_refused", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("reason", hb::net::entity_updates_refusal_name(why)).add("bytes", msg_size);
+		});
+#endif
 		static std::array<bool, static_cast<std::size_t>(hb::net::entity_updates_refusal::count)> s_logged{};
 		bool& logged = s_logged[static_cast<std::size_t>(why)];
 		if (logged) return;
@@ -6328,8 +6345,57 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 		return;
 	}
 
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_updates", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("entries", entries.size()).add("bytes", msg_size).add("replayed", m_entity_test.replaying);
+	});
+	if (m_entity_test.hold_armed && !m_entity_test.replaying)
+	{
+		const auto wanted = [&](const hb::net::entity_entry& e)
+		{
+			return e.has_body && (m_entity_test.hold_id == 0 || e.object_id == m_entity_test.hold_id);
+		};
+		const auto match = std::find_if(entries.begin(), entries.end(), wanted);
+		if (match != entries.end())
+		{
+			// The whole frame waits (its other entries too), then is handled as if it had just arrived
+			m_entity_test.hold_armed = false;
+			const auto due = m_entity_test.hold_until_release ? std::chrono::steady_clock::time_point::max()
+				: std::chrono::steady_clock::now() + std::chrono::milliseconds(m_entity_test.hold_ms);
+			m_entity_test.held.push_back({ std::vector<char>(data, data + msg_size), due });
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_test_held", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", match->object_id).add("entries", entries.size()).add("until_release", m_entity_test.hold_until_release)
+					.add("ms", m_entity_test.hold_ms);
+			});
+			return;
+		}
+	}
+#endif
+
 	for (const auto& entry : entries)
 	{
+#ifdef DEF_CLAUDE_TESTING
+		if (m_entity_test.forget_armed && entry.has_body && (entry.object_id == m_entity_test.forget_id))
+		{
+			// Applied as a body-less stop on the same tile: the client must treat the id as unknown and ask for its full data
+			m_entity_test.forget_armed = false;
+			hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_test_forced_unknown", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("object_id", entry.object_id).add("op", static_cast<int>(entry.op));
+			});
+			entity_event unknown;
+			unknown.what = entity_event::kind::motion;
+			unknown.event_type = static_cast<uint16_t>(action_of(entity_op::stop));
+			unknown.dir = static_cast<direction>(entry.dir);
+			unknown.map_x = entry.pos.x;
+			unknown.map_y = entry.pos.y;
+			unknown.object_id = static_cast<uint16_t>(entry.object_id + hb::shared::object_id::NearbyOffset);
+			apply_entity_event(unknown);
+			continue;
+		}
+#endif
 		entity_event ev;
 		ev.what = (entry.op == entity_op::appear) ? entity_event::kind::appear
 			: (entry.op == entity_op::leave) ? entity_event::kind::leave : entity_event::kind::motion;
@@ -6396,6 +6462,46 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 		apply_entity_event(ev);
 	}
 }
+
+#ifdef DEF_CLAUDE_TESTING
+void CGame::entity_test_pump()
+{
+	if (on_game() == nullptr)
+	{
+		// Logout, disconnect or a screen change: nothing held or armed outlives the world it was meant for
+		m_entity_test = entity_test_hooks{};
+		return;
+	}
+	if (m_entity_test.held.empty()) return;
+	const auto now = std::chrono::steady_clock::now();
+	for (std::size_t i = 0; i < m_entity_test.held.size();)
+	{
+		if (m_entity_test.held[i].due > now)
+		{
+			i++;
+			continue;
+		}
+		const std::vector<char> bytes = std::move(m_entity_test.held[i].bytes);
+		m_entity_test.held.erase(m_entity_test.held.begin() + static_cast<std::ptrdiff_t>(i));
+		hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_test_released", [&](hb::client::journal_fields& fields)
+		{
+			fields.add("bytes", bytes.size());
+		});
+		m_entity_test.replaying = true;
+		entity_updates_handler(bytes.data(), static_cast<uint32_t>(bytes.size()));
+		m_entity_test.replaying = false;
+	}
+}
+
+void CGame::entity_test_release_all()
+{
+	for (auto& frame : m_entity_test.held)
+	{
+		frame.due = std::chrono::steady_clock::time_point::min();
+	}
+	entity_test_pump();
+}
+#endif
 
 void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)
 {

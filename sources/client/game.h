@@ -21,6 +21,9 @@
 #include <unordered_map>
 
 #include <functional>
+#ifdef DEF_CLAUDE_TESTING
+#include <chrono>
+#endif
 
 #include "global_def.h"
 #include "login_version.h"
@@ -265,6 +268,29 @@ public:
 	// EntityUpdates: decodes the whole frame, then applies its entries in order (a refused frame applies none)
 	void entity_updates_handler(const char* data, uint32_t msg_size);
 	void apply_entity_event(entity_event& ev);
+#ifdef DEF_CLAUDE_TESTING
+	// Debug hooks on the EntityUpdates path (HH-0207 T6, HH-0237), driven by the bridge command entity_test.
+	static constexpr std::size_t entity_test_max_held = 8;
+	struct entity_test_hooks
+	{
+		struct held_frame
+		{
+			std::vector<char> bytes;
+			std::chrono::steady_clock::time_point due; // time_point::max() = until a release
+		};
+		bool forget_armed = false;  // the next body entry for forget_id is applied as a body-less stop (an unknown id)
+		uint16_t forget_id = 0;
+		bool hold_armed = false;    // the next frame with a body entry (for hold_id when not 0) is held back
+		uint16_t hold_id = 0;
+		bool hold_until_release = true;
+		int hold_ms = 0;
+		std::vector<held_frame> held;
+		bool replaying = false;     // a held frame is being handled: the hooks do not fire again
+	};
+	entity_test_hooks m_entity_test;
+	void entity_test_pump();        // once per update: handles every held frame whose time has come
+	void entity_test_release_all(); // handles every held frame now
+#endif
 	// The spell config at index, or nullptr when the index is out of range or the slot is empty (wire values)
 	const CMagic* magic_config(int index) const;
 	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);

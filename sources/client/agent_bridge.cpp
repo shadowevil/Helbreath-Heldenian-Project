@@ -28,6 +28,7 @@
 #include "dialog_box_item_upgrade.h"
 #include "dialog_box_manufacture.h"
 #include "packet/shared_packets.h"
+#include "packet/packet_entity.h"
 #include "packet_send_helpers.h"
 #include <algorithm>
 #include <array>
@@ -223,6 +224,7 @@ namespace hb::client
 		{"manufacture_test", &agent_bridge::run_manufacture_test, "action item_id item_count progress skill index"},
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
 		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
+		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3768,6 +3770,131 @@ namespace hb::client
 					player.m_Controller.set_destination(static_cast<short>(end_x), static_cast<short>(end_y));
 				}
 			}
+		}
+		write_status();
+		return true;
+	}
+
+	// entity_test (HH-0207 T6 and T7, HH-0237): hooks on the EntityUpdates path; the journal (net.packet, net.warnings)
+	// shows what each did: entity_updates, entity_updates_refused, entity_updates_fallback, entity_test_*.
+	//   forget {object_id}: the next entry WITH a body for that id (appear or state) is applied as a body-less stop on
+	//     its tile, so the client sees an update for an id it does not hold and must send request_full_object_data (T6).
+	//     Arm it before the entity comes into view; an id the client already holds just stops
+	//   feed {frame, object_id}: handles a hand-built frame through the real handler, to see it refused and the session
+	//     survive (T7). frame: valid (one leave entry for object_id, default 29999, accepted), truncated (the valid
+	//     frame one byte short), trailing (the valid frame plus one byte), bad_op (an op past the last). The reply
+	//     carries the decoder's verdict as `decoder`
+	//   hold {object_id, ms}: the next EntityUpdates frame with a body entry (for object_id when not 0) is held back, its
+	//     other entries too, then handled as if it had just arrived: after ms (1..60000), or on release when ms is
+	//     omitted. Hold, walk the entity out of the map window, release (HH-0237)
+	//   release: handles every held frame now
+	//   clear: disarms forget and hold and discards held frames
+	//   status: the reply fields only
+	// Every reply carries forget_armed, hold_armed and the number of held frames.
+	bool agent_bridge::run_entity_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		auto& hooks = active_game.m_entity_test;
+		const auto action = args.find("action");
+		const std::string name = action != args.end() && action->is_string() ? action->get<std::string>() : std::string();
+		const auto write_status = [&]
+		{
+			result["forget_armed"] = hooks.forget_armed;
+			result["hold_armed"] = hooks.hold_armed;
+			result["held_frames"] = hooks.held.size();
+		};
+
+		if (name == "forget" || name == "hold")
+		{
+			int object_id = 0;
+			if (!read_int(args, "object_id", name == "forget", 0, 65535, object_id, error))
+			{
+				return true;
+			}
+			if (name == "forget")
+			{
+				if (object_id == 0)
+				{
+					error = "'object_id' must be 1..65535";
+					return true;
+				}
+				// request_full_object_data is throttled to one per 2 s per id (map_data.cpp): a second forget inside it sends nothing
+				hooks.forget_armed = true;
+				hooks.forget_id = static_cast<uint16_t>(object_id);
+			}
+			else
+			{
+				int ms = 0;
+				const bool timed = args.contains("ms") && !args["ms"].is_null();
+				if (!read_int(args, "ms", false, 1, 60000, ms, error))
+				{
+					return true;
+				}
+				if (hooks.held.size() >= CGame::entity_test_max_held)
+				{
+					hb::client::journal_record(hb::client::journal_channel::net_packet, "entity_test_hold_refused", [&](hb::client::journal_fields& fields)
+					{
+						fields.add("held_frames", hooks.held.size()).add("max", CGame::entity_test_max_held);
+					});
+					error = std::format("{} frames are already held: release or clear first", CGame::entity_test_max_held);
+					return true;
+				}
+				hooks.hold_armed = true;
+				hooks.hold_id = static_cast<uint16_t>(object_id);
+				hooks.hold_until_release = !timed;
+				hooks.hold_ms = ms;
+			}
+		}
+		else if (name == "release")
+		{
+			active_game.entity_test_release_all();
+		}
+		else if (name == "clear")
+		{
+			hooks.forget_armed = false;
+			hooks.hold_armed = false;
+			hooks.held.clear();
+		}
+		else if (name == "feed")
+		{
+			const auto frame_arg = args.find("frame");
+			const std::string kind = frame_arg != args.end() && frame_arg->is_string() ? frame_arg->get<std::string>() : std::string();
+			int object_id = hb::shared::object_id::NpcMax - 1;
+			if (!read_int(args, "object_id", false, 1, 65535, object_id, error))
+			{
+				return true;
+			}
+			if (kind != "valid" && kind != "truncated" && kind != "trailing" && kind != "bad_op")
+			{
+				error = "'frame' must be valid, truncated, trailing or bad_op";
+				return true;
+			}
+			hb::net::PacketHeader header{};
+			header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+			header.msg_type = 1;
+			hb::net::EntityEntryHead head{};
+			head.op = (kind == "bad_op") ? static_cast<std::uint8_t>(hb::net::entity_op::count) : static_cast<std::uint8_t>(hb::net::entity_op::leave);
+			head.meta = static_cast<std::uint8_t>(hb::shared::entity_kind::creature << hb::net::entity_meta::kind_shift);
+			head.object_id = static_cast<std::uint16_t>(object_id);
+			std::vector<char> bytes(sizeof(header) + sizeof(head));
+			std::memcpy(bytes.data(), &header, sizeof(header));
+			std::memcpy(bytes.data() + sizeof(header), &head, sizeof(head));
+			if (kind == "truncated")
+			{
+				bytes.pop_back();
+			}
+			else if (kind == "trailing")
+			{
+				bytes.push_back(0);
+			}
+			std::vector<hb::net::entity_entry> entries;
+			result["decoder"] = hb::net::entity_updates_refusal_name(hb::net::decode_entity_updates(bytes.data(), bytes.size(), entries));
+			result["bytes"] = bytes.size();
+			active_game.entity_updates_handler(bytes.data(), static_cast<uint32_t>(bytes.size()));
+		}
+		else if (name != "status")
+		{
+			error = "action must be forget, feed, hold, release, clear or status";
+			return true;
 		}
 		write_status();
 		return true;
