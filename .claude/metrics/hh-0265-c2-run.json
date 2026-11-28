@@ -1,0 +1,279 @@
+{
+  "ticket": "HH-0265",
+  "cycle": "C2 (wire-op mapping, frame-time modifiers, slide choice, budget, clip names, debug labels on the shared action table)",
+  "date": "2026-11-28",
+  "build_id": "0.2.52-alpha:DEV.54699+50008",
+  "baseline_file": ".claude/metrics/hh-0265-action-baseline.json (build 0.2.52-alpha:DEV.52115+12662)",
+  "characters": "same as baseline: Mv2985 (walk, run, attack, pickup; unarmed, level 19), Mg0135 (magic, Heal)",
+  "actions": {
+    "walk": {
+      "n": 27,
+      "median": 560,
+      "min": 540,
+      "max": 560,
+      "sends": 30,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        554,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        540,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560,
+        560
+      ]
+    },
+    "run": {
+      "n": 27,
+      "median": 310,
+      "min": 299,
+      "max": 324,
+      "sends": 30,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        299,
+        319,
+        302,
+        313,
+        324,
+        306,
+        306,
+        320,
+        310,
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320,
+        300,
+        310,
+        310,
+        320,
+        310,
+        310,
+        310,
+        310,
+        320
+      ]
+    },
+    "attack": {
+      "n": 9,
+      "median": 630,
+      "min": 630,
+      "max": 840,
+      "sends": 13,
+      "unlock_bits_sum": {
+        "animation_end": 0,
+        "attack_cooldown": 13,
+        "movement": 2,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        630,
+        840
+      ]
+    },
+    "magic": {
+      "n": 10,
+      "median": 1501.0,
+      "min": 1500,
+      "max": 1513,
+      "sends": 11,
+      "unlock_bits_sum": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      },
+      "intervals_ms": [
+        1513,
+        1501,
+        1500,
+        1500,
+        1500,
+        1502,
+        1500,
+        1501,
+        1506,
+        1502
+      ]
+    },
+    "pickup": {
+      "n": 12,
+      "median": 390.0,
+      "min": 390,
+      "max": 390,
+      "sends": 13,
+      "unlock_bits_sum": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "intervals_ms": [
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390,
+        390
+      ]
+    }
+  },
+  "comparison": {
+    "walk": {
+      "baseline_median": 560,
+      "c2_median": 560,
+      "delta_ms": 0,
+      "baseline_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "c2_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "run": {
+      "baseline_median": 310,
+      "c2_median": 310,
+      "delta_ms": 0,
+      "baseline_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      },
+      "c2_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 0,
+        "movement": 30,
+        "rotation": 0
+      }
+    },
+    "attack": {
+      "baseline_median": 720,
+      "c2_median": 630,
+      "delta_ms": -90,
+      "baseline_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 20,
+        "movement": 0,
+        "rotation": 0
+      },
+      "c2_unlock": {
+        "animation_end": 0,
+        "attack_cooldown": 13,
+        "movement": 2,
+        "rotation": 0
+      }
+    },
+    "magic": {
+      "baseline_median": 1510.5,
+      "c2_median": 1501.0,
+      "delta_ms": -9.5,
+      "baseline_unlock": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 11
+      },
+      "c2_unlock": {
+        "animation_end": 11,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 10
+      }
+    },
+    "pickup": {
+      "baseline_median": 390.0,
+      "c2_median": 390.0,
+      "delta_ms": 0.0,
+      "baseline_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      },
+      "c2_unlock": {
+        "animation_end": 13,
+        "attack_cooldown": 0,
+        "movement": 0,
+        "rotation": 0
+      }
+    }
+  },
+  "rejects": {
+    "forge_origin": "bad_origin wait_ms 0, reconcile (same as baseline)",
+    "move_burst_n8": "2 move_confirm, then too_fast wait_ms 10, 5 stale too_fast (same as baseline)",
+    "attack_burst_n8": "2 confirm, then too_fast wait_ms 284, 5 stale too_fast (same as baseline)"
+  },
+  "knockback": "DamageMove (action 7) dir 2 (134,37)->(135,36), server confirmed, no reject (same as baseline)",
+  "security_lines_after_9708": 0,
+  "debug_menu_action_labels": [
+    "Stop",
+    "Move",
+    "Run",
+    "Attack",
+    "Magic",
+    "Get Item",
+    "Damage",
+    "Damage Move",
+    "Attack Move",
+    "Action 9",
+    "Dying",
+    "Action 11",
+    "Action 12"
+  ]
+}

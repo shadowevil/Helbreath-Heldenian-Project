@@ -13,7 +13,9 @@
 #include "animation/tuning.h"
 #include "map_data.h"
 #include "player.h"
+#include "game/action/action_def.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <format>
 #include <iterator>
@@ -69,23 +71,30 @@ namespace
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 	}
 
+	// The action's clip key in title case ("get_item" -> "Get Item"), or "Action n" for an id with no key.
 	std::string tune_action_name(int action)
 	{
-		namespace Type = hb::shared::action::Type;
-		switch (action)
+		const hb::shared::action::action_def* row = hb::shared::action::find_def(action);
+		if (row == nullptr || row->name.empty())
 		{
-		case Type::stop: return "Stop";
-		case Type::Move: return "Move";
-		case Type::Run: return "Run";
-		case Type::Attack: return "Attack";
-		case Type::Magic: return "Magic";
-		case Type::GetItem: return "Get Item";
-		case Type::Damage: return "Damage";
-		case Type::DamageMove: return "Damage Move";
-		case Type::AttackMove: return "Attack Move";
-		case Type::Dying: return "Dying";
-		default: return std::format("Action {}", action);
+			return std::format("Action {}", action);
 		}
+		std::string label(row->name);
+		bool word_start = true;
+		for (char& c : label)
+		{
+			if (c == '_')
+			{
+				c = ' ';
+				word_start = true;
+			}
+			else if (word_start)
+			{
+				c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+				word_start = false;
+			}
+		}
+		return label;
 	}
 }
 

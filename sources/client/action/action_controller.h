@@ -2,7 +2,7 @@
 //
 // The controller owns the lock. It unlocks from its own record of what was sent and the action's duration in the
 // shared table (game/action/action_timing.h), not from the render animation, so the client can never run faster than
-// the timing the server budgets (server/action/action_pipeline.cpp, honest_minimum_ms).
+// the timing the server budgets (the shared honest_minimum_ms in game/action/action_timing.h).
 //
 // States:
 //   idle     - free to act.

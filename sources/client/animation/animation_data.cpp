@@ -25,36 +25,26 @@ namespace
 	constexpr int max_frames = 127;     // the frame index is an int8_t
 	constexpr int max_frame_ms = 10000;
 
-	struct action_name
-	{
-		std::string_view name;
-		int id;
-	};
-
-	constexpr std::array<action_name, 10> action_names = {{
-		{ "stop", Type::stop },
-		{ "move", Type::Move },
-		{ "run", Type::Run },
-		{ "attack", Type::Attack },
-		{ "magic", Type::Magic },
-		{ "get_item", Type::GetItem },
-		{ "damage", Type::Damage },
-		{ "damage_move", Type::DamageMove },
-		{ "attack_move", Type::AttackMove },
-		{ "dying", Type::Dying },
-	}};
-
+	// The action a clip key names (the shared table's name column), or -1 for an unknown key.
 	int action_id(std::string_view name)
 	{
-		for (const action_name& entry : action_names)
+		const hb::shared::action::action_def* row = hb::shared::action::find_def_by_name(name);
+		return row != nullptr ? row->id : -1;
+	}
+
+	// parse_actions indexes a kind's clips by action_id(): every action with a clip key must fit TotalAction.
+	constexpr bool named_actions_fit()
+	{
+		for (const hb::shared::action::action_def& row : hb::shared::action::action_defs)
 		{
-			if (entry.name == name)
+			if (!row.name.empty() && (row.id < 0 || row.id >= TotalAction))
 			{
-				return entry.id;
+				return false;
 			}
 		}
-		return -1;
+		return true;
 	}
+	static_assert(named_actions_fit());
 
 	bool valid_action(int action)
 	{

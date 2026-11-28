@@ -29,20 +29,22 @@ constexpr int magic_mastery_frame_delay_ms = -17;
 
 // Per-frame animation time. Every input is a parameter because NPCs pass their own clip times and the
 // Magic mastery check uses the local player's mastery for every entity (an original-game quirk, kept).
+// The action's frame_mod column picks the status term; an id with no row gets only the frozen term.
 constexpr int animation_frame_time_ms(int action, int base_frame_time, int attack_delay,
 	bool magic_mastered, bool frozen)
 {
+	const action_def* row = find_def(action);
+	const frame_mod_kind::type frame_mod = row != nullptr ? row->frame_mod : frame_mod_kind::none;
 	int delay = 0;
-	switch (action)
+	switch (frame_mod)
 	{
-	case Type::Attack:
-	case Type::AttackMove:
+	case frame_mod_kind::attack_delay:
 		delay = attack_delay * balance::delay_per_frame;
 		break;
-	case Type::Magic:
+	case frame_mod_kind::magic_mastery:
 		delay = magic_mastered ? magic_mastery_frame_delay_ms : 0;
 		break;
-	default:
+	case frame_mod_kind::none:
 		break;
 	}
 	if (frozen)
@@ -85,10 +87,11 @@ constexpr uint32_t slide_duration_ms(int action, bool frozen)
 }
 
 // How long one play of a player action takes with status modifiers (see the top of the file): the lock, the server's
-// honest minimum and, for Move and Run, the slide. 0 for an id with no row.
+// honest minimum and, for a step (Move, Run), the slide. 0 for an id with no row.
 constexpr uint32_t action_duration_ms(int action, int attack_delay, bool magic_mastered, bool frozen)
 {
-	if (action == Type::Move || action == Type::Run)
+	const action_def* row = find_def(action);
+	if (row != nullptr && row->step != step_kind::none)
 	{
 		return slide_duration_ms(action, frozen);
 	}
@@ -115,31 +118,34 @@ constexpr int effective_swing_time_ms(int attack_delay, bool frozen)
 
 // The shortest time an honest client waits after this action before it can send the next one, from the client
 // action controller (client/action/action_controller.cpp): the one rule the client lock and the server's budget
-// read. 0 = not budgeted.
+// read. The action's budget_rule column picks the rule. 0 = not budgeted, and for an id with no row.
 constexpr uint32_t honest_minimum_ms(int action, int attack_delay, bool magic_mastered, bool frozen)
 {
-	switch (action)
+	const action_def* row = find_def(action);
+	if (row == nullptr)
 	{
-	case Type::Move:
-	case Type::Run:
+		return 0;
+	}
+	switch (row->budget_rule)
+	{
+	case budget_kind::step_chain:
 		// With Quick Actions the first step of a chain unlocks quick_chain_percent into its slide (the chain then
 		// runs one full duration per step); without them at the slide's end.
 		return action_duration_ms(action, attack_delay, magic_mastered, frozen) * quick_chain_percent / 100;
-	case Type::Attack:
-	case Type::AttackMove:
+	case budget_kind::swing8:
 	{
 		// The client's swing floor; AttackMove's longer animation is not counted, as in 3.82.
 		const int swing_ms = effective_swing_time_ms(attack_delay, frozen);
 		return static_cast<uint32_t>(swing_ms > 0 ? swing_ms : 0);
 	}
-	case Type::Magic:
-	case Type::GetItem:
+	case budget_kind::frames:
 		return action_duration_ms(action, attack_delay, magic_mastered, frozen);
-	default:
+	case budget_kind::none:
 		// stop is a turn in place (100 ms client floor, unchecked in 3.82); DamageMove is bounded by the
 		// knockbacks the server sent.
 		return 0;
 	}
+	return 0;
 }
 
 // ----------------------------------------------------------------------------
@@ -214,5 +220,31 @@ static_assert(honest_minimum_ms(Type::GetItem, 5, false, true) == 372);
 // Not budgeted.
 static_assert(honest_minimum_ms(Type::stop, 5, true, true) == 0);
 static_assert(honest_minimum_ms(Type::DamageMove, 5, true, true) == 0);
+static_assert(honest_minimum_ms(Type::Damage, 5, true, true) == 0);
+static_assert(honest_minimum_ms(Type::Dying, 5, true, true) == 0);
+static_assert(honest_minimum_ms(Type::NullAction, 5, true, true) == 0);
+static_assert(honest_minimum_ms(-1, 5, true, true) == 0);
+
+// Frame time by frame_mod (HH-0265 C2), the old switch's results at base 78, attack delay 2, mastered, not frozen:
+// Attack and AttackMove 78 + 24, Magic 78 - 17, every other action and an id with no row (NPC clips) 78; frozen
+// adds 78 >> 2 = 19 to each.
+static_assert(animation_frame_time_ms(Type::stop, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::Move, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::Run, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::Attack, 78, 2, true, false) == 102);
+static_assert(animation_frame_time_ms(Type::Magic, 78, 2, true, false) == 61);
+static_assert(animation_frame_time_ms(Type::Magic, 78, 2, false, false) == 78);
+static_assert(animation_frame_time_ms(Type::GetItem, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::Damage, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::DamageMove, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::AttackMove, 78, 2, true, false) == 102);
+static_assert(animation_frame_time_ms(Type::Dying, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(Type::NullAction, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(14, 78, 2, true, false) == 78);
+static_assert(animation_frame_time_ms(14, 78, 2, true, true) == 97);
+static_assert(animation_frame_time_ms(Type::AttackMove, 78, 2, true, true) == 121);
+
+// Duration by step: only Move and Run take the slide; DamageMove and AttackMove move but take their frames.
+static_assert(action_duration_ms(Type::AttackMove, 3, false, true) == 13 * (78 + 36 + 19)); // the slide is 1261
 
 } // namespace hb::shared::action

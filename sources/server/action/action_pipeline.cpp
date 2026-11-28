@@ -87,10 +87,12 @@ namespace
 		return honest_minimum_ms(client, action) * cost_percent / 100;
 	}
 
-	// The burst allowance for this action: swings get the tighter attack_burst_allowance_ms (action_state.h).
+	// The burst allowance for this action, from its burst column: swings get the tighter attack_burst_allowance_ms
+	// (action_state.h); an id with no row the normal one.
 	uint32_t burst_allowance_for(int action)
 	{
-		return (action == Type::Attack || action == Type::AttackMove) ? attack_burst_allowance_ms : burst_allowance_ms;
+		const act::action_def* row = act::find_def(action);
+		return (row != nullptr && row->burst == act::burst_kind::attack) ? attack_burst_allowance_ms : burst_allowance_ms;
 	}
 
 	// The one timing gate (HH-0202): the server-clock budget. The client's time_ms is not read; network jitter and

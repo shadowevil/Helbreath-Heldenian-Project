@@ -6282,29 +6282,12 @@ const CMagic* CGame::magic_config(int index) const
 
 namespace
 {
-	// The Type:: action an entry op stands for on the client (set_owner, the animation tables).
+	// The Type:: action an entry op stands for on the client (set_owner, the animation tables): the row whose wire_op
+	// it is. appear, leave, count and any unknown op have no row and stand for stop.
 	short action_of(hb::net::entity_op::type op)
 	{
-		namespace entity_op = hb::net::entity_op;
-		switch (op)
-		{
-		case entity_op::stop: return Type::stop;
-		case entity_op::move: return Type::Move;
-		case entity_op::run: return Type::Run;
-		case entity_op::attack: return Type::Attack;
-		case entity_op::magic: return Type::Magic;
-		case entity_op::get_item: return Type::GetItem;
-		case entity_op::damage: return Type::Damage;
-		case entity_op::damage_move: return Type::DamageMove;
-		case entity_op::attack_move: return Type::AttackMove;
-		case entity_op::dying: return Type::Dying;
-		case entity_op::state: return Type::NullAction;
-		case entity_op::appear:
-		case entity_op::leave:
-		case entity_op::count:
-			break;
-		}
-		return Type::stop;
+		const hb::shared::action::action_def* row = hb::shared::action::find_def_by_wire_op(op);
+		return row != nullptr ? static_cast<short>(row->id) : static_cast<short>(Type::stop);
 	}
 
 	// A refused EntityUpdates frame: journaled every time (Debug), logged once per reason per process.

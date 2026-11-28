@@ -5,6 +5,7 @@
 #include "combat_manager.h"
 #include "object_id_range.h"
 #include "packet/shared_packets.h"
+#include "game/action/action_def.h"
 #include "game/action/action_result.h"
 #include "log.h"
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <span>
 
 namespace shared_net = hb::shared::net;
-namespace action_type = hb::shared::action::Type;
 namespace sentinel = hb::shared::action::Sentinel;
 namespace damage_flag = hb::shared::action::damage_flag;
 namespace owner_class = hb::shared::owner_class;
@@ -49,26 +49,14 @@ bool holds_tile(const CClient& viewer, int map_index, int x, int y)
 namespace
 {
 
-// The entry op of an event. The values differ from Type:: (Dying is 10 there, state is 10 here), so it is a map.
+// The entry op of an event: an action's wire_op column (the values differ from Type::, Dying is 10 there and state
+// is 10 here), or appear and leave for the EventLog Confirm and Reject.
 std::optional<entity_op::type> op_for(uint16_t msg_type)
 {
-	switch (msg_type)
-	{
-	case action_type::stop: return entity_op::stop;
-	case action_type::Move: return entity_op::move;
-	case action_type::Run: return entity_op::run;
-	case action_type::Attack: return entity_op::attack;
-	case action_type::Magic: return entity_op::magic;
-	case action_type::GetItem: return entity_op::get_item;
-	case action_type::Damage: return entity_op::damage;
-	case action_type::DamageMove: return entity_op::damage_move;
-	case action_type::AttackMove: return entity_op::attack_move;
-	case action_type::Dying: return entity_op::dying;
-	case action_type::NullAction: return entity_op::state;
-	case shared_net::MsgType::Confirm: return entity_op::appear;
-	case shared_net::MsgType::Reject: return entity_op::leave;
-	default: return std::nullopt;
-	}
+	if (msg_type == shared_net::MsgType::Confirm) return entity_op::appear;
+	if (msg_type == shared_net::MsgType::Reject) return entity_op::leave;
+	if (const hb::shared::action::action_def* row = hb::shared::action::find_def(msg_type)) return row->wire_op;
+	return std::nullopt;
 }
 
 // The owner itself hears about its own idle state, damage, death and entering view.
