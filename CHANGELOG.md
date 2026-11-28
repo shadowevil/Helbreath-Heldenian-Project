@@ -530,3 +530,4 @@ GM commands (HH-0261): /begincrusadetotalwar and /endcrusadetotalwar are back (G
 War fix (HH-0257): crusade structures, construction kits (Aresden can now build cannon towers), summoned war units (on the summoner's side) and Heldenian towers and gates find their monsters again; players can no longer summon generators or mana stones.
 War fix (HH-0260): scheduled crusades start again, every week on their scheduled days (at most one per day).
 Server fix (HH-0262): a refused construction kit and every Heldenian start no longer use up a map's monster slots; the kit's placement check now scans the right rows.
+Monsters (HH-0257): the random spawners now produce every monster they list; Giant Ants, Orc Mages, Scorpions, Amphis, golems, Trolls, Ogres and others appear where they never did before.

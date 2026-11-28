@@ -7787,23 +7787,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 }
 
-int CGame::get_npc_config_id_by_name(const char* npc_name) const
-{
-	if (npc_name == nullptr || npc_name[0] == 0) return -1;
-	// Stored names are truncated to NpcNameLen - 1 characters, so compare at that width.
-	constexpr size_t max_len = hb::shared::limits::NpcNameLen - 1;
-	const std::string_view wanted(npc_name, strnlen(npc_name, max_len));
-	for (int i = 0; i < MaxNpcTypes; i++) {
-		if (m_npc_config_list[i] != 0) {
-			const char* stored = m_npc_config_list[i]->m_npc_name;
-			if (wanted == std::string_view(stored, strnlen(stored, max_len))) {
-				return i;
-			}
-		}
-	}
-	return -1;
-}
-
 // Returns the npc_id of the one config row with this npc_type (and this side, unless side is -1).
 // No row, or more than one, returns -1 with a warning.
 int CGame::find_npc_config_id(short npc_type, char side) const

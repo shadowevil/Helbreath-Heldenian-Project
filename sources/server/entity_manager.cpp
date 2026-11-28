@@ -3013,7 +3013,7 @@ void CEntityManager::remove_from_active_list(int entity_handle)
 void CEntityManager::process_random_spawns(int map_index)
 {
 	int naming_value, result;
-	char npc_name[hb::shared::limits::NpcNameLen], cName_Master[11];
+	char cName_Master[11];
 	bool firm_berserk, is_special_event = false;
 
 	if (m_game == nullptr || m_game->m_on_exit_process) return;
@@ -3030,7 +3030,7 @@ void CEntityManager::process_random_spawns(int map_index)
 			if ((m_game->m_middleland_map_index != -1) && (m_game->m_middleland_map_index == i) && (m_game->m_is_crusade_mode )) break;
 
 			naming_value = m_map_list[i]->get_empty_naming_value();
-			int mob_dice_sides = 0, total_mob = 0, npc_id = 0;
+			int mob_dice_sides = 0, total_mob = 0, notify_type = 0;
 			bool master = false;
 			int pX = 0, pY = 0;
 			int prob_sa = 0, kind_sa = 0, npc_config_id = 0;
@@ -3039,8 +3039,6 @@ void CEntityManager::process_random_spawns(int map_index)
 				sprintf(cName_Master, "XX%d", naming_value);
 				cName_Master[0] = '_';
 				cName_Master[1] = i + 65;
-
-				std::memset(npc_name, 0, sizeof(npc_name));
 
 				firm_berserk = false;
 				is_special_event = false;
@@ -3657,53 +3655,84 @@ void CEntityManager::process_random_spawns(int map_index)
 				}
 
 				// Random monster spawn attribute table
-				// {result_id, name, npc_id, prob_sa, kind_sa, mob_dice_sides}
+				// {result_id, config_id, notify_type, prob_sa, kind_sa, mob_dice_sides}
+				// config_id: npc_id of the npc_configs row to spawn (-1 = no row, the spawn is skipped)
+				// notify_type: npc_type sent in Notify::SpawnEvent (-1 = no announcement)
 				// mob_dice_sides: >0 = dice(1,N)-1, <0 = fixed abs value, 0 = fixed 0
-				struct random_spawn_info { int id; const char* name; int npc_id; int prob_sa; int kind_sa; int mob_dice; };
+				struct random_spawn_info { int id; int config_id; int notify_type; int prob_sa; int kind_sa; int mob_dice; };
 				static constexpr random_spawn_info spawn_table[] = {
-					{ 1, "Slime",            10,  5, 1,  5}, { 2, "Giant-Ant",       16, 10, 2,  5},
-					{ 3, "Orc",              14, 15, 1,  5}, { 4, "Zombie",           18, 15, 3,  3},
-					{ 5, "Skeleton",         11, 35, 8,  3}, { 6, "Orc-Mage",         14, 30, 7,  3},
-					{ 7, "Scorpion",         17, 15, 3,  3}, { 8, "Stone-Golem",      12, 25, 5,  2},
-					{ 9, "Cyclops",          13, 35, 8,  2}, {10, "Amphis",            22, 20, 3,  5},
-					{11, "Clay-Golem",       23, 20, 5,  3}, {12, "Troll",             28, 25, 3,  5},
-					{13, "Orge",             29, 25, 1,  3}, {14, "Hellbound",         27, 25, 8,  2},
-					{15, "Liche",            30, 30, 8,  3}, {16, "Demon",             31, 20, 8,  2},
-					{17, "Unicorn",          32, 35, 7,  2}, {18, "WereWolf",          33, 25, 1,  5},
-					{19, "YB-Aresden",       -1, 15, 1,  2}, {20, "YB-Elvine",        -1, 15, 1,  2},
-					{21, "Gagoyle",          52, 20, 8,  5}, {22, "Beholder",          53, 20, 5,  2},
-					{23, "Dark-Elf",         54, 20, 3,  2}, {24, "Rabbit",            -1,  5, 1,  4},
-					{25, "Cat",              -1, 10, 2,  2}, {26, "Giant-Frog",        57, 10, 2,  3},
-					{27, "Mountain-Giant",   58, 25, 1,  3}, {28, "Ettin",             59, 20, 8,  3},
-					{29, "Cannibal-Plant",   60, 20, 5,  5}, {30, "Rudolph",           -1, 20, 5,  3},
-					{31, "Ice-Golem",        65, 35, 8,  3}, {32, "DireBoar",          62, 20, 5, -1},
-					{33, "Frost",            63, 30, 8, -1}, {34, "Stalker",           48, 20, 1, -1},
-					{35, "Hellclaw",         49, 20, 1, -1}, {36, "Wyvern",            66, 20, 1, -1},
-					{37, "Fire-Wyvern",      -1, 20, 1, -1}, {38, "Barlog",            -1, 20, 1, -1},
-					{39, "Tentocle",         -1, 20, 1, -1}, {40, "Centaurus",         -1, 20, 1, -1},
-					{41, "Giant-Lizard",     -1, 20, 1, -1}, {42, "Minotaurs",         -1, 20, 1,  3},
-					{43, "Tentocle",         -1, 20, 1, -1}, {44, "Claw-Turtle",       -1, 20, 1,  3},
-					{45, "Giant-Crayfish",   -1, 20, 1, -1}, {46, "Giant-Plant",       -1, 20, 1,  0},
-					{47, "MasterMage-Orc",   -1, 20, 1,  0}, {48, "Nizie",             -1, 20, 1,  0},
-					{49, "Tigerworm",        50, 20, 1,  0}, {50, "Giant-Plant",       -1, 20, 1,  0},
-					{51, "Abaddon",          -1, 20, 1,  0}, {52, "YW-Aresden",        -1, 15, 1,  0},
-					{53, "YW-Elvine",        -1, 15, 1,  0}, {54, "YY-Aresden",        -1, 15, 1,  0},
-					{55, "YY-Elvine",        -1, 15, 1,  0}, {56, "XB-Aresden",        -1, 15, 1,  0},
-					{57, "XB-Elvine",        -1, 15, 1,  0}, {58, "XW-Aresden",        -1, 15, 1,  0},
-					{59, "XW-Elvine",        -1, 15, 1,  0}, {60, "XY-Aresden",        -1, 15, 1,  0},
-					{61, "XY-Elvine",        -1, 15, 1,  0},
+					{  1,   0, 10,  5, 1,  5 },  // Slime
+					{  2,   3, 16, 10, 2,  5 },  // Giant-Ant
+					{  3,   5, 14, 15, 1,  5 },  // Orc
+					{  4,   8, 18, 15, 3,  3 },  // Zombie
+					{  5,  10, 11, 35, 8,  3 },  // Skeleton
+					{  6,  11, 14, 30, 7,  3 },  // Orc-Mage
+					{  7,   9, 17, 15, 3,  3 },  // Scorpion
+					{  8,  13, 12, 25, 5,  2 },  // Stone-Golem
+					{  9,  18, 13, 35, 8,  2 },  // Cyclops
+					{ 10,   4, 22, 20, 3,  5 },  // Amphis
+					{ 11,  12, 23, 20, 5,  3 },  // Clay-Golem
+					{ 12,  17, 28, 25, 3,  5 },  // Troll
+					{ 13,  22, 29, 25, 1,  3 },  // Orge
+					{ 14,  14, 27, 25, 8,  2 },  // Hellbound
+					{ 15,  28, 30, 30, 8,  3 },  // Liche
+					{ 16,  36, 31, 20, 8,  2 },  // Demon
+					{ 17,  37, 32, 35, 7,  2 },  // Unicorn
+					{ 18,  30, 33, 25, 1,  5 },  // WereWolf
+					{ 19,  91, -1, 15, 1,  2 },  // YB-Aresden
+					{ 20,  92, -1, 15, 1,  2 },  // YB-Elvine
+					{ 21,  38, 52, 20, 8,  5 },  // Gagoyle
+					{ 22,  20, 53, 20, 5,  2 },  // Beholder
+					{ 23,  31, 54, 20, 3,  2 },  // Dark-Elf
+					{ 24,   1, -1,  5, 1,  4 },  // Rabbit
+					{ 25,   2, -1, 10, 2,  2 },  // Cat
+					{ 26,  15, 57, 10, 2,  3 },  // Giant-Frog
+					{ 27,  23, 58, 25, 1,  3 },  // Mountain-Giant
+					{ 28,  35, 59, 20, 8,  3 },  // Ettin
+					{ 29,  21, 60, 20, 5,  5 },  // Cannibal-Plant
+					{ 30,  16, -1, 20, 5,  3 },  // Rudolph
+					{ 31,  19, 65, 35, 8,  3 },  // Ice-Golem
+					{ 32,  24, 62, 20, 5, -1 },  // DireBoar
+					{ 33,  32, 63, 30, 8, -1 },  // Frost
+					{ 34,  29, 48, 20, 1, -1 },  // Stalker
+					{ 35,  44, 49, 20, 1, -1 },  // Hellclaw
+					{ 36,  46, 66, 20, 1, -1 },  // Wyvern
+					{ 37,  47, -1, 20, 1, -1 },  // Fire-Wyvern
+					{ 38,  -1, -1, 20, 1, -1 },  // Barlog: no such NPC in 3.82's NPC.cfg or our npc_configs
+					{ 39,  25, -1, 20, 1, -1 },  // Tentocle
+					{ 40,  39, -1, 20, 1, -1 },  // Centaurus
+					{ 41,  40, -1, 20, 1, -1 },  // Giant-Lizard
+					{ 42,  42, -1, 20, 1,  3 },  // Minotaurs
+					{ 43,  25, -1, 20, 1, -1 },  // Tentocle
+					{ 44,  33, -1, 20, 1,  3 },  // Claw-Turtle
+					{ 45,  26, -1, 20, 1, -1 },  // Giant-Crayfish
+					{ 46,  -1, -1, 20, 1,  0 },  // Giant-Plant: no such NPC in 3.82's NPC.cfg either (nearest is Giant-Tree, type 76; not assumed)
+					{ 47,  41, -1, 20, 1,  0 },  // MasterMage-Orc
+					{ 48,  43, -1, 20, 1,  0 },  // Nizie
+					{ 49,  45, 50, 20, 1,  0 },  // Tigerworm
+					{ 50,  -1, -1, 20, 1,  0 },  // Giant-Plant
+					{ 51,  48, -1, 20, 1,  0 },  // Abaddon
+					{ 52,  93, -1, 15, 1,  0 },  // YW-Aresden
+					{ 53,  94, -1, 15, 1,  0 },  // YW-Elvine
+					{ 54,  95, -1, 15, 1,  0 },  // YY-Aresden
+					{ 55,  96, -1, 15, 1,  0 },  // YY-Elvine
+					{ 56,  85, -1, 15, 1,  0 },  // XB-Aresden
+					{ 57,  86, -1, 15, 1,  0 },  // XB-Elvine
+					{ 58,  87, -1, 15, 1,  0 },  // XW-Aresden
+					{ 59,  88, -1, 15, 1,  0 },  // XW-Elvine
+					{ 60,  89, -1, 15, 1,  0 },  // XY-Aresden
+					{ 61,  90, -1, 15, 1,  0 },  // XY-Elvine
 				};
 
-				std::memset(npc_name, 0, sizeof(npc_name));
 				// Default values (Orc)
-				strcpy(npc_name, "Orc");
-				npc_id = 14;
+				npc_config_id = 5;
+				notify_type = 14;
 				prob_sa = 15; kind_sa = 1;
 
 				for (const auto& entry : spawn_table) {
 					if (entry.id == result) {
-						strcpy(npc_name, entry.name);
-						npc_id = entry.npc_id;
+						npc_config_id = entry.config_id;
+						notify_type = entry.notify_type;
 						prob_sa = entry.prob_sa;
 						kind_sa = entry.kind_sa;
 						mob_dice_sides = entry.mob_dice;
@@ -3711,7 +3740,6 @@ void CEntityManager::process_random_spawns(int map_index)
 					}
 				}
 
-				npc_config_id = m_game->get_npc_config_id_by_name(npc_name);
 				char sa = 0;
 				if (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
 					sa = m_game->get_special_ability(kind_sa);
@@ -3797,8 +3825,8 @@ void CEntityManager::process_random_spawns(int map_index)
 					if ((result != 35) && (result != 36) && (result != 37) && (result != 49) 
 						&& (result != 51) && (result != 15) && (result != 16) && (result != 21)) total_mob = 12;
 					for (int x = 1; x < MaxClients; x++)
-					if ((npc_id != -1) && (m_game->m_client_list[x] != nullptr) && (m_game->m_client_list[x]->m_is_init_complete )) {
-						m_game->send_notify_msg(0, x, Notify::SpawnEvent, pX, pY, npc_id, 0, 0, 0);
+					if ((notify_type != -1) && (m_game->m_client_list[x] != nullptr) && (m_game->m_client_list[x]->m_is_init_complete )) {
+						m_game->send_notify_msg(0, x, Notify::SpawnEvent, pX, pY, notify_type, 0, 0, 0);
 					}
 					break;
 
