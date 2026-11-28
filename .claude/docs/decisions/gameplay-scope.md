@@ -57,3 +57,24 @@
 - Quote: "We can actually remove observer mode - I will eventually want to add it in but correctly" (asked after a review found the leftover observer camera kept a sub-pixel offset; on "Unless you think it's complete already?", it was not: the 2.20 admin /setobservermode toggle is gone, so nothing can turn it on).
 - Decided: the leftover observer mode is taken out of the client and the server. A correct observer mode is a later feature, designed fresh.
 - Recorded in: HH-0246.
+
+## d-068 The 3.82 NPC content stays and its lookups are fixed
+
+- Date: 2026-11-28.
+- Quote: "Keep all, fix lookups" (answering whether to keep the 3.82-only war units 82-89, the random-spawn entries 34-61 and the crusade invasion mobs XB..YY, all of which fail their NPC config lookup today).
+- Decided: these stay. Their lookups are repointed to the right npc_configs rows together with the 2.20 ones.
+- Recorded in: HH-0257.
+
+## d-069 Fix our code; 2.20 bugs are not kept on purpose
+
+- Date: 2026-11-28.
+- Quote: "Don't worry about 2.20 only fix out code" (answering whether to keep the 2.20 `CGT-Aresen` typo that stopped Aresden construction kits building cannon towers).
+- Decided: a fault that is in the 2.20 code too is fixed in ours, not kept as original behaviour. Aresden kits build cannon towers.
+- Recorded in: HH-0257.
+
+## d-070 God's Hand Knight fights for the summoner's side
+
+- Date: 2026-11-28.
+- Quote: "Summoner's side" (answering how GHK and GHKABS, side 2 in the 3.82 config, should work when Aresden summons them).
+- Decided: a summoned GHK or GHKABS takes the commander's side, like the other war units.
+- Recorded in: HH-0257.

@@ -96,3 +96,6 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, title - scope; side
 - d-059 Monsters casting the ice line spell (Blizzard) pay the mana and deal its damage (3.82 port). Read before changing NPC magic.
 - d-060 No elemental damage system; one general magic resist, poison and freeze only. Read before adding any element damage or resist.
 - d-065 Observer mode is removed until it is rebuilt properly as its own feature. Read before adding any spectator or observer camera.
+- d-068 The 3.82 NPC content (war units 82-89, spawn entries 34-61, invasion mobs) stays; its lookups are fixed. Read before removing 3.82 NPC content.
+- d-069 Bugs present in 2.20 too are fixed in our code, not kept as original behaviour. Read before keeping a 2.20 quirk.
+- d-070 A summoned God's Hand Knight takes the summoner's side. Read before changing war-unit sides.
