@@ -468,7 +468,8 @@ void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 	publish_entity(game, subject, *op, event, (subject.owner_type == owner_class::Player) && owner_receives(*op));
 }
 
-// No caller in C1: used by C2 (the visibility triggers, HH-0251)
+// One viewer against one subject; reconcile_subject and reconcile_viewer cover today's triggers, so this has no
+// caller yet (kept for single-pair triggers, e.g. spell invisibility if it becomes an interest test, HH-0248 Q1)
 bool reconcile(CGame& game, int viewer_h, action::entity_ref subject)
 {
 	CClient* viewer = game.m_client_list[viewer_h];
@@ -553,12 +554,6 @@ void send_full_object(CGame& game, int viewer_h, action::entity_ref subject)
 
 	if (append_appear(game, viewer_h, *who, make_body(game, *who), who->killed, next_key()))
 		mark_known(*viewer, viewer_h, who->ref);
-}
-
-void reintroduce_player(CGame& game, int owner_h)
-{
-	reconcile_subject(game, {owner_h, owner_class::Player});
-	publish_entity(game, {owner_h, owner_class::Player}, entity_op::state, {}, true);
 }
 
 void flush(CGame& game)

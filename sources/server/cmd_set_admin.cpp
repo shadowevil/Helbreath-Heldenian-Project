@@ -11,22 +11,16 @@
 #include "entity_stream.h"
 using namespace hb::server::config;
 
-// Sets an online player's admin level. Whether an invisible admin is seen depends on the viewer's level, so the
-// viewers are re-run (HH-0241): the leave goes out BEFORE the level changes, while hidden_from still matches the old
-// level, then the player is reintroduced to whoever may see it at the new one (the /invis path, HH-0240).
+// Sets an online player's admin level. Whether an invisible admin is seen depends on the viewer's level, so after the
+// change both sides are re-run through the known set (HH-0241): the player as a subject when it is invisible (who sees
+// it now), and as a viewer always (whom it sees now, since its level decides which invisible admins it may see).
 static void apply_online_admin_level(CGame* game, int client_h, int admin_level)
 {
 	CClient* client = game->m_client_list[client_h];
+	client->m_admin_level = admin_level;
 	if (client->m_is_admin_invisible)
-	{
-		game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, hb::shared::net::MsgType::Reject, 0, 0, 0);
-		client->m_admin_level = admin_level;
-		hb::server::entity_stream::reintroduce_player(*game, client_h);
-	}
-	else
-	{
-		client->m_admin_level = admin_level;
-	}
+		hb::server::entity_stream::reconcile_subject(*game, {client_h, hb::shared::owner_class::Player});
+	hb::server::entity_stream::reconcile_viewer(*game, client_h);
 }
 
 void CmdSetAdmin::execute(CGame* game, const char* args)

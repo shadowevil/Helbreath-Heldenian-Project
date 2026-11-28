@@ -520,3 +520,4 @@ Network (HH-0207): nearby player and monster updates now travel as one batched m
 Debug tooling (HH-0247): journal records for why an entity is placed, skipped or dropped on the map, and bridge tile/cell_dump queries; Debug builds only.
 Client fix (HH-0250): a monster or player whose position the client had cached stale is now placed when its details arrive, instead of staying invisible until a later retry.
 Server (HH-0249, d-067): the server now tracks which players and monsters each client knows, sends an entity's full details only when a client first sees it, and short updates only to clients that already know it.
+Admins (HH-0251): /invis and changing an online admin's level now update who sees whom at once, for the admin and for the player whose level changed.

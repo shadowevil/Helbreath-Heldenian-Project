@@ -12,26 +12,17 @@ bool GameCmdInvis::execute(CGame* game, int client_h, const char* args)
 	if (client == nullptr)
 		return true;
 
-	if (client->m_is_admin_invisible)
-	{
-		// Toggle OFF: the viewers it was hidden from hold no such entity, so it re-enters their view with its body
-		client->m_is_admin_invisible = false;
-		hb::server::entity_stream::reintroduce_player(*game, client_h);
+	// The flag is set first: reconcile_subject then gives a leave to every viewer that may no longer see the player and
+	// the body to every viewer that may now, and the state refreshes the invisible + GM status for the viewers that
+	// kept it (and the owner).
+	const bool now_invisible = !client->m_is_admin_invisible;
+	client->m_is_admin_invisible = now_invisible;
+	const hb::server::action::entity_ref self{client_h, hb::shared::owner_class::Player};
+	hb::server::entity_stream::reconcile_subject(*game, self);
+	hb::server::entity_stream::publish(*game, self, {hb::shared::action::Type::NullAction});
 
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Admin invisibility disabled.");
-	}
-	else
-	{
-		// Toggle ON: leave every viewer's view BEFORE setting the flag, or hidden_from would filter the leave out
-		game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
-
-		client->m_is_admin_invisible = true;
-
-		// Higher-level admins (and the owner) get it back, flagged invisible + GM
-		hb::server::entity_stream::reintroduce_player(*game, client_h);
-
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Admin invisibility enabled.");
-	}
+	game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
+		now_invisible ? "Admin invisibility enabled." : "Admin invisibility disabled.");
 
 	return true;
 }

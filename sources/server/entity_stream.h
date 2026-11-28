@@ -108,10 +108,6 @@ void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject);
 // out of the viewer's interest or is hidden from it.
 void send_full_object(CGame& game, int viewer_h, action::entity_ref subject);
 
-// Re-introduces a player whom some viewers may not hold (admin invisibility toggled): reconcile_subject, then a state
-// to every knower and the owner (its own status) (HH-0240).
-void reintroduce_player(CGame& game, int owner_h);
-
 // Sends every open batch, in the order the clients opened them. Send failures are logged, never acted on: a dead
 // socket is cleaned up by its own read path.
 void flush(CGame& game);
