@@ -285,7 +285,7 @@ static_assert(find_def(-1) == nullptr);
 // The shared columns (HH-0265 C2), each pinned to the switch or literal it replaced (2026-11-28): the names are the
 // old animations.json keys, wire_op the old server op_for / client action_of maps, and frame_mod, budget_rule and
 // burst the cases of the old animation_frame_time_ms, honest_minimum_ms and burst_allowance_for switches.
-// C7 shrinks TotalAction to this count; change the size check then.
+// The client's TotalAction is deduced from the named rows (action_id_client.h); a new row changes this size check.
 static_assert(action_defs.size() == 11);
 
 namespace action_def_checks

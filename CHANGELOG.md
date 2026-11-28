@@ -539,3 +539,4 @@ Internal (HH-0265 C3): the server runs each player action through one handler ta
 Internal (HH-0265 C4): the client's action lock, request shape, movement lists, tile placement and cast cancel read the shared action table; no gameplay change.
 Internal (HH-0265 C5): the client draws, highlights and reacts to each action through one handler table; no gameplay change.
 Internal (HH-0265 C6): the client runs each requested action (step, swing, dash, pick up, cast) through the handler table; no gameplay change.
+Internal (HH-0265 C7): the client's action count is deduced from the shared table (15 -> 11); the agent bridge reads the table; docs say how to add an action.

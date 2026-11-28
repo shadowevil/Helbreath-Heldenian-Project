@@ -43,6 +43,8 @@ Abstract interfaces (`IRenderer`, `IWindow`, `ISprite`, `IBitmapFont`) with SFML
 
 Frame pacing, tile batch and sub-pixel camera (HH-0239): `.claude/docs/architecture/frame-pacing-and-camera.md`; read before touching the main loop, frame cap, ground-tile drawing, the camera or the world composite.
 
+Adding or changing a player action (shared row, server and client handler rows, compile-time checks, wire op and `protocol_version`): `.claude/docs/architecture/adding-an-action.md`; read before touching `action_def.h` or the action handler tables.
+
 ### Entity System
 - `CPlayer` — Full player state. `CPlayerRenderer`/`CNpcRenderer` — separated rendering.
 - `AnimationState` — 10 animation types with frame timing.

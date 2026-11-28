@@ -19,6 +19,7 @@
 #include "teleport_manager.h"
 #include "cursor_target.h"
 #include "action_id.h"
+#include "game/action/action_def.h"
 #include "owner_type.h"
 #include "map_data.h"
 #include "frame_trace.h"
@@ -2721,7 +2722,7 @@ namespace hb::client
 			player.m_Controller.set_destination(static_cast<short>(goal_x), static_cast<short>(goal_y));
 			player.m_Controller.calculate_player_turn(player.m_player_x, player.m_player_y, active_game.m_map_data.get());
 		}
-		else if (command == hb::shared::action::Type::Move || command == hb::shared::action::Type::Run)
+		else if (hb::shared::action::is_step(command))
 		{
 			player.m_Controller.set_destination(static_cast<short>(goal_x), static_cast<short>(goal_y));
 		}
@@ -2818,8 +2819,7 @@ namespace hb::client
 			stop_walking();
 			finish_walk("blocked", "no step led nearer for 2.5 s");
 		}
-		else if ((command != hb::shared::action::Type::Move && command != hb::shared::action::Type::Run
-				&& command != hb::shared::action::Type::stop)
+		else if ((!hb::shared::action::is_step(command) && command != hb::shared::action::Type::stop)
 			|| controller.get_destination_x() != job.goal_x || controller.get_destination_y() != job.goal_y)
 		{
 			// someone else (the player, a click) took the controller or moved the destination
