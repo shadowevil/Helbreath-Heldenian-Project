@@ -1,7 +1,7 @@
 {
   "id": "HH-0271",
   "summary": "W1 shop authority: stock, NPC proximity, quantity cap",
-  "status": "open",
+  "status": "in_progress",
   "severity": "critical",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-28T20:59:38Z",
+  "updated": "2026-11-28T21:00:17Z",
   "links": {
     "commits": [],
     "files": [],

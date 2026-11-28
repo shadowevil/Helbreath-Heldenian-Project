@@ -1,7 +1,7 @@
 {
   "id": "HH-0270",
   "summary": "W1 combat authority: dash attack type, melee reach, attack types, precast tie, paralysis",
-  "status": "open",
+  "status": "in_progress",
   "severity": "critical",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:37Z",
-  "updated": "2026-11-28T20:59:37Z",
+  "updated": "2026-11-28T21:00:16Z",
   "links": {
     "commits": [],
     "files": [],
