@@ -532,3 +532,4 @@ War fix (HH-0260): scheduled crusades start again, every week on their scheduled
 Server fix (HH-0262): a refused construction kit and every Heldenian start no longer use up a map's monster slots; the kit's placement check now scans the right rows.
 Monsters (HH-0257): the random spawners now produce every monster they list; Giant Ants, Orc Mages, Scorpions, Amphis, golems, Trolls, Ogres and others appear where they never did before.
 Security fix (HH-0264): war units can only be summoned during a crusade, and the free 3.82 war units can no longer be summoned at all.
+Data fix (HH-0258): the crusade invasion units show their own names (XB-, XW-, XY-, YB-, YW-, YY- Aresden/Elvine) instead of all being called Catapult; the Abaddon map's apocalypse boss points at Abaddon.
