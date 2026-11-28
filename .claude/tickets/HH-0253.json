@@ -1,7 +1,7 @@
 {
   "id": "HH-0253",
   "summary": "HH-0248 C4: ground items and dynamic objects reach every tile the client holds",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:48Z",
-  "updated": "2026-11-28T06:32:48Z",
+  "updated": "2026-11-28T07:22:18Z",
   "links": {
     "commits": [],
     "files": [],
