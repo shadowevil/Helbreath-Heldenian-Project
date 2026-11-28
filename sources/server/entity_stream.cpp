@@ -7,6 +7,7 @@
 #include "packet/shared_packets.h"
 #include "game/action/action_result.h"
 #include "log.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +32,12 @@ bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int v
 	return owner.m_is_admin_invisible && (viewer_h != owner_h) && (viewer.m_admin_level <= owner.m_admin_level);
 }
 
+bool in_interest(const CClient& viewer, int map_index, int x, int y)
+{
+	return (viewer.m_map_index == map_index) && (std::abs(x - viewer.m_x) <= view::RangeX) &&
+		(std::abs(y - viewer.m_y) <= view::CenterY);
+}
+
 namespace
 {
 
@@ -53,43 +60,6 @@ std::optional<entity_op::type> op_for(uint16_t msg_type)
 	case shared_net::MsgType::Confirm: return entity_op::appear;
 	case shared_net::MsgType::Reject: return entity_op::leave;
 	default: return std::nullopt;
-	}
-}
-
-// Whether a viewer gets the whole body with this op. state and appear always carry it; stop, move, run and
-// get_item carry it to the outer ring only, so the client can create an entity it has not seen; the rest never do.
-bool body_rides(entity_op::type op, bool is_near)
-{
-	switch (op)
-	{
-	case entity_op::state:
-	case entity_op::appear:
-		return true;
-	case entity_op::stop:
-	case entity_op::move:
-	case entity_op::run:
-	case entity_op::get_item:
-		return !is_near;
-	default:
-		return false;
-	}
-}
-
-// Ops that move or end an entity reach one ring further out (the buffer for the client's map window).
-int viewer_range(entity_op::type op)
-{
-	switch (op)
-	{
-	case entity_op::appear:
-	case entity_op::leave:
-	case entity_op::move:
-	case entity_op::run:
-	case entity_op::attack_move:
-	case entity_op::damage_move:
-	case entity_op::dying:
-		return view::RangeBuffer;
-	default:
-		return 0;
 	}
 }
 
@@ -137,8 +107,8 @@ hb::net::entity_entry make_entry(entity_op::type op, entity_kind::type kind, std
 	return entry;
 }
 
-// The player body as every viewer shares it; status carries the raw one until a viewer's own is set.
-hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h, bool dead)
+// The player body as every viewer shares it; status carries the raw one and dead is 0 until a viewer's are set.
+hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h)
 {
 	const CClient& owner = *game.m_client_list[owner_h];
 
@@ -147,7 +117,6 @@ hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h, bool dead)
 	std::memcpy(body.name, owner.m_char_name, sizeof(body.name));
 	body.appearance = game.build_broadcast_appearance(owner_h);
 	body.status = owner.m_status;
-	body.dead = dead ? 1 : 0;
 	return body;
 }
 
@@ -177,7 +146,7 @@ hb::shared::entity::PlayerStatus player_status_for(CGame& game, int owner_h, int
 	return status;
 }
 
-hb::net::EntityCreatureBody make_creature_body(const CGame& game, int owner_h, bool dead)
+hb::net::EntityCreatureBody make_creature_body(const CGame& game, int owner_h)
 {
 	const CNpc& owner = *game.m_npc_list[owner_h];
 
@@ -186,34 +155,118 @@ hb::net::EntityCreatureBody make_creature_body(const CGame& game, int owner_h, b
 	std::memcpy(body.name, owner.m_name, sizeof(body.name));
 	body.appearance = owner.m_appearance;
 	body.status = owner.m_status;
-	body.dead = dead ? 1 : 0;
 	return body;
 }
 
-// Whether the viewer is on the map and inside the view rectangle of (x, y), widened by range tiles on every side.
-bool in_view(const CClient& viewer, int map_index, int x, int y, int range)
+std::uint16_t wire_id(action::entity_ref subject)
 {
-	return (viewer.m_map_index == map_index) &&
-		(viewer.m_x >= x - view::RangeX - range) && (viewer.m_x <= x + view::RangeX + range) &&
-		(viewer.m_y >= y - view::RangeY - range) && (viewer.m_y <= y + view::RangeY + range);
+	return static_cast<std::uint16_t>((subject.owner_type == owner_class::Player) ? subject.handle
+		: subject.handle + object_id::NpcMin);
 }
 
-// Calls visit(viewer_h, viewer, is_near) for each client on the map within the view range of (x, y), in the order of
-// the client shortcut list. Near is the inner rectangle whose entries mostly go without the body.
+action::entity_ref ref_of(std::uint16_t id)
+{
+	if (object_id::is_player_id(id)) return {id, owner_class::Player};
+	return {object_id::ToNpcIndex(id), owner_class::Npc};
+}
+
+entity_kind::type kind_of(std::uint16_t id)
+{
+	return object_id::is_player_id(id) ? entity_kind::player : entity_kind::creature;
+}
+
+// A subject as the stream sees it, read once per call. player is set for a player subject only.
+struct subject_view
+{
+	action::entity_ref ref;
+	entity_kind::type kind = entity_kind::player;
+	std::uint16_t id = 0;
+	int map_index = 0;
+	short x = 0;
+	short y = 0;
+	direction dir{};
+	bool killed = false;
+	const CClient* player = nullptr;
+};
+
+// The subject, or nothing when its handle is out of range or its slot is empty. Any owner type but Player is an NPC,
+// as publish has always taken it.
+std::optional<subject_view> view_of(const CGame& game, action::entity_ref subject)
+{
+	if (subject.owner_type == owner_class::Player)
+	{
+		if ((subject.handle <= 0) || (subject.handle >= hb::server::config::MaxClients)) return std::nullopt;
+		const CClient* owner = game.m_client_list[subject.handle];
+		if (owner == nullptr) return std::nullopt;
+		return subject_view{subject, entity_kind::player, wire_id(subject), owner->m_map_index, owner->m_x, owner->m_y,
+			owner->m_dir, owner->m_is_killed, owner};
+	}
+
+	if ((subject.handle <= 0) || (subject.handle >= hb::server::config::MaxNpcs)) return std::nullopt;
+	const CNpc* owner = game.m_npc_list[subject.handle];
+	if (owner == nullptr) return std::nullopt;
+	const action::entity_ref npc{subject.handle, owner_class::Npc};
+	return subject_view{npc, entity_kind::creature, wire_id(npc), owner->m_map_index, owner->m_x, owner->m_y, owner->m_dir,
+		owner->m_is_killed, nullptr};
+}
+
+bool is_self(const subject_view& who, int viewer_h)
+{
+	return (who.player != nullptr) && (who.ref.handle == viewer_h);
+}
+
+// Whether the viewer should hold the subject: in its interest, and not a player hidden from it.
+bool visible_to(const subject_view& who, const CClient& viewer, int viewer_h)
+{
+	if (!in_interest(viewer, who.map_index, who.x, who.y)) return false;
+	return (who.player == nullptr) || !hidden_from(*who.player, who.ref.handle, viewer, viewer_h);
+}
+
+// The body every viewer shares, built once per subject; the per-viewer parts are set by attach_body.
+struct shared_body
+{
+	hb::net::EntityPlayerBody player{};
+	hb::net::EntityCreatureBody creature{};
+};
+
+shared_body make_body(CGame& game, const subject_view& who)
+{
+	shared_body body;
+	if (who.player != nullptr)
+		body.player = make_player_body(game, who.ref.handle);
+	else
+		body.creature = make_creature_body(game, who.ref.handle);
+	return body;
+}
+
+// Puts the subject's whole body on the entry as this viewer sees it.
+void attach_body(CGame& game, hb::net::entity_entry& entry, const subject_view& who, const shared_body& body, int viewer_h,
+	bool dead)
+{
+	entry.has_body = true;
+	if (who.player != nullptr)
+	{
+		entry.player_body = body.player;
+		entry.player_body.dead = dead ? 1 : 0;
+		entry.player_body.status = player_status_for(game, who.ref.handle, viewer_h);
+	}
+	else
+	{
+		entry.creature_body = body.creature;
+		entry.creature_body.dead = dead ? 1 : 0;
+		entry.creature_body.status.relationship = game.m_entity_manager->get_npc_relationship(who.ref.handle, viewer_h);
+	}
+}
+
+// Calls visit(viewer_h, viewer) for each client, in the order of the client shortcut list.
 template <typename visitor>
-void for_each_viewer(CGame& game, int map_index, int x, int y, int range, bool need_init_complete, visitor&& visit)
+void for_each_client(CGame& game, visitor&& visit)
 {
 	for (int slot = 0; game.m_client_shortcut[slot] != 0; slot++)
 	{
 		const int viewer_h = game.m_client_shortcut[slot];
 		CClient* viewer = game.m_client_list[viewer_h];
-		if (viewer == nullptr) continue;
-		if (need_init_complete && !viewer->m_is_init_complete) continue;
-		if (!in_view(*viewer, map_index, x, y, range)) continue;
-
-		const bool is_near = (viewer->m_x >= x - (view::CenterX - 1)) && (viewer->m_x <= x + (view::CenterX - 1)) &&
-			(viewer->m_y >= y - view::CenterY) && (viewer->m_y <= y + view::CenterY);
-		visit(viewer_h, *viewer, is_near);
+		if (viewer != nullptr) visit(viewer_h, *viewer);
 	}
 }
 
@@ -242,9 +295,9 @@ char next_key()
 	return static_cast<char>((rand() % 255) + 1);
 }
 
-// The one place an entity entry is handed to a viewer: encoded, then appended to the viewer's open batch.
-// (The E6 Debug journal hooks here.)
-void append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry, char key)
+// The one place an entity entry is handed to a viewer: encoded, then appended to the viewer's open batch. Returns
+// false when the entry is not valid on the wire and nothing was appended. (The E6 Debug journal hooks here.)
+bool append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry, char key)
 {
 	hb::net::entity_entry_bytes bytes;
 	const std::size_t size = hb::net::encode_entity_entry(entry, bytes);
@@ -254,64 +307,149 @@ void append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry,
 		if (log_due(s_last_drop_ms))
 			hb::logger::log("entity_stream: entry dropped, not valid on the wire: op={} id={} dir={}",
 				static_cast<int>(entry.op), entry.object_id, static_cast<int>(entry.dir));
-		return;
+		return false;
 	}
 
 	auto& socket = *game.m_client_list[viewer_h]->m_socket;
 	if (!socket.has_open_batch()) game.m_entity_batch_dirty.push_back(viewer_h);
+	// A failure here is the close of the full PREVIOUS batch (the cap), and this entry still goes into a new one, so it
+	// is placed. The entries lost with that batch keep their bits: the send only fails when the queue is full or the
+	// socket is dead, which ends the client, and until C3 a client that misses a body recovers through
+	// request_full_object_data.
 	log_send_failure(viewer_h, socket.append_batch_entry(shared_net::MsgId::EntityUpdates,
 		std::span<const std::uint8_t>(bytes.data(), size), hb::net::entity_updates_max_bytes, key));
+	return true;
 }
 
-void publish_player(CGame& game, int owner_h, entity_op::type op, const entity_event& event, bool to_owner)
+// The appear: a stop entry with the whole body. Stop, not the appear op, so the client takes the corpse flag from
+// the body (the appear op places the entity alive).
+bool append_appear(CGame& game, int viewer_h, const subject_view& who, const shared_body& body, bool dead, char key)
 {
-	const CClient* owner = game.m_client_list[owner_h];
-	if (owner == nullptr) return;
-
-	const auto shared = make_entry(op, entity_kind::player, static_cast<std::uint16_t>(owner_h), owner->m_dir,
-		owner->m_x, owner->m_y, event);
-	const auto body = make_player_body(game, owner_h, (op == entity_op::state) && owner->m_is_killed);
-	const char key = next_key();
-
-	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(op), true,
-		[&](int viewer_h, const CClient& viewer, bool is_near)
-		{
-			if (hidden_from(*owner, owner_h, viewer, viewer_h)) return;
-			if (!to_owner && viewer_h == owner_h) return;
-
-			auto entry = shared;
-			entry.has_body = body_rides(op, is_near);
-			if (entry.has_body)
-			{
-				entry.player_body = body;
-				entry.player_body.status = player_status_for(game, owner_h, viewer_h);
-			}
-			append_entry(game, viewer_h, entry, key);
-		});
+	auto entry = make_entry(entity_op::stop, who.kind, who.id, who.dir, who.x, who.y, {});
+	attach_body(game, entry, who, body, viewer_h, dead);
+	return append_entry(game, viewer_h, entry, key);
 }
 
-void publish_npc(CGame& game, int owner_h, entity_op::type op, const entity_event& event)
+// A leave for the id, if the viewer knows it; the bit is cleared.
+void forget(CGame& game, int viewer_h, CClient& viewer, std::uint16_t id, char key)
 {
-	const CNpc* owner = game.m_npc_list[owner_h];
-	if (owner == nullptr) return;
+	if (!viewer.m_known_entities.test(id)) return;
+	hb::net::entity_entry entry;
+	entry.op = entity_op::leave;
+	entry.kind = kind_of(id);
+	entry.object_id = id;
+	append_entry(game, viewer_h, entry, key);
+	viewer.m_known_entities.reset(id);
+}
 
-	const auto shared = make_entry(op, entity_kind::creature, static_cast<std::uint16_t>(owner_h + object_id::NpcMin),
-		owner->m_dir, owner->m_x, owner->m_y, event);
-	const auto body = make_creature_body(game, owner_h, (op == entity_op::state) && owner->m_is_killed);
+// Where the viewer stands with the subject after the one decision of reconcile.
+enum class standing
+{
+	unknown, // not known, and not to be: nothing sent
+	known,   // known and still visible (the viewer's own player always)
+	left,    // was known, is no longer visible: the leave is sent and the bit cleared
+	entered, // visible and not known: the caller sends the body and sets the bit once it is appended
+};
+
+// Admits a subject only to an init-complete viewer (one whose window init data has set up); a leave goes to any
+// knower.
+standing settle(CGame& game, int viewer_h, CClient& viewer, const subject_view& who, char key)
+{
+	if (is_self(who, viewer_h)) return standing::known;
+	const bool known = viewer.m_known_entities.test(who.id);
+	const bool visible = visible_to(who, viewer, viewer_h);
+	if (known)
+	{
+		if (visible) return standing::known;
+		forget(game, viewer_h, viewer, who.id, key);
+		return standing::left;
+	}
+	return (visible && viewer.m_is_init_complete) ? standing::entered : standing::unknown;
+}
+
+// reconcile for a subject that exists. Returns whether it was known before.
+bool reconcile_one(CGame& game, int viewer_h, CClient& viewer, const subject_view& who, char key)
+{
+	switch (settle(game, viewer_h, viewer, who, key))
+	{
+	case standing::entered:
+		if (append_appear(game, viewer_h, who, make_body(game, who), who.killed, key))
+			viewer.m_known_entities.set(who.id);
+		return false;
+	case standing::unknown:
+		return false;
+	default:
+		return true;
+	}
+}
+
+void publish_entity(CGame& game, action::entity_ref subject, entity_op::type op, const entity_event& event, bool to_owner)
+{
+	const auto who = view_of(game, subject);
+	if (!who) return;
+
+	const auto shared = make_entry(op, who->kind, who->id, who->dir, who->x, who->y, event);
+	std::optional<shared_body> body;
+	const auto body_of = [&]() -> const shared_body&
+	{
+		if (!body) body = make_body(game, *who);
+		return *body;
+	};
 	const char key = next_key();
+	// The corpse flag rides a state (the 3.82 rule); an appear or a move body places the entity alive.
+	const bool entry_dead = (op == entity_op::state) && who->killed;
 
-	for_each_viewer(game, owner->m_map_index, owner->m_x, owner->m_y, viewer_range(op), false,
-		[&](int viewer_h, const CClient&, bool is_near)
+	for_each_client(game, [&](int viewer_h, CClient& viewer)
+	{
+		if (is_self(*who, viewer_h))
 		{
+			if (!to_owner || !viewer.m_is_init_complete) return;
 			auto entry = shared;
-			entry.has_body = body_rides(op, is_near);
-			if (entry.has_body)
-			{
-				entry.creature_body = body;
-				entry.creature_body.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
-			}
+			if (hb::net::entity_op_needs_body(op)) attach_body(game, entry, *who, body_of(), viewer_h, entry_dead);
 			append_entry(game, viewer_h, entry, key);
-		});
+			return;
+		}
+		if (op == entity_op::leave)
+		{
+			forget(game, viewer_h, viewer, who->id, key);
+			return;
+		}
+
+		auto entry = shared;
+		switch (settle(game, viewer_h, viewer, *who, key))
+		{
+		case standing::unknown:
+		case standing::left:
+			return;
+		case standing::known:
+			// An appear to a knower refreshes the body (a crop's grown frame, item_manager)
+			if (hb::net::entity_op_needs_body(op)) attach_body(game, entry, *who, body_of(), viewer_h, entry_dead);
+			append_entry(game, viewer_h, entry, key);
+			return;
+		case standing::entered:
+			break;
+		}
+
+		// The viewer has just gained the subject. A dying subject appears as a corpse and the dying entry is dropped;
+		// an op that can carry the body carries it (an entity walking in slides in at the edge); any other op follows
+		// an appear without one.
+		bool placed = false;
+		if ((op == entity_op::dying) || (op == entity_op::appear))
+		{
+			placed = append_appear(game, viewer_h, *who, body_of(), (op == entity_op::dying) || who->killed, key);
+		}
+		else if (!hb::net::entity_op_forbids_body(op))
+		{
+			attach_body(game, entry, *who, body_of(), viewer_h, who->killed);
+			placed = append_entry(game, viewer_h, entry, key);
+		}
+		else
+		{
+			placed = append_appear(game, viewer_h, *who, body_of(), who->killed, key);
+			if (placed) append_entry(game, viewer_h, entry, key);
+		}
+		if (placed) viewer.m_known_entities.set(who->id);
+	});
 }
 
 } // namespace
@@ -327,53 +465,100 @@ void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 				static_cast<int>(subject.owner_type), event.msg_type);
 		return;
 	}
-	if (subject.owner_type == owner_class::Player)
-		publish_player(game, subject.handle, *op, event, owner_receives(*op));
-	else
-		publish_npc(game, subject.handle, *op, event);
+	publish_entity(game, subject, *op, event, (subject.owner_type == owner_class::Player) && owner_receives(*op));
 }
 
-void reintroduce_player(CGame& game, int owner_h)
+// No caller in C1: used by C2 (the visibility triggers, HH-0251)
+bool reconcile(CGame& game, int viewer_h, action::entity_ref subject)
 {
-	publish_player(game, owner_h, entity_op::appear, {}, false);
-	publish_player(game, owner_h, entity_op::state, {}, true);
+	CClient* viewer = game.m_client_list[viewer_h];
+	if (viewer == nullptr) return false;
+	const char key = next_key();
+	if (const auto who = view_of(game, subject)) return reconcile_one(game, viewer_h, *viewer, *who, key);
+
+	const std::uint16_t id = wire_id(subject);
+	const bool was_known = viewer->m_known_entities.test(id);
+	forget(game, viewer_h, *viewer, id, key);
+	return was_known;
+}
+
+void reconcile_subject(CGame& game, action::entity_ref subject)
+{
+	const auto who = view_of(game, subject);
+	const std::uint16_t id = wire_id(subject);
+	const char key = next_key();
+	for_each_client(game, [&](int viewer_h, CClient& viewer)
+	{
+		if (who)
+			reconcile_one(game, viewer_h, viewer, *who, key);
+		else
+			forget(game, viewer_h, viewer, id, key);
+	});
+}
+
+void reconcile_viewer(CGame& game, int viewer_h)
+{
+	CClient* viewer = game.m_client_list[viewer_h];
+	if ((viewer == nullptr) || !viewer->m_is_init_complete) return;
+	const char key = next_key();
+
+	// Every known id first: those now out of interest, hidden or gone leave
+	viewer->m_known_entities.for_each([&](std::uint16_t id)
+	{
+		if (const auto who = view_of(game, ref_of(id)))
+			reconcile_one(game, viewer_h, *viewer, *who, key);
+		else
+			forget(game, viewer_h, *viewer, id, key);
+	});
+
+	// Then every owner and dead owner on the tiles of its interest
+	if ((viewer->m_map_index < 0) || (viewer->m_map_index >= hb::server::config::MaxMaps)) return;
+	const CMap* map = game.m_map_list[viewer->m_map_index];
+	if ((map == nullptr) || (map->m_tile == nullptr)) return;
+	const int x_first = std::max(0, viewer->m_x - view::RangeX);
+	const int x_last = std::min(map->m_size_x - 1, viewer->m_x + view::RangeX);
+	const int y_first = std::max(0, viewer->m_y - view::CenterY);
+	const int y_last = std::min(map->m_size_y - 1, viewer->m_y + view::CenterY);
+	const auto reconcile_owner = [&](short owner_h, char owner_type)
+	{
+		if (owner_h == 0) return;
+		if (const auto who = view_of(game, {owner_h, owner_type})) reconcile_one(game, viewer_h, *viewer, *who, key);
+	};
+	for (int y = y_first; y <= y_last; y++)
+	{
+		for (int x = x_first; x <= x_last; x++)
+		{
+			const CTile& tile = map->m_tile[x + y * map->m_size_x];
+			reconcile_owner(tile.m_owner, tile.m_owner_class);
+			reconcile_owner(tile.m_dead_owner, tile.m_dead_owner_class);
+		}
+	}
+}
+
+void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject)
+{
+	if ((subject.owner_type == owner_class::Player) && (subject.handle == viewer_h)) return;
+	viewer.m_known_entities.set(wire_id(subject));
 }
 
 void send_full_object(CGame& game, int viewer_h, action::entity_ref subject)
 {
-	// Never more than publish would send this viewer: off the map, out of the widest broadcast range (the move ring, so
-	// a request about an id the client has just seen at its edge still passes) or hidden, it gets nothing, as if the id
-	// did not exist. 2.20's RequestFullObjectData had no such check; it is tightened on purpose (HH-0234).
-	const CClient& viewer = *game.m_client_list[viewer_h];
-	const int owner_h = subject.handle;
-	if (subject.owner_type == owner_class::Player)
-	{
-		if ((owner_h == 0) || (owner_h >= hb::server::config::MaxClients)) return;
-		const CClient* owner = game.m_client_list[owner_h];
-		if (owner == nullptr) return;
-		if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return;
-		if (hidden_from(*owner, owner_h, viewer, viewer_h)) return;
+	// Never more than reconcile would admit: off the map, out of interest or hidden, the viewer gets nothing, as if
+	// the id did not exist. 2.20's RequestFullObjectData had no such check; it is tightened on purpose (HH-0234).
+	CClient* viewer = game.m_client_list[viewer_h];
+	if (viewer == nullptr) return;
+	const auto who = view_of(game, subject);
+	// The viewer's own player is never sent: a stop with the body would put its walking character back on the tile
+	if (!who || is_self(*who, viewer_h) || !visible_to(*who, *viewer, viewer_h)) return;
 
-		auto entry = make_entry(entity_op::stop, entity_kind::player, static_cast<std::uint16_t>(owner_h), owner->m_dir,
-			owner->m_x, owner->m_y, {});
-		entry.has_body = true;
-		entry.player_body = make_player_body(game, owner_h, owner->m_is_killed);
-		entry.player_body.status = player_status_for(game, owner_h, viewer_h);
-		append_entry(game, viewer_h, entry, next_key());
-		return;
-	}
+	if (append_appear(game, viewer_h, *who, make_body(game, *who), who->killed, next_key()))
+		mark_known(*viewer, viewer_h, who->ref);
+}
 
-	if ((owner_h <= 0) || (owner_h >= hb::server::config::MaxNpcs)) return;
-	const CNpc* owner = game.m_npc_list[owner_h];
-	if (owner == nullptr) return;
-	if (!in_view(viewer, owner->m_map_index, owner->m_x, owner->m_y, view::RangeBuffer)) return;
-
-	auto entry = make_entry(entity_op::stop, entity_kind::creature, static_cast<std::uint16_t>(owner_h + object_id::NpcMin),
-		owner->m_dir, owner->m_x, owner->m_y, {});
-	entry.has_body = true;
-	entry.creature_body = make_creature_body(game, owner_h, owner->m_is_killed);
-	entry.creature_body.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
-	append_entry(game, viewer_h, entry, next_key());
+void reintroduce_player(CGame& game, int owner_h)
+{
+	reconcile_subject(game, {owner_h, owner_class::Player});
+	publish_entity(game, {owner_h, owner_class::Player}, entity_op::state, {}, true);
 }
 
 void flush(CGame& game)

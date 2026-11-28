@@ -24,6 +24,7 @@
 #include "string_compat.h"
 #include "direction_helpers.h"
 #include "action/action_state.h"
+#include "entity_stream.h"
 using hb::shared::direction::direction;
 using namespace std;
 
@@ -392,6 +393,9 @@ public:
 	uint32_t m_last_gm_immune_notify_time = 0;
 	int m_admin_index = -1;
 	int m_admin_level = 0;
+
+	// The entity wire ids this client holds (HH-0248): set when it is sent an entity's body, cleared with a leave
+	hb::server::entity_stream::known_entities m_known_entities;
 
 	// Block list
 	struct CaseInsensitiveLess {

@@ -1385,6 +1385,10 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 			delete_client(client_h, true, true);
 			return 0;
 		}
+
+		// After the confirm, never before: the client shifts its window on it, and an entry sent earlier for the new
+		// edge would land outside the old core and be wiped by the shift (HH-0248)
+		hb::server::entity_stream::reconcile_viewer(*this, client_h);
 	}
 	else {
 		// The pipeline sends the reject and the NullAction broadcast, and charges the attempt. Hold Object first:
@@ -1937,6 +1941,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	}
 
 	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::reconcile_viewer(*this, client_h);
 
 	// v2.13 
 	if ((memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) &&
@@ -2996,6 +3001,10 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 
 	if (m_client_list[client_h] == 0) return 0;
 
+	// Init data replaces everything the client held (its init() wipes the window), so its known set starts again
+	// from what this writes (HH-0248)
+	m_client_list[client_h]->m_known_entities.clear();
+
 	cp = data + sizeof(hb::net::PacketMapDataHeader);
 	size = sizeof(hb::net::PacketMapDataHeader);
 	tile_exists = 0;
@@ -3024,15 +3033,8 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 				if (tile->m_owner != 0) {
 					if (tile->m_owner_class == hb::shared::owner_class::Player) {
 						if (m_client_list[tile->m_owner] != 0) {
-							if (m_client_list[tile->m_owner]->m_is_admin_invisible &&
-								tile->m_owner != client_h &&
-								m_client_list[client_h]->m_admin_level <= m_client_list[tile->m_owner]->m_admin_level)
-							{
-							}
-							else
-							{
+							if (!hb::server::entity_stream::hidden_from(*m_client_list[tile->m_owner], tile->m_owner, *m_client_list[client_h], client_h))
 								ucHeader = ucHeader | 0x01;
-							}
 						}
 						else {
 							std::snprintf(G_cTxt, sizeof(G_cTxt), "empty player handle: %d", tile->m_owner);
@@ -3047,7 +3049,10 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 				}
 				if (tile->m_dead_owner != 0) {
 					if (tile->m_dead_owner_class == hb::shared::owner_class::Player) {
-						if (m_client_list[tile->m_dead_owner] != 0) ucHeader = ucHeader | 0x02;
+						if (m_client_list[tile->m_dead_owner] != 0) {
+							if (!hb::server::entity_stream::hidden_from(*m_client_list[tile->m_dead_owner], tile->m_dead_owner, *m_client_list[client_h], client_h))
+								ucHeader = ucHeader | 0x02;
+						}
 						else tile->m_dead_owner = 0;
 					}
 					if (tile->m_dead_owner_class == hb::shared::owner_class::Npc) {
@@ -3067,6 +3072,7 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 				size += sizeof(entryHeader);
 
 				if ((ucHeader & 0x01) != 0) {
+					hb::server::entity_stream::mark_known(*m_client_list[client_h], client_h, {tile->m_owner, tile->m_owner_class});
 					switch (tile->m_owner_class) {
 					case hb::shared::owner_class::Player:
 					{
@@ -3094,11 +3100,16 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 				}
 
 				if ((ucHeader & 0x02) != 0) {
+					hb::server::entity_stream::mark_known(*m_client_list[client_h], client_h, {tile->m_dead_owner, tile->m_dead_owner_class});
 					switch (tile->m_dead_owner_class) {
 					case hb::shared::owner_class::Player:
 					{
 						hb::net::PacketMapDataObjectPlayer obj{};
 						fill_player_map_object(obj, tile->m_dead_owner, client_h);
+						if (m_client_list[tile->m_dead_owner]->m_is_admin_invisible) {
+							obj.status.invisibility = true;
+							obj.status.gm_mode = true;
+						}
 						std::memcpy(cp, &obj, sizeof(obj));
 						cp += sizeof(obj);
 						size += sizeof(obj);
@@ -3397,15 +3408,8 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 			if (tile->m_owner != 0) {
 				if (tile->m_owner_class == hb::shared::owner_class::Player) {
 					if (m_client_list[tile->m_owner] != 0) {
-						if (m_client_list[tile->m_owner]->m_is_admin_invisible &&
-							tile->m_owner != client_h &&
-							m_client_list[client_h]->m_admin_level <= m_client_list[tile->m_owner]->m_admin_level)
-						{
-						}
-						else
-						{
+						if (!hb::server::entity_stream::hidden_from(*m_client_list[tile->m_owner], tile->m_owner, *m_client_list[client_h], client_h))
 							ucHeader = ucHeader | 0x01;
-						}
 					}
 					else tile->m_owner = 0;
 				}
@@ -3416,7 +3420,10 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 			}
 			if (tile->m_dead_owner != 0) {
 				if (tile->m_dead_owner_class == hb::shared::owner_class::Player) {
-					if (m_client_list[tile->m_dead_owner] != 0)	ucHeader = ucHeader | 0x02;
+					if (m_client_list[tile->m_dead_owner] != 0) {
+						if (!hb::server::entity_stream::hidden_from(*m_client_list[tile->m_dead_owner], tile->m_dead_owner, *m_client_list[client_h], client_h))
+							ucHeader = ucHeader | 0x02;
+					}
 					else tile->m_dead_owner = 0;
 				}
 				if (tile->m_dead_owner_class == hb::shared::owner_class::Npc) {
@@ -3436,6 +3443,7 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 			size += sizeof(entryHeader);
 
 			if ((ucHeader & 0x01) != 0) {
+				hb::server::entity_stream::mark_known(*m_client_list[client_h], client_h, {tile->m_owner, tile->m_owner_class});
 				switch (tile->m_owner_class) {
 				case hb::shared::owner_class::Player:
 				{
@@ -3467,6 +3475,7 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 			}
 
 			if ((ucHeader & 0x02) != 0) {
+				hb::server::entity_stream::mark_known(*m_client_list[client_h], client_h, {tile->m_dead_owner, tile->m_dead_owner_class});
 				switch (tile->m_dead_owner_class) {
 				case hb::shared::owner_class::Player:
 				{
@@ -3475,6 +3484,10 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 					if (m_client_list[client_h]->m_side != m_client_list[tile->m_dead_owner]->m_side && client_h != tile->m_dead_owner) {
 						obj.status.poisoned = false;
 						obj.status.illusion = false;
+					}
+					if (m_client_list[tile->m_dead_owner]->m_is_admin_invisible) {
+						obj.status.invisibility = true;
+						obj.status.gm_mode = true;
 					}
 					std::memcpy(cp, &obj, sizeof(obj));
 					cp += sizeof(obj);
@@ -8345,6 +8358,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 	}
 
 	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::reconcile_viewer(*this, client_h);
 
 	if ((memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) &&
 		(memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)) {
@@ -10923,6 +10937,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	}
 
 	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::reconcile_viewer(*this, client_h);
 
 	return true;
 }
