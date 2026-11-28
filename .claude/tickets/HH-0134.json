@@ -1,7 +1,7 @@
 {
   "id": "HH-0134",
   "summary": "P3: protocol: move sequence numbers, typed reject reasons, typed event payloads",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-26T15:10:34Z",
-  "updated": "2026-11-27T20:19:32Z",
+  "updated": "2026-11-28T04:25:52Z",
   "links": {
     "commits": [
       "f4c2f2e7",
@@ -23,7 +23,7 @@
       "HH-0130"
     ]
   },
-  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n\n**C6 live check, 2026-11-27 (pm, tester on the deployed Debug pair):** about 150 walk steps all MoveConfirm (17-38 ms, ~316 ms/step), no snaps; melee attack confirmed (seq 154); Magic Missile cast confirmed (seq 10, on an empty tile; an NPC-target cast not done). motion_test bridge: step into a wall -> reject blocked_terrain; into a Slime (allow_occupied) -> reject blocked_entity; 6-step walk burst -> 1 confirm, then too_fast, then bad_origin x4 for the stale requests, one snap back to the server's tile. wait_ms 0 in each, which is by design for these: the burst was caught by the 3.82 client-clock check, not the budget (action_pipeline.cpp budget_wait_ms comment). Evidence: .claude/scratch/tester/deploy_1127/.\n\n**C7 committed, 2026-11-27 (pm):** f4c2f2e7. Opus review PASS WITH FIXES (no must-fix); both should-fixes applied (retry count also resets on a stop and on a new command; wait_ms clamped to 100-2000 ms) and nits; motion_test gains resume:true for T4. Client Debug build 0 errors. Live T3/T4/T9 pending the deploy.\n\n**C7 live, 2026-11-27 (pm), on f4c2f2e7:** T3 verified - wall step: reject blocked_terrain, reconcile glide then=stop, offset fell to 0 over 183 ms in 11 frames, max camera delta 2 px; occupied step (allow_occupied): blocked_entity, glide from 32 px to 0 over 199 ms, then=repath; real race (hb_parallel, 5 rounds): 4 rejects, all glided, 0 snaps, each re-pathed within ~100 ms around the other player. T4 verified - 8-step burst: 1 confirm, too_fast then=wait wait_ms=100, 6 stale bad_origin ignored with no second reconcile, no disconnect; with resume the walk carried on ~101 ms later from the server tile (the resumed walk used Run, a bridge detail). T9 - 72 steps, 0 rejects, median 317 ms per step; the Quick Actions 'off' half is untestable because is_quick_actions_enabled() is hard-coded true. Caveat: the allow_occupied test itself makes a 32 px camera step one frame before the reject (the test places the predicted step into the occupied tile); a normal click never does. Evidence: .claude/scratch/tester/deploy_1127/ (r4_*.png, journal excerpts in the tester report).\n\n**Correction, 2026-11-27 (pm):** G3 S2 was marked done by mistake: the cast motion carries magic_type (C6), but the magic release still goes through CommandCommon with overloaded fields; PacketCommandCastMagic (C8) is not built yet, so G3 S2 is active again. G3 S1 (typed events) moves to HH-0207 as ruled; C9's dead-struct cleanup moves into HH-0207 E5.\n\n**C8 committed, 2026-11-27 (pm):** 942d3e7c. PacketCommandCastMagic (19 bytes: CommandCommon base + target_x, target_y, magic_type 0-99, target_object_id), read with packet_or_refuse; the WithTime magic path removed both sides. Opus review PASS: same values reach player_magic_handler for a legitimate cast; range/config/target checks in player_magic_gate; bridge code Debug-only. protocol_version stays 3: protocol 3 never left this machine (255 commits ahead of origin) and no TEST/PROD build was made since C6 (Coordinator: only Debug builds this session). Scratch client copies must be refreshed before agent tests (a pre-C8 copy would misread casts). Live cast pending the deploy.\n\n**C8 live, 2026-11-27 (pm):** the 19-byte cast is accepted (MP 674 -> 659 -> 641 for spells 1 and 2); a bridge cast with target_id auto-aimed and killed a Rabbit; a UI cast (F7, spell, click NPC) landed once and killed a Slime. Open: later UI casts did not land (tester suspects the combat-mode toggle in begin_cast; unconfirmed) - investigated separately. Remaining HH-0134 work: G3 S1 (typed events) moves to HH-0207 as ruled.\n",
+  "body": "Sequence ids on requests and replies, reject reasons with client reconcile (glide/wait/re-path), typed payloads instead of overloaded v1..v3, the magic target in its own field. Needs a protocol_version bump.\n\n**Done when:** both sides speak the new messages and a rejected move glides back.\n\nPart of HH-0130. Plan: `.claude/design/plans/action-system-overhaul.md`.\n\nSource: user, 2026-11-26.\n\n**User go-ahead, 2026-11-27:** \"Go\" (protocol_version bump approved for this work).\n\n**Coordinator rulings on the plan, 2026-11-27 (pm):** plan at .claude/design/plans/hh-0134-protocol.md. (1) A wire-change cycle (C6, C8) may span the three per-area bak.py guards and commit as one cycle: one build of both sides, one review over the combined diff, one commit. (2) C8 stays on protocol_version 3: these are DEV builds only, none leaves DEV between C6 and C8. (3) Wire struct field names follow the existing packet files (snake_case). (4) Out of scope, filed: server-clock cooldowns HH-0202 (blocks HH-0130), tile index aside HH-0201. Order: C1 shared + C2-C3 server now; C4-C5 client after HH-0173 lands.\n\n**C6 live check, 2026-11-27 (pm, tester on the deployed Debug pair):** about 150 walk steps all MoveConfirm (17-38 ms, ~316 ms/step), no snaps; melee attack confirmed (seq 154); Magic Missile cast confirmed (seq 10, on an empty tile; an NPC-target cast not done). motion_test bridge: step into a wall -> reject blocked_terrain; into a Slime (allow_occupied) -> reject blocked_entity; 6-step walk burst -> 1 confirm, then too_fast, then bad_origin x4 for the stale requests, one snap back to the server's tile. wait_ms 0 in each, which is by design for these: the burst was caught by the 3.82 client-clock check, not the budget (action_pipeline.cpp budget_wait_ms comment). Evidence: .claude/scratch/tester/deploy_1127/.\n\n**C7 committed, 2026-11-27 (pm):** f4c2f2e7. Opus review PASS WITH FIXES (no must-fix); both should-fixes applied (retry count also resets on a stop and on a new command; wait_ms clamped to 100-2000 ms) and nits; motion_test gains resume:true for T4. Client Debug build 0 errors. Live T3/T4/T9 pending the deploy.\n\n**C7 live, 2026-11-27 (pm), on f4c2f2e7:** T3 verified - wall step: reject blocked_terrain, reconcile glide then=stop, offset fell to 0 over 183 ms in 11 frames, max camera delta 2 px; occupied step (allow_occupied): blocked_entity, glide from 32 px to 0 over 199 ms, then=repath; real race (hb_parallel, 5 rounds): 4 rejects, all glided, 0 snaps, each re-pathed within ~100 ms around the other player. T4 verified - 8-step burst: 1 confirm, too_fast then=wait wait_ms=100, 6 stale bad_origin ignored with no second reconcile, no disconnect; with resume the walk carried on ~101 ms later from the server tile (the resumed walk used Run, a bridge detail). T9 - 72 steps, 0 rejects, median 317 ms per step; the Quick Actions 'off' half is untestable because is_quick_actions_enabled() is hard-coded true. Caveat: the allow_occupied test itself makes a 32 px camera step one frame before the reject (the test places the predicted step into the occupied tile); a normal click never does. Evidence: .claude/scratch/tester/deploy_1127/ (r4_*.png, journal excerpts in the tester report).\n\n**Correction, 2026-11-27 (pm):** G3 S2 was marked done by mistake: the cast motion carries magic_type (C6), but the magic release still goes through CommandCommon with overloaded fields; PacketCommandCastMagic (C8) is not built yet, so G3 S2 is active again. G3 S1 (typed events) moves to HH-0207 as ruled; C9's dead-struct cleanup moves into HH-0207 E5.\n\n**C8 committed, 2026-11-27 (pm):** 942d3e7c. PacketCommandCastMagic (19 bytes: CommandCommon base + target_x, target_y, magic_type 0-99, target_object_id), read with packet_or_refuse; the WithTime magic path removed both sides. Opus review PASS: same values reach player_magic_handler for a legitimate cast; range/config/target checks in player_magic_gate; bridge code Debug-only. protocol_version stays 3: protocol 3 never left this machine (255 commits ahead of origin) and no TEST/PROD build was made since C6 (Coordinator: only Debug builds this session). Scratch client copies must be refreshed before agent tests (a pre-C8 copy would misread casts). Live cast pending the deploy.\n\n**C8 live, 2026-11-27 (pm):** the 19-byte cast is accepted (MP 674 -> 659 -> 641 for spells 1 and 2); a bridge cast with target_id auto-aimed and killed a Rabbit; a UI cast (F7, spell, click NPC) landed once and killed a Slime. Open: later UI casts did not land (tester suspects the combat-mode toggle in begin_cast; unconfirmed) - investigated separately. Remaining HH-0134 work: G3 S1 (typed events) moves to HH-0207 as ruled.\n\n**Closed, 2026-11-27 (pm):** done.\n- Sequence ids, typed rejects, reconcile (f4c2f2e7) and the cast packet (942d3e7c) are done and checked live.\n- Typed event payloads moved to HH-0207, as ruled: E5 (3e8cc2c2) replaced EventMotion/EventLog with typed entries. E6/E7 are tracked there.\n",
   "comments": [
     {
       "author": "server",
@@ -137,14 +137,14 @@
     {
       "id": "G3",
       "title": "Typed payloads",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Typed event payloads instead of overloaded v1..v3",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-11-28T04:25:51Z",
+          "done": "2026-11-28T04:25:51Z"
         },
         {
           "id": "S2",
@@ -173,6 +173,20 @@
           "status": "done",
           "started": "2026-11-27T19:38:20Z",
           "done": "2026-11-27T19:38:20Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Hand-off",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "typed event payloads moved to HH-0207 (E5 done, E6/E7 open)",
+          "status": "done",
+          "started": "2026-11-28T04:25:52Z",
+          "done": "2026-11-28T04:25:52Z"
         }
       ]
     }

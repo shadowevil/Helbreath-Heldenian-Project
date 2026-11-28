@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-27T23:24:00Z",
-  "updated": "2026-11-28T04:08:50Z",
+  "updated": "2026-11-28T04:25:49Z",
   "links": {
     "commits": [
       "d6533b73",
@@ -111,6 +111,90 @@
           "status": "done",
           "started": "2026-11-28T00:59:15Z",
           "done": "2026-11-28T00:59:15Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "C4: protocol tile batch, tile stage under 1 ms (d-063)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "draw_tile / flush_tile_batch in the protocol and SFML",
+          "status": "done",
+          "started": "2026-11-28T04:25:47Z",
+          "done": "2026-11-28T04:25:47Z"
+        },
+        {
+          "id": "S2",
+          "title": "review, commit 75e0333e",
+          "status": "done",
+          "started": "2026-11-28T04:25:47Z",
+          "done": "2026-11-28T04:25:47Z"
+        },
+        {
+          "id": "S3",
+          "title": "live: no seams, night uniform, 100 fps at cap 100",
+          "status": "done",
+          "started": "2026-11-28T04:25:48Z",
+          "done": "2026-11-28T04:25:48Z"
+        }
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "C3: float camera, composite sub-pixel offset, float entity placement",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "C3a-C3c edits and measurements",
+          "status": "done",
+          "started": "2026-11-28T04:25:48Z",
+          "done": "2026-11-28T04:25:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Opus review",
+          "status": "done",
+          "started": "2026-11-28T04:25:48Z",
+          "done": "2026-11-28T04:25:48Z"
+        },
+        {
+          "id": "S3",
+          "title": "review fix round",
+          "status": "active",
+          "started": "2026-11-28T04:25:49Z",
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "commit, deploy, the user's crisp-vs-smooth call",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "C5: docs, CHANGELOG, close",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "architecture.md on pacing, tile batch and camera",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "the user's feel at vsync off (d-062)",
+          "status": "pending",
+          "started": null,
+          "done": null
         }
       ]
     }
