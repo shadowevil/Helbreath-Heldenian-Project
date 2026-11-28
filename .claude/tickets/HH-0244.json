@@ -1,0 +1,24 @@
+{
+  "id": "HH-0244",
+  "summary": "GM /regen on a dead player leaves the server side dead",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-28T03:49:57Z",
+  "updated": "2026-11-28T03:49:57Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0243"
+    ]
+  },
+  "body": "A GM `/regen` on a dead player restores HP on the client, but the server keeps the player killed (`m_is_killed`, `server game.cpp:1182` as of 2026-11-27) until a re-login. Every motion request is then rejected, so the player snaps back.\n\n| fact | status |\n|---|---|\n| client alive after /regen, server still killed | measured, round 13 |\n| motion bursts rejected and snapped back to (217,189) | measured |\n| whether 2.20 /regen revives | unknown |\n\n**Done when:** /regen on a dead player either revives the player on the server, as a respawn would, or is refused with a message. Check against 2.20 first.\n\nSource: round 13 report, .claude/scratch/tester/deploy_1127_r13/."
+}
