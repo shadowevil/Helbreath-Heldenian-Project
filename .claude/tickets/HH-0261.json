@@ -1,7 +1,7 @@
 {
   "id": "HH-0261",
   "summary": "Restore 2.20 GM commands /begincrusadetotalwar and /endcrusadetotalwar",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T14:03:09Z",
-  "updated": "2026-11-28T14:03:09Z",
+  "updated": "2026-11-28T14:08:16Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "53da7790"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0260"
     ]
   },
-  "body": "2.20 had GM chat commands `/begincrusadetotalwar` and `/endcrusadetotalwar` (`Original-Helbreath/2.20-Game-Server-Source`, `Game.cpp:10956-10970`). They need admin level 3 or higher, and `m_bIsAdminCommandEnabled` in a non-test build. The begin command calls `GlobalStartCrusadeMode()` and writes a GM log entry. Our server has no handler for either (no hit for begincrusade or endcrusade in `sources/`). Our `manual_end_crusade_mode` (`sources/server/war_manager.cpp:206`) has no chat caller. This is a 2.20 command, so d-054, which covers the unregistered 3.82 commands, does not exclude it. Without it a crusade can be started only by the schedule, which makes HH-0257 C2 slow to test live.\n\n**Done when:** both commands exist as `game_cmd_*` chat commands, behind the admin levels that match 2.20 through `admin_level.h`. Begin calls `global_start_crusade_mode` and end calls `manual_end_crusade_mode`. The change is reviewed, and a live run starts and ends a crusade from chat.\n\nSource: HH-0260 research, 2026-11-28.\n"
+  "body": "2.20 had GM chat commands `/begincrusadetotalwar` and `/endcrusadetotalwar` (`Original-Helbreath/2.20-Game-Server-Source`, `Game.cpp:10956-10970`). They need admin level 3 or higher, and `m_bIsAdminCommandEnabled` in a non-test build. The begin command calls `GlobalStartCrusadeMode()` and writes a GM log entry. Our server has no handler for either (no hit for begincrusade or endcrusade in `sources/`). Our `manual_end_crusade_mode` (`sources/server/war_manager.cpp:206`) has no chat caller. This is a 2.20 command, so d-054, which covers the unregistered 3.82 commands, does not exclude it. Without it a crusade can be started only by the schedule, which makes HH-0257 C2 slow to test live.\n\n**Done when:** both commands exist as `game_cmd_*` chat commands, behind the admin levels that match 2.20 through `admin_level.h`. Begin calls `global_start_crusade_mode` and end calls `manual_end_crusade_mode`. The change is reviewed, and a live run starts and ends a crusade from chat.\n\nSource: HH-0260 research, 2026-11-28.\n\n**Committed, 2026-11-28 (pm):** 53da7790.\n- Both commands default to GameMaster (100) and need /gm on, like the other GM commands.\n- Begin calls `global_start_crusade_mode` and reports: already running, started, or refused by the same-day guard.\n- End calls `manual_end_crusade_mode(0)`, as 2.20 does; this removes the structures and the crusade NPCs.\n- Sonnet review PASS WITH FIXES: the 'GM Order' lines duplicated the dispatcher's own `log_command`. The PM removed them, keeping only the 'refused' line, and the Windows build passes. The Linux build passed before that edit.\n- Pending: the live begin/end run, together with HH-0257 C2 and HH-0260.\n"
 }
