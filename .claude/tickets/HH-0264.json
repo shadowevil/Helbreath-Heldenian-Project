@@ -1,7 +1,7 @@
 {
   "id": "HH-0264",
   "summary": "War-unit summon exploits: 82-89 cost 0, no crusade check, any client can claim commander duty",
-  "status": "in_progress",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T15:00:50Z",
-  "updated": "2026-11-28T15:00:50Z",
+  "updated": "2026-11-28T15:03:37Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "282844dc"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0257"
     ]
   },
-  "body": "War-unit summons were exploitable once HH-0257 C2 (d94e0386) made their lookups work. `request_summon_war_unit_handler` (`sources/server/war_manager.cpp`, about 990) checks only that the caller's construction points cover `m_npc_construction_point[type]`. It does not check crusade mode, the duty, or the map beyond toh3 and icebound. Found by the PM on 2026-11-28 by code reading; not exploited live.\n\n1. **Free 3.82 units.** Types 82-89 (Sorceress, Ancient Temple Knight, Elf Master, Dark Shadow Knight, Heavy Battle Tank, Crossbow Turret, Barbarian, Ancient Giant Cannon) cost 0 points, both in ours (`game.cpp` about 692-730) and in 3.82 (`community/3.82-bundle/Sources/Server/Game.cpp:527-569`). So any client could summon them at no cost, anywhere, at any time.\n2. **Points outside a crusade.** `select_crusade_duty_handler` (about 368) accepts any duty from the client and grants 3000 points for duty 3 when the client's side won the last crusade. 2.20 checked guild rank 0 here; we have no guilds since 506f7f1a. That allows summons of 43-47 and 51 outside a crusade.\n\n**Hotfix, pending commit:**\n- Types 82-89 are `summonable = false` in `war_npc_kinds`.\n- The summon handler returns early when `m_is_crusade_mode` is false.\n\n**Still open (this ticket):**\n- Give 82-89 a construction-point cost (the user decides, d-068 / d-055), then re-enable them.\n- Decide who may take duty 3 without guilds. This is the same question as HH-0263's open question 1. Then gate `select_crusade_duty_handler`.\n\n**Done when:** the hotfix is reviewed, committed and deployed; 82-89 have a cost or stay disabled by a user ruling; duty selection is gated; it is reviewed.\n\nSource: pm, 2026-11-28.\n"
+  "body": "War-unit summons were exploitable once HH-0257 C2 (d94e0386) made their lookups work. `request_summon_war_unit_handler` (`sources/server/war_manager.cpp`, about 990) checks only that the caller's construction points cover `m_npc_construction_point[type]`. It does not check crusade mode, the duty, or the map beyond toh3 and icebound. Found by the PM on 2026-11-28 by code reading; not exploited live.\n\n1. **Free 3.82 units.** Types 82-89 (Sorceress, Ancient Temple Knight, Elf Master, Dark Shadow Knight, Heavy Battle Tank, Crossbow Turret, Barbarian, Ancient Giant Cannon) cost 0 points, both in ours (`game.cpp` about 692-730) and in 3.82 (`community/3.82-bundle/Sources/Server/Game.cpp:527-569`). So any client could summon them at no cost, anywhere, at any time.\n2. **Points outside a crusade.** `select_crusade_duty_handler` (about 368) accepts any duty from the client and grants 3000 points for duty 3 when the client's side won the last crusade. 2.20 checked guild rank 0 here; we have no guilds since 506f7f1a. That allows summons of 43-47 and 51 outside a crusade.\n\n**Hotfix, pending commit:**\n- Types 82-89 are `summonable = false` in `war_npc_kinds`.\n- The summon handler returns early when `m_is_crusade_mode` is false.\n\n**Still open (this ticket):**\n- Give 82-89 a construction-point cost (the user decides, d-068 / d-055), then re-enable them.\n- Decide who may take duty 3 without guilds. This is the same question as HH-0263's open question 1. Then gate `select_crusade_duty_handler`.\n\n**Done when:** the hotfix is reviewed, committed and deployed; 82-89 have a cost or stay disabled by a user ruling; duty selection is gated; it is reviewed.\n\nSource: pm, 2026-11-28.\n\n**Done, 2026-11-28 (pm):** 282844dc.\n- The summon handler returns early outside crusade mode, and 82-89 are not summonable.\n- Opus review PASS:\n  - the handler has one caller (`game.cpp` about 5520);\n  - crusade start and login wipe construction points, so points stockpiled through the duty grant cannot be spent;\n  - no other client path creates these types;\n  - the Heldenian towers and the crusade structures still resolve.\n- Windows build passes.\n- **User rulings:** d-072, 82-89 stay unsummonable (\"Keep disabled for now\"). d-071, duty selection stays as it is until guilds are rebuilt (\"Leave as is for now guilds are going to be rebuilt.\").\n- **Left, by d-071** (the review lists them):\n  - duty selection has no guild-master check;\n  - the 3000-point grant goes to the winning side and can repeat;\n  - the summon handler has no commander or position check.\n  All of this is inside a crusade only. It is to be revisited with the guild rebuild.\n- **Noted (3.82, d-055):** a Heldenian start gives charisma x 300 points; summons are now crusade-only, so they cannot be spent in a Heldenian. Heldenian has no trigger today (d-054).\n"
 }
