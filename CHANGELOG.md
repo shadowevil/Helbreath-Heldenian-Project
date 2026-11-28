@@ -511,3 +511,4 @@ Smoother frames (HH-0239, d-062): with vsync off the frame cap now waits once fo
 Faster map drawing (HH-0239, d-063): ground tiles are drawn in one batch per tile sheet instead of one call per tile, so the map takes about 0.35 ms a frame instead of 6.3 ms; a 100 or 144 fps cap now holds (was about 90).
 Fewer false disconnects (HH-0243): unanswered move requests now expire after 3 s, the server answers a dead player's move instead of ignoring it, and a refused move is cleared even at 0 HP, so the lag check can no longer drop an idle client; when it does fire it now logs why.
 Server fix (HH-0238): a monster's area spell no longer reads unset values on empty tiles.
+Admins (HH-0241): changing an online invisible admin's level updates who can see them at once. GM /regen (HH-0244) now refuses a dead target instead of half-reviving it.

@@ -25,6 +25,14 @@ bool GameCmdRegen::execute(CGame* game, int client_h, const char* args)
 	if (game->m_client_list[target_h] == nullptr)
 		return true;
 
+	// 2.20 has no GM /regen and no revive path; a dead player stays killed on the server (m_is_killed) until a
+	// respawn, so restoring HP here would leave it dead and rejecting every motion (HH-0244)
+	if (game->m_client_list[target_h]->m_is_killed)
+	{
+		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Target is dead; /regen does not revive.");
+		return true;
+	}
+
 	hb::server::action::health::set(*game, hb::server::action::health::player(target_h), game->get_max_hp(target_h),
 		hb::server::action::hp_cause::restore);
 	game->m_client_list[target_h]->m_mp = game->get_max_mp(target_h);

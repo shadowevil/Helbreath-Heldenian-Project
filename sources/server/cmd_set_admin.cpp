@@ -8,7 +8,26 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "string_compat.h"
+#include "entity_stream.h"
 using namespace hb::server::config;
+
+// Sets an online player's admin level. Whether an invisible admin is seen depends on the viewer's level, so the
+// viewers are re-run (HH-0241): the leave goes out BEFORE the level changes, while hidden_from still matches the old
+// level, then the player is reintroduced to whoever may see it at the new one (the /invis path, HH-0240).
+static void apply_online_admin_level(CGame* game, int client_h, int admin_level)
+{
+	CClient* client = game->m_client_list[client_h];
+	if (client->m_is_admin_invisible)
+	{
+		game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, hb::shared::net::MsgType::Reject, 0, 0, 0);
+		client->m_admin_level = admin_level;
+		hb::server::entity_stream::reintroduce_player(*game, client_h);
+	}
+	else
+	{
+		client->m_admin_level = admin_level;
+	}
+}
 
 void CmdSetAdmin::execute(CGame* game, const char* args)
 {
@@ -106,7 +125,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 			if (game->m_client_list[i] != nullptr &&
 				hb_stricmp(game->m_client_list[i]->m_account_name, account_name) == 0)
 			{
-				game->m_client_list[i]->m_admin_level = admin_level;
+				apply_online_admin_level(game, i, admin_level);
 				break;
 			}
 		}
@@ -142,7 +161,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 			hb_stricmp(game->m_client_list[i]->m_char_name, char_name) == 0)
 		{
 			game->m_client_list[i]->m_admin_index = idx;
-			game->m_client_list[i]->m_admin_level = admin_level;
+			apply_online_admin_level(game, i, admin_level);
 			break;
 		}
 	}
