@@ -1,7 +1,7 @@
 {
   "id": "HH-0263",
   "summary": "Restore guild construct location (2.20) so war-structure summons 36-39 can be gated",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T14:09:26Z",
-  "updated": "2026-11-28T14:09:26Z",
+  "updated": "2026-11-28T14:51:11Z",
   "links": {
     "commits": [],
     "files": [],

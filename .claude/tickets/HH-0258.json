@@ -1,7 +1,7 @@
 {
   "id": "HH-0258",
   "summary": "npc_configs rows 85-96 all named Catapult; map_apocalypse_boss points at a Mana Collector",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T09:56:47Z",
-  "updated": "2026-11-28T09:56:47Z",
+  "updated": "2026-11-28T14:51:11Z",
   "links": {
     "commits": [],
     "files": [],
