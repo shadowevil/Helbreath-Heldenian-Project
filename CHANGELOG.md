@@ -529,3 +529,4 @@ Client fix (HH-0255): a monster that stepped onto your tile, or was pushed off i
 GM commands (HH-0261): /begincrusadetotalwar and /endcrusadetotalwar are back (GameMaster, with /gm on), as in 2.20.
 War fix (HH-0257): crusade structures, construction kits (Aresden can now build cannon towers), summoned war units (on the summoner's side) and Heldenian towers and gates find their monsters again; players can no longer summon generators or mana stones.
 War fix (HH-0260): scheduled crusades start again, every week on their scheduled days (at most one per day).
+Server fix (HH-0262): a refused construction kit and every Heldenian start no longer use up a map's monster slots; the kit's placement check now scans the right rows.

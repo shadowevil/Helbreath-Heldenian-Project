@@ -506,9 +506,13 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 	else {
 
 		for(int ix = dX - 3; ix <= dX + 5; ix++)
-			for(int iy = dY - 3; iy <= dX + 5; iy++) {
+			for(int iy = dY - 3; iy <= dY + 5; iy++) {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, ix, iy);
-				if ((owner_h != 0) && (owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_action_limit == 5)) return false;
+				if ((owner_h != 0) && (owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_action_limit == 5))
+				{
+					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
+					return false;
+				}
 			}
 
 		// NPC .
@@ -1207,9 +1211,9 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 			if (m_game->m_heldenian_mode_type == 1) {
 				if (strcmp(m_game->m_map_list[x]->m_name, "btfield") == 0) {
 					for(int i = 0; i < smap::MaxHeldenianTower; i++) {
-						naming_value = m_game->m_map_list[x]->get_empty_naming_value();
 						if (m_game->m_map_list[x]->m_heldenian_tower[i].type_id < 1)  break;
 						if (m_game->m_map_list[x]->m_heldenian_tower[i].type_id > MaxNpcTypes) break;
+						naming_value = m_game->m_map_list[x]->get_empty_naming_value();
 						if (naming_value != -1) {
 							dX = m_game->m_map_list[x]->m_heldenian_tower[i].x;
 							dY = m_game->m_map_list[x]->m_heldenian_tower[i].y;
