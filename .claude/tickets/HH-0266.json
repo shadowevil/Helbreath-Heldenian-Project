@@ -1,0 +1,28 @@
+{
+  "id": "HH-0266",
+  "summary": "Protocol and authority audit: client decisions to move server-side; one purpose per packet (task)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-28T19:24:00Z",
+  "updated": "2026-11-28T19:24:01Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0267",
+      "HH-0268",
+      "HH-0269"
+    ]
+  },
+  "body": "User, 2026-11-28: \"Alright now we need to evaluate what decisions the client makes that should move to the server. And we need to evaluate all packets to make sure they are doing one purpose. The one purpose can have many sub-purposes - but a packet should be deliberate and accurate.\"\n\nThis is an evaluation only; nothing is changed until the user rules on the findings.\n\n**Sub-tasks:**\n- the client-authority audit;\n- the client-to-server packet audit;\n- the server-to-client packet audit.\n\nThe findings are merged into `.claude/design/plans/protocol-authority-audit.md`.\n\n**Done when:** the three audits are recorded, the plan lists every finding with a proposed fix and its cost (protocol bump, files), and the user has ruled on which to do.\n\nSource: user request, 2026-11-28."
+}
