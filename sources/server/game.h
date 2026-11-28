@@ -433,6 +433,7 @@ public:
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4 = 0);
 	void send_ground_item_event(uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
+	void send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index);
 	// One entity event (a Type:: action, or MsgType::Confirm / Reject for enter and leave view) to the clients near
 	// the owner, as EntityUpdates entries (entity_stream::publish).
 	void send_event_to_near_client_type_a(short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3);

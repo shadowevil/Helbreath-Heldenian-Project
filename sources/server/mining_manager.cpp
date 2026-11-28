@@ -391,9 +391,9 @@ bool MiningManager::delete_mineral(int index)
 	dynamic_index = m_mineral[index]->m_dynamic_object_handle;
 	if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index] == 0) return false;
 
-	m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_map_index,
+	m_game->send_dynamic_object_event(MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_map_index,
 		m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_y,
-		m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_type, dynamic_index, 0, (short)0);
+		m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_type, dynamic_index);
 	m_game->m_map_list[m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_map_index]->set_dynamic_object(0, 0, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_y, time);
 	m_game->m_map_list[m_mineral[index]->m_map_index]->set_temp_move_allowed_flag(m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_y, true);
 

@@ -521,3 +521,4 @@ Debug tooling (HH-0247): journal records for why an entity is placed, skipped or
 Client fix (HH-0250): a monster or player whose position the client had cached stale is now placed when its details arrive, instead of staying invisible until a later retry.
 Server (HH-0249, d-067): the server now tracks which players and monsters each client knows, sends an entity's full details only when a client first sees it, and short updates only to clients that already know it.
 Admins (HH-0251): /invis and changing an online admin's level now update who sees whom at once, for the admin and for the player whose level changed.
+Server fix (HH-0253): an item picked up, or a spell field or mineral that ends, at the very edge of your view now disappears for you too instead of lingering until you walk away.

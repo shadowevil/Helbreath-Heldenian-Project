@@ -84,7 +84,7 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 
 			m_dynamic_object_list[i] = new class CDynamicObject(owner, owner_type, type, map_index, sX, sY, time, last_time, v1);
 			m_game->m_map_list[map_index]->set_dynamic_object(i, type, sX, sY, time);
-			m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Confirm, map_index, sX, sY, type, i, 0, (short)0);
+			m_game->send_dynamic_object_event(MsgType::Confirm, map_index, sX, sY, type, i);
 
 			return i;
 		}
@@ -126,7 +126,7 @@ void DynamicObjectManager::check_dynamic_object_list()
 			m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->get_dynamic_object(m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, &type, &register_time);
 
 			if (register_time == m_dynamic_object_list[i]->m_register_time) {
-				m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Reject, m_dynamic_object_list[i]->m_map_index, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, m_dynamic_object_list[i]->m_type, i, 0, (short)0);
+				m_game->send_dynamic_object_event(MsgType::Reject, m_dynamic_object_list[i]->m_map_index, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, m_dynamic_object_list[i]->m_type, i);
 				m_game->m_map_list[m_dynamic_object_list[i]->m_map_index]->set_dynamic_object(0, 0, m_dynamic_object_list[i]->m_x, m_dynamic_object_list[i]->m_y, time);
 			}
 

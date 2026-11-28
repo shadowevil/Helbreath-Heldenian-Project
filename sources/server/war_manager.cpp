@@ -1686,9 +1686,9 @@ void WarManager::remove_occupy_flags(int map_index)
 			dynamic_object_index = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_dynamic_object_index;
 			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) return;
 
-			m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index,
+			m_game->send_dynamic_object_event(MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index,
 				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_y,
-				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_type, dynamic_object_index, 0, (short)0);
+				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_type, dynamic_object_index);
 
 			m_game->m_map_list[m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index]->set_dynamic_object(0, 0, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_y, time);
 

@@ -6220,14 +6220,35 @@ void CGame::send_ground_item_event(uint16_t msg_type, char map_index, short sX, 
 
 		if ((flag) && (m_client_list[i] != 0))
 		{
-			if ((m_client_list[i]->m_map_index == map_index) &&
-				(m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
-				(m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
-				(m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
-				(m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1)))
+			if (hb::server::entity_stream::holds_tile(*m_client_list[i], map_index, sX, sY))
 			{
 				m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 			}
+		}
+	}
+}
+
+// A dynamic object appearing (Confirm) or leaving (Reject) on a tile. It goes to every client that can hold the tile.
+void CGame::send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index)
+{
+	hb::net::PacketEventNearTypeBShort pkt{};
+	pkt.header.msg_id = MsgId::DynamicObject;
+	pkt.header.msg_type = msg_type;
+	pkt.x = sX;
+	pkt.y = sY;
+	pkt.v1 = type;
+	pkt.v2 = index;
+	pkt.v3 = 0;
+	pkt.v4 = 0;
+
+	int short_cut_index = 0;
+	while (m_client_shortcut[short_cut_index] != 0)
+	{
+		const int i = m_client_shortcut[short_cut_index];
+		short_cut_index++;
+		if ((m_client_list[i] != 0) && hb::server::entity_stream::holds_tile(*m_client_list[i], map_index, sX, sY))
+		{
+			m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 	}
 }

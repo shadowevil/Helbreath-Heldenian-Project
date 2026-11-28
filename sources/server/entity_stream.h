@@ -70,6 +70,12 @@ private:
 // the client always keeps on a step, and the window init map data covers.
 [[nodiscard]] bool in_interest(const CClient& viewer, int map_index, int x, int y);
 
+// Whether the viewer's client can hold the tile (x, y) of a map: column -RangeX..+(RangeX + 1), row
+// -CenterY..+(CenterY + 1) relative to the viewer. This is the union of every window a step leaves the client with
+// (column +13 survives a N, S, W, SW or NW step; row +10 a N, E, NE or NW step), so a pickup or removal update for a ground item or a dynamic
+// object there is never missed. Neither kind moves, so the tiles of the window are their known set.
+[[nodiscard]] bool holds_tile(const CClient& viewer, int map_index, int x, int y);
+
 // One event about the subject, in the (msg_type, v1..v3) form of the 3.82 broadcast: msg_type is a Type:: action,
 // or MsgType::Confirm / Reject for entering and leaving view.
 struct entity_event

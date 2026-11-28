@@ -99,7 +99,7 @@ bool FishingManager::delete_fish(int handle, int del_mode)
 	iH = m_fish[handle]->m_dynamic_object_handle;
 
 	if (m_game->m_dynamic_object_manager->m_dynamic_object_list[iH] != 0) {
-		m_game->send_event_to_near_client_type_b(MsgId::DynamicObject, MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_map_index, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_y, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_type, iH, 0, (short)0);
+		m_game->send_dynamic_object_event(MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_map_index, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_y, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_type, iH);
 		m_game->m_map_list[m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_map_index]->set_dynamic_object(0, 0, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_y, time);
 		m_game->m_map_list[m_game->m_dynamic_object_manager->m_dynamic_object_list[iH]->m_map_index]->m_cur_fish--;
 

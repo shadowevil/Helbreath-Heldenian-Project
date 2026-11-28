@@ -38,6 +38,14 @@ bool in_interest(const CClient& viewer, int map_index, int x, int y)
 		(std::abs(y - viewer.m_y) <= view::CenterY);
 }
 
+bool holds_tile(const CClient& viewer, int map_index, int x, int y)
+{
+	const int dx = x - viewer.m_x;
+	const int dy = y - viewer.m_y;
+	return (viewer.m_map_index == map_index) && (dx >= -view::RangeX) && (dx <= view::RangeX + 1) &&
+		(dy >= -view::CenterY) && (dy <= view::CenterY + 1);
+}
+
 namespace
 {
 
