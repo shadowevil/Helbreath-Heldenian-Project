@@ -1,7 +1,7 @@
 {
   "id": "HH-0249",
   "summary": "HH-0248 C1: server known set, interest and reconcile for entities (wire unchanged)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-28T06:32:47Z",
-  "updated": "2026-11-28T06:32:47Z",
+  "updated": "2026-11-28T07:08:15Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "654e60bc"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0248"
     ]
   },
-  "body": "Cycle C1 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C1. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28."
+  "body": "Cycle C1 of HH-0248 (d-067). Files, contents and test: `.claude/design/plans/hh-0248/cycles.md`, section Cycles, C1. Design: `.claude/design/plans/hh-0248/design.md`.\n\n**Done when:** the cycle's test in the plan passes, it is reviewed, and it is committed.\n\nSource: HH-0248 plan, 2026-11-28.\n\n**C1, 2026-11-28 (editor):** implemented, server only, wire unchanged, protocol 3. Checkpoint 4232a23b (client.h, entity_stream.h, entity_stream.cpp, game.cpp). Windows Debug and Linux server builds pass (measured). Not committed, not deployed, not run live.\n\n- `known_entities` (entity_stream.h): 469 x uint64 words (3,752 B), with set/reset/test/clear/for_each (countr_zero). `std::bitset` has no portable find-next. Member `CClient::m_known_entities`.\n- `in_interest`: same map, |dx| <= 12, |dy| <= 9. It replaces `in_view` and the RangeBuffer ring (`viewer_range`/`body_rides` are removed).\n- `reconcile` / `reconcile_subject` / `reconcile_viewer` / `mark_known`: these share one internal decision, `settle`. The viewer's own player always counts as known and is never sent. A bit is set only for an init-complete viewer and only after the entry encoded. A leave goes to any knower.\n- `publish`:\n  - visits every client and settles each viewer first;\n  - a knower gets the body-less entry, with the body on state/appear;\n  - a newly entered viewer gets the op with the body (stop/move/run/get_item/state), an appear with dead=1 for dying (the dying entry is dropped), or an appear followed by the body-less entry for the rest;\n  - Reject is a leave to every knower.\n- `reconcile_viewer` runs after the MoveConfirm send, after login init data, after teleport and after GM teleport.\n- `compose_init_map_data` clears the viewer's set, then both compose functions mark each 0x01/0x02 entity they write. The inline admin test is now `hidden_from`, and it is applied to player corpses too.\n- `send_full_object` answers only within interest and marks the bit.\n\nDeviations:\n- entity_manager.cpp and item_manager.cpp are unchanged: spawn (335) and delete (2657) go through `publish` Confirm/Reject, which now do the reconcile and the leave-to-knowers.\n- item_manager.cpp:6394 is a body refresh after `create_new_npc` (crop frame), not a spawn. A Confirm to a knower re-sends the appear with body, as before.\n- The set is cleared in `compose_init_map_data` rather than at departure.\n- `delete_client` keeps `if (notify)` around the Reject. Every notify=false caller is pre-init (grep), and the block is guarded by `m_is_init_complete`.\n- No Debug /traffic count.\n\nLive risks: edge flapping and pop at dx 12/13, dy 9/10; traffic vs M2; /invis and setadmin through the new reintroduce (reconcile_subject + state); corpse-on-login; crop growth refresh.\n\n**Committed, 2026-11-28 (pm):** 654e60bc.\n- Opus review PASS WITH FIXES, then PASS. It found no invariant break and no path that leaks an invisible admin.\n- Fixed: send_full_object skips the viewer itself; corpse branches carry the admin-invisible flags for allowed viewers; comments.\n- Deferred to C2 (HH-0251): the viewer's own setadmin change.\n- Windows and Linux server builds pass.\n- Pending: the live test with C1b (HH-0250).\n"
 }
