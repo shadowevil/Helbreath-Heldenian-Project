@@ -1,7 +1,7 @@
 {
   "id": "HH-0277",
   "summary": "W1 notify correctness: GizonItemUpgradeLeft layout, send_notify_msg default, angel refusals",
-  "status": "open",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:39Z",
-  "updated": "2026-11-28T20:59:39Z",
+  "updated": "2026-11-28T22:11:57Z",
   "links": {
     "commits": [],
     "files": [],
