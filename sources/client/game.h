@@ -451,7 +451,7 @@ public:
 	uint32_t m_check_conn_time, m_check_spr_time, m_check_chat_time;
 	uint32_t m_check_connection_time;
 	hb::client::server_clock m_server_clock;   // The server's wall clock as the client estimates it (HH-0137)
-	uint32_t m_restart_count_time;
+	uint32_t m_restart_count_time = 0;
 	uint32_t m_damaged_time;
 
 	//v2.2
@@ -506,7 +506,7 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	char m_item_order[hb::shared::limits::MaxItems];
 	static constexpr int AmountStringMaxLen = 20;
 	std::string m_amount_string;
-	int m_restart_count;
+	int m_restart_count = -1;   // -1: no restart countdown; 0 sends RequestRestart, so it must not start at 0 (HH-0281)
 
 	// Overlay system state
 	OverlayType m_active_overlay = OverlayType::None;
