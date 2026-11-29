@@ -107,4 +107,24 @@ int has_hero_set(short appr3, short appr4, char owner_type);
 ```
 
   Add `<param>` or `<returns>` only when they say something the summary does not.
+
+### XML doc tags (d-080)
+
+| Tag | Use it for | When |
+|---|---|---|
+| `<summary>` | One or two sentences: what it does and returns | Always, if the function gets a doc comment at all |
+| `<param name="x">` | A parameter's meaning, units or allowed range | Only when the name and type do not say it |
+| `<returns>` | The meaning of the return value (codes, ownership, sentinel values) | Only when the summary does not cover it |
+| `<remarks>` | The why: an original 2.20 rule, a protocol constraint, a ticket or decision id | When there is a non-obvious reason |
+| `<exception cref="T">` | An exception the function throws | Whenever it throws on purpose |
+| `<see cref="name"/>` | A link to a related function or type | When the reader needs to look there |
+
+```cpp
+/// <summary>Adds as much of the requested gold as the weight limit allows.</summary>
+/// <param name="amount">Requested gold; clamped to what fits.</param>
+/// <returns>The gold actually added; 0 when nothing fits.</returns>
+/// <remarks>Tester menu only (d-073).</remarks>
+```
+
+No other tags, no empty tags, and no tag that repeats the summary.
 - **No banner blocks** (`/*****...*****/`, `**  name  **` boxes, `//////` bars), **no author or date tags**, and **no tombstones** (`// draw_angel REMOVED - moved to Screen_OnGame`). Git keeps the history (d-080).
