@@ -38,6 +38,62 @@ void FishingManager::cleanup_arrays()
 		}
 }
 
+void FishingManager::send_fish_chance(int client_h, uint16_t chance)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketNotifyFishChance pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::FishChance;
+	pkt.chance = chance;
+	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void FishingManager::send_fish_canceled(int client_h, uint16_t reason)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketNotifyFishCanceled pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::FishCanceled;
+	pkt.reason = reason;
+	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void FishingManager::send_fish_success(int client_h)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketNotifySimpleShort pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::FishSuccess;
+	pkt.value = 0;
+	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void FishingManager::send_fish_fail(int client_h)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketNotifySimpleShort pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::FishFail;
+	pkt.value = 0;
+	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void FishingManager::send_event_fish_mode(int client_h, const CItem& fish_item)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketNotifyEventFishMode pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::EventFishMode;
+	pkt.price = static_cast<uint16_t>(fish_item.m_sell_price / 2);
+	std::memcpy(pkt.name, fish_item.m_name, sizeof(pkt.name));
+	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
 int FishingManager::create_fish(char map_index, short sX, short sY, short type, CItem* item, int difficulty, uint32_t last_time)
 {
 	int dynamic_handle;
@@ -110,7 +166,7 @@ bool FishingManager::delete_fish(int handle, int del_mode)
 	for(int i = 1; i < MaxClients; i++) {
 		if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete) &&
 			(m_game->m_client_list[i]->m_allocated_fish == handle)) {
-			m_game->send_notify_msg(0, i, Notify::FishCanceled, del_mode, 0, 0, 0);
+			send_fish_canceled(i, static_cast<uint16_t>(del_mode));
 			m_game->m_skill_manager->clear_skill_using_status(i);
 		}
 	}
@@ -151,8 +207,7 @@ int FishingManager::check_fish(int client_h, char map_index, short dX, short dY)
 				m_game->m_client_list[client_h]->m_fish_chance = 1;
 				m_game->m_client_list[client_h]->m_skill_using_status[1] = true;
 
-				m_game->send_notify_msg(0, client_h, Notify::EventFishMode, (m_fish[m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_owner]->m_item->m_sell_price / 2), 0,
-					0, m_fish[m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_owner]->m_item->m_name);
+				send_event_fish_mode(client_h, *m_fish[m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_owner]->m_item);
 
 				m_fish[m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_owner]->m_engaging_count++;
 
@@ -186,13 +241,13 @@ void FishingManager::fish_processor()
 				m_game->m_client_list[i]->m_fish_chance += change_value;
 				if (m_game->m_client_list[i]->m_fish_chance > 99) m_game->m_client_list[i]->m_fish_chance = 99;
 
-				m_game->send_notify_msg(0, i, Notify::FishChance, m_game->m_client_list[i]->m_fish_chance, 0, 0, 0);
+				send_fish_chance(i, static_cast<uint16_t>(m_game->m_client_list[i]->m_fish_chance));
 			}
 			else if (skill_level < result) {
 				m_game->m_client_list[i]->m_fish_chance -= change_value;
 				if (m_game->m_client_list[i]->m_fish_chance < 1) m_game->m_client_list[i]->m_fish_chance = 1;
 
-				m_game->send_notify_msg(0, i, Notify::FishChance, m_game->m_client_list[i]->m_fish_chance, 0, 0, 0);
+				send_fish_chance(i, static_cast<uint16_t>(m_game->m_client_list[i]->m_fish_chance));
 			}
 		}
 	}
@@ -227,7 +282,7 @@ void FishingManager::req_get_fish_this_time_handler(int client_h)
 		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
-		m_game->send_notify_msg(0, client_h, Notify::FishSuccess, 0, 0, 0, 0);
+		send_fish_success(client_h);
 		fish_h = m_game->m_client_list[client_h]->m_allocated_fish;
 		m_game->m_client_list[client_h]->m_allocated_fish = 0;
 
@@ -236,7 +291,7 @@ void FishingManager::req_get_fish_this_time_handler(int client_h)
 	}
 
 	m_fish[m_game->m_client_list[client_h]->m_allocated_fish]->m_engaging_count--;
-	m_game->send_notify_msg(0, client_h, Notify::FishFail, 0, 0, 0, 0);
+	send_fish_fail(client_h);
 
 	m_game->m_client_list[client_h]->m_allocated_fish = 0;
 }

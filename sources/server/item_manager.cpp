@@ -2648,7 +2648,7 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 		if (strlen(item_name) != 0) {
 
 			if (is_fish) {
-				m_game->send_notify_msg(0, owner_h, Notify::FishSuccess, 0, 0, 0, 0);
+				m_game->m_fishing_manager->send_fish_success(owner_h);
 				m_game->m_client_list[owner_h]->m_exp_stock += m_game->dice(1, 2);
 			}
 

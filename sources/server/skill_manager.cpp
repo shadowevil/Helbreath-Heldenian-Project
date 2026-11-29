@@ -395,7 +395,7 @@ void SkillManager::clear_skill_using_status(int client_h)
 
 	if (m_game->m_client_list[client_h]->m_allocated_fish != 0) {
 		m_game->m_fishing_manager->release_fish_engagement(client_h);
-		m_game->send_notify_msg(0, client_h, Notify::FishCanceled, 0, 0, 0, 0);
+		m_game->m_fishing_manager->send_fish_canceled(client_h, 0);
 	}
 
 }

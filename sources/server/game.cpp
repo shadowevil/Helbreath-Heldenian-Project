@@ -7179,60 +7179,20 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-	case Notify::FishCanceled:
-	case Notify::FishSuccess:
-	case Notify::FishFail:
-		if (msg_type == Notify::FishCanceled) {
-			hb::net::PacketNotifyFishCanceled pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.reason = static_cast<uint16_t>(v1);
-			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-		else {
-			hb::net::PacketNotifySimpleShort pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.value = static_cast<int16_t>(v1);
-			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-		break;
-
-	case Notify::FishChance:
+	case Notify::EnergySphereGoalIn:
 	{
-		hb::net::PacketNotifyFishChance pkt{};
+		hb::net::PacketNotifyEnergySphereGoalIn pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		pkt.chance = static_cast<uint16_t>(v1);
+		pkt.result = static_cast<int16_t>(v1);
+		pkt.side = static_cast<int16_t>(v2);
+		pkt.goal = static_cast<int16_t>(v3);
+		if (string != 0) {
+			memcpy(pkt.name, string, sizeof(pkt.name));
+		}
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
-
-	case Notify::EnergySphereGoalIn:
-	case Notify::EventFishMode:
-		if (msg_type == Notify::EnergySphereGoalIn) {
-			hb::net::PacketNotifyEnergySphereGoalIn pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.result = static_cast<int16_t>(v1);
-			pkt.side = static_cast<int16_t>(v2);
-			pkt.goal = static_cast<int16_t>(v3);
-			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
-			}
-			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-		else {
-			hb::net::PacketNotifyEventFishMode pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.price = static_cast<uint16_t>(v1);
-			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
-			}
-			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-		break;
 
 	case Notify::NoticeMsg:
 	{

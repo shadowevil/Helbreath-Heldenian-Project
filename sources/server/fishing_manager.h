@@ -30,6 +30,13 @@ public:
 	// Called by CGame when a client disconnects or stops using skills
 	void release_fish_engagement(int client_h);
 
+	// Typed notify senders (replace the generic send_notify_msg arms, HH-0287)
+	void send_fish_chance(int client_h, uint16_t chance);
+	void send_fish_canceled(int client_h, uint16_t reason);
+	void send_fish_success(int client_h);
+	void send_fish_fail(int client_h);
+	void send_event_fish_mode(int client_h, const CItem& fish_item);
+
 	// Timer
 	uint32_t m_fish_time = 0;
 
