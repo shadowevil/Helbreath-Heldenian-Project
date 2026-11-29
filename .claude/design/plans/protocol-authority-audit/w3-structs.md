@@ -92,7 +92,18 @@ Notes for V:
 | CannotGiveItem | 20 | `PacketNotifyCannotGiveItem` | `PacketNotifyGiveRefused` | amount dropped |
 | ItemDurabilityEnd, ItemReleased | 20 | `PacketNotifyItemDurabilityEnd` / `ItemReleased` | `PacketNotifyItemSlot` | equip_pos and padding dropped |
 | ItemSold, HeldenianStart, the SimpleShort-with-zero messages | 20 | ItemRepaired / NpcTalk / SimpleShort | `PacketNotifyEmpty` (existing) | no fields |
-| Killed, QuestReward | d-079 | unchanged | unchanged | client-only: show the attacker and the reward line |
+| Killed | d-079 | unchanged | unchanged | client-only: show the attacker |
+| QuestReward | d-079 | `PacketNotifyQuestReward` | `PacketNotifyQuestPrize` (23 bytes), same id 0x0B69 | who -> who (uint8, always 4), flag -> is_given, reward_name -> reward_kind (`quest_reward_kind`) + item_id, amount -> amount, contribution -> contribution, new contribution_change. The name and its sentinel are dropped |
+
+`PacketEventMagicEffect` (EventCommon, msg_type `CommonEvent::Magic`, 18 bytes; item 17). Server sends `PacketEventNearTypeBShort` through `send_event_to_near_client_type_b` (short overload); the client reads `PacketEventCommonMagic`. Mapping: x, y -> x, y (the caster's tile); v1, v2 -> dest_x, dest_y; v3 -> effect_type (magic id + 100; the scan site sends 10); v4 -> caster_type (the caster's `m_type`; the scan site sends 10). Sites: `magic_manager.cpp:372` (player cast), `magic_manager.cpp:2147` (scan), `entity_manager.cpp:2282` (NPC cast); client `game.cpp:1867` `common_event_handler`.
+
+`PacketEventDynamicObject` (MsgId DynamicObject 0x12A01001, 14 bytes; item 17). msg_type stays Confirm (appear) / Reject (remove). Server sends `PacketEventNearTypeBShort` (18 bytes) from `send_dynamic_object_event` (`game.cpp:6128`); the client reads `PacketResponseDynamicObject` (16 bytes) in `dynamic_object_handler` (`game.cpp:3398`). Mapping: x, y -> x, y; v1 -> type; v2 -> object_id (uint16, as `PacketMapDataDynamicObject`); v3 and v4 (always 0) dropped.
+
+Notes for V (QuestReward, `quest_manager.cpp`): the send sites map as :113 item given (kind item, is_given 1, item_id = `m_quest_reward_type`, amount = `m_quest_reward_amount`); :123 item not carried (kind item, is_given 0, contribution_change 0); :133 experience (kind experience, amount = `m_quest_reward_amount`); :146 random experience (kind experience, amount = the rolled exp); :155 nothing (kind none, amount 0). contribution_change = the quest config's `m_contribution` on every given branch. Replace the `send_notify_msg` QuestReward case (`game.cpp:6600`) with a typed sender. The Help notify (0x0B99) borrows `PacketNotifyQuestReward`; it is dead (no client case) and not covered here.
+
+Notes for C (QuestReward, `quest_manager.cpp:39` `handle_quest_reward`): format the prize line from reward_kind (experience -> REWARD1; item -> REWARD2 with the name from the item config by item_id; none -> no prize line). Show the contribution line from contribution_change (REWARD3, or REWARD4 when negative): today it is formatted at :86-88 and then a blank line is stored instead, which is the line d-079 restores. Magic and DynamicObject: cast to the new structs directly and stop reading the shared `PacketEventCommonBase` for Magic.
+
+Finding: the sentinel never matches today. The server literal at `quest_manager.cpp:134` and :147 is UTF-8 mojibake (bytes C2 B0 C3 A6 ...), the client tests C4 A1 at byte 0 (client `quest_manager.cpp:73`), so experience rewards show as "Prize: N <garbage>". The marker the brief called gold is the experience marker (types -1 and -2 add to `m_exp_stock`).
 
 `PacketItemInstance` (23 bytes): item_id, count, cur_durability, item_color, special_effect_value1, special_effect_value2 (int16; the old payloads cut it to uint8), custom_made, prefix_type, prefix_value, secondary_type, secondary_value, enchant_bonus. The names match `item_instance_data`, so `copy_attributes_to` and `load_attributes_from` work on it directly.
 
@@ -105,6 +116,4 @@ Notes for V:
 
 ## Not covered here
 
-- Item 17 (EventCommon Magic, DynamicObject): its sites are unverified and the brief did not list it. Still open.
 - The recommended drops (tester split, RepairAllPrices renumber, the low-value trims, the BuildItem recipe id) are skipped.
-- QuestReward's EUC-KR gold sentinel (an explicit reward_kind would need a bump): not in the inventory, left as is.
