@@ -1,0 +1,24 @@
+{
+  "id": "HH-0309",
+  "summary": "Ruling: what the Magin gem recipes and SuperGreenPotion should make",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-29T22:50:34Z",
+  "updated": "2026-11-29T22:50:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0305"
+    ]
+  },
+  "body": "Five recipe results from HH-0305 have no clear item and need your ruling before the data is changed:\n\n- Crafting rows 22-25: MaginDiamond, MaginRuby, MagicEmerald, MagicSapphire. The item table has Ruby Ring (337), Emerald Ring (335), Sapphire Ring (336) and no Diamond ring. Map them to those rings, add a Diamond item, or remove the recipes?\n- Potion row 19: SuperGreenPotion resolves to item 391 Super Green Potion (3.82 SuperPowerGreen, effect 22, value 600), but Super Health (840) and Super Mana (841) sit beside 842 Super Revitalizing Potion. Which should it make?\n\nThe clear renames (eight potions to their Health/Mana/Revitalizing names, necklace rows 10-12 to MS14/MS16/MS18) go ahead under HH-0305.\n\n**Done when:** you have picked an answer for each, and the data matches it.\n\nSource: HH-0305 research, 2026-11-29.\n"
+}
