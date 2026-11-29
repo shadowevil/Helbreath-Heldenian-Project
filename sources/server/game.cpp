@@ -4028,9 +4028,8 @@ bool CGame::load_player_data_from_db(int client_h)
 			m_client_list[client_h]->m_item_list[item.slot] = 0;
 			continue;
 		}
-		// a non-stackable item is one unit; repair rows saved with count 0 (HH-0284)
-		m_client_list[client_h]->m_item_list[item.slot]->m_instance.count =
-			(item.count == 0 && !m_client_list[client_h]->m_item_list[item.slot]->is_stackable()) ? 1 : item.count;
+		// no item holds zero units; repair rows saved with count 0 (HH-0284, HH-0298)
+		m_client_list[client_h]->m_item_list[item.slot]->m_instance.count = (item.count == 0) ? 1 : item.count;
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_type = item.touch_effect_type;
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value1 = item.touch_effect_value1;
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value2 = item.touch_effect_value2;
@@ -4069,8 +4068,7 @@ bool CGame::load_player_data_from_db(int client_h)
 			m_client_list[client_h]->m_item_in_bank_list[item.slot] = 0;
 			continue;
 		}
-		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.count =
-			(item.count == 0 && !m_client_list[client_h]->m_item_in_bank_list[item.slot]->is_stackable()) ? 1 : item.count;
+		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.count = (item.count == 0) ? 1 : item.count;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_type = item.touch_effect_type;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value1 = item.touch_effect_value1;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value2 = item.touch_effect_value2;
@@ -5800,6 +5798,11 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		}
 		case 2: // Add 100 majestics
 		{
+			if (m_client_list[client_h]->m_level < m_max_level) {
+				send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
+					"Majestic points need the maximum level.");
+				break;
+			}
 			m_client_list[client_h]->m_gizon_item_upgrade_left += 100;
 			send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft,
 				m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
@@ -10758,79 +10761,6 @@ void CGame::on_timer(char type)
 		if (m_is_game_started == false) {
 			on_start_game_signal();
 			m_is_game_started = true;
-
-			if (m_entity_manager != NULL) {
-				m_entity_manager->set_map_list(m_map_list, MaxMaps);
-				m_entity_manager->set_game(this);
-
-	m_fishing_manager = new FishingManager();
-	m_fishing_manager->set_game(this);
-	m_mining_manager = new MiningManager();
-	m_mining_manager->set_game(this);
-	m_crafting_manager = new CraftingManager();
-	m_crafting_manager->set_game(this);
-	m_quest_manager = new QuestManager();
-	m_quest_manager->set_game(this);
-	m_guild_manager = new GuildManager();
-	m_guild_manager->set_game(this);
-	m_delay_event_manager = new DelayEventManager();
-	m_delay_event_manager->set_game(this);
-	m_delay_event_manager->init_arrays();
-	m_dynamic_object_manager = new DynamicObjectManager();
-	m_dynamic_object_manager->set_game(this);
-	m_dynamic_object_manager->init_arrays();
-	m_loot_manager = new LootManager();
-	m_loot_manager->set_game(this);
-	m_combat_manager = new CombatManager();
-	m_item_manager = new ItemManager();
-	m_magic_manager = new MagicManager();
-	m_skill_manager = new SkillManager();
-	m_war_manager = new WarManager();
-	m_status_effect_manager = new StatusEffectManager();
-	m_combat_manager->set_game(this);
-	m_item_manager->set_game(this);
-	m_magic_manager->set_game(this);
-	m_skill_manager->set_game(this);
-	m_war_manager->set_game(this);
-	m_status_effect_manager->set_game(this);
-			}
-
-			if (m_fishing_manager != nullptr) {
-				m_fishing_manager->set_game(this);
-			}
-			if (m_mining_manager != nullptr) {
-				m_mining_manager->set_game(this);
-			}
-			if (m_crafting_manager != nullptr) {
-				m_crafting_manager->set_game(this);
-			}
-			if (m_quest_manager != nullptr) {
-				m_quest_manager->set_game(this);
-			}
-			if (m_guild_manager != nullptr) {
-				m_guild_manager->set_game(this);
-			}
-			if (m_delay_event_manager != nullptr) {
-				m_delay_event_manager->set_game(this);
-				m_delay_event_manager->cleanup_arrays();
-				m_delay_event_manager->init_arrays();
-			}
-			if (m_dynamic_object_manager != nullptr) {
-				m_dynamic_object_manager->set_game(this);
-				m_dynamic_object_manager->cleanup_arrays();
-				m_dynamic_object_manager->init_arrays();
-			}
-			if (m_loot_manager != nullptr) {
-				m_loot_manager->set_game(this);
-			}
-			if (m_combat_manager != nullptr) {
-				m_combat_manager->set_game(this);
-	m_item_manager->set_game(this);
-	m_magic_manager->set_game(this);
-	m_skill_manager->set_game(this);
-	m_war_manager->set_game(this);
-	m_status_effect_manager->set_game(this);
-			}
 		}
 	}
 	if ((time - m_game_time_6) > 1000) {
@@ -12276,6 +12206,9 @@ void CGame::force_recall_process() {
 			if (m_client_list[i]->m_level < m_max_level) {
 				if (m_client_list[i]->m_gizon_item_upgrade_left > 0) {
 					m_client_list[i]->m_gizon_item_upgrade_left = 0;
+					if (m_client_list[i]->m_is_init_complete) {
+						send_notify_msg(0, i, Notify::GizonItemUpgradeLeft, 0, 0, 0, 0);
+					}
 				}
 			}
 		}

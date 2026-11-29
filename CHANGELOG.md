@@ -577,3 +577,4 @@ The server refuses and logs an inventory position outside the inventory or a slo
 The inventory position range is one shared constant for client and server; positions saved out of range are clamped when a character loads (HH-0302).
 Tester Set level tells a traveller why it stopped at level 19 (HH-0301).
 New stackable items (tester create, manufacture, crafting) start at count 1 instead of 0 (HH-0298).
+Quests, crafting and potion recipes are no longer wiped on the first server tick; majestic points zeroed below max level now update the client; saved stacks with count 0 load as 1 (HH-0303, HH-0304, HH-0298).
