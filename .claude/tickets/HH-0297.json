@@ -13,14 +13,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:19:32Z",
-  "updated": "2026-11-29T16:44:08Z",
+  "updated": "2026-11-29T17:34:36Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d2e19b6"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0296"
     ]
   },
-  "body": "The user, 2026-11-29: \"fix all comments to the top of the functions that way every comment means something - we can avoid comment inside the function or class unless it feels necessary. While also removing comments where it is unnecessary\" (d-080, `.claude/docs/coding-standards/formatting.md` sect. 7).\n\nMeasured 2026-11-29 (`//` comment lines, third-party excluded; rough grep count):\n\n| area | files | comment lines |\n|---|---|---|\n| client | 333 | 6,164 |\n| server | 193 | 3,763 |\n| dependencies/shared | 105 | 2,236 |\n| sfml_engine | 18 | 934 |\n\nThis is judgement work, comment by comment. It runs as editors on disjoint file sets after HH-0296 (banners and tombstones) lands, and it works around the HH-0288 protocol packages.\n\n**Done when:**\n- in each area, explanatory comments sit in the function doc comment (`/// <summary>`, `<remarks>`, `<tags>`);\n- body comments remain only where they are needed at that line;\n- restating comments are gone;\n- no code changed (comment and blank lines only);\n- builds pass on both platforms;\n- each area is reviewed.\n\n**Started, 2026-11-29:** four Sonnet editors work on disjoint sets: A is client dialog_box_/screen_/overlay_, B is the rest of the client, C is the server, D is shared plus sfml_engine plus ccontrols (packet/net headers excluded while HH-0288 works there). Comments only, each set proven with verify_comments_only.py. One PM build follows at the end, then a review per area.\n"
+  "body": "The user, 2026-11-29: \"fix all comments to the top of the functions that way every comment means something - we can avoid comment inside the function or class unless it feels necessary. While also removing comments where it is unnecessary\" (d-080, `.claude/docs/coding-standards/formatting.md` sect. 7).\n\nMeasured 2026-11-29 (`//` comment lines, third-party excluded; rough grep count):\n\n| area | files | comment lines |\n|---|---|---|\n| client | 333 | 6,164 |\n| server | 193 | 3,763 |\n| dependencies/shared | 105 | 2,236 |\n| sfml_engine | 18 | 934 |\n\nThis is judgement work, comment by comment. It runs as editors on disjoint file sets after HH-0296 (banners and tombstones) lands, and it works around the HH-0288 protocol packages.\n\n**Done when:**\n- in each area, explanatory comments sit in the function doc comment (`/// <summary>`, `<remarks>`, `<tags>`);\n- body comments remain only where they are needed at that line;\n- restating comments are gone;\n- no code changed (comment and blank lines only);\n- builds pass on both platforms;\n- each area is reviewed.\n\n**Started, 2026-11-29:** four Sonnet editors work on disjoint sets: A is client dialog_box_/screen_/overlay_, B is the rest of the client, C is the server, D is shared plus sfml_engine plus ccontrols (packet/net headers excluded while HH-0288 works there). Comments only, each set proven with verify_comments_only.py. One PM build follows at the end, then a review per area.\n\n**Committed, 2026-11-28 (pm):** 0d2e19b6. Reviews PASS per area after fixes (Sonnet, read-only): no code changed (vfy.py 0 of 450 bar a known false positive in npc.cpp, a removed commented-out block), tags about 90% real topics after curation. Builds verified: Windows, Linux server and client.\n"
 }
