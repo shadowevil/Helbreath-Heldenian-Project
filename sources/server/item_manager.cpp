@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <vector>
 #include <cstdlib>
 
@@ -3644,26 +3645,39 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 	}
 }
 
+/// <summary>Stores where a pack slot's item draws in the inventory dialog, as the client placed it.</summary>
+/// <tags>inventory, item position, forged packet, security</tags>
+/// <remarks>The range is the client's inventory drop clamp (x 0..170, y -10..95). A slot index past the pack, or a
+/// position outside the range, is refused with a capped security line and the position unchanged (HH-0299; 2.20 clamped
+/// only y >= -10 and stored any x). An empty slot is refused silently: a move can cross a consume in flight.</remarks>
 void ItemManager::set_item_pos(int client_h, char* data, std::size_t msg_size)
 {
-	char item_index;
-	short sX, sY;
+	constexpr int min_x = 0, max_x = 170, min_y = -10, max_y = 95;
 
-	if (m_game->m_client_list[client_h] == 0) return;
+	CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return;
 
 	const auto* req = m_game->packet_or_refuse<hb::net::PacketRequestSetItemPos>(client_h, data, msg_size);
 	if (!req) return;
-	item_index = static_cast<char>(req->dir);
-	sX = req->x;
-	sY = req->y;
+	const int item_index = req->dir;
+	const short x = req->x;
+	const short y = req->y;
 
-	if (sY < -10) sY = -10;
-
-	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
-	if (m_game->m_client_list[client_h]->m_item_list[item_index] != 0) {
-		m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = sX;
-		m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = sY;
+	if (item_index >= hb::shared::limits::MaxItems)
+	{
+		m_game->log_target_refusal(client_h, "Set item pos", "no such slot", static_cast<uint16_t>(item_index));
+		return;
 	}
+	if ((x < min_x) || (x > max_x) || (y < min_y) || (y > max_y))
+	{
+		m_game->log_target_refusal(client_h, "Set item pos", std::format("position {},{} out of range", x, y),
+			static_cast<uint16_t>(item_index));
+		return;
+	}
+	if (client->m_item_list[item_index] == nullptr) return;
+
+	client->m_item_pos_list[item_index].x = x;
+	client->m_item_pos_list[item_index].y = y;
 }
 
 void ItemManager::check_unique_item_equipment(int client_h)
