@@ -1,4 +1,4 @@
-# decisions: Naming and the Phase R rename
+# decisions: Naming, comment style and the Phase R rename
 
 *Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
 
@@ -8,6 +8,7 @@
 - d-010 Phase R scripts are dry-run and reviewed first. Before a bulk script.
 - d-013 W7 is a global hook (the naming check). Before changing naming enforcement.
 - d-021 Phase R naming choices: acronyms, interface `I`, deferred data, kept names. Before renaming a file or type.
+- d-080 No banner or tombstone comments; descriptions as `/// <summary>` XML doc comments. Before writing or cleaning comments.
 
 ## d-009 Files and folders are snake_case
 
@@ -36,3 +37,14 @@
 - Quotes (selected answers): "Join acronym", "Drop the I", "Defer data", "Project files and CHANGELOG".
 - Decided: acronyms stay one word (`sfml_engine`, `ccontrols`); interface headers drop the `I` (`renderer.h`); `staged/` data files are not renamed in Phase R; `Helbreath.sln`, the `.vcxproj`/`.filters` files and `CHANGELOG.md` keep their names.
 - Recorded in: `.claude/tools/scripts/rename_to_naming_rule.decisions.json`.
+
+
+## d-080 Comments: no banners or tombstones; Microsoft XML doc comments
+
+- Date: 2026-11-29.
+- Quote: "Comments like these [`// draw_angel REMOVED — moved to Screen_OnGame` and the starred `int CGame::has_hero_set(...) ( Snoopy )` description banner] Should be shortened and removed to something sensible following Microsofts easily searchable comment with description as needed".
+- Decided:
+  - Starred or slashed banner blocks, author tags and "X REMOVED / moved to Y" tombstones are removed; git keeps the history.
+  - Where a function needs a description, it is a Microsoft XML doc comment (`/// <summary>...</summary>`, with `<param>`/`<returns>` only when they add something), short and searchable by name.
+  - Self-explanatory code still gets no comment (coding standards sect. 7).
+- Recorded in: `.claude/docs/coding-standards/formatting.md` sect. 7; HH-0296.

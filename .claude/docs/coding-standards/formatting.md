@@ -99,3 +99,12 @@ Multi-line conditions or bodies always use braces.
 
 - Do not add comments to self-explanatory code.
 - Do not add doc comments or comment headers to methods unless the behavior is non-obvious.
+- **When a function needs a description, use a Microsoft XML doc comment** (d-080), short and searchable:
+
+```cpp
+/// <summary>Returns the hero set the character wears: 0 none, 1 warrior, 2 mage.</summary>
+int has_hero_set(short appr3, short appr4, char owner_type);
+```
+
+  Add `<param>` or `<returns>` only when they say something the summary does not.
+- **No banner blocks** (`/*****...*****/`, `**  name  **` boxes, `//////` bars), **no author or date tags**, and **no tombstones** (`// draw_angel REMOVED - moved to Screen_OnGame`). Git keeps the history (d-080).
