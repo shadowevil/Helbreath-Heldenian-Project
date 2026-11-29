@@ -1,7 +1,7 @@
 {
   "id": "HH-0294",
   "summary": "Tester teleport list: one wheel notch scrolls one row and the rows are tight, so clicks land on the wrong map",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:01:11Z",
-  "updated": "2026-11-29T20:09:21Z",
+  "updated": "2026-11-29T20:09:22Z",
   "links": {
     "commits": [
       "577588d4"
