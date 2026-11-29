@@ -1565,8 +1565,8 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestRetrieveItem>(client_h, data, msg_size);
 	if (!pkt) return;
 	bank_item_index = static_cast<char>(pkt->item_slot);
-	//wh remove
-	//if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return;
+	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
+	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return;
 
 	if ((bank_item_index < 0) || (bank_item_index >= hb::shared::limits::MaxBankItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index] == 0) {
@@ -1716,8 +1716,8 @@ bool ItemManager::set_item_to_bank_item(int client_h, short item_index)
 	if (m_game->m_client_list[client_h] == 0) return false;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return false;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return false;
-	//wh remove
-	//if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return false;
+	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
+	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return false;
 
 	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++)
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[i] == 0) {
@@ -2167,10 +2167,20 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 
 			switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1) {
 			case 1:
-				// Recall    .
-				// testcode
+			{
+				// No recall within 10 s of taking damage, the client's scroll rule (HH-0275, H6). As on a no-recall
+				// map, the scroll is used up without the teleport: the deplete below is the only reply that frees
+				// the client's item use.
+				constexpr uint32_t recall_damage_lock_ms = 10000;
+				const uint32_t damaged_ms = m_game->m_client_list[client_h]->m_last_damage_taken_time;
+				if ((damaged_ms != 0) && (time - damaged_ms < recall_damage_lock_ms))
+				{
+					m_game->send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
+					break;
+				}
 				m_game->request_teleport_handler(client_h, "1   ");
 				break;
+			}
 
 			case 2:
 				m_game->m_magic_manager->player_magic_handler(client_h, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, 32, true);
@@ -2506,8 +2516,8 @@ bool ItemManager::set_item_to_bank_item(int client_h, CItem* item)
 
 	if (m_game->m_client_list[client_h] == 0) return false;
 	if (item == 0) return false;
-	//wh remove
-	//if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return false;
+	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
+	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return false;
 
 	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++)
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[i] == 0) {

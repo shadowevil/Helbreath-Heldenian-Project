@@ -284,10 +284,11 @@ bool DialogBox_Inventory::on_double_click()
 	{
 		if (!inventory_manager::get().check_item_operation_enabled(item_id)) return true;
 
-		// Check damage cooldown for scrolls
+		// No recall scroll within 10 s of taking damage; the server refuses it too (HH-0275, H6). The recall scroll is
+		// the Magic item with effect value 1, the case the server's use handler teleports for.
 		if ((m_game->m_cur_time - m_game->m_damaged_time) < 10000)
 		{
-			if (cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::ShowLocation)
+			if ((cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::Magic) && (cfg->m_item_effect_value1 == 1))
 			{
 				std::string G_cTxt;
 				G_cTxt = std::format(BDLBBOX_DOUBLE_CLICK_INVENTORY3, itemInfo.name.c_str());
