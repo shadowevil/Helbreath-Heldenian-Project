@@ -1,0 +1,24 @@
+{
+  "id": "HH-0302",
+  "summary": "One shared inventory position range; clamp stored positions on load",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-29T21:00:38Z",
+  "updated": "2026-11-29T21:00:38Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0299"
+    ]
+  },
+  "body": "The inventory position range x 0..170, y -10..95 is now written in three places: server ItemManager::set_item_pos (HH-0299), client find_free_inventory_spot (network_messages_items.cpp) and literals in DialogBox_Inventory::on_item_drop. If one drifts, honest drops are refused. Also, positions already stored out of range (e.g. the x 30000 from the round 25 forge) are not cleaned on load.\n\n**Done when:** one shared constexpr range in shared/ is used by all three, and the server clamps stored positions into the range on character load.\n\nSource: HH-0299 review, 2026-11-29.\n"
+}
