@@ -582,3 +582,4 @@ Brewing or crafting a recipe whose result item does not exist is refused with th
 Quest remaining count shows right after accepting; tester Set level sends level-up only when the level changes; crafted items keep their durability across a relog (HH-0306, HH-0307, HH-0308).
 Game messages from index 37 on are no longer shifted by stray spaces; the crusade end text shows in full (HH-0311).
 Potion recipes make the Health, Mana and Revitalizing potions they name, and the Magic Necklace (MS) recipes give the next necklace in the chain (HH-0305).
+The Elvine crusade start text addresses Elvine's soldiers, and non-citizens see the 2.20 neutral crusade text again (HH-0314).

@@ -35,7 +35,7 @@ namespace NetworkMessageHandlers {
 					game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 2, duty, 0);
 				else game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 1, 0, 0);
 
-				if (game->m_player->m_citizen == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, LOGICAL_WIDTH(), 0, 0);
+				if (game->m_player->m_citizen == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 800, 0, 0);
 				else if (game->m_player->m_aresden == true) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 801, 0, 0);
 				else if (game->m_player->m_aresden == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 802, 0, 0);
 
