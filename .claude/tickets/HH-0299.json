@@ -1,0 +1,24 @@
+{
+  "id": "HH-0299",
+  "summary": "Server stores any x from a forged set-item-pos; only y is clamped",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T20:46:55Z",
+  "updated": "2026-11-29T20:46:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0285"
+    ]
+  },
+  "body": "A forged RequestSetItemPos for slot 7 with x 30000, y -30000 was stored as (30000,-10): ItemManager::set_item_pos (server item_manager.cpp around 3660, as of 2026-11-29) clamps only y >= -10. The client's inventory drop clamps x 0..170, y -10..95 (dialog_box_inventory.cpp on_item_drop). Nothing was logged. Effect is cosmetic (where the slot draws), but the server should own the range.\n\n**Done when:** the server clamps or refuses a position outside x 0..170, y -10..95 and logs the refusal; a forged packet re-run shows it.\n\nSource: live round 25 (HH-0288 round 2), 2026-11-29, tester forge.py.\n"
+}

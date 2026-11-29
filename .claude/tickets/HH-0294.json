@@ -1,7 +1,7 @@
 {
   "id": "HH-0294",
   "summary": "Tester teleport list: one wheel notch scrolls one row and the rows are tight, so clicks land on the wrong map",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:01:11Z",
-  "updated": "2026-11-29T20:09:22Z",
+  "updated": "2026-11-29T20:47:07Z",
   "links": {
     "commits": [
       "577588d4"
@@ -19,5 +19,5 @@
     "files": [],
     "tickets": []
   },
-  "body": "In the tester menu's teleport list, rows sit close together and one wheel notch moves one row. The tester picked the wrong map several times. The tester menu is tester-only (d-073).\n\n**Done when:** a map can be picked reliably, through larger rows or a clearer hover highlight, checked live.\n\nSource: live round 3, 2026-11-29 (tester report, `.claude/scratch/tester/round3/notes.txt`).\n\n**Committed, 2026-11-28 (pm):** 577588d4. **Committed, 2026-11-29:** map rows 22 px with full-height hit boxes and a hover bar; main menu rows keep 18 px with full-height hit boxes. Review PASS. Builds verified Windows + Linux. Live check pending.\n"
+  "body": "In the tester menu's teleport list, rows sit close together and one wheel notch moves one row. The tester picked the wrong map several times. The tester menu is tester-only (d-073).\n\n**Done when:** a map can be picked reliably, through larger rows or a clearer hover highlight, checked live.\n\nSource: live round 3, 2026-11-29 (tester report, `.claude/scratch/tester/round3/notes.txt`).\n\n**Committed, 2026-11-28 (pm):** 577588d4. **Committed, 2026-11-29:** map rows 22 px with full-height hit boxes and a hover bar; main menu rows keep 18 px with full-height hit boxes. Review PASS. Builds verified Windows + Linux. Live check pending.\n\n**Live round 25, 2026-11-29: PASS.** Taller rows and hover bar shown; five picks (three after wheel scrolling) landed on the named map per the server's teleport rows. Abaddon/default bounces are map-entry rules, not the list.\n"
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0293",
   "summary": "Items added by the server all land at inventory position (40,30) and overlap",
-  "status": "verified",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:01:11Z",
-  "updated": "2026-11-29T20:04:02Z",
+  "updated": "2026-11-29T20:47:07Z",
   "links": {
     "commits": [
       "f1bf0a7e"
@@ -19,5 +19,5 @@
     "files": [],
     "tickets": []
   },
-  "body": "`ItemManager::add_client_item_list` (`item_manager.cpp` around 551-553) puts every new item at (40,30). In the live round several obtained items stacked on one spot, so the inventory hit-tests only the top one. The tester could not pick up a rod, dropped daggers by mistake, and used a Recall Scroll by mistake. Whether 2.20 placed obtained items the same way is unverified; check the 2.20 client's ItemObtained handler first.\n\n**Done when:** the 2.20 behaviour is confirmed, and obtained items no longer cover each other (if 2.20 spreads them), checked live.\n\nSource: live round 3, 2026-11-29 (tester report, `.claude/scratch/tester/round3/notes.txt`).\n\n**Research, 2026-11-29:**\n- **2.20 stacks too.** It places obtained items exactly as we do: the server `_bAddClientItemList` sets (40,30), and the client `NotifyMsg_ItemObtained` copies a same-named item's position, else (40,30), then sends SETITEMPOS. Sources: Original-Helbreath 2.20-Game-Server-Source stable Game.cpp:15945, and 2.20-Client-Source Game.cpp around 43969-43999.\n- **Plan, under d-069 (a 2.20 flaw is fixed in ours):** in the client's `HandleItemObtained` and `HandleItemObtainedBulk` (`network_messages_items.cpp` around 178-192 and 263-272), replace the fallback with the first free cell for the item's size, then send RequestSetItemPos as today. The server needs no change.\n- **Waits for:** HH-0288 package C2, which owns that file now.\n\n**Committed, 2026-11-28 (pm):** f1bf0a7e. **Committed, 2026-11-29:** first free spot via find_free_inventory_spot in place_received_item (scan x 0..170, y -10..95 step 5, sprite bounds as the hit-test, equipped items excluded); same-id stacking kept; fallback (40,30). Review PASS with fix (equipped exclusion, applied). Builds verified Windows + Linux. Live check pending.\n"
+  "body": "`ItemManager::add_client_item_list` (`item_manager.cpp` around 551-553) puts every new item at (40,30). In the live round several obtained items stacked on one spot, so the inventory hit-tests only the top one. The tester could not pick up a rod, dropped daggers by mistake, and used a Recall Scroll by mistake. Whether 2.20 placed obtained items the same way is unverified; check the 2.20 client's ItemObtained handler first.\n\n**Done when:** the 2.20 behaviour is confirmed, and obtained items no longer cover each other (if 2.20 spreads them), checked live.\n\nSource: live round 3, 2026-11-29 (tester report, `.claude/scratch/tester/round3/notes.txt`).\n\n**Research, 2026-11-29:**\n- **2.20 stacks too.** It places obtained items exactly as we do: the server `_bAddClientItemList` sets (40,30), and the client `NotifyMsg_ItemObtained` copies a same-named item's position, else (40,30), then sends SETITEMPOS. Sources: Original-Helbreath 2.20-Game-Server-Source stable Game.cpp:15945, and 2.20-Client-Source Game.cpp around 43969-43999.\n- **Plan, under d-069 (a 2.20 flaw is fixed in ours):** in the client's `HandleItemObtained` and `HandleItemObtainedBulk` (`network_messages_items.cpp` around 178-192 and 263-272), replace the fallback with the first free cell for the item's size, then send RequestSetItemPos as today. The server needs no change.\n- **Waits for:** HH-0288 package C2, which owns that file now.\n\n**Committed, 2026-11-28 (pm):** f1bf0a7e. **Committed, 2026-11-29:** first free spot via find_free_inventory_spot in place_received_item (scan x 0..170, y -10..95 step 5, sprite bounds as the hit-test, equipped items excluded); same-id stacking kept; fallback (40,30). Review PASS with fix (equipped exclusion, applied). Builds verified Windows + Linux. Live check pending.\n\n**Live round 25, 2026-11-29: FAIL on two cases.** Different kinds of item each took a free spot (verified, player.db). But (a) two non-stackable Short Sword +1 copied each other's position and overlap exactly (the same-id copy should apply only where items truly join a stack, if at all); (b) a created Dagger (id 1) and Meat withdrawn from the bank both landed at (40,30) on the old pile: the bank-withdraw notify path does not use place_received_item, and why id 1 fell back is not traced. Screenshots build/screenshots/r25_inv_*.png.\n"
 }

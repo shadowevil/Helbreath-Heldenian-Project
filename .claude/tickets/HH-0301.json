@@ -1,0 +1,21 @@
+{
+  "id": "HH-0301",
+  "summary": "Tester Set level gave 19 when 61 was chosen",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-29T20:46:55Z",
+  "updated": "2026-11-29T20:46:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Tester menu Set level: asked for 61, Ub7302 ended at level 19. Cause not traced (tester-only, d-073).\n\n**Done when:** Set level gives the chosen level, checked live.\n\nSource: live round 25, 2026-11-29.\n"
+}

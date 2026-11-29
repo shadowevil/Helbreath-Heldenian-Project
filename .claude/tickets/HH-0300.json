@@ -1,0 +1,21 @@
+{
+  "id": "HH-0300",
+  "summary": "A character saved dead may log in dead without respawning",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T20:46:55Z",
+  "updated": "2026-11-29T20:46:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Mg0135 logged in dead (0 HP) in dglv4 and did not respawn, while Fx5127, also dead on logout, respawned at elvfarm on login. Unverified which is the intended (2.20) behaviour for a character saved dead.\n\n**Done when:** a character saved dead logs in the way 2.20 does, checked live for both cases.\n\nSource: live round 25, 2026-11-29.\n"
+}
