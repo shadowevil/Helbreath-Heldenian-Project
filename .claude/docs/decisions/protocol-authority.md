@@ -50,3 +50,14 @@
 - Quote: "Bump sql_release" (answering whether the new teleport-destinations world table moves sql_release).
 - Decided: sql_release goes up one step with the HH-0280 table.
 - Recorded in: HH-0280.
+
+## d-079 W3 protocol choices
+
+- Date: 2026-11-29.
+- Quotes (answers to the four HH-0288 questions): "Keep one id (Recommended)" for chat and commands; "Keep the prompt (Recommended)" for force login; "Add reasons (Recommended)" for login failures; "Killed: show attacker,QuestReward: show line" for the unused notify data.
+- Decided:
+  - Chat and slash commands keep one message id; only the unused fields go.
+  - The force-login prompt stays, with its flag in a proper field.
+  - Login failures carry a reason byte, with player-facing text for each reason.
+  - The client shows the Killed attacker (3.82 text) and the QuestReward line.
+- Recorded in: HH-0288.

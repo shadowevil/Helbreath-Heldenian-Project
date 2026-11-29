@@ -97,12 +97,13 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-068 The 3.82 NPC content (war units 82-89, spawn entries 34-61, invasion mobs) stays; its lookups are fixed. Before removing 3.82 NPC content.
 - d-069 Bugs present in 2.20 too are fixed in our code, not kept as original behaviour. Before keeping a 2.20 quirk.
 - d-070 A summoned God's Hand Knight takes the summoner's side. Before changing war-unit sides.
-- d-071 Guild-dependent crusade duties (construct location, duty gate) wait for the guild rebuild. Before restoring commander or constructor.
+- d-071 Guild-dependent crusade duties wait for the guild rebuild. Before restoring commander or constructor.
 - d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.
 
 ## Protocol and server authority (`protocol-authority.md`)
 - d-073 Tester menu stays, behind one compile-time flag. Before gating or removing it.
-- d-074 2.20 warehouse-bank and wizard-tower study checks restored. Before changing where bank or study work.
+- d-074 2.20 bank and study location checks restored. Before moving bank or study.
 - d-075 Dead protocol ids are deleted. Before keeping an unused id.
-- d-076 Item use at most once per 100 ms, too-early uses dropped silently. Before changing item-use pacing.
+- d-076 Item use at most once per 100 ms, silently. Before changing item-use pacing.
 - d-077/d-078 Teleport list: 2.20 and 3.82 entries; sql_release moves. Before HH-0280 work.
+- d-079 W3: one chat id, force-login kept, login reasons, attacker, quest line shown. Before HH-0288.

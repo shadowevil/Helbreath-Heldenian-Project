@@ -1,7 +1,7 @@
 {
   "id": "HH-0281",
   "summary": "Gate gameplay commands until RequestInitData is done (pre-init state gap)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T22:14:24Z",
-  "updated": "2026-11-29T08:09:49Z",
+  "updated": "2026-11-29T16:01:09Z",
   "links": {
     "commits": [
       "beafc48e",
@@ -23,5 +23,5 @@
       "HH-0266"
     ]
   },
-  "body": "The server treats a player as loaded at the end of `init_player_data` (`game.cpp:4442`). Common commands are accepted from then on, because their only gate is the loaded flag (`game.cpp:5536`). But some per-session state is set later, in `request_init_data_handler`: for example the crusade id at `game.cpp:2066-2070`, and the zeroing of construction points.\n\nA crafted client that holds back RequestInitData can act in this gap with stale database state. Found by the HH-0276 review: during a crusade, a character could take the Commander grant and summon war units. HH-0276 closes that one case with a crusade-id guard.\n\n**Done when:**\n- gameplay commands (CommonType and the motion and item requests) are refused until init data has been sent;\n- the honest login order is checked against the client: init player, then init data, then commands;\n- the fix is reviewed and tested live.\n\nSource: the HH-0276 Opus review, 2026-11-28.\n\n**Committed, 2026-11-28 (pm):** beafc48e. Opus review PASS. One gate in msg_process; five login messages allowed; refusals logged through a capped limiter. Server builds verified on Windows and Linux. Left: a live honest login with no drop lines in the security log. The forged check needs a client that holds back RequestInitData, which the bridge cannot do.\n\n**Live round 2, 2026-11-29 (tester):** FAIL on a fresh client's first login. The client sent RequestRestart (0x28010EEE) before init, and the gate dropped it (audit ids 867, 868). Cause: the client's `m_restart_count` (game.h:509) has no initializer, and screen_on_game.cpp:553 sends RequestRestart when it is 0. Fix it on the client (initialize to -1); the gate is right. No drops after map change, death or relog.\n\n**Committed, 2026-11-28 (pm):** 09ac9da8. Review PASS (Haiku, read-only). Live fresh-login check pending.\n"
+  "body": "The server treats a player as loaded at the end of `init_player_data` (`game.cpp:4442`). Common commands are accepted from then on, because their only gate is the loaded flag (`game.cpp:5536`). But some per-session state is set later, in `request_init_data_handler`: for example the crusade id at `game.cpp:2066-2070`, and the zeroing of construction points.\n\nA crafted client that holds back RequestInitData can act in this gap with stale database state. Found by the HH-0276 review: during a crusade, a character could take the Commander grant and summon war units. HH-0276 closes that one case with a crusade-id guard.\n\n**Done when:**\n- gameplay commands (CommonType and the motion and item requests) are refused until init data has been sent;\n- the honest login order is checked against the client: init player, then init data, then commands;\n- the fix is reviewed and tested live.\n\nSource: the HH-0276 Opus review, 2026-11-28.\n\n**Committed, 2026-11-28 (pm):** beafc48e. Opus review PASS. One gate in msg_process; five login messages allowed; refusals logged through a capped limiter. Server builds verified on Windows and Linux. Left: a live honest login with no drop lines in the security log. The forged check needs a client that holds back RequestInitData, which the bridge cannot do.\n\n**Live round 2, 2026-11-29 (tester):** FAIL on a fresh client's first login. The client sent RequestRestart (0x28010EEE) before init, and the gate dropped it (audit ids 867, 868). Cause: the client's `m_restart_count` (game.h:509) has no initializer, and screen_on_game.cpp:553 sends RequestRestart when it is 0. Fix it on the client (initialize to -1); the gate is right. No drops after map change, death or relog.\n\n**Committed, 2026-11-28 (pm):** 09ac9da8. Review PASS (Haiku, read-only). Live fresh-login check pending.\n\n**Live round 3, 2026-11-29 (tester):** PASS. No \"before init data\" drop in audit_events (ids 928-967) or in server.log, across the first logins of both characters, about 10 teleports, a death and respawn, and a full relog. Closing.\n"
 }

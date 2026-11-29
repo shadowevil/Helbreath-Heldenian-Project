@@ -1,0 +1,21 @@
+{
+  "id": "HH-0294",
+  "summary": "Tester teleport list: one wheel notch scrolls one row and the rows are tight, so clicks land on the wrong map",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-29T16:01:11Z",
+  "updated": "2026-11-29T16:01:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "In the tester menu's teleport list, rows sit close together and one wheel notch moves one row. The tester picked the wrong map several times. The tester menu is tester-only (d-073).\n\n**Done when:** a map can be picked reliably, through larger rows or a clearer hover highlight, checked live.\n\nSource: live round 3, 2026-11-29 (tester report, `.claude/scratch/tester/round3/notes.txt`)."
+}

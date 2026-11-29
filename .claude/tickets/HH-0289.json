@@ -1,7 +1,7 @@
 {
   "id": "HH-0289",
   "summary": "City-hall teleport panel header says 5000 gold while the entry costs 3000",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T08:03:51Z",
-  "updated": "2026-11-29T08:18:14Z",
+  "updated": "2026-11-29T16:01:09Z",
   "links": {
     "commits": [
       "79dad413"
@@ -19,5 +19,5 @@
     "files": [],
     "tickets": []
   },
-  "body": "The teleport list panel header reads \"5000Gold is required\", while the listed Dungeon L2 entry costs 3000 (the seeded cost, d-077). The header text is hard-coded on the client (`dialog_box_city_hall_menu.cpp` or `lan_eng.h`, unverified).\n\n**Done when:** the header shows no wrong fixed cost (removed, or taken from the list), checked live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Fix, 2026-11-29 (PM):** removed the two fixed-cost header lines from the 2.20 single-destination panel (`DRAW_DIALOGBOX_CITYHALL_MENU70`/`71`, `dialog_box_city_hall_menu.cpp:364-365`); each list entry already shows its own cost. MENU69 stays, since the city-hall main menu uses it as a label. Checkpoint 25332408. Build, review and live check are pending.\n\n**Committed, 2026-11-28 (pm):** 79dad413. Review PASS (Sonnet, read-only). Build and live check pending.\n"
+  "body": "The teleport list panel header reads \"5000Gold is required\", while the listed Dungeon L2 entry costs 3000 (the seeded cost, d-077). The header text is hard-coded on the client (`dialog_box_city_hall_menu.cpp` or `lan_eng.h`, unverified).\n\n**Done when:** the header shows no wrong fixed cost (removed, or taken from the list), checked live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Fix, 2026-11-29 (PM):** removed the two fixed-cost header lines from the 2.20 single-destination panel (`DRAW_DIALOGBOX_CITYHALL_MENU70`/`71`, `dialog_box_city_hall_menu.cpp:364-365`); each list entry already shows its own cost. MENU69 stays, since the city-hall main menu uses it as a label. Checkpoint 25332408. Build, review and live check are pending.\n\n**Committed, 2026-11-28 (pm):** 79dad413. Review PASS (Sonnet, read-only). Build and live check pending.\n\n**Live round 3, 2026-11-29 (tester):** PASS. The Elvine city-hall list shows \"Map Name:Dungeon L2 Cost : 3000\" with no 5000-gold header (screenshot `build/screenshots/r3_i_cityhall_tplist_i.png`). Closing.\n"
 }

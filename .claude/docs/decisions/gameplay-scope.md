@@ -15,6 +15,7 @@
 - Refined the same day: "The rule of thumb I would say is if we compare 2.20 and 3.82 and it looks like it was updated from 2.20 in anyway - then we can use 3.82 - but if it's a whole new feature, we will want to evaluate before implementing".
 - Decided: the baseline is the official 2.20 sources in the Original-Helbreath org (e.g. `2.20-Game-Server-Source`). Compare each mechanism with the 3.82 bundle: where 3.82 updates something 2.20 already has (a formula, values, durations), use 3.82; where 3.82 adds a whole new feature 2.20 does not have, do not implement it until the user has evaluated it (a ticket in user_review). Private-server code beyond that bundle is never a reference.
 - Recorded in: HH-0215, HH-0224, HH-0225, HH-0226; refines d-015.
+- Restated 2026-11-29: "So as long as we are remembering that we are trying to take the core values of what Helbreath was in 2.20 - adopt what is sensible updates in 3.82 and beyond. Discard any what maybe community code. And align ourselves closer to what Helbreath original was with modern C++ code". Same rule. It adds that sensible updates may come from 3.82 and later official versions, that anything that may be community code is discarded, and that the goal is the original game's behaviour in modern C++.
 
 ## d-056 Haste is not an original spell and is removed
 

@@ -1,0 +1,21 @@
+{
+  "id": "HH-0295",
+  "summary": "decisions.md index is at the 10 KB limit and needs an index split",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "docs",
+  "target_patch": "next",
+  "tags": [
+    2,
+    4
+  ],
+  "author": "pm",
+  "created": "2026-11-29T16:01:11Z",
+  "updated": "2026-11-29T16:01:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "`.claude/docs/decisions.md` is 10,240 bytes after d-079, exactly at the 10 KB limit for linked docs (d-026). The next ruling cannot be indexed without shortening others. Split the index, for example one line per topic sidecar that lists its decision ids, following `~/.claude/docs/documentation_standards.md`.\n\n**Done when:** the index is under 10 KB with room to grow, every d-id still resolves, and the split is reviewed."
+}
