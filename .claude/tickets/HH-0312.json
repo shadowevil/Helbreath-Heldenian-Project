@@ -1,7 +1,7 @@
 {
   "id": "HH-0312",
   "summary": "Server accepts any crusade duty, so a forged packet makes a guildless player Commander",
-  "status": "open",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T23:36:53Z",
-  "updated": "2026-11-29T23:36:53Z",
+  "updated": "2026-11-29T23:44:51Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0263"
     ]
   },
-  "body": "A forged duty-3 (Commander) request made a guildless player Commander: the server does not check the guild-master rule for crusade duty (the code defers it to HH-0263). The client only offers Soldier, so this is reachable only by a forged packet.\n\n**Done when:** the server refuses a duty the player may not take (Commander without guild-master rank, per 2.20), logs the refusal, and a forged duty-3 packet is refused live.\n\nSource: live round 28, 2026-11-29.\n"
+  "body": "A forged duty-3 (Commander) request made a guildless player Commander: the server does not check the guild-master rule for crusade duty (the code defers it to HH-0263). The client only offers Soldier, so this is reachable only by a forged packet.\n\n**Done when:** the server refuses a duty the player may not take (Commander without guild-master rank, per 2.20), logs the refusal, and a forged duty-3 packet is refused live.\n\nSource: live round 28, 2026-11-29.\n\n**Parked for your call, 2026-11-29.** 2.20 refuses Commander (duty 3) unless the player is a guild master (2.20 Game.cpp:49046, `m_iGuildRank != 0 && iDuty == 3 -> return`, no notify; 3.82 the same at game382.cpp:47622); Soldier and Constructor are not checked in 2.20. With guilds removed nobody is a guild master, so the 2.20 rule refuses every Commander request. d-071 says the duty-selection gate is left as is until the guild rebuild, so the change is not committed.\n\nA ready patch is saved at .claude/scratch/pm/hh0312/war_manager_duty_check.patch (war_manager.cpp: refuse duty 3 with a capped security log 'Crusade duty refused (not a guild master)'; both builds passed; not reviewed). An honest client only offers Soldier, so this only stops forged packets.\n\n**Question:** apply it now (no Commander until guilds return), or leave it for the guild rebuild under d-071?\n"
 }
