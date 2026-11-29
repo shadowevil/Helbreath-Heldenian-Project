@@ -562,3 +562,4 @@ Client: the restart countdown starts idle (-1), so a fresh login no longer sends
 Client: a pending knockback is cleared on death and on new init data, so a stale one is no longer replayed and refused after respawn or teleport (HH-0291).
 Client: the city-hall teleport list no longer shows a fixed 5000-gold header; each entry shows its own cost (HH-0289).
 Server: an arriving player is shown every player in view on the map, even one whose tile was overwritten; a player placed by the fallback lands on a free tile, not stacked on another (HH-0290).
+Server (tester menu): "Add 1m gold" adds as much as the weight limit allows, reports when nothing fits, logs the real amount, and no longer leaks the item on a stack merge (HH-0292).

@@ -5887,27 +5887,47 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		}
 		case 4: // Add 1m gold
 		{
-			CItem* gold_item = new CItem();
-			if (m_item_manager->init_item_attr(gold_item, hb::shared::item::ItemId::Gold))
+			// Add as much of 1m gold as the weight limit allows (HH-0292)
+			auto gold_item = std::make_unique<CItem>();
+			int added = 0;
+			if (m_item_manager->init_item_attr(gold_item.get(), hb::shared::item::ItemId::Gold))
 			{
-				gold_item->m_instance.count = 1000000;
-				int erase_req = 0;
-				if (m_item_manager->add_client_item_list(client_h, gold_item, &erase_req))
+				const int free_load = calc_max_load(client_h) - m_client_list[client_h]->m_cur_weight_load;
+				int low = 0;
+				int high = 1000000;
+				while (low < high)
 				{
-					m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, gold_item, 0);
+					const int mid = low + (high - low + 1) / 2;
+					if (m_item_manager->get_item_weight(gold_item.get(), mid) <= free_load)
+					{
+						low = mid;
+					}
+					else
+					{
+						high = mid - 1;
+					}
 				}
-				else
+				if (low > 0)
 				{
-					delete gold_item;
-					m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
+					gold_item->m_instance.count = static_cast<uint64_t>(low);
+					int erase_req = 0;
+					if (m_item_manager->add_client_item_list(client_h, gold_item.get(), &erase_req))
+					{
+						added = low;
+						m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, gold_item.get(), 0);
+						if (erase_req == 0)
+						{
+							gold_item.release(); // now owned by the item list
+						}
+					}
 				}
 			}
-			else
+			if (added == 0)
 			{
-				delete gold_item;
+				m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 			}
-			hb::logger::log<log_channel::commands>("[TesterMenu] '{}' added 1m gold",
-				m_client_list[client_h]->m_char_name);
+			hb::logger::log<log_channel::commands>("[TesterMenu] '{}' added {} gold",
+				m_client_list[client_h]->m_char_name, added);
 			break;
 		}
 		case 5: // Add 100 crits
