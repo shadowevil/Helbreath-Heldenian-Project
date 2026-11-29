@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T20:46:55Z",
-  "updated": "2026-11-29T20:46:55Z",
+  "updated": "2026-11-29T21:00:38Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f9d9a60a"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0285"
     ]
   },
-  "body": "A forged RequestSetItemPos for slot 7 with x 30000, y -30000 was stored as (30000,-10): ItemManager::set_item_pos (server item_manager.cpp around 3660, as of 2026-11-29) clamps only y >= -10. The client's inventory drop clamps x 0..170, y -10..95 (dialog_box_inventory.cpp on_item_drop). Nothing was logged. Effect is cosmetic (where the slot draws), but the server should own the range.\n\n**Done when:** the server clamps or refuses a position outside x 0..170, y -10..95 and logs the refusal; a forged packet re-run shows it.\n\nSource: live round 25 (HH-0288 round 2), 2026-11-29, tester forge.py.\n"
+  "body": "A forged RequestSetItemPos for slot 7 with x 30000, y -30000 was stored as (30000,-10): ItemManager::set_item_pos (server item_manager.cpp around 3660, as of 2026-11-29) clamps only y >= -10. The client's inventory drop clamps x 0..170, y -10..95 (dialog_box_inventory.cpp on_item_drop). Nothing was logged. Effect is cosmetic (where the slot draws), but the server should own the range.\n\n**Done when:** the server clamps or refuses a position outside x 0..170, y -10..95 and logs the refusal; a forged packet re-run shows it.\n\nSource: live round 25 (HH-0288 round 2), 2026-11-29, tester forge.py.\n\n**Committed, 2026-11-28 (pm):** f9d9a60a. **Committed, 2026-11-29:** set_item_pos refuses index >= MaxItems and positions outside x 0..170 / y -10..95 via log_target_refusal (capped); empty slot refused silently; 2.20 clamped only y (verified in 2.20 Game.cpp _SetItemPos). Review PASS (Opus). Builds verified Windows + Linux. Live forge re-run pending.\n"
 }
