@@ -1,7 +1,7 @@
 {
   "id": "HH-0286",
   "summary": "W2 split CommonType into request and event enums; one home for the teleport ids",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T07:39:55Z",
-  "updated": "2026-11-29T07:39:55Z",
+  "updated": "2026-11-29T08:06:33Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "1d131998"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0266"
     ]
   },
-  "body": "`CommonType` holds both client-to-server request sub-types and server event types: `SetItem` 0x0A0C, for example, is only an event (client-to-server finding 21). Split it into a request enum and an event enum, keeping every value. Then give the teleport ids (0x0EA03201-0x0EA03205 and the other teleport messages) one home in `net_messages.h`, instead of today's spread across `ClientMsgId`, `ServerMsgId` and `MsgId`.\n\n**Done when:**\n- no wire value changes;\n- both enums are used in the right places;\n- builds pass on both platforms;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`."
+  "body": "`CommonType` holds both client-to-server request sub-types and server event types: `SetItem` 0x0A0C, for example, is only an event (client-to-server finding 21). Split it into a request enum and an event enum, keeping every value. Then give the teleport ids (0x0EA03201-0x0EA03205 and the other teleport messages) one home in `net_messages.h`, instead of today's spread across `ClientMsgId`, `ServerMsgId` and `MsgId`.\n\n**Done when:**\n- no wire value changes;\n- both enums are used in the right places;\n- builds pass on both platforms;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`.\n\n**Committed, 2026-11-29 (pm):** 1d131998. Sonnet review PASS (only cosmetic alignment notes). The value dump shows moves only. Builds verified on Windows and Linux (editor). No wire change, so no live test is needed.\n"
 }
