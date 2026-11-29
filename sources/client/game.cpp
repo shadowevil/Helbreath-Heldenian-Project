@@ -5980,7 +5980,7 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	m_player->m_is_confusion = false;
 	on_game()->m_skill_using_status = false;
 
-	on_game()->m_item_using_status = false;
+	on_game()->release_item_use();
 
 	m_restart_count = -1;
 	m_restart_count_time = 0;

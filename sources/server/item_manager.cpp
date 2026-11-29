@@ -1961,6 +1961,13 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 	if (it != item_type::consumable && it != item_type::tool && ist != item_sub_type::ammo) return;
 
 	if (it == item_type::consumable && ist != item_sub_type::target) {
+		// A potion or scroll is used at most once per 100 ms; one that comes sooner is dropped with no reply (d-076).
+		// The client waits 100 ms after the reply that frees its item use before it sends the next, so the gap here
+		// is always longer than that for an honest client.
+		constexpr uint32_t item_use_interval_ms = 100;
+		uint32_t& last_use_ms = m_game->m_client_list[client_h]->m_last_item_use_time;
+		if ((last_use_ms != 0) && (time - last_use_ms < item_use_interval_ms)) return;
+		last_use_ms = time;
 
 		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_effect_type()) {
 		case ItemEffectType::Warm:

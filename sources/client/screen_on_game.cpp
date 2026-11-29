@@ -87,6 +87,17 @@ void Screen_OnGame::destroy_player()
     s_player.reset();
 }
 
+void Screen_OnGame::release_item_use()
+{
+    m_item_using_status = false;
+    m_item_use_released_ms = GameClock::get_time_ms();
+}
+
+bool Screen_OnGame::item_use_ready() const
+{
+    return (GameClock::get_time_ms() - m_item_use_released_ms) >= item_use_interval_ms;
+}
+
 void Screen_OnGame::on_initialize()
 {
     // Create the player

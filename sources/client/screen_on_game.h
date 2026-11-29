@@ -113,6 +113,13 @@ public:
     int m_point_command_type = -1;
     bool m_skill_using_status = false;
     bool m_item_using_status = false;
+    // The server drops a potion or scroll use that comes within 100 ms of the last one it accepted (d-076), so the
+    // next is sent only 110 ms after the reply that freed the last; the server's gap is then always longer. The 10 ms
+    // is a margin over the server's 100 ms, since both clocks count whole milliseconds.
+    static constexpr uint32_t item_use_interval_ms = 110;
+    uint32_t m_item_use_released_ms = 0;
+    void release_item_use();     // clears m_item_using_status and notes when
+    bool item_use_ready() const; // whether a potion or scroll use may be sent now
     bool m_using_slate = false;
     int m_down_skill_index = -1;
     int m_ilusion_owner_h = 0;

@@ -331,6 +331,7 @@ void Screen_OnGame::hotkey_use_health_potion()
 		m_game->add_event_list(USE_RED_POTION1, 10);
 		return;
 	}
+	if (!item_use_ready()) return; // within 100 ms of the last use's reply: the server would drop it (d-076)
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true)
 	{
 		m_game->add_event_list(USE_RED_POTION2, 10);
@@ -364,6 +365,7 @@ void Screen_OnGame::hotkey_use_mana_potion()
 		m_game->add_event_list(USE_BLUE_POTION1, 10);
 		return;
 	}
+	if (!item_use_ready()) return; // within 100 ms of the last use's reply: the server would drop it (d-076)
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true)
 	{
 		m_game->add_event_list(USE_BLUE_POTION2, 10);

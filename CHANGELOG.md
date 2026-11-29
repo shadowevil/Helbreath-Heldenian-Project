@@ -550,3 +550,4 @@ Fix (HH-0277): earning a majestic point now says an item upgrade is possible, a 
 Fix (HH-0279, HH-0273): spells can be bought only inside a wizard tower, as in 2.20; spell-cast admit and Heldenian flag placement no longer read outside memory on bad input.
 Fix (HH-0279, HH-0275): the bank works only at a warehouse, as in 2.20; a recall scroll cannot be used within 10 seconds of taking damage, on the client and the server.
 Internal (HH-0278): the tester menu is switched by one definition in build_flags.h (d-073); Contribution is no longer tester-only.
+Fix (HH-0275): potions and scrolls can be used at most once every 100 ms (d-076); the client waits 110 ms after each use so honest play is never refused.

@@ -444,7 +444,7 @@ namespace NetworkMessageHandlers {
 		}
 		if (!txt.empty()) game->add_event_list(txt.c_str(), 10);
 
-		if (is_use_item_result == true) game->on_game()->m_item_using_status = false;
+		if (is_use_item_result == true) game->on_game()->release_item_use();
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
 		build_item_manager::get().update_available_recipes();
 	}

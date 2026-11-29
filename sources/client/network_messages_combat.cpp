@@ -31,7 +31,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_hp = 0;
 		game->m_player->m_Controller.set_command(-1);
 		// Restart
-		game->on_game()->m_item_using_status = false;
+		game->on_game()->release_item_use();
 		game->clear_skill_using_status();
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;

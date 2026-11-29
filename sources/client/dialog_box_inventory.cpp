@@ -283,6 +283,8 @@ bool DialogBox_Inventory::on_double_click()
 		cfg->get_item_sub_type() != hb::shared::item::item_sub_type::target)
 	{
 		if (!inventory_manager::get().check_item_operation_enabled(item_id)) return true;
+		// within 100 ms of the last use's reply the server would drop a potion or scroll (d-076)
+		if ((cfg->get_item_type() == hb::shared::item::item_type::consumable) && !m_game->on_game()->item_use_ready()) return true;
 
 		// No recall scroll within 10 s of taking damage; the server refuses it too (HH-0275, H6). The recall scroll is
 		// the Magic item with effect value 1, the case the server's use handler teleports for.

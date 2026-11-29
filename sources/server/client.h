@@ -389,6 +389,7 @@ public:
 	uint32_t m_last_version_warning_time = 0;
 	uint32_t m_last_config_request_time = 0;
 	uint32_t m_last_damage_taken_time = 0;
+	uint32_t m_last_item_use_time = 0; // when the last potion or scroll use was accepted (d-076)
 
 	// Admin / GM
 	bool m_is_gm_mode = false;
