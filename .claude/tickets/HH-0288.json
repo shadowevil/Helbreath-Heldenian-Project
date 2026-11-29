@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T07:39:56Z",
-  "updated": "2026-11-29T16:19:18Z",
+  "updated": "2026-11-29T16:44:49Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "c2511f97"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0266"
     ]
   },
-  "body": "The audit's W3: move each CommandCommon sub-type to its own typed struct with a size check. Split the overloaded and inaccurate messages the sidecars list. Fix the layout disagreements. Do all of it in one batch, with a single `protocol_version` bump, so both sides are rebuilt once.\n\n**Done when:**\n- every \"bump: yes\" fix in the sidecars is either done or explicitly dropped with a reason;\n- protocol_version is bumped once;\n- builds pass on both platforms;\n- tested live;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`.\n\n**Inventory, 2026-11-29 (Opus researcher):** the inventory is `.claude/design/plans/protocol-authority-audit/w3-inventory.md`. It lists 20 live item groups and the moot ones. Work goes in packages: S (shared) first, then V (server), C1 (client senders) and C2 (client receivers) in parallel, then F (delete the old structs, bump protocol 4 to 5). Five questions are open for the user: chat ids, the force-login prompt, login failure reasons, the Killed attacker, and the QuestReward line.\n\n**2026-11-29:** the user answered the four questions (d-079). Package S, the shared structs, is in progress. No user decision is pending.\n"
+  "body": "The audit's W3: move each CommandCommon sub-type to its own typed struct with a size check. Split the overloaded and inaccurate messages the sidecars list. Fix the layout disagreements. Do all of it in one batch, with a single `protocol_version` bump, so both sides are rebuilt once.\n\n**Done when:**\n- every \"bump: yes\" fix in the sidecars is either done or explicitly dropped with a reason;\n- protocol_version is bumped once;\n- builds pass on both platforms;\n- tested live;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`.\n\n**Inventory, 2026-11-29 (Opus researcher):** the inventory is `.claude/design/plans/protocol-authority-audit/w3-inventory.md`. It lists 20 live item groups and the moot ones. Work goes in packages: S (shared) first, then V (server), C1 (client senders) and C2 (client receivers) in parallel, then F (delete the old structs, bump protocol 4 to 5). Five questions are open for the user: chat ids, the force-login prompt, login failure reasons, the Killed attacker, and the QuestReward line.\n\n**2026-11-29:** the user answered the four questions (d-079). Package S, the shared structs, is in progress. No user decision is pending.\n\n**Committed, 2026-11-28 (pm):** c2511f97. Review PASS (Opus, read-only): no id collisions, 18 struct sizes hand-checked, protocol 4 untouched. Builds verified: Windows, Linux server and client.\n"
 }
