@@ -1,6 +1,6 @@
 {
   "id": "HH-0298",
-  "summary": "Tester item creator sends count 0, so no item is created",
+  "summary": "Tester item creator: created 0 of item ID 1 in live round 1, cause unconfirmed",
   "status": "open",
   "severity": "low",
   "owner_area": "client",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T20:15:37Z",
-  "updated": "2026-11-29T20:15:37Z",
+  "updated": "2026-11-29T20:16:02Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0288"
     ]
   },
-  "body": "In the tester item creator, creating an item logged \"created 0x item ID 1\" and no item appeared: the client sent count 0. PacketRequestTesterCommand.v3 and the creator's count dropdown look disconnected; cause not confirmed. Tester-only (d-073).\n\n**Done when:** the item creator creates the chosen count, checked live.\n\nSource: live round 1 for HH-0288, 2026-11-29 (tester report).\n"
+  "body": "In the tester item creator, creating an item logged \"created 0x item ID 1\" and no item appeared: the client sent count 0. PacketRequestTesterCommand.v3 and the creator's count dropdown look disconnected; cause not confirmed. Tester-only (d-073).\n\n**Done when:** the item creator creates the chosen count, checked live.\n\nSource: live round 1 for HH-0288, 2026-11-29 (tester report).\n\n**Correction, 2026-11-29:** the count is not the cause. The client sends v3 = m_item_count (dialog_box_item_creator.cpp:791) and the server clamps it to 1..10 (server game.cpp, TesterCreateItem). \"created 0x\" is the number actually created: either init_item_attr failed for item ID 1, or add_client_item_list refused (bag full, CannotCarryMoreItem). Next: reproduce with an empty slot and a known item id; check whether item id 1 is valid in the item config.\n"
 }
