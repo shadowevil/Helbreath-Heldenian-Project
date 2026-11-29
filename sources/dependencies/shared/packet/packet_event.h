@@ -29,6 +29,29 @@ namespace net {
 		std::int16_t v4;
 	};
 
+	/// <summary>Protocol 5 (HH-0288) EventCommon Magic: a spell visual from the caster's tile to its target tile.</summary>
+	/// <tags>magic, spell, effect, event, protocol</tags>
+	/// <remarks>effect_type is the magic id + 100, or 10 for the scan visual. caster_type is the caster's owner type; the client indexes its attacker height by it.</remarks>
+	struct HB_PACKED PacketEventMagicEffect {
+		PacketHeader header;
+		std::int16_t x;
+		std::int16_t y;
+		std::int16_t dest_x;
+		std::int16_t dest_y;
+		std::int16_t effect_type;
+		std::int16_t caster_type;
+	};
+
+	/// <summary>Protocol 5 (HH-0288) DynamicObject: a dynamic object appears (msg_type Confirm) or is removed (Reject) on a tile.</summary>
+	/// <tags>dynamic object, map, event, protocol</tags>
+	struct HB_PACKED PacketEventDynamicObject {
+		PacketHeader header;
+		std::int16_t x;
+		std::int16_t y;
+		std::uint16_t object_id;
+		std::int16_t type;
+	};
+
 	struct HB_PACKED PacketEventNearTypeBShort {
 		PacketHeader header;
 		std::int16_t x;
@@ -72,5 +95,8 @@ namespace net {
 		std::uint8_t enchant_bonus;
 	};
 	HB_PACK_END
+
+	static_assert(sizeof(PacketEventMagicEffect) == 18, "PacketEventMagicEffect wire size changed");
+	static_assert(sizeof(PacketEventDynamicObject) == 14, "PacketEventDynamicObject wire size changed");
 }
 }

@@ -564,6 +564,20 @@ namespace net {
 		int32_t contribution;
 	};
 
+	/// <summary>Protocol 5 (HH-0288) QuestReward: the quest's outcome, which the client shows as the prize and contribution lines.</summary>
+	/// <tags>quest, reward, contribution, protocol</tags>
+	/// <remarks>item_id is set only for quest_reward_kind::item; the client names it from its item config. contribution_change is the server's own gain, not a client diff.</remarks>
+	struct HB_PACKED PacketNotifyQuestPrize {
+		PacketHeader header;
+		uint8_t who;
+		uint8_t is_given;
+		uint8_t reward_kind;
+		int16_t item_id;
+		int32_t amount;
+		int32_t contribution;
+		int32_t contribution_change;
+	};
+
 	struct HB_PACKED PacketNotifyExchangeItem {
 		PacketHeader header;
 		int16_t dir;
@@ -1029,5 +1043,6 @@ namespace net {
 	static_assert(sizeof(PacketNotifyGrandMagicReport) == 34, "PacketNotifyGrandMagicReport wire size changed");
 	static_assert(sizeof(PacketNotifyCrusadeMapPage) == 21, "PacketNotifyCrusadeMapPage wire size changed");
 	static_assert(sizeof(PacketNotifyEnergySphereGoal) == 37, "PacketNotifyEnergySphereGoal wire size changed");
+	static_assert(sizeof(PacketNotifyQuestPrize) == 23, "PacketNotifyQuestPrize wire size changed");
 }
 }

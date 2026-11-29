@@ -419,6 +419,19 @@ namespace item_upgrade_result
 	};
 }
 
+/// <summary>Protocol 5 (HH-0288): what a quest paid, the reward_kind of PacketNotifyQuestPrize.</summary>
+/// <tags>quest, reward, experience, protocol</tags>
+/// <remarks>Replaces the reward_name sentinel; quest reward types -1 and -2 are experience, a positive type is an item id.</remarks>
+namespace quest_reward_kind
+{
+	enum : uint8_t
+	{
+		none                                    = 0,
+		item                                    = 1,
+		experience                              = 2,
+	};
+}
+
 // Protocol 5 (HH-0288): the party event of PacketNotifyPartyResult and PacketNotifyPartyMember (was Party's v1).
 namespace party_event
 {
