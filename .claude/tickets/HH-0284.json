@@ -1,0 +1,24 @@
+{
+  "id": "HH-0284",
+  "summary": "GM-created items have count 0, so exchange silently ignores them",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T02:43:53Z",
+  "updated": "2026-11-29T02:43:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0272"
+    ]
+  },
+  "body": "GM-created non-stackable items are saved with an item count of 0. `add_client_bulk_item_list` (`sources/server/item_manager.cpp:566-567`, used by GM create-item at `game_cmd_create_item.cpp:68`) never sets `m_instance.count`, and the `CItem` default is 0.\n\nThe exchange handler's count guard (`item_manager.cpp:3986`, the same as 2.20) then silently drops any such item: there is no reply, and no window opens. The same applies to adding one later (`:4063`). Give hands over the whole item, so it is not affected.\n\nThis is not a W1 regression; it was found during the W1 live battery, 2026-11-28 (Opus debug, verified against player.db: Mv2985 holds 21 Health Potions with count 0).\n\n**Done when:**\n- every creation path sets the count to 1 for non-stackables;\n- saved count-0 non-stackables are repaired, by a clamp on load or a one-time DB fix with the server stopped;\n- the fix is reviewed;\n- an exchange with a GM-created item works live."
+}
