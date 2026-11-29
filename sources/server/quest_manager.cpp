@@ -348,6 +348,12 @@ void QuestManager::quest_accepted_handler(int client_h)
 
 	check_quest_environment(client_h);
 	send_quest_contents(client_h);
+
+	if (m_game->m_client_list[client_h]->m_quest > 0 && m_quest_config_list[m_game->m_client_list[client_h]->m_quest] != nullptr)
+	{
+		const int quest_remain = m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_max_count - m_game->m_client_list[client_h]->m_cur_quest_count;
+		m_game->send_notify_msg(0, client_h, Notify::QuestCounter, quest_remain, 0, 0, 0);
+	}
 }
 
 

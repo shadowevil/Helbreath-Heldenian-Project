@@ -579,3 +579,4 @@ Tester Set level tells a traveller why it stopped at level 19 (HH-0301).
 New stackable items (tester create, manufacture, crafting) start at count 1 instead of 0 (HH-0298).
 Quests, crafting and potion recipes are no longer wiped on the first server tick; majestic points zeroed below max level now update the client; saved stacks with count 0 load as 1 (HH-0303, HH-0304, HH-0298).
 Brewing or crafting a recipe whose result item does not exist is refused with the ingredients kept, and the server logs such recipes at startup (HH-0305).
+Quest remaining count shows right after accepting; tester Set level sends level-up only when the level changes; crafted items keep their durability across a relog (HH-0306, HH-0307, HH-0308).

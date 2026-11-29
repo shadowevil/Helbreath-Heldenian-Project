@@ -3872,6 +3872,22 @@ void CGame::check_client_response_time()
 	}
 }
 
+/// <summary>Sets a loaded custom-made item's max durability: the stored special_effect_value1 when it is above 0, otherwise the config max raised by its purity (special_effect_value2 percent, minimum 1), which is then stored in special_effect_value1. Other items are left alone.</summary>
+/// <tags>item load, durability, custom made</tags>
+static void restore_loaded_item_durability(CItem& item)
+{
+	if (!item.m_instance.custom_made) return;
+
+	if (item.m_instance.special_effect_value1 > 0)
+	{
+		item.m_durability = item.m_instance.special_effect_value1;
+		return;
+	}
+	item.m_durability += item.m_durability * item.m_instance.special_effect_value2 / 100;
+	if (item.m_durability < 1) item.m_durability = 1;
+	item.m_instance.special_effect_value1 = static_cast<short>(item.m_durability);
+}
+
 bool CGame::load_player_data_from_db(int client_h)
 {
 	if (m_client_list[client_h] == 0) return false;
@@ -4041,9 +4057,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability = (short)item.cur_durability;
 		m_client_list[client_h]->m_item_list[item.slot]->load_attributes_from(item);
 
-		if (m_client_list[client_h]->m_item_list[item.slot]->m_instance.custom_made) {
-			m_client_list[client_h]->m_item_list[item.slot]->m_durability = m_client_list[client_h]->m_item_list[item.slot]->m_instance.special_effect_value1;
-		}
+		restore_loaded_item_durability(*m_client_list[client_h]->m_item_list[item.slot]);
 		m_item_manager->adjust_rare_item_value(m_client_list[client_h]->m_item_list[item.slot]);
 		if (m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability > m_client_list[client_h]->m_item_list[item.slot]->m_durability) {
 			m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability = m_client_list[client_h]->m_item_list[item.slot]->m_durability;
@@ -4079,9 +4093,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.special_effect_value3 = item.spec_effect_value3;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability = (short)item.cur_durability;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->load_attributes_from(item);
-		if (m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.custom_made) {
-			m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability = m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.special_effect_value1;
-		}
+		restore_loaded_item_durability(*m_client_list[client_h]->m_item_in_bank_list[item.slot]);
 		m_item_manager->adjust_rare_item_value(m_client_list[client_h]->m_item_in_bank_list[item.slot]);
 		if (m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability > m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability) {
 			m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability = m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability;
@@ -5915,6 +5927,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 				}
 			}
 
+			const bool level_changed = (m_client_list[client_h]->m_level != target_level);
 			m_client_list[client_h]->m_level = target_level;
 			m_client_list[client_h]->m_exp = m_level_exp_table[target_level];
 			m_client_list[client_h]->m_next_level_exp = m_level_exp_table[target_level + 1];
@@ -5935,7 +5948,10 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 
 			// Match natural level-up notification order (check_level_up)
 			send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
-			send_notify_msg(0, client_h, Notify::LevelUp, 0, 0, 0, 0);
+			if (level_changed)
+			{
+				send_notify_msg(0, client_h, Notify::LevelUp, 0, 0, 0, 0);
+			}
 			send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
 			send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
 			hb::logger::log<log_channel::commands>("[TesterMenu] '{}' set level to {} (lu_pool={})",
