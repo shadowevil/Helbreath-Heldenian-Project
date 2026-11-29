@@ -84,6 +84,7 @@ Multi-line conditions or bodies always use braces.
 ## 7. Comments
 
 - Use `//` exclusively. No `/* */` block comments.
+- **Comments live at the top of the function** (d-080): what a function does and why goes in its `///` doc comment (`<summary>`, `<remarks>`), so every comment means something and is found by `<tags>`. A comment inside a function or class body stays only when it is genuinely needed at that line: a non-obvious why, a trap, an original-game or protocol constraint. Comments that restate the code are removed.
 - Comment the **why**, not the **what**. The code explains what it does.
 - Section dividers for logical groupings within large files:
 
