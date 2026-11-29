@@ -142,7 +142,7 @@ bool DialogBox_NpcTalk::on_click()
 	case mode::accept_decline:
 		if (mouse_in(btn_left))
 		{
-			m_game->send_game_packet(hb::net::make_common_command(CommonType::QuestAccepted, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::QuestAccepted));
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::NpcTalk);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
@@ -192,7 +192,7 @@ bool DialogBox_NpcTalk::on_disable()
 {
 	if (m_dialog_id == 500)
 	{
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::GetMagicAbility, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::GetMagicAbility));
 	}
 	return true;
 }

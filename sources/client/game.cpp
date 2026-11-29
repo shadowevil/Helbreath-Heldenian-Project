@@ -933,13 +933,9 @@ bool CGame::send_chat_message(const char* text)
 	});
 #endif
 
-	hb::net::PacketCommandChatMsgHeader req{};
+	hb::net::PacketRequestHeaderOnly req{};
 	req.header.msg_id = MsgId::CommandChatMsg;
 	req.header.msg_type = 0;
-	req.x = m_player->m_player_x;
-	req.y = m_player->m_player_y;
-	std::snprintf(req.name, sizeof(req.name), "%s", m_player->m_player_name.c_str());
-	req.chat_type = 0;
 
 	std::size_t text_len = std::strlen(text);
 	char message[300]{};
@@ -1693,15 +1689,12 @@ void CGame::connection_establish_handler(char where)
 	case static_cast<int>(ServerType::Game):
 	{
 		m_server_clock.reset();
-		hb::net::PacketRequestInitPlayer req{};
+		hb::net::PacketRequestPlayerBind req{};
 		req.header.msg_id = MsgId::RequestInitPlayer;
 		req.header.msg_type = 0;
 		std::snprintf(req.player, sizeof(req.player), "%s", m_selected_char_name.c_str());
 		std::snprintf(req.account, sizeof(req.account), "%s", m_account_name.c_str());
 		std::snprintf(req.password, sizeof(req.password), "%s", m_account_password.c_str());
-		req.reserved_slot = 0;
-		std::snprintf(req.server, sizeof(req.server), "%s", m_game_server_name.c_str());
-		req.padding = 0;
 		send_game_packet(req);
 		break;
 	}
@@ -1726,13 +1719,8 @@ void CGame::init_player_response_handler(char* data, uint32_t msg_size)
 	switch (header->msg_type) {
 	case MsgType::Confirm:
 	{
-		hb::net::PacketRequestInitDataEx req{};
+		hb::net::PacketRequestInitDataHashes req{};
 		req.header.msg_id = MsgId::RequestInitData;
-		std::snprintf(req.player, sizeof(req.player), "%s", m_selected_char_name.c_str());
-		std::snprintf(req.account, sizeof(req.account), "%s", m_account_name.c_str());
-		std::snprintf(req.password, sizeof(req.password), "%s", m_account_password.c_str());
-		req.reserved_slot = 0;
-		std::snprintf(req.server, sizeof(req.server), "%s", m_game_server_name.c_str());
 		std::snprintf(req.itemConfigHash, sizeof(req.itemConfigHash), "%s",
 			LocalCacheManager::get().get_hash(ConfigCacheType::Items).c_str());
 		std::snprintf(req.magicConfigHash, sizeof(req.magicConfigHash), "%s",
@@ -1836,18 +1824,9 @@ void CGame::on_timer()
 
 void CGame::common_event_handler(char* data, uint32_t msg_size)
 {
-	uint16_t event_type;
-	short sX, sY, v1, v2, v3;
-	uint32_t dw_v4;
-
-	const auto* base = hb::net::PacketCast<hb::net::PacketEventCommonBase>(data, msg_size);
-	if (!base) return;
-	event_type = base->header.msg_type;
-	sX = base->x;
-	sY = base->y;
-	v1 = base->v1;
-	v2 = base->v2;
-	v3 = base->v3;
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	if (!header) return;
+	const uint16_t event_type = header->msg_type;
 
 	switch (event_type) {
 	case CommonEvent::ItemDrop:
@@ -1855,6 +1834,8 @@ void CGame::common_event_handler(char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventGroundItem>(data, msg_size);
 		if (!pkt) return;
+		const short sX = pkt->x;
+		const short sY = pkt->y;
 		auto idata = hb::shared::item::item_instance_data::from_ground_item_packet(*pkt);
 		short item_id = pkt->item_id;
 		bool is_drop = (event_type == CommonEvent::ItemDrop);
@@ -1866,11 +1847,11 @@ void CGame::common_event_handler(char* data, uint32_t msg_size)
 
 	case CommonEvent::Magic:
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventCommonMagic>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMagicEffect>(data, msg_size);
 		if (!pkt) return;
-		dw_v4 = pkt->v4;
+		m_effect_manager->add_effect(static_cast<EffectType>(pkt->effect_type), pkt->x, pkt->y,
+			pkt->dest_x, pkt->dest_y, 0, static_cast<uint32_t>(pkt->caster_type));
 	}
-	m_effect_manager->add_effect(static_cast<EffectType>(v3), sX, sY, v1, v2, 0, dw_v4);
 	break;
 
 	}
@@ -2385,7 +2366,6 @@ void CGame::pin_map_tile_sprites()
 void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 {
 	int object_id = 0, location = 0;
-	short map_x = 0, map_y = 0;
 	std::string text2;
 
 	char msg_type = 0, temp[100]{}, message[204]{}, text1[100]{};
@@ -2398,11 +2378,9 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 	std::memset(text1, 0, sizeof(text1));
 	std::memset(message, 0, sizeof(message));
 
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandChatMsgHeader>(packet_data, msg_size);
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketChatRelayHeader>(packet_data, msg_size);
 	if (!pkt) return;
 	object_id = static_cast<int>(pkt->header.msg_type);
-	map_x = pkt->x;
-	map_y = pkt->y;
 	name.clear();
 	name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
 	msg_type = static_cast<char>(pkt->chat_type);
@@ -2410,8 +2388,8 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 	if (check_ex_id(name.c_str()) == true) return;
 
 	// The text follows the header, bounded by the message: one without its NUL is cut at its end.
-	const char* chat_text = packet_data + sizeof(hb::net::PacketCommandChatMsgHeader);
-	const std::size_t chat_length = strnlen(chat_text, msg_size - sizeof(hb::net::PacketCommandChatMsgHeader));
+	const char* chat_text = packet_data + sizeof(hb::net::PacketChatRelayHeader);
+	const std::size_t chat_length = strnlen(chat_text, msg_size - sizeof(hb::net::PacketChatRelayHeader));
 	std::snprintf(temp, sizeof(temp), "%.*s", static_cast<int>(chat_length), chat_text);
 
 	if ((msg_type == 0) || (msg_type == 2) || (msg_type == 3))
@@ -2429,7 +2407,7 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_record(hb::client::journal_channel::chat_message, "chat_line", [&](hb::client::journal_fields& fields)
 	{
-		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", temp).add("x", map_x).add("y", map_y);
+		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", temp);
 	});
 #endif
 	std::snprintf(message, sizeof(message), "%s: %s", name.c_str(), temp);
@@ -2481,7 +2459,7 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 	get_floating_text().remove_by_object_id(object_id);
 
 	const std::string_view chat_line(chat_text, chat_length);
-	int chat_slot = get_floating_text().add_chat_text(chat_line, current_time, object_id, m_map_data.get(), map_x, map_y);
+	int chat_slot = get_floating_text().add_chat_text(chat_line, current_time, object_id, m_map_data.get(), -10, -10);
 	if (chat_slot != 0 || msg_type == 20 || msg_type == 10) {
 		if ((msg_type != 0) && (get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {
 			head_msg = std::format("{}:{}", name, chat_line);
@@ -2671,12 +2649,12 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 	total_items = header->item_count;
 
 	const std::size_t bank_offset = sizeof(hb::net::PacketResponseItemListHeader)
-		+ std::size_t{total_items} * sizeof(hb::net::PacketResponseItemListEntry);
+		+ std::size_t{total_items} * sizeof(hb::net::PacketItemListEntry);
 	if (total_items > hb::shared::limits::MaxItems || msg_size < bank_offset) return;
 	const auto* bank_check = hb::net::PacketCast<hb::net::PacketResponseBankItemListHeader>(packet_data + bank_offset, msg_size - bank_offset);
 	if (!bank_check || bank_check->bank_item_count > hb::shared::limits::MaxBankItems) return;
 	const std::size_t mastery_offset = bank_offset + sizeof(hb::net::PacketResponseBankItemListHeader)
-		+ std::size_t{bank_check->bank_item_count} * sizeof(hb::net::PacketResponseBankItemEntry);
+		+ std::size_t{bank_check->bank_item_count} * sizeof(hb::net::PacketBankListEntry);
 	if (msg_size < mastery_offset + sizeof(hb::net::PacketResponseMasteryData)) return;
 
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -2699,26 +2677,27 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 			m_player->m_bank_list[i].reset();
 		}
 
-	const auto* itemEntries = reinterpret_cast<const hb::net::PacketResponseItemListEntry*>(header + 1);
+	const auto* itemEntries = reinterpret_cast<const hb::net::PacketItemListEntry*>(header + 1);
 	for (int i = 0; i < total_items; i++)
 	{
 		const auto& entry = itemEntries[i];
 		m_player->m_item_list[i] = std::make_unique<CItem>();
-		m_player->m_item_list[i]->m_id_num = entry.item_id;
-		m_player->m_item_list[i]->m_instance.count = entry.count;
+		m_player->m_item_list[i]->m_id_num = entry.item.item_id;
+		m_player->m_item_list[i]->m_instance.count = entry.item.count;
 		m_player->m_item_list[i]->m_x = 40;
 		m_player->m_item_list[i]->m_y = 30;
 		if (entry.is_equipped == 0) m_is_item_equipped[i] = false;
 		else m_is_item_equipped[i] = true;
-		CItem* cfg = get_item_config(entry.item_id);
+		CItem* cfg = get_item_config(entry.item.item_id);
 		if (m_is_item_equipped[i] == true && cfg)
 		{
 			m_item_equipment_status[cfg->m_equip_pos] = i;
 		}
-		m_player->m_item_list[i]->m_instance.cur_durability = entry.cur_durability;
-		m_player->m_item_list[i]->m_instance.item_color = entry.item_color;
-		m_player->m_item_list[i]->m_instance.special_effect_value2 = static_cast<short>(entry.spec_value2); // v1.41
-		m_player->m_item_list[i]->load_attributes_from(entry);
+		m_player->m_item_list[i]->m_instance.cur_durability = entry.item.cur_durability;
+		m_player->m_item_list[i]->m_instance.item_color = entry.item.item_color;
+		m_player->m_item_list[i]->m_instance.special_effect_value1 = entry.item.special_effect_value1;
+		m_player->m_item_list[i]->m_instance.special_effect_value2 = entry.item.special_effect_value2;
+		m_player->m_item_list[i]->load_attributes_from(entry.item);
 		m_item_order[i] = i;
 		// An equipped angelic pendant adds its enchant bonus to its stat
 		if (cfg && (cfg->get_item_type() == hb::shared::item::item_type::equipment)
@@ -2746,19 +2725,20 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 			m_player->m_bank_list[i].reset();
 		}
 
-	const auto* bankEntries = reinterpret_cast<const hb::net::PacketResponseBankItemEntry*>(bank_header + 1);
+	const auto* bankEntries = reinterpret_cast<const hb::net::PacketBankListEntry*>(bank_header + 1);
 	for (int i = 0; i < total_items; i++)
 	{
 		const auto& entry = bankEntries[i];
 		m_player->m_bank_list[i] = std::make_unique<CItem>();
-		m_player->m_bank_list[i]->m_id_num = entry.item_id;
-		m_player->m_bank_list[i]->m_instance.count = entry.count;
+		m_player->m_bank_list[i]->m_id_num = entry.item.item_id;
+		m_player->m_bank_list[i]->m_instance.count = entry.item.count;
 		m_player->m_bank_list[i]->m_x = 40;
 		m_player->m_bank_list[i]->m_y = 30;
-		m_player->m_bank_list[i]->m_instance.cur_durability = entry.cur_durability;
-		m_player->m_bank_list[i]->m_instance.item_color = entry.item_color;
-		m_player->m_bank_list[i]->m_instance.special_effect_value2 = static_cast<short>(entry.spec_value2); // v1.41
-		m_player->m_bank_list[i]->load_attributes_from(entry);
+		m_player->m_bank_list[i]->m_instance.cur_durability = entry.item.cur_durability;
+		m_player->m_bank_list[i]->m_instance.item_color = entry.item.item_color;
+		m_player->m_bank_list[i]->m_instance.special_effect_value1 = entry.item.special_effect_value1;
+		m_player->m_bank_list[i]->m_instance.special_effect_value2 = entry.item.special_effect_value2;
+		m_player->m_bank_list[i]->load_attributes_from(entry.item);
 	}
 
 	const auto* mastery = reinterpret_cast<const hb::net::PacketResponseMasteryData*>(bankEntries + total_items);
@@ -2868,55 +2848,17 @@ void CGame::load_game_msg_text_contents()
 	}
 }
 
+/// <summary>Asks the server for the crusade structure map of a map; only mode 3 sends, the wire request has no mode.</summary>
+/// <tags>crusade, map status, structures, request</tags>
 void CGame::request_map_status(const char* map_name, int mode)
 {
-	{
-		auto pkt = hb::net::make_common_command_str(CommonType::RequestMapStatus, m_player->m_player_x, m_player->m_player_y);
-		pkt.v1 = mode;
-		std::snprintf(pkt.text, sizeof(pkt.text), "%s", map_name);
-		send_game_packet(pkt);
-	}
-}
+	if (mode != 3) return;
 
-/// <summary>Stores one chunk of the crusade structure list from a map status message; the last chunk clears the entries after it.</summary>
-/// <tags>crusade, map status, structures, guide map</tags>
-/// <remarks>The header's total entries fill the structure list from its index. A message too short for them, or whose run leaves the list, is ignored.</remarks>
-void CGame::add_map_status_info(const char* data, uint32_t msg_size, bool is_last_data)
-{
-	int total;
-	short index;
-	int i;
-
-
-	const auto* header = hb::net::PacketCast<hb::net::PacketNotifyMapStatusHeader>(data, msg_size);
-	if (!header) return;
-	index = header->index;
-	total = header->total;
-	if (index < 0 || index + total > hb::shared::limits::MaxCrusadeStructures
-		|| msg_size < sizeof(hb::net::PacketNotifyMapStatusHeader) + static_cast<std::size_t>(total) * sizeof(hb::net::PacketNotifyMapStatusEntry)) return;
-	m_status_map_name.assign(header->map_name, strnlen(header->map_name, sizeof(header->map_name)));
-
-	const auto* entries = reinterpret_cast<const hb::net::PacketNotifyMapStatusEntry*>(header + 1);
-
-	for (i = 1; i <= total; i++) {
-		on_game()->m_crusade_structure_info[index].type = entries->type;
-		on_game()->m_crusade_structure_info[index].x = entries->x;
-		on_game()->m_crusade_structure_info[index].y = entries->y;
-		on_game()->m_crusade_structure_info[index].side = entries->side;
-		entries++;
-
-		index++;
-	}
-
-	if (is_last_data == true) {
-		while (index < hb::shared::limits::MaxCrusadeStructures) {
-			on_game()->m_crusade_structure_info[index].type = 0;
-			on_game()->m_crusade_structure_info[index].x = 0;
-			on_game()->m_crusade_structure_info[index].y = 0;
-			on_game()->m_crusade_structure_info[index].side = 0;
-			index++;
-		}
-	}
+	hb::net::PacketRequestCrusadeMap pkt{};
+	pkt.header.msg_id = MsgId::CommandCommon;
+	pkt.header.msg_type = CommonType::RequestMapStatus;
+	std::snprintf(pkt.map_name, sizeof(pkt.map_name), "%s", map_name);
+	send_game_packet(pkt);
 }
 
 namespace
@@ -3397,22 +3339,16 @@ bool CGame::has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_typ
 
 void CGame::dynamic_object_handler(char* data, uint32_t msg_size)
 {
-	short sX, sY, v1, v2, v3;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseDynamicObject>(data, msg_size);
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketEventDynamicObject>(data, msg_size);
 	if (!pkt) return;
-	sX = pkt->x;
-	sY = pkt->y;
-	v1 = pkt->v1;
-	v2 = pkt->v2;
-	v3 = pkt->v3;
 
 	switch (pkt->header.msg_type) {
 	case MsgType::Confirm:// Dynamic Object
-		m_map_data->set_dynamic_object(sX, sY, v2, v1, true);
+		m_map_data->set_dynamic_object(pkt->x, pkt->y, pkt->object_id, pkt->type, true);
 		break;
 
 	case MsgType::Reject:// Dynamic object
-		m_map_data->set_dynamic_object(sX, sY, v2, 0, true);
+		m_map_data->set_dynamic_object(pkt->x, pkt->y, pkt->object_id, 0, true);
 		break;
 	}
 }
@@ -4470,7 +4406,6 @@ void CGame::npc_talk_handler(char* packet_data, uint32_t msg_size)
 
 void CGame::point_command_handler(int indexX, int indexY, char item_id)
 {
-	char temp[hb::shared::limits::ItemNameLen]{};
 	if ((on_game()->m_point_command_type >= 100) && (on_game()->m_point_command_type < 200))
 	{
 		// The object under the cursor, for auto-aim (lag compensation): the server snaps the aim to its current tile
@@ -4486,12 +4421,11 @@ void CGame::point_command_handler(int indexX, int indexY, char item_id)
 	else if ((on_game()->m_point_command_type >= 0) && (on_game()->m_point_command_type < 50))
 	{
 		{
-			auto pkt = hb::net::make_common_command_str(CommonType::ReqUseItem, m_player->m_player_x, m_player->m_player_y);
-			pkt.v1 = on_game()->m_point_command_type;
-			pkt.v2 = indexX;
-			pkt.v3 = indexY;
-			std::snprintf(pkt.text, sizeof(pkt.text), "%s", temp);
-			pkt.v4 = item_id;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
+			pkt.item_index = static_cast<uint8_t>(on_game()->m_point_command_type);
+			pkt.target_x = static_cast<int16_t>(indexX);
+			pkt.target_y = static_cast<int16_t>(indexY);
+			pkt.dest_item_index = item_id;
 			send_game_packet(pkt);
 		}
 
@@ -4513,9 +4447,8 @@ void CGame::point_command_handler(int indexX, int indexY, char item_id)
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			std::snprintf(get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_leader_name, sizeof(DialogBox_Party::m_leader_name), "%s", m_mc_name.c_str());
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestJoinParty, m_player->m_player_x, m_player->m_player_y);
-				pkt.v1 = 1;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_mc_name.c_str());
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestPartyInvite>(CommonType::RequestPartyInvite);
+				std::snprintf(pkt.name, sizeof(pkt.name), "%s", m_mc_name.c_str());
 				send_game_packet(pkt);
 			}
 			return;
@@ -5201,7 +5134,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::ShopKeeper: // ShopKeeper-W�
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(5, 11, npc_config_id, 15, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(5, 11, npc_config_id, 15, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5212,7 +5145,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::Gandalf: // Gandlf
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 16, 0, 19, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(0, 16, 0, 19, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5223,7 +5156,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::Howard: // Howard
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 14, 0, 20, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(0, 14, 0, 20, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5238,7 +5171,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::Tom: // Tom
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(5, 11, npc_config_id, 24, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(5, 11, npc_config_id, 24, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5253,7 +5186,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::William: // William
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 13, 0, 25, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(0, 13, 0, 25, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5264,7 +5197,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::Kennedy: // Kennedy
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 7, 0, 26, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(0, 7, 0, 26, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5276,7 +5209,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						if (!IsHostile(object_status.relationship) && (!m_player->m_is_combat_mode))
 						{
 							auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(4, 0, 0, 21, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+							npcDlg->enable_with_target(4, 0, 0, 21, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5290,7 +5223,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						if (!m_player->m_is_combat_mode)
 						{
 							auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(4, 0, 0, object_type, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+							npcDlg->enable_with_target(4, 0, 0, object_type, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5303,7 +5236,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 						if (!m_player->m_is_combat_mode)
 						{
 							auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(4, 0, 0, 32, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+							npcDlg->enable_with_target(4, 0, 0, 32, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 							dialog_x = mouse_x - 117;
 							dialog_y = mouse_y - 50;
 							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5315,7 +5248,7 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 					case hb::shared::owner::Gail: // Snoopy: Gail
 					{
 						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(6, 0, 0, 90, 0, 0, 0, get_npc_config_name_by_id(npc_config_id));
+						npcDlg->enable_with_target(6, 0, 0, 90, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
 						dialog_x = mouse_x - 117;
 						dialog_y = mouse_y - 50;
 						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -5473,8 +5406,7 @@ void CGame::send_motion(uint16_t action, direction dir, const motion_payload& pa
 void CGame::send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
 {
 	// sent unencrypted, as the release was before it had its own layout
-	send_game_packet(hb::net::make_cast_magic(m_player->m_player_x, m_player->m_player_y, target_x, target_y,
-		magic_type, target_object_id), false);
+	send_game_packet(hb::net::make_cast_magic(target_x, target_y, magic_type, target_object_id), false);
 }
 
 void CGame::send_step(uint16_t action, direction dir)

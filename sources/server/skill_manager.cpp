@@ -388,7 +388,7 @@ void SkillManager::clear_skill_using_status(int client_h)
 
 }
 
-void SkillManager::use_skill_handler(int client_h, int v1, int v2, int v3)
+void SkillManager::use_skill_handler(int client_h, int v1)
 {
 	char  owner_type;
 	short attacker_weapon, owner_h;

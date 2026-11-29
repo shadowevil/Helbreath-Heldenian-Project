@@ -5,6 +5,7 @@
 #include "shared_calculations.h"
 #include "screen_on_game.h"
 #include "game_mode_manager.h"
+#include "overlay_log_res_msg.h"
 #include "input_state_helper.h"
 #include "text_field_renderer.h"
 #include "global_def.h"
@@ -478,8 +479,7 @@ bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* da
     }
 
     case LogResMsg::NewCharacterFailed:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "28");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, "28", data, msg_size);
         return true;
     }
     return false;

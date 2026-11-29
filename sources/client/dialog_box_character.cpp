@@ -510,11 +510,9 @@ bool DialogBox_Character::on_double_click()
 		m_game->get_dialog_box_manager().m_give_item.action_type == 24)
 	{
 		{
-			auto pkt = hb::net::make_common_command_str(CommonType::ReqRepairItem, player().m_player_x, player().m_player_y);
-			pkt.v1 = item_id;
-			pkt.v2 = m_game->get_dialog_box_manager().m_give_item.action_type;
-			std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
-			pkt.v4 = m_game->get_dialog_box_manager().m_give_item.object_id;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestRepairQuote>(CommonType::ReqRepairItem);
+			pkt.item_index = static_cast<uint8_t>(item_id);
+			pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
 			send_game_packet(pkt);
 		}
 	}
@@ -537,8 +535,8 @@ bool DialogBox_Character::on_double_click()
 			}
 
 			{
-				auto pkt = hb::net::make_common_command(CommonType::ReleaseItem, player().m_player_x, player().m_player_y);
-				pkt.v1 = item_id;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReleaseItem);
+				pkt.item_index = static_cast<uint8_t>(item_id);
 				send_game_packet(pkt);
 			}
 			m_game->m_is_item_equipped[item_id] = false;

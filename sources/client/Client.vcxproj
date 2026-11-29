@@ -389,6 +389,7 @@
     <ClInclude Include="overlay_waiting_response.h" />
     <ClInclude Include="overlay_log_res_msg.h" />
     <ClInclude Include="overlay_query_delete_character.h" />
+    <ClInclude Include="overlay_query_force_login.h" />
     <ClInclude Include="overlay_change_password.h" />
     <ClInclude Include="overlay_version_not_match.h" />
     <ClInclude Include="overlay_connection_lost.h" />
@@ -544,6 +545,7 @@
     <ClCompile Include="overlay_waiting_response.cpp" />
     <ClCompile Include="overlay_log_res_msg.cpp" />
     <ClCompile Include="overlay_query_delete_character.cpp" />
+    <ClCompile Include="overlay_query_force_login.cpp" />
     <ClCompile Include="overlay_change_password.cpp" />
     <ClCompile Include="overlay_version_not_match.cpp" />
     <ClCompile Include="overlay_connection_lost.cpp" />

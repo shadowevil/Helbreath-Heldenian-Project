@@ -8,6 +8,7 @@
 #include "lan_eng.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
+#include "overlay_log_res_msg.h"
 #include "text_field_renderer.h"
 #include "packet/shared_packets.h"
 #include "audio_manager.h"
@@ -324,8 +325,7 @@ bool Screen_CreateAccount::on_net_response(uint16_t response_type, char* data, u
         return true;
 
     case LogResMsg::NewAccountFailed:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "05");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, "05", data, msg_size);
         return true;
     }
     return false;

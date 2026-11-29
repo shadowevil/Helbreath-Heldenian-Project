@@ -2,7 +2,6 @@
 #include "dialog_box_party.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
-#include "packet_send_helpers.h"
 
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
@@ -17,64 +16,73 @@
 using namespace hb::shared::net;
 namespace NetworkMessageHandlers {
 
+/// <summary>Handles the party results that carry no member: the create result, a disband, a refusal because someone is already in a party, and a cleared party.</summary>
+/// <tags>party, notify, protocol 5</tags>
 void HandleParty(CGame* game, char* data, uint32_t msg_size)
 {
-	int v1, v2;
-	char txt[120];
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyResult>(data, msg_size);
+	if (!pkt) return;
 
-	// Every party message opens with the header, type and v2 (10 bytes): the dispatch reads only that prefix, and each
-	// case checks its own layout. PartyBasic itself (14 bytes) is longer than an empty type 5 list (12 bytes) (HH-0211).
-	if (msg_size < offsetof(hb::net::PacketNotifyPartyBasic, v3)) return;
-	int16_t type = 0, sub_type = 0;
-	std::memcpy(&type, data + offsetof(hb::net::PacketNotifyPartyBasic, type), sizeof(type));
-	std::memcpy(&sub_type, data + offsetof(hb::net::PacketNotifyPartyBasic, v2), sizeof(sub_type));
-	v1 = type;
-	v2 = sub_type;
-
-	switch (v1) {
-	case 1: //
-		switch (v2) {
+	switch (pkt->event) {
+	case party_event::create_result:
+		switch (pkt->result) {
 		case 0:
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::already_in_party;
 			break;
 
 		case 1:
+		{
 			game->on_game()->m_party_status = 1;
 			game->on_game()->m_total_party_member = 0;
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::failed;
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestJoinParty, game->m_player->m_player_x, game->m_player->m_player_y);
-				pkt.v1 = 2;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", game->m_mc_name.c_str());
-				game->send_game_packet(pkt);
-			}
+			hb::net::PacketRequestHeaderOnly req{};
+			req.header.msg_id = MsgId::CommandCommon;
+			req.header.msg_type = CommonType::RequestPartyMembers;
+			game->send_game_packet(req);
 			break;
+		}
 		}
 		break;
 
-	case 2: //
+	case party_event::disbanded:
 		game->on_game()->m_party_status = 0;
 		game->on_game()->m_total_party_member = 0;
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::disbanded;
 		break;
 
-	case 4:
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyName>(data, msg_size);
-		if (!pkt) return;
-		std::memset(txt, 0, sizeof(txt));
-		memcpy(txt, pkt->name, sizeof(pkt->name));
+	case party_event::already_in_party:
+		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
+		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::already_in_party;
+		break;
 
-		switch (v2) {
-		case 0: //
+	case party_event::cleared:
+		game->on_game()->m_party_status = 0;
+		game->on_game()->m_total_party_member = 0;
+		break;
+	}
+}
+
+/// <summary>Handles a member joining or leaving the party, with the member's name.</summary>
+/// <tags>party, member, notify, protocol 5</tags>
+void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
+{
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyMember>(data, msg_size);
+	if (!pkt) return;
+	char txt[hb::shared::limits::CharNameLen + 1]{};
+	std::memcpy(txt, pkt->name, sizeof(pkt->name));
+
+	switch (pkt->event) {
+	case party_event::member_joined:
+		switch (pkt->result) {
+		case 0:
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::already_in_party;
 			break;
 
-		case 1: //
+		case 1:
 			if (strcmp(txt, game->m_player->m_player_name.c_str()) == 0) {
 				game->on_game()->m_party_status = 2;
 				game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
@@ -89,43 +97,17 @@ void HandleParty(CGame* game, char* data, uint32_t msg_size)
 			game->on_game()->m_total_party_member++;
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->add_member_name(txt);
 			break;
-
-		case 2: //
-			break;
-		}
-	}
-	break;
-
-	case 5: //
-		{
-			// count 11-byte names follow at offset 12, as 3.82 sends them; an empty list is 12 bytes and resets the list.
-			// A list too short for its names is ignored (HH-0211).
-			constexpr std::size_t names_offset = offsetof(hb::net::PacketNotifyPartyList, names);
-			if (msg_size < names_offset) return;
-			int16_t listed = 0;
-			std::memcpy(&listed, data + offsetof(hb::net::PacketNotifyPartyList, count), sizeof(listed));
-			const int count = std::clamp(static_cast<int>(listed), 0, hb::shared::limits::MaxPartyMembers);
-			if (msg_size < names_offset + static_cast<std::size_t>(count) * hb::shared::limits::CharNameLen) return;
-			game->on_game()->m_total_party_member = count;
-			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->set_name_list(
-				count, data + names_offset, hb::shared::limits::CharNameLen);
 		}
 		break;
 
-	case 6:
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyName>(data, msg_size);
-		if (!pkt) return;
-		std::memset(txt, 0, sizeof(txt));
-		memcpy(txt, pkt->name, sizeof(pkt->name));
-
-		switch (v2) {
-		case 0: //
+	case party_event::member_left:
+		switch (pkt->result) {
+		case 0:
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::party_full;
 			break;
 
-		case 1: //
+		case 1:
 			if (strcmp(txt, game->m_player->m_player_name.c_str()) == 0) {
 				game->on_game()->m_party_status = 0;
 				game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
@@ -137,22 +119,25 @@ void HandleParty(CGame* game, char* data, uint32_t msg_size)
 				game->add_event_list(partyMsgBuf.c_str(), 10);
 			}
 			if (game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->remove_member_name(txt))
-					game->on_game()->m_total_party_member--;
+				game->on_game()->m_total_party_member--;
 			break;
 		}
-	}
-	break;
-
-	case 7: //
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
-		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::already_in_party;
-		break;
-
-	case 8: //
-		game->on_game()->m_party_status = 0;
-		game->on_game()->m_total_party_member = 0;
 		break;
 	}
+}
+
+/// <summary>Handles the member list: count names of CharNameLen bytes follow the header, and an empty list resets it.</summary>
+/// <tags>party, member list, notify, protocol 5</tags>
+/// <remarks>A list too short for its names is ignored (HH-0211).</remarks>
+void HandlePartyMembers(CGame* game, char* data, uint32_t msg_size)
+{
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyMembers>(data, msg_size);
+	if (!pkt) return;
+	const int count = std::clamp(static_cast<int>(pkt->count), 0, hb::shared::limits::MaxPartyMembers);
+	if (msg_size < sizeof(hb::net::PacketNotifyPartyMembers) + static_cast<std::size_t>(count) * hb::shared::limits::CharNameLen) return;
+	game->on_game()->m_total_party_member = count;
+	game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->set_name_list(
+		count, data + sizeof(hb::net::PacketNotifyPartyMembers), hb::shared::limits::CharNameLen);
 }
 
 void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size)

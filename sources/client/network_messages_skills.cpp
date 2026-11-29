@@ -327,32 +327,9 @@ namespace NetworkMessageHandlers {
 
 	void HandleStateChangeSuccess(CGame* game, char* data, uint32_t msg_size)
 	{
-		int i;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStateChangeSuccess>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 		if (!pkt) return;
-		for (i = 0; i < hb::shared::limits::MaxMagicType; i++) {
-			game->m_player->m_magic_mastery[i] = pkt->magic_mastery[i];
-		}
-		for (i = 0; i < hb::shared::limits::MaxSkillType; i++) {
-			game->m_player->m_skill_mastery[i] = pkt->skill_mastery[i];
-			if (game->m_skill_cfg_list[i] != 0)
-				game->m_skill_cfg_list[i]->m_level = pkt->skill_mastery[i];
-		}
-		// Calculate majestic cost before applying (m_wLU_* are negative for reductions)
-		int total_reduction = -(game->m_player->m_lu_str + game->m_player->m_lu_vit +
-			game->m_player->m_lu_dex + game->m_player->m_lu_int +
-			game->m_player->m_lu_mag + game->m_player->m_lu_char);
-		int majestic_cost = total_reduction / 3;
-
-		// Apply pending stat changes (adds negative values = reduces stats)
-		game->m_player->m_str += game->m_player->m_lu_str;
-		game->m_player->m_vit += game->m_player->m_lu_vit;
-		game->m_player->m_dex += game->m_player->m_lu_dex;
-		game->m_player->m_int += game->m_player->m_lu_int;
-		game->m_player->m_mag += game->m_player->m_lu_mag;
-		game->m_player->m_charisma += game->m_player->m_lu_char;
-		game->on_game()->m_gizon_item_upgrade_left -= majestic_cost;
-		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
+		apply_stat_snapshot(game, *pkt);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ChangeStatsMajestic);
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
 		game->add_event_list("Your stat has been changed.", 10);
@@ -360,7 +337,7 @@ namespace NetworkMessageHandlers {
 
 	void HandleForceMasteryRefresh(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStateChangeSuccess>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMasterySnapshot>(data, msg_size);
 		if (!pkt) return;
 		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++)
 			game->m_player->m_magic_mastery[i] = pkt->magic_mastery[i];

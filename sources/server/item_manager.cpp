@@ -597,24 +597,12 @@ int ItemManager::add_client_bulk_item_list(int client_h, const char* item_name, 
 
 	if (created > 0 && first_item != nullptr)
 	{
-		hb::net::PacketNotifyItemObtained pkt{};
+		// created separate copies of first_item, each with its own count
+		hb::net::PacketNotifyItemsGained pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = Notify::ItemObtainedBulk;
-		pkt.is_new = 1;
-		memcpy(pkt.name, first_item->m_name, sizeof(pkt.name));
-		pkt.count = created;
-		pkt.item_type = first_item->m_item_type;
-		pkt.equip_pos = first_item->m_equip_pos;
-		pkt.is_equipped = 0;
-		pkt.level_limit = first_item->m_level_requirement;
-		pkt.gender_limit = first_item->m_gender_requirement;
-		pkt.cur_durability = first_item->m_instance.cur_durability;
-		pkt.weight = first_item->m_weight;
-		pkt.item_color = first_item->m_instance.item_color;
-		pkt.spec_value2 = static_cast<uint8_t>(first_item->m_instance.special_effect_value2);
-		first_item->copy_attributes_to(pkt);
-		pkt.item_id = first_item->m_id_num;
-		pkt.max_durability = first_item->m_durability;
+		pkt.item_count = static_cast<uint16_t>(created);
+		pkt.item = CGame::item_instance_of(*first_item);
 		m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 
@@ -719,7 +707,7 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 		if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 865) || (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 866)) {
 			if ((m_game->m_client_list[client_h]->m_int + m_game->m_client_list[client_h]->m_angelic_int) > 99 && (m_game->m_client_list[client_h]->m_mag + m_game->m_client_list[client_h]->m_angelic_mag) > 99 && m_game->m_client_list[client_h]->m_special_ability_time < 1) {
 				m_game->m_client_list[client_h]->m_magic_mastery[94] = true;
-				m_game->send_notify_msg(0, client_h, Notify::StateChangeSuccess, 0, 0, 0, 0);
+				m_game->send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 			}
 		}
 	}
@@ -908,12 +896,12 @@ void ItemManager::validate_equipped_items(int client_h)
 	}
 }
 
-void ItemManager::request_purchase_item_handler(int client_h, const char* item_name, int num, int item_id)
+void ItemManager::request_purchase_item_handler(int client_h, int num, int item_id, uint16_t npc_object_id)
 {
 	CItem* item;
 	uint64_t gold_count;
 	uint32_t item_count;
-	uint16_t temp_price;
+	uint32_t temp_price;
 	int   ret, erase_req, gold_weight;
 	int   cost, discount_ratio, discount_cost;
 	double tmp1, tmp2, tmp3;
@@ -960,11 +948,13 @@ void ItemManager::request_purchase_item_handler(int client_h, const char* item_n
 	const short resolved_item_id = static_cast<short>(item_id);
 	item_count = 1;
 
-	// Only a shop on this map sells, and only what it stocks (C3). The client opens the shop by clicking its
+	// Only the named keeper on this map sells, and only what it stocks (C3). The client opens the shop by clicking its
 	// keeper on this map and lists only that shop's ids, so an honest purchase always passes.
-	if (!is_stocked_on_map(client_h, resolved_item_id))
+	const int npc_h = m_game->find_request_npc(client_h, npc_object_id, false, "Purchase");
+	if (npc_h < 0) return;
+	if (!is_stocked_by(npc_h, resolved_item_id))
 	{
-		log_purchase_refusal(client_h, "item not stocked by a shop on this map", item_id, num);
+		log_purchase_refusal(client_h, "item not stocked by that shop", item_id, num);
 		return;
 	}
 
@@ -1060,30 +1050,25 @@ void ItemManager::request_purchase_item_handler(int client_h, const char* item_n
 	}
 }
 
-/// <summary>Whether a shop keeper on the client's map stocks item_id.</summary>
+/// <summary>Whether the shop of the NPC npc_h stocks item_id.</summary>
 /// <tags>shop, purchase, shop keeper, stock</tags>
 /// <remarks>The shop dialog stays open anywhere on the map (only a map change closes it) and the keeper can be 18 tiles
-/// from the far wall of a shop interior (measured, gshop and bsmith), so the keeper's map is the shop context, not a
-/// tile range. In 2.20 being on a shop map was the whole check (m_bIsOnShop); the stock check is new (HH-0271, C3).</remarks>
-bool ItemManager::is_stocked_on_map(int client_h, short item_id) const
+/// from the far wall of a shop interior (measured, gshop and bsmith), so the caller checks the keeper's map, not a tile
+/// range. In 2.20 being on a shop map was the whole check (m_bIsOnShop); the stock check is new (HH-0271, C3), and since
+/// protocol 5 it is the stock of the keeper the client names (HH-0288).</remarks>
+bool ItemManager::is_stocked_by(int npc_h, short item_id) const
 {
 	if (!m_game->m_is_shop_data_available) return false;
-	const char map_index = m_game->m_client_list[client_h]->m_map_index;
+	const CNpc* npc = m_game->m_npc_list[npc_h];
+	if (npc == nullptr) return false;
 
-	for (int npc_h = 0; npc_h < MaxNpcs; npc_h++)
-	{
-		const CNpc* npc = m_game->m_npc_list[npc_h];
-		if ((npc == nullptr) || npc->m_is_killed || (npc->m_map_index != map_index)) continue;
+	const auto mapping = m_game->m_npc_shop_mappings.find(npc->m_npc_config_id);
+	if (mapping == m_game->m_npc_shop_mappings.end()) return false;
+	const auto shop = m_game->m_shop_data.find(mapping->second);
+	if (shop == m_game->m_shop_data.end()) return false;
 
-		const auto mapping = m_game->m_npc_shop_mappings.find(npc->m_npc_config_id);
-		if (mapping == m_game->m_npc_shop_mappings.end()) continue;
-		const auto shop = m_game->m_shop_data.find(mapping->second);
-		if (shop == m_game->m_shop_data.end()) continue;
-
-		const std::vector<int16_t>& stock = shop->second.item_ids;
-		if (std::find(stock.begin(), stock.end(), item_id) != stock.end()) return true;
-	}
-	return false;
+	const std::vector<int16_t>& stock = shop->second.item_ids;
+	return std::find(stock.begin(), stock.end(), item_id) != stock.end();
 }
 
 /// <summary>Logs a refused purchase to the security channel, capped per client by its refusal limiter.</summary>
@@ -1103,11 +1088,11 @@ void ItemManager::log_purchase_refusal(int client_h, const char* reason, int ite
 	}
 }
 
-void ItemManager::give_item_handler(int client_h, short item_index, int amount, short dX, short dY, uint16_t object_id, const char* item_name)
+void ItemManager::give_item_handler(int client_h, short item_index, int amount, uint16_t object_id)
 {
 	int ret, erase_req;
-	short owner_h;
-	char owner_type, char_name[hb::shared::limits::NpcNameLen];
+	short owner_h = 0;
+	char owner_type = 0, char_name[hb::shared::limits::NpcNameLen];
 	CItem* item;
 
 	if (m_game->m_client_list[client_h] == 0) return;
@@ -1117,6 +1102,8 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 	if (amount <= 0) return;
 	if (is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
+	// The target is found by its id and its server tile before anything moves; a target that is not there gets nothing.
+	if (!m_game->find_give_target(client_h, object_id, "Give", owner_h, owner_type)) return;
 
 	std::memset(char_name, 0, sizeof(char_name));
 
@@ -1135,26 +1122,6 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count -= amount;
 
 		set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
-
-		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
-
-		if (object_id != 0) {
-			if (hb::shared::object_id::is_player_id(object_id)) {
-				if ((object_id > 0) && (object_id < MaxClients)) {
-					if (m_game->m_client_list[object_id] != 0) {
-						if ((uint16_t)owner_h != object_id) owner_h = 0;
-					}
-				}
-			}
-			else {
-				uint16_t npcIdx = hb::shared::object_id::ToNpcIndex(object_id);
-				if (hb::shared::object_id::IsNpcID(object_id) && (npcIdx > 0) && (npcIdx < MaxNpcs)) {
-					if (m_game->m_npc_list[npcIdx] != 0) {
-						if ((uint16_t)owner_h != npcIdx) owner_h = 0;
-					}
-				}
-			}
-		}
 
 		if (owner_h == 0) {
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
@@ -1245,26 +1212,6 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
 			m_game->m_client_list[client_h]->m_arrow_index = -1;
-
-		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY); // dX, dY   .         .
-
-		if (object_id != 0) {
-			if (hb::shared::object_id::is_player_id(object_id)) {
-				if ((object_id > 0) && (object_id < MaxClients)) {
-					if (m_game->m_client_list[object_id] != 0) {
-						if ((uint16_t)owner_h != object_id) owner_h = 0;
-					}
-				}
-			}
-			else {
-				uint16_t npcIdx = hb::shared::object_id::ToNpcIndex(object_id);
-				if (hb::shared::object_id::IsNpcID(object_id) && (npcIdx > 0) && (npcIdx < MaxNpcs)) {
-					if (m_game->m_npc_list[npcIdx] != 0) {
-						if ((uint16_t)owner_h != npcIdx) owner_h = 0;
-					}
-				}
-			}
-		}
 
 		if (owner_h == 0) {
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
@@ -1457,7 +1404,7 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 		if (m_game->m_client_list[client_h]->m_item_list[item_index] != 0) {
 			if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 865) || (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 866)) {
 				m_game->m_client_list[client_h]->m_magic_mastery[94] = false;
-				m_game->send_notify_msg(0, client_h, Notify::StateChangeSuccess, 0, 0, 0, 0);
+				m_game->send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 			}
 		}
 	}
@@ -1676,29 +1623,7 @@ bool ItemManager::set_item_to_bank_item(int client_h, short item_index)
 
 			m_game->calc_total_weight(client_h);
 
-			{
-				hb::net::PacketNotifyItemToBank pkt{};
-				pkt.header.msg_id = MsgId::Notify;
-				pkt.header.msg_type = Notify::ItemToBank;
-				pkt.bank_index = static_cast<uint8_t>(i);
-				pkt.is_new = 1;
-				memcpy(pkt.name, item->m_name, sizeof(pkt.name));
-				pkt.count = item->m_instance.count;
-				pkt.item_type = item->m_item_type;
-				pkt.equip_pos = item->m_equip_pos;
-				pkt.is_equipped = 0;
-				pkt.level_limit = item->m_level_requirement;
-				pkt.gender_limit = item->m_gender_requirement;
-				pkt.cur_durability = item->m_instance.cur_durability;
-				pkt.weight = item->m_weight;
-				pkt.item_color = item->m_instance.item_color;
-				pkt.item_effect_value2 = item->m_item_effect_value2;
-				item->copy_attributes_to(pkt);
-				pkt.spec_effect_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
-				pkt.item_id = item->m_id_num;
-				pkt.max_durability = item->m_durability;
-				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
+			ret = send_item_banked(client_h, i, item, true);
 			switch (ret) {
 			case sock::Event::QueueFull:
 			case sock::Event::SocketError:
@@ -2274,29 +2199,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				{
 					if (swap_hero_item(client->m_item_in_bank_list[i]))
 					{
-						CItem* item = client->m_item_in_bank_list[i];
-						hb::net::PacketNotifyItemToBank pkt{};
-						pkt.header.msg_id = MsgId::Notify;
-						pkt.header.msg_type = Notify::ItemToBank;
-						pkt.bank_index = static_cast<uint8_t>(i);
-						pkt.is_new = 0;
-						std::memcpy(pkt.name, item->m_name, sizeof(pkt.name));
-						pkt.count = item->m_instance.count;
-						pkt.item_type = item->m_item_type;
-						pkt.equip_pos = item->m_equip_pos;
-						pkt.is_equipped = 0;
-						pkt.level_limit = item->m_level_requirement;
-						pkt.gender_limit = item->m_gender_requirement;
-						pkt.cur_durability = item->m_instance.cur_durability;
-						pkt.weight = item->m_weight;
-						pkt.item_color = item->m_instance.item_color;
-						pkt.item_effect_value2 = item->m_item_effect_value2;
-						item->copy_attributes_to(pkt);
-						pkt.spec_effect_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
-						pkt.item_id = item->m_id_num;
-						pkt.max_durability = item->m_durability;
-						client->m_socket->send_msg(
-							reinterpret_cast<char*>(&pkt), sizeof(pkt));
+						send_item_banked(client_h, i, client->m_item_in_bank_list[i], false);
 					}
 				}
 
@@ -2440,29 +2343,7 @@ bool ItemManager::set_item_to_bank_item(int client_h, CItem* item)
 
 			m_game->m_client_list[client_h]->m_item_in_bank_list[i] = item;
 
-			{
-				hb::net::PacketNotifyItemToBank pkt{};
-				pkt.header.msg_id = MsgId::Notify;
-				pkt.header.msg_type = Notify::ItemToBank;
-				pkt.bank_index = static_cast<uint8_t>(i);
-				pkt.is_new = 1;
-				memcpy(pkt.name, item->m_name, sizeof(pkt.name));
-				pkt.count = item->m_instance.count;
-				pkt.item_type = item->m_item_type;
-				pkt.equip_pos = item->m_equip_pos;
-				pkt.is_equipped = 0;
-				pkt.level_limit = item->m_level_requirement;
-				pkt.gender_limit = item->m_gender_requirement;
-				pkt.cur_durability = item->m_instance.cur_durability;
-				pkt.weight = item->m_weight;
-				pkt.item_color = item->m_instance.item_color;
-				pkt.item_effect_value2 = item->m_item_effect_value2;
-				item->copy_attributes_to(pkt);
-				pkt.spec_effect_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
-				pkt.item_id = item->m_id_num;
-				pkt.max_durability = item->m_durability;
-				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
+			ret = send_item_banked(client_h, i, item, true);
 			switch (ret) {
 			case sock::Event::QueueFull:
 			case sock::Event::SocketError:
@@ -2559,7 +2440,7 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 	return 1;
 }
 
-void ItemManager::req_sell_item_handler(int client_h, char item_id, char sell_to_whom, int num, const char* item_name)
+void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uint16_t npc_object_id)
 {
 	short remain_life;
 	int   price;
@@ -2575,6 +2456,11 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, char sell_to
 	if (num <= 0) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_instance.count < static_cast<uint32_t>(num)) return;
 	if (is_offered_in_exchange(client_h, item_id)) return; // offered slots are locked (HH-0272, H4)
+
+	// The buyer is the NPC the client names, of the type the server reads from it (was the client's sell_to_whom).
+	const int npc_h = m_game->find_request_npc(client_h, npc_object_id, false, "Sell quote");
+	if (npc_h < 0) return;
+	const short sell_to_whom = m_game->m_npc_list[npc_h]->m_type;
 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
 	{
@@ -2733,7 +2619,7 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, char sell_to
 	if (m_pGold != 0) delete m_pGold;
 }
 
-void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int num, const char* string)
+void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int num)
 {
 	CItem* item_gold;
 	short remain_life;
@@ -2941,7 +2827,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 	}
 }
 
-void ItemManager::req_repair_item_handler(int client_h, char item_id, char repair_whom, const char* string)
+void ItemManager::req_repair_item_handler(int client_h, char item_id, uint16_t npc_object_id)
 {
 	int32_t remain_life, price;
 	double d1, d2, d3;
@@ -2950,6 +2836,11 @@ void ItemManager::req_repair_item_handler(int client_h, char item_id, char repai
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if ((item_id < 0) || (item_id >= 50)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_id] == 0) return;
+
+	// The repairer is the NPC the client names, of the type the server reads from it (was the client's repair_whom).
+	const int npc_h = m_game->find_request_npc(client_h, npc_object_id, false, "Repair quote");
+	if (npc_h < 0) return;
+	const short repair_whom = m_game->m_npc_list[npc_h]->m_type;
 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_durability > 0) {
 
@@ -2981,7 +2872,7 @@ void ItemManager::req_repair_item_handler(int client_h, char item_id, char repai
 	}
 }
 
-void ItemManager::req_repair_item_cofirm_handler(int client_h, char item_id, const char* string)
+void ItemManager::req_repair_item_cofirm_handler(int client_h, char item_id)
 {
 	int32_t  remain_life, price;
 	double   d1, d2, d3;
@@ -3662,7 +3553,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 	return true;
 }
 
-void ItemManager::get_hero_mantle_handler(int client_h, int item_id, const char* string)
+void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 {
 	int   num, ret, erase_req;
 	CItem* item;
@@ -3827,10 +3718,10 @@ void ItemManager::check_unique_item_equipment(int client_h)
 		}
 }
 
-void ItemManager::exchange_item_handler(int client_h, short item_index, int amount, short dX, short dY, uint16_t object_id, const char* item_name)
+void ItemManager::exchange_item_handler(int client_h, short item_index, int amount, uint16_t object_id)
 {
-	short owner_h;
-	char  owner_type;
+	short owner_h = 0;
+	char  owner_type = 0;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
@@ -3839,22 +3730,17 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 	if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count < static_cast<uint32_t>(amount)) return;
 	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
 	if (m_game->m_client_list[client_h]->m_is_exchange_mode) return;
-	if (object_id >= MaxClients) return;
 
-	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, dX, dY);
+	// The partner is found by its id and its server tile; only a player can trade.
+	if (!m_game->find_give_target(client_h, object_id, "Exchange", owner_h, owner_type) ||
+		(owner_type != hb::shared::owner_class::Player))
+	{
+		clear_exchange_status(client_h);
+		return;
+	}
 
-	if ((owner_h != 0) && (owner_type == hb::shared::owner_class::Player)) {
-
-		if (object_id != 0) {
-			if (hb::shared::object_id::is_player_id(object_id)) {
-				if (m_game->m_client_list[object_id] != 0) {
-					if ((uint16_t)owner_h != object_id) owner_h = 0;
-				}
-			}
-			else owner_h = 0;
-		}
-
-		if ((owner_h == 0) || (m_game->m_client_list[owner_h] == 0)) {
+	{
+		if (m_game->m_client_list[owner_h] == 0) {
 			clear_exchange_status(client_h);
 		}
 		else {
@@ -3878,17 +3764,13 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 				std::memset(m_game->m_client_list[owner_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[owner_h]->m_exchange_name));
 				strcpy(m_game->m_client_list[owner_h]->m_exchange_name, m_game->m_client_list[client_h]->m_char_name);
 
-				m_game->send_exchange_item_notify(client_h, client_h, Notify::OpenExchangeWindow, item_index + 1000,
-					m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+				m_game->send_exchange_item_notify(client_h, client_h, Notify::OpenExchangeWindow, exchange_side::mine,
+					item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 
-				m_game->send_exchange_item_notify(client_h, owner_h, Notify::OpenExchangeWindow, item_index,
-					m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+				m_game->send_exchange_item_notify(client_h, owner_h, Notify::OpenExchangeWindow, exchange_side::theirs,
+					item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 			}
 		}
-	}
-	else {
-		clear_exchange_status(client_h);
-
 	}
 }
 
@@ -3932,11 +3814,11 @@ void ItemManager::set_exchange_item(int client_h, int item_index, int amount)
 			}
 
 			record_exchange_offer(client_h, item_index, amount);
-			m_game->send_exchange_item_notify(client_h, client_h, Notify::set_exchange_item, item_index + 1000,
-				m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+			m_game->send_exchange_item_notify(client_h, client_h, Notify::set_exchange_item, exchange_side::mine,
+				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 
-			m_game->send_exchange_item_notify(client_h, ex_h, Notify::set_exchange_item, item_index,
-				m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+			m_game->send_exchange_item_notify(client_h, ex_h, Notify::set_exchange_item, exchange_side::theirs,
+				item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 		}
 	}
 	else {
@@ -4160,47 +4042,25 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 	switch (msg_type) {
 	case Notify::ItemObtained:
 	{
-		hb::net::PacketNotifyItemObtained pkt{};
+		hb::net::PacketNotifyItemGained pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.is_new = 1;
-		memcpy(pkt.name, item->m_name, sizeof(pkt.name));
-		pkt.count = item->m_instance.count;
-		pkt.item_type = item->m_item_type;
-		pkt.equip_pos = item->m_equip_pos;
 		pkt.is_equipped = 0;
-		pkt.level_limit = item->m_level_requirement;
-		pkt.gender_limit = item->m_gender_requirement;
-		pkt.cur_durability = item->m_instance.cur_durability;
-		pkt.weight = item->m_weight;
-		pkt.item_color = item->m_instance.item_color;
-		pkt.spec_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
-		item->copy_attributes_to(pkt);
-		pkt.item_id = item->m_id_num;
-		pkt.max_durability = item->m_durability;
+		pkt.item = CGame::item_instance_of(*item);
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
 
 	case Notify::ItemPurchased:
 	{
-		hb::net::PacketNotifyItemPurchased pkt{};
+		// v1 the price paid
+		hb::net::PacketNotifyItemBought pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.is_new = 1;
-		memcpy(pkt.name, item->m_name, sizeof(pkt.name));
-		pkt.count = item->m_instance.count;
-		pkt.item_type = item->m_item_type;
-		pkt.equip_pos = item->m_equip_pos;
-		pkt.is_equipped = 0;
-		pkt.level_limit = item->m_level_requirement;
-		pkt.gender_limit = item->m_gender_requirement;
-		pkt.cur_durability = item->m_instance.cur_durability;
-		pkt.weight = item->m_weight;
-		pkt.item_color = item->m_instance.item_color;
-		pkt.cost = static_cast<uint16_t>(v1);
-		pkt.item_id = item->m_id_num;
-		pkt.max_durability = item->m_durability;
+		pkt.item = CGame::item_instance_of(*item);
+		pkt.cost = static_cast<uint32_t>(v1);
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -4216,6 +4076,19 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 	}
 
 	return ret;
+}
+
+int ItemManager::send_item_banked(int client_h, int bank_index, CItem* item, bool is_new)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return 0;
+
+	hb::net::PacketNotifyItemBanked pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::ItemToBank;
+	pkt.bank_index = static_cast<uint16_t>(bank_index);
+	pkt.is_new = is_new ? 1 : 0;
+	pkt.item = CGame::item_instance_of(*item);
+	return m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
 bool ItemManager::check_item_receive_condition(int client_h, CItem* item)
@@ -4246,10 +4119,10 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 	if (m_game->m_client_list[client_h] == 0) return;
 	m_game->m_client_list[client_h]->m_skill_msg_recv_count++;
 
-	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketCommandCommonBuild>(client_h, data, msg_size);
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestBuildItem>(client_h, data, msg_size);
 	if (!pkt) return;
 	std::memset(name, 0, sizeof(name));
-	memcpy(name, pkt->name, sizeof(pkt->name));
+	memcpy(name, pkt->name, sizeof(name) - 1);
 
 
 	std::memset(element_item_id, 0, sizeof(element_item_id));
@@ -4676,7 +4549,7 @@ void ItemManager::request_sell_item_list_handler(int client_h, char* data, std::
 		if ((index == -1) || (index < 0) || (index >= hb::shared::limits::MaxItems)) return;
 		if (m_game->m_client_list[client_h]->m_item_list[index] == 0) return;
 
-		req_sell_item_confirm_handler(client_h, index, amount, 0);
+		req_sell_item_confirm_handler(client_h, index, amount);
 		if (m_game->m_client_list[client_h] == 0) return;
 	}
 }
@@ -5032,7 +4905,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 		item_id[i] = 0;
 		ctr[i] = 0;
 	}
-	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketCommandCommonItems>(client_h, data, msg_size);
+	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestItemSlots>(client_h, data, msg_size);
 	if (!pkt) return;
 
 	if (m_game->dice(1, 100) < static_cast<uint32_t>(m_game->m_slate_success_rate)) is_slate_present = true;
@@ -5463,6 +5336,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
 		return;
 	}
+	// The outcome every ItemAttributeChange below carries is read against this (the client once diffed its own copy).
+	const int enchant_before = value;
 
 	auto upgrade_ep = m_game->m_client_list[client_h]->m_item_list[item_index]->get_equip_pos();
 	auto upgrade_wc = m_game->m_client_list[client_h]->m_item_list[item_index]->get_weapon_class();
@@ -5558,7 +5433,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				if (value > 10) value = 10;
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
 
-				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
 			}
 			else
@@ -5622,7 +5497,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 709) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -5655,7 +5530,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 709) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -5688,7 +5563,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 745) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -5721,7 +5596,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 737) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -5746,7 +5621,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				if (value > 15) value = 15;
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
 
-				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
 			}
 			break;
@@ -5767,7 +5642,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 			if (so_x > 0) {
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
 					if (value >= 1) item_deplete_handler(client_h, item_index, false);
 					item_deplete_handler(client_h, sox_h, false);
@@ -5796,13 +5671,13 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 			}
 
-			m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+			m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 			break;
 		}
 		break;
 
 	case 3:
-		m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+		m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 		break;
 
 	case 5:
@@ -5828,7 +5703,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 
 		if (so_m > 0) {
 			if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
-				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 				value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
 				if (value >= 1) item_deplete_handler(client_h, item_index, false);
 				item_deplete_handler(client_h, som_h, false);
@@ -5862,7 +5737,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				item_deplete_handler(client_h, som_h, false);
 			}
 		}
-		m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
+		m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 		break;
 
 	case 6: // armors upgrade
@@ -5906,7 +5781,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 			if (so_m > 0) {
 				if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
 					if (value >= 1) item_deplete_handler(client_h, item_index, false);
 					item_deplete_handler(client_h, som_h, false);
@@ -5937,7 +5812,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					item_deplete_handler(client_h, som_h, false);
 				}
 			}
-			m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2);
+			m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 			break;
 		}
 		break;
@@ -5998,7 +5873,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 738) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -6031,7 +5906,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 746) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -6064,7 +5939,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
 
 				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 892) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					return;
 				}
 
@@ -6089,7 +5964,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				if (value > 15) value = 15;
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
 
-				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+				m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
 				break;
 			}
@@ -6105,7 +5980,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 			if (so_x > 0) {
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
-					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+					m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
 					if (value >= 1) item_deplete_handler(client_h, item_index, false);
 					item_deplete_handler(client_h, sox_h, false);
@@ -6122,7 +5997,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				}
 			}
 
-			m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+			m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 
 			break;
 		}
@@ -6179,13 +6054,13 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 
 				if (bugint == 400) {
 					if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 427) == false) {
-						m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+						m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 						return;
 					}
 				}
 				else {
 					if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 428) == false) {
-						m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+						m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 						return;
 					}
 				}
@@ -6208,7 +6083,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		break;
 
 	default:
-		m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
+		m_game->send_item_attribute_change(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 		break;
 	}
 }

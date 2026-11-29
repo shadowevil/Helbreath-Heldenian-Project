@@ -463,8 +463,6 @@ bool DialogBox_Shop::on_click_item_list(short sX, short sY)
 
 bool DialogBox_Shop::on_click_item_details(short sX, short sY)
 {
-    char temp[hb::shared::limits::ItemNameLen];
-
     int max_qty = get_max_quantity();
 
     if (mouse_in(btn_qty_up_1000)) {
@@ -520,16 +518,13 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
             m_game->add_event_list(DLGBOX_CLICK_SHOP1, 10);//"ou cannot buy anything because your bag is full."
         }
         else {
-            std::memset(temp, 0, sizeof(temp));
             CItem* shop_item = shop_manager::get().get_item_list()[m_mode - 1].get();
-            std::snprintf(temp, sizeof(temp), "%s", shop_item->m_name);
-            // Send item ID in v2 for reliable item lookup on server
             int item_id = shop_item->m_id_num;
             {
-            	auto pkt = hb::net::make_common_command_str(CommonType::ReqPurchaseItem, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-            	pkt.v1 = m_quantity;
-            	pkt.v2 = item_id;
-            	std::snprintf(pkt.text, sizeof(pkt.text), "%s", temp);
+            	auto pkt = hb::net::make_common_request<hb::net::PacketRequestPurchaseItem>(CommonType::ReqPurchaseItem);
+            	pkt.item_id = static_cast<int16_t>(item_id);
+            	pkt.quantity = m_quantity;
+            	pkt.npc_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
             	m_game->send_game_packet(pkt);
             }
         }

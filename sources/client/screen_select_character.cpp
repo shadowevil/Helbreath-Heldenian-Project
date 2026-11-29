@@ -9,6 +9,9 @@
 #include "input.h"
 #include "global_def.h"
 #include "login_version.h"
+#include "network_message_manager.h"
+#include "overlay_log_res_msg.h"
+#include "overlay_query_force_login.h"
 #include "asio_socket.h"
 #include "misc.h"
 #include "lan_eng.h"
@@ -387,17 +390,7 @@ bool Screen_SelectCharacter::enter_game()
     m_game->m_enter_game_type = EnterGameMsg::New;
     m_game->m_map_name = m_game->m_char_list[slot_index]->m_map_name;
 
-    hb::net::EnterGameRequestFull req{};
-    req.header.msg_id = MsgId::request_enter_game;
-    req.header.msg_type = static_cast<uint16_t>(m_game->m_enter_game_type);
-    std::snprintf(req.character_name, sizeof(req.character_name), "%s", m_game->m_selected_char_name.c_str());
-    std::snprintf(req.map_name, sizeof(req.map_name), "%s", m_game->m_map_name.c_str());
-    std::snprintf(req.account_name, sizeof(req.account_name), "%s", m_game->m_account_name.c_str());
-    std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
-    req.level = m_game->m_selected_char_level;
-    std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
-    hb::client::fill_login_version(req, m_game->m_build_window_offset);
-    m_game->set_pending_login_packet(req);
+    NetworkMessageHandlers::queue_enter_game_request(m_game, false);
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
     m_game->change_game_mode(GameMode::Connecting);
@@ -448,14 +441,17 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
         return true;
     }
 
+    case EnterGameRes::AccountInUse:
+        GameModeManager::set_overlay<Overlay_QueryForceLogin>();
+        return true;
+
     case LogResMsg::PasswordChangeSuccess:
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6B");
         m_game->change_game_mode(GameMode::LogResMsg);
         return true;
 
     case LogResMsg::PasswordChangeFail:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6C");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, "6C", data, msg_size);
         return true;
 
     case LogResMsg::PasswordMismatch:

@@ -235,13 +235,13 @@ bool DialogBox_TesterMenu::on_click_main_menu(short sX, short sY)
 			m_page = 2;
 			m_map_scroll = 0;
 			m_map_count = 0;
-			send_game_packet(hb::net::make_common_command(CommonType::TesterMapList, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterMapList));
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
 		}
 
 		{
-			auto pkt = hb::net::make_common_command(CommonType::TesterAction, player().m_player_x, player().m_player_y);
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterAction);
 			pkt.v1 = row;
 			send_game_packet(pkt);
 		}
@@ -289,7 +289,7 @@ bool DialogBox_TesterMenu::on_click_level_picker(short sX, short sY)
 	if (mouse_x >= apply_x && mouse_x <= apply_x + 50 && mouse_y >= apply_y && mouse_y <= apply_y + 18)
 	{
 		{
-			auto pkt = hb::net::make_common_command(CommonType::TesterAction, player().m_player_x, player().m_player_y);
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterAction);
 			pkt.v1 = 7;
 			pkt.v2 = m_selected_level;
 			send_game_packet(pkt);
@@ -324,7 +324,7 @@ bool DialogBox_TesterMenu::on_click_teleport(short sX, short sY)
 		if (clicked >= 0 && clicked < m_map_count)
 		{
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::TesterAction, player().m_player_x, player().m_player_y);
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterAction);
 				pkt.v1 = 9;
 				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_maps[clicked].name);
 				send_game_packet(pkt);

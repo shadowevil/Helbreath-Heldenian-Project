@@ -544,10 +544,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 3000)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 47;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 47;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -559,10 +558,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 2000)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 46;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 46;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -574,10 +572,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 1000)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 43;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 43;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -589,10 +586,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 1500)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 51;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 51;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -607,10 +603,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 3000)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 45;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 45;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -622,10 +617,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 2000)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 44;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 44;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -637,10 +631,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 1000)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 43;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 43;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -652,10 +645,9 @@ bool DialogBox_Commander::on_click()
 				if (player().m_construction_point >= 1500)
 				{
 					{
-						auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-						pkt.v1 = 51;
-						pkt.v2 = 1;
-						pkt.v3 = m_selected_faction;
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+						pkt.unit_type = 51;
+						pkt.guard_mode = static_cast<uint8_t>(m_selected_faction);
 						send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

@@ -38,9 +38,10 @@ bool DialogBox_Resurrect::on_click()
 	if (mouse_in(btn_yes))
 	{
 		{
-			hb::net::PacketRequestHeaderOnly req{};
-			req.header.msg_id = MsgId::RequestResurrectYes;
+			hb::net::PacketRequestAnswer req{};
+			req.header.msg_id = MsgId::RequestResurrectAnswer;
 			req.header.msg_type = 0;
+			req.accept = 1;
 			send_game_packet(req);
 		}
 		disable_this_dialog();
@@ -50,9 +51,10 @@ bool DialogBox_Resurrect::on_click()
 	if (mouse_in(btn_no))
 	{
 		{
-			hb::net::PacketRequestHeaderOnly req{};
-			req.header.msg_id = MsgId::RequestResurrectNo;
+			hb::net::PacketRequestAnswer req{};
+			req.header.msg_id = MsgId::RequestResurrectAnswer;
 			req.header.msg_type = 0;
+			req.accept = 0;
 			send_game_packet(req);
 		}
 		disable_this_dialog();

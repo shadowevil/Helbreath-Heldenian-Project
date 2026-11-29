@@ -312,12 +312,10 @@ bool DialogBox_Bank::on_item_drop()
 		else
 		{
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::GiveItemToChar, player().m_player_x, player().m_player_y, give.item_index);
-				pkt.v1 = 1;
-				pkt.v2 = give.target_x;
-				pkt.v3 = give.target_y;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
-				pkt.v4 = give.object_id;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+				pkt.item_index = static_cast<uint8_t>(give.item_index);
+				pkt.amount = 1;
+				pkt.target_object_id = static_cast<uint16_t>(give.object_id);
 				send_game_packet(pkt);
 			}
 		}

@@ -206,7 +206,6 @@ public:
 	hb::client::panel_kit& get_panel_kit();
 	hb::client::copyright_notice& get_copyright_notice();   // the front-end screens' copyright lines (HH-0088)
 	hb::client::hud_kit& get_hud_kit();
-	void add_map_status_info(const char* data, uint32_t msg_size, bool is_last_data);
 	void request_map_status(const char* map_name, int mode);
 	std::string format_comma_number(uint64_t value);
 

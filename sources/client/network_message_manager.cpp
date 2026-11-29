@@ -2,6 +2,8 @@
 #include "build_flags.h"
 #include "network_message_manager.h"
 #include "teleport_manager.h"
+#include "login_version.h"
+#include "screen_on_game.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include <cstdio>
@@ -37,7 +39,6 @@ namespace NetworkMessageHandlers {
 
 	// Map
 	void HandleMapStatusNext(CGame* game, char* data, uint32_t msg_size);
-	void HandleMapStatusLast(CGame* game, char* data, uint32_t msg_size);
 	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size);
 	void HandleShowMap(CGame* game, char* data, uint32_t msg_size);
 
@@ -55,6 +56,8 @@ namespace NetworkMessageHandlers {
 
 	// Party
 	void HandleParty(CGame* game, char* data, uint32_t msg_size);
+	void HandlePartyMember(CGame* game, char* data, uint32_t msg_size);
+	void HandlePartyMembers(CGame* game, char* data, uint32_t msg_size);
 	void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size);
 
 	// Quest
@@ -169,6 +172,8 @@ namespace NetworkMessageHandlers {
 
 	// Crusade
 	void HandleCrusade(CGame* game, char* data, uint32_t msg_size);
+	void HandleCrusadeResult(CGame* game, char* data, uint32_t msg_size);
+	void HandleCrusadeContribution(CGame* game, char* data, uint32_t msg_size);
 	void HandleGrandMagicResult(CGame* game, char* data, uint32_t msg_size);
 	void HandleNoMoreCrusadeStructure(CGame* game, char* data, uint32_t msg_size);
 	void HandleEnergySphereGoalIn(CGame* game, char* data, uint32_t msg_size);
@@ -188,6 +193,7 @@ namespace NetworkMessageHandlers {
 	void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size);
 	void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size);
 	void HandleNoRecall(CGame* game, char* data, uint32_t msg_size);
+	void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size);
 	void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size);
 	void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size);
 	void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size);
@@ -314,6 +320,8 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 		// Party
 		case Notify::Party: NetworkMessageHandlers::HandleParty(m_game, data, msg_size); return true;
+		case Notify::PartyMember: NetworkMessageHandlers::HandlePartyMember(m_game, data, msg_size); return true;
+		case Notify::PartyMembers: NetworkMessageHandlers::HandlePartyMembers(m_game, data, msg_size); return true;
 		case Notify::QueryJoinParty: NetworkMessageHandlers::HandleQueryJoinParty(m_game, data, msg_size); return true;
 
 		// Apocalypse
@@ -344,6 +352,8 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 		// Crusade
 		case Notify::Crusade: NetworkMessageHandlers::HandleCrusade(m_game, data, msg_size); return true;
+		case Notify::CrusadeResult: NetworkMessageHandlers::HandleCrusadeResult(m_game, data, msg_size); return true;
+		case Notify::CrusadeContribution: NetworkMessageHandlers::HandleCrusadeContribution(m_game, data, msg_size); return true;
 		case Notify::grand_magic_result: NetworkMessageHandlers::HandleGrandMagicResult(m_game, data, msg_size); return true;
 		case Notify::NoMoreCrusadeStructure: NetworkMessageHandlers::HandleNoMoreCrusadeStructure(m_game, data, msg_size); return true;
 		case Notify::EnergySphereGoalIn: NetworkMessageHandlers::HandleEnergySphereGoalIn(m_game, data, msg_size); return true;
@@ -355,7 +365,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 
 		// Map
 		case Notify::MapStatusNext: NetworkMessageHandlers::HandleMapStatusNext(m_game, data, msg_size); return true;
-		case Notify::MapStatusLast: NetworkMessageHandlers::HandleMapStatusLast(m_game, data, msg_size); return true;
 		case Notify::LockedMap: NetworkMessageHandlers::HandleLockedMap(m_game, data, msg_size); return true;
 		case Notify::ShowMap: NetworkMessageHandlers::HandleShowMap(m_game, data, msg_size); return true;
 
@@ -396,6 +405,7 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::ServerChange: NetworkMessageHandlers::HandleServerChange(m_game, data, msg_size); return true;
 		case Notify::ForceRecallTime: NetworkMessageHandlers::HandleForceRecallTime(m_game, data, msg_size); return true;
 		case Notify::NoRecall: NetworkMessageHandlers::HandleNoRecall(m_game, data, msg_size); return true;
+		case Notify::TeleportRejected: NetworkMessageHandlers::HandleTeleportRejected(m_game, data, msg_size); return true;
 		case Notify::TeleportApproved: teleport_manager::get().on_auth_approved(); return true;
 		case Notify::NotFlagSpot: NetworkMessageHandlers::HandleNotFlagSpot(m_game, data, msg_size); return true;
 		case Notify::NpcTalk: NetworkMessageHandlers::HandleNpcTalk(m_game, data, msg_size); return true;
@@ -413,4 +423,64 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 	}
 
 	return false;
+}
+
+namespace NetworkMessageHandlers
+{
+	void apply_item_instance(CItem& item, const hb::net::PacketItemInstance& instance)
+	{
+		item.m_instance.count = instance.count;
+		item.m_instance.cur_durability = instance.cur_durability;
+		item.m_instance.item_color = static_cast<int8_t>(instance.item_color);
+		item.m_instance.special_effect_value1 = instance.special_effect_value1;
+		item.m_instance.special_effect_value2 = instance.special_effect_value2;
+		item.load_attributes_from(instance);
+	}
+
+	hb::shared::item::item_instance_data to_instance_data(const hb::net::PacketItemInstance& instance)
+	{
+		hb::shared::item::item_instance_data data;
+		data.count = instance.count;
+		data.cur_durability = instance.cur_durability;
+		data.item_color = static_cast<int8_t>(instance.item_color);
+		data.special_effect_value1 = instance.special_effect_value1;
+		data.special_effect_value2 = instance.special_effect_value2;
+		data.custom_made = instance.custom_made;
+		data.prefix_type = instance.prefix_type;
+		data.prefix_value = instance.prefix_value;
+		data.secondary_type = instance.secondary_type;
+		data.secondary_value = instance.secondary_value;
+		data.enchant_bonus = instance.enchant_bonus;
+		return data;
+	}
+
+	void apply_stat_snapshot(CGame* game, const hb::net::PacketNotifyStatSnapshot& snapshot)
+	{
+		auto& player = *game->m_player;
+		player.m_level = snapshot.level;
+		player.m_str = snapshot.str;
+		player.m_vit = snapshot.vit;
+		player.m_dex = snapshot.dex;
+		player.m_int = snapshot.intel;
+		player.m_mag = snapshot.mag;
+		player.m_charisma = snapshot.chr;
+		player.m_playerStatus.attack_delay = snapshot.attack_delay;
+		player.m_lu_point = snapshot.levelup_points;
+		player.m_lu_str = player.m_lu_vit = player.m_lu_dex = player.m_lu_int = player.m_lu_mag = player.m_lu_char = 0;
+		game->on_game()->m_gizon_item_upgrade_left = snapshot.majestic_points;
+	}
+
+	void queue_enter_game_request(CGame* game, bool force_login, int connect_port)
+	{
+		hb::net::PacketRequestEnterGame req{};
+		req.header.msg_id = MsgId::request_enter_game;
+		req.header.msg_type = static_cast<uint16_t>(game->m_enter_game_type);
+		std::snprintf(req.character_name, sizeof(req.character_name), "%s", game->m_selected_char_name.c_str());
+		std::snprintf(req.account_name, sizeof(req.account_name), "%s", game->m_account_name.c_str());
+		std::snprintf(req.password, sizeof(req.password), "%s", game->m_account_password.c_str());
+		std::snprintf(req.world_name, sizeof(req.world_name), "%s", game->m_world_server_name.c_str());
+		req.force_login = force_login ? 1 : 0;
+		hb::client::fill_login_version(req, game->m_build_window_offset);
+		game->set_pending_login_packet(req, connect_port);
+	}
 }

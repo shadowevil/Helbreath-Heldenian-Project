@@ -58,8 +58,6 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(data, msg_size);
 	if (!pkt) return;
-	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
-		teleport_manager::get().on_auth_rejected();
 	// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
 	const std::string text(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketNotifyNoticeMsg, text)));
 	game->add_event_list(text.c_str(), 10);
@@ -81,22 +79,10 @@ void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)
 
 void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size)
 {
-	int prev_level;
-	std::string txt;
-	prev_level = game->m_player->m_level;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(data, msg_size);
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 	if (!pkt) return;
-	game->m_player->m_level = pkt->level;
-	game->m_player->m_str = pkt->str;
-	game->m_player->m_vit = pkt->vit;
-	game->m_player->m_dex = pkt->dex;
-	game->m_player->m_int = pkt->intel;
-	game->m_player->m_mag = pkt->mag;
-	game->m_player->m_charisma = pkt->chr;
-	game->m_player->m_playerStatus.attack_delay = pkt->attack_delay;
-	txt = "Your stat has been changed.";
-	game->add_event_list(txt.c_str(), 10);
-	game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
+	apply_stat_snapshot(game, *pkt);
+	game->add_event_list("Your stat has been changed.", 10);
 }
 
 void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
@@ -122,17 +108,8 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 
 	game->m_enter_game_type = EnterGameMsg::NewToWlsButMls;
 
-	hb::net::EnterGameRequestFull req{};
-	req.header.msg_id = MsgId::request_enter_game;
-	req.header.msg_type = static_cast<uint16_t>(game->m_enter_game_type);
-	std::snprintf(req.character_name, sizeof(req.character_name), "%s", game->m_selected_char_name.c_str());
-	std::snprintf(req.map_name, sizeof(req.map_name), "%s", game->m_map_name.c_str());
-	std::snprintf(req.account_name, sizeof(req.account_name), "%s", game->m_account_name.c_str());
-	std::snprintf(req.password, sizeof(req.password), "%s", game->m_account_password.c_str());
-	req.level = game->m_selected_char_level;
-	std::snprintf(req.world_name, sizeof(req.world_name), "%s", game->m_world_server_name.c_str());
-	hb::client::fill_login_version(req, game->m_build_window_offset);
-	game->set_pending_login_packet(req, world_server_port);
+	// A server change re-enters from the player's own just-closed session, and no prompt can run mid-transfer.
+	queue_enter_game_request(game, true, world_server_port);
 
 	game->change_game_mode(GameMode::Connecting);
 	std::snprintf(game->m_msg, sizeof(game->m_msg), "%s", "55");
@@ -193,9 +170,22 @@ void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
 
 void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 {
+	game->add_event_list("You can not recall in this map.", 10);
+}
+
+/// <summary>Handles a refused teleport auth: ends the pending teleport and tells the player why.</summary>
+/// <tags>teleport, rejected, recall, protocol 5</tags>
+/// <remarks>Protocol 5 carries the refusal as its own message, so a NoticeMsg no longer counts as one.</remarks>
+void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size)
+{
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTeleportRejected>(data, msg_size);
+	if (!pkt) return;
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
 		teleport_manager::get().on_auth_rejected();
-	game->add_event_list("You can not recall in this map.", 10);
+	if (pkt->reason == teleport_reject_reason::recall_forbidden)
+		game->add_event_list("You can not recall in this map.", 10);
+	else
+		game->add_event_list("Teleport not available", 10);
 }
 
 void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)

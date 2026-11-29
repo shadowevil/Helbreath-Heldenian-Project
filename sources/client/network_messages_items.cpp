@@ -25,73 +25,32 @@ using namespace hb::shared::net;
 using namespace hb::shared::item;
 
 namespace NetworkMessageHandlers {
-	void HandleItemPurchased(CGame* game, char* data, uint32_t msg_size)
+	/// <summary>Places a received item in the first free pack slot, keeping the position of an item with the same id, and asks the server to remember it.</summary>
+	/// <tags>inventory, item, slot, protocol 5</tags>
+	/// <returns>The slot, or -1 when the pack is full.</returns>
+	static int place_received_item(CGame* game, const hb::net::PacketItemInstance& instance)
 	{
-		int i, j;
-		uint64_t count;
-		char  name[hb::shared::limits::ItemNameLen]{}, equip_pos, gender_limit;
-		bool  is_equipped;
-		short level_limit;
-		uint16_t cost, weight, cur_durability, max_durability;
-		std::string txt;
-
-		char item_color;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemPurchased>(data, msg_size);
-		if (!pkt) return;
-
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		count = pkt->count;
-		equip_pos = static_cast<char>(pkt->equip_pos);
-		is_equipped = (pkt->is_equipped != 0);
-		level_limit = static_cast<short>(pkt->level_limit);
-		gender_limit = static_cast<char>(pkt->gender_limit);
-		cur_durability = pkt->cur_durability;
-		max_durability = pkt->max_durability;
-		weight = pkt->weight;
-		item_color = static_cast<char>(pkt->item_color);
-		cost = pkt->cost;
-		txt = std::format(NOTIFYMSG_ITEMPURCHASED, name, cost);
-		game->add_event_list(txt.c_str(), 10);
-
-		short item_id = pkt->item_id;
-		CItem* cfg_purchased = game->get_item_config(item_id);
-
-		if (cfg_purchased && cfg_purchased->is_stackable())
+		short nX = 40, nY = 30;
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
-			for (i = 0; i < hb::shared::limits::MaxItems; i++)
-				if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == item_id))
-				{
-					game->m_player->m_item_list[i]->m_instance.count += count;
-					return;
-				}
-		}
-
-		short nX, nY;
-		for (i = 0; i < hb::shared::limits::MaxItems; i++)
-		{
-			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == item_id))
+			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == instance.item_id))
 			{
 				nX = game->m_player->m_item_list[i]->m_x;
 				nY = game->m_player->m_item_list[i]->m_y;
 				break;
 			}
-			else
-			{
-				nX = 40;
-				nY = 30;
-			}
 		}
 
-		for (i = 0; i < hb::shared::limits::MaxItems; i++)
-			if (game->m_player->m_item_list[i] == 0)
-			{
-				game->m_player->m_item_list[i] = std::make_unique<CItem>();
-				game->m_player->m_item_list[i]->m_id_num = item_id;
-				game->m_player->m_item_list[i]->m_instance.count = count;
-				game->m_player->m_item_list[i]->m_x = nX;
-				game->m_player->m_item_list[i]->m_y = nY;
-				{
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		{
+			if (game->m_player->m_item_list[i] != 0) continue;
+
+			game->m_player->m_item_list[i] = std::make_unique<CItem>();
+			game->m_player->m_item_list[i]->m_id_num = instance.item_id;
+			game->m_player->m_item_list[i]->m_x = nX;
+			game->m_player->m_item_list[i]->m_y = nY;
+			apply_item_instance(*game->m_player->m_item_list[i], instance);
+
 			hb::net::PacketRequestSetItemPos req{};
 			req.header.msg_id = MsgId::RequestSetItemPos;
 			req.header.msg_type = 0;
@@ -99,220 +58,99 @@ namespace NetworkMessageHandlers {
 			req.x = static_cast<int16_t>(nX);
 			req.y = static_cast<int16_t>(nY);
 			game->send_game_packet(req, false);
-		}
-				inventory_manager::get().unlock_item(i);
-				game->m_is_item_equipped[i] = false;
-				game->m_player->m_item_list[i]->m_instance.cur_durability = cur_durability;
-				game->m_player->m_item_list[i]->m_instance.item_color = item_color;
 
-				for (j = 0; j < hb::shared::limits::MaxItems; j++)
-					if (game->m_item_order[j] == -1) {
-						game->m_item_order[j] = i;
-						return;
-					}
+			inventory_manager::get().unlock_item(i);
+			game->m_is_item_equipped[i] = false;
 
-				return;
+			for (int j = 0; j < hb::shared::limits::MaxItems; j++)
+			{
+				if (game->m_item_order[j] == -1)
+				{
+					game->m_item_order[j] = i;
+					break;
+				}
 			}
+			return i;
+		}
+		return -1;
+	}
+
+	/// <summary>Adds a received stack to the pack slot that already holds the item, when the item is stackable.</summary>
+	/// <tags>inventory, item, stack, protocol 5</tags>
+	/// <returns>The slot that took the stack, or -1 when the item is not stackable or none holds it.</returns>
+	static int merge_received_stack(CGame* game, const hb::net::PacketItemInstance& instance)
+	{
+		CItem* cfg = game->get_item_config(instance.item_id);
+		if (!cfg || !cfg->is_stackable()) return -1;
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		{
+			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == instance.item_id))
+			{
+				game->m_player->m_item_list[i]->m_instance.count += instance.count;
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	void HandleItemPurchased(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemBought>(data, msg_size);
+		if (!pkt) return;
+
+		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
+		const std::string txt = std::format(NOTIFYMSG_ITEMPURCHASED, info.name, static_cast<uint32_t>(pkt->cost));
+		game->add_event_list(txt.c_str(), 10);
+
+		if (merge_received_stack(game, pkt->item) >= 0) return;
+		place_received_item(game, pkt->item);
 	}
 
 	void HandleItemObtained(CGame* game, char* data, uint32_t msg_size)
 	{
-		int i, j;
-		uint64_t count;
-		char  name[hb::shared::limits::ItemNameLen]{}, equip_pos;
-		bool  is_equipped;
-		short level_limit, special_ev2;
-		std::string txt;
-
-		char gender_limit, item_color;
-		uint16_t weight, cur_durability, max_durability;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemObtained>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemGained>(data, msg_size);
 		if (!pkt) return;
 
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		count = pkt->count;
-		equip_pos = static_cast<char>(pkt->equip_pos);
-		is_equipped = (pkt->is_equipped != 0);
-		level_limit = static_cast<short>(pkt->level_limit);
-		gender_limit = static_cast<char>(pkt->gender_limit);
-		cur_durability = pkt->cur_durability;
-		max_durability = pkt->max_durability;
-		weight = pkt->weight;
-		item_color = static_cast<char>(pkt->item_color);
-		special_ev2 = static_cast<short>(pkt->spec_value2);
-
-		{
-			hb::shared::item::item_instance_data idata;
-			idata.count = static_cast<uint64_t>(count);
-			idata.custom_made = pkt->custom_made;
-			idata.prefix_type = pkt->prefix_type;
-			idata.prefix_value = pkt->prefix_value;
-			idata.secondary_type = pkt->secondary_type;
-			idata.secondary_value = pkt->secondary_value;
-			idata.enchant_bonus = pkt->enchant_bonus;
-			idata.special_effect_value2 = static_cast<int16_t>(pkt->spec_value2);
-			auto info = item_name_formatter::get().format(pkt->item_id, idata);
-			txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
-		}
-
+		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
+		const std::string txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
 		game->add_event_list(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
 		game->m_map_data->set_item(game->m_player->m_player_x, game->m_player->m_player_y, 0, {}, false);
 
-		short item_id = pkt->item_id;
-		CItem* cfg_obtained = game->get_item_config(item_id);
-
-		if (cfg_obtained && cfg_obtained->is_stackable())
+		const int merged = merge_received_stack(game, pkt->item);
+		if (merged >= 0)
 		{
-			for (i = 0; i < hb::shared::limits::MaxItems; i++)
-				if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == item_id))
-				{
-					game->m_player->m_item_list[i]->m_instance.count += count;
-					inventory_manager::get().unlock_item(i);
-					return;
-				}
+			inventory_manager::get().unlock_item(merged);
+			return;
 		}
-
-		short nX, nY;
-		for (i = 0; i < hb::shared::limits::MaxItems; i++)
-		{
-			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == item_id))
-			{
-				nX = game->m_player->m_item_list[i]->m_x;
-				nY = game->m_player->m_item_list[i]->m_y;
-				break;
-			}
-			else
-			{
-				nX = 40;
-				nY = 30;
-			}
-		}
-
-		for (i = 0; i < hb::shared::limits::MaxItems; i++)
-			if (game->m_player->m_item_list[i] == 0)
-			{
-				game->m_player->m_item_list[i] = std::make_unique<CItem>();
-				game->m_player->m_item_list[i]->m_id_num = item_id;
-				game->m_player->m_item_list[i]->m_instance.count = count;
-				game->m_player->m_item_list[i]->m_x = nX;
-				game->m_player->m_item_list[i]->m_y = nY;
-				{
-			hb::net::PacketRequestSetItemPos req{};
-			req.header.msg_id = MsgId::RequestSetItemPos;
-			req.header.msg_type = 0;
-			req.dir = static_cast<uint8_t>(i);
-			req.x = static_cast<int16_t>(nX);
-			req.y = static_cast<int16_t>(nY);
-			game->send_game_packet(req, false);
-		}
-				inventory_manager::get().unlock_item(i);
-				game->m_is_item_equipped[i] = false;
-				game->m_player->m_item_list[i]->m_instance.cur_durability = cur_durability;
-				game->m_player->m_item_list[i]->m_instance.item_color = item_color;
-				game->m_player->m_item_list[i]->m_instance.special_effect_value2 = special_ev2;
-				game->m_player->m_item_list[i]->load_attributes_from(*pkt);
-
-				build_item_manager::get().update_available_recipes();
-
-				for (j = 0; j < hb::shared::limits::MaxItems; j++)
-					if (game->m_item_order[j] == -1) {
-						game->m_item_order[j] = i;
-						return;
-					}
-				return;
-			}
+		if (place_received_item(game, pkt->item) >= 0)
+			build_item_manager::get().update_available_recipes();
 	}
 
 	void HandleItemObtainedBulk(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemObtained>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemsGained>(data, msg_size);
 		if (!pkt) return;
 
-		char name[hb::shared::limits::ItemNameLen]{};
-		memcpy(name, pkt->name, sizeof(pkt->name));
-
-		uint64_t total_count = pkt->count;
-		short item_id = pkt->item_id;
-		uint16_t cur_durability = pkt->cur_durability;
-		uint16_t max_durability = pkt->max_durability;
-		uint16_t weight = pkt->weight;
-		char item_color = static_cast<char>(pkt->item_color);
-		short special_ev2 = static_cast<short>(pkt->spec_value2);
-
-		std::string txt;
-		{
-			hb::shared::item::item_instance_data idata;
-			idata.count = static_cast<uint64_t>(total_count);
-			idata.custom_made = pkt->custom_made;
-			idata.prefix_type = pkt->prefix_type;
-			idata.prefix_value = pkt->prefix_value;
-			idata.secondary_type = pkt->secondary_type;
-			idata.secondary_value = pkt->secondary_value;
-			idata.enchant_bonus = pkt->enchant_bonus;
-			idata.special_effect_value2 = special_ev2;
-			auto info = item_name_formatter::get().format(item_id, idata);
-			txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
-		}
+		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
+		const std::string txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
 		game->add_event_list(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
-		// Create individual items in separate slots (no Consume/Arrow merge)
-		short nX = 40, nY = 30;
-		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
-		{
-			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == item_id))
-			{
-				nX = game->m_player->m_item_list[i]->m_x;
-				nY = game->m_player->m_item_list[i]->m_y;
-				break;
-			}
-		}
-
+		// Each copy takes its own slot (no stack merge).
+		CItem* cfg = game->get_item_config(pkt->item.item_id);
 		int created = 0;
-		for (uint64_t n = 0; n < total_count; n++)
+		for (int n = 0; n < pkt->item_count; n++)
 		{
-			for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+			const int slot = place_received_item(game, pkt->item);
+			if (slot < 0) break;
+			if (cfg)
 			{
-				if (game->m_player->m_item_list[i] == 0)
-				{
-					game->m_player->m_item_list[i] = std::make_unique<CItem>();
-					game->m_player->m_item_list[i]->m_id_num = item_id;
-					game->m_player->m_item_list[i]->m_instance.count = 1;
-					game->m_player->m_item_list[i]->m_x = nX;
-					game->m_player->m_item_list[i]->m_y = nY;
-					{
-			hb::net::PacketRequestSetItemPos req{};
-			req.header.msg_id = MsgId::RequestSetItemPos;
-			req.header.msg_type = 0;
-			req.dir = static_cast<uint8_t>(i);
-			req.x = static_cast<int16_t>(nX);
-			req.y = static_cast<int16_t>(nY);
-			game->send_game_packet(req, false);
-		}
-					inventory_manager::get().unlock_item(i);
-					game->m_is_item_equipped[i] = false;
-					game->m_player->m_item_list[i]->m_instance.cur_durability = cur_durability;
-					game->m_player->m_item_list[i]->m_durability = max_durability;
-					game->m_player->m_item_list[i]->m_weight = weight;
-					game->m_player->m_item_list[i]->m_instance.item_color = item_color;
-					game->m_player->m_item_list[i]->m_instance.special_effect_value2 = special_ev2;
-					game->m_player->m_item_list[i]->load_attributes_from(*pkt);
-
-					for (int j = 0; j < hb::shared::limits::MaxItems; j++)
-					{
-						if (game->m_item_order[j] == -1)
-						{
-							game->m_item_order[j] = i;
-							break;
-						}
-					}
-					created++;
-					break;
-				}
+				game->m_player->m_item_list[slot]->m_durability = cfg->m_durability;
+				game->m_player->m_item_list[slot]->m_weight = cfg->m_weight;
 			}
+			created++;
 		}
 
 		if (created > 0)
@@ -321,12 +159,11 @@ namespace NetworkMessageHandlers {
 
 	void HandleItemDurabilityEnd(CGame* game, char* data, uint32_t msg_size)
 	{
-		short equip_pos, item_index;
+		short item_index;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemDurabilityEnd>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemSlot>(data, msg_size);
 		if (!pkt) return;
-		equip_pos = static_cast<short>(pkt->equip_pos);
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
@@ -343,12 +180,11 @@ namespace NetworkMessageHandlers {
 
 	void HandleItemReleased(CGame* game, char* data, uint32_t msg_size)
 	{
-		short equip_pos, item_index;
+		short item_index;
 		std::string txt;
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemReleased>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemSlot>(data, msg_size);
 		if (!pkt) return;
-		equip_pos = static_cast<short>(pkt->equip_pos);
 		item_index = static_cast<short>(pkt->item_index);
 		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
@@ -553,18 +389,11 @@ namespace NetworkMessageHandlers {
 
 	void HandleRepairItemPrice(CGame* game, char* data, uint32_t msg_size)
 	{
-		char name[hb::shared::limits::ItemNameLen]{};
-		uint32_t v1, v2, v3, v4;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRepairItemPrice>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRepairQuote>(data, msg_size);
 		if (!pkt) return;
-		v1 = pkt->v1;
-		v2 = pkt->v2;
-		v3 = pkt->v3;
-		v4 = pkt->v4;
-		memcpy(name, pkt->item_name, sizeof(pkt->item_name));
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SellOrRepair, 2, v1, v2);
+		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SellOrRepair, 2, pkt->item_index, pkt->cur_durability);
 		if (auto* dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_SellOrRepair>(DialogBoxId::SellOrRepair))
-			dlg->m_secondary_price = v3;
+			dlg->m_secondary_price = pkt->price;
 	}
 
 	void HandleRepairAllPrices(CGame* game, char* data, uint32_t msg_size)
@@ -597,20 +426,13 @@ namespace NetworkMessageHandlers {
 
 	void HandleSellItemPrice(CGame* game, char* data, uint32_t msg_size)
 	{
-		char name[hb::shared::limits::ItemNameLen]{};
-		uint32_t v1, v2, v3, v4;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySellItemPrice>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySellQuote>(data, msg_size);
 		if (!pkt) return;
-		v1 = pkt->v1;
-		v2 = pkt->v2;
-		v3 = pkt->v3;
-		v4 = pkt->v4;
-		memcpy(name, pkt->item_name, sizeof(pkt->item_name));
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SellOrRepair, 1, v1, v2);
+		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SellOrRepair, 1, pkt->item_index, pkt->cur_durability);
 		if (auto* dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_SellOrRepair>(DialogBoxId::SellOrRepair))
 		{
-			dlg->m_secondary_price = v3;
-			dlg->m_item_count = v4;
+			dlg->m_secondary_price = pkt->price;
+			dlg->m_item_count = pkt->amount;
 		}
 	}
 
@@ -619,7 +441,7 @@ namespace NetworkMessageHandlers {
 		std::string txt;
 
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRepairItem>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRefused>(data, msg_size);
 		if (!pkt) return;
 		const auto v1 = pkt->item_index;
 		const auto v2 = pkt->reason;
@@ -645,7 +467,7 @@ namespace NetworkMessageHandlers {
 		std::string txt;
 
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotSellItem>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemRefused>(data, msg_size);
 		if (!pkt) return;
 		const auto v1 = pkt->item_index;
 		const auto v2 = pkt->reason;
@@ -685,12 +507,11 @@ namespace NetworkMessageHandlers {
 
 		char name[hb::shared::limits::ItemNameLen]{};
 
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotGiveItem>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveRefused>(data, msg_size);
 		if (!pkt) return;
 		const auto item_index = pkt->item_index;
-		if (item_index < 0 || item_index >= hb::shared::limits::MaxItems) return;
+		if (item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
-		const auto amount = static_cast<int>(pkt->amount);
 		memcpy(name, pkt->name, sizeof(pkt->name));
 
 		auto itemInfo8 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
@@ -765,27 +586,39 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(txt.c_str(), 10);
 	}
 
+	/// <summary>Fills one exchange slot from an offer: the amount, colour, durability, the derived maximum and performance, the item and owner names, and the instance data.</summary>
+	/// <tags>exchange, trade, slot, protocol 5</tags>
+	/// <remarks>The max durability and the old "performance" (special_effect_value2 + 100) come from the client's item config and the instance, not the wire.</remarks>
+	static void fill_exchange_slot(CGame* game, DialogBox_Exchange::ExchangeSlot& slot, const hb::net::PacketNotifyExchangeOffer& offer)
+	{
+		CItem* cfg = game->get_item_config(offer.item.item_id);
+		slot.v1 = 0; // occupied marker (was sprite)
+		slot.v2 = 0; // unused (was sprite_frame)
+		slot.v3 = offer.amount;
+		slot.v4 = static_cast<char>(offer.item.item_color);
+		slot.v5 = static_cast<int>(offer.item.cur_durability);
+		slot.v6 = cfg ? static_cast<int>(cfg->m_durability) : 0;
+		slot.v7 = static_cast<int>(offer.item.special_effect_value2) + 100;
+		slot.str1.assign(cfg ? cfg->m_name : "");
+		slot.str2.assign(offer.owner_name, strnlen(offer.owner_name, sizeof(offer.owner_name)));
+		slot.item_id = offer.item.item_id;
+		slot.item_data = {};
+		slot.item_data.custom_made = offer.item.custom_made;
+		slot.item_data.prefix_type = offer.item.prefix_type;
+		slot.item_data.prefix_value = offer.item.prefix_value;
+		slot.item_data.secondary_type = offer.item.secondary_type;
+		slot.item_data.secondary_value = offer.item.secondary_value;
+		slot.item_data.enchant_bonus = offer.item.enchant_bonus;
+	}
+
 	void HandleSetExchangeItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		short dir, cur_durability, max_durability, performance, item_id;
-		int amount, i;
-		char color, item_name[hb::shared::limits::ItemNameLen], char_name[12];
-		std::memset(item_name, 0, sizeof(item_name));
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeItem>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeOffer>(data, msg_size);
 		if (!pkt) return;
-		dir = static_cast<short>(pkt->dir);
-		amount = pkt->amount;
-		color = static_cast<char>(pkt->color);
-		cur_durability = pkt->cur_durability;
-		max_durability = pkt->max_durability;
-		performance = pkt->performance;
-		memcpy(item_name, pkt->item_name, sizeof(pkt->item_name));
-		memcpy(char_name, pkt->char_name, sizeof(pkt->char_name));
-		item_id = pkt->item_id;
 
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
-		if (dir >= 1000)  // Set the item I want to exchange
+		int i;
+		if (pkt->side == exchange_side::mine)  // Set the item I want to exchange
 		{
 			i = 0;
 			while (exDlg->m_slots[i].v1 != -1)
@@ -803,43 +636,13 @@ namespace NetworkMessageHandlers {
 				if (i >= 8) return; // Error situation
 			}
 		}
-		exDlg->m_slots[i].v1 = 0; // occupied marker (was sprite)
-		exDlg->m_slots[i].v2 = 0; // unused (was sprite_frame)
-		exDlg->m_slots[i].v3 = amount;
-		exDlg->m_slots[i].v4 = color;
-		exDlg->m_slots[i].v5 = static_cast<int>(cur_durability);
-		exDlg->m_slots[i].v6 = static_cast<int>(max_durability);
-		exDlg->m_slots[i].v7 = static_cast<int>(performance);
-		exDlg->m_slots[i].str1.assign(item_name, strnlen(item_name, hb::shared::limits::ItemNameLen));
-		exDlg->m_slots[i].str2.assign(char_name, strnlen(char_name, hb::shared::limits::CharNameLen));
-		exDlg->m_slots[i].item_id = item_id;
-		exDlg->m_slots[i].item_data = {};
-		exDlg->m_slots[i].item_data.custom_made = pkt->custom_made;
-		exDlg->m_slots[i].item_data.prefix_type = pkt->prefix_type;
-		exDlg->m_slots[i].item_data.prefix_value = pkt->prefix_value;
-		exDlg->m_slots[i].item_data.secondary_type = pkt->secondary_type;
-		exDlg->m_slots[i].item_data.secondary_value = pkt->secondary_value;
-		exDlg->m_slots[i].item_data.enchant_bonus = pkt->enchant_bonus;
+		fill_exchange_slot(game, exDlg->m_slots[i], *pkt);
 	}
 
 	void HandleOpenExchangeWindow(CGame* game, char* data, uint32_t msg_size)
 	{
-		short dir, cur_durability, max_durability, performance, item_id;
-		int amount;
-		char color, item_name[hb::shared::limits::ItemNameLen], char_name[12];
-		std::memset(item_name, 0, sizeof(item_name));
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeItem>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeOffer>(data, msg_size);
 		if (!pkt) return;
-		dir = static_cast<short>(pkt->dir);
-		amount = pkt->amount;
-		color = static_cast<char>(pkt->color);
-		cur_durability = pkt->cur_durability;
-		max_durability = pkt->max_durability;
-		performance = pkt->performance;
-		memcpy(item_name, pkt->item_name, sizeof(pkt->item_name));
-		memcpy(char_name, pkt->char_name, sizeof(pkt->char_name));
-		item_id = pkt->item_id;
 
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Exchange, 1, 0, 0, 0);
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
@@ -857,37 +660,20 @@ namespace NetworkMessageHandlers {
 			exDlg->m_slots[j].item_data.clear();
 		}
 		int i;
-		if (dir >= 1000)  // Set the item I want to exchange
+		if (pkt->side == exchange_side::mine)  // Set the item I want to exchange
 		{
 			i = 0;
-			int inv_idx = dir - 1000;
-			if (inv_idx >= 0 && inv_idx < hb::shared::limits::MaxItems)
+			if (pkt->item_index < hb::shared::limits::MaxItems)
 			{
-				inventory_manager::get().lock_item(inv_idx);
-				exDlg->m_slots[i].inv_slot = inv_idx;
+				inventory_manager::get().lock_item(pkt->item_index);
+				exDlg->m_slots[i].inv_slot = pkt->item_index;
 			}
 		}
 		else // Set the item he proposes me.
 		{
 			i = 4;
 		}
-		exDlg->m_slots[i].v1 = 0; // occupied marker (was sprite)
-		exDlg->m_slots[i].v2 = 0; // unused (was sprite_frame)
-		exDlg->m_slots[i].v3 = amount;
-		exDlg->m_slots[i].v4 = color;
-		exDlg->m_slots[i].v5 = static_cast<int>(cur_durability);
-		exDlg->m_slots[i].v6 = static_cast<int>(max_durability);
-		exDlg->m_slots[i].v7 = static_cast<int>(performance);
-		exDlg->m_slots[i].str1.assign(item_name, strnlen(item_name, hb::shared::limits::ItemNameLen));
-		exDlg->m_slots[i].str2.assign(char_name, strnlen(char_name, hb::shared::limits::CharNameLen));
-		exDlg->m_slots[i].item_id = item_id;
-		exDlg->m_slots[i].item_data = {};
-		exDlg->m_slots[i].item_data.custom_made = pkt->custom_made;
-		exDlg->m_slots[i].item_data.prefix_type = pkt->prefix_type;
-		exDlg->m_slots[i].item_data.prefix_value = pkt->prefix_value;
-		exDlg->m_slots[i].item_data.secondary_type = pkt->secondary_type;
-		exDlg->m_slots[i].item_data.secondary_value = pkt->secondary_value;
-		exDlg->m_slots[i].item_data.enchant_bonus = pkt->enchant_bonus;
+		fill_exchange_slot(game, exDlg->m_slots[i], *pkt);
 	}
 
 	void HandleCurDurability(CGame* game, char* data, uint32_t msg_size)
@@ -927,19 +713,18 @@ namespace NetworkMessageHandlers {
 	void HandleItemAttributeChange(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemAttributeChange>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyItemAttributes>(data, msg_size);
 		if (!pkt) return;
 		v1 = static_cast<short>(pkt->item_index);
 		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[v1]) return;
-		uint8_t old_enchant = game->m_player->m_item_list[v1]->m_instance.enchant_bonus;
 		game->m_player->m_item_list[v1]->load_attributes_from(*pkt);
-		if (pkt->spec_value1 != 0)
-			game->m_player->m_item_list[v1]->m_instance.special_effect_value1 = static_cast<short>(pkt->spec_value1);
-		if (pkt->spec_value2 != 0)
-			game->m_player->m_item_list[v1]->m_instance.special_effect_value2 = static_cast<short>(pkt->spec_value2);
+		if (pkt->special_effect_value1 != 0)
+			game->m_player->m_item_list[v1]->m_instance.special_effect_value1 = pkt->special_effect_value1;
+		if (pkt->special_effect_value2 != 0)
+			game->m_player->m_item_list[v1]->m_instance.special_effect_value2 = pkt->special_effect_value2;
 
-		if (old_enchant == game->m_player->m_item_list[v1]->m_instance.enchant_bonus)
+		if (pkt->upgrade_result == item_upgrade_result::failed)
 		{
 			if (game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemUpgrade) == true)
 			{
@@ -947,7 +732,7 @@ namespace NetworkMessageHandlers {
 			}
 			audio_manager::get().play_game_sound(sound_type::effect, 24, 5);
 		}
-		else
+		else if (pkt->upgrade_result == item_upgrade_result::success)
 		{
 			if (game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemUpgrade) == true)
 			{

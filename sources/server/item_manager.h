@@ -44,6 +44,9 @@ public:
 	bool copy_item_contents(CItem* original, CItem* copy);
 	bool check_item_receive_condition(int client_h, CItem* item);
 	int send_item_notify_msg(int client_h, uint16_t msg_type, CItem* item, int v1);
+	/// <summary>ItemToBank (PacketNotifyItemBanked): the item in bank slot bank_index, new or a refresh of the slot.</summary>
+	/// <tags>bank, warehouse, item, notify</tags>
+	int send_item_banked(int client_h, int bank_index, CItem* item, bool is_new);
 
 	void use_item_handler(int client_h, short item_index, short dX, short dY, short dest_item_id);
 	void item_deplete_handler(int client_h, short item_index, bool is_use_item_result);
@@ -63,8 +66,8 @@ public:
 	void drop_item_handler(int client_h, short item_index, int amount, const char* item_name, bool by_player = true);
 	int client_motion_get_item_handler(int client_h, short sX, short sY, direction dir);
 
-	void give_item_handler(int client_h, short item_index, int amount, short dX, short dY, uint16_t object_id, const char* item_name);
-	void exchange_item_handler(int client_h, short item_index, int amount, short dX, short dY, uint16_t object_id, const char* item_name);
+	void give_item_handler(int client_h, short item_index, int amount, uint16_t object_id);
+	void exchange_item_handler(int client_h, short item_index, int amount, uint16_t object_id);
 	void set_exchange_item(int client_h, int item_index, int amount);
 	void confirm_exchange_item(int client_h);
 	void cancel_exchange_item(int client_h);
@@ -74,13 +77,13 @@ public:
 	bool set_item_to_bank_item(int client_h, short item_index);
 	void request_retrieve_item_handler(int client_h, char* data, std::size_t msg_size);
 
-	void request_purchase_item_handler(int client_h, const char* item_name, int num, int item_id = 0);
+	void request_purchase_item_handler(int client_h, int num, int item_id, uint16_t npc_object_id);
 	void request_sell_item_list_handler(int client_h, char* data, std::size_t msg_size);
-	void req_sell_item_handler(int client_h, char item_id, char sell_to_whom, int num, const char* item_name);
-	void req_sell_item_confirm_handler(int client_h, char item_id, int num, const char* string);
+	void req_sell_item_handler(int client_h, char item_id, int num, uint16_t npc_object_id);
+	void req_sell_item_confirm_handler(int client_h, char item_id, int num);
 
-	void req_repair_item_handler(int client_h, char item_id, char repair_whom, const char* string);
-	void req_repair_item_cofirm_handler(int client_h, char item_id, const char* string);
+	void req_repair_item_handler(int client_h, char item_id, uint16_t npc_object_id);
+	void req_repair_item_cofirm_handler(int client_h, char item_id);
 	void request_repair_all_items_handler(int client_h);
 	void request_repair_all_items_confirm_handler(int client_h);
 
@@ -89,7 +92,7 @@ public:
 	bool check_is_item_upgrade_success(int client_h, int item_index, int som_h, bool bonus = false);
 	void request_item_upgrade_handler(int client_h, int item_index);
 
-	void get_hero_mantle_handler(int client_h, int item_id, const char* string);
+	void get_hero_mantle_handler(int client_h, int item_id);
 
 	void req_create_slate_handler(int client_h, char* data, std::size_t msg_size);
 	void set_slate_flag(int client_h, short type, bool flag);
@@ -99,7 +102,7 @@ public:
 	bool check_good_item(CItem* item);
 
 private:
-	bool is_stocked_on_map(int client_h, short item_id) const;
+	bool is_stocked_by(int npc_h, short item_id) const;
 	void log_purchase_refusal(int client_h, const char* reason, int item_id, int num);
 	void reset_exchange_offers(int client_h);
 	void record_exchange_offer(int client_h, int item_index, int amount);

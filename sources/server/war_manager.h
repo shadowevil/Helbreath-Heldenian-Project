@@ -49,11 +49,13 @@ public:
 	// Map Status & Guild War Operations
 	// ========================================================================
 	void send_map_status(int client_h);
-	void map_status_handler(int client_h, int mode, const char* map_name);
-	/// <summary>Summons one crusade war unit for a player (the SummonWarUnit request); type is the unit type, num the count (always 1, the server makes one) and mode the order: 0 follows the summoner, non-zero holds the spot (the client calls it m_selected_faction).</summary>
+	/// <summary>Sends the crusade structure map of map_name (the RequestMapStatus request): the player's own map or middleland.</summary>
+	/// <tags>crusade, map status</tags>
+	void map_status_handler(int client_h, const char* map_name);
+	/// <summary>Summons one crusade war unit for a player (the SummonWarUnit request); type is the unit type and mode the order: 0 follows the summoner, non-zero holds the spot (the client calls it m_selected_faction).</summary>
 	/// <tags>crusade, summon, war unit</tags>
-	/// <remarks>dX, dY are the client's claimed tile and are not used: the unit spawns beside the summoner's server position.</remarks>
-	void request_summon_war_unit_handler(int client_h, int dX, int dY, char type, char num, char mode);
+	/// <remarks>The unit spawns beside the summoner's server position; the request carries no tile.</remarks>
+	void request_summon_war_unit_handler(int client_h, short type, char mode);
 	void request_guild_teleport_handler(int client_h);
 	void request_set_guild_teleport_loc_handler(int client_h, int dX, int dY, int guild_guid, const char* map_name);
 	void request_set_guild_construct_loc_handler(int client_h, int dX, int dY, int guild_guid, const char* map_name);

@@ -3,6 +3,7 @@
 #include "item_manager.h"
 #include "quest.h"
 #include "item.h"
+#include "owner_type.h"
 #include "packet/shared_packets.h"
 
 using namespace hb::shared::net;
@@ -32,7 +33,31 @@ void QuestManager::cleanup_arrays()
 		if (m_quest_config_list[i] != 0) delete m_quest_config_list[i];
 }
 
-void QuestManager::npc_talk_handler(int client_h, int who)
+namespace
+{
+	/// <summary>The talk code of an NPC type, the "who" the client once sent: 1-6 for the town officers and keepers, the type itself for the guard, unicorn and the quest NPCs. 0 for an NPC that does not talk.</summary>
+	/// <tags>npc, talk, quest</tags>
+	int npc_talk_code(short npc_type)
+	{
+		namespace owner = hb::shared::owner;
+		switch (npc_type) {
+		case owner::Kennedy:    return 1;
+		case owner::ShopKeeper: return 2;
+		case owner::Tom:        return 3;
+		case owner::William:    return 4;
+		case owner::Howard:     return 5;
+		case owner::Gandalf:    return 6;
+		case owner::Guard:
+		case owner::Unicorn:
+		case owner::McGaffin:
+		case owner::Perry:
+		case owner::Devlin:     return npc_type;
+		default:                return 0;
+		}
+	}
+} // namespace
+
+void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 {
 	char reward_name[hb::shared::limits::ItemNameLen], target_name[hb::shared::limits::NpcNameLen];
 	int res_mode, quest_num, quest_type, reward_type, reward_amount, contribution, iX, iY, range, target_type, target_count;
@@ -40,6 +65,16 @@ void QuestManager::npc_talk_handler(int client_h, int who)
 	quest_num = 0;
 	std::memset(target_name, 0, sizeof(target_name));
 	if (m_game->m_client_list[client_h] == 0) return;
+
+	// The NPC is the one the client names, in view; what it says is read from its type (the client once claimed it).
+	const int npc_h = m_game->find_request_npc(client_h, npc_object_id, true, "Npc talk");
+	if (npc_h < 0) return;
+	const int who = npc_talk_code(m_game->m_npc_list[npc_h]->m_type);
+	if (who == 0) {
+		m_game->log_target_refusal(client_h, "Npc talk", "npc does not talk", npc_object_id);
+		return;
+	}
+
 	switch (who) {
 	case 1: break;
 	case 2:	break;
@@ -108,10 +143,11 @@ int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int
 						m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
 						if (erase_req == 1) delete item;
 
-						m_game->m_client_list[client_h]->m_contribution += m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
+						const int contribution_change = m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
+						m_game->m_client_list[client_h]->m_contribution += contribution_change;
 
-						m_game->send_notify_msg(0, client_h, Notify::QuestReward, 4, 1, m_game->m_client_list[client_h]->m_quest_reward_amount,
-							m_game->m_item_config_list[m_game->m_client_list[client_h]->m_quest_reward_type]->m_name, m_game->m_client_list[client_h]->m_contribution);
+						send_quest_prize(client_h, true, quest_reward_kind::item, m_game->m_client_list[client_h]->m_quest_reward_type,
+							m_game->m_client_list[client_h]->m_quest_reward_amount, contribution_change);
 
 						clear_quest_status(client_h);
 						return -5;
@@ -120,18 +156,19 @@ int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int
 						delete item;
 						m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 
-						m_game->send_notify_msg(0, client_h, Notify::QuestReward, 4, 0, m_game->m_client_list[client_h]->m_quest_reward_amount,
-							m_game->m_item_config_list[m_game->m_client_list[client_h]->m_quest_reward_type]->m_name, m_game->m_client_list[client_h]->m_contribution);
+						send_quest_prize(client_h, false, quest_reward_kind::item, m_game->m_client_list[client_h]->m_quest_reward_type,
+							m_game->m_client_list[client_h]->m_quest_reward_amount, 0);
 
 						return -5;
 					}
 				}
 				else if (m_game->m_client_list[client_h]->m_quest_reward_type == -1) {
+					const int contribution_change = m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
 					m_game->m_client_list[client_h]->m_exp_stock += m_game->m_client_list[client_h]->m_quest_reward_amount;
-					m_game->m_client_list[client_h]->m_contribution += m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
+					m_game->m_client_list[client_h]->m_contribution += contribution_change;
 
-					m_game->send_notify_msg(0, client_h, Notify::QuestReward, 4, 1, m_game->m_client_list[client_h]->m_quest_reward_amount,
-						"°æÇèÄ¡              ", m_game->m_client_list[client_h]->m_contribution);
+					send_quest_prize(client_h, true, quest_reward_kind::experience, 0,
+						m_game->m_client_list[client_h]->m_quest_reward_amount, contribution_change);
 
 					clear_quest_status(client_h);
 					return -5;
@@ -140,20 +177,20 @@ int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int
 					exp = m_game->dice(1, (10 * m_game->m_client_list[client_h]->m_level));
 					exp = exp * m_game->m_client_list[client_h]->m_quest_reward_amount;
 
+					const int contribution_change = m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
 					m_game->m_client_list[client_h]->m_exp_stock += exp;
-					m_game->m_client_list[client_h]->m_contribution += m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
+					m_game->m_client_list[client_h]->m_contribution += contribution_change;
 
-					m_game->send_notify_msg(0, client_h, Notify::QuestReward, 4, 1, exp,
-						"°æÇèÄ¡              ", m_game->m_client_list[client_h]->m_contribution);
+					send_quest_prize(client_h, true, quest_reward_kind::experience, 0, static_cast<int>(exp), contribution_change);
 
 					clear_quest_status(client_h);
 					return -5;
 				}
 				else {
-					m_game->m_client_list[client_h]->m_contribution += m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
+					const int contribution_change = m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
+					m_game->m_client_list[client_h]->m_contribution += contribution_change;
 
-					m_game->send_notify_msg(0, client_h, Notify::QuestReward, 4, 1, 0,
-						"                     ", m_game->m_client_list[client_h]->m_contribution);
+					send_quest_prize(client_h, true, quest_reward_kind::none, 0, 0, contribution_change);
 
 					clear_quest_status(client_h);
 					return -5;
@@ -421,6 +458,24 @@ bool QuestManager::check_is_quest_completed(int client_h)
 	}
 
 	return false;
+}
+
+void QuestManager::send_quest_prize(int client_h, bool is_given, uint8_t reward_kind, int item_id, int amount,
+	int contribution_change)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketNotifyQuestPrize pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::QuestReward;
+	pkt.who = 4; // the city hall officer, the only quest giver that pays
+	pkt.is_given = is_given ? 1 : 0;
+	pkt.reward_kind = reward_kind;
+	pkt.item_id = static_cast<int16_t>(item_id);
+	pkt.amount = static_cast<int32_t>(amount);
+	pkt.contribution = static_cast<int32_t>(m_game->m_client_list[client_h]->m_contribution);
+	pkt.contribution_change = static_cast<int32_t>(contribution_change);
+	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
 void QuestManager::clear_quest_status(int client_h)

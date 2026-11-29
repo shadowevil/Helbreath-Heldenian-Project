@@ -307,10 +307,9 @@ bool DialogBox_Constructor::on_click()
 		if (mouse_in(btn_building_1))
 		{
 			{
-				auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-				pkt.v1 = 38;
-				pkt.v2 = 1;
-				pkt.v3 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+				pkt.unit_type = 38;
+				pkt.guard_mode = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction);
 				send_game_packet(pkt);
 			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -319,10 +318,9 @@ bool DialogBox_Constructor::on_click()
 		if (mouse_in(btn_building_2))
 		{
 			{
-				auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-				pkt.v1 = 39;
-				pkt.v2 = 1;
-				pkt.v3 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+				pkt.unit_type = 39;
+				pkt.guard_mode = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction);
 				send_game_packet(pkt);
 			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -331,10 +329,9 @@ bool DialogBox_Constructor::on_click()
 		if (mouse_in(btn_building_3))
 		{
 			{
-				auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-				pkt.v1 = 36;
-				pkt.v2 = 1;
-				pkt.v3 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+				pkt.unit_type = 36;
+				pkt.guard_mode = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction);
 				send_game_packet(pkt);
 			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -343,10 +340,9 @@ bool DialogBox_Constructor::on_click()
 		if (mouse_in(btn_building_4))
 		{
 			{
-				auto pkt = hb::net::make_common_command(CommonType::SummonWarUnit, player().m_player_x, player().m_player_y);
-				pkt.v1 = 37;
-				pkt.v2 = 1;
-				pkt.v3 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestSummonWarUnit>(CommonType::SummonWarUnit);
+				pkt.unit_type = 37;
+				pkt.guard_mode = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Commander>(DialogBoxId::CrusadeCommander)->m_selected_faction);
 				send_game_packet(pkt);
 			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

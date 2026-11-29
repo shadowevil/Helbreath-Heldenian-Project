@@ -294,7 +294,7 @@ bool DialogBox_HudPanel::on_click()
 
 	if (is_in_button(BTN_COMBAT_X1(), BTN_COMBAT_X2()))
 	{
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::ToggleCombatMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ToggleCombatMode));
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
 	}

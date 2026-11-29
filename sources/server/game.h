@@ -26,6 +26,7 @@ extern bool G_bRunning;
 #include "net_messages.h"
 #include "packet/packet_map.h"
 #include "packet/packet_helpers.h"
+#include "packet/packet_notify.h"
 #include "server_messages.h"
 #include "misc.h"
 #include "network_msg.h"
@@ -381,9 +382,21 @@ public:
 	bool init_npc_attr(class CNpc * npc, int npc_config_id, short sClass, char sa);
 	int find_npc_config_id(short npc_type, char side) const;
 	void send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char * string, uint32_t v4 = 0, uint32_t v5 = 0, uint32_t v6 = 0, uint32_t v7 = 0, uint32_t v8 = 0, uint32_t v9 = 0, const char * string2 = 0);
-	void send_item_attribute_change(int client_h, int item_index, CItem* item, uint32_t spec_value1 = 0, uint32_t spec_value2 = 0);
+	void send_item_attribute_change(int client_h, int item_index, CItem* item, int enchant_before = -1);
 	void send_gizon_item_change(int client_h, int item_index, CItem* item);
-	void send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, int item_index, CItem* item, int amount);
+	void send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount);
+	/// <summary>The protocol 5 instance payload of one item: what the client cannot read from its item config.</summary>
+	/// <tags>item, packet, protocol</tags>
+	static hb::net::PacketItemInstance item_instance_of(const CItem& item);
+	/// <summary>Crusade (PacketNotifyCrusadeState): the crusade begins, the player's duty changes, or it ends (active 0).</summary>
+	/// <tags>crusade, notify</tags>
+	void send_crusade_state(int to_h, bool active, int duty);
+	/// <summary>CrusadeResult: the crusade ended; winner_side 0 = no winner.</summary>
+	/// <tags>crusade, notify</tags>
+	void send_crusade_result(int to_h, int winner_side);
+	/// <summary>CrusadeContribution: the player's contribution result screen; 0 when the crusade played in ended with no reward.</summary>
+	/// <tags>crusade, contribution, notify</tags>
+	void send_crusade_contribution(int to_h, int contribution);
 
 	void broadcast_server_message(const char* message);
 	int  client_motion_stop_handler(int client_h, short sX, short sY, direction dir);
@@ -416,6 +429,10 @@ public:
 	void on_timer(char type);
 	int compose_move_map_data(short sX, short sY, int client_h, direction dir, char * data);
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);
+	/// <summary>EventCommon Magic (PacketEventMagicEffect) to the clients that see the caster's tile: a spell visual from sX, sY to dX, dY.</summary>
+	/// <tags>magic, spell, effect, event</tags>
+	/// <remarks>effect_type is the magic id + 100 (10 for the scan visual); caster_type the caster's owner type.</remarks>
+	void send_magic_effect_event(char map_index, short sX, short sY, short dX, short dY, short effect_type, short caster_type);
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4 = 0);
 	void send_ground_item_event(uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
 	void send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index);
@@ -463,6 +480,17 @@ public:
 	/// <tags>packet, security</tags>
 	/// <remarks>Only a forged client sends one. The client may be deleted here, so the caller returns at once without touching it.</remarks>
 	void refuse_short_packet(int client_h, const char* data, std::size_t msg_size, std::size_t expected);
+	/// <summary>Logs a refused request that names an object the server will not act on, capped per client by its refusal limiter.</summary>
+	/// <tags>packet, security, rate limit</tags>
+	void log_target_refusal(int client_h, std::string_view request, std::string_view reason, uint16_t object_id);
+	/// <summary>The NPC a request names by its object id (sell, repair, purchase, talk, give): alive and on the player's map, and with on_screen also within the player's view and its buffer. Otherwise a capped security line and -1.</summary>
+	/// <tags>npc, packet, security, range</tags>
+	/// <remarks>The shop, bank and repair dialogs stay open anywhere on the map (only a map change closes them, HH-0271), so those requests check the map, not a tile range.</remarks>
+	int find_request_npc(int client_h, uint16_t npc_object_id, bool on_screen, std::string_view request);
+	/// <summary>The player or NPC a give or trade names by its object id: another live player on the giver's map within view, or an NPC as find_request_npc finds it. Otherwise a capped security line and false.</summary>
+	/// <tags>give, exchange, packet, security, range</tags>
+	/// <remarks>The client gates a give at 4 tiles when it is clicked; the view range leaves the target room to move before the request arrives.</remarks>
+	bool find_give_target(int client_h, uint16_t object_id, std::string_view request, short& owner_h, char& owner_type);
 	/// <summary>The message as T when the whole struct arrived; otherwise refuse_short_packet and nullptr.</summary>
 	template <typename T>
 	const T* packet_or_refuse(int client_h, const char* data, std::size_t msg_size)

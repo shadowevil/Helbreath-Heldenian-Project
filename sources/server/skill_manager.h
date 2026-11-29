@@ -21,7 +21,7 @@ public:
 	/// <tags>config, reload</tags>
 	void reload_skill_configs();
 
-	void use_skill_handler(int client_h, int v1, int v2, int v3);
+	void use_skill_handler(int client_h, int v1);
 
 	/// <summary>Ends every skill the client is using, moves a pretend-corpse player off a blocked tile, and cancels any fish engagement.</summary>
 	/// <tags>pretend corpse, fishing</tags>

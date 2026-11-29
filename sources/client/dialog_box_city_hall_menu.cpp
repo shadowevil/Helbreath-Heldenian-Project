@@ -537,7 +537,7 @@ bool DialogBox_CityHallMenu::on_click_mode5(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::ReqGetRewardMoney, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ReqGetRewardMoney));
 		m_mode = mode::main_menu;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
@@ -660,7 +660,7 @@ bool DialogBox_CityHallMenu::on_click_mode8(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::RequestCancelQuest, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestCancelQuest));
 		m_mode = mode::main_menu;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
@@ -682,7 +682,7 @@ bool DialogBox_CityHallMenu::on_click_mode9(short sX, short sY)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::RequestHuntMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestHuntMode));
 		m_mode = mode::main_menu;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
@@ -730,8 +730,8 @@ bool DialogBox_CityHallMenu::on_click_mode11(short sX, short sY)
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		{
-			auto pkt = hb::net::make_common_command(CommonType::ReqGetHeroMantle, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-			pkt.v1 = m_hero_item_id;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestHeroMantle>(CommonType::ReqGetHeroMantle);
+			pkt.item_id = static_cast<int16_t>(m_hero_item_id);
 			m_game->send_game_packet(pkt);
 		}
 		m_mode = mode::main_menu;

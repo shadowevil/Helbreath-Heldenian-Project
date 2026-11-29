@@ -13,6 +13,8 @@
 #include "screen_on_game.h"
 #include "audio_manager.h"
 
+using namespace hb::shared::net;
+
 void quest_manager::handle_quest_counter(char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestCounter>(data, msg_size);
@@ -36,23 +38,19 @@ void quest_manager::handle_quest_contents(char* data, uint32_t msg_size)
 	m_game->on_game()->m_quest.target_name.assign(pkt->target_name, strnlen(pkt->target_name, 20));
 }
 
+/// <summary>Handles a quest's outcome: on a given reward clears the quest and shows the prize line and the contribution change in the NPC talk text; otherwise shows the not-given talk.</summary>
+/// <tags>quest, reward, prize, contribution, protocol 5</tags>
+/// <remarks>The prize line comes from reward_kind (experience, or an item named from the item config by item_id; none shows no line), and the contribution line from the server's contribution_change (d-079).</remarks>
 void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 {
-	short who, flag;
-	std::string txt;
-
-	char reward_name[hb::shared::limits::ItemNameLen]{};
-	int amount, index, pre_con;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestReward>(data, msg_size);
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyQuestPrize>(data, msg_size);
 	if (!pkt) return;
-	who = pkt->who;
-	flag = pkt->flag;
-	amount = pkt->amount;
-	memcpy(reward_name, pkt->reward_name, sizeof(pkt->reward_name));
-	pre_con = m_game->m_player->m_contribution;
+	const int who = pkt->who;
+	const int amount = pkt->amount;
+	const int contribution_change = pkt->contribution_change;
 	m_game->m_player->m_contribution = pkt->contribution;
 
-	if (flag == 1)
+	if (pkt->is_given != 0)
 	{
 		m_game->on_game()->m_quest.who = 0;
 		m_game->on_game()->m_quest.quest_type = 0;
@@ -65,29 +63,33 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 		m_game->on_game()->m_quest.current_count = 0;
 		m_game->on_game()->m_quest.is_quest_completed = false;
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 110, 0);
-		index = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcTalk>(DialogBoxId::NpcTalk)->m_text_line_count;
+		int index = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcTalk>(DialogBoxId::NpcTalk)->m_text_line_count;
 		if (index < 0 || index + 3 >= game_limits::max_text_dlg_lines) return;
-		m_game->on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
-		index++;
-		// Gold reward sentinel — raw bytes from EUC-KR source (encoding was corrupted during UTF-8 conversion)
-		if (memcmp(reward_name, "\xC4\xA1", 2) == 0)
-		{
-			if (amount > 0) txt = std::format(NOTIFYMSG_QUEST_REWARD1, amount);
-		}
-		else
-		{
-			txt = std::format(NOTIFYMSG_QUEST_REWARD2, amount, reward_name);
-		}
-		m_game->on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, txt.empty() ? "  " : txt.c_str(), 0);
-		index++;
-		m_game->on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
-		index++;
-		if (pre_con < m_game->m_player->m_contribution)
-			txt = std::format(NOTIFYMSG_QUEST_REWARD3, m_game->m_player->m_contribution - pre_con);
-		else txt = std::format(NOTIFYMSG_QUEST_REWARD4, pre_con - m_game->m_player->m_contribution);
 
-		m_game->on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
-		index++;
+		std::string prize_line;
+		if (pkt->reward_kind == quest_reward_kind::experience)
+		{
+			if (amount > 0) prize_line = std::format(NOTIFYMSG_QUEST_REWARD1, amount);
+		}
+		else if (pkt->reward_kind == quest_reward_kind::item)
+		{
+			const CItem* cfg = m_game->get_item_config(pkt->item_id);
+			prize_line = std::format(NOTIFYMSG_QUEST_REWARD2, amount, cfg ? cfg->m_name : "");
+		}
+
+		std::string contribution_line;
+		if (contribution_change > 0) contribution_line = std::format(NOTIFYMSG_QUEST_REWARD3, contribution_change);
+		else if (contribution_change < 0) contribution_line = std::format(NOTIFYMSG_QUEST_REWARD4, -contribution_change);
+
+		const auto add_line = [&](const std::string& text)
+		{
+			m_game->on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.empty() ? "  " : text.c_str(), 0);
+			index++;
+		};
+		add_line({});
+		add_line(prize_line);
+		add_line({});
+		add_line(contribution_line);
 	}
 	else m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, 0, who + 120, 0);
 }

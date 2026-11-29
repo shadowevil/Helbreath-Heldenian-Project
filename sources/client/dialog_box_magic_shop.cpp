@@ -161,8 +161,8 @@ bool DialogBox_MagicShop::handle_spell_click(short sX, short sY)
 				if (player().m_magic_mastery[c_pivot + i] == 0)
 				{
 					{
-						auto pkt = hb::net::make_common_command_str(CommonType::ReqStudyMagic, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-						std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_game->m_magic_cfg_list[c_pivot + i]->m_name.c_str());
+						auto pkt = hb::net::make_common_request<hb::net::PacketRequestStudyMagic>(CommonType::ReqStudyMagic);
+						pkt.magic_id = static_cast<uint8_t>(c_pivot + i);
 						m_game->send_game_packet(pkt);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

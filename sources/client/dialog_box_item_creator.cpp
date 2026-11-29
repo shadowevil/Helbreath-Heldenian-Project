@@ -275,7 +275,7 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		m_last_sent_search = m_search_text;
 		m_scroll_offset = 0;
 		{
-			auto pkt = hb::net::make_common_command_str(CommonType::TesterItemSearch, player().m_player_x, player().m_player_y);
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterItemSearch);
 			std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_search_text.empty() ? "" : m_search_text.c_str());
 			send_game_packet(pkt);
 		}
@@ -786,7 +786,7 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 			attr |= (static_cast<uint32_t>(prefix_type) & 0x0F) << 20;
 			attr |= (static_cast<uint32_t>(m_enchant_value) & 0x0F) << 28;
 			{
-				auto pkt = hb::net::make_common_command(CommonType::TesterCreateItem, player().m_player_x, player().m_player_y);
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterCreateItem);
 				pkt.v1 = item_id;
 				pkt.v2 = static_cast<int>(attr);
 				pkt.v3 = m_item_count;

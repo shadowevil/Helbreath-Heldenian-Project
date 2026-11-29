@@ -19,6 +19,7 @@
 #include <string>
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include "packet_send_helpers.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::item;
@@ -243,18 +244,13 @@ void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
 	if (m_progress >= 5)
 	{
 		{
-			hb::net::PacketCommandCommonItems req{};
-			req.base.header.msg_id = MsgId::CommandCommon;
-			req.base.header.msg_type = CommonType::ReqCreatePortion;
-			req.base.x = player().m_player_x;
-			req.base.y = player().m_player_y;
+			auto req = hb::net::make_common_request<hb::net::PacketRequestItemSlots>(CommonType::ReqCreatePortion);
 			req.item_ids[0] = static_cast<uint8_t>(m_slot_1);
 			req.item_ids[1] = static_cast<uint8_t>(m_slot_2);
 			req.item_ids[2] = static_cast<uint8_t>(m_slot_3);
 			req.item_ids[3] = static_cast<uint8_t>(m_slot_4);
 			req.item_ids[4] = static_cast<uint8_t>(m_slot_5);
 			req.item_ids[5] = static_cast<uint8_t>(m_slot_6);
-			req.padding = 0;
 			m_game->send_game_packet(req, false);
 		}
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Manufacture);
@@ -549,11 +545,7 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 	if (m_anim_frame == 4)
 	{
 		{
-			hb::net::PacketCommandCommonBuild req{};
-			req.base.header.msg_id = MsgId::CommandCommon;
-			req.base.header.msg_type = CommonType::BuildItem;
-			req.base.x = player().m_player_x;
-			req.base.y = player().m_player_y;
+			auto req = hb::net::make_common_request<hb::net::PacketRequestBuildItem>(CommonType::BuildItem);
 			const char* name = build_item_manager::get().get_display_list()[m_progress]->m_name.c_str();
 			std::size_t name_len = std::strlen(name);
 			if (name_len > sizeof(req.name)) name_len = sizeof(req.name);
@@ -736,12 +728,7 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	if (m_anim_frame >= 5)
 	{
 		{
-			hb::net::PacketCommandCommonBuild req{};
-			req.base.header.msg_id = MsgId::CommandCommon;
-			req.base.header.msg_type = CommonType::CraftItem;
-			req.base.x = player().m_player_x;
-			req.base.y = player().m_player_y;
-			std::memset(req.name, ' ', sizeof(req.name));
+			auto req = hb::net::make_common_request<hb::net::PacketRequestItemSlots>(CommonType::CraftItem);
 			req.item_ids[0] = static_cast<uint8_t>(m_slot_1);
 			req.item_ids[1] = static_cast<uint8_t>(m_slot_2);
 			req.item_ids[2] = static_cast<uint8_t>(m_slot_3);

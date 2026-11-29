@@ -243,8 +243,8 @@ void inventory_manager::equip_item(int item_id)
 	}
 
 	{
-		auto pkt = hb::net::make_common_command(CommonType::equip_item, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-		pkt.v1 = item_id;
+		auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::equip_item);
+		pkt.item_index = static_cast<uint8_t>(item_id);
 		m_game->send_game_packet(pkt);
 	}
 	m_game->m_recent_short_cut = item_id;

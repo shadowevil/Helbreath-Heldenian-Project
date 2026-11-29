@@ -384,9 +384,9 @@ void Screen_OnGame::on_update()
                                 else return;
                                 inventory_manager::get().lock_item(ex_item);
                                 {
-                                	auto pkt = hb::net::make_common_command(CommonType::set_exchange_item, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-                                	pkt.v1 = ex_item;
-                                	pkt.v2 = amount;
+                                	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::set_exchange_item);
+                                	pkt.item_index = static_cast<uint8_t>(ex_item);
+                                	pkt.amount = amount;
                                 	m_game->send_game_packet(pkt);
                                 }
                                 break;
@@ -407,12 +407,10 @@ void Screen_OnGame::on_update()
                                     CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().m_give_item.item_index]->m_id_num);
                                     if (cfg)
                                     {
-                                    	auto pkt = hb::net::make_common_command_str(CommonType::GiveItemToChar, m_game->m_player->m_player_x, m_game->m_player->m_player_y, m_game->get_dialog_box_manager().m_give_item.item_index);
-                                    	pkt.v1 = amount;
-                                    	pkt.v2 = m_game->get_dialog_box_manager().m_give_item.target_x;
-                                    	pkt.v3 = m_game->get_dialog_box_manager().m_give_item.target_y;
-                                    	std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
-                                    	pkt.v4 = m_game->get_dialog_box_manager().m_give_item.object_id;
+                                    	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+                                    	pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().m_give_item.item_index);
+                                    	pkt.amount = amount;
+                                    	pkt.target_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
                                     	m_game->send_game_packet(pkt);
                                     }
                                 }
@@ -422,11 +420,11 @@ void Screen_OnGame::on_update()
                                 CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
                                 if (cfg)
                                 {
-                                	auto pkt = hb::net::make_common_command_str(CommonType::GiveItemToChar, m_game->m_player->m_player_x, m_game->m_player->m_player_y, static_cast<char>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index));
-                                	pkt.v1 = amount;
-                                	pkt.v2 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_x;
-                                	pkt.v3 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_y;
-                                	std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
+                                	auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
+                                	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+                                	pkt.item_index = static_cast<uint8_t>(dropDlg->m_item_index);
+                                	pkt.amount = amount;
+                                	pkt.target_object_id = static_cast<uint16_t>(dropDlg->m_drop_target_id);
                                 	m_game->send_game_packet(pkt);
                                 }
                             }
@@ -442,10 +440,9 @@ void Screen_OnGame::on_update()
                             CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
                             if (cfg)
                             {
-                            	auto pkt = hb::net::make_common_command_str(CommonType::ItemDrop, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-                            	pkt.v1 = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index;
-                            	pkt.v2 = amount;
-                            	std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
+                            	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
+                            	pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
+                            	pkt.amount = amount;
                             	m_game->send_game_packet(pkt);
                             }
                             inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
@@ -1276,12 +1273,10 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 case hb::shared::owner::Kennedy:
                     if (cfg)
                         {
-                        	auto pkt = hb::net::make_common_command_str(CommonType::GiveItemToChar, m_game->m_player->m_player_x, m_game->m_player->m_player_y, item_id);
-                        	pkt.v1 = 1;
-                        	pkt.v2 = m_game->m_mcx;
-                        	pkt.v3 = m_game->m_mcy;
-                        	std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
-                        	pkt.v4 = m_game->m_comm_object_id;
+                        	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+                        	pkt.item_index = static_cast<uint8_t>(item_id);
+                        	pkt.amount = 1;
+                        	pkt.target_object_id = static_cast<uint16_t>(m_game->m_comm_object_id);
                         	m_game->send_game_packet(pkt);
                         }
                     break;
@@ -1322,10 +1317,9 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                         else
                         {
                             {
-                            	auto pkt = hb::net::make_common_command_str(CommonType::ItemDrop, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-                            	pkt.v1 = item_id;
-                            	pkt.v2 = 1;
-                            	std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
+                            	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
+                            	pkt.item_index = static_cast<uint8_t>(item_id);
+                            	pkt.amount = 1;
                             	m_game->send_game_packet(pkt);
                             }
                         }
@@ -1370,10 +1364,9 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
             {
                 if (cfg2)
                 {
-                	auto pkt = hb::net::make_common_command_str(CommonType::ItemDrop, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-                	pkt.v1 = item_id;
-                	pkt.v2 = 1;
-                	std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg2->m_name);
+                	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
+                	pkt.item_index = static_cast<uint8_t>(item_id);
+                	pkt.amount = 1;
                 	m_game->send_game_packet(pkt);
                 }
             }

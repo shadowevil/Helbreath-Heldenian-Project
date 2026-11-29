@@ -7,6 +7,18 @@
 
 namespace hb::net {
 
+/// <summary>Builds a protocol 5 CommandCommon request of any request struct with its header filled; the caller sets the fields.</summary>
+/// <tags>command common, request, header, protocol 5</tags>
+/// <remarks>request_type is one of the packet_request.h structs whose first member is the PacketHeader. The header-only sub-types use PacketRequestHeaderOnly.</remarks>
+template <typename request_type>
+inline request_type make_common_request(uint16_t command)
+{
+	request_type pkt{};
+	pkt.header.msg_id = hb::shared::net::MsgId::CommandCommon;
+	pkt.header.msg_type = command;
+	return pkt;
+}
+
 /// <summary>Builds a CommandCommon packet without text; fills the header, player position and timestamp.</summary>
 inline PacketCommandCommonWithTime make_common_command(
 	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir = 0)
@@ -86,14 +98,12 @@ inline PacketCommandMotionMagic make_motion_magic(
 
 /// <summary>Builds the spell release packet: the tile aimed at, the raw spell id and the object under the cursor (0 = none).</summary>
 /// <tags>magic, spell cast</tags>
-inline PacketCommandCastMagic make_cast_magic(int16_t player_x, int16_t player_y,
+inline PacketRequestCastMagic make_cast_magic(
 	int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
 {
-	PacketCommandCastMagic pkt{};
-	pkt.base.header.msg_id = hb::shared::net::MsgId::CommandCommon;
-	pkt.base.header.msg_type = hb::shared::net::CommonType::Magic;
-	pkt.base.x = player_x;
-	pkt.base.y = player_y;
+	PacketRequestCastMagic pkt{};
+	pkt.header.msg_id = hb::shared::net::MsgId::CommandCommon;
+	pkt.header.msg_type = hb::shared::net::CommonType::Magic;
 	pkt.target_x = target_x;
 	pkt.target_y = target_y;
 	pkt.magic_type = magic_type;

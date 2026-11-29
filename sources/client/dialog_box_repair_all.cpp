@@ -94,7 +94,7 @@ bool DialogBox_RepairAll::on_click()
 	{
 		if (mouse_in(btn_repair))
 		{
-			send_game_packet(hb::net::make_common_command(CommonType::ReqRepairAllConfirm, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ReqRepairAllConfirm));
 			disable_this_dialog();
 			return true;
 		}

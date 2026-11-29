@@ -177,7 +177,7 @@ void WarManager::local_start_crusade_mode(uint32_t crusade_guid)
 			m_game->m_client_list[i]->m_crusade_duty = 0;
 			m_game->m_client_list[i]->m_construction_point = 0;
 			m_game->m_client_list[i]->m_crusade_guid = m_game->m_crusade_guid;
-			m_game->send_notify_msg(0, i, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, m_game->m_client_list[i]->m_crusade_duty, 0, 0);
+			m_game->send_crusade_state(i, m_game->m_is_crusade_mode, m_game->m_client_list[i]->m_crusade_duty);
 		}
 
 	for(int i = 0; i < MaxMaps; i++)
@@ -211,7 +211,8 @@ void WarManager::local_end_crusade_mode(int winner_side)
 		if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
 			m_game->m_client_list[i]->m_crusade_duty = 0;
 			m_game->m_client_list[i]->m_construction_point = 0;
-			m_game->send_notify_msg(0, i, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, 0, 0, 0, m_game->m_crusade_winner_side);
+			m_game->send_crusade_state(i, false, 0);
+			m_game->send_crusade_result(i, m_game->m_crusade_winner_side);
 		}
 	remove_crusade_recall_time();
 
@@ -412,7 +413,7 @@ void WarManager::select_crusade_duty_handler(int client_h, int duty)
 	}
 	client->m_crusade_duty = duty;
 
-	m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, client->m_crusade_duty, 0, 0);
+	m_game->send_crusade_state(client_h, m_game->m_is_crusade_mode, client->m_crusade_duty);
 }
 
 void WarManager::check_crusade_result_calculation(int client_h)
@@ -425,7 +426,7 @@ void WarManager::check_crusade_result_calculation(int client_h)
 		if (m_game->m_client_list[client_h]->m_crusade_guid == m_game->m_crusade_guid) {
 			if (m_game->m_crusade_winner_side == 0) {
 				m_game->m_client_list[client_h]->m_exp_stock += (m_game->m_client_list[client_h]->m_war_contribution / 6);
-				m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, 0, m_game->m_client_list[client_h]->m_war_contribution, 0);
+				m_game->send_crusade_contribution(client_h, m_game->m_client_list[client_h]->m_war_contribution);
 			}
 			else {
 				if (m_game->m_crusade_winner_side == m_game->m_client_list[client_h]->m_side) {
@@ -437,7 +438,7 @@ void WarManager::check_crusade_result_calculation(int client_h)
 					}
 					else m_game->m_client_list[client_h]->m_war_contribution += m_game->m_client_list[client_h]->m_level;
 					m_game->m_client_list[client_h]->m_exp_stock += m_game->m_client_list[client_h]->m_war_contribution;
-					m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, 0, m_game->m_client_list[client_h]->m_war_contribution, 0);
+					m_game->send_crusade_contribution(client_h, m_game->m_client_list[client_h]->m_war_contribution);
 				}
 				else if (m_game->m_crusade_winner_side != m_game->m_client_list[client_h]->m_side) {
 					if (m_game->m_client_list[client_h]->m_level <= 80) {
@@ -448,12 +449,12 @@ void WarManager::check_crusade_result_calculation(int client_h)
 					}
 					else m_game->m_client_list[client_h]->m_war_contribution += m_game->m_client_list[client_h]->m_level;
 					m_game->m_client_list[client_h]->m_exp_stock += m_game->m_client_list[client_h]->m_war_contribution / 10;
-					m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, 0, -1 * m_game->m_client_list[client_h]->m_war_contribution, 0);
+					m_game->send_crusade_contribution(client_h, -1 * m_game->m_client_list[client_h]->m_war_contribution);
 				}
 			}
 		}
 		else {
-			m_game->send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_game->m_is_crusade_mode, 0, 0, 0, -1);
+			m_game->send_crusade_contribution(client_h, 0);
 		}
 		m_game->m_client_list[client_h]->m_crusade_duty = 0;
 		m_game->m_client_list[client_h]->m_war_contribution = 0;
@@ -854,13 +855,26 @@ void WarManager::link_strike_point_map_index()
 void WarManager::grand_magic_launch_msg_send(int type, char attacker_side)
 {}
 
+/// <summary>Sends grand_magic_result (PacketNotifyGrandMagicReport) to every player: the strike's map, its damage and the HP of the map's first four strike points.</summary>
+/// <tags>crusade, meteor, grand magic, notify</tags>
+/// <remarks>data is a MeteorStrikeHeader and then one uint16 HP per strike point.</remarks>
 void WarManager::grand_magic_result_handler(char* map_name, int crashed_structure_num, int structure_damage_amount, int casualities, int active_structure, int total_strike_points, char* data)
 {
-	
+	hb::net::PacketNotifyGrandMagicReport pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::grand_magic_result;
+	std::memcpy(pkt.map_name, map_name, strnlen(map_name, sizeof(pkt.map_name) - 1));
+	pkt.crashed_structures = static_cast<uint16_t>(crashed_structure_num);
+	pkt.structure_damage = static_cast<uint16_t>(structure_damage_amount);
+	pkt.casualties = static_cast<uint16_t>(casualities);
+	pkt.active_structures = static_cast<uint16_t>(active_structure);
+	const int strike_points = std::clamp(total_strike_points, 0, static_cast<int>(std::size(pkt.structure_hp)));
+	pkt.strike_point_count = static_cast<uint8_t>(strike_points);
+	std::memcpy(pkt.structure_hp, data + sizeof(hb::net::MeteorStrikeHeader), strike_points * sizeof(uint16_t));
 
 	for(int i = 1; i < MaxClients; i++)
 		if (m_game->m_client_list[i] != 0) {
-			m_game->send_notify_msg(0, i, Notify::grand_magic_result, crashed_structure_num, structure_damage_amount, casualities, map_name, active_structure, 0, 0, 0, 0, total_strike_points, data);
+			m_game->m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 }
 
@@ -897,17 +911,21 @@ void WarManager::send_collected_mana()
 
 void WarManager::send_map_status(int client_h)
 {
-	char data[hb::shared::limits::MaxCrusadeStructures * sizeof(hb::net::CrusadeStructureEntry) + sizeof(hb::net::CrusadeMapStatusHeader)];
+	// One page: PacketNotifyCrusadeMapPage, then count entries; is_last marks the final page (was MapStatusLast).
+	char data[sizeof(hb::net::PacketNotifyCrusadeMapPage) + 100 * sizeof(hb::net::PacketNotifyMapStatusEntry)];
 	std::memset(data, 0, sizeof(data));
 
-	auto& hdr = *reinterpret_cast<hb::net::CrusadeMapStatusHeader*>(data);
-	std::memcpy(hdr.map_name, m_game->m_client_list[client_h]->m_sending_map_name, sizeof(hdr.map_name));
-	hdr.send_point = static_cast<int16_t>(m_game->m_client_list[client_h]->m_crusade_info_send_point);
+	auto& hdr = *reinterpret_cast<hb::net::PacketNotifyCrusadeMapPage*>(data);
+	hdr.header.msg_id = MsgId::Notify;
+	hdr.header.msg_type = Notify::MapStatusNext;
+	std::memcpy(hdr.map_name, m_game->m_client_list[client_h]->m_sending_map_name,
+		std::min(sizeof(hdr.map_name), sizeof(m_game->m_client_list[client_h]->m_sending_map_name)));
+	hdr.first_index = static_cast<int16_t>(m_game->m_client_list[client_h]->m_crusade_info_send_point);
 
 	if (m_game->m_client_list[client_h]->m_crusade_info_send_point == 0)
 		m_game->m_client_list[client_h]->m_is_sending_map_status = true;
 
-	auto* entries = reinterpret_cast<hb::net::CrusadeStructureEntry*>(data + sizeof(hb::net::CrusadeMapStatusHeader));
+	auto* entries = reinterpret_cast<hb::net::PacketNotifyMapStatusEntry*>(data + sizeof(hb::net::PacketNotifyCrusadeMapPage));
 	int entryCount = 0;
 
 	bool end_of_data = false;
@@ -925,28 +943,20 @@ void WarManager::send_map_status(int client_h)
 	}
 
 	hdr.count = static_cast<uint8_t>(entryCount);
+	hdr.is_last = end_of_data ? 1 : 0;
 
+	m_game->m_client_list[client_h]->m_socket->send_msg(data, static_cast<int>(sizeof(hb::net::PacketNotifyCrusadeMapPage) +
+		entryCount * sizeof(hb::net::PacketNotifyMapStatusEntry)));
 	if (end_of_data) {
-		m_game->send_notify_msg(0, client_h, Notify::MapStatusLast, static_cast<int>(sizeof(hb::net::CrusadeMapStatusHeader) + entryCount * sizeof(hb::net::CrusadeStructureEntry)), 0, 0, data);
 		m_game->m_client_list[client_h]->m_is_sending_map_status = false;
-	}
-	else {
-		m_game->send_notify_msg(0, client_h, Notify::MapStatusNext, static_cast<int>(sizeof(hb::net::CrusadeMapStatusHeader) + entryCount * sizeof(hb::net::CrusadeStructureEntry)), 0, 0, data);
 	}
 }
 
-void WarManager::map_status_handler(int client_h, int mode, const char* map_name)
+void WarManager::map_status_handler(int client_h, const char* map_name)
 {
-	
-
 	if (m_game->m_client_list[client_h] == 0) return;
 
-	switch (mode) {
-	case 1:
-		// Waits for the guild rebuild (d-071)
-		break;
-
-	case 3:
+	{
 		for(int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++) {
 			m_game->m_client_list[client_h]->m_crusade_structure_info[i].type = 0;
 			m_game->m_client_list[client_h]->m_crusade_structure_info[i].side = 0;
@@ -995,17 +1005,15 @@ void WarManager::map_status_handler(int client_h, int mode, const char* map_name
 				}
 				strcpy(m_game->m_client_list[client_h]->m_sending_map_name, "middleland");
 			}
-			else {
-			}
 		}
 
 		send_map_status(client_h);
-		break;
 	}
 }
 
-void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /*dY*/, char type, char num, char mode)
+void WarManager::request_summon_war_unit_handler(int client_h, short type, char mode)
 {
+	constexpr int num = 1;
 	char name[6], map_name[11], npc_way_point[11], owner_type;
 	int x;
 	int naming_value, tX, tY;
@@ -1030,12 +1038,9 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 
 	if (type < 0) return;
 	if (type >= MaxNpcTypes) return;
-	if (num > 10) return;
 
 	if (m_game->m_client_list[client_h]->m_construction_point < m_game->m_npc_construction_point[type]) return;
 	if ((m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index] != 0) && (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)) return;
-
-	num = 1;
 
 	for (x = 1; x <= num; x++) {
 		naming_value = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_empty_naming_value();
@@ -1475,13 +1480,9 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 		return;
 	}
 
-	if (msg_size < sizeof(hb::net::PacketHeader)) return;
-
-	// The NPC name follows the header; read no further than the bytes that arrived or the name field allows.
-	const char* name_field = data + sizeof(hb::net::PacketHeader);
-	const size_t name_max = std::min(msg_size - sizeof(hb::net::PacketHeader), static_cast<size_t>(hb::shared::limits::NpcNameLen - 1));
-	const std::string_view npc_name(name_field, strnlen(name_field, name_max));
-	if (npc_name == "Gail") {
+	// Header-only: the request once named the NPC ("Gail"), which only Gail's menu sends.
+	if (m_game->packet_or_refuse<hb::net::PacketRequestHeaderOnly>(client_h, data, msg_size) == nullptr) return;
+	{
 		std::memset(txt, 0, sizeof(txt));
 		if ((m_game->m_is_heldenian_mode == 1) && (m_game->m_client_list[client_h]->m_is_player_civil != true) && (m_game->m_client_list[client_h]->m_side == 2 || m_game->m_client_list[client_h]->m_side == 1)) {
 			if (m_game->m_heldenian_type == 1) {
@@ -1807,7 +1808,8 @@ bool WarManager::check_energy_sphere_destination(int npc_h, short attacker_h, ch
 
 				for(int i = 1; i < MaxClients; i++)
 					if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
-						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 2, m_game->m_client_list[attacker_h]->m_char_name);
+						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 2, m_game->m_client_list[attacker_h]->m_char_name,
+							m_game->m_client_list[attacker_h]->m_contribution);
 					}
 			}
 			return true;
@@ -1829,7 +1831,8 @@ bool WarManager::check_energy_sphere_destination(int npc_h, short attacker_h, ch
 
 				for(int i = 1; i < MaxClients; i++)
 					if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
-						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 1, m_game->m_client_list[attacker_h]->m_char_name);
+						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 1, m_game->m_client_list[attacker_h]->m_char_name,
+							m_game->m_client_list[attacker_h]->m_contribution);
 					}
 			}
 		}
@@ -1857,7 +1860,8 @@ bool WarManager::check_energy_sphere_destination(int npc_h, short attacker_h, ch
 
 				for(int i = 1; i < MaxClients; i++)
 					if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
-						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 2, m_game->m_client_list[attacker_h]->m_char_name);
+						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 2, m_game->m_client_list[attacker_h]->m_char_name,
+							m_game->m_client_list[attacker_h]->m_contribution);
 					}
 			}
 			return true;
@@ -1879,7 +1883,8 @@ bool WarManager::check_energy_sphere_destination(int npc_h, short attacker_h, ch
 
 				for(int i = 1; i < MaxClients; i++)
 					if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
-						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 1, m_game->m_client_list[attacker_h]->m_char_name);
+						m_game->send_notify_msg(0, i, Notify::EnergySphereGoalIn, result, m_game->m_client_list[attacker_h]->m_side, 1, m_game->m_client_list[attacker_h]->m_char_name,
+							m_game->m_client_list[attacker_h]->m_contribution);
 					}
 			}
 			return true;

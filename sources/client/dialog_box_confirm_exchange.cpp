@@ -56,13 +56,7 @@ bool DialogBox_ConfirmExchange::on_click()
 			if ((get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1 != -1) && (get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[4].v1 != -1))
 			{
 				{
-					auto pkt = hb::net::make_common_command(CommonType::confirm_exchange_item, player().m_player_x, player().m_player_y);
-					pkt.v1 = get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1;
-					pkt.v2 = // ItemID
-					get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v3;
-					pkt.v3 = // Amount
-					0;
-					send_game_packet(pkt);
+					send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::confirm_exchange_item));
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 				get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_mode = DialogBox_Exchange::mode::confirmed;
@@ -76,7 +70,7 @@ bool DialogBox_ConfirmExchange::on_click()
 			disable_this_dialog();
 			disable_dialog_box(DialogBoxId::Exchange);
 			disable_dialog_box(DialogBoxId::Map);
-			send_game_packet(hb::net::make_common_command(CommonType::cancel_exchange_item, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::cancel_exchange_item));
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
 		}

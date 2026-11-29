@@ -1149,6 +1149,86 @@ void CGame::refuse_short_packet(int client_h, const char* data, std::size_t msg_
 	}
 }
 
+void CGame::log_target_refusal(int client_h, std::string_view request, std::string_view reason, uint16_t object_id)
+{
+	CClient& client = *m_client_list[client_h];
+	const hb::server::refusal_log_limiter::verdict logged =
+		client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+	{
+		hb::logger::warn<log_channel::security>("{} further refusal(s) not logged for player={}", logged.suppressed,
+			client.m_char_name);
+	}
+	if (logged.log)
+	{
+		hb::logger::warn<log_channel::security>("{} refused ({}): IP={} player={} map={} object_id={}", request, reason,
+			client.m_ip_address, client.m_char_name, client.m_map_name, object_id);
+	}
+}
+
+namespace
+{
+	bool within_view(const CClient& client, short x, short y)
+	{
+		constexpr int reach_x = hb::shared::view::CenterX + hb::shared::view::RangeBuffer;
+		constexpr int reach_y = hb::shared::view::CenterY + hb::shared::view::RangeBuffer;
+		return (std::abs(x - client.m_x) <= reach_x) && (std::abs(y - client.m_y) <= reach_y);
+	}
+} // namespace
+
+int CGame::find_request_npc(int client_h, uint16_t npc_object_id, bool on_screen, std::string_view request)
+{
+	const CClient& client = *m_client_list[client_h];
+	const uint16_t npc_h = hb::shared::object_id::ToNpcIndex(npc_object_id);
+	if (!hb::shared::object_id::IsNpcID(npc_object_id) || (npc_h == 0) || (npc_h >= MaxNpcs) ||
+		(m_npc_list[npc_h] == nullptr) || m_npc_list[npc_h]->m_is_killed)
+	{
+		log_target_refusal(client_h, request, "no such npc", npc_object_id);
+		return -1;
+	}
+	const CNpc& npc = *m_npc_list[npc_h];
+	if (npc.m_map_index != client.m_map_index)
+	{
+		log_target_refusal(client_h, request, "npc on another map", npc_object_id);
+		return -1;
+	}
+	if (on_screen && !within_view(client, npc.m_x, npc.m_y))
+	{
+		log_target_refusal(client_h, request, "npc out of range", npc_object_id);
+		return -1;
+	}
+	return npc_h;
+}
+
+bool CGame::find_give_target(int client_h, uint16_t object_id, std::string_view request, short& owner_h, char& owner_type)
+{
+	if (hb::shared::object_id::IsNpcID(object_id))
+	{
+		const int npc_h = find_request_npc(client_h, object_id, false, request);
+		if (npc_h < 0) return false;
+		owner_h = static_cast<short>(npc_h);
+		owner_type = hb::shared::owner_class::Npc;
+		return true;
+	}
+
+	const CClient& client = *m_client_list[client_h];
+	if ((object_id == 0) || (object_id >= MaxClients) || (m_client_list[object_id] == nullptr) ||
+		(object_id == client_h) || !m_client_list[object_id]->m_is_init_complete || m_client_list[object_id]->m_is_killed)
+	{
+		log_target_refusal(client_h, request, "no such player", object_id);
+		return false;
+	}
+	const CClient& target = *m_client_list[object_id];
+	if ((target.m_map_index != client.m_map_index) || !within_view(client, target.m_x, target.m_y))
+	{
+		log_target_refusal(client_h, request, "player out of range", object_id);
+		return false;
+	}
+	owner_h = static_cast<short>(object_id);
+	owner_type = hb::shared::owner_class::Player;
+	return true;
+}
+
 void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size)
 {
 	if (m_client_list[client_h] == 0) return;
@@ -1434,7 +1514,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	std::memset(m_client_list[client_h]->m_account_name, 0, sizeof(m_client_list[client_h]->m_account_name));
 	std::memset(m_client_list[client_h]->m_account_password, 0, sizeof(m_client_list[client_h]->m_account_password));
 
-	const auto* req = packet_or_refuse<hb::net::PacketRequestInitPlayer>(client_h, data, msg_size);
+	const auto* req = packet_or_refuse<hb::net::PacketRequestPlayerBind>(client_h, data, msg_size);
 	if (!req) return;
 
 	memcpy(char_name, req->player, hb::shared::limits::CharNameLen - 1);
@@ -1641,7 +1721,6 @@ bool CGame::consume_game_entry(std::string_view account, std::string_view charac
 
 void CGame::request_init_data_handler(int client_h, char* data, char key, size_t msg_size)
 {
-	char player_name[hb::shared::limits::CharNameLen], txt[120];
 	int summon_points;
 	int total_item_a, total_item_b, size, ret, stats;
 	hb::time::local_time SysTime{};
@@ -1664,28 +1743,16 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		return;
 	}
 
-	// The init-data request is an init-player request with the config cache hashes appended (PacketRequestInitDataEx);
-	// a request without the hashes is valid and gets every config sent.
-	const auto* req = packet_or_refuse<hb::net::PacketRequestInitPlayer>(client_h, data, msg_size);
-	if (!req) return;
-
-	std::memset(player_name, 0, sizeof(player_name));
-	memcpy(player_name, req->player, hb::shared::limits::CharNameLen - 1);
-
-	std::memset(txt, 0, sizeof(txt)); // v1.4
-	memcpy(txt, player_name, hb::shared::limits::CharNameLen - 1);
-	std::memset(player_name, 0, sizeof(player_name));
-	memcpy(player_name, txt, hb::shared::limits::CharNameLen - 1);
-
-	if (hb_strnicmp(m_client_list[client_h]->m_char_name, player_name, hb::shared::limits::CharNameLen - 1) != 0) {
-		delete_client(client_h, false, true);
-		return;
-	}
+	// The init-data request carries the config cache hashes only (PacketRequestInitDataHashes): the character is the
+	// one RequestInitPlayer bound to this connection (m_is_init_complete above), so nothing is resent to match. An
+	// empty hash is a cache miss and gets that config sent.
+	const auto* exReq = packet_or_refuse<hb::net::PacketRequestInitDataHashes>(client_h, data, msg_size);
+	if (!exReq) return;
 
 	// Send configs FIRST so the client has item/magic/skill definitions
 	// before receiving player data that references them.
 	std::string clientItemHash, clientMagicHash, clientSkillHash, clientNpcHash, clientMapHash, clientBalanceHash, clientColorPaletteHash, clientAttributeTypeHash;
-	if (const auto* exReq = hb::net::PacketCast<hb::net::PacketRequestInitDataEx>(data, msg_size)) {
+	{
 		// Bounded by the field: a forged client may leave a hash unterminated (HH-0211)
 		const auto hash_of = [](const char (&field)[sizeof(exReq->itemConfigHash)]) {
 			return std::string(field, strnlen(field, sizeof(field)));
@@ -1806,21 +1873,9 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 			delete_client(client_h, false, true);
 			return;
 		}
-		auto* entry = writer.Append<hb::net::PacketResponseItemListEntry>();
-		std::memcpy(entry->name, m_client_list[client_h]->m_item_list[i]->m_name, sizeof(entry->name));
-		entry->count = m_client_list[client_h]->m_item_list[i]->m_instance.count;
-		entry->item_type = m_client_list[client_h]->m_item_list[i]->m_item_type;
-		entry->equip_pos = m_client_list[client_h]->m_item_list[i]->m_equip_pos;
+		auto* entry = writer.Append<hb::net::PacketItemListEntry>();
+		entry->item = item_instance_of(*m_client_list[client_h]->m_item_list[i]);
 		entry->is_equipped = static_cast<std::uint8_t>(m_client_list[client_h]->m_is_item_equipped[i]);
-		entry->level_limit = m_client_list[client_h]->m_item_list[i]->m_level_requirement;
-		entry->gender_limit = m_client_list[client_h]->m_item_list[i]->m_gender_requirement;
-		entry->cur_durability = m_client_list[client_h]->m_item_list[i]->m_instance.cur_durability;
-		entry->weight = m_client_list[client_h]->m_item_list[i]->m_weight;
-		entry->item_color = m_client_list[client_h]->m_item_list[i]->m_instance.item_color;
-		entry->spec_value2 = static_cast<std::uint8_t>(m_client_list[client_h]->m_item_list[i]->m_instance.special_effect_value2);
-		m_client_list[client_h]->m_item_list[i]->copy_attributes_to(*entry);
-		entry->item_id = m_client_list[client_h]->m_item_list[i]->m_id_num;
-		entry->max_durability = m_client_list[client_h]->m_item_list[i]->m_durability;
 	}
 
 	total_item_b = 0;
@@ -1839,20 +1894,8 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 			delete_client(client_h, false, true);
 			return;
 		}
-		auto* entry = writer.Append<hb::net::PacketResponseBankItemEntry>();
-		std::memcpy(entry->name, m_client_list[client_h]->m_item_in_bank_list[i]->m_name, sizeof(entry->name));
-		entry->count = m_client_list[client_h]->m_item_in_bank_list[i]->m_instance.count;
-		entry->item_type = m_client_list[client_h]->m_item_in_bank_list[i]->m_item_type;
-		entry->equip_pos = m_client_list[client_h]->m_item_in_bank_list[i]->m_equip_pos;
-		entry->level_limit = m_client_list[client_h]->m_item_in_bank_list[i]->m_level_requirement;
-		entry->gender_limit = m_client_list[client_h]->m_item_in_bank_list[i]->m_gender_requirement;
-		entry->cur_durability = m_client_list[client_h]->m_item_in_bank_list[i]->m_instance.cur_durability;
-		entry->weight = m_client_list[client_h]->m_item_in_bank_list[i]->m_weight;
-		entry->item_color = m_client_list[client_h]->m_item_in_bank_list[i]->m_instance.item_color;
-		entry->spec_value2 = static_cast<std::uint8_t>(m_client_list[client_h]->m_item_in_bank_list[i]->m_instance.special_effect_value2);
-		m_client_list[client_h]->m_item_in_bank_list[i]->copy_attributes_to(*entry);
-		entry->item_id = m_client_list[client_h]->m_item_in_bank_list[i]->m_id_num;
-		entry->max_durability = m_client_list[client_h]->m_item_in_bank_list[i]->m_durability;
+		auto* entry = writer.Append<hb::net::PacketBankListEntry>();
+		entry->item = item_instance_of(*m_client_list[client_h]->m_item_in_bank_list[i]);
 	}
 
 	auto* mastery = writer.Append<hb::net::PacketResponseMasteryData>();
@@ -2037,10 +2080,10 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 			m_client_list[client_h]->m_construction_point = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = m_crusade_guid;
-			send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, 0, 0, 0, -1);
+			send_crusade_contribution(client_h, 0);
 		}
 		m_client_list[client_h]->m_var = 1;
-		send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty, 0, 0);
+		send_crusade_state(client_h, m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty);
 	}
 	else if (m_is_heldenian_mode) {
 		summon_points = m_client_list[client_h]->m_charisma * 300;
@@ -2056,7 +2099,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		}
 		m_client_list[client_h]->m_var = 2;
 		if (m_is_heldenian_mode) {
-			send_notify_msg(0, client_h, Notify::Crusade, 0, 0, 0, 0);
+			send_crusade_state(client_h, false, 0);
 			if (m_heldenian_initiated == false) {
 				send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0);
 			}
@@ -2071,11 +2114,11 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	else {
 		if (m_client_list[client_h]->m_crusade_guid == m_crusade_guid) {
 			if (m_client_list[client_h]->m_var == 1) {
-				send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, 0, 0, 0, -1);
+				send_crusade_contribution(client_h, 0);
 			}
 		}
 		else {
-			send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, 0, 0, 0, -1);
+			send_crusade_contribution(client_h, 0);
 			m_client_list[client_h]->m_crusade_guid = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = 0;
@@ -3627,7 +3670,7 @@ void CGame::check_client_response_time()
 						if ((m_client_list[i]->m_item_list[item_index]->m_id_num == 865) || (m_client_list[i]->m_item_list[item_index]->m_id_num == 866)) {
 							if ((m_client_list[i]->m_int + m_client_list[i]->m_angelic_int) > 99 && (m_client_list[i]->m_mag + m_client_list[i]->m_angelic_mag) > 99) {
 								m_client_list[i]->m_magic_mastery[94] = true;
-								send_notify_msg(0, i, Notify::StateChangeSuccess, 0, 0, 0, 0);
+								send_notify_msg(0, i, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 							}
 						}
 					}
@@ -4458,22 +4501,20 @@ void CGame::broadcast_server_message(const char* message)
 	if (message == nullptr || message[0] == '\0')
 		return;
 
-	// Build a chat packet: header(6) + x(2) + y(2) + name(10) + chat_type(1) + message + null
+	// A chat relay (PacketChatRelayHeader) from "Server", chat type 10, then the message and its terminator
+	constexpr size_t chat_header_size = sizeof(hb::net::PacketChatRelayHeader);
 	char pkt[256];
 	std::memset(pkt, 0, sizeof(pkt));
 
 	size_t msgLen = std::strlen(message);
-	if (msgLen > sizeof(pkt) - 22) msgLen = sizeof(pkt) - 22;
+	if (msgLen > sizeof(pkt) - chat_header_size - 1) msgLen = sizeof(pkt) - chat_header_size - 1;
 
-	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatMsg*>(pkt);
+	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatRelayHeader*>(pkt);
 	chatPkt.header.msg_id = MsgId::CommandChatMsg;
 	chatPkt.header.msg_type = 0;
-	chatPkt.reserved1 = 0;
-	chatPkt.reserved2 = 0;
 	std::memcpy(chatPkt.name, "Server", 6);
 	chatPkt.chat_type = 10;
 
-	constexpr size_t chat_header_size = sizeof(hb::net::PacketChatMsg);
 	std::memcpy(pkt + chat_header_size, message, msgLen);
 	pkt[chat_header_size + msgLen] = '\0';
 
@@ -4502,32 +4543,27 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 	char* cp = 0;
 	uint8_t send_mode = 0;
 
+	// The request is the bare header, then the NUL-terminated text (one id for chat and slash commands, d-079); the
+	// sender, its tile and the chat type are the server's own. The text keeps its old limit of 91 bytes.
+	constexpr std::size_t request_header_size = sizeof(hb::net::PacketRequestHeaderOnly);
+	constexpr std::size_t max_text_size = 91;
+
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
-	if (msg_size > 83 + 30) {
+	if (msg_size > request_header_size + max_text_size) {
 		hb::logger::debug<log_channel::chat>("[ChatMsg] Rejected from client {} — size {} exceeds max", client_h, msg_size);
 		return;
 	}
 
-	// The text follows the struct, and the client always sends at least its terminator: a message with no text byte
-	// is refused. The text is cut at the last byte received, so nothing below reads past the message.
-	auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandChatMsgHeader>(data, msg_size);
-	if (!header || !pkt || msg_size == sizeof(hb::net::PacketCommandChatMsgHeader))
+	// The client always sends at least the terminator: a message with no text byte is refused. The text is cut at
+	// the last byte received, so nothing below reads past the message.
+	if (msg_size <= request_header_size)
 	{
-		refuse_short_packet(client_h, data, msg_size, sizeof(hb::net::PacketCommandChatMsgHeader) + 1);
+		refuse_short_packet(client_h, data, msg_size, request_header_size + 1);
 		return;
 	}
-	char* message = data + sizeof(hb::net::PacketCommandChatMsgHeader);
+	char* message = data + request_header_size;
 	data[msg_size - 1] = 0;
-
-	hb::logger::debug<log_channel::chat>("[ChatMsg] client={} pkt->name='{}' expected='{}' msgSize={}",
-		client_h, pkt->name, m_client_list[client_h]->m_char_name, msg_size);
-
-	if (hb_strnicmp(pkt->name, m_client_list[client_h]->m_char_name, strlen(m_client_list[client_h]->m_char_name)) != 0) {
-		hb::logger::debug<log_channel::chat>("[ChatMsg] Name mismatch — possible struct packing issue. PacketCommandChatMsgHeader size={}", sizeof(hb::net::PacketCommandChatMsgHeader));
-		return;
-	}
 
 	int st_x, st_y;
 	if (m_map_list[m_client_list[client_h]->m_map_index] != 0) {
@@ -4614,7 +4650,7 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		break;
 
 	case '/':
-		if (GameChatCommandManager::get().process_command(client_h, cp, msg_size - sizeof(hb::net::PacketCommandChatMsgHeader)))
+		if (GameChatCommandManager::get().process_command(client_h, cp, msg_size - request_header_size))
 			return;
 		break;
 	}
@@ -4663,8 +4699,18 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		send_mode == 20 ? std::string_view(m_client_list[client_h]->m_whisper_player_name) : std::string_view(),
 		m_client_list[client_h]->m_map_name, message);
 
-	header->msg_type = (uint16_t)client_h;
-	data[offsetof(hb::net::PacketCommandChatMsgHeader, chat_type)] = send_mode;
+	// The relay: the sender's object id, name and the send mode, then the text.
+	char relay[sizeof(hb::net::PacketChatRelayHeader) + max_text_size]{};
+	auto& relay_header = *reinterpret_cast<hb::net::PacketChatRelayHeader*>(relay);
+	relay_header.header.msg_id = MsgId::CommandChatMsg;
+	relay_header.header.msg_type = static_cast<uint16_t>(client_h);
+	std::memcpy(relay_header.name, m_client_list[client_h]->m_char_name,
+		strnlen(m_client_list[client_h]->m_char_name, sizeof(relay_header.name) - 1));
+	relay_header.chat_type = send_mode;
+	const std::size_t text_size = strnlen(message, max_text_size - 1) + 1;
+	std::memcpy(relay + sizeof(hb::net::PacketChatRelayHeader), message, text_size - 1);
+	data = relay;
+	msg_size = sizeof(hb::net::PacketChatRelayHeader) + text_size;
 
 	if (send_mode != 20) {
 		for(int i = 1; i < MaxClients; i++)
@@ -5140,13 +5186,13 @@ void CGame::msg_process()
 				get_angel_handler(client_h, data, msg_size);
 				break;
 
-			case MsgId::RequestResurrectYes:
-				request_resurrect_player(client_h, true);
+			case MsgId::RequestResurrectAnswer:
+			{
+				const auto* req = packet_or_refuse<hb::net::PacketRequestAnswer>(client_h, data, msg_size);
+				if (req == nullptr) break;
+				request_resurrect_player(client_h, req->accept != 0);
 				break;
-
-			case MsgId::RequestResurrectNo:
-				request_resurrect_player(client_h, false);
-				break;
+			}
 
 			case MsgId::RequestSellItemList:
 				m_item_manager->request_sell_item_list_handler(client_h, data, msg_size);
@@ -5393,48 +5439,25 @@ namespace
 	}
 } // namespace
 
+/// <summary>Dispatches a CommandCommon request by its msg_type: each sub-type that carries data is read whole as its own protocol 5 struct.</summary>
+/// <tags>packet, command common, protocol</tags>
+/// <remarks>The envelope is the bare PacketHeader, so the player's tile and direction are the server's own. A struct shorter than its sub-type's is refused (refuse_short_packet, which may delete the client). The case returns at once on a refusal.</remarks>
 void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size)
 {
-	uint16_t command;
-	short sX, sY;
-	int v1, v2, v3, v4;
-	direction dir;
-	const char* string;
-
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_is_killed) return;
 
-	// CommandCommon arrives in several layouts that share PacketCommandCommonBase: WithTime (v1-v3 and a time),
-	// WithString (v1-v3, text, v4), and Items, Build (the crafting commands) and CastMagic (the spell release), read
-	// whole by their own handlers. Only the base
-	// is required; the fields are read from a zeroed WithString copy of the bytes received, so a field the layout did
-	// not carry reads 0, never the previous message's bytes. The text and v4 are read only from a whole WithString
-	// (a WithTime's time would otherwise land in the text), and the text is always terminated.
-	if (!hb::net::PacketCast<hb::net::PacketCommandCommonBase>(data, msg_size))
+	const auto* header = packet_or_refuse<hb::net::PacketHeader>(client_h, data, msg_size);
+	if (header == nullptr) return;
+	const uint16_t command = header->msg_type;
+
+	// The text fields of a request are fixed-size: read them as terminated copies.
+	const auto terminated = [](const char* text, std::size_t size)
 	{
-		refuse_short_packet(client_h, data, msg_size, sizeof(hb::net::PacketCommandCommonBase));
-		return;
-	}
-	hb::net::PacketCommandCommonWithString req{};
-	if (msg_size >= sizeof(req))
-	{
-		std::memcpy(&req, data, sizeof(req));
-		req.text[sizeof(req.text) - 1] = '\0';
-	}
-	else
-	{
-		std::memcpy(&req, data, std::min(msg_size, offsetof(hb::net::PacketCommandCommonWithString, text)));
-	}
-	command = req.base.header.msg_type;
-	sX = req.base.x;
-	sY = req.base.y;
-	dir = static_cast<direction>(req.base.dir);
-	v1 = req.v1;
-	v2 = req.v2;
-	v3 = req.v3;
-	string = req.text;
-	v4 = req.v4;
+		return std::string(text, strnlen(text, size));
+	};
+
 	switch (command) {
 
 	case CommonType::ReqRepairAll:
@@ -5457,16 +5480,28 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		break;
 
 	case CommonType::SummonWarUnit:
-		m_war_manager->request_summon_war_unit_handler(client_h, sX, sY, v1, v2, v3);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestSummonWarUnit>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_war_manager->request_summon_war_unit_handler(client_h, req->unit_type, static_cast<char>(req->guard_mode));
 		break;
+	}
 
 	case CommonType::RequestMapStatus:
-		m_war_manager->map_status_handler(client_h, v1, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestCrusadeMap>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_war_manager->map_status_handler(client_h, terminated(req->map_name, sizeof(req->map_name)).c_str());
 		break;
+	}
 
 	case CommonType::RequestSelectCrusadeDuty:
-		m_war_manager->select_crusade_duty_handler(client_h, v1);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestCrusadeDuty>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_war_manager->select_crusade_duty_handler(client_h, req->duty);
 		break;
+	}
 
 	case CommonType::RequestCancelQuest:
 		m_quest_manager->cancel_quest_handler(client_h);
@@ -5476,8 +5511,20 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		activate_special_ability_handler(client_h);
 		break;
 
-	case CommonType::RequestJoinParty:
-		join_party_handler(client_h, v1, string);
+	case CommonType::RequestPartyInvite:
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestPartyInvite>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		join_party_handler(client_h, 1, terminated(req->name, sizeof(req->name)).c_str());
+		break;
+	}
+
+	case CommonType::RequestPartyLeave:
+		join_party_handler(client_h, 0, nullptr);
+		break;
+
+	case CommonType::RequestPartyMembers:
+		join_party_handler(client_h, 2, nullptr);
 		break;
 
 	case CommonType::GetMagicAbility:
@@ -5501,24 +5548,40 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		break;
 
 	case CommonType::set_exchange_item:
-		m_item_manager->set_exchange_item(client_h, v1, v2);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemAmount>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->set_exchange_item(client_h, req->item_index, req->amount);
 		break;
+	}
 
 	case CommonType::ReqGetHeroMantle:
-		m_item_manager->get_hero_mantle_handler(client_h, v1, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestHeroMantle>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->get_hero_mantle_handler(client_h, req->item_id);
 		break;
+	}
 
 	case CommonType::ReqGetOccupyFlag:
 		m_war_manager->get_occupy_flag_handler(client_h);
 		break;
 
 	case CommonType::ReqSetDownSkillIndex:
-		m_skill_manager->set_down_skill_index_handler(client_h, v1);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestSkillIndex>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_skill_manager->set_down_skill_index_handler(client_h, req->skill_index);
 		break;
+	}
 
 	case CommonType::TalkToNpc:
-		m_quest_manager->npc_talk_handler(client_h, v1);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestTalkToNpc>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_quest_manager->npc_talk_handler(client_h, req->npc_object_id);
 		break;
+	}
 
 	case CommonType::ReqCreatePortion:
 		m_crafting_manager->req_create_portion_handler(client_h, data, msg_size);
@@ -5529,60 +5592,119 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		break;
 
 	case CommonType::ReqRepairItemConfirm:
-		m_item_manager->req_repair_item_cofirm_handler(client_h, v1, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemIndex>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->req_repair_item_cofirm_handler(client_h, static_cast<char>(req->item_index));
 		break;
+	}
 
 	case CommonType::ReqRepairItem:
-		m_item_manager->req_repair_item_handler(client_h, v1, v2, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestRepairQuote>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->req_repair_item_handler(client_h, static_cast<char>(req->item_index), req->npc_object_id);
 		break;
+	}
 
 	case CommonType::ReqSellItemConfirm:
-		m_item_manager->req_sell_item_confirm_handler(client_h, v1, v2, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemAmount>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->req_sell_item_confirm_handler(client_h, static_cast<char>(req->item_index), req->amount);
 		break;
+	}
 
 	case CommonType::ReqSellItem:
-		m_item_manager->req_sell_item_handler(client_h, v1, v2, v3, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestSellQuote>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->req_sell_item_handler(client_h, static_cast<char>(req->item_index), req->amount,
+			req->npc_object_id);
 		break;
+	}
 
 	case CommonType::ReqUseSkill:
-		m_skill_manager->use_skill_handler(client_h, v1, v2, v3);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestSkillIndex>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_skill_manager->use_skill_handler(client_h, req->skill_index);
 		break;
+	}
 
 	case CommonType::ReqUseItem:
-		m_item_manager->use_item_handler(client_h, v1, v2, v3, v4);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestUseItem>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->use_item_handler(client_h, req->item_index, req->target_x, req->target_y, req->dest_item_index);
 		break;
+	}
 
 	case CommonType::ReqGetRewardMoney:
 		m_loot_manager->get_reward_money_handler(client_h);
 		break;
 
 	case CommonType::ItemDrop:
-		m_item_manager->drop_item_handler(client_h, v1, v2, string, true);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemAmount>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->drop_item_handler(client_h, req->item_index, req->amount, nullptr, true);
 		break;
+	}
 
 	case CommonType::equip_item:
-		m_item_manager->equip_item_handler(client_h, v1);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemIndex>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->equip_item_handler(client_h, req->item_index);
 		break;
+	}
 
 	case CommonType::ReqPurchaseItem:
-		m_item_manager->request_purchase_item_handler(client_h, string, v1, v2);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestPurchaseItem>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->request_purchase_item_handler(client_h, req->quantity, req->item_id, req->npc_object_id);
 		break;
+	}
 
 	case CommonType::ReqStudyMagic:
-		m_magic_manager->request_study_magic_handler(client_h, string);
+	{
+		// The spell by its id; the handler still takes the name it shares with the manuscript path.
+		const auto* req = packet_or_refuse<hb::net::PacketRequestStudyMagic>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		if ((req->magic_id >= hb::shared::limits::MaxMagicType) || (m_magic_config_list[req->magic_id] == nullptr))
+		{
+			log_target_refusal(client_h, "Study magic", "no such spell", req->magic_id);
+			return;
+		}
+		m_magic_manager->request_study_magic_handler(client_h, m_magic_config_list[req->magic_id]->m_name);
 		break;
+	}
 
 	case CommonType::GiveItemToChar:
-		m_item_manager->give_item_handler(client_h, dir, v1, v2, v3, v4, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestGiveItem>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->give_item_handler(client_h, req->item_index, req->amount, req->target_object_id);
 		break;
+	}
 
 	case CommonType::ExchangeItemToChar:
-		m_item_manager->exchange_item_handler(client_h, dir, v1, v2, v3, v4, string);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestGiveItem>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->exchange_item_handler(client_h, req->item_index, req->amount, req->target_object_id);
 		break;
+	}
 
 	case CommonType::ReleaseItem:
-		m_item_manager->release_item_handler(client_h, v1, true);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemIndex>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->release_item_handler(client_h, req->item_index, true);
 		break;
+	}
 
 	case CommonType::ToggleCombatMode:
 		toggle_combat_mode_handler(client_h);
@@ -5591,7 +5713,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	case CommonType::Magic:
 	{
 		// The spell release: its own layout, read whole (a short one is refused and may delete the client)
-		const auto* cast = packet_or_refuse<hb::net::PacketCommandCastMagic>(client_h, data, msg_size);
+		const auto* cast = packet_or_refuse<hb::net::PacketRequestCastMagic>(client_h, data, msg_size);
 		if (cast == nullptr) return;
 		if (!claim_spell_release(m_client_list[client_h], cast->magic_type)) return;
 		m_magic_manager->player_magic_handler(client_h, cast->target_x, cast->target_y, cast->magic_type, false, 0,
@@ -5604,20 +5726,34 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		break;
 
 	case CommonType::UpgradeItem:
-		m_item_manager->request_item_upgrade_handler(client_h, v1);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestItemIndex>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		m_item_manager->request_item_upgrade_handler(client_h, req->item_index);
 		break;
+	}
 
 	case CommonType::RequestAcceptJoinParty:
-		request_accept_join_party_handler(client_h, v1);
+	{
+		const auto* req = packet_or_refuse<hb::net::PacketRequestAnswer>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		if (req->accept > 1) return; // 0 = no, 1 = yes; the withdraw is RequestPartyLeave
+		request_accept_join_party_handler(client_h, req->accept);
 		break;
+	}
 
 #ifdef TESTER_ONLY
 	// TESTER MENU — all tester handlers
 	case CommonType::TesterAction:
 	{
 		// No permission check — tester menu is available to all players
+		const auto* req = packet_or_refuse<hb::net::PacketRequestTesterCommand>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		const int v2 = req->v2;
+		const std::string text = terminated(req->text, sizeof(req->text));
+		const char* string = text.c_str();
 
-		int action_id = v1;
+		int action_id = req->v1;
 		switch (action_id)
 		{
 		case 0: // Reset stats
@@ -5847,6 +5983,10 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	case CommonType::TesterItemSearch:
 	{
 		if (m_client_list[client_h] == nullptr) break;
+		const auto* req = packet_or_refuse<hb::net::PacketRequestTesterCommand>(client_h, data, msg_size);
+		if (req == nullptr) return;
+		const std::string text = terminated(req->text, sizeof(req->text));
+		const char* string = text.c_str();
 
 		// Empty search = return first 50 items; otherwise filter by substring
 		bool has_filter = (string != nullptr && string[0] != '\0');
@@ -5896,10 +6036,12 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	case CommonType::TesterCreateItem:
 	{
 		if (m_client_list[client_h] == nullptr) break;
+		const auto* req = packet_or_refuse<hb::net::PacketRequestTesterCommand>(client_h, data, msg_size);
+		if (req == nullptr) return;
 
-		int item_id = static_cast<int>(v1);
-		uint32_t attribute = static_cast<uint32_t>(v2);
-		int count = std::clamp(static_cast<int>(v3), 1, 10);
+		int item_id = static_cast<int>(req->v1);
+		uint32_t attribute = static_cast<uint32_t>(req->v2);
+		int count = std::clamp(static_cast<int>(req->v3), 1, 10);
 
 		if (item_id < 0 || item_id >= hb::server::config::MaxItemTypes
 			|| m_item_config_list[item_id] == nullptr)
@@ -6044,6 +6186,31 @@ void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type,
 	}
 }
 
+void CGame::send_magic_effect_event(char map_index, short sX, short sY, short dX, short dY, short effect_type, short caster_type)
+{
+	hb::net::PacketEventMagicEffect pkt{};
+	pkt.header.msg_id = MsgId::EventCommon;
+	pkt.header.msg_type = CommonEvent::Magic;
+	pkt.x = sX;
+	pkt.y = sY;
+	pkt.dest_x = dX;
+	pkt.dest_y = dY;
+	pkt.effect_type = effect_type;
+	pkt.caster_type = caster_type;
+
+	for (int short_cut_index = 0; m_client_shortcut[short_cut_index] != 0; short_cut_index++) {
+		const int i = m_client_shortcut[short_cut_index];
+		if ((m_client_list[i] != 0) &&
+			(m_client_list[i]->m_map_index == map_index) &&
+			(m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
+			(m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
+			(m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
+			(m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
+			m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+	}
+}
+
 void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4)
 {
 	int ret, short_cut_index;
@@ -6127,15 +6294,13 @@ void CGame::send_ground_item_event(uint16_t msg_type, char map_index, short sX, 
 // A dynamic object appearing (Confirm) or leaving (Reject) on a tile. It goes to every client that can hold the tile.
 void CGame::send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index)
 {
-	hb::net::PacketEventNearTypeBShort pkt{};
+	hb::net::PacketEventDynamicObject pkt{};
 	pkt.header.msg_id = MsgId::DynamicObject;
 	pkt.header.msg_type = msg_type;
 	pkt.x = sX;
 	pkt.y = sY;
-	pkt.v1 = type;
-	pkt.v2 = index;
-	pkt.v3 = 0;
-	pkt.v4 = 0;
+	pkt.object_id = static_cast<uint16_t>(index);
+	pkt.type = type;
 
 	int short_cut_index = 0;
 	while (m_client_shortcut[short_cut_index] != 0)
@@ -6192,19 +6357,27 @@ int CGame::client_motion_stop_handler(int client_h, short sX, short sY, directio
 	return 1; // the action pipeline sends the MotionConfirm
 }
 
-/// <summary>Sends Notify::ItemAttributeChange with the item's special attribute values, in its own packet layout.</summary>
-/// <tags>item attributes, enchantment</tags>
-void CGame::send_item_attribute_change(int client_h, int item_index, CItem* item, uint32_t spec_value1, uint32_t spec_value2)
+/// <summary>Sends Notify::ItemAttributeChange (PacketNotifyItemAttributes) with the item's attributes and special effect values.</summary>
+/// <tags>item attributes, enchantment, item upgrade</tags>
+/// <remarks>enchant_before is the enchant bonus before an upgrade attempt: a changed bonus is item_upgrade_result::success, an unchanged one failed (the diff the client once made); -1 is a plain update.</remarks>
+void CGame::send_item_attribute_change(int client_h, int item_index, CItem* item, int enchant_before)
 {
 	if (m_client_list[client_h] == nullptr) return;
 
-	hb::net::PacketNotifyItemAttributeChange pkt{};
+	hb::net::PacketNotifyItemAttributes pkt{};
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = Notify::ItemAttributeChange;
 	pkt.item_index = static_cast<int16_t>(item_index);
+	if (enchant_before < 0) {
+		pkt.upgrade_result = item_upgrade_result::none;
+	}
+	else {
+		pkt.upgrade_result = (item->m_instance.enchant_bonus != enchant_before) ? item_upgrade_result::success
+			: item_upgrade_result::failed;
+	}
 	item->copy_attributes_to(pkt);
-	pkt.spec_value1 = spec_value1;
-	pkt.spec_value2 = spec_value2;
+	pkt.special_effect_value1 = item->m_instance.special_effect_value1;
+	pkt.special_effect_value2 = item->m_instance.special_effect_value2;
 	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
@@ -6228,25 +6401,65 @@ void CGame::send_gizon_item_change(int client_h, int item_index, CItem* item)
 	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
+hb::net::PacketItemInstance CGame::item_instance_of(const CItem& item)
+{
+	hb::net::PacketItemInstance out{};
+	out.item_id = item.m_id_num;
+	out.count = item.m_instance.count;
+	out.cur_durability = item.m_instance.cur_durability;
+	out.item_color = static_cast<uint8_t>(item.m_instance.item_color);
+	out.special_effect_value1 = item.m_instance.special_effect_value1;
+	out.special_effect_value2 = item.m_instance.special_effect_value2;
+	item.copy_attributes_to(out);
+	return out;
+}
+
 /// <summary>Sends an exchange notify of the given type to to_h, describing one item and amount from from_h.</summary>
 /// <tags>exchange, trade</tags>
-void CGame::send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, int item_index, CItem* item, int amount)
+/// <remarks>side is exchange_side::mine for the offerer's own window (item_index is its slot), theirs for the partner's (the slot is not sent).</remarks>
+void CGame::send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount)
 {
 	if (m_client_list[to_h] == nullptr) return;
 
-	hb::net::PacketNotifyExchangeItem pkt{};
+	hb::net::PacketNotifyExchangeOffer pkt{};
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = msg_type;
-	pkt.dir = static_cast<int16_t>(item_index);
+	pkt.side = side;
+	pkt.item_index = (side == exchange_side::mine) ? static_cast<uint8_t>(item_index) : 0xFF;
 	pkt.amount = static_cast<int32_t>(amount);
-	pkt.color = item->m_instance.item_color;
-	pkt.cur_durability = item->m_instance.cur_durability;
-	pkt.max_durability = item->m_durability;
-	pkt.performance = static_cast<int16_t>(item->m_instance.special_effect_value2 + 100);
-	std::memcpy(pkt.item_name, item->m_name, sizeof(pkt.item_name));
-	std::memcpy(pkt.char_name, m_client_list[from_h]->m_char_name, sizeof(pkt.char_name));
-	item->copy_attributes_to(pkt);
-	pkt.item_id = item->m_id_num;
+	std::memcpy(pkt.owner_name, m_client_list[from_h]->m_char_name, sizeof(pkt.owner_name));
+	pkt.item = item_instance_of(*item);
+	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void CGame::send_crusade_state(int to_h, bool active, int duty)
+{
+	if (m_client_list[to_h] == nullptr) return;
+	hb::net::PacketNotifyCrusadeState pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::Crusade;
+	pkt.active = active ? 1 : 0;
+	pkt.duty = static_cast<uint8_t>(duty);
+	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void CGame::send_crusade_result(int to_h, int winner_side)
+{
+	if (m_client_list[to_h] == nullptr) return;
+	hb::net::PacketNotifyCrusadeResult pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::CrusadeResult;
+	pkt.winner_side = static_cast<uint8_t>(winner_side);
+	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+void CGame::send_crusade_contribution(int to_h, int contribution)
+{
+	if (m_client_list[to_h] == nullptr) return;
+	hb::net::PacketNotifyCrusadeContribution pkt{};
+	pkt.header.msg_id = MsgId::Notify;
+	pkt.header.msg_type = Notify::CrusadeContribution;
+	pkt.contribution = static_cast<int32_t>(contribution);
 	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
@@ -6351,6 +6564,17 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
+	// v1 the teleport_reject_reason: the teleport auth was refused.
+	case Notify::TeleportRejected:
+	{
+		hb::net::PacketNotifyTeleportRejected pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<uint8_t>(v1);
+		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
 	case Notify::LevelUpPoints:
 	{
 		hb::net::PacketNotifyLevelUpPoints pkt{};
@@ -6415,42 +6639,38 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// Party Notify Msg's
+	// Party: v1 the party_event, v2 its result. A member joining or leaving goes as PartyMember with the name, the
+	// member list (event 5, v3 names of CharNameLen bytes in string) as PartyMembers, the rest as Party.
 	case Notify::Party:
 		switch (v1) {
-		case 4:
-		case 6:
+		case party_event::member_joined:
+		case party_event::member_left:
 		{
-			hb::net::PacketNotifyPartyName pkt{};
+			hb::net::PacketNotifyPartyMember pkt{};
 			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.type = static_cast<int16_t>(v1);
-			pkt.v2 = static_cast<int16_t>(v2);
-			pkt.v3 = static_cast<int16_t>(v3);
+			pkt.header.msg_type = Notify::PartyMember;
+			pkt.event = static_cast<uint8_t>(v1);
+			pkt.result = static_cast<uint8_t>(v2);
 			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
+				std::memcpy(pkt.name, string, strnlen(string, sizeof(pkt.name) - 1));
 			}
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 			break;
 		}
 		case 5:
 		{
+			constexpr std::size_t name_size = hb::shared::limits::CharNameLen;
+			const uint8_t count = static_cast<uint8_t>(std::min<uint32_t>(v3, std::numeric_limits<uint8_t>::max()));
 			hb::net::PacketWriter writer;
-			// The names start at the struct's names member, byte 12, where 3.82 put them and the client reads them;
-			// the struct's own size (13) would put them one byte later.
-			constexpr std::size_t names_offset = offsetof(hb::net::PacketNotifyPartyList, names);
-			writer.Reserve(names_offset + (v3 * 11));
+			writer.Reserve(sizeof(hb::net::PacketNotifyPartyMembers) + (count * name_size));
 
-			hb::net::PacketNotifyPartyList head{};
+			hb::net::PacketNotifyPartyMembers head{};
 			head.header.msg_id = MsgId::Notify;
-			head.header.msg_type = msg_type;
-			head.type = static_cast<int16_t>(v1);
-			head.v2 = static_cast<int16_t>(v2);
-			head.count = static_cast<int16_t>(v3);
-			writer.AppendBytes(&head, names_offset);
-
-			if (string != 0 && v3 > 0) {
-				writer.AppendBytes(string, v3 * 11);
+			head.header.msg_type = Notify::PartyMembers;
+			head.count = (string != 0) ? count : 0;
+			writer.AppendBytes(&head, sizeof(head));
+			if (head.count > 0) {
+				writer.AppendBytes(string, head.count * name_size);
 			}
 
 			ret = m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
@@ -6458,13 +6678,11 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		}
 		default:
 		{
-			hb::net::PacketNotifyPartyBasic pkt{};
+			hb::net::PacketNotifyPartyResult pkt{};
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = msg_type;
-			pkt.type = static_cast<int16_t>(v1);
-			pkt.v2 = static_cast<int16_t>(v2);
-			pkt.v3 = static_cast<int16_t>(v3);
-			pkt.v4 = static_cast<int16_t>(v4);
+			pkt.event = static_cast<uint8_t>(v1);
+			pkt.result = static_cast<uint8_t>(v2);
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 			break;
 		}
@@ -6508,65 +6726,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-	case Notify::grand_magic_result:
-	{
-		hb::net::PacketWriter writer;
-		writer.Reserve(sizeof(hb::net::PacketNotifyGrandMagicResultHeader) + (v9 * 2));
-
-		auto* pkt = writer.Append<hb::net::PacketNotifyGrandMagicResultHeader>();
-		pkt->header.msg_id = MsgId::Notify;
-		pkt->header.msg_type = msg_type;
-		pkt->crashed_structures = static_cast<uint16_t>(v1);
-		pkt->structure_damage = static_cast<uint16_t>(v2);
-		pkt->casualities = static_cast<uint16_t>(v3);
-		if (string != 0) {
-			memcpy(pkt->map_name, string, sizeof(pkt->map_name));
-		}
-		pkt->active_structure = static_cast<uint16_t>(v4);
-		pkt->value_count = static_cast<uint16_t>(v9);
-
-		if (v9 > 0 && string2 != 0) {
-			writer.AppendBytes(string2 + 2, v9 * 2);
-		}
-
-		ret = m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-	}
-	break;
-
-	case Notify::MapStatusNext:
-	{
-		hb::net::PacketWriter writer;
-		writer.Reserve(sizeof(hb::net::PacketHeader) + v1);
-
-		auto* pkt = writer.Append<hb::net::PacketHeader>();
-		pkt->msg_id = MsgId::Notify;
-		pkt->msg_type = msg_type;
-
-		if (string != 0 && v1 > 0) {
-			writer.AppendBytes(string, v1);
-		}
-
-		ret = m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-	}
-	break;
-
-	case Notify::MapStatusLast:
-	{
-		hb::net::PacketWriter writer;
-		writer.Reserve(sizeof(hb::net::PacketHeader) + v1);
-
-		auto* pkt = writer.Append<hb::net::PacketHeader>();
-		pkt->msg_id = MsgId::Notify;
-		pkt->msg_type = msg_type;
-
-		if (string != 0 && v1 > 0) {
-			writer.AppendBytes(string, v1);
-		}
-
-		ret = m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
-	}
-	break;
-
 	case Notify::LockedMap:
 	{
 		hb::net::PacketNotifyLockedMap pkt{};
@@ -6593,22 +6752,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 			pkt.item_id = static_cast<int16_t>(v1 + 10000);
 		}
 		pkt.item_count = static_cast<int16_t>(v2);
-		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
-
-	case Notify::QuestReward:
-	{
-		hb::net::PacketNotifyQuestReward pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.who = static_cast<int16_t>(v1);
-		pkt.flag = static_cast<int16_t>(v2);
-		pkt.amount = static_cast<int32_t>(v3);
-		if (string != 0) {
-			memcpy(pkt.reward_name, string, sizeof(pkt.reward_name));
-		}
-		pkt.contribution = static_cast<int32_t>(v4);
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -6652,10 +6795,10 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		else {
-			hb::net::PacketNotifySimpleShort pkt{};
+			// every sender passed 0, so the value is gone
+			hb::net::PacketNotifyEmpty pkt{};
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = msg_type;
-			pkt.value = static_cast<int16_t>(v1);
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		break;
@@ -6756,19 +6899,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	case Notify::Crusade:
-	{
-		hb::net::PacketNotifyCrusade pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.crusade_mode = static_cast<int32_t>(v1);
-		pkt.crusade_duty = static_cast<int32_t>(v2);
-		pkt.v3 = static_cast<int32_t>(v3);
-		pkt.v4 = static_cast<int32_t>(v4);
-		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-	}
-	break;
-
 	case Notify::ConstructionPoint:
 	{
 		hb::net::PacketNotifyConstructionPoint pkt{};
@@ -6820,6 +6950,14 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 
 	case Notify::HeldenianStart:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
 	case Notify::NpcTalk:
 	{
 		hb::net::PacketNotifyNpcTalk pkt{};
@@ -6947,7 +7085,8 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 
 	case Notify::EnergySphereGoalIn:
 	{
-		hb::net::PacketNotifyEnergySphereGoalIn pkt{};
+		// v4 the carrier's resulting contribution, which the client sets
+		hb::net::PacketNotifyEnergySphereGoal pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.result = static_cast<int16_t>(v1);
@@ -6956,6 +7095,7 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		if (string != 0) {
 			memcpy(pkt.name, string, sizeof(pkt.name));
 		}
+		pkt.contribution = static_cast<int32_t>(v4);
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -7023,6 +7163,14 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	break;
 
 	case Notify::ItemSold:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
 	case Notify::ItemRepaired:
 	{
 		hb::net::PacketNotifyItemRepaired pkt{};
@@ -7037,30 +7185,24 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case Notify::RepairItemPrice:
 	case Notify::SellItemPrice:
 	{
+		// v1 the slot, v2 its durability, v3 the price, v4 the amount (sell only); the item name is not sent.
 		if (msg_type == Notify::RepairItemPrice) {
-			hb::net::PacketNotifyRepairItemPrice pkt{};
+			hb::net::PacketNotifyRepairQuote pkt{};
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = msg_type;
-			pkt.v1 = static_cast<uint32_t>(v1);
-			pkt.v2 = static_cast<uint32_t>(v2);
-			pkt.v3 = static_cast<uint32_t>(v3);
-			pkt.v4 = static_cast<uint32_t>(v4);
-			if (string != 0) {
-				memcpy(pkt.item_name, string, sizeof(pkt.item_name));
-			}
+			pkt.item_index = static_cast<uint8_t>(v1);
+			pkt.cur_durability = static_cast<uint16_t>(v2);
+			pkt.price = static_cast<uint32_t>(v3);
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		else {
-			hb::net::PacketNotifySellItemPrice pkt{};
+			hb::net::PacketNotifySellQuote pkt{};
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = msg_type;
-			pkt.v1 = static_cast<uint32_t>(v1);
-			pkt.v2 = static_cast<uint32_t>(v2);
-			pkt.v3 = static_cast<uint32_t>(v3);
-			pkt.v4 = static_cast<uint32_t>(v4);
-			if (string != 0) {
-				memcpy(pkt.item_name, string, sizeof(pkt.item_name));
-			}
+			pkt.item_index = static_cast<uint8_t>(v1);
+			pkt.cur_durability = static_cast<uint16_t>(v2);
+			pkt.price = static_cast<uint32_t>(v3);
+			pkt.amount = static_cast<uint32_t>(v4);
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		break;
@@ -7068,29 +7210,15 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 
 	case Notify::CannotRepairItem:
 	case Notify::CannotSellItem:
-		if (msg_type == Notify::CannotRepairItem) {
-			hb::net::PacketNotifyCannotRepairItem pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.item_index = static_cast<uint16_t>(v1);
-			pkt.reason = static_cast<uint16_t>(v2);
-			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
-			}
-			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-		else {
-			hb::net::PacketNotifyCannotSellItem pkt{};
-			pkt.header.msg_id = MsgId::Notify;
-			pkt.header.msg_type = msg_type;
-			pkt.item_index = static_cast<uint16_t>(v1);
-			pkt.reason = static_cast<uint16_t>(v2);
-			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
-			}
-			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
+	{
+		hb::net::PacketNotifyItemRefused pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.reason = static_cast<uint16_t>(v2);
+		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
+	}
 
 	case Notify::ShowMap:
 	{
@@ -7217,11 +7345,10 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 			ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		else {
-			hb::net::PacketNotifyCannotGiveItem pkt{};
+			hb::net::PacketNotifyGiveRefused pkt{};
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = msg_type;
 			pkt.item_index = static_cast<uint16_t>(v1);
-			pkt.amount = static_cast<int32_t>(v2);
 			if (string != 0) {
 				memcpy(pkt.name, string, sizeof(pkt.name));
 			}
@@ -7324,23 +7451,14 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
+	// v1 the equip position (no longer sent), v2 the slot.
 	case Notify::ItemReleased:
-	{
-		hb::net::PacketNotifyItemReleased pkt{};
-		pkt.header.msg_id = MsgId::Notify;
-		pkt.header.msg_type = msg_type;
-		pkt.equip_pos = static_cast<int16_t>(v1);
-		pkt.item_index = static_cast<int16_t>(v2);
-		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		break;
-	}
 	case Notify::ItemDurabilityEnd:
 	{
-		hb::net::PacketNotifyItemDurabilityEnd pkt{};
+		hb::net::PacketNotifyItemSlot pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		pkt.equip_pos = static_cast<int16_t>(v1);
-		pkt.item_index = static_cast<int16_t>(v2);
+		pkt.item_index = static_cast<uint16_t>(v2);
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -7409,10 +7527,8 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	break;
 
 	case Notify::ForceMasteryRefresh:
-	case Notify::StateChangeSuccess:	// 2003-04-14     .. wtf korean junk
 	{
-		
-		hb::net::PacketNotifyStateChangeSuccess pkt{};
+		hb::net::PacketNotifyMasterySnapshot pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 
@@ -7428,11 +7544,13 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
+	// The server's stats, level-up points and majestic points: the client applies no pending change of its own.
+	case Notify::StateChangeSuccess:
 	case Notify::ForceStatRefresh:
 	case Notify::SettingSuccess:
 	case Notify::LevelUp:
 	{
-		hb::net::PacketNotifyLevelUp pkt{};
+		hb::net::PacketNotifyStatSnapshot pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.level = m_client_list[to_h]->m_level;
@@ -7443,6 +7561,8 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		pkt.mag = m_client_list[to_h]->m_mag;
 		pkt.chr = m_client_list[to_h]->m_charisma;
 		pkt.attack_delay = m_client_list[to_h]->m_status.attack_delay;
+		pkt.levelup_points = static_cast<uint16_t>(std::max(m_client_list[to_h]->m_levelup_pool, 0));
+		pkt.majestic_points = static_cast<int32_t>(m_client_list[to_h]->m_gizon_item_upgrade_left);
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -8116,10 +8236,10 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 			m_client_list[client_h]->m_construction_point = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = m_crusade_guid;
-			send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, 0, 0, 0, -1);
+			send_crusade_contribution(client_h, 0);
 		}
 		m_client_list[client_h]->m_var = 1;
-		send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty, 0, 0);
+		send_crusade_state(client_h, m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty);
 	}
 	else if (m_is_heldenian_mode) {
 		summon_points = m_client_list[client_h]->m_charisma * 300;
@@ -8150,7 +8270,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 	else {
 		if (m_client_list[client_h]->m_crusade_guid == m_crusade_guid) {
 			if (m_client_list[client_h]->m_var == 1) {
-				send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, 0, 0, 0, -1);
+				send_crusade_contribution(client_h, 0);
 			}
 		}
 		else {
@@ -8381,6 +8501,7 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 
 	send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
 	send_notify_msg(0, client_h, Notify::StateChangeSuccess, 0, 0, 0, 0);
+	send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 }
 
 /// <summary>Runs the tile teleport checks (player state, enemy town, force recall, tile, level) and records an approval for the RequestTeleport that follows.</summary>
@@ -8392,21 +8513,21 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) {
-		send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport not available");
+		send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 		return;
 	}
 	if (m_client_list[client_h]->m_is_killed) {
-		send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport not available");
+		send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 		return;
 	}
 	if (m_client_list[client_h]->m_is_on_waiting_process) {
-		send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport not available");
+		send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 		return;
 	}
 
 	if ((m_map_list[m_client_list[client_h]->m_map_index]->m_is_recall_impossible) &&
 		(m_client_list[client_h]->m_is_killed == false) && (m_is_apocalypse_mode) && (m_client_list[client_h]->m_hp > 0)) {
-		send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
+		send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::recall_forbidden, 0, 0, 0);
 		return;
 	}
 
@@ -8416,14 +8537,14 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 			&& (m_client_list[client_h]->m_time_left_force_recall > 0)
 			&& (memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "aresden", 7) == 0)
 			&& (m_is_crusade_mode == false)) {
-			send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport not available");
+			send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 			return;
 		}
 		if ((memcmp(m_client_list[client_h]->m_location, "aresden", 7) == 0)
 			&& (m_client_list[client_h]->m_time_left_force_recall > 0)
 			&& (memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)
 			&& (m_is_crusade_mode == false)) {
-			send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport not available");
+			send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 			return;
 		}
 	}
@@ -8447,6 +8568,7 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 	}
 	if (!ret_ok) {
 		send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "No teleport at this location");
+		send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 		return;
 	}
 
@@ -8475,6 +8597,7 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 			std::snprintf(msg, sizeof(msg), "You must be at least level %d to enter this area.",
 				m_map_list[dest_map_index]->m_level_requirement);
 			send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+			send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 			return;
 		}
 		if ((m_map_list[dest_map_index]->m_upper_level_limit != 0) &&
@@ -8483,6 +8606,7 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 			std::snprintf(msg, sizeof(msg), "Your level is too high to enter this area. (Max level: %d)",
 				m_map_list[dest_map_index]->m_upper_level_limit);
 			send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, msg);
+			send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
 			return;
 		}
 	}
@@ -9904,7 +10028,22 @@ void CGame::join_party_handler(int client_h, int v1, const char* member_name)
 
 	switch (v1) {
 	case 0:
-		request_delete_party_handler(client_h);
+		// RequestPartyLeave: leave the party, or withdraw a join request still pending (once RequestAcceptJoinParty 2)
+		if (m_client_list[client_h]->m_party_id != 0) {
+			request_delete_party_handler(client_h);
+		}
+		else {
+			const int iH = m_client_list[client_h]->m_req_join_party_client_h;
+			if ((m_client_list[iH] != 0) && (m_client_list[iH]->m_req_join_party_client_h == client_h) &&
+				(hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) == 0)) {
+				m_client_list[iH]->m_req_join_party_client_h = 0;
+				std::memset(m_client_list[iH]->m_req_join_party_name, 0, sizeof(m_client_list[iH]->m_req_join_party_name));
+			}
+
+			m_client_list[client_h]->m_party_status = PartyStatus::Null;
+			m_client_list[client_h]->m_req_join_party_client_h = 0;
+			std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
+		}
 		break;
 
 	case 1:
@@ -11043,19 +11182,18 @@ void CGame::show_client_msg(int client_h, char* pMsg)
 	char temp[256];
 	std::memset(temp, 0, sizeof(temp));
 
-	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatMsg*>(temp);
+	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatRelayHeader*>(temp);
 	chatPkt.header.msg_id = MsgId::CommandChatMsg;
 	chatPkt.header.msg_type = 0;
-	chatPkt.reserved1 = 0;
-	chatPkt.reserved2 = 0;
 	std::memcpy(chatPkt.name, "HGServer", 8);
 	chatPkt.chat_type = 10;
 
 	size_t msg_size = strlen(pMsg);
 	if (msg_size > 50) msg_size = 50;
-	memcpy(temp + sizeof(hb::net::PacketChatMsg), pMsg, msg_size);
+	memcpy(temp + sizeof(hb::net::PacketChatRelayHeader), pMsg, msg_size);
 
-	m_client_list[client_h]->m_socket->send_msg(temp, msg_size + sizeof(hb::net::PacketChatMsg));
+	// the terminator goes too (temp is zeroed)
+	m_client_list[client_h]->m_socket->send_msg(temp, msg_size + 1 + sizeof(hb::net::PacketChatRelayHeader));
 }
 
 /*
@@ -11679,26 +11817,6 @@ void CGame::request_accept_join_party_handler(int client_h, int result)
 			}
 			else {
 			}
-		}
-		break;
-
-	case 2:
-		if ((m_client_list[client_h]->m_party_id != 0) && (m_client_list[client_h]->m_party_status == PartyStatus::Confirm)) {
-			request_dismiss_party_handler(client_h);
-		}
-		else {
-			iH = m_client_list[client_h]->m_req_join_party_client_h;
-
-			if ((m_client_list[iH] != 0) && (m_client_list[iH]->m_req_join_party_client_h == client_h) &&
-				(hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) == 0)) {
-				m_client_list[iH]->m_req_join_party_client_h = 0;
-				std::memset(m_client_list[iH]->m_req_join_party_name, 0, sizeof(m_client_list[iH]->m_req_join_party_name));
-			}
-
-			m_client_list[client_h]->m_party_id = 0;
-			m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			m_client_list[client_h]->m_req_join_party_client_h = 0;
-			std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
 		}
 		break;
 	}
@@ -12358,7 +12476,7 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 		m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 		return;
 	}
-	const auto* req = packet_or_refuse<hb::net::PacketRequestAngel>(client_h, data, msg_size);
+	const auto* req = packet_or_refuse<hb::net::PacketRequestAngelPendant>(client_h, data, msg_size);
 	if (!req) return;
 	angel = req->angel_id;
 

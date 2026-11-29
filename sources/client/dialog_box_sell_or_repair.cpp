@@ -158,11 +158,9 @@ bool DialogBox_SellOrRepair::on_click()
 		if (mouse_in(btn_confirm)) {
 			if (cfg)
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::ReqSellItemConfirm, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-				pkt.v1 = m_item_index;
-				pkt.v2 = m_item_count;
-				pkt.v3 = m_secondary_price;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ReqSellItemConfirm);
+				pkt.item_index = static_cast<uint8_t>(m_item_index);
+				pkt.amount = m_item_count;
 				m_game->send_game_packet(pkt);
 			}
 			m_mode = mode::sell_pending;
@@ -182,9 +180,8 @@ bool DialogBox_SellOrRepair::on_click()
 		if (mouse_in(btn_confirm)) {
 			if (cfg)
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::ReqRepairItemConfirm, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-				pkt.v1 = m_item_index;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::ReqRepairItemConfirm);
+				pkt.item_index = static_cast<uint8_t>(m_item_index);
 				m_game->send_game_packet(pkt);
 			}
 			m_mode = mode::repair_pending;

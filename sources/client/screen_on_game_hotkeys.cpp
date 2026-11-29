@@ -273,7 +273,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		return true;
 	case KeyCode::Home:
 		if (GameModeManager::get_mode() == GameMode::MainGame)
-			m_game->send_game_packet(hb::net::make_common_command(CommonType::ToggleSafeAttackMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ToggleSafeAttackMode));
 		return true;
 	case KeyCode::Escape:
 		hotkey_escape();
@@ -340,8 +340,9 @@ void Screen_OnGame::hotkey_use_health_potion()
 			if (cfg && cfg->get_item_type() == hb::shared::item::item_type::consumable && cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::HP)
 			{
 				{
-					auto pkt = hb::net::make_common_command(CommonType::ReqUseItem, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-					pkt.v1 = i;
+					auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
+					pkt.item_index = static_cast<uint8_t>(i);
+					pkt.dest_item_index = -1;
 					m_game->send_game_packet(pkt);
 				}
 				inventory_manager::get().lock_item(i);
@@ -374,8 +375,9 @@ void Screen_OnGame::hotkey_use_mana_potion()
 			if (cfg && cfg->get_item_type() == hb::shared::item::item_type::consumable && cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::MP)
 			{
 				{
-					auto pkt = hb::net::make_common_command(CommonType::ReqUseItem, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-					pkt.v1 = i;
+					auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
+					pkt.item_index = static_cast<uint8_t>(i);
+					pkt.dest_item_index = -1;
 					m_game->send_game_packet(pkt);
 				}
 				inventory_manager::get().lock_item(i);
@@ -400,7 +402,7 @@ void Screen_OnGame::hotkey_tab_toggle_combat()
 			m_game->m_cur_focus++;
 			if (m_game->m_cur_focus > m_game->m_max_focus) m_game->m_cur_focus = 1;
 		}
-		m_game->send_game_packet(hb::net::make_common_command(CommonType::ToggleCombatMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+		m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ToggleCombatMode));
 	}
 }
 
@@ -439,7 +441,7 @@ void Screen_OnGame::hotkey_special_ability()
 	if (m_game->m_player->m_is_special_ability_enabled == true)
 	{
 		if (m_game->m_player->m_special_ability_type != 0) {
-			m_game->send_game_packet(hb::net::make_common_command(CommonType::RequestActivateSpecAbility, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
+			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestActivateSpecAbility));
 			m_game->m_player->m_is_special_ability_enabled = false;
 		}
 		else m_game->add_event_list(ON_KEY_UP26, 10);

@@ -208,8 +208,8 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
     {
         m_upgrade_start_time = 0;
         {
-        	auto pkt = hb::net::make_common_command(CommonType::UpgradeItem, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-        	pkt.v1 = item_index;
+        	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemIndex>(CommonType::UpgradeItem);
+        	pkt.item_index = static_cast<uint8_t>(item_index);
         	m_game->send_game_packet(pkt);
         }
     }

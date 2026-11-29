@@ -248,12 +248,7 @@ bool DialogBox_Party::on_click()
 
 		if (m_game->on_game()->m_party_status != 0) {
 			if (mouse_in(link_members)) {
-				{
-					auto pkt = hb::net::make_common_command_str(CommonType::RequestJoinParty, player().m_player_x, player().m_player_y);
-					pkt.v1 = 2;
-					std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_game->m_mc_name.c_str());
-					send_game_packet(pkt);
-				}
+				send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyMembers));
 				m_mode = mode::member_list;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 				return true;
@@ -269,9 +264,8 @@ bool DialogBox_Party::on_click()
 	case mode::invited:
 		if (mouse_in(btn_left)) {
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestAcceptJoinParty, player().m_player_x, player().m_player_y);
-				pkt.v1 = 1;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_leader_name);
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestAnswer>(CommonType::RequestAcceptJoinParty);
+				pkt.accept = 1;
 				send_game_packet(pkt);
 			}
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
@@ -281,8 +275,8 @@ bool DialogBox_Party::on_click()
 
 		if (mouse_in(btn_right)) {
 			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestAcceptJoinParty, player().m_player_x, player().m_player_y);
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_leader_name);
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestAnswer>(CommonType::RequestAcceptJoinParty);
+				pkt.accept = 0;
 				send_game_packet(pkt);
 			}
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
@@ -302,12 +296,7 @@ bool DialogBox_Party::on_click()
 	case mode::join_requested:
 		if (mouse_in(btn_right)) {
 			m_mode = mode::main_menu;
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestAcceptJoinParty, player().m_player_x, player().m_player_y);
-				pkt.v1 = 2;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_leader_name);
-				send_game_packet(pkt);
-			}
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyLeave));
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
@@ -329,11 +318,7 @@ bool DialogBox_Party::on_click()
 
 	case mode::confirm_leave:
 		if (mouse_in(btn_left)) {
-			{
-				auto pkt = hb::net::make_common_command_str(CommonType::RequestJoinParty, player().m_player_x, player().m_player_y);
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_game->m_mc_name.c_str());
-				send_game_packet(pkt);
-			}
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyLeave));
 			m_mode = mode::leaving;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;

@@ -2279,7 +2279,7 @@ void CEntityManager::npc_magic_pay_and_show(npc_cast_context& c)
 	if (m_npc_list[c.npc_h]->m_mana < 0)
 		m_npc_list[c.npc_h]->m_mana = 0;
 
-	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, m_npc_list[c.npc_h]->m_map_index,
+	m_game->send_magic_effect_event(m_npc_list[c.npc_h]->m_map_index,
 		m_npc_list[c.npc_h]->m_x, m_npc_list[c.npc_h]->m_y, c.dX, c.dY, (c.type + 100), m_npc_list[c.npc_h]->m_type);
 }
 

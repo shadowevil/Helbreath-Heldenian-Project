@@ -9,13 +9,18 @@
 #include "audio_manager.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
+#include "packet/shared_packets.h"
+#include <cstdio>
 #include <string>
 #include <string_view>
+
+using namespace hb::shared::net;
 
 Overlay_LogResMsg::Overlay_LogResMsg(CGame* game)
     : IGameScreen(game)
     , m_cReturnDest('1')
     , m_cMsgCode('1')
+    , m_reason(0)
 {
 }
 
@@ -23,6 +28,7 @@ void Overlay_LogResMsg::on_initialize()
 {
     m_cReturnDest = m_game->m_msg[0];
     m_cMsgCode = m_game->m_msg[1];
+    m_reason = (m_game->m_msg[2] >= '1' && m_game->m_msg[2] <= '7') ? static_cast<uint8_t>(m_game->m_msg[2] - '0') : 0;
 
     audio_manager::get().stop_sound(sound_type::effect, 38);
 
@@ -128,6 +134,32 @@ static std::string_view message_title(char code)
 	}
 }
 
+/// <summary>The player-facing line for a login_fail_reason; null for none and for a value this client does not know.</summary>
+/// <tags>login, reason, message, protocol 5</tags>
+static const char* reason_text(uint8_t reason)
+{
+	switch (reason)
+	{
+	case login_fail_reason::name_taken: return "That name is already taken.";
+	case login_fail_reason::invalid_name: return "That name is not allowed.";
+	case login_fail_reason::invalid_stats: return "The character's stats are not valid.";
+	case login_fail_reason::invalid_class: return "That class cannot be chosen.";
+	case login_fail_reason::wrong_password: return "The current password is not correct.";
+	case login_fail_reason::passwords_differ: return "The new password and its confirmation differ.";
+	case login_fail_reason::server_error: return "The server could not finish this. Try again later.";
+	default: return nullptr;
+	}
+}
+
+void show_log_result(CGame* game, const char* dest_and_code, char* data, uint32_t msg_size)
+{
+    const auto* result = hb::net::PacketCast<hb::net::PacketLogResult>(data, msg_size);
+    const uint8_t reason = result ? result->reason : static_cast<uint8_t>(login_fail_reason::none);
+    std::snprintf(game->m_msg, sizeof(game->m_msg), "%.2s%c", dest_and_code,
+        (reason >= login_fail_reason::name_taken && reason <= login_fail_reason::server_error) ? static_cast<char>('0' + reason) : '0');
+    game->change_game_mode(GameMode::LogResMsg);
+}
+
 void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
 {
     switch (m_cMsgCode)
@@ -180,6 +212,9 @@ void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Please ! Try Other World Server");
         break;
     }
+
+    if (const char* reason = reason_text(m_reason))
+        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, reason);
 }
 
 void Overlay_LogResMsg::on_render()

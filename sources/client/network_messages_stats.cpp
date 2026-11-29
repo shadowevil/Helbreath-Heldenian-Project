@@ -123,25 +123,15 @@ namespace NetworkMessageHandlers {
 
 	void HandleLevelUp(CGame* game, char* data, uint32_t msg_size)
 	{
-		int prev_level;
 		std::string txt;
 
-		prev_level = game->m_player->m_level;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 		if (!pkt) return;
 
-		game->m_player->m_level = pkt->level;
-		game->m_player->m_str = pkt->str;
-		game->m_player->m_vit = pkt->vit;
-		game->m_player->m_dex = pkt->dex;
-		game->m_player->m_int = pkt->intel;
-		game->m_player->m_mag = pkt->mag;
-		game->m_player->m_charisma = pkt->chr;
+		apply_stat_snapshot(game, *pkt);
 
 		// Reset exp so the subsequent Notify::Exp (with remainder) shows as an increase, not a decrease
 		game->m_player->m_exp = 0;
-
-		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
 
 		txt = std::format(NOTIFYMSG_LEVELUP1, game->m_player->m_level);
 		game->add_event_list(txt.c_str(), 10);
@@ -173,17 +163,8 @@ namespace NetworkMessageHandlers {
 
 	void HandleForceStatRefresh(CGame* game, char* data, uint32_t msg_size)
 	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLevelUp>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 		if (!pkt) return;
-
-		game->m_player->m_level = pkt->level;
-		game->m_player->m_str = pkt->str;
-		game->m_player->m_vit = pkt->vit;
-		game->m_player->m_dex = pkt->dex;
-		game->m_player->m_int = pkt->intel;
-		game->m_player->m_mag = pkt->mag;
-		game->m_player->m_charisma = pkt->chr;
-		game->m_player->m_playerStatus.attack_delay = pkt->attack_delay;
-		game->m_player->m_lu_str = game->m_player->m_lu_vit = game->m_player->m_lu_dex = game->m_player->m_lu_int = game->m_player->m_lu_mag = game->m_player->m_lu_char = 0;
+		apply_stat_snapshot(game, *pkt);
 	}
 } // namespace NetworkMessageHandlers

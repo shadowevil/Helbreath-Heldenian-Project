@@ -189,10 +189,9 @@ bool DialogBox_CommandHallMenu::on_click()
 			m_mode = mode::teleport;
 			teleport_manager::get().set_map_count(-1);
 			{
-			hb::net::PacketRequestName20 req{};
+			hb::net::PacketRequestHeaderOnly req{};
 			req.header.msg_id = MsgId::RequestHeldenianTpList;
 			req.header.msg_type = 0;
-			std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
 			send_game_packet(req);
 		}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -269,7 +268,7 @@ bool DialogBox_CommandHallMenu::on_click()
 		if (mouse_in(link_take_flag)
 			&& (player().m_enemy_kill_count >= 3))
 		{
-			send_game_packet(hb::net::make_common_command(CommonType::ReqGetOccupyFlag, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ReqGetOccupyFlag));
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		break;
@@ -279,10 +278,9 @@ bool DialogBox_CommandHallMenu::on_click()
 			&& (m_game->on_game()->m_gizon_item_upgrade_left >= 5))
 		{
 			{
-				hb::net::PacketRequestAngel req{};
+				hb::net::PacketRequestAngelPendant req{};
 				req.header.msg_id = MsgId::RequestAngel;
 				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
 				req.angel_id = 1;
 				send_game_packet(req);
 			}
@@ -292,10 +290,9 @@ bool DialogBox_CommandHallMenu::on_click()
 			&& (m_game->on_game()->m_gizon_item_upgrade_left >= 5))
 		{
 			{
-				hb::net::PacketRequestAngel req{};
+				hb::net::PacketRequestAngelPendant req{};
 				req.header.msg_id = MsgId::RequestAngel;
 				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
 				req.angel_id = 2;
 				send_game_packet(req);
 			}
@@ -305,10 +302,9 @@ bool DialogBox_CommandHallMenu::on_click()
 			&& (m_game->on_game()->m_gizon_item_upgrade_left >= 5))
 		{
 			{
-				hb::net::PacketRequestAngel req{};
+				hb::net::PacketRequestAngelPendant req{};
 				req.header.msg_id = MsgId::RequestAngel;
 				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
 				req.angel_id = 3;
 				send_game_packet(req);
 			}
@@ -318,10 +314,9 @@ bool DialogBox_CommandHallMenu::on_click()
 			&& (m_game->on_game()->m_gizon_item_upgrade_left >= 5))
 		{
 			{
-				hb::net::PacketRequestAngel req{};
+				hb::net::PacketRequestAngelPendant req{};
 				req.header.msg_id = MsgId::RequestAngel;
 				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
 				req.angel_id = 4;
 				send_game_packet(req);
 			}

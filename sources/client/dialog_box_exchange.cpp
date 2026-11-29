@@ -241,7 +241,7 @@ bool DialogBox_Exchange::on_click()
 			&& (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ConfirmExchange) == false)) {
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Exchange);
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Map);
-			send_game_packet(hb::net::make_common_command(CommonType::cancel_exchange_item, player().m_player_x, player().m_player_y));
+			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::cancel_exchange_item));
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
 		}
@@ -293,9 +293,9 @@ bool DialogBox_Exchange::on_item_drop()
 		m_slots[slot].inv_slot = item_id;
 		inventory_manager::get().lock_item(item_id);
 		{
-			auto pkt = hb::net::make_common_command(CommonType::set_exchange_item, player().m_player_x, player().m_player_y);
-			pkt.v1 = item_id;
-			pkt.v2 = 1;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::set_exchange_item);
+			pkt.item_index = static_cast<uint8_t>(item_id);
+			pkt.amount = 1;
 			send_game_packet(pkt);
 		}
 	}

@@ -17,95 +17,78 @@
 namespace NetworkMessageHandlers {
 	void HandleCrusade(CGame* game, char* data, uint32_t msg_size)
 	{
-		int v1, v2, v3, v4;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusade>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusadeState>(data, msg_size);
 		if (!pkt) return;
-		v1 = pkt->crusade_mode;
-		v2 = pkt->crusade_duty;
-		v3 = pkt->v3;
-		v4 = pkt->v4;
+		const bool active = (pkt->active != 0);
+		const int duty = pkt->duty;
 
 		if (game->on_game()->m_is_crusade_mode == false)
 		{
-			if (v1 != 0) // begin crusade
+			if (active) // begin crusade
 			{
 				game->on_game()->m_is_crusade_mode = true;
-				game->m_player->m_crusade_duty = v2;
+				game->m_player->m_crusade_duty = duty;
 				if ((game->m_player->m_crusade_duty != 3) && (game->m_player->m_citizen == true))
 					game->request_map_status("middleland", 3);
 				if (game->m_player->m_crusade_duty != 0)
-					game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 2, v2, 0);
+					game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 2, duty, 0);
 				else game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 1, 0, 0);
-				
+
 				if (game->m_player->m_citizen == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, LOGICAL_WIDTH(), 0, 0);
 				else if (game->m_player->m_aresden == true) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 801, 0, 0);
 				else if (game->m_player->m_aresden == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 802, 0, 0);
-				
+
 				if (game->m_player->m_citizen == false) game->set_top_msg(NOTIFY_MSG_CRUSADESTART_NONE, 10);
 				else if (game->m_game_msg_list[9]) game->set_top_msg(game->m_game_msg_list[9]->m_pMsg, 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
-			if (v3 != 0) // Crusade finished, show XP result screen
-			{
-				game->crusade_contribution_result(v3);
-			}
-			if (v4 == -1) // The crusade you played in was finished.
-			{
-				game->crusade_contribution_result(0); 
-			}
 		}
 		else
 		{
-			if (v1 == 0) // crusade finished show result (1st result: winner)
+			if (!active) // crusade finished: the winner arrives as CrusadeResult
 			{
 				game->on_game()->m_is_crusade_mode = false;
 				game->m_player->m_crusade_duty = 0;
-				game->crusade_war_result(v4);
 				if (game->m_game_msg_list[57]) game->set_top_msg(game->m_game_msg_list[57]->m_pMsg, 8);
 			}
-			else
+			else if (game->m_player->m_crusade_duty != duty)
 			{
-				if (game->m_player->m_crusade_duty != v2)
-				{
-					game->m_player->m_crusade_duty = v2;
-					game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 2, v2, 0);
-					audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-				}
-			}
-			if (v4 == -1)
-			{
-				game->crusade_contribution_result(0); 
+				game->m_player->m_crusade_duty = duty;
+				game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 2, duty, 0);
+				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
 		}
 	}
 
+	void HandleCrusadeResult(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusadeResult>(data, msg_size);
+		if (!pkt) return;
+		game->crusade_war_result(pkt->winner_side);
+	}
+
+	void HandleCrusadeContribution(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCrusadeContribution>(data, msg_size);
+		if (!pkt) return;
+		game->crusade_contribution_result(pkt->contribution);
+	}
+
 	void HandleGrandMagicResult(CGame* game, char* data, uint32_t msg_size)
 	{
-		char txt[120]{};
-		int v1, v2, v3, v4, v5, v6, v7, v8, v9;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGrandMagicResultHeader>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGrandMagicReport>(data, msg_size);
 		if (!pkt) return;
-		v1 = pkt->crashed_structures;
-		v2 = pkt->structure_damage;
-		v3 = pkt->casualities;
+		char txt[hb::shared::limits::MapNameLen + 1]{};
 		memcpy(txt, pkt->map_name, sizeof(pkt->map_name));
-		v4 = pkt->active_structure;
-		// value_count uint16 values follow the header; only those that arrived are read (HH-0211).
-		const std::size_t arrived = (msg_size - sizeof(hb::net::PacketNotifyGrandMagicResultHeader)) / sizeof(uint16_t);
-		v5 = static_cast<int>(std::min<std::size_t>(pkt->value_count, arrived));
-		int values[4]{};
-		for (int i = 0; i < v5 && i < 4; i++)
-		{
-			uint16_t value = 0;
-			memcpy(&value, data + sizeof(hb::net::PacketNotifyGrandMagicResultHeader) + i * sizeof(uint16_t), sizeof(value));
-			values[i] = value;
-		}
-		v6 = values[0];
-		v7 = values[1];
-		v8 = values[2];
-		v9 = values[3];
 
-		game->grand_magic_result(txt, v1, v2, v3, v4, v6, v7, v8, v9);
+		// Only the strike points the server set are read; the rest stay 0.
+		int values[4]{};
+		const int set_points = std::min<int>(pkt->strike_point_count, 4);
+		for (int i = 0; i < set_points; i++)
+			values[i] = pkt->structure_hp[i];
+
+		game->grand_magic_result(txt, pkt->crashed_structures, pkt->structure_damage, pkt->casualties,
+			pkt->active_structures, values[0], values[1], values[2], values[3]);
 	}
 
 	void HandleMeteorStrikeComing(CGame* game, char* data, uint32_t msg_size)
@@ -204,12 +187,11 @@ namespace NetworkMessageHandlers {
 
 	void HandleEnergySphereGoalIn(CGame* game, char* data, uint32_t msg_size)
 	{
-		int v1, v2, v3;
+		int v2, v3;
 		char name[120]{};
 		std::string txt;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereGoalIn>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereGoal>(data, msg_size);
 		if (!pkt) return;
-		v1 = pkt->result;
 		v2 = pkt->side;
 		v3 = pkt->goal;
 		memcpy(name, pkt->name, sizeof(pkt->name));
@@ -220,9 +202,8 @@ namespace NetworkMessageHandlers {
 			if (strcmp(name, game->m_player->m_player_name.c_str()) == 0)
 			{
 				game->add_event_list(NOTIFY_MSG_HANDLER33, 10);
-				game->m_player->m_contribution += v1;
+				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
 				game->m_contribution_price = 0;
-				if (game->m_player->m_contribution < 0) game->m_player->m_contribution = 0;
 			}
 			else {
 				if (game->m_player->m_aresden == true) txt = std::format(NOTIFY_MSG_HANDLER34, name);
@@ -248,8 +229,7 @@ namespace NetworkMessageHandlers {
 					break;
 				}
 				game->add_event_list(NOTIFY_MSG_HANDLER35, 10);
-				game->m_player->m_contribution += 5;
-				if (game->m_player->m_contribution < 0) game->m_player->m_contribution = 0;
+				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
 			}
 			else
 			{

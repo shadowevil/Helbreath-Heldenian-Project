@@ -4,6 +4,7 @@
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_map.h"
+#include "screen_on_game.h"
 #include "audio_manager.h"
 #include <cstdio>
 #include <cstring>
@@ -11,14 +12,39 @@
 #include <string>
 
 namespace NetworkMessageHandlers {
+	/// <summary>Stores one page of the crusade structure list; the last page clears the entries after it.</summary>
+	/// <tags>crusade, map status, structures, guide map, protocol 5</tags>
+	/// <remarks>The page's entries fill the structure list from first_index. A message too short for them, or whose run leaves the list, is ignored.</remarks>
 	void HandleMapStatusNext(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_map_status_info(data, msg_size, false);
-	}
+		const auto* page = hb::net::PacketCast<hb::net::PacketNotifyCrusadeMapPage>(data, msg_size);
+		if (!page) return;
+		int index = page->first_index;
+		const int count = page->count;
+		if (index < 0 || index + count > hb::shared::limits::MaxCrusadeStructures
+			|| msg_size < sizeof(hb::net::PacketNotifyCrusadeMapPage) + static_cast<std::size_t>(count) * sizeof(hb::net::PacketNotifyMapStatusEntry)) return;
+		game->m_status_map_name.assign(page->map_name, strnlen(page->map_name, sizeof(page->map_name)));
 
-	void HandleMapStatusLast(CGame* game, char* data, uint32_t msg_size)
-	{
-		game->add_map_status_info(data, msg_size, true);
+		auto& structures = game->on_game()->m_crusade_structure_info;
+		const auto* entries = reinterpret_cast<const hb::net::PacketNotifyMapStatusEntry*>(page + 1);
+		for (int i = 0; i < count; i++, index++)
+		{
+			structures[index].type = entries[i].type;
+			structures[index].x = entries[i].x;
+			structures[index].y = entries[i].y;
+			structures[index].side = entries[i].side;
+		}
+
+		if (page->is_last != 0)
+		{
+			for (; index < hb::shared::limits::MaxCrusadeStructures; index++)
+			{
+				structures[index].type = 0;
+				structures[index].x = 0;
+				structures[index].y = 0;
+				structures[index].side = 0;
+			}
+		}
 	}
 
 	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size)

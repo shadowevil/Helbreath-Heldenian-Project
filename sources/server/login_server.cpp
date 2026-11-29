@@ -231,17 +231,17 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 		char* cp2 = data;
 		push(cp2, (int)chars.size());
 		get_char_list(name, cp2, chars);
-		send_login_msg(LogResMsg::Confirm, LogResMsg::Confirm, data, cp2 - data, h);
+		send_login_msg(MsgId::ResponseLog, LogResMsg::Confirm, data, cp2 - data, h);
 		break;
 	}
 
 	case LogIn::NoAcc:
-		send_login_msg(LogResMsg::NotExistingAccount, LogResMsg::NotExistingAccount, 0, 0, h);
+		send_login_result(LogResMsg::NotExistingAccount, login_fail_reason::none, h);
 		hb::logger::log("Account not found");
 		break;
 
 	case LogIn::NoPass:
-		send_login_msg(LogResMsg::PasswordMismatch, LogResMsg::PasswordMismatch, 0, 0, h);
+		send_login_result(LogResMsg::PasswordMismatch, login_fail_reason::none, h);
 		hb::logger::log("Password mismatch");
 		break;
 	}
@@ -412,7 +412,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 			hb::logger::warn<hb::log_channel::security>(
 				"Invalid creation stats from account '{}': total={} expected={} stats=({},{},{},{},{},{})",
 				acc, total, expected_total, (int)str, (int)vit, (int)dex, (int)intl, (int)mag, (int)chr);
-			send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+			send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_stats, h);
 			return;
 		}
 	}
@@ -432,13 +432,13 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 
 	if (character_name_exists_globally(name)) {
 		hb::logger::log("Character name '{}' already exists globally", name);
-		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::name_taken, h);
 		return;
 	}
 
 	for (const auto& entry : chars) {
 		if (hb_strnicmp(entry.character_name, name, hb::shared::limits::CharNameLen - 1) == 0) {
-			send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+			send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::name_taken, h);
 			return;
 		}
 	}
@@ -449,13 +449,13 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	{
 		hb::logger::warn<hb::log_channel::security>(
 			"Invalid class_type {} from account '{}'", player_class, acc);
-		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_class, h);
 		return;
 	}
 
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
-		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -463,7 +463,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	// acc was lowercased earlier but the accounts table may store original case.
 	account_record storedAccount = {};
 	if (!load_account_record(db, acc, storedAccount)) {
-		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -661,7 +661,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	}
 
 	if (!ok) {
-		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -680,7 +680,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	push(cp2, name, hb::shared::limits::CharNameLen);
 	push(cp2, (int)chars.size());
 	get_char_list(acc, cp2, chars);
-	send_login_msg(LogResMsg::NewCharacterCreated, LogResMsg::NewCharacterCreated, resp_data, cp2 - resp_data, h);
+	send_login_msg(MsgId::ResponseLog, LogResMsg::NewCharacterCreated, resp_data, cp2 - resp_data, h);
 }
 
 void LoginServer::delete_character(int h, char* data, size_t msg_size)
@@ -742,7 +742,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	char* cp2 = resp_data;
 	push(cp2, (int)chars.size());
 	get_char_list(acc, cp2, chars);
-	send_login_msg(LogResMsg::CharacterDeleted, LogResMsg::CharacterDeleted, resp_data, cp2 - resp_data, h);
+	send_login_msg(MsgId::ResponseLog, LogResMsg::CharacterDeleted, resp_data, cp2 - resp_data, h);
 }
 
 void LoginServer::change_password(int h, char* data, size_t msg_size)
@@ -770,18 +770,18 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
 	if (status != LogIn::Ok) {
-		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::wrong_password, h);
 		return;
 	}
 
 	if (string(new_pw) != new_pw_conf) {
-		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::passwords_differ, h);
 		return;
 	}
 
 	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
 	if (db == nullptr) {
-		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -789,15 +789,15 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	char newHash[PasswordHash::HashHexLen] = {};
 	if (!PasswordHash::GenerateSalt(newSalt, sizeof(newSalt)) ||
 		!PasswordHash::HashPassword(new_pw, newSalt, newHash, sizeof(newHash))) {
-		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::server_error, h);
 		return;
 	}
 
 	if (update_account_password(db, acc, newHash, newSalt)) {
-		send_login_msg(LogResMsg::PasswordChangeSuccess, LogResMsg::PasswordChangeSuccess, 0, 0, h);
+		send_login_result(LogResMsg::PasswordChangeSuccess, login_fail_reason::none, h);
 	}
 	else {
-		send_login_msg(LogResMsg::PasswordChangeFail, LogResMsg::PasswordChangeFail, 0, 0, h);
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::server_error, h);
 	}
 }
 
@@ -833,13 +833,13 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 
 	if (account_name_exists(name)) {
 		hb::logger::log("Account creation failed: '{}' already exists", name);
-		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::name_taken, h);
 		return;
 	}
 
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
-		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -850,7 +850,7 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	char hash[PasswordHash::HashHexLen] = {};
 	if (!PasswordHash::GenerateSalt(salt, sizeof(salt)) ||
 		!PasswordHash::HashPassword(password, salt, hash, sizeof(hash))) {
-		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
 	std::snprintf(acct_data.password_hash, sizeof(acct_data.password_hash), "%s", hash);
@@ -864,11 +864,11 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	std::snprintf(acct_data.last_ip, sizeof(acct_data.last_ip), "%s", G_pGame->_lclients[h]->ip);
 
 	if (!insert_account_record(db, acct_data)) {
-		send_login_msg(LogResMsg::NewAccountFailed, LogResMsg::NewAccountFailed, 0, 0, h);
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
-	send_login_msg(LogResMsg::NewAccountCreated, LogResMsg::NewAccountCreated, 0, 0, h);
+	send_login_result(LogResMsg::NewAccountCreated, login_fail_reason::none, h);
 }
 
 void LoginServer::send_login_msg(uint32_t msg_id, uint16_t msg_type, char* data, size_t sz, int h)
@@ -908,6 +908,14 @@ void LoginServer::send_login_msg(uint32_t msg_id, uint16_t msg_type, char* data,
 			return;
 		}
 	}
+}
+
+void LoginServer::send_login_result(uint16_t code, uint8_t reason, int h)
+{
+	hb::net::PacketLogResult pkt{};
+	pkt.reason = reason;
+	send_login_msg(MsgId::ResponseLog, code, reinterpret_cast<char*>(&pkt) + sizeof(pkt.header),
+		sizeof(pkt) - sizeof(pkt.header), h);
 }
 
 void LoginServer::send_balance_config(int h)
@@ -992,27 +1000,25 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 {
 
 	char name[hb::shared::limits::CharNameLen] = {};
-	char map_name[11] = {};
 	char acc[hb::shared::limits::AccountNameLen] = {};
 	char pass[hb::shared::limits::AccountPassLen] = {};
-	int lvl;
 	char ws_name[31] = {};
 
 	version_refusal refusal;
-	const auto* req = admit_versioned_request<hb::net::EnterGameRequest>(data, msg_size, refusal);
+	const auto* req = admit_versioned_request<hb::net::PacketRequestEnterGame>(data, msg_size, refusal);
 	if (!req)
 	{
 		refuse_version(*this, h, "enter-game", refusal);
 		return;
 	}
 
+	// The map and level come from the character's saved state when the game connection loads it, not from here.
 	std::memcpy(name, req->character_name, sizeof(req->character_name));
-	std::memcpy(map_name, req->map_name, sizeof(req->map_name));
 	std::memcpy(acc, req->account_name, sizeof(req->account_name));
 	LowercaseInPlace(acc, sizeof(acc));
 	std::memcpy(pass, req->password, sizeof(req->password));
-	lvl = req->level;
 	std::memcpy(ws_name, req->world_name, sizeof(req->world_name));
+	const bool force_login = (req->force_login != 0);
 
 	char resp_data[112] = {};
 	if (string(ws_name) != WORLDNAMELS)
@@ -1046,6 +1052,8 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 		return;
 	}
 
+	// The account already in the game: without force_login the player is asked first (AccountInUse, d-079); with it
+	// (the prompt's yes, or the client's own resend on a server change) that session is closed and this one enters.
 	for(int i = 0; i < MaxClients; i++)
 	{
 		if (!G_pGame->m_client_list[i])
@@ -1053,6 +1061,11 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 
 		if (string(G_pGame->m_client_list[i]->m_account_name) == acc)
 		{
+			if (!force_login)
+			{
+				send_login_result(EnterGameRes::AccountInUse, login_fail_reason::none, h);
+				return;
+			}
 			G_pGame->delete_client(i, true, true);
 			break;
 		}
@@ -1067,7 +1080,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	const std::string source_ip(G_pGame->_lclients[h] ? G_pGame->_lclients[h]->ip : "");
 
 	std::memcpy(resp_data, &enterResp, sizeof(enterResp));
-	send_login_msg(EnterGameRes::Confirm, EnterGameRes::Confirm, resp_data, sizeof(enterResp), h);
+	send_login_msg(MsgId::ResponseLog, EnterGameRes::Confirm, resp_data, sizeof(enterResp), h);
 
 	// Only a Confirm that went out opens the game port: send_login_msg deletes the login client on failure.
 	// The record admits this account, character, source IP and password once, within CGame::game_entry_ttl_ms.

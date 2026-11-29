@@ -22,9 +22,11 @@ using namespace hb::shared::action;
 using namespace hb::shared::direction;
 
 namespace NetworkMessageHandlers {
+	/// <summary>Handles the player's death: stops the character and shows the attacker's name when the server sent one.</summary>
+	/// <tags>death, killed, attacker, protocol 5</tags>
+	/// <remarks>The 3.82 line names the killer (d-079); the two generic lines follow it, or show alone when the name is empty.</remarks>
 	void HandleKilled(CGame* game, char* data, uint32_t msg_size)
 	{
-		char attacker_name[21]{};
 		game->m_player->m_Controller.action().on_killed();
 		game->m_player->m_Controller.set_command(Type::stop);
 		game->m_player->clear_pending_knockback();
@@ -34,7 +36,9 @@ namespace NetworkMessageHandlers {
 		game->clear_skill_using_status();
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;
-		memcpy(attacker_name, pkt->attacker_name, sizeof(pkt->attacker_name));
+		const std::string attacker_name(pkt->attacker_name, strnlen(pkt->attacker_name, sizeof(pkt->attacker_name)));
+		if (!attacker_name.empty())
+			game->add_event_list(std::format("You were killed by {}'s attack!", attacker_name).c_str(), 10);
 		game->add_event_list(NOTIFYMSG_KILLED1, 10);
 		game->add_event_list(NOTIFYMSG_KILLED3, 10);
 	}

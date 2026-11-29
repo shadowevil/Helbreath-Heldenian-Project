@@ -227,7 +227,7 @@ namespace hb::client
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
 		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
 		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame x y radius"},
-		{"send_packet", &agent_bridge::run_send_packet, "sub_type x y dir v1 v2 v3 v4 text msg_id msg_type hex"},
+		{"send_packet", &agent_bridge::run_send_packet, "sub_type payload x y dir v1 v2 v3 v4 text msg_id msg_type hex"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -3023,9 +3023,10 @@ namespace hb::client
 	/// <summary>Exploit testing: one hand-built game packet through the live link (net_link::send, so
 	/// framing, encryption and the link's own size cap apply). Two forms.</summary>
 	/// <tags>send_packet, exploit testing</tags>
-	/// <remarks>Common: a CommandCommon packet from sub_type, x, y, dir, v1..v4 and text (a field left out is zero). Raw:
-	/// msg_id, msg_type and hex, the payload after the 6-byte header (u32 msg_id + u16 msg_type, little-endian),
-	/// which the bridge prepends.</remarks>
+	/// <remarks>Common: a CommandCommon packet from sub_type (the header's msg_type) and an optional hex payload, the bytes
+	/// of that sub-type's protocol 5 struct after the header; no payload is the header-only form. Raw: msg_id, msg_type
+	/// and hex, the payload after the 6-byte header (u32 msg_id + u16 msg_type, little-endian), which the bridge
+	/// prepends.</remarks>
 	bool agent_bridge::run_send_packet(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		const bool raw = args.contains("hex") || args.contains("msg_id") || args.contains("msg_type");
@@ -3039,41 +3040,31 @@ namespace hb::client
 		std::vector<char> bytes;
 		if (common)
 		{
-			constexpr std::int64_t int32_low = std::numeric_limits<std::int32_t>::min();
-			constexpr std::int64_t int32_high = std::numeric_limits<std::int32_t>::max();
-			std::int64_t sub_type = 0, x = 0, y = 0, dir = 0, v1 = 0, v2 = 0, v3 = 0, v4 = 0;
-			if (!read_wide(args, "sub_type", 0, 65535, sub_type, error) || !read_wide(args, "x", -32768, 32767, x, error)
-				|| !read_wide(args, "y", -32768, 32767, y, error) || !read_wide(args, "dir", 0, 255, dir, error)
-				|| !read_wide(args, "v1", int32_low, int32_high, v1, error) || !read_wide(args, "v2", int32_low, int32_high, v2, error)
-				|| !read_wide(args, "v3", int32_low, int32_high, v3, error) || !read_wide(args, "v4", int32_low, int32_high, v4, error))
+			for (const char* legacy : { "x", "y", "dir", "v1", "v2", "v3", "v4", "text" })
+			{
+				if (args.contains(legacy))
+				{
+					error = std::format("'{}' is gone: protocol 5 has one layout per sub_type, so give the bytes after the header as 'payload' (hex)", legacy);
+					return true;
+				}
+			}
+			std::int64_t sub_type = 0;
+			if (!read_wide(args, "sub_type", 0, 65535, sub_type, error))
 			{
 				return true;
 			}
-			hb::net::PacketCommandCommonWithString pkt = hb::net::make_common_command_str(
-				static_cast<std::uint16_t>(sub_type), static_cast<std::int16_t>(x), static_cast<std::int16_t>(y),
-				static_cast<std::uint8_t>(dir));
-			pkt.v1 = static_cast<std::int32_t>(v1);
-			pkt.v2 = static_cast<std::int32_t>(v2);
-			pkt.v3 = static_cast<std::int32_t>(v3);
-			pkt.v4 = static_cast<std::int32_t>(v4);
-			const auto text = args.find("text");
-			if (text != args.end() && !text->is_null())
+			const auto envelope = hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(static_cast<std::uint16_t>(sub_type));
+			const char* first = reinterpret_cast<const char*>(&envelope);
+			bytes.assign(first, first + sizeof(envelope));
+			const auto payload = args.find("payload");
+			if (payload != args.end() && !payload->is_null())
 			{
-				if (!text->is_string())
+				if (!payload->is_string() || !decode_hex(payload->get<std::string>(), bytes))
 				{
-					error = "'text' must be a string";
+					error = "'payload' must be a string of an even number of hex digits (whitespace allowed)";
 					return true;
 				}
-				const std::string value = text->get<std::string>();
-				if (value.size() >= sizeof(pkt.text))
-				{
-					error = std::format("'text' is {} bytes; the field holds {} plus its terminator", value.size(), sizeof(pkt.text) - 1);
-					return true;
-				}
-				std::memcpy(pkt.text, value.data(), value.size());
 			}
-			const char* first = reinterpret_cast<const char*>(&pkt);
-			bytes.assign(first, first + sizeof(pkt));
 		}
 		else
 		{
@@ -3098,11 +3089,12 @@ namespace hb::client
 				error = "'hex' must be an even number of hex digits (whitespace allowed)";
 				return true;
 			}
-			if (bytes.size() > static_cast<std::size_t>(hb::shared::limits::MsgBufferSize))
-			{
-				error = std::format("the packet is {} bytes; the client's cap is {}", bytes.size(), hb::shared::limits::MsgBufferSize);
-				return true;
-			}
+		}
+
+		if (bytes.size() > static_cast<std::size_t>(hb::shared::limits::MsgBufferSize))
+		{
+			error = std::format("the packet is {} bytes; the client's cap is {}", bytes.size(), hb::shared::limits::MsgBufferSize);
+			return true;
 		}
 
 		if (!active_game.send_game_packet_raw(bytes.data(), static_cast<std::uint32_t>(bytes.size())))
@@ -3709,7 +3701,7 @@ namespace hb::client
 	/// error naming the cooldown_ms left. resume: true leaves the walk commanded to the last step's tile (Move or
 	/// Run), so a too_fast wait or a re-path resumes it (step takes resume too).
 	/// forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction.
-	/// cast {magic, x, y, target_id}: a spell release (PacketCommandCastMagic) for spell magic (0-99) aimed at tile
+	/// cast {magic, x, y, target_id}: a spell release (PacketRequestCastMagic) for spell magic (0-99) aimed at tile
 	/// (x, y) (default the player's tile) with target_id (default 0) as the object under the cursor; the server
 	/// snaps the aim to that object when it stands within auto-aim range of (x, y). Sent only: no cast motion goes
 	/// first, so the server's own gates (mastery, mana, the 1 s cast rate) still decide.
@@ -3781,7 +3773,7 @@ namespace hb::client
 				}
 				if (send_short)
 				{
-					const auto pkt = hb::net::make_cast_magic(player.m_player_x, player.m_player_y,
+					const auto pkt = hb::net::make_cast_magic(
 						static_cast<int16_t>(target_x), static_cast<int16_t>(target_y), static_cast<int16_t>(magic),
 						static_cast<uint16_t>(target_id));
 					active_game.send_game_packet_impl(pkt, sizeof(pkt) - 1, false);
@@ -3791,7 +3783,7 @@ namespace hb::client
 					active_game.send_cast_magic(static_cast<int16_t>(target_x), static_cast<int16_t>(target_y),
 						static_cast<int16_t>(magic), static_cast<uint16_t>(target_id));
 				}
-				result["sent_bytes"] = static_cast<int>(sizeof(hb::net::PacketCommandCastMagic)) - (send_short ? 1 : 0);
+				result["sent_bytes"] = static_cast<int>(sizeof(hb::net::PacketRequestCastMagic)) - (send_short ? 1 : 0);
 				write_status();
 				return true;
 			}

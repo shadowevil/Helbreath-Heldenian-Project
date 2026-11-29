@@ -102,8 +102,8 @@ bool DialogBox_CrusadeJob::on_click()
 		if (mouse_in(link_job_1))
 		{
 			{
-				auto pkt = hb::net::make_common_command(CommonType::RequestSelectCrusadeDuty, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
-				pkt.v1 = 1;
+				auto pkt = hb::net::make_common_request<hb::net::PacketRequestCrusadeDuty>(CommonType::RequestSelectCrusadeDuty);
+				pkt.duty = 1;
 				m_game->send_game_packet(pkt);
 			}
 			disable_dialog_box(DialogBoxId::CrusadeJob);

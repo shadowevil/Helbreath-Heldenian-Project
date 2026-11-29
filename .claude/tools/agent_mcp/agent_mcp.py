@@ -1818,7 +1818,8 @@ TOOLS = [
 		"description": "EXPLOIT TESTING ONLY (Debug client). Send one hand-built game packet through the client's live "
 		               "game connection (the normal send path: framing, encryption), to check the server refuses forged "
 		               "requests. Two forms. COMMON: give sub_type (the CommandCommon header msg_type) and optionally "
-		               "x, y, dir, v1..v4, text; a field left out is zero. RAW: give msg_id, msg_type and hex, where hex "
+		               "payload, the bytes after the 6-byte header as hex (protocol 5: one typed layout per sub_type; "
+		               "empty for a header-only request). RAW: give msg_id, msg_type and hex, where hex "
 		               "is the payload AFTER the 6-byte header (the client prepends u32 msg_id + u16 msg_type, "
 		               "little-endian); the whole packet is capped at 60000 bytes. Not both forms. Replies with the "
 		               "size and the first 256 bytes sent. A sent packet says nothing about the server's verdict: "
@@ -1827,14 +1828,8 @@ TOOLS = [
 			"type": "object",
 			"properties": {
 				"sub_type": {"type": "integer", "description": "COMMON form: CommandCommon msg_type, 0..65535"},
-				"x": {"type": "integer", "description": "COMMON: player x on the wire, int16 (default 0)"},
-				"y": {"type": "integer", "description": "COMMON: player y on the wire, int16 (default 0)"},
-				"dir": {"type": "integer", "description": "COMMON: direction byte 0..255 (default 0)"},
-				"v1": {"type": "integer", "description": "COMMON: int32 (default 0)"},
-				"v2": {"type": "integer", "description": "COMMON: int32 (default 0)"},
-				"v3": {"type": "integer", "description": "COMMON: int32 (default 0)"},
-				"v4": {"type": "integer", "description": "COMMON: int32 after the text (default 0)"},
-				"text": {"type": "string", "description": "COMMON: the text field, at most 41 bytes (default empty)"},
+				"payload": {"type": "string", "description": "COMMON: the bytes after the header as hex digits, "
+				                                              "e.g. '05 00 0a 00'; omit for a header-only request"},
 				"msg_id": {"type": "integer", "description": "RAW form: header msg_id, 0..4294967295"},
 				"msg_type": {"type": "integer", "description": "RAW: header msg_type, 0..65535"},
 				"hex": {"type": "string", "description": "RAW: payload after the header as hex digits, e.g. "
@@ -3284,7 +3279,7 @@ WORLD_TOOL_KEYS = {
 	"hb_walk_to": ("client", "x", "y", "wait", "timeout_ms"),
 	"hb_set_time_of_day": ("client", "t01"),
 	"hb_set_audio": ("client", "master", "music", "effects"),
-	"hb_send_packet": ("client", "sub_type", "x", "y", "dir", "v1", "v2", "v3", "v4", "text", "msg_id", "msg_type", "hex"),
+	"hb_send_packet": ("client", "sub_type", "payload", "msg_id", "msg_type", "hex"),
 	"hb_frame_trace": ("client", "action", "capacity", "object_id", "max"),
 	"hb_light_clock": ("client", "seconds"),
 	"hb_reload_lights": ("client",),
@@ -3302,7 +3297,7 @@ WORLD_TOOL_KEYS = {
 	              "payload"),
 }
 AUDIO_VOLUME_KEYS = ("master", "music", "effects")
-SEND_PACKET_INT_KEYS = ("sub_type", "x", "y", "dir", "v1", "v2", "v3", "v4", "msg_id", "msg_type")
+SEND_PACKET_INT_KEYS = ("sub_type", "msg_id", "msg_type")
 ENTITY_KINDS = ("player", "npc", "creature", "item")
 # hb_entities replies at most this many rows unless `max` says otherwise (a busy map lists hundreds).
 ENTITIES_DEFAULT_MAX = 25
@@ -4378,8 +4373,8 @@ def run_world_tool(name, arguments, target):
 
 	if name == "hb_send_packet":
 		args = {key: parse_int(arguments[key]) for key in SEND_PACKET_INT_KEYS if key in arguments}
-		if "text" in arguments:
-			args["text"] = str(arguments["text"])
+		if "payload" in arguments:
+			args["payload"] = str(arguments["payload"])
 		if "hex" in arguments:
 			args["hex"] = str(arguments["hex"])
 		result, error = require_bridge(target, "send_packet", args)

@@ -32,6 +32,10 @@ public:
 	void request_enter_game(int h, char* data, size_t msg_size);
 	void create_new_account(int h, char* data, size_t msg_size);
 	void send_login_msg(uint32_t msgid, uint16_t msgtype, char* data, size_t sz, int h);
+	/// <summary>A login-server reply with no payload (PacketLogResult): msg_id ResponseLog, msg_type the LogResMsg or EnterGameRes code, and the login_fail_reason.</summary>
+	/// <tags>login, protocol</tags>
+	/// <remarks>VersionMismatch and ClockSkew keep their old framing (send_login_msg) so an older client still reads them.</remarks>
+	void send_login_result(uint16_t code, uint8_t reason, int h);
 	/// <summary>Logs a login message shorter than the struct its handler reads, rate-capped on the security channel.</summary>
 	/// <tags>security, malformed packet</tags>
 	/// <remarks>Nothing is answered; the dispatcher closes the connection after every login message (HH-0210, HH-0211).</remarks>

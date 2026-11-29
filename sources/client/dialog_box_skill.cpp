@@ -140,8 +140,8 @@ bool DialogBox_Skill::on_click()
 						case 0:
 						case 2:
 							{
-								auto pkt = hb::net::make_common_command(CommonType::ReqUseSkill, player().m_player_x, player().m_player_y);
-								pkt.v1 = (i + m_scroll_position);
+								auto pkt = hb::net::make_common_request<hb::net::PacketRequestSkillIndex>(CommonType::ReqUseSkill);
+								pkt.skill_index = static_cast<uint8_t>(i + m_scroll_position);
 								send_game_packet(pkt);
 							}
 							m_game->on_game()->m_skill_using_status = true;
@@ -150,8 +150,8 @@ bool DialogBox_Skill::on_click()
 							return true;
 						case 1:
 							{
-								auto pkt = hb::net::make_common_command(CommonType::ReqUseSkill, player().m_player_x, player().m_player_y);
-								pkt.v1 = (i + m_scroll_position);
+								auto pkt = hb::net::make_common_request<hb::net::PacketRequestSkillIndex>(CommonType::ReqUseSkill);
+								pkt.skill_index = static_cast<uint8_t>(i + m_scroll_position);
 								send_game_packet(pkt);
 							}
 							m_game->on_game()->m_skill_using_status = true;
@@ -165,8 +165,8 @@ bool DialogBox_Skill::on_click()
 					if (m_is_down_skill_pending == false)
 					{
 						{
-							auto pkt = hb::net::make_common_command(CommonType::ReqSetDownSkillIndex, player().m_player_x, player().m_player_y);
-							pkt.v1 = i + m_scroll_position;
+							auto pkt = hb::net::make_common_request<hb::net::PacketRequestSkillIndex>(CommonType::ReqSetDownSkillIndex);
+							pkt.skill_index = static_cast<uint8_t>(i + m_scroll_position);
 							send_game_packet(pkt);
 						}
 						audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

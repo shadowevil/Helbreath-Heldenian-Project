@@ -85,10 +85,9 @@ bool DialogBox_ItemDrop::on_click()
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
 		if (cfg)
 		{
-			auto pkt = hb::net::make_common_command_str(CommonType::ItemDrop, player().m_player_x, player().m_player_y);
-			pkt.v1 = m_item_index;
-			pkt.v2 = 1;
-			std::snprintf(pkt.text, sizeof(pkt.text), "%s", cfg->m_name);
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
+			pkt.item_index = static_cast<uint8_t>(m_item_index);
+			pkt.amount = 1;
 			send_game_packet(pkt);
 		}
 		disable_this_dialog();

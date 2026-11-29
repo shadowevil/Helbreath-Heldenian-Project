@@ -1,7 +1,15 @@
 #pragma once
 #include <cstdint>
+#include "item/item_instance_data.h"
 
 class CGame;
+class CItem;
+
+namespace hb::net
+{
+	struct PacketItemInstance;
+	struct PacketNotifyStatSnapshot;
+}
 
 class NetworkMessageManager
 {
@@ -15,3 +23,23 @@ public:
 private:
 	CGame* m_game;
 };
+
+namespace NetworkMessageHandlers
+{
+	/// <summary>Copies a received item's instance data (count, durability, colour, special effects, attributes) onto a CItem.</summary>
+	/// <tags>item, instance, protocol 5</tags>
+	void apply_item_instance(CItem& item, const hb::net::PacketItemInstance& instance);
+
+	/// <summary>Builds the item_instance_data of a received item, for the name formatter.</summary>
+	/// <tags>item, instance, name, protocol 5</tags>
+	hb::shared::item::item_instance_data to_instance_data(const hb::net::PacketItemInstance& instance);
+
+	/// <summary>Applies the server's stat snapshot: level, stats, attack delay, level-up points and majestic points; clears the pending level-up deltas.</summary>
+	/// <tags>stats, level up, majestic points, protocol 5</tags>
+	void apply_stat_snapshot(CGame* game, const hb::net::PacketNotifyStatSnapshot& snapshot);
+
+	/// <summary>Builds the enter-game request for the selected character and queues it for the login server; force_login disconnects a session already in the game.</summary>
+	/// <tags>login, enter game, force login, protocol 5</tags>
+	/// <param name="connect_port">The port the request connects to; 0 means the normal login port.</param>
+	void queue_enter_game_request(CGame* game, bool force_login, int connect_port = 0);
+}
