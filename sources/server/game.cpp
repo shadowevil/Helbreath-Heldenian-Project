@@ -5904,7 +5904,10 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 					else if (m_client_list[client_h]->m_side == 2)
 						gm_teleport_to(client_h, "elvine", -1, -1);
 					else
+					{
 						target_level = 19;
+						send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "A traveller cannot go above level 19; join a town first.");
+					}
 					if (m_client_list[client_h] == nullptr) break;
 				}
 			}
