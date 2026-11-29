@@ -1912,7 +1912,7 @@ void CombatManager::check_fire_bluring(char map_index, int sX, int sY)
 				if (item != nullptr) delete item;
 				m_game->m_dynamic_object_manager->add_dynamic_object_list(0, 0, dynamic_object::Fire, map_index, ix, iy, 6000);
 
-				m_game->send_ground_item_event(CommonType::SetItem, map_index, ix, iy, remain);
+				m_game->send_ground_item_event(CommonEvent::SetItem, map_index, ix, iy, remain);
 				break;
 			}
 			}

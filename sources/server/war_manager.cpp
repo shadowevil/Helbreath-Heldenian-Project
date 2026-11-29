@@ -1551,7 +1551,7 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 	// Build response into txt buffer: a teleport list the client reads with the header's msg_id (3.82 never set it)
 	std::memset(txt, 0, sizeof(txt));
 	auto& header = *reinterpret_cast<hb::net::PacketHeader*>(txt);
-	header.msg_id = hb::server::net::ServerMsgId::response_heldenian_tp_list;
+	header.msg_id = hb::shared::net::MsgId::ResponseHeldenianTpList;
 	header.msg_type = 0;
 	auto& resp = *reinterpret_cast<hb::net::HeldenianTeleportResponse*>(txt + sizeof(hb::net::PacketHeader));
 	// One list entry follows (3.82 wrote 4, which the client's length check refuses); none when no destination was found.

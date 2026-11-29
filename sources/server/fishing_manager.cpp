@@ -224,7 +224,7 @@ void FishingManager::req_get_fish_this_time_handler(int client_h)
 			m_game->m_client_list[client_h]->m_y,
 			item);
 
-		m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 		m_game->send_notify_msg(0, client_h, Notify::FishSuccess, 0, 0, 0, 0);

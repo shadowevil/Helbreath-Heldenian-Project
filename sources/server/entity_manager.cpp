@@ -2350,7 +2350,7 @@ void CEntityManager::npc_magic_pay_and_show(npc_cast_context& c)
 		m_npc_list[c.npc_h]->m_mana = 0;
 
 	// .  + 100
-	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonType::Magic, m_npc_list[c.npc_h]->m_map_index,
+	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, m_npc_list[c.npc_h]->m_map_index,
 		m_npc_list[c.npc_h]->m_x, m_npc_list[c.npc_h]->m_y, c.dX, c.dY, (c.type + 100), m_npc_list[c.npc_h]->m_type);
 }
 
@@ -2863,7 +2863,7 @@ bool CEntityManager::spawn_npc_drop_item(int npc_h, int item_id, int min_count, 
 	item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
 	item->m_instance.touch_effect_value3 = (short)GameClock::GetTimeMS();
 	m_map_list[m_npc_list[npc_h]->m_map_index]->set_item(m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, item);
-	m_game->send_ground_item_event(CommonType::ItemDrop, m_npc_list[npc_h]->m_map_index,
+	m_game->send_ground_item_event(CommonEvent::ItemDrop, m_npc_list[npc_h]->m_map_index,
 		m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, item);
 	m_game->m_item_manager->item_log(ItemLogAction::NewGenDrop, 0, m_npc_list[npc_h]->m_npc_name, item);
 	return true;

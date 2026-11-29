@@ -304,12 +304,12 @@ void StatusEffectManager::check_farming_action(short attacker_h, short target_h,
 	}
 	if (type == 0) {
 		m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->set_item(m_game->m_client_list[attacker_h]->m_x, m_game->m_client_list[attacker_h]->m_y, item);
-		m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[attacker_h]->m_map_index,
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[attacker_h]->m_map_index,
 			m_game->m_client_list[attacker_h]->m_x, m_game->m_client_list[attacker_h]->m_y, item);
 	}
 	else if (type == 1) {
 		m_game->m_map_list[m_game->m_npc_list[target_h]->m_map_index]->set_item(m_game->m_npc_list[target_h]->m_x, m_game->m_npc_list[target_h]->m_y, item);
-		m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_npc_list[target_h]->m_map_index,
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_npc_list[target_h]->m_map_index,
 			m_game->m_npc_list[target_h]->m_x, m_game->m_npc_list[target_h]->m_y, item);
 	}
 

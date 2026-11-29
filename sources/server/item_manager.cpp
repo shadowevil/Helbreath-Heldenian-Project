@@ -399,7 +399,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 		else
 			item_log(ItemLogAction::Drop, client_h, (int)-1, item, true);
 
-		m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 		m_game->send_notify_msg(0, client_h, Notify::DropItemFinCountChanged, item_index, amount, 0, 0);
@@ -430,7 +430,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 			else
 				item_log(ItemLogAction::Drop, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index], true);
 
-			m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 				m_game->m_client_list[client_h]->m_item_list[item_index]);
 		}
@@ -494,7 +494,7 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 			}
 
 			// Broadcast remaining item state to nearby clients (clears tile if no items remain)
-			m_game->send_ground_item_event(CommonType::SetItem,
+			m_game->send_ground_item_event(CommonEvent::SetItem,
 				m_game->m_client_list[client_h]->m_map_index, sX, sY, remain);
 		}
 		else
@@ -1194,7 +1194,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			// v1.411
 			item_log(ItemLogAction::Drop, client_h, 0, item);
 
-			m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 		}
 		else {
@@ -1228,7 +1228,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 					// v1.411  
 					item_log(ItemLogAction::Drop, client_h, 0, item);
 
-					m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 					{
@@ -1262,7 +1262,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						// v1.411
 						item_log(ItemLogAction::Drop, client_h, 0, item);
 
-						m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+						m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 							m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 					}
 				}
@@ -1314,7 +1314,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			// v1.411  
 			item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-			m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 				m_game->m_client_list[client_h]->m_item_list[item_index]);
 
@@ -1348,7 +1348,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 							m_game->m_client_list[client_h]->m_item_list[item_index]);
 						item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-						m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+						m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 							m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 							m_game->m_client_list[client_h]->m_item_list[item_index]);
 
@@ -1382,7 +1382,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 						item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-						m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+						m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 							m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 							m_game->m_client_list[client_h]->m_item_list[item_index]);
 					}
@@ -1394,7 +1394,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 					item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-					m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 						m_game->m_client_list[client_h]->m_item_list[item_index]);
 
@@ -2657,7 +2657,7 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 			if (init_item_attr(item, item_name)) {
 				m_game->m_map_list[map_index]->set_item(lX, lY, item);
 
-				m_game->send_ground_item_event(CommonType::ItemDrop, map_index, lX, lY, item);
+				m_game->send_ground_item_event(CommonEvent::ItemDrop, map_index, lX, lY, item);
 			}
 		}
 		break;
@@ -3043,7 +3043,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 			m_game->m_client_list[client_h]->m_y, item_gold);
 
-		m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item_gold);
 
 		m_game->calc_total_weight(client_h);
@@ -4308,7 +4308,7 @@ bool ItemManager::add_item(int client_h, CItem* item, char mode)
 			m_game->m_client_list[client_h]->m_y,
 			item);
 
-		m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 		ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
@@ -5343,7 +5343,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 		}
 		else {
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
-			m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 			ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 

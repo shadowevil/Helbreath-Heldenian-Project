@@ -14,7 +14,6 @@
 
 
 using namespace hb::shared::net;
-using namespace hb::client::net;
 using namespace hb::client::sprite_id;
 DialogBox_CityHallMenu::DialogBox_CityHallMenu(CGame* game)
 	: IDialogBox(DialogBoxId::CityHallMenu, game)
@@ -487,7 +486,7 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		teleport_manager::get().set_map_count(-1);
 		{
 			hb::net::PacketRequestName20 req{};
-			req.header.msg_id = ClientMsgId::RequestTeleportList;
+			req.header.msg_id = MsgId::RequestTeleportList;
 			req.header.msg_type = 0;
 			std::snprintf(req.name, sizeof(req.name), "%s", "William");
 			m_game->send_game_packet(req);
@@ -743,7 +742,7 @@ bool DialogBox_CityHallMenu::on_click_mode10(short sX, short sY)
 			{
 				{
 				hb::net::PacketRequestTeleportId req{};
-				req.header.msg_id = ClientMsgId::RequestChargedTeleport;
+				req.header.msg_id = MsgId::RequestChargedTeleport;
 				req.header.msg_type = 0;
 				req.teleport_id = teleport_manager::get().get_list()[i].index;
 				m_game->send_game_packet(req);

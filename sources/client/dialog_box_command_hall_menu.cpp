@@ -17,7 +17,6 @@
 
 
 using namespace hb::shared::net;
-using namespace hb::client::net;
 using namespace hb::client::sprite_id;
 DialogBox_CommandHallMenu::DialogBox_CommandHallMenu(CGame* game)
 	: IDialogBox(DialogBoxId::CommandHallMenu, game)
@@ -191,7 +190,7 @@ bool DialogBox_CommandHallMenu::on_click()
 			teleport_manager::get().set_map_count(-1);
 			{
 			hb::net::PacketRequestName20 req{};
-			req.header.msg_id = ClientMsgId::RequestHeldenianTpList;
+			req.header.msg_id = MsgId::RequestHeldenianTpList;
 			req.header.msg_type = 0;
 			std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
 			send_game_packet(req);

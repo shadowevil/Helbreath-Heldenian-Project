@@ -244,7 +244,7 @@ namespace hb::server
 		}
 
 		hb::net::PacketResponseTeleportListHeader header{};
-		header.header.msg_id = hb::server::net::ServerMsgId::ResponseTeleportList;
+		header.header.msg_id = hb::shared::net::MsgId::ResponseTeleportList;
 		header.header.msg_type = entries.empty() ? net_msg::MsgType::Reject : net_msg::MsgType::Confirm;
 		header.count = static_cast<int32_t>(entries.size());
 
@@ -300,7 +300,7 @@ namespace hb::server
 		if (refused != 0)
 		{
 			hb::net::PacketResponseChargedTeleport reply{};
-			reply.header.msg_id = hb::server::net::ServerMsgId::ResponseChargedTeleport;
+			reply.header.msg_id = hb::shared::net::MsgId::ResponseChargedTeleport;
 			reply.header.msg_type = net_msg::MsgType::Reject;
 			reply.reason = refused;
 			send(client_h, reinterpret_cast<char*>(&reply), sizeof(reply));

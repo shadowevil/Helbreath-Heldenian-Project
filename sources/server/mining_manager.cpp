@@ -359,7 +359,7 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 			else {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 					m_game->m_client_list[client_h]->m_y, item);
-				m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+				m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 			}
 

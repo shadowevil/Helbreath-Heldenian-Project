@@ -126,7 +126,6 @@
 
 
 using namespace hb::shared::net;
-using namespace hb::client::net;
 namespace sock = hb::shared::net::socket;
 using namespace hb::shared::action;
 using namespace hb::shared::direction;
@@ -1923,21 +1922,21 @@ void CGame::common_event_handler(char* data, uint32_t msg_size)
 	v3 = base->v3;
 
 	switch (event_type) {
-	case CommonType::ItemDrop:
-	case CommonType::SetItem:
+	case CommonEvent::ItemDrop:
+	case CommonEvent::SetItem:
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventGroundItem>(data, msg_size);
 		if (!pkt) return;
 		auto idata = hb::shared::item::item_instance_data::from_ground_item_packet(*pkt);
 		short item_id = pkt->item_id;
-		bool is_drop = (event_type == CommonType::ItemDrop);
+		bool is_drop = (event_type == CommonEvent::ItemDrop);
 		if (is_drop && item_id == hb::shared::item::ItemId::Gold)
 			m_effect_manager->add_effect(EffectType::GOLD_DROP, sX, sY, 0, 0, 0);
 		m_map_data->set_item(sX, sY, item_id, idata, is_drop);
 	}
 	break;
 
-	case CommonType::Magic:
+	case CommonEvent::Magic:
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventCommonMagic>(data, msg_size);
 		if (!pkt) return;

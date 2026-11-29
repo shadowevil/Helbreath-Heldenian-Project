@@ -66,9 +66,18 @@ namespace MsgId
 		RequestAngel                            = 0x0FC9421E,
 		RequestRetrieveItem                     = 0x0DF30751,
 		ResponseRetrieveItem                    = 0x0DF30752,
-		RequestTeleport                         = 0x0EA03201,
-		RequestTeleportAuth                     = 0x0EA03203,
-		LevelUpSettings                         = 0x11A01000,
+		// Teleport messages (the one home for the 0x0EA032xx ids; one name per direction).
+		// 0x0EA03203 carries two meanings: RequestTeleportAuth (client to server) and ResponseTeleportList
+		// (server to client). Both names stay, with the same value.
+		RequestTeleport                         = 0x0EA03201, // client to server
+		RequestTeleportList                     = 0x0EA03202, // client to server
+		RequestTeleportAuth                     = 0x0EA03203, // client to server
+		ResponseTeleportList                    = 0x0EA03203, // server to client (same value as RequestTeleportAuth)
+		RequestChargedTeleport                  = 0x0EA03204, // client to server
+		ResponseChargedTeleport                 = 0x0EA03205, // server to client
+		RequestHeldenianTpList                  = 0x0EA03206, // client to server
+		ResponseHeldenianTpList                 = 0x0EA03207, // server to client
+		LevelUpSettings                        = 0x11A01000,
 		DynamicObject                           = 0x12A01001,
 		RequestSetItemPos                       = 0x180ACE0A,
 		ResponseNoticement                      = 0x220B2F01,
@@ -78,19 +87,30 @@ namespace MsgId
 	};
 }
 
-// Common Action Types - Client sends action requests, Server processes them
+// Server event types - the msg_type of the server's EventCommon messages (server to client)
+namespace CommonEvent
+{
+	enum : uint16_t
+	{
+		ItemDrop                                = 0x0A01, // also a request type (CommonType::ItemDrop), same value
+		SetItem                                 = 0x0A0C, // event only
+		Magic                                   = 0x0A0D, // also a request type (CommonType::Magic), same value
+	};
+}
+
+// Common Action Types - the msg_type of the client's CommandCommon requests (client to server).
+// The server's EventCommon types are in CommonEvent.
 namespace CommonType
 {
 	enum : uint16_t
 	{
-		ItemDrop                                = 0x0A01,
+		ItemDrop                                = 0x0A01, // also an event type (CommonEvent::ItemDrop), same value
 		equip_item                               = 0x0A02,
 		ReqPurchaseItem                         = 0x0A04,
 		GiveItemToChar                          = 0x0A05,
 		ReleaseItem                             = 0x0A0A,
 		ToggleCombatMode                        = 0x0A0B,
-		SetItem                                 = 0x0A0C,
-		Magic                                   = 0x0A0D,
+		Magic                                   = 0x0A0D, // also an event type (CommonEvent::Magic), same value
 		ReqStudyMagic                           = 0x0A0E,
 		ReqGetRewardMoney                       = 0x0A10,
 		ReqUseItem                              = 0x0A11,

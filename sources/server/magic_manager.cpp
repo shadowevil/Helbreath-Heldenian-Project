@@ -379,7 +379,7 @@ void MagicManager::player_magic_finish(player_cast_context& c)
 	m_game->send_notify_msg(0, c.client_h, Notify::Mp, 0, 0, 0, 0);
 
 	// .  + 100
-	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonType::Magic, m_game->m_client_list[c.client_h]->m_map_index,
+	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, m_game->m_client_list[c.client_h]->m_map_index,
 		m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, (c.type + 100), m_game->m_client_list[c.client_h]->m_type);
 }
 
@@ -534,7 +534,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	}
 
 	/*if (((m_game->m_client_list[c.client_h]->m_iUninteruptibleCheck - (m_game->get_max_hp(c.client_h)/10)) > (m_game->m_client_list[c.client_h]->m_hp)) && (m_game->m_client_list[c.client_h]->m_magic_item == false)) {
-		m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonType::Magic, 0,
+		m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, 0,
 			0, 0, 0, 0, 0, 0);
 		return false;
 	}*/
@@ -2081,7 +2081,7 @@ bool MagicManager::player_magic_create(player_cast_context& c)
 
 	m_game->m_item_manager->item_log(ItemLogAction::Drop, c.client_h, (int)-1, c.item);
 
-	m_game->send_ground_item_event(CommonType::ItemDrop, m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, c.item);
+	m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, c.item);
 	return true;
 }
 
@@ -2162,7 +2162,7 @@ bool MagicManager::player_magic_scan(player_cast_context& c)
 			m_game->show_client_msg(c.client_h, c.scan_message);
 			break;
 		}
-		m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonType::Magic, m_game->m_client_list[c.client_h]->m_map_index,
+		m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, m_game->m_client_list[c.client_h]->m_map_index,
 			m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, 10, (short)10);
 	}
 	return true;
@@ -2400,7 +2400,7 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 				}
 
 				// Broadcast remaining item state to nearby clients
-				m_game->send_ground_item_event(CommonType::SetItem,
+				m_game->send_ground_item_event(CommonEvent::SetItem,
 					m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, remain);
 			}
 			else

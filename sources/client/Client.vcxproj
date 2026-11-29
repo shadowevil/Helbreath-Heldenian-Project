@@ -325,7 +325,6 @@
     <ClInclude Include="bake_debounce.h" />
     <ClInclude Include="small_caps_label.h" />
     <ClInclude Include="hud_kit.h" />
-    <ClInclude Include="client_messages.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="skill.h" />
     <ClInclude Include="sprite_id.h" />

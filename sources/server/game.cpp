@@ -5373,16 +5373,16 @@ void CGame::msg_process()
 				state_change_handler(client_h, data, msg_size);
 				break;
 
-			case ServerMsgId::request_heldenian_teleport:
+			case MsgId::RequestHeldenianTpList:
 				m_war_manager->request_heldenian_teleport(client_h, data, msg_size);
 				break;
 
-			case ServerMsgId::RequestTeleportList:
+			case MsgId::RequestTeleportList:
 				// The city hall teleport menu asks for its list (HH-0280).
 				m_teleport_list_manager.request_teleport_list_handler(client_h, data, msg_size);
 				break;
 
-			case ServerMsgId::RequestChargedTeleport:
+			case MsgId::RequestChargedTeleport:
 				m_teleport_list_manager.request_charged_teleport_handler(client_h, data, msg_size);
 				break;
 
@@ -12753,7 +12753,7 @@ void CGame::lotery_handler(int client_h)
 	else {
 		m_map_list[m_client_list[client_h]->m_map_index]->set_item(m_client_list[client_h]->m_x,
 			m_client_list[client_h]->m_y, item);
-		send_ground_item_event(CommonType::ItemDrop, m_client_list[client_h]->m_map_index,
+		send_ground_item_event(CommonEvent::ItemDrop, m_client_list[client_h]->m_map_index,
 			m_client_list[client_h]->m_x, m_client_list[client_h]->m_y, item);
 	}
 

@@ -9,7 +9,6 @@
 #include <cstddef>
 
 using namespace hb::shared::net;
-using namespace hb::client::net;
 
 teleport_manager::teleport_manager() = default;
 teleport_manager::~teleport_manager() = default;

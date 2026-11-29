@@ -49,7 +49,6 @@
 #include "action_id_client.h"
 #include "net_messages.h"
 #include "server_clock.h"
-#include "client_messages.h"
 #include "char_info.h"
 #include "item/item.h"
 #include "magic.h"
