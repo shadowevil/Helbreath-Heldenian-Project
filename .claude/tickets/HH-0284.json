@@ -1,7 +1,7 @@
 {
   "id": "HH-0284",
   "summary": "GM-created items have count 0, so exchange silently ignores them",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T02:43:53Z",
-  "updated": "2026-11-29T07:10:10Z",
+  "updated": "2026-11-29T07:10:11Z",
   "links": {
     "commits": [
       "55bcd371"
