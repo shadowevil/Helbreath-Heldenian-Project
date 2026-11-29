@@ -1752,8 +1752,6 @@
 #define DEF_MSG_GAMEMODE_CHANGED		"Play mode has been changed."
 
 #define DRAW_DIALOGBOX_CITYHALL_MENU69	"Teleporting to dungeon level 2."
-#define DRAW_DIALOGBOX_CITYHALL_MENU70	"5000Gold is required"
-#define DRAW_DIALOGBOX_CITYHALL_MENU71	"to teleport to dungeon level 2."
 #define DRAW_DIALOGBOX_CITYHALL_MENU72	"Would you like to teleport?"
 #define DRAW_DIALOGBOX_CITYHALL_MENU72_1 "Civilians cannot go some area."
 

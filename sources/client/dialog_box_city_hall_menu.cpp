@@ -361,8 +361,6 @@ void DialogBox_CityHallMenu::DrawMode10_TeleportMenu(short sX, short sY, short s
 	if (teleport_manager::get().get_map_count() > 0)
 	{
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 50, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 80, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU70, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU71, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 110, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU72, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
 		hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, DRAW_DIALOGBOX_CITYHALL_MENU72_1, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 

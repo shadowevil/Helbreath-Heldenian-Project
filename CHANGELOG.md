@@ -560,3 +560,4 @@ Feature (HH-0280): the city-hall teleport list works again: paid teleports with 
 Cleanup (HH-0286): CommonType split into request and event enums; all teleport message ids live in one block; client_messages.h removed. No wire change.
 Client: the restart countdown starts idle (-1), so a fresh login no longer sends a restart request before init data (HH-0281).
 Client: a pending knockback is cleared on death and on new init data, so a stale one is no longer replayed and refused after respawn or teleport (HH-0291).
+Client: the city-hall teleport list no longer shows a fixed 5000-gold header; each entry shows its own cost (HH-0289).
