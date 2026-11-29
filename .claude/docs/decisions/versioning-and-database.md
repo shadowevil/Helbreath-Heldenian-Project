@@ -1,6 +1,16 @@
 # decisions: Versioning, build proof and databases
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-001 SDL versioning adopted in full; `sources/database/` is the source of truth. Before version or database work.
+- d-002 Clock-skew window exchange stays. Before touching the login proof.
+- d-008 Old versioning files removed. Before reintroducing a counter or INI.
+- d-017 Operator-state tables preserved; now in `player.db` (d-044), generator gone. Before changing `build_databases.py`.
+- d-018 Build tools may run read-only git. Before adding git calls to a build tool.
+- d-019 Clock-skew retry: a skew-refused login gets the server window and retries once. Before changing login retry.
+- d-020 Game-port gate bypass closed: versioned enter-game, same address and password. Before changing the game-port gate.
 
 ## d-001 Adopt SDL's versioning and a SQL source directory
 

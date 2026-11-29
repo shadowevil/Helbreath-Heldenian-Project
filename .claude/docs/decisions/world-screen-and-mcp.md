@@ -1,6 +1,17 @@
 # decisions: World/screen rendering and the client agent MCP
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-024 World and screen space drawn separately: 800x600 world upscaled; UI native-res and uniform. Before changing rendering or UI scale.
+- d-027 MCP bridge uses SDL's debug guards. Before touching the bridge build guard.
+- d-028 MCP ports 8891-8898, server commands deferred. Before changing the bridge.
+- d-029 Full-width dims and bars cover the whole window in stretch. Before changing stretch-mode fills.
+- d-031 Test accounts and characters without asking: create on the local server, track and reuse. Before an in-game test.
+- d-032 Minimap three-tier pyramid, JPG q92, no 2k level, hidden without art (superseded by d-033). Before changing the minimap.
+- d-033 Two-tier minimap; top tier becomes the parchment map view (supersedes d-032's three tiers). Before changing the minimap or parchment view.
+- d-067 Server tracks what each client knows (SDL known sets); no client full-object requests. Before changing server streaming.
 
 ## d-024 World and screen space are drawn separately
 

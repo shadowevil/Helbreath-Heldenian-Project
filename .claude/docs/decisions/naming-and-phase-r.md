@@ -1,6 +1,13 @@
 # decisions: Naming and the Phase R rename
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-009 Files and folders are snake_case. Before naming or renaming files.
+- d-010 Phase R scripts are dry-run and reviewed first. Before a bulk script.
+- d-013 W7 is a global hook (the naming check). Before changing naming enforcement.
+- d-021 Phase R naming choices: acronyms, interface `I`, deferred data, kept names. Before renaming a file or type.
 
 ## d-009 Files and folders are snake_case
 

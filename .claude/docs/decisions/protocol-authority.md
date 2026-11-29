@@ -2,6 +2,15 @@
 
 *Sidecar of `../decisions.md`. Rulings from the HH-0266 protocol and authority audit.*
 
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-073 Tester menu stays, behind one compile-time flag. Before gating or removing it.
+- d-074 2.20 bank and study location checks restored. Before moving bank or study.
+- d-075 Dead protocol ids are deleted. Before keeping an unused id.
+- d-076 Item use at most once per 100 ms, silently. Before changing item-use pacing.
+- d-077/d-078 Teleport list: 2.20 and 3.82 entries; sql_release moves. Before HH-0280 work.
+- d-079 W3: one chat id, force-login kept, login reasons, attacker, quest line shown. Before HH-0288.
+
 ## d-073 The tester menu stays, behind one compile-time flag
 
 - Date: 2026-11-28.

@@ -1,6 +1,13 @@
 # decisions: Docs standard and CLAUDE.md size
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-011 Docs follow the global docs standard. Before adding or restructuring a doc.
+- d-012 Tools location is each project's call: `.claude/tools/`, no hook. Before placing a new tool.
+- d-016 CLAUDE.md stays lean. Before growing CLAUDE.md.
+- d-026 Docs linked from CLAUDE.md stay under 10 KB; audit, split or keep with a dated reason. Before a doc nears 10 KB.
 
 ## d-011 Project docs follow the global docs standard
 

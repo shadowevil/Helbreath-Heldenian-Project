@@ -1,5 +1,21 @@
 # Decisions: gameplay scope against 3.82
 
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-054 The 3.82 chat commands the server never registered (incl. manual Heldenian start) stay out. Before restoring a 3.82 chat command.
+- d-055 Baseline is official 2.20; 3.82 where it updates a 2.20 mechanism; a whole new 3.82 feature is evaluated by the user first. Before porting an original formula or rule.
+- d-056 Haste is not an original spell and is removed. Before adding a speed-up status or spell.
+- d-057 The Ice GBH (item 766) is not an original item; not added. Before adding a freeze weapon.
+- d-058 Activated weapon abilities work on players only, as in 2.20. Before changing weapon special abilities.
+- d-059 Monsters casting Blizzard pay the mana and deal its damage. Before changing NPC magic.
+- d-060 No elemental damage system; one general magic resist, poison and freeze only. Before adding element damage or resist.
+- d-065 Observer mode removed until it is rebuilt properly as its own feature. Before adding a spectator camera.
+- d-068 The 3.82 NPC content (war units 82-89, spawn entries 34-61, invasion mobs) stays; its lookups are fixed. Before removing 3.82 NPC content.
+- d-069 Bugs present in 2.20 too are fixed in our code, not kept as original behaviour. Before keeping a 2.20 quirk.
+- d-070 A summoned God's Hand Knight takes the summoner's side. Before changing war-unit sides.
+- d-071 Guild-dependent crusade duties wait for the guild rebuild. Before restoring commander or constructor.
+- d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.
+
 ## d-054 The 3.82 chat commands the server never registered stay out
 
 - Date: 2026-11-27.

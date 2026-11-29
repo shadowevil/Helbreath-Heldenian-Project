@@ -1,5 +1,11 @@
 # Decisions: graphics protocol
 
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-038 Display capabilities live in the graphics protocol and every backend, never called on SFML directly. Before adding a display or window feature.
+- d-063 Map tile drawing batched through the graphics protocol to under 1 ms a frame (measured). Before changing tile or bulk sprite drawing.
+- d-066 Camera moves by sub-pixels; smooth motion kept over crispness while moving (sharp at rest). Before snapping or rounding the camera or composite offset.
+
 ## d-038 Display capabilities are part of the graphics protocol; every backend implements them
 
 - Date: 2026-11-25.

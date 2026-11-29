@@ -1,5 +1,19 @@
 # Decisions: action system and time
 
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-040 Action overhaul keeps today's feel and frame timings, SDL structure, 100 ms post-action hold. Before changing actions or combat timing.
+- d-041 Server time sync like SDL's; the General tab shows date, time and server time with seconds. Before changing time sync or that tab.
+- d-042 Animations rebuilt as a smooth, tweakable system. Before changing animation tables or entity motion.
+- d-043 SDL entity framework on SQLite; databases gamedata / player / world; server config in JSON. Before database, schema or config work.
+- d-044 Database migration rulings (models define structure, operator tables in player.db, JSON template + local override). Before database or config work.
+- d-049 Cut over completely: no compile switches or parallel old/new paths once the new one is verified. Before planning any migration.
+- d-045 Schemata is vendored unedited in `sources/dependencies/external/schemata/`. Before wiring or refreshing Schemata.
+- d-052 NPC frame times follow what the Original-Helbreath client sources agree on (narrows d-040 for NPCs). Before changing NPC animation timings.
+- d-053 Animation frames are skipped only to catch up with real time after a stall. Before changing the animator's update loop.
+- d-061 NPC frame times match official 2.20 (narrows d-052). Before changing NPC animation timings.
+- d-062 Movement as smooth as possible at every frame rate, vsync on or off. Before changing frame pacing or the limiter.
+
 ## d-043 SDL's entity framework on SQLite, three databases, configuration in JSON
 
 - Date: 2026-11-26.

@@ -1,5 +1,18 @@
 # UI look decisions
 
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-034 Text uses the classic drop shadow (black copy +1 px right and down), rarely an outline. Before styling recreated text.
+- d-035 An HD counterpart replaces the lower-quality version: draw HD at every scale, archive the old art. Before keeping a low-res asset with an HD version.
+- d-036 No fallbacks to old versions; fallbacks only at the user's discretion. Before keeping an old path beside its replacement.
+- d-037 Every dialog inset uses the standard kit inset; only a nested inset may get another shade, asked first. Before drawing a recessed dialog panel.
+- d-039 No bitmap fonts: every font is a TTF; AvQest cleared to ship. Before drawing text from a sprite sheet.
+- d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Before colouring or styling dialog text.
+- d-047 VSync on by default; the frame cap is the fallback. Before changing display defaults.
+- d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046. Before styling Bitmap1 text.
+- d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
+- d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
+
 ## d-034 Text uses the classic drop shadow, rarely an outline
 
 - Date: 2026-11-25.

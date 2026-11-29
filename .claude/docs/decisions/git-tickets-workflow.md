@@ -1,6 +1,16 @@
 # decisions: Git, tickets and how agents work
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-014 Git follows the global rules; the project's no-git rule is gone. Before running git.
+- d-015 Original-Helbreath is the source of truth. Before guessing at original behaviour, protocol or data.
+- d-022 Commit to Development; no push until told. Before any push.
+- d-023 Adopt the ticket system. Before touching ticket configuration.
+- d-025 Small tickets as tasks and sub-tasks; in_progress rules, comments, the user views only. Before filing or moving a ticket.
+- d-030 Finish the tickets; park in `user_review` only what screenshots or agents cannot verify. Before waiting on the user.
+- d-051 Only the coordinator runs servers, one at a time; agents run clients only. Before any brief needing a server.
 
 ## d-014 Git follows the global rules
 

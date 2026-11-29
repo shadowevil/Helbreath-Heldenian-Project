@@ -1,6 +1,14 @@
 # decisions: Build layout, deploy and generated files
 
-*Sidecar of `.claude/docs/decisions.md` (index, scope rule and entry format live there). Each entry is a settled user ruling with the user's exact quote.*
+*Sidecar of `.claude/docs/decisions.md` (top index, scope rule and entry format live there; the Contents block below lists every entry). Each entry is a settled user ruling with the user's exact quote.*
+
+## Contents (one line per entry; "Before ..." is WHEN to read it)
+
+- d-003 Layout: sources, bin, build, staged, game. Before moving or writing build output.
+- d-004 Static files change only in `staged/`. Before editing under `game/`.
+- d-005 Client configs generated and persist; deploy never overwrites them. Before changing deploy or client settings.
+- d-006 Server configs (`server_config.json`, `gameconfigs/`) generated and persist. Before changing deploy or server config.
+- d-007 Solution file at the repo root. Before moving project files.
 
 ## d-003 Layout: sources, bin, build, staged, game; deploy
 
