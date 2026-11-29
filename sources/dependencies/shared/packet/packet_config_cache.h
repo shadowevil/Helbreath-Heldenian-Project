@@ -30,6 +30,20 @@ namespace net {
 		char attributeTypeConfigHash[65];
 	};
 
+	// Protocol 5 (HH-0288): MsgId::RequestInitData on a bound connection carries the config cache hashes only.
+	// The player, account and password are no longer resent (RequestInitPlayer bound them).
+	struct HB_PACKED PacketRequestInitDataHashes : packet_base {
+		PacketHeader header;
+		char itemConfigHash[65];
+		char magicConfigHash[65];
+		char skillConfigHash[65];
+		char npcConfigHash[65];
+		char mapConfigHash[65];
+		char balanceConfigHash[65];
+		char colorPaletteConfigHash[65];
+		char attributeTypeConfigHash[65];
+	};
+
 	struct HB_PACKED PacketResponseConfigCacheStatus {
 		PacketHeader header;
 		uint8_t itemCacheValid;
@@ -88,5 +102,7 @@ namespace net {
 		char display_name[hb::shared::limits::MapDisplayNameLen];
 	};
 	HB_PACK_END
+
+	static_assert(sizeof(PacketRequestInitDataHashes) == 526, "PacketRequestInitDataHashes wire size changed");
 }
 }

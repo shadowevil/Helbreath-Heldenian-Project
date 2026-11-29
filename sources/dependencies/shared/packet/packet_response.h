@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "packet_headers.h"
+#include "packet_notify.h"
 #include "net_constants.h"
 #include "appearance.h"
 #include "player_status_data.h"
@@ -170,6 +171,21 @@ namespace net {
 		int32_t hp;
 		uint8_t discount;
 	};
+
+	// Protocol 5 (HH-0288): PlayerItemListContents entries, cut to the instance data like ItemObtained. The framing
+	// stays: PacketResponseItemListHeader, the bag entries, PacketResponseBankItemListHeader, the bank entries, then
+	// PacketResponseMasteryData.
+	struct HB_PACKED PacketItemListEntry {
+		PacketItemInstance item;
+		uint8_t is_equipped;
+	};
+
+	struct HB_PACKED PacketBankListEntry {
+		PacketItemInstance item;
+	};
 	HB_PACK_END
+
+	static_assert(sizeof(PacketItemListEntry) == 24, "PacketItemListEntry wire size changed");
+	static_assert(sizeof(PacketBankListEntry) == 23, "PacketBankListEntry wire size changed");
 }
 }

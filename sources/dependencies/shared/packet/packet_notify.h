@@ -759,6 +759,225 @@ namespace net {
 		uint8_t padding[2];
 	};
 
+	// ---- Protocol 5 (HH-0288): the new notifies. Spec and field mapping:
+	// .claude/design/plans/protocol-authority-audit/w3-structs.md. The old layouts go in package F. ----
+
+	// One item's instance data, the part the client cannot take from its item config. Field names match
+	// item_instance_data and CItem::copy_attributes_to / load_attributes_from. Name, type, equip position, limits,
+	// weight and max durability come from the config by item_id.
+	struct HB_PACKED PacketItemInstance {
+		int16_t item_id;
+		uint64_t count;
+		uint16_t cur_durability;
+		uint8_t item_color;
+		int16_t special_effect_value1;
+		int16_t special_effect_value2;   // full width (the old payloads cut it to uint8)
+		uint8_t custom_made;
+		uint8_t prefix_type;
+		uint8_t prefix_value;
+		uint8_t secondary_type;
+		uint8_t secondary_value;
+		uint8_t enchant_bonus;
+	};
+
+	// ItemObtained.
+	struct HB_PACKED PacketNotifyItemGained {
+		PacketHeader header;
+		uint8_t is_new;
+		uint8_t is_equipped;
+		PacketItemInstance item;
+	};
+
+	// ItemObtainedBulk: item_count separate copies of item (item.count is each copy's own count).
+	struct HB_PACKED PacketNotifyItemsGained {
+		PacketHeader header;
+		uint16_t item_count;
+		PacketItemInstance item;
+	};
+
+	// ItemPurchased.
+	struct HB_PACKED PacketNotifyItemBought {
+		PacketHeader header;
+		uint8_t is_new;
+		PacketItemInstance item;
+		uint32_t cost;
+	};
+
+	// ItemToBank (is_new 0 = refresh a slot). bank_index is 16-bit: MaxBankItems is 1000.
+	struct HB_PACKED PacketNotifyItemBanked {
+		PacketHeader header;
+		uint16_t bank_index;
+		uint8_t is_new;
+		PacketItemInstance item;
+	};
+
+	// OpenExchangeWindow and set_exchange_item: side replaces the old item_index + 1000. item_index is the
+	// sender's own inventory slot for side mine, 0xFF for theirs. The client derives max durability and the old
+	// "performance" (special_effect_value2 + 100) itself.
+	struct HB_PACKED PacketNotifyExchangeOffer {
+		PacketHeader header;
+		uint8_t side;                    // exchange_side
+		uint8_t item_index;
+		int32_t amount;
+		char owner_name[hb::shared::limits::CharNameLen];
+		PacketItemInstance item;
+	};
+
+	// SellItemPrice: the sell-price quote.
+	struct HB_PACKED PacketNotifySellQuote {
+		PacketHeader header;
+		uint8_t item_index;
+		uint16_t cur_durability;
+		uint32_t price;
+		uint32_t amount;
+	};
+
+	// RepairItemPrice: the repair-price quote.
+	struct HB_PACKED PacketNotifyRepairQuote {
+		PacketHeader header;
+		uint8_t item_index;
+		uint16_t cur_durability;
+		uint32_t price;
+	};
+
+	// CannotSellItem, CannotRepairItem: the item name is gone (the client formats it from its own copy).
+	struct HB_PACKED PacketNotifyItemRefused {
+		PacketHeader header;
+		uint16_t item_index;
+		uint16_t reason;
+	};
+
+	// CannotGiveItem: the ignored amount is gone.
+	struct HB_PACKED PacketNotifyGiveRefused {
+		PacketHeader header;
+		uint16_t item_index;
+		char name[hb::shared::limits::ItemNameLen];
+	};
+
+	// ItemDurabilityEnd, ItemReleased: the ignored equip_pos is gone.
+	struct HB_PACKED PacketNotifyItemSlot {
+		PacketHeader header;
+		uint16_t item_index;
+	};
+
+	// ItemAttributeChange: upgrade_result is the outcome the client used to infer from an enchant diff.
+	struct HB_PACKED PacketNotifyItemAttributes {
+		PacketHeader header;
+		int16_t item_index;
+		uint8_t upgrade_result;          // item_upgrade_result
+		uint8_t custom_made;
+		uint8_t prefix_type;
+		uint8_t prefix_value;
+		uint8_t secondary_type;
+		uint8_t secondary_value;
+		uint8_t enchant_bonus;
+		int16_t special_effect_value1;
+		int16_t special_effect_value2;
+	};
+
+	// ForceStatRefresh, SettingSuccess, StateChangeSuccess, LevelUp: the server's stats, level-up points and
+	// majestic points (the client no longer applies its own pending deltas or charges majestic points).
+	struct HB_PACKED PacketNotifyStatSnapshot {
+		PacketHeader header;
+		int32_t level;
+		int32_t str;
+		int32_t vit;
+		int32_t dex;
+		int32_t intel;
+		int32_t mag;
+		int32_t chr;
+		uint8_t attack_delay;
+		uint16_t levelup_points;
+		int32_t majestic_points;
+	};
+
+	// ForceMasteryRefresh, and after a StateChangeSuccess: the magic and skill mastery (PacketNotifyStateChangeSuccess
+	// under its own name).
+	struct HB_PACKED PacketNotifyMasterySnapshot {
+		PacketHeader header;
+		uint8_t magic_mastery[kMaxMagicType];
+		uint8_t skill_mastery[kMaxSkillType];
+	};
+
+	// TeleportRejected: the teleport auth was refused.
+	struct HB_PACKED PacketNotifyTeleportRejected {
+		PacketHeader header;
+		uint8_t reason;                  // teleport_reject_reason
+	};
+
+	// Party: create_result, disbanded, already_in_party, cleared. result is the old v2 sub-result.
+	struct HB_PACKED PacketNotifyPartyResult {
+		PacketHeader header;
+		uint8_t event;                   // party_event
+		uint8_t result;
+	};
+
+	// PartyMember: member_joined or member_left, with the member's name.
+	struct HB_PACKED PacketNotifyPartyMember {
+		PacketHeader header;
+		uint8_t event;                   // party_event
+		uint8_t result;
+		char name[hb::shared::limits::CharNameLen];
+	};
+
+	// PartyMembers: count names of CharNameLen bytes follow (0 resets the list).
+	struct HB_PACKED PacketNotifyPartyMembers {
+		PacketHeader header;
+		uint8_t count;
+	};
+
+	// Crusade: the crusade state (begin, duty change, end).
+	struct HB_PACKED PacketNotifyCrusadeState {
+		PacketHeader header;
+		uint8_t active;
+		uint8_t duty;
+	};
+
+	// CrusadeResult: the war ended; winner_side 0 = none, else the side.
+	struct HB_PACKED PacketNotifyCrusadeResult {
+		PacketHeader header;
+		uint8_t winner_side;
+	};
+
+	// CrusadeContribution: the personal contribution result screen (0 = the crusade played in has finished,
+	// with no reward; was the v4 = -1 sentinel).
+	struct HB_PACKED PacketNotifyCrusadeContribution {
+		PacketHeader header;
+		int32_t contribution;
+	};
+
+	// grand_magic_result: the named meteor or grand-magic report. structure_hp holds the first four strike points.
+	struct HB_PACKED PacketNotifyGrandMagicReport {
+		PacketHeader header;
+		char map_name[hb::shared::limits::MapNameLen];
+		uint16_t crashed_structures;
+		uint16_t structure_damage;
+		uint16_t casualties;
+		uint16_t active_structures;
+		uint8_t strike_point_count;      // how many of structure_hp are set (0-4)
+		uint16_t structure_hp[4];
+	};
+
+	// MapStatusNext: one page of the crusade structure map; is_last replaces MapStatusLast. count
+	// PacketNotifyMapStatusEntry follow.
+	struct HB_PACKED PacketNotifyCrusadeMapPage {
+		PacketHeader header;
+		char map_name[hb::shared::limits::MapNameLen];
+		int16_t first_index;
+		uint8_t count;
+		uint8_t is_last;
+	};
+
+	// EnergySphereGoalIn: contribution is the carrier's resulting contribution (the client no longer adds to its own).
+	struct HB_PACKED PacketNotifyEnergySphereGoal {
+		PacketHeader header;
+		int16_t result;
+		int16_t side;
+		int16_t goal;
+		char name[hb::shared::limits::NpcNameLen];
+		int32_t contribution;
+	};
+
 #ifdef TESTER_ONLY
 	// TESTER MENU — tester-only packet structs
 	struct HB_PACKED TesterItemSearchEntry {
@@ -784,5 +1003,31 @@ namespace net {
 	};
 #endif // TESTER_ONLY
 	HB_PACK_END
+
+	// Protocol 5 (HH-0288) notify wire sizes.
+	static_assert(sizeof(PacketItemInstance) == 23, "PacketItemInstance wire size changed");
+	static_assert(sizeof(PacketNotifyItemGained) == 31, "PacketNotifyItemGained wire size changed");
+	static_assert(sizeof(PacketNotifyItemsGained) == 31, "PacketNotifyItemsGained wire size changed");
+	static_assert(sizeof(PacketNotifyItemBought) == 34, "PacketNotifyItemBought wire size changed");
+	static_assert(sizeof(PacketNotifyItemBanked) == 32, "PacketNotifyItemBanked wire size changed");
+	static_assert(sizeof(PacketNotifyExchangeOffer) == 46, "PacketNotifyExchangeOffer wire size changed");
+	static_assert(sizeof(PacketNotifySellQuote) == 17, "PacketNotifySellQuote wire size changed");
+	static_assert(sizeof(PacketNotifyRepairQuote) == 13, "PacketNotifyRepairQuote wire size changed");
+	static_assert(sizeof(PacketNotifyItemRefused) == 10, "PacketNotifyItemRefused wire size changed");
+	static_assert(sizeof(PacketNotifyGiveRefused) == 50, "PacketNotifyGiveRefused wire size changed");
+	static_assert(sizeof(PacketNotifyItemSlot) == 8, "PacketNotifyItemSlot wire size changed");
+	static_assert(sizeof(PacketNotifyItemAttributes) == 19, "PacketNotifyItemAttributes wire size changed");
+	static_assert(sizeof(PacketNotifyStatSnapshot) == 41, "PacketNotifyStatSnapshot wire size changed");
+	static_assert(sizeof(PacketNotifyMasterySnapshot) == 166, "PacketNotifyMasterySnapshot wire size changed");
+	static_assert(sizeof(PacketNotifyTeleportRejected) == 7, "PacketNotifyTeleportRejected wire size changed");
+	static_assert(sizeof(PacketNotifyPartyResult) == 8, "PacketNotifyPartyResult wire size changed");
+	static_assert(sizeof(PacketNotifyPartyMember) == 19, "PacketNotifyPartyMember wire size changed");
+	static_assert(sizeof(PacketNotifyPartyMembers) == 7, "PacketNotifyPartyMembers wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeState) == 8, "PacketNotifyCrusadeState wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeResult) == 7, "PacketNotifyCrusadeResult wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeContribution) == 10, "PacketNotifyCrusadeContribution wire size changed");
+	static_assert(sizeof(PacketNotifyGrandMagicReport) == 34, "PacketNotifyGrandMagicReport wire size changed");
+	static_assert(sizeof(PacketNotifyCrusadeMapPage) == 21, "PacketNotifyCrusadeMapPage wire size changed");
+	static_assert(sizeof(PacketNotifyEnergySphereGoal) == 37, "PacketNotifyEnergySphereGoal wire size changed");
 }
 }

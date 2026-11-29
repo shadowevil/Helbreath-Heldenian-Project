@@ -565,3 +565,4 @@ Server: an arriving player is shown every player in view on the map, even one wh
 Server (tester menu): "Add 1m gold" adds as much as the weight limit allows, reports when nothing fits, logs the real amount, and no longer leaks the item on a stack merge (HH-0292).
 Server: the fishing notifies are sent through typed FishingManager senders instead of the generic notify switch; wire bytes unchanged (HH-0287, first family).
 Code: banner blocks, //////-bar file headers and tombstone comments removed from first-party code; kept descriptions are /// <summary> with <tags> (HH-0296, d-080). Comments only.
+Shared: protocol 5 typed request and notify structs and new message ids added beside the protocol 4 ones (HH-0288 package S); nothing existing changed, protocol_version unchanged.

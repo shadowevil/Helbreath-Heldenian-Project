@@ -44,6 +44,16 @@ namespace net {
 		PacketHeader header;
 		std::uint32_t server_window;
 	};
+
+	// Protocol 5 (HH-0288): a login-server reply with no other payload. header.msg_id is MsgId::ResponseLog and
+	// header.msg_type the LogResMsg or EnterGameRes code; reason is a login_fail_reason (none on success).
+	// Replies with a payload (the character lists, the enter-game address) keep their structs, framed the same way.
+	struct HB_PACKED PacketLogResult {
+		PacketHeader header;
+		std::uint8_t reason;
+	};
 	HB_PACK_END
+
+	static_assert(sizeof(PacketLogResult) == 7, "PacketLogResult wire size changed");
 }
 }

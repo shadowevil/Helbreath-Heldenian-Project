@@ -125,6 +125,33 @@ namespace net {
 	};
 	HB_PACK_END
 
+	HB_PACK_BEGIN
+	// Protocol 5 (HH-0288): MsgId::request_enter_game, replacing EnterGameRequest and EnterGameRequestFull.
+	// map_name and level are gone (never read), and force_login replaces the unread msg_type: 0 = refuse with
+	// EnterGameRes::AccountInUse if the account is in the game, 1 = disconnect that session and enter.
+	// A protocol 4 client's request is longer, so it passes the size check: protocol_version then reads bytes 70-71
+	// of the old layout, inside world_name past its text (zero for a world name under 16 characters), and the
+	// version gate refuses it with VersionMismatch on today's framing.
+	struct HB_PACKED PacketRequestEnterGame : packet_base
+	{
+		PacketHeader header;
+		char character_name[hb::shared::limits::CharNameLen];
+		char account_name[hb::shared::limits::AccountNameLen];
+		char password[hb::shared::limits::AccountPassLen];
+		char world_name[30];
+		std::uint8_t force_login;
+		uint16_t protocol_version;
+		uint16_t reserved[2];
+		uint32_t build_id;
+		uint32_t build_window;
+		uint8_t build_proof[16];
+	};
+	HB_PACK_END
+
+	static_assert(sizeof(PacketRequestEnterGame) == 100, "PacketRequestEnterGame wire size changed");
+	static_assert(offsetof(PacketRequestEnterGame, protocol_version) == 70,
+		"PacketRequestEnterGame protocol_version offset changed (see the protocol 4 note above)");
+
 	// The three versioned requests carry hb::shared::version::client_build_token field by field.
 	template <typename request_type>
 	inline constexpr std::size_t build_token_wire_size = sizeof(request_type::build_id)
@@ -135,6 +162,10 @@ namespace net {
 		"EnterGameRequest build token differs from version.h");
 	static_assert(build_token_wire_size<EnterGameRequestFull> == hb::shared::version::client_build_token_size,
 		"EnterGameRequestFull build token differs from version.h");
+	static_assert(build_token_wire_size<PacketRequestEnterGame> == hb::shared::version::client_build_token_size,
+		"PacketRequestEnterGame build token differs from version.h");
+	static_assert(sizeof(PacketRequestEnterGame::build_proof) == hb::shared::version::build_proof_bytes,
+		"PacketRequestEnterGame build_proof differs from version.h");
 	static_assert(sizeof(LoginRequest::build_proof) == hb::shared::version::build_proof_bytes,
 		"LoginRequest build_proof differs from version.h");
 

@@ -63,6 +63,11 @@ namespace MsgId
 		RequestChangePassword                   = 0x0FC94210,
 		RequestResurrectYes                     = 0x0FC94214,
 		RequestResurrectNo                      = 0x0FC94215,
+		// Protocol 5 (HH-0288): one answer to a resurrection offer, PacketRequestResurrectAnswer; replaces Yes and No.
+		RequestResurrectAnswer                  = 0x0FC94216,
+		// Protocol 5 (HH-0288): every login-server reply but VersionMismatch and ClockSkew; msg_type is the
+		// LogResMsg or EnterGameRes code (today the code is in both msg_id and msg_type).
+		ResponseLog                             = 0x0FC94203,
 		RequestAngel                            = 0x0FC9421E,
 		RequestRetrieveItem                     = 0x0DF30751,
 		ResponseRetrieveItem                    = 0x0DF30752,
@@ -136,6 +141,10 @@ namespace CommonType
 		CraftItem                               = 0x0A28,
 		RequestAcceptJoinParty                  = 0x0A30,
 		RequestJoinParty                        = 0x0A31,
+		// Protocol 5 (HH-0288): RequestJoinParty's three operations, one id each.
+		RequestPartyInvite                      = 0x0A32, // PacketRequestPartyInvite
+		RequestPartyLeave                       = 0x0A33, // header-only
+		RequestPartyMembers                     = 0x0A34, // header-only
 		RequestActivateSpecAbility              = 0x0A40,
 		RequestCancelQuest                      = 0x0A50,
 		RequestSelectCrusadeDuty                = 0x0A51,
@@ -247,6 +256,9 @@ namespace Notify
 		SpecialAbilityStatus                    = 0x0B93,
 		Crusade                                 = 0x0B94,
 		LockedMap                               = 0x0B95,
+		// Protocol 5 (HH-0288): Crusade split. Crusade itself becomes PacketNotifyCrusadeState.
+		CrusadeResult                           = 0x0B96, // PacketNotifyCrusadeResult
+		CrusadeContribution                     = 0x0B99, // PacketNotifyCrusadeContribution
 		MapStatusNext                           = 0x0B97,
 		MapStatusLast                           = 0x0B98,
 		meteor_strike_coming                      = 0x0B9B,
@@ -263,6 +275,9 @@ namespace Notify
 		ItemUpgradeFail                         = 0x0BA8,
 		ChangePlayMode                          = 0x0BA9,
 		SpawnEvent                              = 0x0BAA,
+		// Protocol 5 (HH-0288): Party split. Party itself becomes PacketNotifyPartyResult.
+		PartyMember                             = 0x0BAB, // PacketNotifyPartyMember
+		PartyMembers                            = 0x0BAC, // PacketNotifyPartyMembers + names
 		NoMoreAgriculture                       = 0x0BB0,
 		AgricultureSkillLimit                   = 0x0BB1,
 		AgricultureNoArea                       = 0x0BB2,
@@ -299,6 +314,8 @@ namespace Notify
 		LevelUpPoints                           = 0x0BFA,
 		ForceStatRefresh                        = 0x0BFB,
 		ForceMasteryRefresh                     = 0x0BFC,
+		// Protocol 5 (HH-0288): a refused teleport auth, PacketNotifyTeleportRejected (today NoticeMsg or NoRecall).
+		TeleportRejected                        = 0x0BFD,
 		RepairAllPrices                         = 0x0F11,
 		Contribution                            = 0x0A69,
 #ifdef TESTER_ONLY
@@ -348,7 +365,71 @@ namespace EnterGameRes
 {
 	enum : uint16_t
 	{
+		// Protocol 5 (HH-0288): the account is already in the game. The client offers the force-login prompt and,
+		// on yes, resends the enter-game request with force_login set.
+		AccountInUse                            = 0x0F20,
 		Confirm                                 = 0x0F22,
+	};
+}
+
+// Protocol 5 (HH-0288): the reason byte of a failed login-server reply (PacketLogResult).
+namespace login_fail_reason
+{
+	enum : uint8_t
+	{
+		none                                    = 0,
+		name_taken                              = 1, // account or character name already exists
+		invalid_name                            = 2,
+		invalid_stats                           = 3, // character creation stats out of range
+		invalid_class                           = 4,
+		wrong_password                          = 5,
+		passwords_differ                        = 6, // new password and its confirmation differ
+		server_error                            = 7, // database or hashing failure
+	};
+}
+
+// Protocol 5 (HH-0288): why a teleport auth was refused (PacketNotifyTeleportRejected).
+namespace teleport_reject_reason
+{
+	enum : uint8_t
+	{
+		unavailable                             = 1, // "Teleport not available" (waiting process)
+		recall_forbidden                        = 2, // recall-impossible map (was NoRecall)
+	};
+}
+
+// Protocol 5 (HH-0288): which side of a trade an offered item is on (PacketNotifyExchangeOffer).
+namespace exchange_side
+{
+	enum : uint8_t
+	{
+		mine                                    = 0, // was item_index + 1000
+		theirs                                  = 1,
+	};
+}
+
+// Protocol 5 (HH-0288): the outcome carried by PacketNotifyItemAttributes.
+namespace item_upgrade_result
+{
+	enum : uint8_t
+	{
+		none                                    = 0, // a plain attribute update
+		success                                 = 1,
+		failed                                  = 2,
+	};
+}
+
+// Protocol 5 (HH-0288): the party event of PacketNotifyPartyResult and PacketNotifyPartyMember (was Party's v1).
+namespace party_event
+{
+	enum : uint8_t
+	{
+		create_result                           = 1,
+		disbanded                               = 2,
+		member_joined                           = 4, // PartyMember
+		member_left                             = 6, // PartyMember
+		already_in_party                        = 7,
+		cleared                                 = 8,
 	};
 }
 
