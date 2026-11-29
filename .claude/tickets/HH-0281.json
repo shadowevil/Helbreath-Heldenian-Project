@@ -1,7 +1,7 @@
 {
   "id": "HH-0281",
   "summary": "Gate gameplay commands until RequestInitData is done (pre-init state gap)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T22:14:24Z",
-  "updated": "2026-11-29T07:28:51Z",
+  "updated": "2026-11-29T07:28:52Z",
   "links": {
     "commits": [
       "beafc48e"
