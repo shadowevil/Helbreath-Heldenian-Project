@@ -1,7 +1,7 @@
 {
   "id": "HH-0293",
   "summary": "Items added by the server all land at inventory position (40,30) and overlap",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:01:11Z",
-  "updated": "2026-11-29T20:03:53Z",
+  "updated": "2026-11-29T20:04:02Z",
   "links": {
     "commits": [
       "f1bf0a7e"
