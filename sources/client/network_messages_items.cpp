@@ -17,6 +17,8 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <vector>
+#include "item_sprite_metadata.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
 #include "item/item_instance_data.h"
@@ -25,21 +27,78 @@ using namespace hb::shared::net;
 using namespace hb::shared::item;
 
 namespace NetworkMessageHandlers {
-	/// <summary>Places a received item in the first free pack slot, keeping the position of an item with the same id, and asks the server to remember it.</summary>
+	/// <summary>Finds the first spot in the inventory area where the item's sprite overlaps no other pack item, scanning rows top to bottom and columns left to right.</summary>
+	/// <tags>inventory, item, position, sprite bounds</tags>
+	/// <remarks>The scan covers x 0..170 and y -10..95 in steps of 5, the range the inventory drop clamps to. Bounds come from the sprite, as in the inventory hit test.</remarks>
+	/// <returns>True and the position in x and y, or false when no spot is free or the sprite is unknown.</returns>
+	static bool find_free_inventory_spot(CGame* game, short item_id, short& x, short& y)
+	{
+		constexpr int min_x = 0, max_x = 170, min_y = -10, max_y = 95, step = 5;
+		constexpr int origin = 1000; // keeps the bounds valid (top != -1) whatever the sprite pivot
+
+		auto bounds_of = [game](short id, hb::shared::sprite::BoundRect& out) -> bool
+		{
+			CItem* cfg = game->get_item_config(id);
+			if (cfg == nullptr) return false;
+			auto draw = game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			if (draw.sprite == nullptr) return false;
+			draw.sprite->CalculateBounds(origin, origin, draw.frame);
+			out = draw.sprite->GetBoundRect();
+			return out.IsValid();
+		};
+
+		hb::shared::sprite::BoundRect fit{};
+		if (!bounds_of(item_id, fit)) return false;
+
+		struct placed_rect { int left, top, right, bottom; };
+		std::vector<placed_rect> placed;
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		{
+			const CItem* item = game->m_player->m_item_list[i].get();
+			if (item == nullptr || game->m_is_item_equipped[i]) continue;
+			hb::shared::sprite::BoundRect r{};
+			if (!bounds_of(item->m_id_num, r)) continue;
+			placed.push_back({ r.left + item->m_x, r.top + item->m_y, r.right + item->m_x, r.bottom + item->m_y });
+		}
+
+		for (int cy = min_y; cy <= max_y; cy += step)
+		{
+			for (int cx = min_x; cx <= max_x; cx += step)
+			{
+				const int l = fit.left + cx, t = fit.top + cy, r = fit.right + cx, b = fit.bottom + cy;
+				const bool overlaps = std::any_of(placed.begin(), placed.end(), [&](const placed_rect& p)
+				{
+					return l < p.right && r > p.left && t < p.bottom && b > p.top;
+				});
+				if (!overlaps)
+				{
+					x = static_cast<short>(cx);
+					y = static_cast<short>(cy);
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/// <summary>Places a received item in the first free pack slot, stacking visually on an item with the same id, else at the first free inventory spot (40,30 when none fits), and asks the server to remember it.</summary>
 	/// <tags>inventory, item, slot, protocol 5</tags>
 	/// <returns>The slot, or -1 when the pack is full.</returns>
 	static int place_received_item(CGame* game, const hb::net::PacketItemInstance& instance)
 	{
 		short nX = 40, nY = 30;
+		bool stacked = false;
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
 			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == instance.item_id))
 			{
 				nX = game->m_player->m_item_list[i]->m_x;
 				nY = game->m_player->m_item_list[i]->m_y;
+				stacked = true;
 				break;
 			}
 		}
+		if (!stacked) find_free_inventory_spot(game, instance.item_id, nX, nY);
 
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
