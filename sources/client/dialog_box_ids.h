@@ -1,6 +1,7 @@
 #pragma once
 
 #include "claude_testing.h"
+#include "build_flags.h"
 #include <cstddef>
 
 namespace DialogBoxId

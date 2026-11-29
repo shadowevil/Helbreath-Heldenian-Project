@@ -1,4 +1,5 @@
 #include "dialog_box_manager.h"
+#include "build_flags.h"
 #include "dialog_box.h"
 #include "agent_journal.h"
 #include <algorithm>

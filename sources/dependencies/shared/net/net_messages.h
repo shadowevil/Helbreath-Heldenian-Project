@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "build_flags.h"
 
 // net_messages.h - Shared Network Protocol Definitions
 //
@@ -327,9 +328,9 @@ namespace Notify
 		ForceMasteryRefresh                     = 0x0BFC,
 		RepairAllPrices                         = 0x0F11,
 		MobKills                                = 0x0A68,
+		Contribution                            = 0x0A69,
 #ifdef TESTER_ONLY
 		// TESTER MENU — tester-only notifications
-		Contribution                            = 0x0A69,
 		TesterItemSearchResult                  = 0x0A6A,
 		TesterMapListResult                     = 0x0A6B,
 #endif // TESTER_ONLY

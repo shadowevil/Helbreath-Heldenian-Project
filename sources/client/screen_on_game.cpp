@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "screen_on_game.h"
+#include "build_flags.h"
 #include "player.h"
 #include "game.h"
 #include "event_list_manager.h"

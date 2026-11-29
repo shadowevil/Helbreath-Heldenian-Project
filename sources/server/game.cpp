@@ -1,6 +1,7 @@
 ﻿// game.cpp: implementation of the CGame class.
 
 #include "common_types.h"
+#include "build_flags.h"
 #include "game.h"
 #include "admin_level.h"
 #include "string_compat.h"
@@ -6976,7 +6977,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-#ifdef TESTER_ONLY
 	case Notify::Contribution:
 	{
 		hb::net::PacketNotifySimpleInt pkt{};
@@ -6986,7 +6986,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		ret = m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
-#endif // TESTER_ONLY
 
 	case Notify::Crusade:
 	{

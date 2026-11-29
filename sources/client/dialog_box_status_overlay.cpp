@@ -1,4 +1,5 @@
 #include "dialog_box_status_overlay.h"
+#include "build_flags.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
 #include "global_def.h"

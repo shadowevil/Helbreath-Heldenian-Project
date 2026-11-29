@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "packet_headers.h"
+#include "build_flags.h"
 #include "net_constants.h"
 
 #include <cstddef>

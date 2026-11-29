@@ -171,7 +171,6 @@ hb_add_versioning(HelbreathServer)
 # ---------------------------------------------------------------------------
 # Preprocessor definitions
 # ---------------------------------------------------------------------------
-target_compile_definitions(HelbreathServer PRIVATE TESTER_ONLY)
 
 # ---------------------------------------------------------------------------
 # Linux link libraries

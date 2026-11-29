@@ -1,5 +1,6 @@
 // TESTER MENU — entire file is tester-only
 #pragma once
+#include "build_flags.h"
 #ifdef TESTER_ONLY
 #include "dialog_box.h"
 #include "packet/packet_notify.h"

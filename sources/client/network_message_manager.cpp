@@ -1,4 +1,5 @@
 #include "game.h"
+#include "build_flags.h"
 #include "network_message_manager.h"
 #include "teleport_manager.h"
 #include "packet/shared_packets.h"

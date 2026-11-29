@@ -1,4 +1,5 @@
 // TESTER MENU — entire file is tester-only
+#include "build_flags.h"
 #ifdef TESTER_ONLY
 #include "dialog_box_item_creator.h"
 #include "game.h"
