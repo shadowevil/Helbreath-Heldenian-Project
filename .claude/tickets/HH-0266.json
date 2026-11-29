@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T19:24:00Z",
-  "updated": "2026-11-29T02:23:05Z",
+  "updated": "2026-11-29T03:07:07Z",
   "links": {
     "commits": [],
     "files": [],
@@ -34,7 +34,8 @@
       "HH-0279",
       "HH-0280",
       "HH-0281",
-      "HH-0283"
+      "HH-0283",
+      "HH-0285"
     ]
   },
   "body": "User, 2026-11-28: \"Alright now we need to evaluate what decisions the client makes that should move to the server. And we need to evaluate all packets to make sure they are doing one purpose. The one purpose can have many sub-purposes - but a packet should be deliberate and accurate.\"\n\nThis is an evaluation only; nothing is changed until the user rules on the findings.\n\n**Sub-tasks:**\n- the client-authority audit;\n- the client-to-server packet audit;\n- the server-to-client packet audit.\n\nThe findings are merged into `.claude/design/plans/protocol-authority-audit.md`.\n\n**Done when:** the three audits are recorded, the plan lists every finding with a proposed fix and its cost (protocol bump, files), and the user has ruled on which to do.\n\nSource: user request, 2026-11-28.\n\n**Audits merged, 2026-11-28 (pm):** `.claude/design/plans/protocol-authority-audit.md` (an index plus 3 sidecars).\n- **Client to server:** 92 rows, 46 ok.\n- **Server to client:** 217 rows, 115 ok.\n- **Authority:** 3 critical and 12 high findings.\n- **Waves:**\n  - W1: server-only security fixes;\n  - W2: protocol hygiene with no bump;\n  - W3: one batched protocol bump.\n- **Waiting on the user** for five rulings: the tester gate, the two commented-out 2.20 checks, restoring or deleting the dead features, splitting chat, and the order.\n\n**User rulings, 2026-11-28:**\n- **d-073:** the tester menu stays, behind one compile-time flag (\"That is fine. However it should be set behind a compile time flag so whenever we decide to remove it, it's a definition change\").\n- **d-074:** \"Restore both\", the warehouse-bank and wizard-tower study checks.\n- **d-075:** \"Delete all dead ids\".\n- **Waves:** \"All three in order\". W1 starts now; W1 sub-tickets are filed.\n"
