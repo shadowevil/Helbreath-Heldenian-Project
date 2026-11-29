@@ -6,7 +6,7 @@
 
 These standards apply to **all new code** and to **legacy code being actively refactored**. Do not reformat untouched legacy code purely for style compliance.
 
-- `coding-standards/formatting.md` - sect. 1 indentation and whitespace, 2 Allman braces, 4 header files and include order, 7 comments; read when laying out a new file or unsure of include order.
+- `coding-standards/formatting.md` - sect. 1 indentation and whitespace, 2 Allman braces, 4 header files and include order, 7 comments (doc comments at the top of the function, XML doc tags, `<tags>` search keywords, no banners or tombstones); read when laying out a new file, writing any comment, or unsure of include order.
 - `coding-standards/naming.md` - sect. 3 naming for classes, interfaces, methods, members, struct data, params, constants, enums, namespaces, files and globals; read when naming anything new or judging a name in review.
 - `coding-standards/language-use.md` - sect. 5 ownership, 6 error handling, 8 modern C++, 9 control flow, 10 class design (declaration order, singletons, virtual destructors), 11 wire protocol structs; read when writing logic or reviewing structure.
 
@@ -28,7 +28,9 @@ These standards apply to **all new code** and to **legacy code being actively re
 | Namespaces | `hb::<scope>::snake_case` | `hb::client::combat` |
 | Files | `snake_case` + prefix | `screen_login.cpp` |
 | Header guards | `#pragma once` | universal |
-| Comments | `//` only | no `/* */` |
+| Comments | `//` only, at the top of the function | no `/* */`, no banners or tombstones |
+| Function docs | `/// <summary>` + `/// <tags>` | `/// <tags>combat, knockback</tags>` |
+| Body comments | Only where needed at that line | a non-obvious why, never a restatement |
 | Null | `nullptr` | never `NULL` or `0` |
 | Ownership | `std::unique_ptr` | `std::make_unique<T>()` |
 | Non-owning | Reference or raw ptr | `entity&` or `entity*` |

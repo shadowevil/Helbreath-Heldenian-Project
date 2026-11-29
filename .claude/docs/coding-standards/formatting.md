@@ -131,5 +131,7 @@ int has_hero_set(short appr3, short appr4, char owner_type);
 
 No other tags, no empty tags, and no tag that repeats the summary.
 
+Hook C1 (`.claude/hooks/hook-rules/c1-comment-style.md`, log-only) flags new banners, `//////` bars, author or date tags and tombstones written into first-party C++; it cannot judge whether a description is needed.
+
 `<tags>` is our own tag (C++ tools ignore unknown XML doc tags). Use the game's own words (`knockback`, `exchange`, `crusade`), the feature or system name, and the ticket's subject where it helps. Find the tops of every function on a topic with the Grep tool, pattern `<tags>.*\bknockback\b`, or `python .claude/tools/grep.py "<tags>.*knockback"`.
 - **No banner blocks** (`/*****...*****/`, `**  name  **` boxes, `//////` bars), **no author or date tags**, and **no tombstones** (`// draw_angel REMOVED - moved to Screen_OnGame`). Git keeps the history (d-080).
