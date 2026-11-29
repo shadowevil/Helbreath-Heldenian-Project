@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-28T20:59:38Z",
+  "updated": "2026-11-29T00:59:12Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0266"
     ]
   },
-  "body": "The recall-in-combat timer and an item-use rate limit move to the server. Findings H6 and H8 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check."
+  "body": "The recall-in-combat timer and an item-use rate limit move to the server. Findings H6 and H8 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**H8 ruling, 2026-11-28 (pm):** d-076, user: \"I would say leave it as it is today, but add a 100ms use again delay. No message just only allow the usage every 100ms no queue\". Plan: the server drops uses that arrive within 100 ms of the last accepted use, with no reply. The honest client also waits 100 ms after the server's reply before it sends the next use. Without that, a dropped use would leave the client's item-use lock stuck. (SDL, for reference: a 1000 ms per-kind heal cooldown with an on_cooldown notice.)\n"
 }

@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:39Z",
-  "updated": "2026-11-28T22:31:44Z",
+  "updated": "2026-11-29T01:00:33Z",
   "links": {
     "commits": [
-      "d34a8c49"
+      "d34a8c49",
+      "7b438333"
     ],
     "files": [],
     "tickets": [],
@@ -22,5 +23,5 @@
       "HH-0266"
     ]
   },
-  "body": "User ruling d-074: \"Restore both\". The checks are at `item_manager.cpp:1509` (\"wh remove\") and `magic_manager.cpp:2784` (\"wizard remove\"), and the 2.20 source is the baseline.\n\n**Done when:** the bank works only at a warehouse and spell study only at the wizard tower, verified live.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** d34a8c49. Study part done and Opus-reviewed PASS (wizard tower only, MagicStudyFail on refusal). Bank part still pending. Also carries HH-0273 part 2: player_magic_admit null order and set_occupy_flag edge test. Not tested live.\n"
+  "body": "User ruling d-074: \"Restore both\". The checks are at `item_manager.cpp:1509` (\"wh remove\") and `magic_manager.cpp:2784` (\"wizard remove\"), and the 2.20 source is the baseline.\n\n**Done when:** the bank works only at a warehouse and spell study only at the wizard tower, verified live.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** d34a8c49. Study part done and Opus-reviewed PASS (wizard tower only, MagicStudyFail on refusal). Bank part still pending. Also carries HH-0273 part 2: player_magic_admit null order and set_occupy_flag edge test. Not tested live.\n\n**Committed, 2026-11-28 (pm):** 7b438333. Bank part done; Opus review PASS. The three 2.20 warehouse checks are restored. Both parts of d-074 are now in code. Not tested live.\n"
 }
