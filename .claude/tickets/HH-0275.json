@@ -1,7 +1,7 @@
 {
   "id": "HH-0275",
   "summary": "W1 item-use authority: recall-in-combat timer, use rate limit",
-  "status": "open",
+  "status": "verified",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-29T01:44:40Z",
+  "updated": "2026-11-29T02:33:36Z",
   "links": {
     "commits": [
       "7b438333",
@@ -23,5 +23,5 @@
       "HH-0266"
     ]
   },
-  "body": "The recall-in-combat timer and an item-use rate limit move to the server. Findings H6 and H8 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**H8 ruling, 2026-11-28 (pm):** d-076, user: \"I would say leave it as it is today, but add a 100ms use again delay. No message just only allow the usage every 100ms no queue\". Plan: the server drops uses that arrive within 100 ms of the last accepted use, with no reply. The honest client also waits 100 ms after the server's reply before it sends the next use. Without that, a dropped use would leave the client's item-use lock stuck. (SDL, for reference: a 1000 ms per-kind heal cooldown with an on_cooldown notice.)\n\n**H6 committed, 2026-11-28 (pm):** 7b438333. Opus review PASS. The server refuses a recall within 10 s of damage, and the client test now checks Magic value 1. Review notes, not fixed: a refused recall still removes invisibility, as on a no-recall map, and the server lock starts only on attack or spell damage, not poison. H8 is next.\n\n**Committed, 2026-11-28 (pm):** 48a31c9b. H8 done per d-076; Opus review PASS. The review's 1 ms clock-rounding margin is applied, so the client waits 110 ms. Not tested live.\n"
+  "body": "The recall-in-combat timer and an item-use rate limit move to the server. Findings H6 and H8 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**H8 ruling, 2026-11-28 (pm):** d-076, user: \"I would say leave it as it is today, but add a 100ms use again delay. No message just only allow the usage every 100ms no queue\". Plan: the server drops uses that arrive within 100 ms of the last accepted use, with no reply. The honest client also waits 100 ms after the server's reply before it sends the next use. Without that, a dropped use would leave the client's item-use lock stuck. (SDL, for reference: a 1000 ms per-kind heal cooldown with an on_cooldown notice.)\n\n**H6 committed, 2026-11-28 (pm):** 7b438333. Opus review PASS. The server refuses a recall within 10 s of damage, and the client test now checks Magic value 1. Review notes, not fixed: a refused recall still removes invisibility, as on a no-recall map, and the server lock starts only on attack or spell damage, not poison. H8 is next.\n\n**Committed, 2026-11-28 (pm):** 48a31c9b. H8 done per d-076; Opus review PASS. The review's 1 ms clock-rounding margin is applied, so the client waits 110 ms. Not tested live.\n\n**Live battery, 2026-11-28 (tester, honest client):** recall PASS. With no damage the scroll teleported. Within 10 s of a hit it was blocked with the client message, and after the cooldown it teleported again. Potion pacing PASS: rapid inventory clicks were used about 160 ms apart, and item use never locked up. Five potions went to 0 and a double-click worked afterwards.\n"
 }
