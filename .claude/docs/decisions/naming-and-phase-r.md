@@ -47,5 +47,5 @@
   - Starred or slashed banner blocks, author tags and "X REMOVED / moved to Y" tombstones are removed; git keeps the history.
   - Where a function needs a description, it is a Microsoft XML doc comment (`/// <summary>...</summary>`, with `<param>`/`<returns>` only when they add something), short and searchable by name.
   - Self-explanatory code still gets no comment (coding standards sect. 7).
-- Confirmed and extended 2026-11-29: "Yes, /// <summary> is what I meant" and "Maybe add a tag section as well": the standard lists the XML doc tags we use (summary, param, returns, remarks, exception, see) and when.
+- Confirmed and extended 2026-11-29: "Yes, /// <summary> is what I meant" and "Maybe add a tag section as well": the standard lists the XML doc tags we use (summary, param, returns, remarks, exception, see) and when. Then: "Mostly I want to be able to add key words where if we search for said key word we can find the top of the functions": a `/// <tags>` line of lowercase, comma-separated keywords follows `<summary>`, so a keyword search lands on the function's doc comment.
 - Recorded in: `.claude/docs/coding-standards/formatting.md` sect. 7; HH-0296.

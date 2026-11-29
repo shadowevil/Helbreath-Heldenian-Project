@@ -118,13 +118,17 @@ int has_hero_set(short appr3, short appr4, char owner_type);
 | `<remarks>` | The why: an original 2.20 rule, a protocol constraint, a ticket or decision id | When there is a non-obvious reason |
 | `<exception cref="T">` | An exception the function throws | Whenever it throws on purpose |
 | `<see cref="name"/>` | A link to a related function or type | When the reader needs to look there |
+| `<tags>` | Search keywords: lowercase, comma-separated (`combat, knockback, motion`) | On any function someone would look for by topic rather than by name; always on the line right after `<summary>` |
 
 ```cpp
 /// <summary>Adds as much of the requested gold as the weight limit allows.</summary>
+/// <tags>tester, gold, weight, inventory</tags>
 /// <param name="amount">Requested gold; clamped to what fits.</param>
 /// <returns>The gold actually added; 0 when nothing fits.</returns>
 /// <remarks>Tester menu only (d-073).</remarks>
 ```
 
 No other tags, no empty tags, and no tag that repeats the summary.
+
+`<tags>` is our own tag (C++ tools ignore unknown XML doc tags). Use the game's own words (`knockback`, `exchange`, `crusade`), the feature or system name, and the ticket's subject where it helps. Find the tops of every function on a topic with the Grep tool, pattern `<tags>.*\bknockback\b`, or `python .claude/tools/grep.py "<tags>.*knockback"`.
 - **No banner blocks** (`/*****...*****/`, `**  name  **` boxes, `//////` bars), **no author or date tags**, and **no tombstones** (`// draw_angel REMOVED - moved to Screen_OnGame`). Git keeps the history (d-080).
