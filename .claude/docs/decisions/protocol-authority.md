@@ -27,3 +27,12 @@
   - Every dead id is removed in both directions.
   - A removed feature comes back later as new work.
 - Recorded in: HH-0266.
+
+## d-076 Item use is limited to once per 100 ms, silently
+
+- Date: 2026-11-28.
+- Quote: "I would say leave it as it is today, but add a 100ms use again delay. No message just only allow the usage every 100ms no queue" (answering how the server should limit item-use spam, audit H8, after SDL's 1000 ms per-kind cooldown was reported).
+- Decided:
+  - Item use stays as it is today, plus a 100 ms minimum between uses.
+  - A use that comes too early is dropped: no message and no queue.
+- Recorded in: HH-0275.
