@@ -199,19 +199,20 @@ public:
 
 ## 11. Wire Protocol / Network Structs
 
-Network-serialized structs are an **intentional exception** to member naming rules. They use Hungarian notation without `m_` prefix to match the binary protocol layout:
+Network-serialized structs (d-081) use **PascalCase struct names** (`PacketNotifyKilled`, `PacketRequestUseItem`) and **`snake_case` fields without `m_`**, which is what every header in `sources/dependencies/shared/packet/` already does. They are packed, use fixed-width types, and carry a size check:
 
 ```cpp
-#pragma pack(push, 1)
-struct player_appearance
+HB_PACK_BEGIN
+struct HB_PACKED PacketRequestUseItem : packet_base
 {
-	int16_t iBodyType;
-	int16_t iWeaponType;
-	int16_t iShieldType;
-	bool bFrozen;
-	// ... matches wire format
+	PacketHeader header;
+	uint8_t item_index;
+	int16_t target_x;
+	int16_t target_y;
+	int16_t dest_item_index;   // the item a dye or similar is used on, -1 = none
 };
-#pragma pack(pop)
+HB_PACK_END
+static_assert(sizeof(PacketRequestUseItem) == 13, "PacketRequestUseItem wire size changed");
 ```
 
-This convention is **only** for packed protocol structures. All other structs follow standard naming.
+The PascalCase struct name is **only** for packed protocol structures. All other structs follow standard naming.

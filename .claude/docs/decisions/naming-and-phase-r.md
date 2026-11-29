@@ -9,6 +9,7 @@
 - d-013 W7 is a global hook (the naming check). Before changing naming enforcement.
 - d-021 Phase R naming choices: acronyms, interface `I`, deferred data, kept names. Before renaming a file or type.
 - d-080 No banner or tombstone comments; descriptions as `/// <summary>` XML doc comments. Before writing or cleaning comments.
+- d-081 Wire structs: PascalCase struct names, snake_case fields (not Hungarian). Before adding a packet struct.
 
 ## d-009 Files and folders are snake_case
 
@@ -49,3 +50,11 @@
   - Self-explanatory code still gets no comment (coding standards sect. 7).
 - Confirmed and extended 2026-11-29: "Yes, /// <summary> is what I meant" and "Maybe add a tag section as well": the standard lists the XML doc tags we use (summary, param, returns, remarks, exception, see) and when. Then: "Mostly I want to be able to add key words where if we search for said key word we can find the top of the functions": a `/// <tags>` line of lowercase, comma-separated keywords follows `<summary>`, so a keyword search lands on the function's doc comment. Then: "fix all comments to the top of the functions that way every comment means something - we can avoid comment inside the function or class unless it feels necessary. While also removing comments where it is unnecessary": explanatory comments move into the function's doc comment, body comments stay only where needed, and unnecessary comments are removed (HH-0297).
 - Recorded in: `.claude/docs/coding-standards/formatting.md` sect. 7; HH-0296.
+
+
+## d-081 Wire protocol struct naming follows the headers
+
+- Date: 2026-11-29.
+- Quote: "Yes, update it" (answering whether to update CLAUDE.md's wire-struct naming rule, which said Hungarian, to match the packet headers, which use PascalCase struct names and snake_case fields).
+- Decided: wire protocol structs use PascalCase struct names (`PacketNotifyKilled`) and snake_case fields without `m_`, packed, fixed-width, with a size check; the Hungarian rule is retired.
+- Recorded in: CLAUDE.md Coding Standards; `.claude/docs/coding-standards/language-use.md` sect. 11; HH-0288.
