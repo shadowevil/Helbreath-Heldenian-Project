@@ -104,3 +104,4 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-073 Tester menu stays, behind one compile-time flag. Before gating or removing it.
 - d-074 2.20 warehouse-bank and wizard-tower study checks restored. Before changing where bank or study work.
 - d-075 Dead protocol ids are deleted. Before keeping an unused id.
+- d-076 Item use at most once per 100 ms, too-early uses dropped silently. Before changing item-use pacing.
