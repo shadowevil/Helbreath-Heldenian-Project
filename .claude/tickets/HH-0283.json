@@ -1,0 +1,24 @@
+{
+  "id": "HH-0283",
+  "summary": "W2 dead protocol ids deleted (d-075)",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-29T02:23:05Z",
+  "updated": "2026-11-29T02:23:05Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0266"
+    ]
+  },
+  "body": "W2 part 1: delete the dead protocol ids in both directions, per user ruling d-075 (\"Delete all dead ids\").\n\nThe lists are in `.claude/design/plans/protocol-authority-audit/client-to-server.md` (finding 21, finding 11, and the rows marked dead) and in `server-to-client.md` (the rows marked dead).\n\nExcluded: the city-hall teleport ids (0x0EA03202, 0x0EA03203, 0x0EA03204). HH-0280 restores them as a 2.20 mechanism.\n\n**Done when:**\n- every listed id, together with its struct, sender, case and handler, is removed on both sides;\n- no other wire value changes, so no protocol bump is needed;\n- builds pass on both platforms;\n- the change is reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2)."
+}
