@@ -1,0 +1,24 @@
+{
+  "id": "HH-0310",
+  "summary": "Upgraded non-custom armour loses its durability bonus on relog",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T22:55:41Z",
+  "updated": "2026-11-29T22:55:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0308"
+    ]
+  },
+  "body": "Non-custom armour upgraded with the Merien stone gets +15% max durability per level in-session (item_manager.cpp ~5718-5727, ~5796-5803), but the character item loaders rebuild max durability from the item config, so the bonus is lost on relog. 3.82 re-applies a bonus on load (game382.cpp:6681-6711), but once regardless of upgrade level and with the custom/non-custom rates reversed relative to its own upgrade code. Decide the rule (store the max like custom items do, or recompute per level), then implement it.\n\n**Done when:** an upgraded item keeps the max durability it had before a relog, checked live at upgrade levels 1 and 2.\n\nSource: HH-0308 review, 2026-11-29.\n"
+}
