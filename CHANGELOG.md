@@ -555,3 +555,4 @@ Cleanup (HH-0273, HH-0277): the dead repair-all-delete message is removed (d-075
 Internal (HH-0285): the Debug agent bridge can send a crafted game packet (hb_send_packet), for live exploit tests.
 Cleanup (HH-0283): dead protocol ids removed in both directions (d-075): 21 request ids, about 30 notify ids, 16 login reply codes, their structs, handlers and leftover UI paths; no wire value changed.
 Fix (HH-0284): items created by a GM no longer have a count of 0, and saved items with count 0 are repaired on load, so they can be traded.
+Security fix (HH-0281): the server ignores gameplay commands until it has sent the player's init data, so a modified client can no longer act on stale state during login.

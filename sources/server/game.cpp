@@ -1431,9 +1431,28 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 
 namespace
 {
-	// Caps the init-player and init-data refusal warnings an unauthenticated peer can force on the game port.
+	// Caps the init-player, init-data and pre-init-data refusal warnings a peer can force on the game port.
 	hb::server::refusal_log_limiter init_player_refusal_log;
 	hb::server::refusal_log_limiter init_data_refusal_log;
+	hb::server::refusal_log_limiter pre_init_data_refusal_log;
+
+	// The messages a game connection may send before init data has been sent (HH-0281): the login sequence itself,
+	// the keepalive and clock requests the client sends in every mode, and the config re-request. Every other
+	// message waits for the session state request_init_data_handler sets.
+	bool allowed_before_init_data(std::uint32_t msg_id)
+	{
+		switch (msg_id)
+		{
+		case MsgId::RequestInitPlayer:
+		case MsgId::RequestInitData:
+		case MsgId::CommandCheckConnection:
+		case MsgId::RequestServerTime:
+		case MsgId::RequestConfigData:
+			return true;
+		default:
+			return false;
+		}
+	}
 } // namespace
 
 void CGame::request_init_player_handler(int client_h, char* data, char key, std::size_t msg_size)
@@ -2150,6 +2169,12 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
 
 	request_noticement_handler(client_h); // send noticement when log in
+
+	// The handler can lose the client on a failed send (send_client_npc_configs deletes it)
+	if (m_client_list[client_h] != nullptr)
+	{
+		m_client_list[client_h]->m_is_init_data_sent = true;
+	}
 }
 
 bool CGame::send_client_npc_configs(int client_h)
@@ -5228,6 +5253,22 @@ void CGame::msg_process()
 			if (header->msg_id != MsgId::CommandCheckConnection && header->msg_id != MsgId::RequestServerTime
 				&& header->msg_id != MsgId::CommandChatMsg) {
 				m_client_list[client_h]->m_afk_activity_time = time;
+			}
+
+			// Gameplay waits for init data (HH-0281): until request_init_data_handler has run, the crusade and
+			// Heldenian state, construction points and map position are those loaded from the database. The honest
+			// client sends nothing else before ResponseInitData, so a refusal is dropped and logged, capped.
+			if (!m_client_list[client_h]->m_is_init_data_sent && !allowed_before_init_data(header->msg_id))
+			{
+				const hb::server::refusal_log_limiter::verdict logged =
+					pre_init_data_refusal_log.note(std::chrono::steady_clock::now());
+				if (logged.suppressed > 0)
+					hb::logger::warn<log_channel::security>("{} further pre-init-data message(s) not logged", logged.suppressed);
+				if (logged.log)
+					hb::logger::warn<log_channel::security>("Message before init data dropped: 0x{:X} IP={} player={}",
+						header->msg_id, m_client_list[client_h]->m_ip_address,
+						hb::server::escape_log_text(m_client_list[client_h]->m_char_name));
+				break;
 			}
 
 			switch (header->msg_id) {

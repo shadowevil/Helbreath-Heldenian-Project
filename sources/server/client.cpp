@@ -31,6 +31,7 @@ CClient::CClient(asio::io_context& ctx)
 	strcpy(m_location, "NONE");
 
 	m_is_init_complete = false;
+	m_is_init_data_sent = false;
 	m_is_client_connected = false;
 	m_last_msg_id = 0;
 	m_last_msg_time = 0;

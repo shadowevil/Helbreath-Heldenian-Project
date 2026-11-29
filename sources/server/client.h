@@ -69,6 +69,9 @@ public:
 	char m_account_password[hb::shared::limits::AccountPassLen];
 
 	bool  m_is_init_complete;
+	// Set when request_init_data_handler has finished: the session state it sets (crusade and Heldenian ids,
+	// construction points, war location, position on the map) is in place, so gameplay messages are accepted (HH-0281)
+	bool  m_is_init_data_sent;
 	bool  m_is_msg_send_available;
 
 	char  m_map_name[11];
