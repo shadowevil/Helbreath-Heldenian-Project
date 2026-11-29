@@ -736,7 +736,7 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 		return false;
 	}
 
-	for(int i = 0; i < hb::server::config::MaxPortionTypes; i++)
+	for (int i = 0; i < hb::server::config::MaxPortionTypes; i++)
 	{
 		delete game->m_crafting_manager->m_portion_config_list[i];
 		game->m_crafting_manager->m_portion_config_list[i] = nullptr;
@@ -804,6 +804,20 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 	}
 
 	stmt.reset();
+
+	for (int i = 0; i < hb::server::config::MaxPortionTypes; i++)
+	{
+		const CPortion* potion = game->m_crafting_manager->m_portion_config_list[i];
+		if (potion != nullptr && !game->m_item_manager->item_name_exists(potion->m_name))
+		{
+			hb::logger::error("Potion recipe {} result '{}' matches no item", i, potion->m_name);
+		}
+		const CPortion* crafting = game->m_crafting_manager->m_crafting_config_list[i];
+		if (crafting != nullptr && !game->m_item_manager->item_name_exists(crafting->m_name))
+		{
+			hb::logger::error("Crafting recipe {} result '{}' matches no item", i, crafting->m_name);
+		}
+	}
 	return true;
 }
 

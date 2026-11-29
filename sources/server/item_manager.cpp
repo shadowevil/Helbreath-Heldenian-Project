@@ -225,6 +225,21 @@ void ItemManager::clear_item_config_list()
 	}
 }
 
+bool ItemManager::item_name_exists(const char* item_name) const
+{
+	char normalized_input[21];
+	char normalized_config[21];
+
+	NormalizeItemName(item_name, normalized_input, sizeof(normalized_input));
+	for (int i = 0; i < MaxItemTypes; i++)
+	{
+		if (m_game->m_item_config_list[i] == nullptr) continue;
+		NormalizeItemName(m_game->m_item_config_list[i]->m_name, normalized_config, sizeof(normalized_config));
+		if (hb_stricmp(normalized_input, normalized_config) == 0) return true;
+	}
+	return false;
+}
+
 bool ItemManager::init_item_attr(CItem* item, const char* item_name)
 {
 	

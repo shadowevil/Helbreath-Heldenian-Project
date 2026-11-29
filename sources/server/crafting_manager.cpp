@@ -151,6 +151,13 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 		return;
 	}
 
+	if (!m_game->m_item_manager->item_name_exists(portion_name))
+	{
+		hb::logger::warn("Potion recipe result '{}' matches no item, brew refused for '{}'", portion_name, m_game->m_client_list[client_h]->m_char_name);
+		m_game->send_notify_msg(0, client_h, Notify::NoMatchingPortion, 0, 0, 0, 0);
+		return;
+	}
+
 	skill_level = m_game->m_client_list[client_h]->m_skill_mastery[12];
 	if (skill_limit > skill_level) {
 		m_game->send_notify_msg(0, client_h, Notify::LowPortionSkill, 0, 0, 0, portion_name);
@@ -356,6 +363,12 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 	if (strlen(crafting_name) == 0)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // "There is not enough material"
+		return;
+	}
+	if (!m_game->m_item_manager->item_name_exists(crafting_name))
+	{
+		hb::logger::warn("Crafting recipe result '{}' matches no item, craft refused for '{}'", crafting_name, m_game->m_client_list[client_h]->m_char_name);
+		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0);
 		return;
 	}
 	if (m_game->m_client_list[client_h]->m_contribution < needed_contrib)
