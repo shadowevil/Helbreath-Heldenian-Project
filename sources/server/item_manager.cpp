@@ -6593,12 +6593,6 @@ void ItemManager::request_repair_all_items_handler(int client_h)
 	m_game->send_notify_msg(0, client_h, Notify::RepairAllPrices, 0, 0, 0, 0);
 }
 
-// No client sends ReqRepairAllDelete, and the old body wrote m_repair_all at a client index with no bounds check
-// (HH-0273). It does nothing until the game.cpp case that calls it is deleted, and then it goes too (d-075).
-void ItemManager::request_repair_all_items_delete_handler(int /*client_h*/, int /*index*/)
-{
-}
-
 void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 {
 	int      ret, totalPrice = 0;

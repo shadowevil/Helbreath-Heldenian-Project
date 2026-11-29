@@ -5575,9 +5575,6 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	case CommonType::ReqRepairAll:
 		m_item_manager->request_repair_all_items_handler(client_h);
 		break;
-	case CommonType::ReqRepairAllDelete:
-		m_item_manager->request_repair_all_items_delete_handler(client_h, v1);
-		break;
 	case CommonType::ReqRepairAllConfirm:
 		m_item_manager->request_repair_all_items_confirm_handler(client_h);
 		break;
@@ -13132,6 +13129,7 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 	int   ret, erase_req;
 	if (m_client_list[client_h] == 0)					 return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
+	if (m_client_list[client_h]->m_is_killed) return;
 	if (m_item_manager->get_item_space_left(client_h) == 0)
 	{
 		m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);

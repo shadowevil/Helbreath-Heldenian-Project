@@ -92,7 +92,6 @@ public:
 	void req_repair_item_handler(int client_h, char item_id, char repair_whom, const char* string);
 	void req_repair_item_cofirm_handler(int client_h, char item_id, const char* string);
 	void request_repair_all_items_handler(int client_h);
-	void request_repair_all_items_delete_handler(int client_h, int index);
 	void request_repair_all_items_confirm_handler(int client_h);
 
 	// Crafting

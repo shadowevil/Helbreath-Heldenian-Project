@@ -148,7 +148,6 @@ namespace CommonType
 		TesterMapList                           = 0x0A79,
 #endif // TESTER_ONLY
 		ReqRepairAll                            = 0x0F10,
-		ReqRepairAllDelete                      = 0x0F12,
 		ReqRepairAllConfirm                     = 0x0F13,
 	};
 }
