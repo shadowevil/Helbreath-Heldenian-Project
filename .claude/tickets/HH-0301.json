@@ -1,7 +1,7 @@
 {
   "id": "HH-0301",
   "summary": "Tester Set level gave 19 when 61 was chosen",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T20:46:55Z",
-  "updated": "2026-11-29T21:29:06Z",
+  "updated": "2026-11-29T21:48:11Z",
   "links": {
     "commits": [
       "014ac84c"

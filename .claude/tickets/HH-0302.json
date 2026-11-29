@@ -1,7 +1,7 @@
 {
   "id": "HH-0302",
   "summary": "One shared inventory position range; clamp stored positions on load",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T21:00:38Z",
-  "updated": "2026-11-29T21:25:27Z",
+  "updated": "2026-11-29T21:48:10Z",
   "links": {
     "commits": [
       "320ecbe2"
