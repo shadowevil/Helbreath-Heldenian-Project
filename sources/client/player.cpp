@@ -10,6 +10,12 @@ CPlayer::~CPlayer()
 {
 }
 
+void CPlayer::clear_pending_knockback()
+{
+    m_damage_move = 0;
+    m_damage_move_amount = 0;
+}
+
 void CPlayer::reset()
 {
     // IDENTITY & ACCOUNT
@@ -20,8 +26,7 @@ void CPlayer::reset()
     m_player_x = 0;
     m_player_y = 0;
     m_player_dir = direction{};
-    m_damage_move = 0;
-    m_damage_move_amount = 0;
+    clear_pending_knockback();
 
     // RESOURCES
     m_hp = 0;

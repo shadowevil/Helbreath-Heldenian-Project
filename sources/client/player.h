@@ -28,6 +28,8 @@ public:
     CPlayer();
     ~CPlayer();
     void reset();
+    // Drops an unsent knockback so a respawn or new map never replays it to the server.
+    void clear_pending_knockback();
 
     // Movement Controller
     CPlayerController m_Controller;

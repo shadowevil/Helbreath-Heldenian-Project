@@ -5964,6 +5964,7 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	get_dialog_box_manager().disable_npc_dialogs();
 
 	m_player->m_Controller.set_command(Type::stop);
+	m_player->clear_pending_knockback();
 	m_player->m_Controller.action().reset();
 	on_game()->m_is_get_pointing_mode = false;
 	on_game()->m_point_command_type = -1;

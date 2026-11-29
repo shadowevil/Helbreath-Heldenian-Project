@@ -28,6 +28,7 @@ namespace NetworkMessageHandlers {
 		char attacker_name[21]{};
 		game->m_player->m_Controller.action().on_killed();
 		game->m_player->m_Controller.set_command(Type::stop);
+		game->m_player->clear_pending_knockback();
 		game->m_player->m_hp = 0;
 		game->m_player->m_Controller.set_command(-1);
 		// Restart

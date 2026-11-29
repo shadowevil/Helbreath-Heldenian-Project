@@ -559,3 +559,4 @@ Security fix (HH-0281): the server ignores gameplay commands until it has sent t
 Feature (HH-0280): the city-hall teleport list works again: paid teleports with the 2.20 level, side and gold checks, seeded with the 2.20 and 3.82 entries (d-077). sql_release 0.2.0 (d-078).
 Cleanup (HH-0286): CommonType split into request and event enums; all teleport message ids live in one block; client_messages.h removed. No wire change.
 Client: the restart countdown starts idle (-1), so a fresh login no longer sends a restart request before init data (HH-0281).
+Client: a pending knockback is cleared on death and on new init data, so a stale one is no longer replayed and refused after respawn or teleport (HH-0291).
