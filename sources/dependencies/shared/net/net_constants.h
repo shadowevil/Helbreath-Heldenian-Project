@@ -23,6 +23,14 @@ namespace hb::shared::limits
 	constexpr int MaxPartyMembers      = 9;
 	constexpr int MaxCharactersPerAccount = 4;
 	constexpr int MaxCrusadeStructures = 300;
+
+	/// <summary>The range an item's draw position in the inventory dialog may take (x 0..170, y -10..95).</summary>
+	/// <tags>inventory, item position, clamp</tags>
+	/// <remarks>The client clamps a drop to it, the server refuses a set-item-pos outside it and clamps stored positions to it on load.</remarks>
+	constexpr int InventoryPosMinX     = 0;
+	constexpr int InventoryPosMaxX     = 170;
+	constexpr int InventoryPosMinY     = -10;
+	constexpr int InventoryPosMaxY     = 95;
 } // namespace hb::shared::limits
 
 /// <summary>The view area: the tiles visible to the client.</summary>

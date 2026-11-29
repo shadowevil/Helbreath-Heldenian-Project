@@ -33,7 +33,8 @@ namespace NetworkMessageHandlers {
 	/// <returns>True and the position in x and y, or false when no spot is free or the sprite is unknown.</returns>
 	bool find_free_inventory_spot(CGame* game, short item_id, short& x, short& y)
 	{
-		constexpr int min_x = 0, max_x = 170, min_y = -10, max_y = 95, step = 5;
+		using namespace hb::shared::limits;
+		constexpr int min_x = InventoryPosMinX, max_x = InventoryPosMaxX, min_y = InventoryPosMinY, max_y = InventoryPosMaxY, step = 5;
 		constexpr int origin = 1000; // keeps the bounds valid (top != -1) whatever the sprite pivot
 
 		auto bounds_of = [game](short id, hb::shared::sprite::BoundRect& out) -> bool
@@ -879,10 +880,8 @@ namespace NetworkMessageHandlers {
 			sX = pkt->positions[i * 2];
 			sY = pkt->positions[i * 2 + 1];
 			if (game->m_player->m_item_list[i] != 0) {
-				if (sY < -10) sY = -10;
-				if (sX < 0)   sX = 0;
-				if (sX > 170) sX = 170;
-				if (sY > 95)  sY = 95;
+				sX = static_cast<short>(std::clamp<int>(sX, hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
+				sY = static_cast<short>(std::clamp<int>(sY, hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
 
 				game->m_player->m_item_list[i]->m_x = sX;
 				game->m_player->m_item_list[i]->m_y = sY;

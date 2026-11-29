@@ -574,3 +574,4 @@ Obtained items go to the first free inventory spot instead of piling at one plac
 Tester menu teleport list: taller rows, whole-row click targets and a hover highlight (HH-0294).
 Every new bag item, bank withdrawals included, takes the first free inventory spot; identical items no longer share one spot (HH-0293).
 The server refuses and logs an inventory position outside the inventory or a slot that does not exist (HH-0299).
+The inventory position range is one shared constant for client and server; positions saved out of range are clamped when a character loads (HH-0302).

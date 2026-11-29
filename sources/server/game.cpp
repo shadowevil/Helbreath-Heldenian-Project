@@ -4004,8 +4004,10 @@ bool CGame::load_player_data_from_db(int client_h)
 	for (size_t i = 0; i < positionsX.size(); i++) {
 		int slot = positionsX[i].index;
 		if (slot >= 0 && slot < hb::shared::limits::MaxItems) {
-			m_client_list[client_h]->m_item_pos_list[slot].x = positionsX[i].value;
-			m_client_list[client_h]->m_item_pos_list[slot].y = positionsY[i].value;
+			m_client_list[client_h]->m_item_pos_list[slot].x = static_cast<short>(std::clamp<int>(positionsX[i].value,
+				hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
+			m_client_list[client_h]->m_item_pos_list[slot].y = static_cast<short>(std::clamp<int>(positionsY[i].value,
+				hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
 		}
 	}
 

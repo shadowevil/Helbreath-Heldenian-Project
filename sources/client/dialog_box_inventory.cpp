@@ -9,6 +9,7 @@
 #include "lan_eng.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
+#include <algorithm>
 #include <format>
 #include <string>
 #include "packet/shared_packets.h"
@@ -512,10 +513,8 @@ bool DialogBox_Inventory::on_item_drop()
 	short dX = mouse_x - sX - ITEM_OFFSET_X - CursorTarget::get_drag_dist_x();
 	short dY = mouse_y - sY - ITEM_OFFSET_Y - CursorTarget::get_drag_dist_y();
 
-	if (dY < -10) dY = -10;
-	if (dX < 0) dX = 0;
-	if (dX > 170) dX = 170;
-	if (dY > 95) dY = 95;
+	dX = static_cast<short>(std::clamp<int>(dX, hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
+	dY = static_cast<short>(std::clamp<int>(dY, hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));
 
 	player().m_item_list[selected_id]->m_x = dX;
 	player().m_item_list[selected_id]->m_y = dY;

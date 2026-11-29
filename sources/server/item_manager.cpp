@@ -3652,7 +3652,7 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 /// only y >= -10 and stored any x). An empty slot is refused silently: a move can cross a consume in flight.</remarks>
 void ItemManager::set_item_pos(int client_h, char* data, std::size_t msg_size)
 {
-	constexpr int min_x = 0, max_x = 170, min_y = -10, max_y = 95;
+	using namespace hb::shared::limits;
 
 	CClient* client = m_game->m_client_list[client_h];
 	if (client == nullptr) return;
@@ -3668,7 +3668,7 @@ void ItemManager::set_item_pos(int client_h, char* data, std::size_t msg_size)
 		m_game->log_target_refusal(client_h, "Set item pos", "no such slot", static_cast<uint16_t>(item_index));
 		return;
 	}
-	if ((x < min_x) || (x > max_x) || (y < min_y) || (y > max_y))
+	if ((x < InventoryPosMinX) || (x > InventoryPosMaxX) || (y < InventoryPosMinY) || (y > InventoryPosMaxY))
 	{
 		m_game->log_target_refusal(client_h, "Set item pos", std::format("position {},{} out of range", x, y),
 			static_cast<uint16_t>(item_index));
