@@ -1,0 +1,24 @@
+{
+  "id": "HH-0312",
+  "summary": "Server accepts any crusade duty, so a forged packet makes a guildless player Commander",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T23:36:53Z",
+  "updated": "2026-11-29T23:36:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0263"
+    ]
+  },
+  "body": "A forged duty-3 (Commander) request made a guildless player Commander: the server does not check the guild-master rule for crusade duty (the code defers it to HH-0263). The client only offers Soldier, so this is reachable only by a forged packet.\n\n**Done when:** the server refuses a duty the player may not take (Commander without guild-master rank, per 2.20), logs the refusal, and a forged duty-3 packet is refused live.\n\nSource: live round 28, 2026-11-29.\n"
+}

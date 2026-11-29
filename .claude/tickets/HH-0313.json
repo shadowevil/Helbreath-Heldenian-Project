@@ -1,0 +1,24 @@
+{
+  "id": "HH-0313",
+  "summary": "Most fish points are not on water, so fish never spawn there",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-29T23:36:53Z",
+  "updated": "2026-11-29T23:36:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0287"
+    ]
+  },
+  "body": "23 of the 27 elvine fish points sit on tile 367, not water tile 19, so no fish ever spawns there; on elvfarm, points 0-3 and 6 are on water but fall inside the map-edge exclusion. Also the fishing dialog showed 'Value: 0 Gold'. Compare the fish point data and the value with 2.20.\n\n**Done when:** fish spawn at the town fish points and the dialog value matches 2.20, checked live.\n\nSource: live round 28, 2026-11-29.\n"
+}
