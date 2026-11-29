@@ -1,7 +1,7 @@
 {
   "id": "HH-0306",
   "summary": "Quest remaining count shows 0 until relog after accepting",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T22:39:55Z",
-  "updated": "2026-11-29T22:58:42Z",
+  "updated": "2026-11-29T22:58:48Z",
   "links": {
     "commits": [
       "0f8921af"

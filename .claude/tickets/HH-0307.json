@@ -1,7 +1,7 @@
 {
   "id": "HH-0307",
   "summary": "Tester Set level shows a level-up message when the level did not change",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T22:39:55Z",
-  "updated": "2026-11-29T22:39:55Z",
+  "updated": "2026-11-29T22:58:48Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0f8921af"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0301"
     ]
   },
-  "body": "Tester Set level on a neutral traveller asked for 61: the clamp to 19 now shows its notice (HH-0301), but the client also showed 'Level up!!! Level 19!' and 'Exp has been increased by 3882points' for a character already at 19.\n\n**Done when:** a clamped Set level that leaves the level unchanged sends no level-up or exp message.\n\nSource: live round 27, 2026-11-29.\n"
+  "body": "Tester Set level on a neutral traveller asked for 61: the clamp to 19 now shows its notice (HH-0301), but the client also showed 'Level up!!! Level 19!' and 'Exp has been increased by 3882points' for a character already at 19.\n\n**Done when:** a clamped Set level that leaves the level unchanged sends no level-up or exp message.\n\nSource: live round 27, 2026-11-29.\n\n**Committed, 2026-11-29:** 0f8921af (with HH-0306). Review PASS. Builds verified. Live check pending.\n"
 }
