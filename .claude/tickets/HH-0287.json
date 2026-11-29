@@ -1,7 +1,7 @@
 {
   "id": "HH-0287",
   "summary": "W2 typed per-message notify senders, first family",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T07:39:56Z",
-  "updated": "2026-11-29T07:39:56Z",
+  "updated": "2026-11-29T08:14:25Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0266"
     ]
   },
-  "body": "`send_notify_msg` is one function with a large switch and generic v1-v4/string parameters (server-to-client audit). Replace it, one family at a time, with typed senders: one function per notify that takes the real fields and builds the real struct. Start with one family to set the pattern (for example items or combat). Later families get their own tickets.\n\n**Done when:**\n- the first family's notifies are all sent through typed senders, and their `send_notify_msg` arms are removed;\n- no wire bytes change;\n- builds pass on both platforms;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`."
+  "body": "`send_notify_msg` is one function with a large switch and generic v1-v4/string parameters (server-to-client audit). Replace it, one family at a time, with typed senders: one function per notify that takes the real fields and builds the real struct. Start with one family to set the pattern (for example items or combat). Later families get their own tickets.\n\n**Done when:**\n- the first family's notifies are all sent through typed senders, and their `send_notify_msg` arms are removed;\n- no wire bytes change;\n- builds pass on both platforms;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`.\n\n**Plan, 2026-11-29 (Opus researcher):**\n- **First family: Fishing.** It has 5 notifies: FishChance, FishCanceled, FishSuccess, FishFail and EventFishMode. They have 8 call sites: `fishing_manager.cpp` x6, `item_manager.cpp:2651` and `skill_manager.cpp:398`.\n- **Typed senders:** `FishingManager::send_*` members. Each fills the same `packet_notify.h` struct with the same casts as today's arm (`game.cpp:7161-7214`). The arms are removed in the same change (d-049).\n- **Traps:**\n  - Success and Fail use `PacketNotifySimpleShort`, not `PacketNotifyEmpty`.\n  - EventFishMode shares its label with EnergySphereGoalIn, which must stay.\n  - The 21-byte `memcpy` of the name is kept raw.\n  - The null guard is kept.\n- **Identity proof:** a field-by-field table in the review, a grep showing no family ids outside the senders, the `default:` warning at runtime, and a manual fishing test.\n- **Waits for:** the HH-0290 editor to leave server game.cpp.\n"
 }

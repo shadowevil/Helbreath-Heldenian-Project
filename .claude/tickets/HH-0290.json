@@ -1,7 +1,7 @@
 {
   "id": "HH-0290",
   "summary": "A player teleported onto an occupied tile does not see the player already standing there",
-  "status": "open",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-29T08:03:51Z",
-  "updated": "2026-11-29T08:08:38Z",
+  "updated": "2026-11-29T08:15:59Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "Three times in the live round, a player who arrived by teleport on a tile where another player already stood did not see that player until one of them moved. This is likely the known-set or entity streaming on arrival (d-067).\n\n**Done when:** an arriving player sees every entity in view, including one on the same tile, checked live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Diagnosis, 2026-11-29 (Opus researcher):**\n- **Teleport is not the cause.** Teleport never places a player on an occupied tile: `get_empty_position` checks the 25 tiles around the target, as 2.20 did. So the overlap has to come from the server's tile grid falling out of step with player positions.\n- **The grid has one owner slot per tile.** `CMap::set_owner` overwrites that slot without checking. The attack, stop, magic, item and damage handlers all re-stamp the owner's tile.\n- **Two placements can create the overlap.** The `get_empty_position` fallback uses the map's initial point without checking it, and resurrection writes onto the corpse tile.\n- **An arriving player is found only by scanning tiles,** in `compose_init_map_data` and `reconcile_viewer`. A player whose tile does not name them is never found.\n- **The client also refuses to place an entity on the local player's tile** (`map_data.cpp:557-563`).\n- **Proposed fix:** (a) `reconcile_viewer` also checks every client on the map by position; (b) the fallback searches for a free tile; (c) the client journal confirms which side drops the player.\n"
+  "body": "Three times in the live round, a player who arrived by teleport on a tile where another player already stood did not see that player until one of them moved. This is likely the known-set or entity streaming on arrival (d-067).\n\n**Done when:** an arriving player sees every entity in view, including one on the same tile, checked live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Diagnosis, 2026-11-29 (Opus researcher):**\n- **Teleport is not the cause.** Teleport never places a player on an occupied tile: `get_empty_position` checks the 25 tiles around the target, as 2.20 did. So the overlap has to come from the server's tile grid falling out of step with player positions.\n- **The grid has one owner slot per tile.** `CMap::set_owner` overwrites that slot without checking. The attack, stop, magic, item and damage handlers all re-stamp the owner's tile.\n- **Two placements can create the overlap.** The `get_empty_position` fallback uses the map's initial point without checking it, and resurrection writes onto the corpse tile.\n- **An arriving player is found only by scanning tiles,** in `compose_init_map_data` and `reconcile_viewer`. A player whose tile does not name them is never found.\n- **The client also refuses to place an entity on the local player's tile** (`map_data.cpp:557-563`).\n- **Proposed fix:** (a) `reconcile_viewer` also checks every client on the map by position; (b) the fallback searches for a free tile; (c) the client journal confirms which side drops the player.\n\n**Fix, 2026-11-29 (editor, checkpoint 3b121179):**\n- **`entity_stream.cpp:535-544`:** `reconcile_viewer` also sends an appear to every unknown client on the viewer's map, through `reconcile_one`.\n- **`game.cpp` `get_empty_position`:** the fallback searches rings out to radius 12 for a free, non-teleport tile. It also fixes uninitialised sX and sY when a map has no initial point.\n- **The client guard is confirmed:** `map_data.cpp:557-563` and 1155-1181 hold a remote player that stands on the local player's tile (HH-0248, deliberate). So the real fix is that the server no longer stacks players, which is change (b).\n- **Still possible sources of a stack:** resurrection onto the corpse tile, and the handlers that overwrite a tile's owner.\n- **Builds:** the Windows and Linux server builds are verified. The review is running, and the live check is pending.\n"
 }
