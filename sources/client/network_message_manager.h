@@ -30,6 +30,11 @@ namespace NetworkMessageHandlers
 	/// <tags>item, instance, protocol 5</tags>
 	void apply_item_instance(CItem& item, const hb::net::PacketItemInstance& instance);
 
+	/// <summary>Finds the first spot in the inventory area where the item's sprite overlaps no other pack item.</summary>
+	/// <tags>inventory, item, position, sprite bounds</tags>
+	/// <returns>True and the position in x and y, or false when no spot is free or the sprite is unknown.</returns>
+	bool find_free_inventory_spot(CGame* game, short item_id, short& x, short& y);
+
 	/// <summary>Builds the item_instance_data of a received item, for the name formatter.</summary>
 	/// <tags>item, instance, name, protocol 5</tags>
 	hb::shared::item::item_instance_data to_instance_data(const hb::net::PacketItemInstance& instance);

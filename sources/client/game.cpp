@@ -3783,15 +3783,7 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 				if (m_player->m_item_list[item_index] != 0) return;
 				short nX = 40;
 				short nY = 30;
-				for (j = 0; j < hb::shared::limits::MaxItems; j++)
-				{
-					if ((m_player->m_item_list[j] != 0) && (m_player->m_item_list[j]->m_id_num == m_player->m_bank_list[bank_item_index]->m_id_num))
-					{
-						nX = m_player->m_item_list[j]->m_x + 1;
-						nY = m_player->m_item_list[j]->m_y + 1;
-						break;
-					}
-				}
+				NetworkMessageHandlers::find_free_inventory_spot(this, m_player->m_bank_list[bank_item_index]->m_id_num, nX, nY);
 				m_player->m_item_list[item_index] = std::move(m_player->m_bank_list[bank_item_index]);
 				m_player->m_item_list[item_index]->m_x = nX;
 				m_player->m_item_list[item_index]->m_y = nY;

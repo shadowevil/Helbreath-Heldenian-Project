@@ -572,3 +572,4 @@ Protocol 5 (HH-0288 packages V, C1, C2): server and client use typed per-message
 Protocol 5 complete (HH-0288 package F): protocol_version is 5, so older clients are refused; the protocol 4 messages are removed; the death, login-failure, teleport and recall messages moved to the language file.
 Obtained items go to the first free inventory spot instead of piling at one place (HH-0293).
 Tester menu teleport list: taller rows, whole-row click targets and a hover highlight (HH-0294).
+Every new bag item, bank withdrawals included, takes the first free inventory spot; identical items no longer share one spot (HH-0293).

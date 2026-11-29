@@ -31,7 +31,7 @@ namespace NetworkMessageHandlers {
 	/// <tags>inventory, item, position, sprite bounds</tags>
 	/// <remarks>The scan covers x 0..170 and y -10..95 in steps of 5, the range the inventory drop clamps to. Bounds come from the sprite, as in the inventory hit test.</remarks>
 	/// <returns>True and the position in x and y, or false when no spot is free or the sprite is unknown.</returns>
-	static bool find_free_inventory_spot(CGame* game, short item_id, short& x, short& y)
+	bool find_free_inventory_spot(CGame* game, short item_id, short& x, short& y)
 	{
 		constexpr int min_x = 0, max_x = 170, min_y = -10, max_y = 95, step = 5;
 		constexpr int origin = 1000; // keeps the bounds valid (top != -1) whatever the sprite pivot
@@ -81,24 +81,14 @@ namespace NetworkMessageHandlers {
 		return false;
 	}
 
-	/// <summary>Places a received item in the first free pack slot, stacking visually on an item with the same id, else at the first free inventory spot (40,30 when none fits), and asks the server to remember it.</summary>
+	/// <summary>Places a received item in the first free pack slot at the first free inventory spot (40,30 when none fits), and asks the server to remember it.</summary>
 	/// <tags>inventory, item, slot, protocol 5</tags>
+	/// <remarks>Stackable items that join an existing slot never get here (merge_received_stack takes them), so no position is copied from a same-id item.</remarks>
 	/// <returns>The slot, or -1 when the pack is full.</returns>
 	static int place_received_item(CGame* game, const hb::net::PacketItemInstance& instance)
 	{
 		short nX = 40, nY = 30;
-		bool stacked = false;
-		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
-		{
-			if ((game->m_player->m_item_list[i] != 0) && (game->m_player->m_item_list[i]->m_id_num == instance.item_id))
-			{
-				nX = game->m_player->m_item_list[i]->m_x;
-				nY = game->m_player->m_item_list[i]->m_y;
-				stacked = true;
-				break;
-			}
-		}
-		if (!stacked) find_free_inventory_spot(game, instance.item_id, nX, nY);
+		find_free_inventory_spot(game, instance.item_id, nX, nY);
 
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
