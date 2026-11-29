@@ -11,6 +11,7 @@
 #include <array>
 #include <bitset>
 #include <cctype>
+#include <cstdlib>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -5159,20 +5160,35 @@ char _tmp_cEmptyPosY[] = { 0, 0, 1, 1, 1, 0, -1, -1, -1, -1, 0, 1, 2, 2, 2, 2, 2
 
 bool CGame::get_empty_position(short* pX, short* pY, char map_index)
 {
-	
-	short sX, sY;
+	CMap& map = *m_map_list[map_index];
+	const auto is_free = [&map](int x, int y)
+	{
+		return map.get_moveable(static_cast<short>(x), static_cast<short>(y)) && !map.get_is_teleport(static_cast<short>(x), static_cast<short>(y));
+	};
 
 	for(int i = 0; i < 25; i++)
-		if ((m_map_list[map_index]->get_moveable(*pX + _tmp_cEmptyPosX[i], *pY + _tmp_cEmptyPosY[i])) &&
-			(m_map_list[map_index]->get_is_teleport(*pX + _tmp_cEmptyPosX[i], *pY + _tmp_cEmptyPosY[i]) == false)) {
-			sX = *pX + _tmp_cEmptyPosX[i];
-			sY = *pY + _tmp_cEmptyPosY[i];
-			*pX = sX;
-			*pY = sY;
+		if (is_free(*pX + _tmp_cEmptyPosX[i], *pY + _tmp_cEmptyPosY[i])) {
+			*pX = static_cast<short>(*pX + _tmp_cEmptyPosX[i]);
+			*pY = static_cast<short>(*pY + _tmp_cEmptyPosY[i]);
 			return true;
 		}
 
+	// No free tile near the target: fall back to the map's initial point, and search outward from it for a tile that is
+	// free, so the player is not stacked on another one (HH-0290)
+	short sX = *pX, sY = *pY;
 	get_map_initial_point(map_index, &sX, &sY);
+	constexpr int search_radius = 12;
+	for (int radius = 0; radius <= search_radius; radius++)
+		for (int dy = -radius; dy <= radius; dy++)
+			for (int dx = -radius; dx <= radius; dx++)
+			{
+				if ((std::abs(dx) != radius) && (std::abs(dy) != radius)) continue; // the ring only; inner tiles were tried
+				if (!is_free(sX + dx, sY + dy)) continue;
+				*pX = static_cast<short>(sX + dx);
+				*pY = static_cast<short>(sY + dy);
+				return false; // still the fallback path: the NPC spawn reads false as abort (2.20); players ignore it
+			}
+
 	*pX = sX;
 	*pY = sY;
 

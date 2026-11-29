@@ -530,6 +530,16 @@ void reconcile_viewer(CGame& game, int viewer_h)
 			reconcile_owner(tile.m_dead_owner, tile.m_dead_owner_class);
 		}
 	}
+
+	// The grid holds one owner a tile, so a player whose tile was overwritten (stacked on another) is named by no tile.
+	// Players on this map are also found by their stored position (HH-0290); reconcile_one tests the view range.
+	for_each_client(game, [&](int subject_h, CClient& subject)
+	{
+		if ((subject_h == viewer_h) || (subject.m_map_index != viewer->m_map_index) || !subject.m_is_init_complete) return;
+		const action::entity_ref ref{static_cast<short>(subject_h), owner_class::Player};
+		if (viewer->m_known_entities.test(wire_id(ref))) return;
+		if (const auto who = view_of(game, ref)) reconcile_one(game, viewer_h, *viewer, *who, key);
+	});
 }
 
 void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject)
