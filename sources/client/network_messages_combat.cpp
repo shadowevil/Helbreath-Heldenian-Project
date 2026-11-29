@@ -186,22 +186,6 @@ namespace NetworkMessageHandlers {
 		game->create_screen_shot();
 	}
 
-	void HandleGlobalAttackMode(CGame* game, char* data, uint32_t msg_size)
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGlobalAttackMode>(data, msg_size);
-		if (!pkt) return;
-		switch (pkt->mode) {
-		case 0:
-			game->add_event_list(NOTIFYMSG_GLOBAL_ATTACK_MODE1, 10);
-			game->add_event_list(NOTIFYMSG_GLOBAL_ATTACK_MODE2, 10);
-			break;
-
-		case 1:
-			game->add_event_list(NOTIFYMSG_GLOBAL_ATTACK_MODE3, 10);
-			break;
-		}
-	}
-
 	void HandleDamageMove(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyDamageMove>(data, msg_size);

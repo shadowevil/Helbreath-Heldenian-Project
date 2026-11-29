@@ -335,11 +335,6 @@ bool Screen_CreateAccount::on_net_response(uint16_t response_type, char* data, u
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "05");
         m_game->change_game_mode(GameMode::LogResMsg);
         return true;
-
-    case LogResMsg::AlreadyExistingAccount:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "06");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
     }
     return false;
 }

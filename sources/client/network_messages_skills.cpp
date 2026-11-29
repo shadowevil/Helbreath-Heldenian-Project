@@ -326,21 +326,6 @@ namespace NetworkMessageHandlers {
 		}
 	}
 
-	void HandleSpellSkill(CGame* game, char* data, uint32_t msg_size)
-	{
-		int i;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySpellSkill>(data, msg_size);
-		if (!pkt) return;
-		for (i = 0; i < hb::shared::limits::MaxMagicType; i++) {
-			game->m_player->m_magic_mastery[i] = pkt->magic_mastery[i];
-		}
-		for (i = 0; i < hb::shared::limits::MaxSkillType; i++) {
-			game->m_player->m_skill_mastery[i] = pkt->skill_mastery[i];
-			if (game->m_skill_cfg_list[i] != 0)
-				game->m_skill_cfg_list[i]->m_level = pkt->skill_mastery[i];
-		}
-	}
-
 	void HandleStateChangeSuccess(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i;
@@ -506,11 +491,5 @@ namespace NetworkMessageHandlers {
 			game->add_event_list(NOTIFY_MSG_HANDLER32, 10);
 		}
 		game->m_player->m_is_special_ability_enabled = true;
-	}
-
-	void HandleSkillTrainFail(CGame* game, char* data, uint32_t msg_size)
-	{
-		game->add_event_list("You failed to train skill.", 10);
-		audio_manager::get().play_game_sound(sound_type::effect, 24, 0);
 	}
 }

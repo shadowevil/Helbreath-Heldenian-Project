@@ -25,10 +25,6 @@ namespace ClientMsgId
 		// Heldenian teleport messages
 		RequestHeldenianTpList                  = 0x0EA03206,
 		ResponseHeldenianTpList                 = 0x0EA03207,
-		RequestHeldenianTp                      = 0x0EA03208,
-
-		// Gateway messages
-		GetMinimumLoadGateway                   = 0x3B1890EA,
 	};
 }
 

@@ -11,7 +11,6 @@
 #include "audio_manager.h"
 #include "text_lib_ext.h"
 #include "game_fonts.h"
-#include <format>
 #include <string>
 #include <string_view>
 
@@ -89,7 +88,6 @@ void Overlay_LogResMsg::handle_dismiss()
             m_game->change_game_mode(GameMode::MainMenu);
             break;
         case 'C':
-        case 'M':
             m_game->change_game_mode(GameMode::ChangePassword);
             break;
         default:
@@ -97,8 +95,6 @@ void Overlay_LogResMsg::handle_dismiss()
             break;
         }
         break;
-    case '7':
-    case '8':
     default:
         m_game->change_game_mode(GameMode::MainMenu);
         break;
@@ -127,30 +123,18 @@ static std::string_view message_title(char code)
 	case '3': return "Can not connect to game server!";
 	case '4': return "New account created.";
 	case '5': return "Can not create new account!";
-	case '6': return "Can not create new account!";
 	case '7': return "New character created.";
 	case '8': return "Can not create new character!";
-	case '9': return "Can not create new character!";
 	case 'A': return "Character deleted.";
 	case 'B': return "Password changed.";
 	case 'C': return "Can not change password!";
-	case 'D':
-	case 'E':
-	case 'F':
-	case 'G': return "Can not connect to game server!";
-	case 'H': return "Connection Rejected!";
-	case 'I': return "Not Enough Point!";
 	case 'J': return "World Server Full";
-	case 'M': return "Your password expired";
-	case 'U': return "Keycode input Success!";
 	default: return {};
 	}
 }
 
 void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
 {
-    std::string txt;
-
     switch (m_cMsgCode)
     {
     case '1':
@@ -177,24 +161,12 @@ void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG13);
         break;
 
-    case '6':
-        put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 60, "Already existing account name.", GameColors::UIDarkRed);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 80, UPDATE_SCREEN_ON_LOG_MSG14);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 95, UPDATE_SCREEN_ON_LOG_MSG15);
-        break;
-
     case '7':
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG16);
         break;
 
     case '8':
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG17);
-        break;
-
-    case '9':
-        put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 60, "Already existing character name.", GameColors::UIDarkRed);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 80, UPDATE_SCREEN_ON_LOG_MSG18);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 95, UPDATE_SCREEN_ON_LOG_MSG19);
         break;
 
     case 'A':
@@ -209,70 +181,8 @@ void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG22);
         break;
 
-    case 'D':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG23);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG24);
-        break;
-
-    case 'E':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG25);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG26);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 100, UPDATE_SCREEN_ON_LOG_MSG27);
-        break;
-
-    case 'F':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG28);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG29);
-        break;
-
-    case 'G':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG30);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG31);
-        break;
-
-    case 'H':
-        if (m_game->m_block_year == 0)
-        {
-            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG32);
-            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG33);
-        }
-        else
-        {
-            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG34);
-            txt = std::format(UPDATE_SCREEN_ON_LOG_MSG35, m_game->m_block_year, m_game->m_block_month, m_game->m_block_day);
-            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, txt.c_str());
-        }
-        break;
-
-    case 'I':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Not enough points to play.");
-        break;
-
     case 'J':
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Please ! Try Other World Server");
-        break;
-
-    case 'M':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Please! Change password");
-        break;
-
-    case 'U':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Keycode Registration successed.");
-        break;
-
-    case 'X':
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG38);
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG39);
-        break;
-
-    case 'Y':
-        put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG40);
-        put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG41);
-        break;
-
-    case 'Z':
-        put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG42);
-        put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG41);
         break;
     }
 }

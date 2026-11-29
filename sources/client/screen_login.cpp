@@ -324,33 +324,6 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t 
         return true;
     }
 
-    case LogResMsg::Reject:
-    {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseReject>(data, msg_size);
-        if (!pkt) return true;
-        m_game->m_block_year = pkt->block_year;
-        m_game->m_block_month = pkt->block_month;
-        m_game->m_block_day = pkt->block_day;
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "7H");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-    }
-
-    case LogResMsg::NotEnoughPoint:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "7I");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::AccountLocked:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "7K");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::ServiceNotAvailable:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "7L");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
     case LogResMsg::NotExistingAccount:
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "12");
         m_game->change_game_mode(GameMode::LogResMsg);
@@ -361,36 +334,6 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t 
         m_game->change_game_mode(GameMode::LogResMsg);
         return true;
 
-    case LogResMsg::NotExistingWorldServer:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "1Y");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::InvalidKoreanSsn:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "1a");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::LessThenFifteen:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "1b");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::InputKeyCode:
-    {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, msg_size);
-        if (!pkt) return true;
-        std::memset(m_game->m_msg, 0, sizeof(m_game->m_msg));
-        switch (pkt->code) {
-        case 1: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "8U"); break;
-        case 2: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "82"); break;
-        case 3: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "81"); break;
-        case 4: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "8V"); break;
-        case 5: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "8W"); break;
-        }
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-    }
     }
     return false;
 }

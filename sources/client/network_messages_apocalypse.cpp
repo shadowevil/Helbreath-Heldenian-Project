@@ -29,11 +29,6 @@ void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size)
 	game->m_gate_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
 }
 
-void HandleApocGateClose(CGame* game, char* data, uint32_t msg_size)
-{
-	game->on_game()->m_gate_posit_x = game->on_game()->m_gate_posit_y = -1;
-}
-
 void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list("You are recalled by force, because the Apocalypse is started.", 10);

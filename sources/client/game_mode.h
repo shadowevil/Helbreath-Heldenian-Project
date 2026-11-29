@@ -25,7 +25,6 @@ enum class GameMode : int8_t {
     Msg = 6,
     CreateNewAccount = 7,
     Login = 8,
-    QueryForceLogin = 9,
     SelectCharacter = 10,
     CreateNewCharacter = 11,
     WaitingResponse = 12,

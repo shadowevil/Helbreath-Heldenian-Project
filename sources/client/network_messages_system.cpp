@@ -65,18 +65,6 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 	game->add_event_list(text.c_str(), 10);
 }
 
-void HandleStatusText(CGame* game, char* data, uint32_t msg_size)
-{
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatusText>(data, msg_size);
-	if (!pkt) return;
-
-	// Display floating text above the local player's head (like "* Failed! *"); the text stops at its NUL or the end of
-	// its 32-byte field (HH-0211)
-	const std::string_view text(pkt->text, strnlen(pkt->text, sizeof(pkt->text)));
-	game->get_floating_text().add_damage_text(damage_text_type::Medium, text, game->m_cur_time,
-		game->m_player->m_player_object_id, game->m_map_data.get());
-}
-
 void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyForceDisconn>(data, msg_size);
@@ -151,17 +139,6 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 	std::snprintf(game->m_msg, sizeof(game->m_msg), "%s", "55");
 }
 
-void HandleTotalUsers(CGame* game, char* data, uint32_t msg_size)
-{
-	int total;
-	std::string txt;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTotalUsers>(data, msg_size);
-	if (!pkt) return;
-	total = pkt->total;
-	txt = std::format(NOTIFYMSG_TOTAL_USER1, total);
-	game->add_event_list(txt.c_str(), 10);
-}
-
 void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyChangePlayMode>(data, msg_size);
@@ -224,11 +201,6 @@ void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 
 // HandleFightZoneReserve removed with guild/fightzone system
 
-void HandleLoteryLost(CGame* game, char* data, uint32_t msg_size)
-{
-	game->add_event_list(DEF_MSG_NOTIFY_LOTERY_LOST, 10);
-}
-
 void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFY_MSG_HANDLER45, 10);
@@ -242,11 +214,6 @@ void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
 void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFY_MSG_HANDLER64, 10);
-}
-
-void HandleLimitedLevel(CGame* game, char* data, uint32_t msg_size)
-{
-	game->add_event_list(NOTIFYMSG_LIMITED_LEVEL1, 10);
 }
 
 void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)

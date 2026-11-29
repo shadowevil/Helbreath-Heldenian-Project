@@ -19,12 +19,6 @@ namespace net {
 		int32_t angel_id;
 	};
 
-	struct HB_PACKED PacketRequestHeldenianScroll : packet_base {
-		PacketHeader header;
-		char name[hb::shared::limits::ItemNameLen];
-		uint16_t item_id;
-	};
-
 	struct HB_PACKED PacketRequestName20 : packet_base {
 		PacketHeader header;
 		char name[hb::shared::limits::NpcNameLen];
@@ -148,11 +142,6 @@ namespace net {
 	struct HB_PACKED PacketRequestRetrieveItem : packet_base {
 		PacketHeader header;
 		uint8_t item_slot;
-	};
-
-	struct HB_PACKED PacketRequestNoticement : packet_base {
-		PacketHeader header;
-		int32_t value;
 	};
 
 	struct HB_PACKED PacketRequestStateChange : packet_base {

@@ -338,7 +338,6 @@ public:
 	void remove_client_short_cut(int client_h);
 	bool add_client_short_cut(int client_h);
 
-	void request_help_handler(int client_h);
 	
 	void check_connection_handler(int client_h, char* data, std::size_t msg_size, bool already_responded = false);
 
@@ -349,7 +348,6 @@ public:
 	void request_shop_contents_handler(int client_h, char* data, std::size_t msg_size);
 	void request_restart_handler(int client_h);
 	void request_check_account_password_handler(char * data, size_t msg_size);
-	void request_noticement_handler(int client_h, char * data);
 
 	void check_special_event(int client_h);
 	char get_special_ability(int kind_sa);
@@ -425,7 +423,6 @@ public:
 	bool get_is_string_is_number(char * str);
 	void game_process();
 	void init_player_data(int client_h, char * data, uint32_t size);
-	void response_player_data_handler(char * data, uint32_t size);
 	void check_client_response_time();
 	void on_timer(char type);
 	int compose_move_map_data(short sX, short sY, int client_h, direction dir, char * data);

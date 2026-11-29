@@ -449,9 +449,6 @@
     <ClInclude Include="overlay_query_delete_character.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
-    <ClInclude Include="overlay_query_force_login.h">
-      <Filter>Screens\Overlays</Filter>
-    </ClInclude>
     <ClInclude Include="overlay_version_not_match.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
@@ -1149,9 +1146,6 @@
       <Filter>Screens\Overlays</Filter>
     </ClCompile>
     <ClCompile Include="overlay_query_delete_character.cpp">
-      <Filter>Screens\Overlays</Filter>
-    </ClCompile>
-    <ClCompile Include="overlay_query_force_login.cpp">
       <Filter>Screens\Overlays</Filter>
     </ClCompile>
     <ClCompile Include="overlay_version_not_match.cpp">

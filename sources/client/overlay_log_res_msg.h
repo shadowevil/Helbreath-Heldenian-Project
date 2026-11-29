@@ -19,8 +19,7 @@ public:
     //   m_game->m_msg[0]: Where to go when dismissed
     //     '0' = CreateNewAccount, '1' = MainMenu, '2' = CreateNewCharacter
     //     '3'/'4' = SelectCharacter, '5' = MainMenu, '6' = context-dependent
-    //     '7'/'8' = MainMenu
-    //   m_game->m_msg[1]: Message type to display ('1'-'9', 'A'-'M', 'U', 'X'-'Z')
+    //   m_game->m_msg[1]: Message type to display ('1'-'5', '7', '8', 'A'-'C', 'J')
     explicit Overlay_LogResMsg(CGame* game);
     ~Overlay_LogResMsg() override = default;
 

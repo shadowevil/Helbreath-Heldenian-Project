@@ -449,10 +449,6 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
         return true;
     }
 
-    case EnterGameRes::Playing:
-        m_game->change_game_mode(GameMode::QueryForceLogin);
-        return true;
-
     case EnterGameRes::Confirm:
     {
         const auto* pkt = hb::net::PacketCast<hb::net::PacketLogEnterGameConfirm>(data, msg_size);
@@ -461,34 +457,6 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
         GameModeManager::set_screen<Screen_OnGame>();
         return true;
     }
-
-    case EnterGameRes::Reject:
-    {
-        const auto* pkt = hb::net::PacketCast<hb::net::PacketLogResponseCode>(data, msg_size);
-        if (!pkt) return true;
-        std::memset(m_game->m_msg, 0, sizeof(m_game->m_msg));
-        switch (pkt->code) {
-        case 1: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3E"); break;
-        case 2: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3F"); break;
-        case 3: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33"); break;
-        case 4: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3D"); break;
-        case 5: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3G"); break;
-        case 6: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3Z"); break;
-        case 7: std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3J"); break;
-        }
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-    }
-
-    case EnterGameRes::ForceDisconn:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3X");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::NotExistingCharacter:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "Not existing character!");
-        m_game->change_game_mode(GameMode::Msg);
-        return true;
 
     case LogResMsg::PasswordChangeSuccess:
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6B");
@@ -502,11 +470,6 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
 
     case LogResMsg::PasswordMismatch:
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "11");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
-
-    case LogResMsg::ForceChangePassword:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6M");
         m_game->change_game_mode(GameMode::LogResMsg);
         return true;
     }

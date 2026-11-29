@@ -169,18 +169,4 @@ void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size)
 	std::snprintf(party_dlg->m_leader_name, sizeof(party_dlg->m_leader_name), "%.*s", static_cast<int>(name_length), pkt->name);
 }
 
-void HandleResponseCreateNewParty(CGame* game, char* data, uint32_t msg_size)
-{
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyResponseCreateNewParty>(data, msg_size);
-	if (!pkt) return;
-	if ((bool)pkt->result == true)
-	{
-		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::pointing;
-	}
-	else
-	{
-		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::join_requested;
-	}
-}
-
 } // namespace NetworkMessageHandlers

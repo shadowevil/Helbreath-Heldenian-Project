@@ -496,11 +496,6 @@ bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* da
         std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "28");
         m_game->change_game_mode(GameMode::LogResMsg);
         return true;
-
-    case LogResMsg::AlreadyExistingCharacter:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "29");
-        m_game->change_game_mode(GameMode::LogResMsg);
-        return true;
     }
     return false;
 }

@@ -19,14 +19,6 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyAngelicStats {
-		PacketHeader header;
-		int32_t str;
-		int32_t intel;
-		int32_t dex;
-		int32_t mag;
-	};
-
 	struct HB_PACKED PacketNotifyAngelFailed {
 		PacketHeader header;
 		int32_t reason;
@@ -45,22 +37,10 @@ namespace net {
 		uint8_t padding[16];
 	};
 
-	struct HB_PACKED PacketNotifyMonsterCount {
-		PacketHeader header;
-		int16_t count;
-		uint8_t padding[2];
-	};
-
 	struct HB_PACKED PacketNotifyAbaddonKilled {
 		PacketHeader header;
 		char killer_name[hb::shared::limits::CharNameLen];
 		uint8_t padding[10];
-	};
-
-	struct HB_PACKED PacketNotifyHeldenianVictory {
-		PacketHeader header;
-		int16_t side;
-		uint8_t padding[2];
 	};
 
 	struct HB_PACKED PacketNotifyHeldenianCount {
@@ -144,16 +124,6 @@ namespace net {
 		int16_t item_id;
 	};
 
-	struct HB_PACKED PacketNotifyTCLoc {
-		PacketHeader header;
-		int16_t dest_x;
-		int16_t dest_y;
-		char teleport_map[hb::shared::limits::MapNameLen];
-		int16_t construct_x;
-		int16_t construct_y;
-		char construct_map[hb::shared::limits::MapNameLen];
-	};
-
 	struct HB_PACKED PacketNotifyConstructionPoint {
 		PacketHeader header;
 		int16_t construction_point;
@@ -189,11 +159,6 @@ namespace net {
 		uint8_t dir;
 		int32_t amount;
 		uint8_t weapon;
-	};
-
-	struct HB_PACKED PacketNotifyResponseCreateNewParty {
-		PacketHeader header;
-		int16_t result;
 	};
 
 	struct HB_PACKED PacketNotifyQueryJoinParty {
@@ -249,11 +214,6 @@ namespace net {
 		int32_t count;
 	};
 
-	struct HB_PACKED PacketNotifyIpAccountInfo {
-		PacketHeader header;
-		char text[1];
-	};
-
 	struct HB_PACKED PacketNotifyRewardGold {
 		PacketHeader header;
 		uint32_t gold;
@@ -274,12 +234,6 @@ namespace net {
 	struct HB_PACKED PacketNotifyNotEnoughGold {
 		PacketHeader header;
 		int8_t item_index;
-	};
-
-	struct HB_PACKED PacketNotifySpellSkill {
-		PacketHeader header;
-		uint8_t magic_mastery[kMaxMagicType];
-		uint8_t skill_mastery[kMaxSkillType];
 	};
 
 	struct HB_PACKED PacketNotifyStateChangeSuccess {
@@ -403,41 +357,11 @@ namespace net {
 		uint16_t max_durability;
 	};
 
-	struct HB_PACKED PacketNotifyRatingPlayer {
-		PacketHeader header;
-		uint8_t result;
-		char name[hb::shared::limits::CharNameLen];
-		int32_t rating;
-		uint8_t padding;
-	};
-
-	struct HB_PACKED PacketNotifyPlayerShutUp {
-		PacketHeader header;
-		uint16_t time;
-		char name[hb::shared::limits::CharNameLen];
-		uint8_t padding;
-	};
-
 	struct HB_PACKED PacketNotifyPlayerNotOnGame {
 		PacketHeader header;
 		char name[hb::shared::limits::CharNameLen];
 		char filler[10];
 		uint8_t padding;
-	};
-
-	struct HB_PACKED PacketNotifyPlayerOnGame {
-		PacketHeader header;
-		char name[hb::shared::limits::CharNameLen];
-		char map_name[14];
-		uint8_t padding;
-	};
-
-	struct HB_PACKED PacketNotifyPlayerStatus {
-		PacketHeader header;
-		char name[hb::shared::limits::CharNameLen];
-		char map_name[hb::shared::limits::MapNameLen];
-		uint16_t x;
-		uint16_t y;
 	};
 
 	struct HB_PACKED PacketNotifyWhisperMode {
@@ -522,20 +446,9 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyPlayerProfile {
-		PacketHeader header;
-		char text[1];
-	};
-
 	struct HB_PACKED PacketNotifyNoticeMsg {
 		PacketHeader header;
 		char text[1];
-	};
-
-	// Floating status text displayed above the player's head (e.g., "* Immune *")
-	struct HB_PACKED PacketNotifyStatusText {
-		PacketHeader header;
-		char text[32];
 	};
 
 	struct HB_PACKED PacketNotifyTimeChange {
@@ -566,12 +479,6 @@ namespace net {
 		PacketHeader header;
 		uint32_t exp;
 		int32_t rating;
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifyCharisma {
-		PacketHeader header;
-		uint32_t charisma;
 		uint8_t padding[2];
 	};
 
@@ -768,28 +675,11 @@ namespace net {
 		uint8_t side;
 	};
 
-	struct HB_PACKED PacketNotifyMobKillCountHeader {
-		PacketHeader header;
-		int16_t total;
-	};
-
-	struct HB_PACKED PacketNotifyMobKillCountEntry {
-		int16_t kill_count;
-		int16_t next_count;
-		int16_t level;
-		char npc_name[hb::shared::limits::NpcNameLen];
-	};
-
 	struct HB_PACKED PacketNotifyCannotGiveItem {
 		PacketHeader header;
 		uint16_t item_index;
 		int32_t amount;
 		char name[hb::shared::limits::ItemNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyGlobalAttackMode {
-		PacketHeader header;
-		uint8_t mode;
 	};
 
 	struct HB_PACKED PacketNotifyWhetherChange {
@@ -806,11 +696,6 @@ namespace net {
 		PacketHeader header;
 		uint16_t price;
 		char name[hb::shared::limits::NpcNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyCannotRating {
-		PacketHeader header;
-		uint16_t time_left;
 	};
 
 	struct HB_PACKED PacketNotifyCannotRepairItem {
@@ -842,12 +727,6 @@ namespace net {
 		int32_t v6;
 		int32_t v7;
 		int32_t v8;
-	};
-
-	struct HB_PACKED PacketNotifyTotalUsers {
-		PacketHeader header;
-		uint16_t total;
-		uint8_t padding[2];
 	};
 
 	struct HB_PACKED PacketNotifyDropItemFinCountChanged {

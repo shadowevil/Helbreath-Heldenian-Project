@@ -24,19 +24,4 @@ namespace NetworkMessageHandlers {
 			break;
 		}
 	}
-
-	void HandleAngelReceived(CGame* game, char* data, uint32_t msg_size)
-	{
-		game->add_event_list(DEF_MSG_NOTIFY_ANGEL_RECEIVED, 10);
-	}
-
-	void HandleAngelicStats(CGame* game, char* data, uint32_t msg_size)
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyAngelicStats>(data, msg_size);
-		if (!pkt) return;
-		game->m_player->m_angelic_str = pkt->str;
-		game->m_player->m_angelic_int = pkt->intel;
-		game->m_player->m_angelic_dex = pkt->dex;
-		game->m_player->m_angelic_mag = pkt->mag;
-	}
 } // namespace NetworkMessageHandlers

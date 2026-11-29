@@ -34,7 +34,6 @@ namespace NetworkMessageHandlers {
 	void HandleSlateMana(CGame* game, char* data, uint32_t msg_size);
 	void HandleSlateExp(CGame* game, char* data, uint32_t msg_size);
 	void HandleSlateStatus(CGame* game, char* data, uint32_t msg_size);
-	void HandleSlateBerserk(CGame* game, char* data, uint32_t msg_size);
 
 	// Map
 	void HandleMapStatusNext(CGame* game, char* data, uint32_t msg_size);
@@ -44,7 +43,6 @@ namespace NetworkMessageHandlers {
 
 	// Events
 	void HandleSpawnEvent(CGame* game, char* data, uint32_t msg_size);
-	void HandleMonsterCount(CGame* game, char* data, uint32_t msg_size);
 	void HandleResurrectPlayer(CGame* game, char* data, uint32_t msg_size);
 
 	// Agriculture
@@ -54,13 +52,10 @@ namespace NetworkMessageHandlers {
 
 	// Angels
 	void HandleAngelFailed(CGame* game, char* data, uint32_t msg_size);
-	void HandleAngelReceived(CGame* game, char* data, uint32_t msg_size);
-	void HandleAngelicStats(CGame* game, char* data, uint32_t msg_size);
 
 	// Party
 	void HandleParty(CGame* game, char* data, uint32_t msg_size);
 	void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size);
-	void HandleResponseCreateNewParty(CGame* game, char* data, uint32_t msg_size);
 
 	// Quest
 	void handle_quest_contents(CGame* game, char* data, uint32_t msg_size);
@@ -112,7 +107,6 @@ namespace NetworkMessageHandlers {
 	void HandleApocGateStart(CGame* game, char* data, uint32_t msg_size);
 	void HandleApocGateEnd(CGame* game, char* data, uint32_t msg_size);
 	void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size);
-	void HandleApocGateClose(CGame* game, char* data, uint32_t msg_size);
 	void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size);
 	void HandleAbaddonKilled(CGame* game, char* data, uint32_t msg_size);
 
@@ -120,13 +114,10 @@ namespace NetworkMessageHandlers {
 	void HandleHeldenianTeleport(CGame* game, char* data, uint32_t msg_size);
 	void HandleHeldenianEnd(CGame* game, char* data, uint32_t msg_size);
 	void HandleHeldenianStart(CGame* game, char* data, uint32_t msg_size);
-	void HandleHeldenianVictory(CGame* game, char* data, uint32_t msg_size);
 	void HandleHeldenianCount(CGame* game, char* data, uint32_t msg_size);
 	void HandleHeldenianRecall(CGame* game, char* data, uint32_t msg_size);
 
 
-	void HandleCrashHandler(CGame* game, char* data, uint32_t msg_size);
-	void HandleIpAccountInfo(CGame* game, char* data, uint32_t msg_size);
 	void HandleRewardGold(CGame* game, char* data, uint32_t msg_size);
 	void HandleServerShutdown(CGame* game, char* data, uint32_t msg_size);
 	// Crafting
@@ -152,7 +143,6 @@ namespace NetworkMessageHandlers {
 	void HandleTesterMapListResult(CGame* game, char* data, uint32_t msg_size);
 #endif // TESTER_ONLY
 	void HandleEnemyKillReward(CGame* game, char* data, uint32_t msg_size);
-	void HandleGlobalAttackMode(CGame* game, char* data, uint32_t msg_size);
 	void HandleDamageMove(CGame* game, char* data, uint32_t msg_size);
 	void HandleSuperAttackLeft(CGame* game, char* data, uint32_t msg_size);
 	void HandleSafeAttackMode(CGame* game, char* data, uint32_t msg_size);
@@ -165,24 +155,17 @@ namespace NetworkMessageHandlers {
 	void HandleSkillUsingEnd(CGame* game, char* data, uint32_t msg_size);
 	void HandleMagicEffectOn(CGame* game, char* data, uint32_t msg_size);
 	void HandleMagicEffectOff(CGame* game, char* data, uint32_t msg_size);
-	void HandleSpellSkill(CGame* game, char* data, uint32_t msg_size);
 	void HandleStateChangeSuccess(CGame* game, char* data, uint32_t msg_size);
 	void HandleStateChangeFailed(CGame* game, char* data, uint32_t msg_size);
 	void HandleForceMasteryRefresh(CGame* game, char* data, uint32_t msg_size);
 	void HandleSettingFailed(CGame* game, char* data, uint32_t msg_size);
 	void HandleSpecialAbilityStatus(CGame* game, char* data, uint32_t msg_size);
 	void HandleSpecialAbilityEnabled(CGame* game, char* data, uint32_t msg_size);
-	void HandleSkillTrainFail(CGame* game, char* data, uint32_t msg_size);
 
 	// Player
-	void HandleCharisma(CGame* game, char* data, uint32_t msg_size);
 	void HandleHunger(CGame* game, char* data, uint32_t msg_size);
-	void HandlePlayerProfile(CGame* game, char* data, uint32_t msg_size);
-	void HandlePlayerStatus(CGame* game, bool on_game, char* data, uint32_t msg_size);
+	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size);
 	void HandleWhisperMode(CGame* game, bool active, char* data, uint32_t msg_size);
-	void HandlePlayerShutUp(CGame* game, char* data, uint32_t msg_size);
-	void HandleRatingPlayer(CGame* game, char* data, uint32_t msg_size);
-	void HandleCannotRating(CGame* game, char* data, uint32_t msg_size);
 
 	// Crusade
 	void HandleCrusade(CGame* game, char* data, uint32_t msg_size);
@@ -193,26 +176,21 @@ namespace NetworkMessageHandlers {
 	void HandleMeteorStrikeComing(CGame* game, char* data, uint32_t msg_size);
 	void HandleMeteorStrikeHit(CGame* game, char* data, uint32_t msg_size);
 	void HandleCannotConstruct(CGame* game, char* data, uint32_t msg_size);
-	void HandleTCLoc(CGame* game, char* data, uint32_t msg_size);
 	void HandleConstructionPoint(CGame* game, char* data, uint32_t msg_size);
 
 	// System
 	void HandleWeatherChange(CGame* game, char* data, uint32_t msg_size);
 	void HandleTimeChange(CGame* game, char* data, uint32_t msg_size);
 	void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size);
-	void HandleStatusText(CGame* game, char* data, uint32_t msg_size);
 	void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size);
 	void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size);
 	void HandleServerChange(CGame* game, char* data, uint32_t msg_size);
-	void HandleTotalUsers(CGame* game, char* data, uint32_t msg_size);
 	void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size);
 	void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size);
 	void HandleNoRecall(CGame* game, char* data, uint32_t msg_size);
-	void HandleLoteryLost(CGame* game, char* data, uint32_t msg_size);
 	void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size);
 	void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size);
 	void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size);
-	void HandleLimitedLevel(CGame* game, char* data, uint32_t msg_size);
 	void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size);
 }
 
@@ -279,7 +257,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::NotEnoughGold: NetworkMessageHandlers::HandleNotEnoughGold(m_game, data, msg_size); return true;
 		case Notify::CannotCarryMoreItem: NetworkMessageHandlers::HandleCannotCarryMoreItem(m_game, data, msg_size); return true;
 		case Notify::ItemAttributeChange: NetworkMessageHandlers::HandleItemAttributeChange(m_game, data, msg_size); return true;
-		case 0x0BC0: NetworkMessageHandlers::HandleItemAttributeChange(m_game, data, msg_size); return true; // Same handler as ITEMATTRIBUTECHANGE
 		case Notify::ItemUpgradeFail: NetworkMessageHandlers::HandleItemUpgradeFail(m_game, data, msg_size); return true;
 		case Notify::GizonItemUpgradeLeft: NetworkMessageHandlers::HandleGizonItemUpgradeLeft(m_game, data, msg_size); return true;
 		case Notify::GizoneItemChange: NetworkMessageHandlers::HandleGizonItemChange(m_game, data, msg_size); return true;
@@ -301,7 +278,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::EnemyKills: NetworkMessageHandlers::HandleEnemyKills(m_game, data, msg_size); return true;
 		case Notify::Contribution: NetworkMessageHandlers::HandleContribution(m_game, data, msg_size); return true;
 		case Notify::EnemyKillReward: NetworkMessageHandlers::HandleEnemyKillReward(m_game, data, msg_size); return true;
-		case Notify::GlobalAttackMode: NetworkMessageHandlers::HandleGlobalAttackMode(m_game, data, msg_size); return true;
 		case Notify::DamageMove: NetworkMessageHandlers::HandleDamageMove(m_game, data, msg_size); return true;
 		case Notify::SuperAttackLeft: NetworkMessageHandlers::HandleSuperAttackLeft(m_game, data, msg_size); return true;
 		case Notify::SafeAttackMode: NetworkMessageHandlers::HandleSafeAttackMode(m_game, data, msg_size); return true;
@@ -314,7 +290,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::SkillUsingEnd: NetworkMessageHandlers::HandleSkillUsingEnd(m_game, data, msg_size); return true;
 		case Notify::MagicEffectOn: NetworkMessageHandlers::HandleMagicEffectOn(m_game, data, msg_size); return true;
 		case Notify::MagicEffectOff: NetworkMessageHandlers::HandleMagicEffectOff(m_game, data, msg_size); return true;
-		case Notify::SpellSkill: NetworkMessageHandlers::HandleSpellSkill(m_game, data, msg_size); return true;
 		case Notify::SpellInterrupted: NetworkMessageHandlers::HandleSpellInterrupted(m_game, data, msg_size); return true;
 		case Notify::StateChangeSuccess: NetworkMessageHandlers::HandleStateChangeSuccess(m_game, data, msg_size); return true;
 		case Notify::ForceMasteryRefresh: NetworkMessageHandlers::HandleForceMasteryRefresh(m_game, data, msg_size); return true;
@@ -322,19 +297,12 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::SettingFailed: NetworkMessageHandlers::HandleSettingFailed(m_game, data, msg_size); return true;
 		case Notify::SpecialAbilityStatus: NetworkMessageHandlers::HandleSpecialAbilityStatus(m_game, data, msg_size); return true;
 		case Notify::SpecialAbilityEnabled: NetworkMessageHandlers::HandleSpecialAbilityEnabled(m_game, data, msg_size); return true;
-		case Notify::SkillTrainFail: NetworkMessageHandlers::HandleSkillTrainFail(m_game, data, msg_size); return true;
 
 		// Player
-		case Notify::Charisma: NetworkMessageHandlers::HandleCharisma(m_game, data, msg_size); return true;
 		case Notify::Hunger: NetworkMessageHandlers::HandleHunger(m_game, data, msg_size); return true;
-		case Notify::PlayerProfile: NetworkMessageHandlers::HandlePlayerProfile(m_game, data, msg_size); return true;
-		case Notify::PlayerOnGame: NetworkMessageHandlers::HandlePlayerStatus(m_game, true, data, msg_size); return true;
-		case Notify::PlayerNotOnGame: NetworkMessageHandlers::HandlePlayerStatus(m_game, false, data, msg_size); return true;
+		case Notify::PlayerNotOnGame: NetworkMessageHandlers::HandlePlayerNotOnGame(m_game, data, msg_size); return true;
 		case Notify::WhisperModeOn: NetworkMessageHandlers::HandleWhisperMode(m_game, true, data, msg_size); return true;
 		case Notify::WhisperModeOff: NetworkMessageHandlers::HandleWhisperMode(m_game, false, data, msg_size); return true;
-		case Notify::PlayerShutUp: NetworkMessageHandlers::HandlePlayerShutUp(m_game, data, msg_size); return true;
-		case Notify::RatingPlayer: NetworkMessageHandlers::HandleRatingPlayer(m_game, data, msg_size); return true;
-		case Notify::CannotRating: NetworkMessageHandlers::HandleCannotRating(m_game, data, msg_size); return true;
 		case Notify::ChangePlayMode: NetworkMessageHandlers::HandleChangePlayMode(m_game, data, msg_size); return true;
 
 		// Quest
@@ -347,13 +315,11 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		// Party
 		case Notify::Party: NetworkMessageHandlers::HandleParty(m_game, data, msg_size); return true;
 		case Notify::QueryJoinParty: NetworkMessageHandlers::HandleQueryJoinParty(m_game, data, msg_size); return true;
-		case Notify::ResponseCreateNewParty: NetworkMessageHandlers::HandleResponseCreateNewParty(m_game, data, msg_size); return true;
 
 		// Apocalypse
 		case Notify::ApocGateStartMsg: NetworkMessageHandlers::HandleApocGateStart(m_game, data, msg_size); return true;
 		case Notify::ApocGateEndMsg: NetworkMessageHandlers::HandleApocGateEnd(m_game, data, msg_size); return true;
 		case Notify::ApocGateOpen: NetworkMessageHandlers::HandleApocGateOpen(m_game, data, msg_size); return true;
-		case Notify::ApocGateClose: NetworkMessageHandlers::HandleApocGateClose(m_game, data, msg_size); return true;
 		case Notify::ApocForceRecallPlayers: NetworkMessageHandlers::HandleApocForceRecall(m_game, data, msg_size); return true;
 		case Notify::AbaddonKilled: NetworkMessageHandlers::HandleAbaddonKilled(m_game, data, msg_size); return true;
 
@@ -361,7 +327,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::HeldenianTeleport: NetworkMessageHandlers::HandleHeldenianTeleport(m_game, data, msg_size); return true;
 		case Notify::HeldenianEnd: NetworkMessageHandlers::HandleHeldenianEnd(m_game, data, msg_size); return true;
 		case Notify::HeldenianStart: NetworkMessageHandlers::HandleHeldenianStart(m_game, data, msg_size); return true;
-		case Notify::HeldenianVictory: NetworkMessageHandlers::HandleHeldenianVictory(m_game, data, msg_size); return true;
 		case Notify::HeldenianCount: NetworkMessageHandlers::HandleHeldenianCount(m_game, data, msg_size); return true;
 		case Notify::Unknown0BE8: NetworkMessageHandlers::HandleHeldenianRecall(m_game, data, msg_size); return true;
 
@@ -372,11 +337,9 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::SlateMana: NetworkMessageHandlers::HandleSlateMana(m_game, data, msg_size); return true;
 		case Notify::SlateExp: NetworkMessageHandlers::HandleSlateExp(m_game, data, msg_size); return true;
 		case Notify::SlateStatus: NetworkMessageHandlers::HandleSlateStatus(m_game, data, msg_size); return true;
-		case Notify::SlateBerserk: NetworkMessageHandlers::HandleSlateBerserk(m_game, data, msg_size); return true;
 
 		// Events (Generic)
 		case Notify::SpawnEvent: NetworkMessageHandlers::HandleSpawnEvent(m_game, data, msg_size); return true;
-		case Notify::MonsterCount: NetworkMessageHandlers::HandleMonsterCount(m_game, data, msg_size); return true;
 		case Notify::ResurrectPlayer: NetworkMessageHandlers::HandleResurrectPlayer(m_game, data, msg_size); return true;
 
 		// Crusade
@@ -388,7 +351,6 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::meteor_strike_coming: NetworkMessageHandlers::HandleMeteorStrikeComing(m_game, data, msg_size); return true;
 		case Notify::MeteorStrikeHit: NetworkMessageHandlers::HandleMeteorStrikeHit(m_game, data, msg_size); return true;
 		case Notify::cannot_construct: NetworkMessageHandlers::HandleCannotConstruct(m_game, data, msg_size); return true;
-		case Notify::TcLoc: NetworkMessageHandlers::HandleTCLoc(m_game, data, msg_size); return true;
 		case Notify::ConstructionPoint: NetworkMessageHandlers::HandleConstructionPoint(m_game, data, msg_size); return true;
 
 		// Map
@@ -421,11 +383,7 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		
 		// Angels
 		case Notify::AngelFailed: NetworkMessageHandlers::HandleAngelFailed(m_game, data, msg_size); return true;
-		case Notify::AngelReceived: NetworkMessageHandlers::HandleAngelReceived(m_game, data, msg_size); return true;
-		case Notify::AngelicStats: NetworkMessageHandlers::HandleAngelicStats(m_game, data, msg_size); return true;
 
-		case Notify::Unknown0BEF: NetworkMessageHandlers::HandleCrashHandler(m_game, data, msg_size); return true;
-		case Notify::IpAccountInfo: NetworkMessageHandlers::HandleIpAccountInfo(m_game, data, msg_size); return true;
 		case Notify::RewardGold: NetworkMessageHandlers::HandleRewardGold(m_game, data, msg_size); return true;
 		case Notify::ServerShutdown: NetworkMessageHandlers::HandleServerShutdown(m_game, data, msg_size); return true;
 
@@ -433,19 +391,15 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		case Notify::WhetherChange: NetworkMessageHandlers::HandleWeatherChange(m_game, data, msg_size); return true;
 		case Notify::TimeChange: NetworkMessageHandlers::HandleTimeChange(m_game, data, msg_size); return true;
 		case Notify::NoticeMsg: NetworkMessageHandlers::HandleNoticeMsg(m_game, data, msg_size); return true;
-		case Notify::StatusText: NetworkMessageHandlers::HandleStatusText(m_game, data, msg_size); return true;
 		case Notify::ForceDisconn: NetworkMessageHandlers::HandleForceDisconn(m_game, data, msg_size); return true;
 		case Notify::SettingSuccess: NetworkMessageHandlers::HandleSettingSuccess(m_game, data, msg_size); return true;
 		case Notify::ServerChange: NetworkMessageHandlers::HandleServerChange(m_game, data, msg_size); return true;
-		case Notify::TotalUsers: NetworkMessageHandlers::HandleTotalUsers(m_game, data, msg_size); return true;
 		case Notify::ForceRecallTime: NetworkMessageHandlers::HandleForceRecallTime(m_game, data, msg_size); return true;
 		case Notify::NoRecall: NetworkMessageHandlers::HandleNoRecall(m_game, data, msg_size); return true;
 		case Notify::TeleportApproved: teleport_manager::get().on_auth_approved(); return true;
-		case Notify::LoteryLost: NetworkMessageHandlers::HandleLoteryLost(m_game, data, msg_size); return true;
 		case Notify::NotFlagSpot: NetworkMessageHandlers::HandleNotFlagSpot(m_game, data, msg_size); return true;
 		case Notify::NpcTalk: NetworkMessageHandlers::HandleNpcTalk(m_game, data, msg_size); return true;
 		case Notify::TravelerLimitedLevel: NetworkMessageHandlers::HandleTravelerLimitedLevel(m_game, data, msg_size); return true;
-		case Notify::LimitedLevel: NetworkMessageHandlers::HandleLimitedLevel(m_game, data, msg_size); return true;
 		case Notify::ToBeRecalled: NetworkMessageHandlers::HandleToBeRecalled(m_game, data, msg_size); return true;
 
 #ifdef TESTER_ONLY

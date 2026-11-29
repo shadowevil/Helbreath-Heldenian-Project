@@ -226,13 +226,6 @@ bool DialogBox_CommandHallMenu::on_click()
 			{
 				if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
 				{
-					{
-				hb::net::PacketRequestTeleportId req{};
-				req.header.msg_id = ClientMsgId::RequestHeldenianTp;
-				req.header.msg_type = 0;
-				req.teleport_id = teleport_manager::get().get_list()[i].index;
-				send_game_packet(req);
-			}
 					disable_dialog_box(DialogBoxId::CommandHallMenu);
 					return false;
 				}
@@ -244,79 +237,31 @@ bool DialogBox_CommandHallMenu::on_click()
 		if (mouse_in(link_1)
 			&& (player().m_construction_point >= 2000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
-			{
-				hb::net::PacketRequestHeldenianScroll req{};
-				req.header.msg_id = MsgId::RequestHeldenianScroll;
-				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
-				req.item_id = 875;
-				send_game_packet(req);
-			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		if (mouse_in(link_2)
 			&& (player().m_construction_point >= 3000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
-			{
-				hb::net::PacketRequestHeldenianScroll req{};
-				req.header.msg_id = MsgId::RequestHeldenianScroll;
-				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
-				req.item_id = 876;
-				send_game_packet(req);
-			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		if (mouse_in(link_3)
 			&& (player().m_construction_point >= 1500) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
-			{
-				hb::net::PacketRequestHeldenianScroll req{};
-				req.header.msg_id = MsgId::RequestHeldenianScroll;
-				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
-				req.item_id = 877;
-				send_game_packet(req);
-			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		if (mouse_in(link_4)
 			&& (player().m_construction_point >= 3000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
-			{
-				hb::net::PacketRequestHeldenianScroll req{};
-				req.header.msg_id = MsgId::RequestHeldenianScroll;
-				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
-				req.item_id = 878;
-				send_game_packet(req);
-			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		if (mouse_in(link_5)
 			&& (player().m_construction_point >= 4000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
-			{
-				hb::net::PacketRequestHeldenianScroll req{};
-				req.header.msg_id = MsgId::RequestHeldenianScroll;
-				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
-				req.item_id = 879;
-				send_game_packet(req);
-			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		if (mouse_in(link_6)
 			&& (player().m_construction_point >= 3000) && (m_game->on_game()->m_is_crusade_mode == false))
 		{
-			{
-				hb::net::PacketRequestHeldenianScroll req{};
-				req.header.msg_id = MsgId::RequestHeldenianScroll;
-				req.header.msg_type = 0;
-				std::snprintf(req.name, sizeof(req.name), "%s", "Gail");
-				req.item_id = 880;
-				send_game_packet(req);
-			}
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
 		break;

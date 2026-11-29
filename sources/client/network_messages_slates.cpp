@@ -40,10 +40,4 @@ namespace NetworkMessageHandlers {
 		game->add_event_list(DEF_MSG_NOTIFY_SLATECLEAR, 10);
 		game->on_game()->m_using_slate = false;
 	}
-
-	void HandleSlateBerserk(CGame* game, char* data, uint32_t msg_size)
-	{
-		game->add_event_list(DEF_MSG_NOTIFY_SLATE_BERSERK, 10); // "Berserk magic casted!"
-		game->on_game()->m_using_slate = true;
-	}
 } // namespace NetworkMessageHandlers

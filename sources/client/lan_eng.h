@@ -43,7 +43,6 @@
 
 // Snoopy: 360+ reversing
 #define DEF_MSG_NOTIFY_SLATE_BERSERK		"Berserk magic casted!"
-#define DEF_MSG_NOTIFY_LOTERY_LOST			"You draw a blank. Please try again next time.."
 #define DEF_MSG_NOTIFY_CRAFTING_NO_CONTRIB  "There is not enough Contribution Point"
 #define DEF_MSG_NOTIFY_CRAFTING_NO_PART		"There is not enough material"
 #define DEF_MSG_NOTIFY_CRAFTING_FAILED		"Crafting failed"
@@ -396,37 +395,15 @@
 #define	UPDATE_SCREEN_ON_LOG_MSG11	"New account created."
 #define	UPDATE_SCREEN_ON_LOG_MSG12	"You can login with your ID."
 #define	UPDATE_SCREEN_ON_LOG_MSG13	"Cannot create new account!"
-#define	UPDATE_SCREEN_ON_LOG_MSG14	"Already existing account name."
-#define	UPDATE_SCREEN_ON_LOG_MSG15	"Enter another account name."
 #define	UPDATE_SCREEN_ON_LOG_MSG16	"New character created."
 #define	UPDATE_SCREEN_ON_LOG_MSG17	"Cannot create new character!"
-#define	UPDATE_SCREEN_ON_LOG_MSG18	"Already existing character name."
-#define	UPDATE_SCREEN_ON_LOG_MSG19	"Enter another character name."
 #define	UPDATE_SCREEN_ON_LOG_MSG20	"Character deleted safely."
 #define	UPDATE_SCREEN_ON_LOG_MSG21	"Password changed succesfully."
 #define	UPDATE_SCREEN_ON_LOG_MSG22	"Cannot change password."
-#define	UPDATE_SCREEN_ON_LOG_MSG23	"You cannot login because of data"
-#define	UPDATE_SCREEN_ON_LOG_MSG24	"difference. Contact gamemaster."
 
-#define	UPDATE_SCREEN_ON_LOG_MSG25	"Character above trial level can not"
-#define	UPDATE_SCREEN_ON_LOG_MSG26	"log in. You need to login in the"
-#define	UPDATE_SCREEN_ON_LOG_MSG27	"registered IP or registered account."
 
-#define	UPDATE_SCREEN_ON_LOG_MSG28	"Your registered IP group have exceeded"
-#define	UPDATE_SCREEN_ON_LOG_MSG29	"the limit."
 
-#define	UPDATE_SCREEN_ON_LOG_MSG30	"You cannot log in because the game server"
-#define	UPDATE_SCREEN_ON_LOG_MSG31	"is offline. Log in later."
 
-#define	UPDATE_SCREEN_ON_LOG_MSG32	"Account blocked."
-#define	UPDATE_SCREEN_ON_LOG_MSG33	"Try again later."
-#define	UPDATE_SCREEN_ON_LOG_MSG34	"You can't login because account is blocked."
-#define	UPDATE_SCREEN_ON_LOG_MSG35	"Block date: Until {}Y {}M {}D"
-#define	UPDATE_SCREEN_ON_LOG_MSG38	"Account logging out."
-#define	UPDATE_SCREEN_ON_LOG_MSG39	"Try again a few minutes later."
-#define	UPDATE_SCREEN_ON_LOG_MSG40	"World server is not active now."
-#define	UPDATE_SCREEN_ON_LOG_MSG41	"Try again a few minutes later."
-#define	UPDATE_SCREEN_ON_LOG_MSG42	"Server maximum user limit."
 
 #define	RETIEVE_ITEM_HANDLER4	"You took out {}."
 
@@ -1273,8 +1250,6 @@
 #define	NOTIFYMSG_DISMISS_GUILDMAN1	"{} has withdrawn from our guild."
 
 
-#define	NOTIFYMSG_CANNOT_RATING1	"You must be a friendly citizen to evaluate other players."
-#define	NOTIFYMSG_CANNOT_RATING2	"You can evaluate other players after {} seconds."
 
 
 #define	NOTIFYMSG_CANNOT_REPAIR_ITEM1	"Item {}: You don't have to repair this item."
@@ -1290,8 +1265,6 @@
 #define	NOTIFYMSG_CANNOT_SELL_ITEM6	"Try again after removing weight off your bag."
 
 
-#define	NOTIFYMSG_CHARISMA_UP	"CHR has been increased by {}points."
-#define	NOTIFYMSG_CHARISMA_DOWN	"CHR has been decreased by {}points."
 
 
 #define	NOTIFYMSG_DROPITEMFIN_ERASEITEM3	"You dropped a {}."
@@ -1454,8 +1427,6 @@
 #define	NOTIFYMSG_PLAYER_SHUTUP2	"You gave {} a penalty that he can't chat for {}seconds."
 
 
-#define	NOTIFYMSG_PLAYER_STATUS1	"Player {} is connected to the game server."
-#define	NOTIFYMSG_PLAYER_STATUS2	"Player {} is connected to the {}({} {})."
 #define	NOTIFYMSG_PLAYER_STATUS3    "Player {} is not connected to the game server"
 
 
@@ -1465,9 +1436,6 @@
 #define	NOTIFYMSG_QUEST_REWARD4	"Contribution descent to {} points."
 
 
-#define	NOTIFYMSG_RATING_PLAYER1	"Another player gave you a good evaluation."
-#define	NOTIFYMSG_RATING_PLAYER2	"You gave a good evaluation to {}!"
-#define	NOTIFYMSG_RATING_PLAYER3	"You gave a bad evaluation to {}!"
 
 #define	NOTIFYMSG_SHOW_MAP1	"There isn't any map for this area.."
 
@@ -1482,7 +1450,6 @@
 #define	NOTIFYMSG_SKILL_USINGEND1	"You failed the ability attempt."
 #define	NOTIFYMSG_SKILL_USINGEND2	"You succeeded in using the ability!"
 
-#define	NOTIFYMSG_TOTAL_USER1	"Total players connected: {}."
 
 
 #define	NOTIFYMSG_WHISPERMODE1	"Whispering mode set with {}."

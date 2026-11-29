@@ -553,3 +553,4 @@ Internal (HH-0278): the tester menu is switched by one definition in build_flags
 Fix (HH-0275): potions and scrolls can be used at most once every 100 ms (d-076); the client waits 110 ms after each use so honest play is never refused.
 Cleanup (HH-0273, HH-0277): the dead repair-all-delete message is removed (d-075); a dead player's angel request is ignored.
 Internal (HH-0285): the Debug agent bridge can send a crafted game packet (hb_send_packet), for live exploit tests.
+Cleanup (HH-0283): dead protocol ids removed in both directions (d-075): 21 request ids, about 30 notify ids, 16 login reply codes, their structs, handlers and leftover UI paths; no wire value changed.

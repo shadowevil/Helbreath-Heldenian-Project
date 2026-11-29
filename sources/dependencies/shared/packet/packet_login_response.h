@@ -30,23 +30,11 @@ namespace net {
 		std::int32_t total_chars;
 	};
 
-	struct HB_PACKED PacketLogResponseReject {
-		PacketHeader header;
-		std::int32_t block_year;
-		std::int32_t block_month;
-		std::int32_t block_day;
-	};
-
 	struct HB_PACKED PacketLogEnterGameConfirm {
 		PacketHeader header;
 		char game_server_addr[16];
 		std::uint16_t game_server_port;
 		char game_server_name[20];
-	};
-
-	struct HB_PACKED PacketLogResponseCode {
-		PacketHeader header;
-		std::uint8_t code;
 	};
 
 	// LogResMsg::ClockSkew (msg_id and msg_type both): the login server refused a build token for its clock

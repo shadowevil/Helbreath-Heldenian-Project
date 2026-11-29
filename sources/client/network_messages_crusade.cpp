@@ -136,17 +136,6 @@ namespace NetworkMessageHandlers {
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
-	void HandleTCLoc(CGame* game, char* data, uint32_t msg_size)
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTCLoc>(data, msg_size);
-		if (!pkt) return;
-		teleport_manager::get().set_location(pkt->dest_x, pkt->dest_y);
-		teleport_manager::get().set_map_name(pkt->teleport_map, sizeof(pkt->teleport_map));
-		game->m_player->m_construct_loc_x = pkt->construct_x;
-		game->m_player->m_construct_loc_y = pkt->construct_y;
-		game->m_construct_map_name.assign(pkt->construct_map, strnlen(pkt->construct_map, sizeof(pkt->construct_map)));
-	}
-
 	void HandleConstructionPoint(CGame* game, char* data, uint32_t msg_size)
 	{
 		short v1, v2, v3;

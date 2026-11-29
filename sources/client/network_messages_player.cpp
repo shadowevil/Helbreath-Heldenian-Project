@@ -15,29 +15,6 @@
 #include <string>
 
 namespace NetworkMessageHandlers {
-	void HandleCharisma(CGame* game, char* data, uint32_t msg_size)
-	{
-		int  prev_char;
-		std::string txt;
-
-		prev_char = game->m_player->m_charisma;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCharisma>(data, msg_size);
-		if (!pkt) return;
-		game->m_player->m_charisma = static_cast<int>(pkt->charisma);
-
-		if (game->m_player->m_charisma > prev_char)
-		{
-			txt = std::format(NOTIFYMSG_CHARISMA_UP, game->m_player->m_charisma - prev_char);
-			game->add_event_list(txt.c_str(), 10);
-			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
-		}
-		else
-		{
-			txt = std::format(NOTIFYMSG_CHARISMA_DOWN, prev_char - game->m_player->m_charisma);
-			game->add_event_list(txt.c_str(), 10);
-		}
-	}
-
 	void HandleHunger(CGame* game, char* data, uint32_t msg_size)
 	{
 		char h_lv;
@@ -53,43 +30,15 @@ namespace NetworkMessageHandlers {
 		if ((h_lv <= 10) && (h_lv >= 0)) game->add_event_list(NOTIFYMSG_HUNGER5, 10);
 	}
 
-	void HandlePlayerProfile(CGame* game, char* data, uint32_t msg_size)
+	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size)
 	{
-		std::string temp;
-		int i;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerProfile>(data, msg_size);
-		if (!pkt) return;
-		// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
-		temp.assign(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketNotifyPlayerProfile, text)));
-		for (i = 0; i < static_cast<int>(temp.size()); i++)
-			if (temp[i] == '_') temp[i] = ' ';
-		game->add_event_list(temp.c_str(), 10);
-	}
-
-	void HandlePlayerStatus(CGame* game, bool on_game, char* data, uint32_t msg_size)
-	{
-		char name[12]{}, map_name[12]{};
+		char name[12]{};
 		std::string txt;
-		uint16_t dx = 1, dy = 1;
 		// The not-on-game reply is the 28-byte PlayerNotOnGame and carries only the name (HH-0211).
-		if (!on_game)
-		{
-			const auto* not_on_game = hb::net::PacketCast<hb::net::PacketNotifyPlayerNotOnGame>(data, msg_size);
-			if (!not_on_game) return;
-			memcpy(name, not_on_game->name, sizeof(not_on_game->name));
-			txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
-			game->add_event_list(txt.c_str(), 10);
-			return;
-		}
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerStatus>(data, msg_size);
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerNotOnGame>(data, msg_size);
 		if (!pkt) return;
 		memcpy(name, pkt->name, sizeof(pkt->name));
-		memcpy(map_name, pkt->map_name, sizeof(pkt->map_name));
-		dx = pkt->x;
-		dy = pkt->y;
-		if (map_name[0] == 0)
-			txt = std::format(NOTIFYMSG_PLAYER_STATUS1, name);
-		else txt = std::format(NOTIFYMSG_PLAYER_STATUS2, name, map_name, dx, dy);
+		txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
 		game->add_event_list(txt.c_str(), 10);
 	}
 
@@ -107,61 +56,6 @@ namespace NetworkMessageHandlers {
 		}
 		else txt = NOTIFYMSG_WHISPERMODE2;
 
-		game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandlePlayerShutUp(CGame* game, char* data, uint32_t msg_size)
-	{
-		char name[12]{};
-		std::string txt;
-		uint16_t time;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerShutUp>(data, msg_size);
-		if (!pkt) return;
-		time = pkt->time;
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		if (game->m_player->m_player_name == std::string_view(name, strnlen(name, hb::shared::limits::CharNameLen)))
-			txt = std::format(NOTIFYMSG_PLAYER_SHUTUP1, time);
-		else txt = std::format(NOTIFYMSG_PLAYER_SHUTUP2, name, time);
-
-		game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandleRatingPlayer(CGame* game, char* data, uint32_t msg_size)
-	{
-		char name[12]{};
-		std::string txt;
-		uint16_t value;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyRatingPlayer>(data, msg_size);
-		if (!pkt) return;
-		value = pkt->result;
-		memcpy(name, pkt->name, sizeof(pkt->name));
-		if (game->m_player->m_player_name == std::string_view(name, strnlen(name, hb::shared::limits::CharNameLen)))
-		{
-			if (value == 1)
-			{
-				txt = NOTIFYMSG_RATING_PLAYER1;
-				audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-			}
-		}
-		else
-		{
-			if (value == 1)
-				txt = std::format(NOTIFYMSG_RATING_PLAYER2, name);
-			else txt = std::format(NOTIFYMSG_RATING_PLAYER3, name);
-		}
-		if (!txt.empty()) game->add_event_list(txt.c_str(), 10);
-	}
-
-	void HandleCannotRating(CGame* game, char* data, uint32_t msg_size)
-	{
-		std::string txt;
-
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyCannotRating>(data, msg_size);
-		if (!pkt) return;
-		const auto time = pkt->time_left;
-
-		if (time == 0) txt = NOTIFYMSG_CANNOT_RATING1;
-		else txt = std::format(NOTIFYMSG_CANNOT_RATING2, time * 3);
 		game->add_event_list(txt.c_str(), 10);
 	}
 

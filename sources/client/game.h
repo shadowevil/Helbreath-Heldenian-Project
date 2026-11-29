@@ -82,7 +82,6 @@ enum class OverlayType {
 	Connecting,
 	WaitingResponse,
 	LogResMsg,
-	QueryForceLogin,
 	QueryDeleteCharacter
 };
 
@@ -390,7 +389,6 @@ public:
 	void start_bgm();  // Forwards to audio_manager based on current location
 
 	int has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType);
-	void show_heldenian_victory(short side);
 
 	//50Cent - Repair All
 	short totalItemRepair;
@@ -465,7 +463,6 @@ public:
 	//v2.183 Hunter Mode - Moved to CPlayer
 
 std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
-	bool m_is_first_conn;
 	bool m_is_server_changing = false;
 
 	bool m_hide_local_cursor;
@@ -498,7 +495,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 
 	int m_time_left_sec_account, m_time_left_sec_ip;
 	int m_log_server_port, m_game_server_port;
-	int m_block_year, m_block_month, m_block_day;
 	int m_net_lag_count;
 	std::array<short, hb::shared::item::DEF_MAXITEMEQUIPPOS> m_item_equipment_status{};
 	short m_mcx, m_mcy;

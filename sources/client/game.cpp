@@ -97,7 +97,6 @@
 // Overlay system
 #include "overlay_connecting.h"
 #include "overlay_waiting_response.h"
-#include "overlay_query_force_login.h"
 #include "overlay_query_delete_character.h"
 #include "overlay_log_res_msg.h"
 #include "overlay_change_password.h"
@@ -210,7 +209,6 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	m_max_level = hb::shared::limits::PlayerMaxLevel;
 	m_max_bank_items = 200; // Default soft cap, server overrides
 	m_loading = 0;
-	m_is_first_conn = true;
 	m_item_drop_cnt = 0;
 	std::fill(std::begin(m_item_drop_id), std::end(m_item_drop_id), short{ 0 });
 	m_item_drop = false;
@@ -2308,9 +2306,6 @@ void CGame::change_game_mode(GameMode mode)
 		break;
 	case GameMode::WaitingResponse:
 		GameModeManager::set_overlay<Overlay_WaitingResponse>();
-		break;
-	case GameMode::QueryForceLogin:
-		GameModeManager::set_overlay<Overlay_QueryForceLogin>();
 		break;
 	case GameMode::QueryDeleteCharacter:
 		GameModeManager::set_overlay<Overlay_QueryDeleteCharacter>();
@@ -5950,7 +5945,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	std::string text, prev_location;
 
 	char map_filename[32]{};
-	uint32_t file_size = 0;
 
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
 	if (!pkt) return;
@@ -6137,21 +6131,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	if (m_player->m_playerAppearance.is_walking)
 		m_player->m_is_combat_mode = true;
 	else m_player->m_is_combat_mode = false;
-
-	//v1.42
-	if (m_is_first_conn == true)
-	{
-		m_is_first_conn = false;
-		std::error_code ec;
-		auto sz = std::filesystem::file_size("contents/contents1000.txt", ec);
-		file_size = ec ? 0 : static_cast<uint32_t>(sz);
-		{
-			hb::net::PacketRequestNoticement pkt{};
-			pkt.header.msg_id = MsgId::RequestNoticement;
-			pkt.value = static_cast<int>(file_size);
-			send_game_packet(pkt);
-		}
-	}
 }
 
 void CGame::apply_entity_event(entity_event& ev)
@@ -6894,85 +6873,6 @@ int CGame::has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short 
 		return armor_set; // set_id encodes set type: 1=warrior, 2=mage
 	return 0;
 }
-/*********************************************************************************************************************
-**  void show_heldenian_victory( short side)				( Snoopy )													**
-**  description			: Shows the Heldenian's End window															**
-**********************************************************************************************************************/
-void CGame::show_heldenian_victory(short side)
-{
-	int player_side = 0;
-	get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
-	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
-	{
-		if (on_game()->m_msg_text_list[i] != 0)
-			on_game()->m_msg_text_list[i].reset();
-	}
-	if (m_player->m_citizen == false) player_side = 0;
-	else if (m_player->m_aresden == true) player_side = 1;
-	else if (m_player->m_aresden == false) player_side = 2;
-	switch (side) {
-	case 0:
-		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-		on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, "Heldenian holy war has been closed!", 0);
-		on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, "Heldenian Holy war ended", 0);
-		on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, "in a tie.", 0);
-		break;
-	case 1:
-		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-		on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, "Heldenian holy war has been closed!", 0);
-		on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, "Heldenian Holy war ended", 0);
-		on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, "in favor of Aresden.", 0);
-		break;
-	case 2:
-		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-		on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, "Heldenian holy war has been closed!", 0);
-		on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, "Heldenian Holy war ended", 0);
-		on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, "in favor of Elvine.", 0);
-		break;
-	}
-	on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, " ", 0);
-
-	if (((player_side != 1) && (player_side != 2))   // Player not a normal citizen
-		|| (side == 0))								// or no winner
-	{
-		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-		on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[8] = std::make_unique<CMsg>(0, " ", 0);
-	}
-	else
-	{
-		if (side == player_side)
-		{
-			audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
-			audio_manager::get().play_game_sound(sound_type::character, 21, 0, 0);
-			audio_manager::get().play_game_sound(sound_type::character, 22, 0, 0);
-			on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, "Congratulation.", 0);
-			on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, "As cityzen of victory,", 0);
-			on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, "You will recieve a reward.", 0);
-			on_game()->m_msg_text_list[8] = std::make_unique<CMsg>(0, "      ", 0);
-		}
-		else
-		{
-			audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
-			audio_manager::get().play_game_sound(sound_type::character, 12, 0, 0);
-			audio_manager::get().play_game_sound(sound_type::character, 13, 0, 0);
-			on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, "To our regret", 0);
-			on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, "As cityzen of defeat,", 0);
-			on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, "You cannot recieve any reward.", 0);
-			on_game()->m_msg_text_list[8] = std::make_unique<CMsg>(0, "     ", 0);
-		}
-	}
-	for (int i = 9; i < 18; i++)
-		on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
-	get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 0, 0, 0);
-	get_dialog_box_manager().disable_crusade_dialogs();
-}
-
 /*********************************************************************************************************************
 **  void 	ResponseHeldenianTeleportList(char *data)									(  Snoopy )					**
 **  description			: Gail's TP																					**

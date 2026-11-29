@@ -45,10 +45,8 @@ public:
 	// Crusade teleport location
 	int get_loc_x() const { return m_loc_x; }
 	int get_loc_y() const { return m_loc_y; }
-	void set_location(int x, int y) { m_loc_x = x; m_loc_y = y; }
 	const char* get_map_name() { return m_map_name.c_str(); }
 	const char* get_map_name() const { return m_map_name.c_str(); }
-	void set_map_name(const char* src, size_t len) { m_map_name.assign(src, len); }
 
 	// Request state
 	bool is_requested() const { return m_is_requested; }

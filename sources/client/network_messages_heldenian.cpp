@@ -23,19 +23,6 @@ void HandleHeldenianStart(CGame* game, char* data, uint32_t msg_size)
 	game->set_top_msg("Heldenian real battle has been started form now on.", 10);
 }
 
-void HandleHeldenianVictory(CGame* game, char* data, uint32_t msg_size)
-{
-	short side;
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHeldenianVictory>(data, msg_size);
-	if (!pkt) return;
-	side = pkt->side;
-	game->show_heldenian_victory(side);
-	game->on_game()->m_heldenian_aresden_left_tower = -1;
-	game->on_game()->m_heldenian_elvine_left_tower = -1;
-	game->on_game()->m_heldenian_aresden_flags = -1;
-	game->on_game()->m_heldenian_elvine_flags = -1;
-}
-
 void HandleHeldenianCount(CGame* game, char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyHeldenianCount>(data, msg_size);
