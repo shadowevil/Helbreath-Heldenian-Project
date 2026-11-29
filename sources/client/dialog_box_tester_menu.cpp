@@ -40,14 +40,14 @@ DialogBox_TesterMenu::DialogBox_TesterMenu(CGame* game)
 	m_can_close_on_right_click = true;
 }
 
-int DialogBox_TesterMenu::get_hovered_row(short sX, short sY, short mouse_x, short mouse_y, int count, int scroll) const
+int DialogBox_TesterMenu::get_hovered_row(short sX, short sY, short mouse_x, short mouse_y, int count, int scroll, int row_h) const
 {
 	if (mouse_x < sX + row_x1 || mouse_x > sX + row_x2) return -1;
 
 	for (int i = 0; i < count; i++)
 	{
-		int y_top = sY + first_row_y + i * row_height;
-		int y_bot = y_top + row_height - 2;
+		int y_top = sY + first_row_y + i * row_h;
+		int y_bot = y_top + row_h - 1;
 		if (mouse_y >= y_top && mouse_y <= y_bot)
 			return i + scroll;
 	}
@@ -150,12 +150,15 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 		}
 
 		int rows_to_show = std::min(visible_map_rows, m_map_count - m_map_scroll);
-		int hovered = get_hovered_row(sX, sY, mouse_x, mouse_y, rows_to_show, m_map_scroll);
+		int hovered = get_hovered_row(sX, sY, mouse_x, mouse_y, rows_to_show, m_map_scroll, map_row_height);
 
 		for (int i = 0; i < rows_to_show; i++)
 		{
 			int idx = m_map_scroll + i;
-			int y = sY + first_row_y + i * row_height;
+			int row_y = sY + first_row_y + i * map_row_height;
+			if (idx == hovered)
+				m_game->m_Renderer->draw_rect_filled(list_x, row_y, list_w, map_row_height - 1, hb::shared::render::Color(90, 75, 45, 180));
+			int y = row_y + (map_row_height - 15) / 2;
 			auto color = (idx == hovered) ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
 			const char* label = m_maps[idx].name;
 			auto it = m_game->m_map_display_names.find(m_maps[idx].name);
@@ -320,7 +323,7 @@ bool DialogBox_TesterMenu::on_click_teleport(short sX, short sY)
 	if (m_map_count > 0)
 	{
 		int rows_to_show = std::min(visible_map_rows, m_map_count - m_map_scroll);
-		int clicked = get_hovered_row(sX, sY, mouse_x, mouse_y, rows_to_show, m_map_scroll);
+		int clicked = get_hovered_row(sX, sY, mouse_x, mouse_y, rows_to_show, m_map_scroll, map_row_height);
 		if (clicked >= 0 && clicked < m_map_count)
 		{
 			{

@@ -571,3 +571,4 @@ Shared: protocol 5 structs for the quest prize (reward kind, item id, contributi
 Protocol 5 (HH-0288 packages V, C1, C2): server and client use typed per-message structs; the server finds NPCs and give targets from their object ids and checks map, range and shop stock; login failures show a reason; the force-login prompt is back; death shows the attacker; quest rewards show the prize and contribution lines. protocol_version is still 4 until package F.
 Protocol 5 complete (HH-0288 package F): protocol_version is 5, so older clients are refused; the protocol 4 messages are removed; the death, login-failure, teleport and recall messages moved to the language file.
 Obtained items go to the first free inventory spot instead of piling at one place (HH-0293).
+Tester menu teleport list: taller rows, whole-row click targets and a hover highlight (HH-0294).
