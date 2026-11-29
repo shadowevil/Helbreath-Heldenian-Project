@@ -1,0 +1,24 @@
+{
+  "id": "HH-0298",
+  "summary": "Tester item creator sends count 0, so no item is created",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-29T20:15:37Z",
+  "updated": "2026-11-29T20:15:37Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0288"
+    ]
+  },
+  "body": "In the tester item creator, creating an item logged \"created 0x item ID 1\" and no item appeared: the client sent count 0. PacketRequestTesterCommand.v3 and the creator's count dropdown look disconnected; cause not confirmed. Tester-only (d-073).\n\n**Done when:** the item creator creates the chosen count, checked live.\n\nSource: live round 1 for HH-0288, 2026-11-29 (tester report).\n"
+}
