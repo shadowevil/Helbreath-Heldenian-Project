@@ -581,3 +581,4 @@ Quests, crafting and potion recipes are no longer wiped on the first server tick
 Brewing or crafting a recipe whose result item does not exist is refused with the ingredients kept, and the server logs such recipes at startup (HH-0305).
 Quest remaining count shows right after accepting; tester Set level sends level-up only when the level changes; crafted items keep their durability across a relog (HH-0306, HH-0307, HH-0308).
 Game messages from index 37 on are no longer shifted by stray spaces; the crusade end text shows in full (HH-0311).
+Potion recipes make the Health, Mana and Revitalizing potions they name, and the Magic Necklace (MS) recipes give the next necklace in the chain (HH-0305).
