@@ -1,7 +1,7 @@
 {
   "id": "HH-0295",
   "summary": "decisions.md index is at the 10 KB limit and needs an index split",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "docs",
   "target_patch": "next",
@@ -11,11 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:01:11Z",
-  "updated": "2026-11-29T16:01:11Z",
+  "updated": "2026-11-29T16:03:29Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "acd8b97e"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "`.claude/docs/decisions.md` is 10,240 bytes after d-079, exactly at the 10 KB limit for linked docs (d-026). The next ruling cannot be indexed without shortening others. Split the index, for example one line per topic sidecar that lists its decision ids, following `~/.claude/docs/documentation_standards.md`.\n\n**Done when:** the index is under 10 KB with room to grow, every d-id still resolves, and the split is reviewed."
+  "body": "`.claude/docs/decisions.md` is 10,240 bytes after d-079, exactly at the 10 KB limit for linked docs (d-026). The next ruling cannot be indexed without shortening others. Split the index, for example one line per topic sidecar that lists its decision ids, following `~/.claude/docs/documentation_standards.md`.\n\n**Done when:** the index is under 10 KB with room to grow, every d-id still resolves, and the split is reviewed.\n\n**Done, 2026-11-29:** the index went from 10,240 to 3,941 bytes and now has one line per sidecar listing its ids. Each sidecar has a Contents block. A count shows every one of d-001..d-079 exactly once, and every sidecar is under 10 KB; action-system is the largest at 9,352. No references broke.\n"
 }
