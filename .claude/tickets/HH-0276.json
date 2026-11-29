@@ -1,7 +1,7 @@
 {
   "id": "HH-0276",
   "summary": "W1 crusade duty validation",
-  "status": "in_review",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:39Z",
-  "updated": "2026-11-28T22:24:57Z",
+  "updated": "2026-11-29T07:08:43Z",
   "links": {
     "commits": [
       "d3dc4dd5"
@@ -22,5 +22,5 @@
       "HH-0266"
     ]
   },
-  "body": "Validate the duty value; the guild-dependent part stays as it is, per d-071. C2S security item 9 and authority finding M10.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** d3dc4dd5. Opus review PASS WITH FIXES, all applied: crusade-id guard on duty selection and war summons (closes the pre-init gap the review found; the general gate is HH-0281); brace and local-variable nits. Windows and Linux server builds pass. Guild-master check left out per d-071. Live test pending (W1 battery).\n"
+  "body": "Validate the duty value; the guild-dependent part stays as it is, per d-071. C2S security item 9 and authority finding M10.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** d3dc4dd5. Opus review PASS WITH FIXES, all applied: crusade-id guard on duty selection and war summons (closes the pre-init gap the review found; the general gate is HH-0281); brace and local-variable nits. Windows and Linux server builds pass. Guild-master check left out per d-071. Live test pending (W1 battery).\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** PASS. Duty requests 3, 1 and 9 outside a crusade got no Crusade reply (9 logged \"Crusade duty refused\"); a war-unit summon spawned nothing. Closing.\n"
 }

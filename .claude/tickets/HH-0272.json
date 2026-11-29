@@ -1,7 +1,7 @@
 {
   "id": "HH-0272",
   "summary": "W1 exchange authority: item-count bound, slot-content confirm, lock during exchange",
-  "status": "verified",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-29T02:53:23Z",
+  "updated": "2026-11-29T07:08:43Z",
   "links": {
     "commits": [
       "231641b7"
@@ -22,5 +22,5 @@
       "HH-0266"
     ]
   },
-  "body": "Bound the item count to 4. Confirm checks the slot contents. Drop, pickup and give are locked during an exchange. Findings H3 and H4 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 231641b7. Opus review PASS WITH FIXES, then a re-review of the fix round. All fixes are applied: max_exchange_items constants; death drops pass by_player=false; the weights are summed; a free-slot check that follows the real transfer order; an add after a confirm cancels the trade (a confirm reset would hang the client). Also fixed: a confirm carried into the next trade, and the give_item bounds order. Windows and Linux server builds pass. Noted, not fixed: the add_item merge leak, and the int wrap on huge stacks. Live test pending (W1 battery).\n\n**Live battery, 2026-11-28 (tester, honest client):** results with real-count items:\n- normal trade PASS: both offers showed on both sides, both confirmed, and the items moved;\n- add-after-confirm PASS: \"Item exchange has been cancelled!\" showed on both clients, and both stayed usable;\n- dropping an offered item is blocked, but only on the client side: the server-side refusal is UNVERIFIED.\n\nThe earlier silent failures were HH-0284 (GM-created items saved with count 0), not this change. Forged-packet paths are UNVERIFIED (they need a crafted client).\n"
+  "body": "Bound the item count to 4. Confirm checks the slot contents. Drop, pickup and give are locked during an exchange. Findings H3 and H4 in client-authority.md.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 231641b7. Opus review PASS WITH FIXES, then a re-review of the fix round. All fixes are applied: max_exchange_items constants; death drops pass by_player=false; the weights are summed; a free-slot check that follows the real transfer order; an add after a confirm cancels the trade (a confirm reset would hang the client). Also fixed: a confirm carried into the next trade, and the give_item bounds order. Windows and Linux server builds pass. Noted, not fixed: the add_item merge leak, and the int wrap on huge stacks. Live test pending (W1 battery).\n\n**Live battery, 2026-11-28 (tester, honest client):** results with real-count items:\n- normal trade PASS: both offers showed on both sides, both confirmed, and the items moved;\n- add-after-confirm PASS: \"Item exchange has been cancelled!\" showed on both clients, and both stayed usable;\n- dropping an offered item is blocked, but only on the client side: the server-side refusal is UNVERIFIED.\n\nThe earlier silent failures were HH-0284 (GM-created items saved with count 0), not this change. Forged-packet paths are UNVERIFIED (they need a crafted client).\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** PASS. Six adds were sent and each side got 4 offers; the extras were dropped, and the server stayed up. Honest trade and the add-after-confirm cancel passed earlier. Closing.\n"
 }

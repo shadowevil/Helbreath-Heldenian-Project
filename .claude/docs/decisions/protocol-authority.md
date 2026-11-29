@@ -36,3 +36,17 @@
   - Item use stays as it is today, plus a 100 ms minimum between uses.
   - A use that comes too early is dropped: no message and no queue.
 - Recorded in: HH-0275.
+
+## d-077 City-hall teleport list seeds the 2.20 and 3.82 entries
+
+- Date: 2026-11-29.
+- Quote: "2.20 plus 3.82 entries" (answering which teleport-list entries to seed: the 2.20 core to dglv2, or also the 3.82 middleland, 2ndmiddle and BtField entries).
+- Decided: all eight entries of the 3.82 TeleportList.cfg are seeded, with the Heldenian and all side rules, and the 25000 gold BtField cost kept as in the file.
+- Recorded in: HH-0280.
+
+## d-078 sql_release moves for the teleport table
+
+- Date: 2026-11-29.
+- Quote: "Bump sql_release" (answering whether the new teleport-destinations world table moves sql_release).
+- Decided: sql_release goes up one step with the HH-0280 table.
+- Recorded in: HH-0280.

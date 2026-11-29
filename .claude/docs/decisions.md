@@ -105,3 +105,5 @@ Sidecars are under `.claude/docs/decisions/`. Each line: id, ruling; "Before ...
 - d-074 2.20 warehouse-bank and wizard-tower study checks restored. Before changing where bank or study work.
 - d-075 Dead protocol ids are deleted. Before keeping an unused id.
 - d-076 Item use at most once per 100 ms, too-early uses dropped silently. Before changing item-use pacing.
+- d-077 Teleport list seeds the 2.20 and 3.82 entries. Before changing city-hall teleports.
+- d-078 sql_release moves for the teleport table. Before HH-0280 database work.

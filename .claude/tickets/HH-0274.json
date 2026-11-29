@@ -1,7 +1,7 @@
 {
   "id": "HH-0274",
   "summary": "W1 teleport authority: dead city-hall teleport, RequestTeleport pre-check, war-summon tile",
-  "status": "in_progress",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-28T22:00:51Z",
+  "updated": "2026-11-29T07:08:43Z",
   "links": {
     "commits": [
       "8358817b"
@@ -22,5 +22,5 @@
       "HH-0266"
     ]
   },
-  "body": "Delete the dead city-hall auto-teleport. `RequestTeleport` must pass the auth pre-check. A war summon spawns at the player's tile. C2S security items 5, 6 and 7.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 8358817b. Opus review PASS WITH FIXES, all applied: a silent case for the city-hall id (no false security-log lines); the approval window is 4 s and is cleared on any accepted non-turn motion; a header nit. Windows and Linux server builds pass. Known gaps: the city-hall menu waits forever until the 2.20 teleport list is restored (HH-0280); a refused honest teleport in a rare race leaves the client waiting (noted on HH-0280). Live test pending (W1 battery).\n"
+  "body": "Delete the dead city-hall auto-teleport. `RequestTeleport` must pass the auth pre-check. A war summon spawns at the player's tile. C2S security items 5, 6 and 7.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 8358817b. Opus review PASS WITH FIXES, all applied: a silent case for the city-hall id (no false security-log lines); the approval window is 4 s and is cleared on any accepted non-turn motion; a header nit. Windows and Linux server builds pass. Known gaps: the city-hall menu waits forever until the 2.20 teleport list is restored (HH-0280); a refused honest teleport in a rare race leaves the client waiting (noted on HH-0280). Live test pending (W1 battery).\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** PASS. Raw 0x0EA03202 was a no-op, as designed. RequestTeleport without approval was refused (\"Teleport refused (no approved auth)\") and the position was unchanged. The city-hall list itself is HH-0280. Closing.\n"
 }

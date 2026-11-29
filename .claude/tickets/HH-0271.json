@@ -1,7 +1,7 @@
 {
   "id": "HH-0271",
   "summary": "W1 shop authority: stock, NPC proximity, quantity cap",
-  "status": "verified",
+  "status": "done",
   "severity": "critical",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-28T20:59:38Z",
-  "updated": "2026-11-29T02:33:35Z",
+  "updated": "2026-11-29T07:08:42Z",
   "links": {
     "commits": [
       "07ff5144"
@@ -22,5 +22,5 @@
       "HH-0266"
     ]
   },
-  "body": "Buy only what the shop stocks, near its NPC, and cap the quantity (this also fixes the spin DoS). Findings C3 and M3 in client-authority.md, and C2S security item 4.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 07ff5144. Opus review PASS WITH FIXES (3 brace nits, applied); Windows and Linux server builds pass. The 'near the NPC' check is 'a keeper on your map', because an honest player can buy from 17-18 tiles away with the dialog open. Refusals are silent and security-logged. Live test pending (W1 battery).\n\n**Live battery, 2026-11-28 (tester, honest client):** shop PASS. One potion took gold from 5000 to 4990, and three more took it to 4960. With 0 gold the client showed \"Not enough Gold.\". Forged-packet paths are UNVERIFIED: they need a crafted client, and so far only the Opus review covers them.\n"
+  "body": "Buy only what the shop stocks, near its NPC, and cap the quantity (this also fixes the spin DoS). Findings C3 and M3 in client-authority.md, and C2S security item 4.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W1).\n\n**Done when:** fixed, reviewed, built on both platforms and tested live, unless the body sets its own check.\n\n**Committed, 2026-11-28 (pm):** 07ff5144. Opus review PASS WITH FIXES (3 brace nits, applied); Windows and Linux server builds pass. The 'near the NPC' check is 'a keeper on your map', because an honest player can buy from 17-18 tiles away with the dialog open. Refusals are silent and security-logged. Live test pending (W1 battery).\n\n**Live battery, 2026-11-28 (tester, honest client):** shop PASS. One potion took gold from 5000 to 4990, and three more took it to 4960. With 0 gold the client showed \"Not enough Gold.\". Forged-packet paths are UNVERIFIED: they need a crafted client, and so far only the Opus review covers them.\n\n**Forged-packet battery, 2026-11-29 (tester, hb_send_packet via the bridge; server refusals read from logistics.db audit_events):** PASS. An unstocked item was refused (\"item not stocked by a shop on this map\"); quantity 1000 was refused (\"quantity out of range\"); a control purchase of 1 was accepted. Honest shop passed earlier. Closing.\n"
 }
