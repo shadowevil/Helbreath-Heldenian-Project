@@ -10,27 +10,8 @@
 namespace hb {
 namespace net {
 	HB_PACK_BEGIN
-	struct HB_PACKED PacketEventCommonBase {
-		PacketHeader header;
-		std::int16_t x;
-		std::int16_t y;
-		std::int16_t v1;
-		std::int16_t v2;
-		std::int16_t v3;
-	};
-
-	struct HB_PACKED PacketEventCommonItem {
-		PacketEventCommonBase base;
-		std::uint32_t v4;
-	};
-
-	struct HB_PACKED PacketEventCommonMagic {
-		PacketEventCommonBase base;
-		std::int16_t v4;
-	};
-
-	/// <summary>Protocol 5 (HH-0288) EventCommon Magic: a spell visual from the caster's tile to its target tile.</summary>
-	/// <tags>magic, spell, effect, event, protocol</tags>
+	/// <summary>EventCommon Magic: a spell visual from the caster's tile to its target tile.</summary>
+	/// <tags>magic, spell, effect, event</tags>
 	/// <remarks>effect_type is the magic id + 100, or 10 for the scan visual. caster_type is the caster's owner type; the client indexes its attacker height by it.</remarks>
 	struct HB_PACKED PacketEventMagicEffect {
 		PacketHeader header;
@@ -42,8 +23,8 @@ namespace net {
 		std::int16_t caster_type;
 	};
 
-	/// <summary>Protocol 5 (HH-0288) DynamicObject: a dynamic object appears (msg_type Confirm) or is removed (Reject) on a tile.</summary>
-	/// <tags>dynamic object, map, event, protocol</tags>
+	/// <summary>DynamicObject: a dynamic object appears (msg_type Confirm) or is removed (Reject) on a tile.</summary>
+	/// <tags>dynamic object, map, event</tags>
 	struct HB_PACKED PacketEventDynamicObject {
 		PacketHeader header;
 		std::int16_t x;

@@ -8,13 +8,9 @@
 namespace hb {
 namespace net {
 
-//------------------------------------------------------------------------
-// NPC Configuration Packet
-// Sent from server to client to define NPC display names.
-// Keyed by npc_id (config index). npcType is an attribute for rendering.
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>One NPC's display name, keyed by its config id; npcType is the model it renders with.</summary>
+/// <tags>config, npc config</tags>
 struct HB_PACKED PacketNpcConfigEntry
 {
 	int16_t  npcId;                 // Config ID (0-199, primary key)
@@ -23,12 +19,9 @@ struct HB_PACKED PacketNpcConfigEntry
 };
 HB_PACK_END
 
-//------------------------------------------------------------------------
-// NPC Configuration Packet Header
-// Sent before a batch of NPC config entries
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>The header sent before a batch of NPC config entries.</summary>
+/// <tags>config, npc config</tags>
 struct HB_PACKED PacketNpcConfigHeader
 {
 	PacketHeader header;            // Standard packet header (msg_id = hb::shared::net::MsgId::NpcConfigContents)

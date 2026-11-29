@@ -17,6 +17,7 @@
 #include "packet/shared_packets.h"
 #include <format>
 #include <string>
+#include <cstdlib>
 #include "screen_on_game.h"
 #include "audio_manager.h"
 #include "packet_send_helpers.h"

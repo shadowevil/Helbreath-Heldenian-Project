@@ -31,6 +31,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <cstdlib>
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;

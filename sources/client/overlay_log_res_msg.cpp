@@ -140,13 +140,13 @@ static const char* reason_text(uint8_t reason)
 {
 	switch (reason)
 	{
-	case login_fail_reason::name_taken: return "That name is already taken.";
-	case login_fail_reason::invalid_name: return "That name is not allowed.";
-	case login_fail_reason::invalid_stats: return "The character's stats are not valid.";
-	case login_fail_reason::invalid_class: return "That class cannot be chosen.";
-	case login_fail_reason::wrong_password: return "The current password is not correct.";
-	case login_fail_reason::passwords_differ: return "The new password and its confirmation differ.";
-	case login_fail_reason::server_error: return "The server could not finish this. Try again later.";
+	case login_fail_reason::name_taken: return UPDATE_SCREEN_ON_LOG_REASON_NAME_TAKEN;
+	case login_fail_reason::invalid_name: return UPDATE_SCREEN_ON_LOG_REASON_INVALID_NAME;
+	case login_fail_reason::invalid_stats: return UPDATE_SCREEN_ON_LOG_REASON_INVALID_STATS;
+	case login_fail_reason::invalid_class: return UPDATE_SCREEN_ON_LOG_REASON_INVALID_CLASS;
+	case login_fail_reason::wrong_password: return UPDATE_SCREEN_ON_LOG_REASON_WRONG_PASSWORD;
+	case login_fail_reason::passwords_differ: return UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER;
+	case login_fail_reason::server_error: return UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR;
 	default: return nullptr;
 	}
 }

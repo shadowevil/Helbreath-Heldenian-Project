@@ -2,6 +2,7 @@
 #include "game.h"
 #include <algorithm>
 #include <format>
+#include <cstdlib>
 #include "status_effect_manager.h"
 #include "item.h"
 #include "combat_manager.h"

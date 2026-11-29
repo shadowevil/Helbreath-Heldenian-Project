@@ -11,27 +11,8 @@
 namespace hb {
 namespace net {
 	HB_PACK_BEGIN
-	struct HB_PACKED PacketRequestInitDataEx : packet_base {
-		PacketHeader header;
-		char player[hb::shared::limits::CharNameLen];
-		char account[hb::shared::limits::AccountNameLen];
-		char password[hb::shared::limits::AccountPassLen];
-		uint8_t reserved_slot; // was is_observer (HH-0246): kept so the wire layout is unchanged; sent as 0, ignored on read
-		char server[20];
-		uint8_t padding;
-		// --- Cache extension ---
-		char itemConfigHash[65];
-		char magicConfigHash[65];
-		char skillConfigHash[65];
-		char npcConfigHash[65];
-		char mapConfigHash[65];
-		char balanceConfigHash[65];
-		char colorPaletteConfigHash[65];
-		char attributeTypeConfigHash[65];
-	};
-
-	// Protocol 5 (HH-0288): MsgId::RequestInitData on a bound connection carries the config cache hashes only.
-	// The player, account and password are no longer resent (RequestInitPlayer bound them).
+	/// <summary>MsgId::RequestInitData: the client's config cache hashes, on a connection RequestInitPlayer already bound.</summary>
+	/// <tags>init data, config cache, hash</tags>
 	struct HB_PACKED PacketRequestInitDataHashes : packet_base {
 		PacketHeader header;
 		char itemConfigHash[65];

@@ -170,7 +170,7 @@ void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
 
 void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 {
-	game->add_event_list("You can not recall in this map.", 10);
+	game->add_event_list(NOTIFYMSG_NO_RECALL, 10);
 }
 
 /// <summary>Handles a refused teleport auth: ends the pending teleport and tells the player why.</summary>
@@ -183,9 +183,9 @@ void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size)
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
 		teleport_manager::get().on_auth_rejected();
 	if (pkt->reason == teleport_reject_reason::recall_forbidden)
-		game->add_event_list("You can not recall in this map.", 10);
+		game->add_event_list(NOTIFYMSG_NO_RECALL, 10);
 	else
-		game->add_event_list("Teleport not available", 10);
+		game->add_event_list(NOTIFYMSG_TELEPORT_UNAVAILABLE, 10);
 }
 
 void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)

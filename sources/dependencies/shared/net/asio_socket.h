@@ -1,12 +1,6 @@
-﻿// asio_socket.h: Unified socket class using standalone ASIO
-//
-// Replaces the legacy XSocket (Winsock2/WSAEventSelect) with ASIO.
-// Shared between Client and Server.
-//
-// Supports both polling mode (server login sockets) and async mode (server game sockets).
-// The client does not use it: its sockets live on its own network thread (client/net_link.h).
-// When using async mode, a shared io_context with background threads
-// drives async_read/async_write with per-socket strands.
+﻿// The server's socket class on standalone ASIO: polling mode (login sockets) and async mode (game sockets), where a
+// shared io_context with background threads drives async_read/async_write with per-socket strands. The client does
+// not use it: its sockets live on its own network thread (client/net_link.h).
 
 #pragma once
 
@@ -43,9 +37,9 @@
 namespace hb::shared::net {
 
 #ifdef DEF_CLAUDE_TESTING
-// HH-0207 measurement (Debug only, d-027): a game socket's outbound traffic, modelled on Helbreath-SDL's
-// traffic_tally. Kept per whole second in a ring, so the server's traffic command reads the last
-// window_seconds at once without sampling from the main loop.
+/// <summary>One message id's line of a game socket's outbound traffic tally.</summary>
+/// <tags>traffic, measurement, debug</tags>
+/// <remarks>HH-0207 measurement (Debug only, d-027), modelled on Helbreath-SDL's traffic_tally.</remarks>
 struct traffic_line
 {
 	std::uint64_t messages = 0;
@@ -60,6 +54,9 @@ struct traffic_totals
 	std::uint64_t write_bytes = 0; // bytes the completed writes carried
 };
 
+/// <summary>A game socket's outbound traffic, kept per whole second in a ring.</summary>
+/// <tags>traffic, measurement, debug</tags>
+/// <remarks>The ring lets the server's traffic command read the last window_seconds at once without sampling from the main loop.</remarks>
 class traffic_tally
 {
 public:
@@ -71,10 +68,14 @@ public:
 		int seconds = 0; // complete seconds summed: window_seconds, or fewer on a socket younger than that
 	};
 
-	// Thread-safe: messages are counted by the sender's thread in send_msg_async, writes in the write handler
+	/// <summary>Counts one message; thread-safe, called by the sender's thread in send_msg_async.</summary>
+	/// <tags>traffic, measurement</tags>
 	void count_message(std::uint32_t msg_id, std::size_t framed_bytes);
+	/// <summary>Counts one completed write; thread-safe, called by the write handler.</summary>
+	/// <tags>traffic, measurement</tags>
 	void count_write(std::size_t frames, std::size_t bytes);
-	// The last window_seconds complete seconds; the current second is still filling and is left out
+	/// <summary>The last window_seconds complete seconds; the current second is still filling and is left out.</summary>
+	/// <tags>traffic, measurement</tags>
 	window last_window() const;
 
 private:
@@ -84,7 +85,7 @@ private:
 		traffic_totals totals;
 	};
 
-	// The bucket of the current second, emptied first when it last held an older second. Caller holds m_mutex.
+	/// <summary>The bucket of the current second, emptied first when it last held an older second. The caller holds m_mutex.</summary>
 	traffic_totals& current_totals();
 
 	mutable std::mutex m_mutex;
@@ -93,7 +94,6 @@ private:
 };
 #endif
 
-// Socket type, status, and event enums
 namespace socket
 {
 
@@ -141,7 +141,6 @@ namespace Event
 
 } // namespace socket
 
-// Native socket handle type (for get_socket compatibility)
 using NativeSocketHandle = asio::ip::tcp::socket::native_handle_type;
 
 struct NetworkPacket {
@@ -163,8 +162,9 @@ struct NetworkPacket {
 	const char* ptr() const { return reinterpret_cast<const char*>(data.data()); }
 };
 
-// Payload cipher of the wire frame [key:1][size:2][payload:N]; a key of 0 sends the payload plain.
-// Shared by every socket path so the client network thread and ASIOSocket frame identically.
+/// <summary>The payload cipher of the wire frame [key:1][size:2][payload:N]; a key of 0 sends the payload plain.</summary>
+/// <tags>network, frame, cipher</tags>
+/// <remarks>Shared by every socket path so the client network thread and ASIOSocket frame identically.</remarks>
 inline void encrypt_payload(char* payload, size_t size, char key)
 {
 	if (key == 0) return;
@@ -185,7 +185,8 @@ inline void decrypt_payload(char* payload, size_t size, char key)
 	}
 }
 
-// One whole wire frame for a payload: header, then the payload encrypted with key
+/// <summary>One whole wire frame for a payload: the header, then the payload encrypted with key.</summary>
+/// <tags>network, frame, cipher</tags>
 inline std::vector<char> encode_frame(const char* payload, size_t size, char key)
 {
 	std::vector<char> frame(size + 3);
@@ -197,7 +198,8 @@ inline std::vector<char> encode_frame(const char* payload, size_t size, char key
 	return frame;
 }
 
-// Unsent data block (RAII replacement for raw char* + size pairs)
+/// <summary>A block of data the polling path could not send yet.</summary>
+/// <tags>network, unsent data, polling</tags>
 struct UnsentBlock {
 	std::vector<char> data;
 	size_t offset = 0;  // bytes already sent from this block
@@ -210,134 +212,129 @@ struct UnsentBlock {
 	size_t remainingSize() const { return data.size() - offset; }
 };
 
-// Async callback types
 using MessageCallback = std::function<void(int socketIndex, const char* data, size_t size, char key)>;
 using ErrorCallback = std::function<void(int socketIndex, int errorCode)>;
 using AcceptCallback = std::function<void(asio::ip::tcp::socket peer)>;
 
-// The async chains (start_async_read, send_msg_async) and close_async need the socket owned by a
-// std::shared_ptr: each pending handler holds it, so an aborted read or write never completes on a destroyed
-// socket (HH-0178). shared_ptr rather than unique_ptr because asio handlers must co-own what they touch.
+/// <summary>A server socket in polling mode (login sockets) or async mode (game sockets), on an io_context from IOServicePool.</summary>
+/// <tags>network, socket, asio</tags>
+/// <remarks>The async chains (start_async_read, send_msg_async) and close_async need the socket owned by a std::shared_ptr: each pending handler holds it, so an aborted read or write never completes on a destroyed socket (HH-0178). shared_ptr rather than unique_ptr because asio handlers must co-own what they touch.</remarks>
 class ASIOSocket : public std::enable_shared_from_this<ASIOSocket>
 {
 public:
-	// Constructor takes a reference to an external io_context (from IOServicePool)
 	ASIOSocket(asio::io_context& ctx, int block_limit);
 	virtual ~ASIOSocket();
 
-	// Non-copyable
 	ASIOSocket(const ASIOSocket&) = delete;
 	ASIOSocket& operator=(const ASIOSocket&) = delete;
 
-	// Buffer initialization
 	bool init_buffer_size(size_t buffer_size);
 
-	// Connection management
 	bool connect(const char* addr, int port);
 	bool block_connect(char* addr, int port);
 	bool listen(char* addr, int port);
 	bool accept(ASIOSocket* sock);
 
-	// Accept a pre-connected socket (for async accept path)
+	/// <summary>Takes over a pre-connected socket (the async accept path).</summary>
+	/// <tags>network, accept, async</tags>
 	bool accept_from_socket(asio::ip::tcp::socket&& peer);
 
-	// Polling (replaces WSAEventSelect + on_socket_event) - still works for client
+	/// <summary>Polls the socket for its next event (polling mode).</summary>
+	/// <tags>network, polling</tags>
 	int Poll();
 
-	// Sending (synchronous path for polling mode). Sends the open batch first, so no message overtakes a batched entry
-	// or falls behind one.
+	/// <summary>Sends a message on the synchronous path (polling mode), sending the open batch first.</summary>
+	/// <tags>network, send, batch</tags>
+	/// <remarks>Closing the batch first means no message overtakes a batched entry or falls behind one.</remarks>
 	int send_msg(char* data, size_t size, char key = 0);
 
-	// One open batch message (HH-0207 EntityUpdates), game thread only: a PacketHeader whose msg_type is the entry
-	// count, then the entries. append_batch_entry opens a batch of batch_msg_id or extends the open one; a batch of
-	// another id, or one this entry would push past max_bytes (header included), is sent first. The key is the one
-	// the batch is encrypted with, taken when it opens. Returns the result of a send it made, or 0 when it made none.
+	/// <summary>Opens a batch message of batch_msg_id or extends the open one with entry; game thread only.</summary>
+	/// <tags>network, batch, entity updates</tags>
+	/// <remarks>A batch (HH-0207 EntityUpdates) is a PacketHeader whose msg_type is the entry count, then the entries. A batch of another id, or one this entry would push past max_bytes (header included), is sent first. The key is the one the batch is encrypted with, taken when it opens.</remarks>
+	/// <returns>The result of a send it made, or 0 when it made none.</returns>
 	int append_batch_entry(uint32_t batch_msg_id, std::span<const uint8_t> entry, std::size_t max_bytes, char key);
-	// Sends the open batch, if any, as one message. Returns the send result, or 0 when no batch was open.
-	// Game thread only (as is send_msg, which calls it); an I/O-thread reply uses send_msg_async.
+	/// <summary>Sends the open batch, if any, as one message; game thread only (an I/O-thread reply uses send_msg_async).</summary>
+	/// <tags>network, batch</tags>
+	/// <returns>The send result, or 0 when no batch was open.</returns>
 	int close_batch();
 	bool has_open_batch() const { return !m_batch.empty(); }
 	int send_msg_blocking_mode(char* buf, int nbytes);
 
-	// Async sending (posts to strand, builds frame, chains async_write). Only on a shared_ptr-owned socket in async
-	// mode: with async mode off (closing, or never started) the frame is dropped
+	/// <summary>Sends a message on the async path: posts to the strand, builds the frame and chains async_write.</summary>
+	/// <tags>network, send, async</tags>
+	/// <remarks>Only on a shared_ptr-owned socket in async mode: with async mode off (closing, or never started) the frame is dropped.</remarks>
 	int send_msg_async(char* data, size_t size, char key = 0);
 
-	// Receiving (synchronous path for polling mode)
+	/// <summary>The received message on the synchronous path (polling mode).</summary>
+	/// <tags>network, receive, polling</tags>
 	char* get_rcv_data_pointer(size_t* msg_size, char* key = 0);
 
-	// Connection info
 	int get_peer_address(char* addr_string);
 	NativeSocketHandle get_socket();
 
-	// Close
 	void close_connection();
 
-	// --- Async mode (server) ---
 	void set_socket_index(int idx) { m_socket_index = idx; }
 	void set_callbacks(MessageCallback onMessage, ErrorCallback onError);
-	// Refused (stderr line, nothing started) when the socket is not owned by a std::shared_ptr.
+	/// <summary>Starts the async read chain; refused (a stderr line, nothing started) when the socket is not owned by a std::shared_ptr.</summary>
+	/// <tags>network, receive, async</tags>
 	void start_async_read();
 	void start_async_accept(AcceptCallback callback);
-	// Ends the async chains; a read or write it aborts reports nothing (no error callback, no message).
+	/// <summary>Ends the async chains; a read or write it aborts reports nothing (no error callback, no message).</summary>
+	/// <tags>network, async, cancel</tags>
 	void cancel_async();
-	// Ends the connection from any thread: async reporting stops at once, then the cancel and close run on the
-	// socket's strand, after any handler that is re-arming a read. Needs shared_ptr ownership.
+	/// <summary>Ends the connection from any thread: async reporting stops at once, then the cancel and close run on the socket's strand.</summary>
+	/// <tags>network, async, close</tags>
+	/// <remarks>The close runs after any handler that is re-arming a read. Needs shared_ptr ownership.</remarks>
 	void close_async();
 
 #ifdef DEF_CLAUDE_TESTING
-	// Outbound traffic of the async path (send_msg_async); the polling path is not counted
+	/// <summary>The outbound traffic of the async path (send_msg_async); the polling path is not counted.</summary>
+	/// <tags>traffic, measurement, debug</tags>
 	const traffic_tally& tally() const { return m_tally; }
 #endif
 
-	// Public state
 	int  m_WSAErr = 0;
 	bool m_is_available = false;
 	bool m_is_write_enabled = false;
 	char m_type = 0;
 
 private:
-	// Internal read/send helpers (synchronous polling path)
 	int on_read();
-	// send_msg's body, after the batch is closed
+	/// <summary>send_msg's body, after the batch is closed.</summary>
 	int send_payload(char* data, size_t size, char key);
 	int send(const char* data, size_t size, bool save_flag);
 	int send_for_internal_use(const char* data, size_t size);
 	int send_unsent_data();
 	bool register_unsent_data(const char* data, size_t size);
 
-	// Async read chain
 	void do_async_read_header();
 	void do_async_read_body(size_t bodySize);
 
-	// Async write chain
 	void do_async_write();
 
-	// ASIO internals - reference to external io_context
 	asio::io_context& m_ioContext;
 	asio::ip::tcp::socket m_socket;
 	asio::ip::tcp::acceptor m_acceptor;
 	asio::io_context::strand m_strand;
 
-	// Async connect state
 	bool m_connectPending = false;
 	bool m_connectResultReady = false;
 	asio::error_code m_connectError;
 
-	// Pending accept socket (stored between Poll detecting accept and accept call)
+	// Held between Poll detecting an accept and the accept call.
 	std::optional<asio::ip::tcp::socket> m_pendingAcceptSocket;
 
-	// Receive/send buffers (RAII vectors replace raw char*)
 	std::vector<char> m_rcvBuffer;
 	std::vector<char> m_sndBuffer;
 	size_t m_buffer_size = 0;
 
-	// Read state machine (polling mode)
+	// The polling-mode read state machine.
 	char     m_status = hb::shared::net::socket::Status::ReadingHeader;
 	size_t m_read_size = 3;
 	size_t m_total_read_size = 0;
 
-	// Stored connection info (for reconnect)
+	// Kept for a reconnect.
 	char m_addr[30] = {};
 	int  m_port_num = 0;
 
@@ -347,24 +344,22 @@ private:
 	uint16_t m_batch_count = 0;
 	char m_batch_key = 0;
 
-	// Unsent data queue (replaces raw pointer circular buffer) - polling mode
+	// The polling mode's unsent data.
 	std::deque<UnsentBlock> m_unsentQueue;
 	int m_block_limit;
 
-	// --- Async mode members ---
 	int m_socket_index = -1;
 	MessageCallback m_onMessage;
 	ErrorCallback m_onError;
 	AcceptCallback m_onAccept;
 
-	// Async read buffer (separate from polling m_rcvBuffer)
+	// The async read buffer, separate from the polling m_rcvBuffer.
 	std::vector<char> m_asyncRcvBuffer;
 
-	// Async write queue (strand-serialized)
+	// Serialized by the strand.
 	std::deque<std::vector<char>> m_asyncWriteQueue;
 	bool m_async_write_in_progress = false;
 
-	// Async write queue size limit
 	static constexpr size_t MAX_ASYNC_WRITE_QUEUE = 5000;
 
 	// One async_write's batch caps. The frame cap is asio's per-send buffer limit (buffer_sequence_adapter
@@ -374,7 +369,6 @@ private:
 		std::min<std::size_t>(64, static_cast<std::size_t>(asio::detail::max_iov_len));
 	static constexpr std::size_t max_bytes_per_write = 64 * 1024;
 
-	// Flag to indicate async mode is active
 	std::atomic<bool> m_async_mode{false};
 
 #ifdef DEF_CLAUDE_TESTING

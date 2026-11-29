@@ -46,6 +46,7 @@
 #include <cmath>
 #include <charconv>
 #include <climits>
+#include <cstdlib>
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "combat_system.h"

@@ -1,8 +1,5 @@
-// concurrent_msg_queue.h: Thread-safe message queue for server
-//
-// Replaces the non-thread-safe CMsg* ring buffer (m_pMsgQuene[100000])
-// with a mutex-protected deque. Supports push from I/O threads and
-// pop from the game thread.
+// The server's thread-safe message queues: a mutex-protected deque, pushed from the I/O threads and popped by the game
+// thread.
 
 #pragma once
 

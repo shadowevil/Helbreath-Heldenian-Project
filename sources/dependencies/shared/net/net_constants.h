@@ -1,9 +1,6 @@
 ﻿#pragma once
 
-// net_constants.h - Shared Network Constants
-//
-// Shared between client and server to ensure buffer sizes, name lengths,
-// view parameters, and game limits stay in sync.
+// The buffer sizes, name lengths, view parameters and game limits client and server must agree on.
 
 namespace hb::shared::limits
 {
@@ -28,9 +25,9 @@ namespace hb::shared::limits
 	constexpr int MaxCrusadeStructures = 300;
 } // namespace hb::shared::limits
 
-// View area - tiles visible to the client (Olympia style)
-// Uses the LARGER resolution (800x600) values so both resolutions work
-// Width: 800/32 = 25 tiles, Height: (600-53)/32 = 17 tiles
+/// <summary>The view area: the tiles visible to the client.</summary>
+/// <tags>view, tiles, view range</tags>
+/// <remarks>Sized for 800x600 so both resolutions work: 800 / 32 = 25 tiles wide, (600 - 53) / 32 = 17 high.</remarks>
 namespace hb::shared::view
 {
 	constexpr int TilesX             = 25;
@@ -49,7 +46,8 @@ namespace hb::shared::view
 	constexpr int RangeBuffer        = 3;
 } // namespace hb::shared::view
 
-// Message buffer layout offsets
+/// <summary>The byte offsets of the msg_id and msg_type in a message buffer.</summary>
+/// <tags>protocol, message buffer</tags>
 namespace hb::shared::net
 {
 	constexpr int MessageOffsetId   = 0;

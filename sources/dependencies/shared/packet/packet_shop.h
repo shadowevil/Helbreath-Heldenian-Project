@@ -7,26 +7,16 @@
 namespace hb {
 namespace net {
 
-//------------------------------------------------------------------------
-// Shop System Packets
-//
-// Flow:
-// 1. Client opens shop NPC → sends PacketShopRequest with NPC config ID
-// 2. Server looks up shop for NPC config ID → sends PacketShopResponse with item IDs
-// 3. Client populates shop UI from m_item_config_list using received IDs
-// 4. Client purchases item → sends item ID (not name) to server
-//------------------------------------------------------------------------
+// The shop flow: the client opens a shop NPC and sends PacketShopRequest with its NPC config id; the server answers
+// with PacketShopResponseHeader and the shop's item ids; the client fills the shop from its item config and buys by
+// item id (PacketRequestPurchaseItem).
 
-// Message IDs for shop system
 constexpr uint32_t CYCLIC_MSGID_REQUEST_SHOP_CONTENTS  = 0x0FA31500;
 constexpr uint32_t CYCLIC_MSGID_RESPONSE_SHOP_CONTENTS = 0x0FA31501;
 
-//------------------------------------------------------------------------
-// Shop Request Packet (Client → Server)
-// Sent when player opens a shop NPC
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>Asks for the contents of a shop NPC's shop (client to server), when the player opens it.</summary>
+/// <tags>shop, npc, request</tags>
 struct HB_PACKED PacketShopRequest
 {
 	PacketHeader header;       // msg_id = MSGID_REQUEST_SHOP_CONTENTS
@@ -34,12 +24,9 @@ struct HB_PACKED PacketShopRequest
 };
 HB_PACK_END
 
-//------------------------------------------------------------------------
-// Shop Response Header (Server → Client)
-// Followed by array of int16_t item IDs
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>The shop's contents (server to client): itemCount int16_t item ids follow.</summary>
+/// <tags>shop, npc, response</tags>
 struct HB_PACKED PacketShopResponseHeader
 {
 	PacketHeader header;       // msg_id = MSGID_RESPONSE_SHOP_CONTENTS
@@ -49,20 +36,6 @@ struct HB_PACKED PacketShopResponseHeader
 	// Followed by: int16_t itemIds[itemCount]
 };
 HB_PACK_END
-
-//------------------------------------------------------------------------
-// Purchase Request - uses existing hb::shared::net::MsgId::CommandCommon with hb::shared::net::CommonType::ReqPurchaseItem
-// but now sends item ID instead of item name
-//
-// Parameters:
-//   v1 = quantity
-//   v2 = item ID (NEW - primary lookup method)
-//   string = item name (deprecated, kept for logging only)
-//------------------------------------------------------------------------
-
-//------------------------------------------------------------------------
-// Helper: Maximum items per shop
-//------------------------------------------------------------------------
 
 constexpr uint16_t MAX_SHOP_ITEMS = 200;
 

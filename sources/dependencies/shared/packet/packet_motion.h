@@ -13,8 +13,8 @@
 namespace hb {
 namespace net {
 	HB_PACK_BEGIN
-	// msg_type MoveConfirm, followed by the map data for the new view edge. x, y: the new view origin (the
-	// player's tile minus the view centre).
+	/// <summary>msg_type MoveConfirm, followed by the map data for the new view edge; x, y is the new view origin (the player's tile minus the view centre).</summary>
+	/// <tags>motion, move, confirm, seq</tags>
 	struct HB_PACKED PacketResponseMotionMoveConfirm
 	{
 		PacketHeader header;
@@ -27,16 +27,17 @@ namespace net {
 		std::int32_t hp;
 	};
 
-	// msg_type MotionConfirm.
+	/// <summary>msg_type MotionConfirm: an accepted stop, Attack, GetItem or Magic.</summary>
+	/// <tags>motion, confirm, seq</tags>
 	struct HB_PACKED PacketResponseMotionConfirm
 	{
 		PacketHeader header;
 		std::uint16_t seq;
 	};
 
-	// msg_type MotionReject. x, y, dir: where the server has the player (absolute tile). reason:
-	// hb::shared::action::motion_reject. wait_ms: for too_fast, how long until the server admits a request again
-	// (0 when only the client clock was too fast); 0 for every other reason.
+	/// <summary>msg_type MotionReject: x, y, dir are where the server has the player (absolute tile); reason is a hb::shared::action::motion_reject.</summary>
+	/// <tags>motion, reject, seq, too fast</tags>
+	/// <remarks>wait_ms: for too_fast, how long until the server admits a request again (0 when only the client clock was too fast); 0 for every other reason.</remarks>
 	struct HB_PACKED PacketResponseMotionReject
 	{
 		PacketHeader header;

@@ -7,13 +7,9 @@
 namespace hb {
 namespace net {
 
-//------------------------------------------------------------------------
-// Color Palette Configuration Packet
-// Sent from server to client to define the unified color palette
-// used for item tints, weapon tints, and hair colors.
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>One colour of the unified palette the server sends, used for item tints, weapon tints and hair colours.</summary>
+/// <tags>config, colour palette, tint</tags>
 struct HB_PACKED PacketColorPaletteConfigEntry
 {
 	uint8_t colorId;
@@ -23,12 +19,9 @@ struct HB_PACKED PacketColorPaletteConfigEntry
 };
 HB_PACK_END
 
-//------------------------------------------------------------------------
-// Color Palette Configuration Packet Header
-// Sent before a batch of color palette entries
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>The header sent before a batch of colour palette entries.</summary>
+/// <tags>config, colour palette</tags>
 struct HB_PACKED PacketColorPaletteConfigHeader
 {
 	PacketHeader header;            // msg_id = MsgId::ColorPaletteConfigContents

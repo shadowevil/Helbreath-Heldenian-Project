@@ -399,6 +399,15 @@
 #define	UPDATE_SCREEN_ON_LOG_MSG21	"Password changed succesfully."
 #define	UPDATE_SCREEN_ON_LOG_MSG22	"Cannot change password."
 
+// The reason line under a failed login-server reply, one per login_fail_reason (HH-0288, d-079).
+#define	UPDATE_SCREEN_ON_LOG_REASON_NAME_TAKEN	"That name is already taken."
+#define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_NAME	"That name is not allowed."
+#define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_STATS	"The character's stats are not valid."
+#define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_CLASS	"That class cannot be chosen."
+#define	UPDATE_SCREEN_ON_LOG_REASON_WRONG_PASSWORD	"The current password is not correct."
+#define	UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER	"The new password and its confirmation differ."
+#define	UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR	"The server could not finish this. Try again later."
+
 
 
 
@@ -1336,9 +1345,14 @@
 #define	NOTIFYMSG_ITEMTOBANK3	"Item {}: put in safekeeping."
 
 
-// One line shorter than the original: the server sends a separate message with the killed id.
 #define	NOTIFYMSG_KILLED1	"You have died!  Click the restart button in system menu "
+// The 3.82 wording (commented out in the 3.82 bundle); shown first, when the server names the attacker (d-079).
+#define	NOTIFYMSG_KILLED2	"You were killed by {}'s attack!"
 #define	NOTIFYMSG_KILLED3	"to start again, or click the Log Out button to exit."
+
+// A refused teleport auth (TeleportRejected) and a recall refused on this map (NoRecall).
+#define	NOTIFYMSG_TELEPORT_UNAVAILABLE	"Teleport not available"
+#define	NOTIFYMSG_NO_RECALL	"You can not recall in this map."
 
 
 

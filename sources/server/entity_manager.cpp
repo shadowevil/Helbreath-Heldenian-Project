@@ -9,6 +9,7 @@
 #include "quest_manager.h"
 #include "delay_event_manager.h"
 #include <cstdio>
+#include <cstdlib>
 #include "log.h"
 #include "string_compat.h"
 #include "time_utils.h"

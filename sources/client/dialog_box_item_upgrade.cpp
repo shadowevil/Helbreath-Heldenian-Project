@@ -11,6 +11,7 @@
 #include "text_lib_ext.h"
 #include <format>
 #include <string>
+#include <cstdlib>
 #include "input.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"

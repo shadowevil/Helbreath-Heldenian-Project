@@ -11,6 +11,7 @@
 #include "net_messages.h"
 #include <format>
 #include <string>
+#include <cstdlib>
 #include "input.h"
 #include "packet/shared_packets.h"
 #include "audio_manager.h"

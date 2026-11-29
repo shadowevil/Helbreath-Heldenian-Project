@@ -37,17 +37,17 @@ namespace net {
 		char game_server_name[20];
 	};
 
-	// LogResMsg::ClockSkew (msg_id and msg_type both): the login server refused a build token for its clock
-	// window and sends its own current window. The client takes the offset with
-	// hb::shared::version::learn_window_offset(server_window) and re-signs once on a new connection.
+	/// <summary>LogResMsg::ClockSkew (msg_id and msg_type both): the login server refused a build token for its clock window and sends its own current window.</summary>
+	/// <tags>login, clock skew, build token</tags>
+	/// <remarks>The client takes the offset with hb::shared::version::learn_window_offset(server_window) and re-signs once on a new connection.</remarks>
 	struct HB_PACKED PacketLogClockSkew {
 		PacketHeader header;
 		std::uint32_t server_window;
 	};
 
-	// Protocol 5 (HH-0288): a login-server reply with no other payload. header.msg_id is MsgId::ResponseLog and
-	// header.msg_type the LogResMsg or EnterGameRes code; reason is a login_fail_reason (none on success).
-	// Replies with a payload (the character lists, the enter-game address) keep their structs, framed the same way.
+	/// <summary>A login-server reply with no other payload: msg_id MsgId::ResponseLog, msg_type the LogResMsg or EnterGameRes code, and a login_fail_reason (none on success).</summary>
+	/// <tags>login, reply, reason</tags>
+	/// <remarks>Replies with a payload (the character lists, the enter-game address) keep their structs, framed the same way.</remarks>
 	struct HB_PACKED PacketLogResult {
 		PacketHeader header;
 		std::uint8_t reason;

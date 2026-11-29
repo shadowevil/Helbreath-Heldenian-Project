@@ -8,6 +8,7 @@
 #include "lan_eng.h"
 #include <format>
 #include <string>
+#include <cstdlib>
 #include "input.h"
 
 using namespace hb::shared::net;

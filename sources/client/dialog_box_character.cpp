@@ -14,6 +14,7 @@
 #include "balance_constants.h"
 #include <format>
 #include <string>
+#include <iterator>
 #include "input.h"
 #include "audio_manager.h"
 

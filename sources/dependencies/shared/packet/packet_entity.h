@@ -163,8 +163,9 @@ namespace net {
 		return 0;
 	}
 
-	// Ops whose entry always carries the body, and those that never may: only stop, move, run, get_item, state and
-	// appear can carry one (the client places a body entry by its real id; every other op goes by the offset id).
+	/// <summary>Whether an op's entry always carries the body (state, appear); entity_op_forbids_body names the ops that never may.</summary>
+	/// <tags>entity updates, body, encode</tags>
+	/// <remarks>Only stop, move, run, get_item, state and appear can carry one: the client places a body entry by its real id, every other op by the offset id.</remarks>
 	constexpr bool entity_op_needs_body(entity_op::type op) { return (op == entity_op::state) || (op == entity_op::appear); }
 	constexpr bool entity_op_forbids_body(entity_op::type op)
 	{
@@ -182,7 +183,8 @@ namespace net {
 		}
 	}
 
-	// Whether an id is in the range its kind names: players 1..PlayerMax-1, creatures NpcMin..NpcMax-1.
+	/// <summary>Whether an id is in the range its kind names: players 1..PlayerMax-1, creatures NpcMin..NpcMax-1.</summary>
+	/// <tags>entity updates, object id</tags>
 	inline bool entity_kind_matches_id(hb::shared::entity_kind::type kind, std::uint16_t object_id)
 	{
 		if (kind == hb::shared::entity_kind::player)
@@ -190,7 +192,8 @@ namespace net {
 		return hb::shared::object_id::IsNpcID(object_id);
 	}
 
-	// One entry, decoded or about to be encoded. The fields the op does not carry stay zero.
+	/// <summary>One entry, decoded or about to be encoded; the fields the op does not carry stay zero.</summary>
+	/// <tags>entity updates, entry</tags>
 	struct entity_entry
 	{
 		entity_op::type op = entity_op::stop;
@@ -211,8 +214,9 @@ namespace net {
 
 	using entity_entry_bytes = std::array<std::uint8_t, entity_entry_max_bytes>;
 
-	// Writes the entry into out and returns its size, or 0 when the entry is not valid on the wire (unknown op, dir
-	// past 8, an id outside its kind's range, a body missing where the op needs one or present where it forbids one).
+	/// <summary>Writes the entry into out and returns its size, or 0 when the entry is not valid on the wire.</summary>
+	/// <tags>entity updates, encode</tags>
+	/// <remarks>Not valid: an unknown op, a dir past 8, an id outside its kind's range, a body missing where the op needs one or present where it forbids one.</remarks>
 	inline std::size_t encode_entity_entry(const entity_entry& entry, entity_entry_bytes& out)
 	{
 		if ((entry.op >= entity_op::count) || (entry.dir > entity_meta::max_dir)) return 0;
@@ -249,7 +253,8 @@ namespace net {
 		return used;
 	}
 
-	// Why a frame was refused. A refused frame is dropped whole: no entry of it is applied.
+	/// <summary>Why a frame was refused; a refused frame is dropped whole, with no entry of it applied.</summary>
+	/// <tags>entity updates, decode, refusal</tags>
 	enum class entity_updates_refusal : uint8_t
 	{
 		none,
@@ -354,8 +359,9 @@ namespace net {
 		}
 	}
 
-	// Decodes a whole EntityUpdates message (header included) into out. Every entry is checked before the call returns
-	// none, so a caller applies all of a frame or none of it: on a refusal out is left empty.
+	/// <summary>Decodes a whole EntityUpdates message (header included) into out; on a refusal out is left empty.</summary>
+	/// <tags>entity updates, decode</tags>
+	/// <remarks>Every entry is checked before the call returns none, so a caller applies all of a frame or none of it.</remarks>
 	inline entity_updates_refusal decode_entity_updates(const char* data, std::size_t size, std::vector<entity_entry>& out)
 	{
 		out.clear();

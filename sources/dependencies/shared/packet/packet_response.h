@@ -15,7 +15,8 @@ namespace net {
 		PacketHeader header;
 	};
 
-	// The server's UTC wall clock in milliseconds since the Unix epoch, with the request's token echoed.
+	/// <summary>The server's UTC wall clock in milliseconds since the Unix epoch, with the request's token echoed.</summary>
+	/// <tags>server time, clock</tags>
 	struct HB_PACKED PacketResponseServerTime {
 		PacketHeader header;
 		uint32_t token;
@@ -65,65 +66,13 @@ namespace net {
 		uint8_t item_count;
 	};
 
-	struct HB_PACKED PacketResponseItemListEntry {
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		uint8_t spec_value2;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;     // Maximum durability
-	};
-
 	struct HB_PACKED PacketResponseBankItemListHeader {
 		uint16_t bank_item_count;
-	};
-
-	struct HB_PACKED PacketResponseBankItemEntry {
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		uint8_t spec_value2;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;     // Maximum durability
 	};
 
 	struct HB_PACKED PacketResponseMasteryData {
 		char magic_mastery[hb::shared::limits::MaxMagicType];
 		uint8_t skill_mastery[hb::shared::limits::MaxSkillType];
-	};
-
-	struct HB_PACKED PacketResponseDynamicObject {
-		PacketHeader header;
-		int16_t x;
-		int16_t y;
-		int16_t v1;
-		int16_t v2;
-		int16_t v3;
 	};
 
 	struct HB_PACKED PacketResponsePlayerCharacterContents {
@@ -172,14 +121,16 @@ namespace net {
 		uint8_t discount;
 	};
 
-	// Protocol 5 (HH-0288): PlayerItemListContents entries, cut to the instance data like ItemObtained. The framing
-	// stays: PacketResponseItemListHeader, the bag entries, PacketResponseBankItemListHeader, the bank entries, then
-	// PacketResponseMasteryData.
+	/// <summary>A bag entry of PlayerItemListContents: the item's instance data and whether it is equipped.</summary>
+	/// <tags>item list, inventory, init data</tags>
+	/// <remarks>The message is PacketResponseItemListHeader, the bag entries, PacketResponseBankItemListHeader, the bank entries, then PacketResponseMasteryData.</remarks>
 	struct HB_PACKED PacketItemListEntry {
 		PacketItemInstance item;
 		uint8_t is_equipped;
 	};
 
+	/// <summary>A bank entry of PlayerItemListContents.</summary>
+	/// <tags>item list, bank, init data</tags>
 	struct HB_PACKED PacketBankListEntry {
 		PacketItemInstance item;
 	};

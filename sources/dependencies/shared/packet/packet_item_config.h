@@ -8,13 +8,9 @@
 namespace hb {
 namespace net {
 
-//------------------------------------------------------------------------
-// Item Configuration Packet
-// Sent from server to client to define item properties.
-// Binary format replaces the old text-based "Item = ..." parsing.
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>One item's config, which the server sends to define item properties.</summary>
+/// <tags>config, item config</tags>
 struct HB_PACKED PacketItemConfigEntry
 {
 	int16_t  itemId;                // Item ID number
@@ -51,14 +47,9 @@ struct HB_PACKED PacketItemConfigEntry
 };
 HB_PACK_END
 
-// Note: Actual size depends on packing. Both client and server use this same header.
-
-//------------------------------------------------------------------------
-// Item Configuration Packet Header
-// Sent before a batch of item entries
-//------------------------------------------------------------------------
-
 HB_PACK_BEGIN
+/// <summary>The header sent before a batch of item config entries.</summary>
+/// <tags>config, item config</tags>
 struct HB_PACKED PacketItemConfigHeader
 {
 	PacketHeader header;            // Standard packet header (msg_id = hb::shared::net::MsgId::ItemConfigContents)

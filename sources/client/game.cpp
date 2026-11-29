@@ -30,10 +30,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -2854,9 +2856,7 @@ void CGame::request_map_status(const char* map_name, int mode)
 {
 	if (mode != 3) return;
 
-	hb::net::PacketRequestCrusadeMap pkt{};
-	pkt.header.msg_id = MsgId::CommandCommon;
-	pkt.header.msg_type = CommonType::RequestMapStatus;
+	auto pkt = hb::net::make_common_request<hb::net::PacketRequestCrusadeMap>(CommonType::RequestMapStatus);
 	std::snprintf(pkt.map_name, sizeof(pkt.map_name), "%s", map_name);
 	send_game_packet(pkt);
 }

@@ -8,6 +8,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "time_utils.h"
+#include <cstdlib>
 
 extern char G_cTxt[512];
 

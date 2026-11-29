@@ -38,7 +38,7 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		const std::string attacker_name(pkt->attacker_name, strnlen(pkt->attacker_name, sizeof(pkt->attacker_name)));
 		if (!attacker_name.empty())
-			game->add_event_list(std::format("You were killed by {}'s attack!", attacker_name).c_str(), 10);
+			game->add_event_list(std::format(NOTIFYMSG_KILLED2, attacker_name).c_str(), 10);
 		game->add_event_list(NOTIFYMSG_KILLED1, 10);
 		game->add_event_list(NOTIFYMSG_KILLED3, 10);
 	}

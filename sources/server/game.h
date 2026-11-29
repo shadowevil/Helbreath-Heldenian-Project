@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <string>
 #include <string_view>
+#include <algorithm>
 #include "time_utils.h"
 
 namespace hb::shared::net { class IOServicePool; }

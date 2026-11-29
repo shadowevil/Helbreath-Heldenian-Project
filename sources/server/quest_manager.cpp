@@ -5,6 +5,7 @@
 #include "item.h"
 #include "owner_type.h"
 #include "packet/shared_packets.h"
+#include <cstdlib>
 
 using namespace hb::shared::net;
 using namespace hb::server::config;

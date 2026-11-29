@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <chrono>
 #include <vector>
+#include <cstdlib>
 
 using namespace hb::shared::net;
 using namespace hb::shared::direction;
@@ -1123,24 +1124,95 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 		set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
 
-		if (owner_h == 0) {
-			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+		if (owner_type == hb::shared::owner_class::Player) {
+			memcpy(char_name, m_game->m_client_list[owner_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
 
-			item_log(ItemLogAction::Drop, client_h, 0, item);
+			if (owner_h == client_h) {
+				delete item;
+				return;
+			}
 
-			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
-		}
-		else {
-			if (owner_type == hb::shared::owner_class::Player) {
-				memcpy(char_name, m_game->m_client_list[owner_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
-
-				if (owner_h == client_h) {
-					delete item;
-					return;
+			if (add_client_item_list(owner_h, item, &erase_req)) {
+				ret = send_item_notify_msg(owner_h, Notify::ItemObtained, item, 0);
+				switch (ret) {
+				case sock::Event::QueueFull:
+				case sock::Event::SocketError:
+				case sock::Event::CriticalError:
+				case sock::Event::SocketClosed:
+					m_game->delete_client(owner_h, true, true);
+					break;
 				}
 
+				m_game->send_notify_msg(0, client_h, Notify::GiveItemFinCountChanged, item_index, amount, 0, char_name);
+			}
+			else {
+				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
+					m_game->m_client_list[client_h]->m_y,
+					item);
+
+				item_log(ItemLogAction::Drop, client_h, 0, item);
+
+				m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+
+				{
+					ret = send_item_notify_msg(owner_h, Notify::CannotCarryMoreItem, 0, 0);
+				}
+
+				switch (ret) {
+				case sock::Event::QueueFull:
+				case sock::Event::SocketError:
+				case sock::Event::CriticalError:
+				case sock::Event::SocketClosed:
+					m_game->delete_client(owner_h, true, true);
+					break;
+				}
+
+				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+			}
+
+		}
+		else {
+			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
+
+			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
+				if (set_item_to_bank_item(client_h, item) == false) {
+					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
+
+					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+
+					item_log(ItemLogAction::Drop, client_h, 0, item);
+
+					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+				}
+			}
+			else {
+				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
+				set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
+				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+				delete item;
+				m_game->calc_total_weight(client_h);
+				return;
+			}
+		}
+	}
+	else {
+
+		release_item_handler(client_h, item_index, true);
+
+		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
+			m_game->m_client_list[client_h]->m_arrow_index = -1;
+
+		if (owner_type == hb::shared::owner_class::Player) {
+			memcpy(char_name, m_game->m_client_list[owner_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
+			item = m_game->m_client_list[client_h]->m_item_list[item_index];
+
+			{
 				if (add_client_item_list(owner_h, item, &erase_req)) {
+
+					item_log(ItemLogAction::Give, client_h, owner_h, item);
+
 					ret = send_item_notify_msg(owner_h, Notify::ItemObtained, item, 0);
 					switch (ret) {
 					case sock::Event::QueueFull:
@@ -1150,18 +1222,16 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						m_game->delete_client(owner_h, true, true);
 						break;
 					}
-
-					m_game->send_notify_msg(0, client_h, Notify::GiveItemFinCountChanged, item_index, amount, 0, char_name);
 				}
 				else {
 					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 						m_game->m_client_list[client_h]->m_y,
-						item);
-
-					item_log(ItemLogAction::Drop, client_h, 0, item);
+						m_game->m_client_list[client_h]->m_item_list[item_index]);
+					item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
 					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
+						m_game->m_client_list[client_h]->m_item_list[item_index]);
 
 					{
 						ret = send_item_notify_msg(owner_h, Notify::CannotCarryMoreItem, 0, 0);
@@ -1176,122 +1246,17 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						break;
 					}
 
-					m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
-				}
-
-			}
-			else {
-				memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
-
-				if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
-					if (set_item_to_bank_item(client_h, item) == false) {
-						m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-
-						m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
-
-						item_log(ItemLogAction::Drop, client_h, 0, item);
-
-						m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-							m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
-					}
-				}
-				else {
-					m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
-					set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
-					m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
-					delete item;
-					m_game->calc_total_weight(client_h);
-					return;
+					std::memset(char_name, 0, sizeof(char_name));
 				}
 			}
-		}
-	}
-	else {
-
-		release_item_handler(client_h, item_index, true);
-
-		if (m_game->m_client_list[client_h]->m_item_list[item_index]->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
-			m_game->m_client_list[client_h]->m_arrow_index = -1;
-
-		if (owner_h == 0) {
-			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
-				m_game->m_client_list[client_h]->m_y,
-				m_game->m_client_list[client_h]->m_item_list[item_index]);
-			item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
-				m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-			m_game->send_notify_msg(0, client_h, Notify::DropItemFinEraseItem, item_index, amount, 0, 0);
 		}
 		else {
+			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
 
-			if (owner_type == hb::shared::owner_class::Player) {
-				memcpy(char_name, m_game->m_client_list[owner_h]->m_char_name, hb::shared::limits::CharNameLen - 1);
-				item = m_game->m_client_list[client_h]->m_item_list[item_index];
+			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
+				if (set_item_to_bank_item(client_h, item_index) == false) {
+					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
 
-				{
-					if (add_client_item_list(owner_h, item, &erase_req)) {
-
-						item_log(ItemLogAction::Give, client_h, owner_h, item);
-
-						ret = send_item_notify_msg(owner_h, Notify::ItemObtained, item, 0);
-						switch (ret) {
-						case sock::Event::QueueFull:
-						case sock::Event::SocketError:
-						case sock::Event::CriticalError:
-						case sock::Event::SocketClosed:
-							m_game->delete_client(owner_h, true, true);
-							break;
-						}
-					}
-					else {
-						m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
-							m_game->m_client_list[client_h]->m_y,
-							m_game->m_client_list[client_h]->m_item_list[item_index]);
-						item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-						m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-							m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
-							m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-						{
-							ret = send_item_notify_msg(owner_h, Notify::CannotCarryMoreItem, 0, 0);
-						}
-
-						switch (ret) {
-						case sock::Event::QueueFull:
-						case sock::Event::SocketError:
-						case sock::Event::CriticalError:
-						case sock::Event::SocketClosed:
-							m_game->delete_client(owner_h, true, true);
-							break;
-						}
-
-						std::memset(char_name, 0, sizeof(char_name));
-					}
-				}
-			}
-			else {
-				memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
-
-				if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
-					if (set_item_to_bank_item(client_h, item_index) == false) {
-						m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-
-						m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
-							m_game->m_client_list[client_h]->m_y,
-							m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-						item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-						m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-							m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
-							m_game->m_client_list[client_h]->m_item_list[item_index]);
-					}
-				}
-				else if (m_game->m_npc_list[owner_h]->m_npc_config_id == 56) { // Shop Keeper
 					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 						m_game->m_client_list[client_h]->m_y,
 						m_game->m_client_list[client_h]->m_item_list[item_index]);
@@ -1301,18 +1266,29 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 						m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-					std::memset(char_name, 0, sizeof(char_name));
-				}
-				else {
-					m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
-					m_game->calc_total_weight(client_h);
-					return;
 				}
 			}
+			else if (m_game->m_npc_list[owner_h]->m_npc_config_id == 56) { // Shop Keeper
+				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
+					m_game->m_client_list[client_h]->m_y,
+					m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-			m_game->send_notify_msg(0, client_h, Notify::GiveItemFinEraseItem, item_index, amount, 0, char_name);
+				item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
+
+				m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
+					m_game->m_client_list[client_h]->m_item_list[item_index]);
+
+				std::memset(char_name, 0, sizeof(char_name));
+			}
+			else {
+				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+				m_game->calc_total_weight(client_h);
+				return;
+			}
 		}
+
+		m_game->send_notify_msg(0, client_h, Notify::GiveItemFinEraseItem, item_index, amount, 0, char_name);
 
 		if (m_game->m_client_list[client_h] == 0) return;
 
@@ -3739,38 +3715,31 @@ void ItemManager::exchange_item_handler(int client_h, short item_index, int amou
 		return;
 	}
 
-	{
-		if (m_game->m_client_list[owner_h] == 0) {
-			clear_exchange_status(client_h);
-		}
-		else {
-			if ((m_game->m_client_list[owner_h]->m_is_exchange_mode) || (m_game->m_client_list[owner_h]->m_appearance.is_walking) ||
-				(m_game->m_map_list[m_game->m_client_list[owner_h]->m_map_index]->m_is_fight_zone)) {
-				clear_exchange_status(client_h);
-			}
-			else {
-				m_game->m_client_list[client_h]->m_is_exchange_mode = true;
-				m_game->m_client_list[client_h]->m_exchange_h = owner_h;
-				std::memset(m_game->m_client_list[client_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[client_h]->m_exchange_name));
-				strcpy(m_game->m_client_list[client_h]->m_exchange_name, m_game->m_client_list[owner_h]->m_char_name);
+	if ((m_game->m_client_list[owner_h]->m_is_exchange_mode) || (m_game->m_client_list[owner_h]->m_appearance.is_walking) ||
+		(m_game->m_map_list[m_game->m_client_list[owner_h]->m_map_index]->m_is_fight_zone)) {
+		clear_exchange_status(client_h);
+	}
+	else {
+		m_game->m_client_list[client_h]->m_is_exchange_mode = true;
+		m_game->m_client_list[client_h]->m_exchange_h = owner_h;
+		std::memset(m_game->m_client_list[client_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[client_h]->m_exchange_name));
+		strcpy(m_game->m_client_list[client_h]->m_exchange_name, m_game->m_client_list[owner_h]->m_char_name);
 
-				// both sides start with no offers and no confirm, whatever an earlier exchange left
-				reset_exchange_offers(client_h);
-				reset_exchange_offers(owner_h);
-				record_exchange_offer(client_h, item_index, amount);
+		// both sides start with no offers and no confirm, whatever an earlier exchange left
+		reset_exchange_offers(client_h);
+		reset_exchange_offers(owner_h);
+		record_exchange_offer(client_h, item_index, amount);
 
-				m_game->m_client_list[owner_h]->m_is_exchange_mode = true;
-				m_game->m_client_list[owner_h]->m_exchange_h = client_h;
-				std::memset(m_game->m_client_list[owner_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[owner_h]->m_exchange_name));
-				strcpy(m_game->m_client_list[owner_h]->m_exchange_name, m_game->m_client_list[client_h]->m_char_name);
+		m_game->m_client_list[owner_h]->m_is_exchange_mode = true;
+		m_game->m_client_list[owner_h]->m_exchange_h = client_h;
+		std::memset(m_game->m_client_list[owner_h]->m_exchange_name, 0, sizeof(m_game->m_client_list[owner_h]->m_exchange_name));
+		strcpy(m_game->m_client_list[owner_h]->m_exchange_name, m_game->m_client_list[client_h]->m_char_name);
 
-				m_game->send_exchange_item_notify(client_h, client_h, Notify::OpenExchangeWindow, exchange_side::mine,
-					item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
+		m_game->send_exchange_item_notify(client_h, client_h, Notify::OpenExchangeWindow, exchange_side::mine,
+			item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 
-				m_game->send_exchange_item_notify(client_h, owner_h, Notify::OpenExchangeWindow, exchange_side::theirs,
-					item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
-			}
-		}
+		m_game->send_exchange_item_notify(client_h, owner_h, Notify::OpenExchangeWindow, exchange_side::theirs,
+			item_index, m_game->m_client_list[client_h]->m_item_list[item_index], amount);
 	}
 }
 

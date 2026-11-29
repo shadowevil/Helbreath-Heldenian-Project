@@ -334,7 +334,7 @@ public:
 	/// <tags>motion, step, prediction, move, run</tags>
 	/// <remarks>The caller has already decided the step may be taken.</remarks>
 	void send_step(uint16_t action, direction dir);
-	/// <summary>Sends the spell release (PacketCommandCastMagic) from the player's tile.</summary>
+	/// <summary>Sends the spell release (PacketRequestCastMagic): the tile aimed at, the spell and the object under the cursor.</summary>
 	/// <tags>magic, cast, network, spell</tags>
 	/// <param name="magic_type">The spell id, 0-99.</param>
 	/// <param name="target_object_id">The object under the cursor; 0 means none.</param>

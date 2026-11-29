@@ -28,6 +28,8 @@
 #include <chrono>
 #include <cstring>
 #include <string_view>
+#include <cstdlib>
+#include <iterator>
 
 using namespace hb::shared::net;
 
@@ -911,7 +913,7 @@ void WarManager::send_collected_mana()
 
 void WarManager::send_map_status(int client_h)
 {
-	// One page: PacketNotifyCrusadeMapPage, then count entries; is_last marks the final page (was MapStatusLast).
+	// One page: PacketNotifyCrusadeMapPage, then count entries; is_last marks the final page.
 	char data[sizeof(hb::net::PacketNotifyCrusadeMapPage) + 100 * sizeof(hb::net::PacketNotifyMapStatusEntry)];
 	std::memset(data, 0, sizeof(data));
 

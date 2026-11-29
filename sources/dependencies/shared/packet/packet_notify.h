@@ -94,19 +94,6 @@ namespace net {
 		int32_t reason;
 	};
 
-	struct HB_PACKED PacketNotifyItemAttributeChange {
-		PacketHeader header;
-		int16_t item_index;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		uint32_t spec_value1;
-		uint32_t spec_value2;
-	};
-
 	struct HB_PACKED PacketNotifyGizonItemChange {
 		PacketHeader header;
 		int16_t item_index;
@@ -172,14 +159,6 @@ namespace net {
 		int16_t y;
 	};
 
-	struct HB_PACKED PacketNotifyEnergySphereGoalIn {
-		PacketHeader header;
-		int16_t result;
-		int16_t side;
-		int16_t goal;
-		char name[hb::shared::limits::NpcNameLen];
-	};
-
 	struct HB_PACKED PacketNotifySuperAttackLeft {
 		PacketHeader header;
 		int16_t left;
@@ -188,14 +167,6 @@ namespace net {
 	struct HB_PACKED PacketNotifySafeAttackMode {
 		PacketHeader header;
 		uint8_t enabled;
-	};
-
-	struct HB_PACKED PacketNotifyCrusade {
-		PacketHeader header;
-		int32_t crusade_mode;
-		int32_t crusade_duty;
-		int32_t v3;
-		int32_t v4;
 	};
 
 	struct HB_PACKED PacketNotifyBuildItemResult {
@@ -234,127 +205,6 @@ namespace net {
 	struct HB_PACKED PacketNotifyNotEnoughGold {
 		PacketHeader header;
 		int8_t item_index;
-	};
-
-	struct HB_PACKED PacketNotifyStateChangeSuccess {
-		PacketHeader header;
-		uint8_t magic_mastery[kMaxMagicType];
-		uint8_t skill_mastery[kMaxSkillType];
-	};
-
-	struct HB_PACKED PacketNotifyPartyBasic {
-		PacketHeader header;
-		int16_t type;
-		int16_t v2;
-		int16_t v3;
-		int16_t v4;
-	};
-
-	struct HB_PACKED PacketNotifyPartyName {
-		PacketHeader header;
-		int16_t type;
-		int16_t v2;
-		int16_t v3;
-		char name[hb::shared::limits::CharNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyPartyList {
-		PacketHeader header;
-		int16_t type;
-		int16_t v2;
-		int16_t count;
-		char names[1];
-	};
-
-	struct HB_PACKED PacketNotifyGrandMagicResult {
-		PacketHeader header;
-		uint16_t crashed_structures;
-		uint16_t structure_damage;
-		uint16_t casualities;
-		char map_name[hb::shared::limits::MapNameLen];
-		uint16_t active_structure;
-		uint16_t value_count;
-		uint16_t values[1];
-	};
-
-	struct HB_PACKED PacketNotifyGrandMagicResultHeader {
-		PacketHeader header;
-		uint16_t crashed_structures;
-		uint16_t structure_damage;
-		uint16_t casualities;
-		char map_name[hb::shared::limits::MapNameLen];
-		uint16_t active_structure;
-		uint16_t value_count;
-	};
-
-	struct HB_PACKED PacketNotifyItemObtained {
-		PacketHeader header;
-		uint8_t is_new;
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		uint8_t spec_value2;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;
-
-	};
-
-	struct HB_PACKED PacketNotifyItemPurchased {
-		PacketHeader header;
-		uint8_t is_new;
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		uint16_t cost;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;
-	};
-
-	struct HB_PACKED PacketNotifyItemToBank {
-		PacketHeader header;
-		uint8_t bank_index;
-		uint8_t is_new;
-		char name[hb::shared::limits::ItemNameLen];
-		uint64_t count;
-		uint8_t item_type;
-		uint8_t equip_pos;
-		uint8_t is_equipped;
-		int16_t level_limit;
-		uint8_t gender_limit;
-		uint16_t cur_durability;
-		uint16_t weight;
-		uint8_t item_color;
-		int16_t item_effect_value2;
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		uint8_t spec_effect_value2;
-		uint8_t padding;
-		int16_t item_id;           // Item ID for config lookup
-		uint16_t max_durability;
 	};
 
 	struct HB_PACKED PacketNotifyPlayerNotOnGame {
@@ -409,26 +259,6 @@ namespace net {
 		char magic_name[30];
 		int32_t cost;
 		int32_t req_int;
-	};
-
-	struct HB_PACKED PacketNotifyRepairItemPrice {
-		PacketHeader header;
-		uint32_t v1;
-		uint32_t v2;
-		uint32_t v3;
-		uint32_t v4;
-		char item_name[hb::shared::limits::ItemNameLen];
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifySellItemPrice {
-		PacketHeader header;
-		uint32_t v1;
-		uint32_t v2;
-		uint32_t v3;
-		uint32_t v4;
-		char item_name[hb::shared::limits::ItemNameLen];
-		uint8_t padding[2];
 	};
 
 	struct HB_PACKED PacketNotifyQuestContents {
@@ -502,20 +332,6 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyItemDurabilityEnd {
-		PacketHeader header;
-		int16_t equip_pos;
-		int16_t item_index;
-		uint8_t padding[2];
-	};
-
-	struct HB_PACKED PacketNotifyItemReleased {
-		PacketHeader header;
-		int16_t equip_pos;
-		int16_t item_index;
-		uint8_t padding[2];
-	};
-
 	struct HB_PACKED PacketNotifyItemRepaired {
 		PacketHeader header;
 		uint32_t item_id;
@@ -543,29 +359,8 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	struct HB_PACKED PacketNotifyLevelUp {
-		PacketHeader header;
-		int32_t level;
-		int32_t str;
-		int32_t vit;
-		int32_t dex;
-		int32_t intel;
-		int32_t mag;
-		int32_t chr;
-		uint8_t attack_delay;
-	};
-
-	struct HB_PACKED PacketNotifyQuestReward {
-		PacketHeader header;
-		int16_t who;
-		int16_t flag;
-		int32_t amount;
-		char reward_name[hb::shared::limits::ItemNameLen];
-		int32_t contribution;
-	};
-
-	/// <summary>Protocol 5 (HH-0288) QuestReward: the quest's outcome, which the client shows as the prize and contribution lines.</summary>
-	/// <tags>quest, reward, contribution, protocol</tags>
+	/// <summary>QuestReward: the quest's outcome, which the client shows as the prize and contribution lines.</summary>
+	/// <tags>quest, reward, contribution</tags>
 	/// <remarks>item_id is set only for quest_reward_kind::item; the client names it from its item config. contribution_change is the server's own gain, not a client diff.</remarks>
 	struct HB_PACKED PacketNotifyQuestPrize {
 		PacketHeader header;
@@ -576,25 +371,6 @@ namespace net {
 		int32_t amount;
 		int32_t contribution;
 		int32_t contribution_change;
-	};
-
-	struct HB_PACKED PacketNotifyExchangeItem {
-		PacketHeader header;
-		int16_t dir;
-		int32_t amount;
-		uint8_t color;
-		int16_t cur_durability;
-		int16_t max_durability;
-		int16_t performance;
-		char item_name[hb::shared::limits::ItemNameLen];
-		char char_name[hb::shared::limits::CharNameLen];
-		uint8_t custom_made;
-		uint8_t prefix_type;
-		uint8_t prefix_value;
-		uint8_t secondary_type;
-		uint8_t secondary_value;
-		uint8_t enchant_bonus;
-		int16_t item_id;
 	};
 
 	struct HB_PACKED PacketNotifyRepairAllPricesHeader {
@@ -675,25 +451,11 @@ namespace net {
 		char target_name[hb::shared::limits::NpcNameLen];
 	};
 
-	struct HB_PACKED PacketNotifyMapStatusHeader {
-		PacketHeader header;
-		char map_name[hb::shared::limits::MapNameLen];
-		int16_t index;
-		uint8_t total;
-	};
-
 	struct HB_PACKED PacketNotifyMapStatusEntry {
 		uint8_t type;
 		int16_t x;
 		int16_t y;
 		uint8_t side;
-	};
-
-	struct HB_PACKED PacketNotifyCannotGiveItem {
-		PacketHeader header;
-		uint16_t item_index;
-		int32_t amount;
-		char name[hb::shared::limits::ItemNameLen];
 	};
 
 	struct HB_PACKED PacketNotifyWhetherChange {
@@ -710,20 +472,6 @@ namespace net {
 		PacketHeader header;
 		uint16_t price;
 		char name[hb::shared::limits::NpcNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyCannotRepairItem {
-		PacketHeader header;
-		uint16_t item_index;
-		uint16_t reason;
-		char name[hb::shared::limits::ItemNameLen];
-	};
-
-	struct HB_PACKED PacketNotifyCannotSellItem {
-		PacketHeader header;
-		uint16_t item_index;
-		uint16_t reason;
-		char name[hb::shared::limits::ItemNameLen];
 	};
 
 	struct HB_PACKED PacketNotifyDownSkillIndexSet {
@@ -773,19 +521,16 @@ namespace net {
 		uint8_t padding[2];
 	};
 
-	// ---- Protocol 5 (HH-0288): the new notifies. Spec and field mapping:
-	// .claude/design/plans/protocol-authority-audit/w3-structs.md. The old layouts go in package F. ----
-
-	// One item's instance data, the part the client cannot take from its item config. Field names match
-	// item_instance_data and CItem::copy_attributes_to / load_attributes_from. Name, type, equip position, limits,
-	// weight and max durability come from the config by item_id.
+	/// <summary>One item's instance data, the part the client cannot take from its item config.</summary>
+	/// <tags>item, instance, attributes</tags>
+	/// <remarks>Field names match item_instance_data and CItem::copy_attributes_to / load_attributes_from. Name, type, equip position, limits, weight and max durability come from the config by item_id.</remarks>
 	struct HB_PACKED PacketItemInstance {
 		int16_t item_id;
 		uint64_t count;
 		uint16_t cur_durability;
 		uint8_t item_color;
 		int16_t special_effect_value1;
-		int16_t special_effect_value2;   // full width (the old payloads cut it to uint8)
+		int16_t special_effect_value2;
 		uint8_t custom_made;
 		uint8_t prefix_type;
 		uint8_t prefix_value;
@@ -794,7 +539,8 @@ namespace net {
 		uint8_t enchant_bonus;
 	};
 
-	// ItemObtained.
+	/// <summary>ItemObtained: one item added to the bag.</summary>
+	/// <tags>item, obtained, inventory</tags>
 	struct HB_PACKED PacketNotifyItemGained {
 		PacketHeader header;
 		uint8_t is_new;
@@ -802,14 +548,16 @@ namespace net {
 		PacketItemInstance item;
 	};
 
-	// ItemObtainedBulk: item_count separate copies of item (item.count is each copy's own count).
+	/// <summary>ItemObtainedBulk: item_count separate copies of item (item.count is each copy's own count).</summary>
+	/// <tags>item, obtained, inventory, bulk</tags>
 	struct HB_PACKED PacketNotifyItemsGained {
 		PacketHeader header;
 		uint16_t item_count;
 		PacketItemInstance item;
 	};
 
-	// ItemPurchased.
+	/// <summary>ItemPurchased: the bought item and what it cost.</summary>
+	/// <tags>item, shop, purchase</tags>
 	struct HB_PACKED PacketNotifyItemBought {
 		PacketHeader header;
 		uint8_t is_new;
@@ -817,7 +565,9 @@ namespace net {
 		uint32_t cost;
 	};
 
-	// ItemToBank (is_new 0 = refresh a slot). bank_index is 16-bit: MaxBankItems is 1000.
+	/// <summary>ItemToBank: an item stored in the bank (is_new 0 = refresh a slot).</summary>
+	/// <tags>item, bank, warehouse</tags>
+	/// <remarks>bank_index is 16-bit: MaxBankItems is 1000.</remarks>
 	struct HB_PACKED PacketNotifyItemBanked {
 		PacketHeader header;
 		uint16_t bank_index;
@@ -825,9 +575,9 @@ namespace net {
 		PacketItemInstance item;
 	};
 
-	// OpenExchangeWindow and set_exchange_item: side replaces the old item_index + 1000. item_index is the
-	// sender's own inventory slot for side mine, 0xFF for theirs. The client derives max durability and the old
-	// "performance" (special_effect_value2 + 100) itself.
+	/// <summary>OpenExchangeWindow and set_exchange_item: one item offered in a trade, on side mine or theirs.</summary>
+	/// <tags>exchange, trade, item</tags>
+	/// <remarks>item_index is the sender's own inventory slot for side mine, 0xFF for theirs. The client derives max durability and the "performance" value (special_effect_value2 + 100) itself.</remarks>
 	struct HB_PACKED PacketNotifyExchangeOffer {
 		PacketHeader header;
 		uint8_t side;                    // exchange_side
@@ -837,7 +587,8 @@ namespace net {
 		PacketItemInstance item;
 	};
 
-	// SellItemPrice: the sell-price quote.
+	/// <summary>SellItemPrice: the sell-price quote.</summary>
+	/// <tags>shop, sell, quote</tags>
 	struct HB_PACKED PacketNotifySellQuote {
 		PacketHeader header;
 		uint8_t item_index;
@@ -846,7 +597,8 @@ namespace net {
 		uint32_t amount;
 	};
 
-	// RepairItemPrice: the repair-price quote.
+	/// <summary>RepairItemPrice: the repair-price quote.</summary>
+	/// <tags>shop, repair, quote</tags>
 	struct HB_PACKED PacketNotifyRepairQuote {
 		PacketHeader header;
 		uint8_t item_index;
@@ -854,27 +606,31 @@ namespace net {
 		uint32_t price;
 	};
 
-	// CannotSellItem, CannotRepairItem: the item name is gone (the client formats it from its own copy).
+	/// <summary>CannotSellItem, CannotRepairItem: the refused slot and why; the client names the item from its own copy.</summary>
+	/// <tags>shop, sell, repair, refused</tags>
 	struct HB_PACKED PacketNotifyItemRefused {
 		PacketHeader header;
 		uint16_t item_index;
 		uint16_t reason;
 	};
 
-	// CannotGiveItem: the ignored amount is gone.
+	/// <summary>CannotGiveItem: the slot that could not be given and the intended recipient's name.</summary>
+	/// <tags>item, give, refused</tags>
 	struct HB_PACKED PacketNotifyGiveRefused {
 		PacketHeader header;
 		uint16_t item_index;
 		char name[hb::shared::limits::ItemNameLen];
 	};
 
-	// ItemDurabilityEnd, ItemReleased: the ignored equip_pos is gone.
+	/// <summary>ItemDurabilityEnd, ItemReleased: the inventory slot concerned.</summary>
+	/// <tags>item, durability, release, equipment</tags>
 	struct HB_PACKED PacketNotifyItemSlot {
 		PacketHeader header;
 		uint16_t item_index;
 	};
 
-	// ItemAttributeChange: upgrade_result is the outcome the client used to infer from an enchant diff.
+	/// <summary>ItemAttributeChange: an item's new attributes and, for an upgrade, its outcome.</summary>
+	/// <tags>item, attributes, upgrade, enchant</tags>
 	struct HB_PACKED PacketNotifyItemAttributes {
 		PacketHeader header;
 		int16_t item_index;
@@ -889,8 +645,9 @@ namespace net {
 		int16_t special_effect_value2;
 	};
 
-	// ForceStatRefresh, SettingSuccess, StateChangeSuccess, LevelUp: the server's stats, level-up points and
-	// majestic points (the client no longer applies its own pending deltas or charges majestic points).
+	/// <summary>ForceStatRefresh, SettingSuccess, StateChangeSuccess, LevelUp: the server's stats, level-up points and majestic points.</summary>
+	/// <tags>stats, level up, majestic points</tags>
+	/// <remarks>The client takes these values as they are; it applies no pending deltas of its own.</remarks>
 	struct HB_PACKED PacketNotifyStatSnapshot {
 		PacketHeader header;
 		int32_t level;
@@ -905,28 +662,31 @@ namespace net {
 		int32_t majestic_points;
 	};
 
-	// ForceMasteryRefresh, and after a StateChangeSuccess: the magic and skill mastery (PacketNotifyStateChangeSuccess
-	// under its own name).
+	/// <summary>ForceMasteryRefresh, and after a StateChangeSuccess: the magic and skill mastery.</summary>
+	/// <tags>mastery, magic, skill</tags>
 	struct HB_PACKED PacketNotifyMasterySnapshot {
 		PacketHeader header;
 		uint8_t magic_mastery[kMaxMagicType];
 		uint8_t skill_mastery[kMaxSkillType];
 	};
 
-	// TeleportRejected: the teleport auth was refused.
+	/// <summary>TeleportRejected: the teleport auth was refused, and why.</summary>
+	/// <tags>teleport, rejected, recall</tags>
 	struct HB_PACKED PacketNotifyTeleportRejected {
 		PacketHeader header;
 		uint8_t reason;                  // teleport_reject_reason
 	};
 
-	// Party: create_result, disbanded, already_in_party, cleared. result is the old v2 sub-result.
+	/// <summary>Party: create_result, disbanded, already_in_party, cleared, with the event's sub-result.</summary>
+	/// <tags>party</tags>
 	struct HB_PACKED PacketNotifyPartyResult {
 		PacketHeader header;
 		uint8_t event;                   // party_event
 		uint8_t result;
 	};
 
-	// PartyMember: member_joined or member_left, with the member's name.
+	/// <summary>PartyMember: member_joined or member_left, with the member's name.</summary>
+	/// <tags>party, member</tags>
 	struct HB_PACKED PacketNotifyPartyMember {
 		PacketHeader header;
 		uint8_t event;                   // party_event
@@ -934,33 +694,38 @@ namespace net {
 		char name[hb::shared::limits::CharNameLen];
 	};
 
-	// PartyMembers: count names of CharNameLen bytes follow (0 resets the list).
+	/// <summary>PartyMembers: count names of CharNameLen bytes follow (0 resets the list).</summary>
+	/// <tags>party, member list</tags>
 	struct HB_PACKED PacketNotifyPartyMembers {
 		PacketHeader header;
 		uint8_t count;
 	};
 
-	// Crusade: the crusade state (begin, duty change, end).
+	/// <summary>Crusade: the crusade state (begin, duty change, end).</summary>
+	/// <tags>crusade, duty</tags>
 	struct HB_PACKED PacketNotifyCrusadeState {
 		PacketHeader header;
 		uint8_t active;
 		uint8_t duty;
 	};
 
-	// CrusadeResult: the war ended; winner_side 0 = none, else the side.
+	/// <summary>CrusadeResult: the war ended; winner_side 0 = none, else the side.</summary>
+	/// <tags>crusade, result, winner</tags>
 	struct HB_PACKED PacketNotifyCrusadeResult {
 		PacketHeader header;
 		uint8_t winner_side;
 	};
 
-	// CrusadeContribution: the personal contribution result screen (0 = the crusade played in has finished,
-	// with no reward; was the v4 = -1 sentinel).
+	/// <summary>CrusadeContribution: the personal contribution result screen.</summary>
+	/// <tags>crusade, contribution</tags>
+	/// <remarks>0 means the crusade played in has finished, with no reward.</remarks>
 	struct HB_PACKED PacketNotifyCrusadeContribution {
 		PacketHeader header;
 		int32_t contribution;
 	};
 
-	// grand_magic_result: the named meteor or grand-magic report. structure_hp holds the first four strike points.
+	/// <summary>grand_magic_result: the meteor or grand-magic report; structure_hp holds the first four strike points.</summary>
+	/// <tags>crusade, meteor, grand magic</tags>
 	struct HB_PACKED PacketNotifyGrandMagicReport {
 		PacketHeader header;
 		char map_name[hb::shared::limits::MapNameLen];
@@ -972,8 +737,8 @@ namespace net {
 		uint16_t structure_hp[4];
 	};
 
-	// MapStatusNext: one page of the crusade structure map; is_last replaces MapStatusLast. count
-	// PacketNotifyMapStatusEntry follow.
+	/// <summary>MapStatusNext: one page of the crusade structure map; count PacketNotifyMapStatusEntry follow.</summary>
+	/// <tags>crusade, map status, structures</tags>
 	struct HB_PACKED PacketNotifyCrusadeMapPage {
 		PacketHeader header;
 		char map_name[hb::shared::limits::MapNameLen];
@@ -982,7 +747,8 @@ namespace net {
 		uint8_t is_last;
 	};
 
-	// EnergySphereGoalIn: contribution is the carrier's resulting contribution (the client no longer adds to its own).
+	/// <summary>EnergySphereGoalIn: a sphere reached a goal; contribution is the carrier's resulting contribution.</summary>
+	/// <tags>energy sphere, crusade, contribution</tags>
 	struct HB_PACKED PacketNotifyEnergySphereGoal {
 		PacketHeader header;
 		int16_t result;
@@ -993,7 +759,6 @@ namespace net {
 	};
 
 #ifdef TESTER_ONLY
-	// TESTER MENU — tester-only packet structs
 	struct HB_PACKED TesterItemSearchEntry {
 		int16_t item_id;
 		int16_t effect_type;  // ItemEffectType — determines valid prefixes
@@ -1018,7 +783,7 @@ namespace net {
 #endif // TESTER_ONLY
 	HB_PACK_END
 
-	// Protocol 5 (HH-0288) notify wire sizes.
+	// The notify wire sizes: a change here is a protocol change.
 	static_assert(sizeof(PacketItemInstance) == 23, "PacketItemInstance wire size changed");
 	static_assert(sizeof(PacketNotifyItemGained) == 31, "PacketNotifyItemGained wire size changed");
 	static_assert(sizeof(PacketNotifyItemsGained) == 31, "PacketNotifyItemsGained wire size changed");

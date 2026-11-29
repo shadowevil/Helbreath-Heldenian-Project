@@ -11,6 +11,7 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <cstdlib>
 #include "screen_on_game.h"
 #include "audio_manager.h"
 

@@ -3,15 +3,13 @@
 #include <cstdint>
 #include "build_flags.h"
 
-// net_messages.h - Shared Network Protocol Definitions
-//
-// All network message IDs, action types, notification codes, and protocol
-// constants shared between client and server.
+// The network message ids, action types, notification codes and protocol constants client and server share.
 
 namespace hb::shared::net
 {
 
-// Basic message confirmation/rejection types
+/// <summary>The basic confirm and reject msg_type values.</summary>
+/// <tags>protocol, confirm, reject</tags>
 namespace MsgType
 {
 	enum : uint16_t
@@ -21,7 +19,8 @@ namespace MsgType
 	};
 }
 
-// Message IDs - Top-level protocol message identifiers
+/// <summary>The top-level message ids (PacketHeader.msg_id).</summary>
+/// <tags>protocol, message id</tags>
 namespace MsgId
 {
 	enum : uint32_t
@@ -61,19 +60,15 @@ namespace MsgId
 		RequestCivilRight                       = 0x0FC9420E,
 		ResponseCivilRight                      = 0x0FC9420F,
 		RequestChangePassword                   = 0x0FC94210,
-		RequestResurrectYes                     = 0x0FC94214,
-		RequestResurrectNo                      = 0x0FC94215,
-		// Protocol 5 (HH-0288): one answer to a resurrection offer, PacketRequestResurrectAnswer; replaces Yes and No.
-		RequestResurrectAnswer                  = 0x0FC94216,
-		// Protocol 5 (HH-0288): every login-server reply but VersionMismatch and ClockSkew; msg_type is the
-		// LogResMsg or EnterGameRes code (today the code is in both msg_id and msg_type).
+		RequestResurrectAnswer                  = 0x0FC94216, // PacketRequestAnswer: the answer to a resurrection offer
+		// Every login-server reply but VersionMismatch and ClockSkew, whose framing a protocol 4 client still reads;
+		// msg_type is the LogResMsg or EnterGameRes code.
 		ResponseLog                             = 0x0FC94203,
 		RequestAngel                            = 0x0FC9421E,
 		RequestRetrieveItem                     = 0x0DF30751,
 		ResponseRetrieveItem                    = 0x0DF30752,
-		// Teleport messages (the one home for the 0x0EA032xx ids; one name per direction).
-		// 0x0EA03203 carries two meanings: RequestTeleportAuth (client to server) and ResponseTeleportList
-		// (server to client). Both names stay, with the same value.
+		// The teleport ids, one name per direction. 0x0EA03203 is RequestTeleportAuth (client to server) and
+		// ResponseTeleportList (server to client).
 		RequestTeleport                         = 0x0EA03201, // client to server
 		RequestTeleportList                     = 0x0EA03202, // client to server
 		RequestTeleportAuth                     = 0x0EA03203, // client to server
@@ -92,7 +87,8 @@ namespace MsgId
 	};
 }
 
-// Server event types - the msg_type of the server's EventCommon messages (server to client)
+/// <summary>The msg_type of the server's EventCommon messages (server to client).</summary>
+/// <tags>protocol, event common</tags>
 namespace CommonEvent
 {
 	enum : uint16_t
@@ -103,8 +99,8 @@ namespace CommonEvent
 	};
 }
 
-// Common Action Types - the msg_type of the client's CommandCommon requests (client to server).
-// The server's EventCommon types are in CommonEvent.
+/// <summary>The msg_type of the client's CommandCommon requests (client to server); the server's EventCommon types are in CommonEvent.</summary>
+/// <tags>protocol, command common, request</tags>
 namespace CommonType
 {
 	enum : uint16_t
@@ -140,8 +136,6 @@ namespace CommonType
 		GetMagicAbility                         = 0x0A24,
 		CraftItem                               = 0x0A28,
 		RequestAcceptJoinParty                  = 0x0A30,
-		RequestJoinParty                        = 0x0A31,
-		// Protocol 5 (HH-0288): RequestJoinParty's three operations, one id each.
 		RequestPartyInvite                      = 0x0A32, // PacketRequestPartyInvite
 		RequestPartyLeave                       = 0x0A33, // header-only
 		RequestPartyMembers                     = 0x0A34, // header-only
@@ -154,7 +148,6 @@ namespace CommonType
 		RequestHuntMode                         = 0x0A60,
 		ReqCreateSlate                          = 0x0A61,
 #ifdef TESTER_ONLY
-		// TESTER MENU — tester-only commands
 		TesterAction                            = 0x0A76,
 		TesterItemSearch                        = 0x0A77,
 		TesterCreateItem                        = 0x0A78,
@@ -165,7 +158,8 @@ namespace CommonType
 	};
 }
 
-// Notification Types - Server sends notifications to Client
+/// <summary>The msg_type of the server's Notify messages (server to client).</summary>
+/// <tags>protocol, notify</tags>
 namespace Notify
 {
 	enum : uint16_t
@@ -256,18 +250,16 @@ namespace Notify
 		SpecialAbilityStatus                    = 0x0B93,
 		Crusade                                 = 0x0B94,
 		LockedMap                               = 0x0B95,
-		// Protocol 5 (HH-0288): Crusade split. Crusade itself becomes PacketNotifyCrusadeState.
 		CrusadeResult                           = 0x0B96, // PacketNotifyCrusadeResult
 		CrusadeContribution                     = 0x0B99, // PacketNotifyCrusadeContribution
-		MapStatusNext                           = 0x0B97,
-		MapStatusLast                           = 0x0B98,
+		MapStatusNext                           = 0x0B97, // PacketNotifyCrusadeMapPage, every page (is_last marks the final one)
 		meteor_strike_coming                      = 0x0B9B,
 		MeteorStrikeHit                         = 0x0B9C,
 		grand_magic_result                        = 0x0B9D,
 		NoMoreCrusadeStructure                  = 0x0B9E,
 		ConstructionPoint                       = 0x0B9F,
 		cannot_construct                         = 0x0BA1,
-		Party                                   = 0x0BA2,
+		Party                                   = 0x0BA2, // PacketNotifyPartyResult
 		ItemAttributeChange                     = 0x0BA3,
 		GizonItemUpgradeLeft                    = 0x0BA4,
 		GizoneItemChange                        = 0x0BA5,
@@ -275,7 +267,6 @@ namespace Notify
 		ItemUpgradeFail                         = 0x0BA8,
 		ChangePlayMode                          = 0x0BA9,
 		SpawnEvent                              = 0x0BAA,
-		// Protocol 5 (HH-0288): Party split. Party itself becomes PacketNotifyPartyResult.
 		PartyMember                             = 0x0BAB, // PacketNotifyPartyMember
 		PartyMembers                            = 0x0BAC, // PacketNotifyPartyMembers + names
 		NoMoreAgriculture                       = 0x0BB0,
@@ -314,19 +305,18 @@ namespace Notify
 		LevelUpPoints                           = 0x0BFA,
 		ForceStatRefresh                        = 0x0BFB,
 		ForceMasteryRefresh                     = 0x0BFC,
-		// Protocol 5 (HH-0288): a refused teleport auth, PacketNotifyTeleportRejected (today NoticeMsg or NoRecall).
-		TeleportRejected                        = 0x0BFD,
+		TeleportRejected                        = 0x0BFD, // PacketNotifyTeleportRejected: a refused teleport auth
 		RepairAllPrices                         = 0x0F11,
 		Contribution                            = 0x0A69,
 #ifdef TESTER_ONLY
-		// TESTER MENU — tester-only notifications
 		TesterItemSearchResult                  = 0x0A6A,
 		TesterMapListResult                     = 0x0A6B,
 #endif // TESTER_ONLY
 	};
 }
 
-// Login Server Response Types
+/// <summary>The login server's reply codes.</summary>
+/// <tags>login, reply, protocol</tags>
 namespace LogResMsg
 {
 	enum : uint16_t
@@ -348,31 +338,32 @@ namespace LogResMsg
 	};
 }
 
-// Enter Game Message Types
+/// <summary>The enter-game message types.</summary>
+/// <tags>login, enter game</tags>
 namespace EnterGameMsg
 {
 	enum : uint16_t
 	{
 		New                                     = 0x0F1C,
-		NoEnterForceDisconn                     = 0x0F1D,
 		ChangingServer                          = 0x0F1E,
 		NewToWlsButMls                          = 0x0F1F,
 	};
 }
 
-// Enter Game Response Types
+/// <summary>The enter-game reply codes.</summary>
+/// <tags>login, enter game, force login</tags>
+/// <remarks>On AccountInUse the client offers the force-login prompt and, on yes, resends the enter-game request with force_login set (d-079).</remarks>
 namespace EnterGameRes
 {
 	enum : uint16_t
 	{
-		// Protocol 5 (HH-0288): the account is already in the game. The client offers the force-login prompt and,
-		// on yes, resends the enter-game request with force_login set.
-		AccountInUse                            = 0x0F20,
+		AccountInUse                            = 0x0F20, // the account is already in the game
 		Confirm                                 = 0x0F22,
 	};
 }
 
-// Protocol 5 (HH-0288): the reason byte of a failed login-server reply (PacketLogResult).
+/// <summary>The reason byte of a failed login-server reply (PacketLogResult).</summary>
+/// <tags>login, reason, failure</tags>
 namespace login_fail_reason
 {
 	enum : uint8_t
@@ -388,27 +379,30 @@ namespace login_fail_reason
 	};
 }
 
-// Protocol 5 (HH-0288): why a teleport auth was refused (PacketNotifyTeleportRejected).
+/// <summary>Why a teleport auth was refused (PacketNotifyTeleportRejected).</summary>
+/// <tags>teleport, rejected, recall</tags>
 namespace teleport_reject_reason
 {
 	enum : uint8_t
 	{
-		unavailable                             = 1, // "Teleport not available" (waiting process)
-		recall_forbidden                        = 2, // recall-impossible map (was NoRecall)
+		unavailable                             = 1, // the player is in a waiting process
+		recall_forbidden                        = 2, // a map that forbids recall
 	};
 }
 
-// Protocol 5 (HH-0288): which side of a trade an offered item is on (PacketNotifyExchangeOffer).
+/// <summary>Which side of a trade an offered item is on (PacketNotifyExchangeOffer).</summary>
+/// <tags>exchange, trade</tags>
 namespace exchange_side
 {
 	enum : uint8_t
 	{
-		mine                                    = 0, // was item_index + 1000
+		mine                                    = 0,
 		theirs                                  = 1,
 	};
 }
 
-// Protocol 5 (HH-0288): the outcome carried by PacketNotifyItemAttributes.
+/// <summary>The outcome carried by PacketNotifyItemAttributes.</summary>
+/// <tags>item, upgrade, attributes</tags>
 namespace item_upgrade_result
 {
 	enum : uint8_t
@@ -419,9 +413,9 @@ namespace item_upgrade_result
 	};
 }
 
-/// <summary>Protocol 5 (HH-0288): what a quest paid, the reward_kind of PacketNotifyQuestPrize.</summary>
-/// <tags>quest, reward, experience, protocol</tags>
-/// <remarks>Replaces the reward_name sentinel; quest reward types -1 and -2 are experience, a positive type is an item id.</remarks>
+/// <summary>What a quest paid, the reward_kind of PacketNotifyQuestPrize.</summary>
+/// <tags>quest, reward, experience</tags>
+/// <remarks>Quest reward types -1 and -2 are experience; a positive type is an item id.</remarks>
 namespace quest_reward_kind
 {
 	enum : uint8_t
@@ -432,7 +426,8 @@ namespace quest_reward_kind
 	};
 }
 
-// Protocol 5 (HH-0288): the party event of PacketNotifyPartyResult and PacketNotifyPartyMember (was Party's v1).
+/// <summary>The party event of PacketNotifyPartyResult and PacketNotifyPartyMember.</summary>
+/// <tags>party</tags>
 namespace party_event
 {
 	enum : uint8_t
@@ -446,7 +441,8 @@ namespace party_event
 	};
 }
 
-// Stat IDs for level-up point allocation
+/// <summary>The stat ids for level-up point allocation.</summary>
+/// <tags>stats, level up</tags>
 namespace StatId
 {
 	enum : uint8_t
