@@ -1113,6 +1113,11 @@ bool CGame::init()
 		hb::logger::warn("Summon thresholds not configured, Summon spell will have no creature pool");
 	}
 
+	// The city hall teleport list (optional: the menu lists nothing without it)
+	if (!m_teleport_list_manager.load(configDb)) {
+		hb::logger::warn("Teleport list not loaded, the city hall teleport menu will be empty");
+	}
+
 	read_notify_msg_list_file(m_loaded_server_config.values.notices.rotating_file.c_str());
 	m_notice_time = time;
 
@@ -5372,11 +5377,13 @@ void CGame::msg_process()
 				m_war_manager->request_heldenian_teleport(client_h, data, msg_size);
 				break;
 
-			case ServerMsgId::RequestCityHallTeleport:
-				// The client's RequestTeleportList (same id): the city hall teleport menu asks for its list. It used to
-				// teleport the citizen to dglv2 from anywhere (HH-0274, removed). Intentionally does nothing until the
-				// 2.20 teleport list is restored (HH-0280); a case of its own keeps honest clicks out of the
-				// unknown-message log.
+			case ServerMsgId::RequestTeleportList:
+				// The city hall teleport menu asks for its list (HH-0280).
+				m_teleport_list_manager.request_teleport_list_handler(client_h, data, msg_size);
+				break;
+
+			case ServerMsgId::RequestChargedTeleport:
+				m_teleport_list_manager.request_charged_teleport_handler(client_h, data, msg_size);
 				break;
 
 			case MSGID_REQUEST_SHOP_CONTENTS:

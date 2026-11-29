@@ -47,7 +47,12 @@ namespace ServerMsgId
 		GuildNotify                             = 0x0DF30760,
 
 		// Server teleport messages
-		RequestCityHallTeleport                 = 0x0EA03202,
+		// The city hall teleport list (HH-0280), the client's client_messages.h names. 0x0EA03203 is also the
+		// client's RequestTeleportAuth (MsgId): ResponseTeleportList is the same value sent the other way.
+		RequestTeleportList                     = 0x0EA03202,
+		ResponseTeleportList                    = 0x0EA03203,
+		RequestChargedTeleport                  = 0x0EA03204,
+		ResponseChargedTeleport                 = 0x0EA03205,
 		request_heldenian_teleport                = 0x0EA03206,
 		response_heldenian_tp_list                = 0x0EA03207,
 		RequestHeldenianWinner                  = 0x3D001240,

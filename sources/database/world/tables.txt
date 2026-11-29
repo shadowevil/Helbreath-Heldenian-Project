@@ -23,6 +23,7 @@ gamedata/scaling_profiles
 gamedata/shop_items
 gamedata/skill_configs
 gamedata/summon_thresholds
+gamedata/teleport_destinations
 mapinfo/maps
 gamedata/attribute_pool_entries
 mapinfo/map_apocalypse_boss

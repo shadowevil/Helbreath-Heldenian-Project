@@ -556,3 +556,4 @@ Internal (HH-0285): the Debug agent bridge can send a crafted game packet (hb_se
 Cleanup (HH-0283): dead protocol ids removed in both directions (d-075): 21 request ids, about 30 notify ids, 16 login reply codes, their structs, handlers and leftover UI paths; no wire value changed.
 Fix (HH-0284): items created by a GM no longer have a count of 0, and saved items with count 0 are repaired on load, so they can be traded.
 Security fix (HH-0281): the server ignores gameplay commands until it has sent the player's init data, so a modified client can no longer act on stale state during login.
+Feature (HH-0280): the city-hall teleport list works again: paid teleports with the 2.20 level, side and gold checks, seeded with the 2.20 and 3.82 entries (d-077). sql_release 0.2.0 (d-078).

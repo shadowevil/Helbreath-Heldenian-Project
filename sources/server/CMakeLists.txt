@@ -99,6 +99,7 @@ set(SERVER_SOURCES
     server_log.cpp
     skill_manager.cpp
     status_effect_manager.cpp
+    teleport_list_manager.cpp
     tile.cpp
     war_manager.cpp
     wmain.cpp

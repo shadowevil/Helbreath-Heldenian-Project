@@ -47,7 +47,7 @@ namespace hb::shared::version
 	// lines, so keep the `inline constexpr release <name>{M, m, p, maturity::<x>};` shape.
 	inline constexpr release client_release{0, 2, 52, maturity::alpha};
 	inline constexpr release server_release{0, 1, 24, maturity::alpha};
-	inline constexpr release sql_release{0, 1, 0, maturity::alpha};
+	inline constexpr release sql_release{0, 2, 0, maturity::alpha};
 
 	// The wire version that gates login. A wire value, not a release: bump it whenever a client needs a
 	// code change to talk to a server.

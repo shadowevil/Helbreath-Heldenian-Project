@@ -353,6 +353,26 @@ namespace hb::server::db
 				t.integer("weight").defaults("1");
 				model.add_table(t.take());
 			}
+			{
+				// The city hall teleport list (HH-0280, the 3.82 TeleportList.cfg). teleport_id is the index the
+				// client gets in the list and sends back to buy the teleport. source_location is a map's location
+				// name (3.82), not a map name; dest_x / dest_y of -1 land on the map's initial point.
+				table_builder t("teleport_destinations");
+				t.integer("teleport_id").key();
+				t.text("npc_name").check("length(npc_name) <= 20");
+				t.text("source_location").check("length(source_location) <= 10");
+				t.text("dest_map").check("length(dest_map) <= 10");
+				t.integer("dest_x");
+				t.integer("dest_y");
+				t.integer("cost").check("cost >= 0");
+				t.integer("min_level");
+				t.integer("max_level").check("max_level >= min_level");
+				t.text("side").check("side IN ('aresden', 'elvine', 'both', 'all', 'heldenian')");
+				t.integer("hunter_allowed").check("hunter_allowed IN (0, 1)");
+				t.integer("neutral_allowed").check("neutral_allowed IN (0, 1)");
+				t.integer("criminal_allowed").check("criminal_allowed IN (0, 1)");
+				model.add_table(t.take());
+			}
 
 			// mapinfo.db content
 			{

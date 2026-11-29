@@ -54,6 +54,7 @@ extern bool G_bRunning;
 #include "server_config.h"
 #include "formula_engine.h"
 #include "db/world_loaders.h"
+#include "teleport_list_manager.h"
 
 namespace hb::server::config
 {
@@ -549,6 +550,7 @@ public:
 	class WarManager * m_war_manager; // Crusade/Heldenian/Apocalypse/FightZone
 	class StatusEffectManager * m_status_effect_manager; // Status effect flags
 	class RegenManager * m_regen_manager; // Player HP/MP/SP regen, hunger, poison
+	hb::server::teleport_list_manager m_teleport_list_manager{*this}; // City hall teleport list (HH-0280)
 
 	hb::shared::net::ConcurrentMsgQueue m_msgQueue;
 	int             m_total_maps;

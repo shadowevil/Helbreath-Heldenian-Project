@@ -205,6 +205,7 @@
     <ClInclude Include="magic_manager.h" />
     <ClInclude Include="skill_manager.h" />
     <ClInclude Include="war_manager.h" />
+    <ClInclude Include="teleport_list_manager.h" />
     <ClInclude Include="status_effect_manager.h" />
     <ClInclude Include="regen_manager.h" />
     <ClInclude Include="fish.h" />
@@ -380,6 +381,7 @@
     <ClCompile Include="magic_manager.cpp" />
     <ClCompile Include="skill_manager.cpp" />
     <ClCompile Include="war_manager.cpp" />
+    <ClCompile Include="teleport_list_manager.cpp" />
     <ClCompile Include="status_effect_manager.cpp" />
     <ClCompile Include="regen_manager.cpp" />
     <ClCompile Include="game.cpp" />
