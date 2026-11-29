@@ -1,7 +1,7 @@
 {
   "id": "HH-0288",
   "summary": "W3 one batched protocol_version bump: CommandCommon typed structs and packet splits",
-  "status": "open",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T07:39:56Z",
-  "updated": "2026-11-29T07:39:56Z",
+  "updated": "2026-11-29T08:28:06Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0266"
     ]
   },
-  "body": "The audit's W3: move each CommandCommon sub-type to its own typed struct with a size check. Split the overloaded and inaccurate messages the sidecars list. Fix the layout disagreements. Do all of it in one batch, with a single `protocol_version` bump, so both sides are rebuilt once.\n\n**Done when:**\n- every \"bump: yes\" fix in the sidecars is either done or explicitly dropped with a reason;\n- protocol_version is bumped once;\n- builds pass on both platforms;\n- tested live;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`."
+  "body": "The audit's W3: move each CommandCommon sub-type to its own typed struct with a size check. Split the overloaded and inaccurate messages the sidecars list. Fix the layout disagreements. Do all of it in one batch, with a single `protocol_version` bump, so both sides are rebuilt once.\n\n**Done when:**\n- every \"bump: yes\" fix in the sidecars is either done or explicitly dropped with a reason;\n- protocol_version is bumped once;\n- builds pass on both platforms;\n- tested live;\n- reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2), sidecars in `.claude/design/plans/protocol-authority-audit/`.\n\n**Inventory, 2026-11-29 (Opus researcher):** the inventory is `.claude/design/plans/protocol-authority-audit/w3-inventory.md`. It lists 20 live item groups and the moot ones. Work goes in packages: S (shared) first, then V (server), C1 (client senders) and C2 (client receivers) in parallel, then F (delete the old structs, bump protocol 4 to 5). Five questions are open for the user: chat ids, the force-login prompt, login failure reasons, the Killed attacker, and the QuestReward line.\n"
 }
