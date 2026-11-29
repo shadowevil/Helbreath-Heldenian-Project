@@ -13,11 +13,13 @@
   ],
   "author": "pm",
   "created": "2026-11-29T16:11:28Z",
-  "updated": "2026-11-29T16:11:28Z",
+  "updated": "2026-11-29T16:43:11Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "8a35b95e"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "The user, 2026-11-29: banner blocks like the starred `CGame::has_hero_set ... ( Snoopy )` box and tombstones like `// draw_angel REMOVED - moved to Screen_OnGame` \"Should be shortened and removed to something sensible following Microsofts easily searchable comment with description as needed\" (d-080).\n\n| kind | measured 2026-11-29 (our code, third-party headers excluded) |\n|---|---|\n| starred banner blocks | 28 openings in 5 files: client game.cpp 5, global_def.h 2, server game.cpp 17, map.cpp 3, combat_manager.cpp 1 |\n| `//////` bar lines (old VC++ file headers) | 249 lines in 179 files |\n| tombstone candidates (`removed`, `moved to`, `deleted` in a `//` comment) | 102 hits; some are legitimate prose, so each needs a look |\n\n**Done when:** no starred banners, `//////` bars or tombstones remain in client, server, shared or sfml_engine code; any description worth keeping is a short `/// <summary>` on the declaration; third-party headers (sqlite3, miniaudio) are untouched; builds pass on both platforms; reviewed (Mode 2 for the bulk part: dry-run, verify, apply)."
+  "body": "The user, 2026-11-29: banner blocks like the starred `CGame::has_hero_set ... ( Snoopy )` box and tombstones like `// draw_angel REMOVED - moved to Screen_OnGame` \"Should be shortened and removed to something sensible following Microsofts easily searchable comment with description as needed\" (d-080).\n\n| kind | measured 2026-11-29 (our code, third-party headers excluded) |\n|---|---|\n| starred banner blocks | 28 openings in 5 files: client game.cpp 5, global_def.h 2, server game.cpp 17, map.cpp 3, combat_manager.cpp 1 |\n| `//////` bar lines (old VC++ file headers) | 249 lines in 179 files |\n| tombstone candidates (`removed`, `moved to`, `deleted` in a `//` comment) | 102 hits; some are legitimate prose, so each needs a look |\n\n**Done when:** no starred banners, `//////` bars or tombstones remain in client, server, shared or sfml_engine code; any description worth keeping is a short `/// <summary>` on the declaration; third-party headers (sqlite3, miniaudio) are untouched; builds pass on both platforms; reviewed (Mode 2 for the bulk part: dry-run, verify, apply).\n\n**Committed, 2026-11-28 (pm):** 8a35b95e. Review PASS (Sonnet, read-only) with fixes applied; verify_comments_only: 0 code diffs. Builds verified: Windows, Linux server and client.\n"
 }
