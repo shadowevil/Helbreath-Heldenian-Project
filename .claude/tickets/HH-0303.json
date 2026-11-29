@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T21:58:10Z",
-  "updated": "2026-11-29T21:58:15Z",
+  "updated": "2026-11-29T22:10:01Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d07ed60c"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0288"
     ]
   },
-  "body": "On the first game tick, server game.cpp:10758-10795 (as of 2026-11-29) runs on_start_game_signal() and then re-creates every manager with new. The quest and crafting managers loaded at startup (game.cpp:1015-1025: 84 quests, 19 potions, crafting recipes) are replaced by empty ones and leaked. Result: no NPC ever offers a quest (search_for_quest -1 -> NpcTalk 104 'no critical situation'), every craft fails with 'not enough material' (CraftingFail 1), and potion brewing is likely empty too. Pre-existing since e9c2eacf (2026-02-13); not a protocol 5 regression. Live round 26 found it.\n\n**Done when:** the re-creation block is gone (set_game wiring kept), and a live round takes a quest from the Cityhall Officer and crafts CrystalWare from 3 Crystal.\n\nSource: round 26 tester report and researcher trace, 2026-11-29.\n"
+  "body": "On the first game tick, server game.cpp:10758-10795 (as of 2026-11-29) runs on_start_game_signal() and then re-creates every manager with new. The quest and crafting managers loaded at startup (game.cpp:1015-1025: 84 quests, 19 potions, crafting recipes) are replaced by empty ones and leaked. Result: no NPC ever offers a quest (search_for_quest -1 -> NpcTalk 104 'no critical situation'), every craft fails with 'not enough material' (CraftingFail 1), and potion brewing is likely empty too. Pre-existing since e9c2eacf (2026-02-13); not a protocol 5 regression. Live round 26 found it.\n\n**Done when:** the re-creation block is gone (set_game wiring kept), and a live round takes a quest from the Cityhall Officer and crafts CrystalWare from 3 Crystal.\n\nSource: round 26 tester report and researcher trace, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** d07ed60c. **Committed, 2026-11-29:** first-tick branch now only on_start_game_signal(); the 15 re-creations, duplicate wiring and array resets removed (every manager created once in the constructor). Same commit: HH-0304 notify and tester refusal, HH-0298 load repair. Review PASS (Opus). Builds verified Windows + Linux. Live check pending.\n"
 }
