@@ -4057,7 +4057,9 @@ bool CGame::load_player_data_from_db(int client_h)
 			m_client_list[client_h]->m_item_list[item.slot] = 0;
 			continue;
 		}
-		m_client_list[client_h]->m_item_list[item.slot]->m_instance.count = item.count;
+		// a non-stackable item is one unit; repair rows saved with count 0 (HH-0284)
+		m_client_list[client_h]->m_item_list[item.slot]->m_instance.count =
+			(item.count == 0 && !m_client_list[client_h]->m_item_list[item.slot]->is_stackable()) ? 1 : item.count;
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_type = item.touch_effect_type;
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value1 = item.touch_effect_value1;
 		m_client_list[client_h]->m_item_list[item.slot]->m_instance.touch_effect_value2 = item.touch_effect_value2;
@@ -4096,7 +4098,8 @@ bool CGame::load_player_data_from_db(int client_h)
 			m_client_list[client_h]->m_item_in_bank_list[item.slot] = 0;
 			continue;
 		}
-		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.count = item.count;
+		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.count =
+			(item.count == 0 && !m_client_list[client_h]->m_item_in_bank_list[item.slot]->is_stackable()) ? 1 : item.count;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_type = item.touch_effect_type;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value1 = item.touch_effect_value1;
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.touch_effect_value2 = item.touch_effect_value2;
