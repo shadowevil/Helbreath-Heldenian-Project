@@ -36,6 +36,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <optional>
 #include <format>
@@ -226,6 +227,7 @@ namespace hb::client
 		{"dialog_test", &agent_bridge::run_dialog_test, "action points pending stones item role progress items"},
 		{"motion_test", &agent_bridge::run_motion_test, "action dir run n allow_occupied resume dx dy short magic x y target_id attack_type move"},
 		{"entity_test", &agent_bridge::run_entity_test, "action object_id ms frame x y radius"},
+		{"send_packet", &agent_bridge::run_send_packet, "sub_type x y dir v1 v2 v3 v4 text msg_id msg_type hex"},
 	};
 
 	agent_bridge::agent_bridge()
@@ -2940,6 +2942,167 @@ namespace hb::client
 		result["music"] = audio.get_music_volume();
 		result["effects"] = audio.get_sound_volume();
 		result["persisted"] = false;
+		return true;
+	}
+
+	namespace
+	{
+		constexpr std::size_t send_packet_reply_bytes = 256; // the reply echoes at most this many bytes of what went out
+
+		// An integer argument that may use the whole range of a wire field; absent or null leaves 'out' (zero) alone
+		bool read_wide(const agent_bridge::json& args, const char* key, std::int64_t low, std::int64_t high,
+			std::int64_t& out, std::string& error)
+		{
+			const auto found = args.find(key);
+			if (found == args.end() || found->is_null())
+			{
+				return true;
+			}
+			const bool in_range = found->is_number_unsigned()
+				? found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
+				: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
+			if (!in_range)
+			{
+				error = std::format("'{}' must be an integer in {}..{}", key, low, high);
+				return false;
+			}
+			out = found->is_number_unsigned() ? static_cast<std::int64_t>(found->get<std::uint64_t>()) : found->get<std::int64_t>();
+			return true;
+		}
+
+		// Hex digits with optional whitespace between bytes; false on an odd digit count or a stray character
+		bool decode_hex(std::string_view text, std::vector<char>& bytes)
+		{
+			int high = -1;
+			for (const char c : text)
+			{
+				if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+				{
+					continue;
+				}
+				int digit = 0;
+				if (c >= '0' && c <= '9') digit = c - '0';
+				else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+				else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+				else return false;
+				if (high < 0)
+				{
+					high = digit;
+				}
+				else
+				{
+					bytes.push_back(static_cast<char>((high << 4) | digit));
+					high = -1;
+				}
+			}
+			return high < 0;
+		}
+
+		std::string encode_hex(const char* data, std::size_t size)
+		{
+			std::string text;
+			text.reserve(size * 2);
+			for (std::size_t i = 0; i < size; ++i)
+			{
+				text += std::format("{:02x}", static_cast<unsigned char>(data[i]));
+			}
+			return text;
+		}
+	}
+
+	// Exploit testing: one hand-built game packet through the live link (net_link::send, so framing, encryption and
+	// the link's own size cap apply). Two forms. Common: a CommandCommon packet from sub_type, x, y, dir, v1..v4 and
+	// text (a field left out is zero). Raw: msg_id, msg_type and hex, the payload after the 6-byte header
+	// (u32 msg_id + u16 msg_type, little-endian), which the bridge prepends.
+	bool agent_bridge::run_send_packet(const json&, const json& args, CGame& active_game, json& result, std::string& error)
+	{
+		const bool raw = args.contains("hex") || args.contains("msg_id") || args.contains("msg_type");
+		const bool common = args.contains("sub_type");
+		if (raw == common)
+		{
+			error = "give either sub_type (a CommandCommon packet) or msg_id, msg_type and hex (a raw packet), not both or neither";
+			return true;
+		}
+
+		std::vector<char> bytes;
+		if (common)
+		{
+			constexpr std::int64_t int32_low = std::numeric_limits<std::int32_t>::min();
+			constexpr std::int64_t int32_high = std::numeric_limits<std::int32_t>::max();
+			std::int64_t sub_type = 0, x = 0, y = 0, dir = 0, v1 = 0, v2 = 0, v3 = 0, v4 = 0;
+			if (!read_wide(args, "sub_type", 0, 65535, sub_type, error) || !read_wide(args, "x", -32768, 32767, x, error)
+				|| !read_wide(args, "y", -32768, 32767, y, error) || !read_wide(args, "dir", 0, 255, dir, error)
+				|| !read_wide(args, "v1", int32_low, int32_high, v1, error) || !read_wide(args, "v2", int32_low, int32_high, v2, error)
+				|| !read_wide(args, "v3", int32_low, int32_high, v3, error) || !read_wide(args, "v4", int32_low, int32_high, v4, error))
+			{
+				return true;
+			}
+			hb::net::PacketCommandCommonWithString pkt = hb::net::make_common_command_str(
+				static_cast<std::uint16_t>(sub_type), static_cast<std::int16_t>(x), static_cast<std::int16_t>(y),
+				static_cast<std::uint8_t>(dir));
+			pkt.v1 = static_cast<std::int32_t>(v1);
+			pkt.v2 = static_cast<std::int32_t>(v2);
+			pkt.v3 = static_cast<std::int32_t>(v3);
+			pkt.v4 = static_cast<std::int32_t>(v4);
+			const auto text = args.find("text");
+			if (text != args.end() && !text->is_null())
+			{
+				if (!text->is_string())
+				{
+					error = "'text' must be a string";
+					return true;
+				}
+				const std::string value = text->get<std::string>();
+				if (value.size() >= sizeof(pkt.text))
+				{
+					error = std::format("'text' is {} bytes; the field holds {} plus its terminator", value.size(), sizeof(pkt.text) - 1);
+					return true;
+				}
+				std::memcpy(pkt.text, value.data(), value.size());
+			}
+			const char* first = reinterpret_cast<const char*>(&pkt);
+			bytes.assign(first, first + sizeof(pkt));
+		}
+		else
+		{
+			std::int64_t msg_id = 0, msg_type = 0;
+			if (!read_wide(args, "msg_id", 0, std::numeric_limits<std::uint32_t>::max(), msg_id, error)
+				|| !read_wide(args, "msg_type", 0, 65535, msg_type, error))
+			{
+				return true;
+			}
+			if (!args.contains("msg_id") || !args.contains("msg_type") || !args.contains("hex") || !args["hex"].is_string())
+			{
+				error = "a raw packet needs 'msg_id', 'msg_type' and 'hex' (a string)";
+				return true;
+			}
+			hb::net::PacketHeader header{};
+			header.msg_id = static_cast<std::uint32_t>(msg_id);
+			header.msg_type = static_cast<std::uint16_t>(msg_type);
+			const char* first = reinterpret_cast<const char*>(&header);
+			bytes.assign(first, first + sizeof(header));
+			if (!decode_hex(args["hex"].get<std::string>(), bytes))
+			{
+				error = "'hex' must be an even number of hex digits (whitespace allowed)";
+				return true;
+			}
+			if (bytes.size() > static_cast<std::size_t>(hb::shared::limits::MsgBufferSize))
+			{
+				error = std::format("the packet is {} bytes; the client's cap is {}", bytes.size(), hb::shared::limits::MsgBufferSize);
+				return true;
+			}
+		}
+
+		if (!active_game.send_game_packet_raw(bytes.data(), static_cast<std::uint32_t>(bytes.size())))
+		{
+			error = "the packet was not sent: no open game link, or the link refused it";
+			return true;
+		}
+		const std::size_t shown = std::min(bytes.size(), send_packet_reply_bytes);
+		result["form"] = common ? "common" : "raw";
+		result["size"] = bytes.size();
+		result["bytes"] = encode_hex(bytes.data(), shown);
+		result["truncated"] = shown < bytes.size();
 		return true;
 	}
 

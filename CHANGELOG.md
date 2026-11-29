@@ -552,3 +552,4 @@ Fix (HH-0279, HH-0275): the bank works only at a warehouse, as in 2.20; a recall
 Internal (HH-0278): the tester menu is switched by one definition in build_flags.h (d-073); Contribution is no longer tester-only.
 Fix (HH-0275): potions and scrolls can be used at most once every 100 ms (d-076); the client waits 110 ms after each use so honest play is never refused.
 Cleanup (HH-0273, HH-0277): the dead repair-all-delete message is removed (d-075); a dead player's angel request is ignored.
+Internal (HH-0285): the Debug agent bridge can send a crafted game packet (hb_send_packet), for live exploit tests.

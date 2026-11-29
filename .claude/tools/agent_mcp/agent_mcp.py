@@ -1814,6 +1814,35 @@ TOOLS = [
 		},
 	},
 	{
+		"name": "hb_send_packet",
+		"description": "EXPLOIT TESTING ONLY (Debug client). Send one hand-built game packet through the client's live "
+		               "game connection (the normal send path: framing, encryption), to check the server refuses forged "
+		               "requests. Two forms. COMMON: give sub_type (the CommandCommon header msg_type) and optionally "
+		               "x, y, dir, v1..v4, text; a field left out is zero. RAW: give msg_id, msg_type and hex, where hex "
+		               "is the payload AFTER the 6-byte header (the client prepends u32 msg_id + u16 msg_type, "
+		               "little-endian); the whole packet is capped at 60000 bytes. Not both forms. Replies with the "
+		               "size and the first 256 bytes sent. A sent packet says nothing about the server's verdict: "
+		               "read it from the journal (hb_journal_drain) or the server log.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"sub_type": {"type": "integer", "description": "COMMON form: CommandCommon msg_type, 0..65535"},
+				"x": {"type": "integer", "description": "COMMON: player x on the wire, int16 (default 0)"},
+				"y": {"type": "integer", "description": "COMMON: player y on the wire, int16 (default 0)"},
+				"dir": {"type": "integer", "description": "COMMON: direction byte 0..255 (default 0)"},
+				"v1": {"type": "integer", "description": "COMMON: int32 (default 0)"},
+				"v2": {"type": "integer", "description": "COMMON: int32 (default 0)"},
+				"v3": {"type": "integer", "description": "COMMON: int32 (default 0)"},
+				"v4": {"type": "integer", "description": "COMMON: int32 after the text (default 0)"},
+				"text": {"type": "string", "description": "COMMON: the text field, at most 41 bytes (default empty)"},
+				"msg_id": {"type": "integer", "description": "RAW form: header msg_id, 0..4294967295"},
+				"msg_type": {"type": "integer", "description": "RAW: header msg_type, 0..65535"},
+				"hex": {"type": "string", "description": "RAW: payload after the header as hex digits, e.g. "
+				                                          "'01 02 ff'; empty for a header-only packet"},
+			},
+		},
+	},
+	{
 		"name": "hb_set_audio",
 		"description": "Set the client's live audio volumes: master / music / effects (whole numbers 0..100). With NO "
 		               "arguments it reads back. Replies with what is now set. It changes the running mixer only; "
@@ -2032,6 +2061,7 @@ TOOL_COMMANDS = {
 	"hb_walk_to": ("walk_to",),
 	"hb_close_window": ("close_window",),
 	"hb_set_audio": ("set_audio",),
+	"hb_send_packet": ("send_packet",),
 	"hb_frame_trace": ("frame_trace",),
 	"hb_inject": ("inject_message",),
 	"hb_cast_at": ("widgets", "widget_click", "journal_query", "get_state", "click"),
@@ -3219,7 +3249,7 @@ BATCH_ALLOWED = {
 	# The world tools: look up what is around (entities, a tile's pixel), act on it (click an entity, walk to a
 	# tile, set the sky), so "list, click, wait" is one call.
 	"hb_entities", "hb_click_entity", "hb_tile_to_screen", "hb_walk_to", "hb_set_time_of_day", "hb_set_audio",
-	"hb_light_clock", "hb_reload_lights", "hb_set_god", "hb_set_staff_tags", "hb_close_window", "hb_drag_slot", "hb_send_chat", "hb_cast_at", "hb_path_bench", "hb_inject", "hb_fishing_auto_strike",
+	"hb_light_clock", "hb_reload_lights", "hb_set_god", "hb_set_staff_tags", "hb_close_window", "hb_drag_slot", "hb_send_chat", "hb_send_packet", "hb_cast_at", "hb_path_bench", "hb_inject", "hb_fishing_auto_strike",
 	"hb_set_tab_width_cap", "hb_frame_trace",
 	# hb_press_bench is NOT here: a whole-registry bench outruns the batch's 180 s budget
 }
@@ -3254,6 +3284,7 @@ WORLD_TOOL_KEYS = {
 	"hb_walk_to": ("client", "x", "y", "wait", "timeout_ms"),
 	"hb_set_time_of_day": ("client", "t01"),
 	"hb_set_audio": ("client", "master", "music", "effects"),
+	"hb_send_packet": ("client", "sub_type", "x", "y", "dir", "v1", "v2", "v3", "v4", "text", "msg_id", "msg_type", "hex"),
 	"hb_frame_trace": ("client", "action", "capacity", "object_id", "max"),
 	"hb_light_clock": ("client", "seconds"),
 	"hb_reload_lights": ("client",),
@@ -3271,6 +3302,7 @@ WORLD_TOOL_KEYS = {
 	              "payload"),
 }
 AUDIO_VOLUME_KEYS = ("master", "music", "effects")
+SEND_PACKET_INT_KEYS = ("sub_type", "x", "y", "dir", "v1", "v2", "v3", "v4", "msg_id", "msg_type")
 ENTITY_KINDS = ("player", "npc", "creature", "item")
 # hb_entities replies at most this many rows unless `max` says otherwise (a busy map lists hundreds).
 ENTITIES_DEFAULT_MAX = 25
@@ -3385,6 +3417,16 @@ def world_tool_problem(tool, arguments):
 		for key in AUDIO_VOLUME_KEYS:
 			if key in arguments and (parse_int(arguments[key]) is None or not 0 <= parse_int(arguments[key]) <= 100):
 				return "hb_set_audio {} must be a whole number 0..100 (got {!r})".format(key, arguments[key])
+	if tool == "hb_send_packet":
+		common = "sub_type" in arguments
+		raw = any(key in arguments for key in ("msg_id", "msg_type", "hex"))
+		if common == raw:
+			return "hb_send_packet needs sub_type (common form) or msg_id, msg_type and hex (raw form), not both or neither"
+		if raw and not all(key in arguments for key in ("msg_id", "msg_type", "hex")):
+			return "hb_send_packet raw form needs msg_id, msg_type and hex"
+		for key in SEND_PACKET_INT_KEYS:
+			if key in arguments and parse_int(arguments[key]) is None:
+				return "hb_send_packet {} must be a whole number (got {!r})".format(key, arguments[key])
 	if tool == "hb_light_clock":
 		try:
 			parse_light_clock(arguments.get("seconds", "missing"))
@@ -4332,6 +4374,19 @@ def run_world_tool(name, arguments, target):
 		if error:
 			return tool_error(error)
 		text = "fishing auto strike {} (delay {} ms)".format(result.get("on"), result.get("delay_ms"))
+		return {"content": text_content(label(target) + text)}
+
+	if name == "hb_send_packet":
+		args = {key: parse_int(arguments[key]) for key in SEND_PACKET_INT_KEYS if key in arguments}
+		if "text" in arguments:
+			args["text"] = str(arguments["text"])
+		if "hex" in arguments:
+			args["hex"] = str(arguments["hex"])
+		result, error = require_bridge(target, "send_packet", args)
+		if error:
+			return tool_error(error)
+		text = "sent a {} packet, {} bytes{}: {}".format(
+			result.get("form"), result.get("size"), " (first 256 shown)" if result.get("truncated") else "", result.get("bytes"))
 		return {"content": text_content(label(target) + text)}
 
 	if name == "hb_set_audio":
