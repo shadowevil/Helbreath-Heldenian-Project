@@ -1,7 +1,7 @@
 {
   "id": "HH-0283",
   "summary": "W2 dead protocol ids deleted (d-075)",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T02:23:05Z",
-  "updated": "2026-11-29T02:23:05Z",
+  "updated": "2026-11-29T03:28:57Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "00b63588"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0266"
     ]
   },
-  "body": "W2 part 1: delete the dead protocol ids in both directions, per user ruling d-075 (\"Delete all dead ids\").\n\nThe lists are in `.claude/design/plans/protocol-authority-audit/client-to-server.md` (finding 21, finding 11, and the rows marked dead) and in `server-to-client.md` (the rows marked dead).\n\nExcluded: the city-hall teleport ids (0x0EA03202, 0x0EA03203, 0x0EA03204). HH-0280 restores them as a 2.20 mechanism.\n\n**Done when:**\n- every listed id, together with its struct, sender, case and handler, is removed on both sides;\n- no other wire value changes, so no protocol bump is needed;\n- builds pass on both platforms;\n- the change is reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2)."
+  "body": "W2 part 1: delete the dead protocol ids in both directions, per user ruling d-075 (\"Delete all dead ids\").\n\nThe lists are in `.claude/design/plans/protocol-authority-audit/client-to-server.md` (finding 21, finding 11, and the rows marked dead) and in `server-to-client.md` (the rows marked dead).\n\nExcluded: the city-hall teleport ids (0x0EA03202, 0x0EA03203, 0x0EA03204). HH-0280 restores them as a 2.20 mechanism.\n\n**Done when:**\n- every listed id, together with its struct, sender, case and handler, is removed on both sides;\n- no other wire value changes, so no protocol bump is needed;\n- builds pass on both platforms;\n- the change is reviewed.\n\nPlan: `.claude/design/plans/protocol-authority-audit.md` (W2).\n\n**Committed, 2026-11-28 (pm):** 00b63588, after an Opus review PASS plus the three cleanups it suggested. Builds verified on Windows and Linux (editor). Kept on purpose:\n- SetItem, which is live as an event type;\n- AngelFailed;\n- the teleport ids 0x0EA03202-05, for HH-0280;\n- the command-hall dead UI and m_construct_loc, for HH-0263.\nNo wire value changed, so no protocol bump is needed.\n"
 }
