@@ -5,6 +5,10 @@
 #include <cstdio>
 
 using namespace hb::shared::net;
+/// <summary>Restores HP, MP, SP and hunger to full for the named player, or for the GM when no name is given.</summary>
+/// <tags>gm command, hp, mp, sp, hunger</tags>
+/// <remarks>Refuses a dead target: 2.20 has no GM /regen and no revive path, so a dead player stays killed on the server
+/// (m_is_killed) until a respawn, and restoring HP would leave it dead and rejecting every motion (HH-0244).</remarks>
 bool GameCmdRegen::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -25,8 +29,6 @@ bool GameCmdRegen::execute(CGame* game, int client_h, const char* args)
 	if (game->m_client_list[target_h] == nullptr)
 		return true;
 
-	// 2.20 has no GM /regen and no revive path; a dead player stays killed on the server (m_is_killed) until a
-	// respawn, so restoring HP here would leave it dead and rejecting every motion (HH-0244)
 	if (game->m_client_list[target_h]->m_is_killed)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Target is dead; /regen does not revive.");

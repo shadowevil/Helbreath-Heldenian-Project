@@ -93,7 +93,6 @@ void Screen_Quit::on_initialize()
 		hb::logger::error("Exit panel art not loaded: {}", panel_path);
 	update_layout();
 
-    // Close game socket
     m_game->game_link().close();
 }
 
@@ -151,7 +150,6 @@ void Screen_Quit::on_update()
     // After 3 seconds, allow input to skip
     if (elapsed >= INPUT_ACTIVE_MS)
     {
-        // Handle escape/enter to quit
         if (hb::shared::input::is_key_pressed(KeyCode::Escape) || hb::shared::input::is_key_pressed(KeyCode::Enter))
         {
             m_game->change_game_mode(GameMode::Null);
@@ -159,7 +157,6 @@ void Screen_Quit::on_update()
             return;
         }
 
-        // Check for mouse click
         if (hb::shared::input::is_mouse_button_pressed(MouseButton::Left))
         {
             m_game->change_game_mode(GameMode::Null);

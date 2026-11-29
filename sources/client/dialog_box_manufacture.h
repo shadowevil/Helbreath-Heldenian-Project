@@ -26,14 +26,15 @@ private:
 	void draw_crafting_in_progress(short sX, short sY);
 	void reset_item_slots();
 
-	// The recipe modes read the selected display slot, which a recipe rebuild can clear while the
-	// dialog is open; with the slot empty (or m_progress out of range) go back to the list (HH-0073)
+	/// <summary>Goes back to the list when the recipe modes' selected display slot is empty or m_progress is out of range.</summary>
+	/// <tags>recipe, mode</tags>
+	/// <remarks>A recipe rebuild can clear the selected slot while the dialog is open (HH-0073).</remarks>
 	void leave_recipe_mode_if_slot_empty();
 
-	// Press helpers
 	bool check_slot_item_click(int slotIndex, int itemIdx, int drawX, int drawY);
 
-	// Item drop helper: Tries to add item to first empty slot, returns true if successful
+	/// <summary>Item drop helper: tries to add the item to the first empty slot; true on success.</summary>
+	/// <tags>slot, drop</tags>
 	bool try_add_item_to_slot(int item_id, bool updateBuildStatus);
 
 	// Hit-test rects (dialog-relative, adj offsets baked in)

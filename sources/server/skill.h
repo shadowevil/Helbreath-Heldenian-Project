@@ -1,5 +1,3 @@
-// skill.h: interface for the CSkill class.
-
 #pragma once
 
 

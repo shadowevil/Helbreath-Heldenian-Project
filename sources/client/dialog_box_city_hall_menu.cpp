@@ -47,7 +47,6 @@ void DialogBox_CityHallMenu::on_draw()
 
 void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x)
 {
-	// Citizenship request
 	if (player().m_citizen == false)
 	{
 		if (mouse_in(link_citizenship))
@@ -58,7 +57,6 @@ void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x
 	else
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 70, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU1, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
 
-	// Reward gold
 	if (player().m_reward_gold > 0)
 	{
 		if (mouse_in(link_reward_gold))
@@ -69,7 +67,6 @@ void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x
 	else
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU4, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
 
-	// Hero's Items
 	if ((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10))
 	{
 		if (mouse_in(link_hero_items))
@@ -80,7 +77,6 @@ void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x
 	else
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 120, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU8, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
 
-	// Cancel quest
 	if (m_game->on_game()->m_quest.quest_type != 0)
 	{
 		if (mouse_in(link_cancel_quest))
@@ -91,7 +87,6 @@ void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x
 	else
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 145, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU11, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
 
-	// Change playmode
 	if ((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0))
 	{
 		if (player().m_hunter == true)
@@ -114,7 +109,6 @@ void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x
 	else
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
 
-	// Teleport menu
 	if ((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0))
 	{
 		if (mouse_in(link_teleport))
@@ -125,7 +119,6 @@ void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x
 	else
 		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 195, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
 
-	// Change crusade role
 	if (m_game->on_game()->m_is_crusade_mode && player().m_citizen)
 	{
 		if (mouse_in(link_crusade_role))
@@ -429,7 +422,6 @@ bool DialogBox_CityHallMenu::on_click()
 
 bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 {
-	// Citizenship request
 	if (mouse_in(link_citizenship))
 	{
 		if (player().m_citizen == true) return false;
@@ -438,7 +430,6 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		return true;
 	}
 
-	// Reward gold
 	if (mouse_in(link_reward_gold))
 	{
 		if (player().m_reward_gold <= 0) return false;
@@ -447,7 +438,6 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		return true;
 	}
 
-	// Hero items
 	if (mouse_in(link_hero_items))
 	{
 		if (player().m_enemy_kill_count < 100) return false;
@@ -456,7 +446,6 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		return true;
 	}
 
-	// Cancel quest
 	if (mouse_in(link_cancel_quest))
 	{
 		if (m_game->on_game()->m_quest.quest_type == 0) return false;
@@ -465,7 +454,6 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		return true;
 	}
 
-	// Change playmode
 	if (mouse_in(link_change_playmode))
 	{
 		if (m_game->on_game()->m_is_crusade_mode) return false;
@@ -477,7 +465,6 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		return true;
 	}
 
-	// Teleport menu
 	if (mouse_in(link_teleport))
 	{
 		m_mode = mode::teleport_menu;
@@ -493,7 +480,6 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 		return true;
 	}
 
-	// Crusade job
 	if (mouse_in(link_crusade_role))
 	{
 		if (m_game->on_game()->m_is_crusade_mode == false) return false;
@@ -509,7 +495,6 @@ bool DialogBox_CityHallMenu::on_click_mode1(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Yes button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		{
@@ -523,7 +508,6 @@ bool DialogBox_CityHallMenu::on_click_mode1(short sX, short sY)
 		return true;
 	}
 
-	// No button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_mode = mode::main_menu;
@@ -538,7 +522,6 @@ bool DialogBox_CityHallMenu::OnClickMode3_4(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// OK button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_mode = mode::main_menu;
@@ -552,7 +535,6 @@ bool DialogBox_CityHallMenu::on_click_mode5(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Yes button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_game->send_game_packet(hb::net::make_common_command(CommonType::ReqGetRewardMoney, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
@@ -561,7 +543,6 @@ bool DialogBox_CityHallMenu::on_click_mode5(short sX, short sY)
 		return true;
 	}
 
-	// No button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_mode = mode::main_menu;
@@ -581,7 +562,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 	if (m_game->m_cur_focus < 1 || m_game->m_char_list[m_game->m_cur_focus - 1] == nullptr)
 		return false;
 
-	// Hero's Cape
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 95) && (mouse_y <= sY + 110))
 	{
 		if (player().m_aresden == true) req_hero_item_id = 400;
@@ -593,7 +573,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	// Hero's Helm
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 125) && (mouse_y <= sY + 140))
 	{
 		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 403;
@@ -607,7 +586,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	// Hero's Cap
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 155) && (mouse_y <= sY + 170))
 	{
 		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 407;
@@ -621,7 +599,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	// Hero's Armor
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 185) && (mouse_y <= sY + 200))
 	{
 		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 411;
@@ -635,7 +612,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	// Hero's Robe
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 215) && (mouse_y <= sY + 230))
 	{
 		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 415;
@@ -649,7 +625,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	// Hero's Hauberk
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 245) && (mouse_y <= sY + 260))
 	{
 		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 419;
@@ -663,7 +638,6 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	// Hero's Leggings
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 275) && (mouse_y <= sY + 290))
 	{
 		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 423;
@@ -684,7 +658,6 @@ bool DialogBox_CityHallMenu::on_click_mode8(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Yes button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_game->send_game_packet(hb::net::make_common_command(CommonType::RequestCancelQuest, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
@@ -693,7 +666,6 @@ bool DialogBox_CityHallMenu::on_click_mode8(short sX, short sY)
 		return true;
 	}
 
-	// No button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_mode = mode::main_menu;
@@ -708,7 +680,6 @@ bool DialogBox_CityHallMenu::on_click_mode9(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Yes button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_game->send_game_packet(hb::net::make_common_command(CommonType::RequestHuntMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
@@ -717,7 +688,6 @@ bool DialogBox_CityHallMenu::on_click_mode9(short sX, short sY)
 		return true;
 	}
 
-	// No button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_mode = mode::main_menu;
@@ -757,7 +727,6 @@ bool DialogBox_CityHallMenu::on_click_mode11(short sX, short sY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Yes button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		{
@@ -770,7 +739,6 @@ bool DialogBox_CityHallMenu::on_click_mode11(short sX, short sY)
 		return true;
 	}
 
-	// No button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
 		m_mode = mode::hero_items;

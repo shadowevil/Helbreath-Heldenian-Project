@@ -13,7 +13,6 @@ void focus_manager::collect_focusable(control* root)
 
 void focus_manager::build(control* root, const std::vector<int>& explicit_order)
 {
-	// Clear old focus
 	if (m_focus_index >= 0 && m_focus_index < static_cast<int>(m_controls.size()))
 	{
 		m_controls[m_focus_index]->set_focused(false);
@@ -61,7 +60,6 @@ void focus_manager::update(const input_state& input, const input_state& prev_inp
 {
 	if (m_controls.empty()) return;
 
-	// Edge detection
 	bool tab_pressed = input.key_tab && !prev_input.key_tab;
 	bool up_pressed = input.key_up && !prev_input.key_up;
 	bool down_pressed = input.key_down && !prev_input.key_down;
@@ -69,7 +67,6 @@ void focus_manager::update(const input_state& input, const input_state& prev_inp
 	bool right_pressed = m_horizontal_nav && input.key_right && !prev_input.key_right;
 	bool mouse_clicked = input.mouse_left_down && !prev_input.mouse_left_down;
 
-	// Navigation delta from key presses
 	int nav_delta = 0;
 
 	if (tab_pressed)
@@ -90,7 +87,6 @@ void focus_manager::update(const input_state& input, const input_state& prev_inp
 		m_repeat_direction = 1;
 		m_repeat_next_ms = time_ms + repeat_initial_ms;
 	}
-	// Key repeat while held
 	else if (m_repeat_direction != 0)
 	{
 		bool key_still_held = false;
@@ -117,7 +113,6 @@ void focus_manager::update(const input_state& input, const input_state& prev_inp
 	if (nav_delta != 0)
 		advance(nav_delta);
 
-	// Click to focus
 	if (mouse_clicked)
 	{
 		for (int i = 0; i < static_cast<int>(m_controls.size()); ++i)
@@ -136,7 +131,6 @@ void focus_manager::update(const input_state& input, const input_state& prev_inp
 		}
 	}
 
-	// Hover to focus
 	if (hover_focus && !mouse_clicked)
 	{
 		for (int i = 0; i < static_cast<int>(m_controls.size()); ++i)

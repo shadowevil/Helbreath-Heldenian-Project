@@ -48,7 +48,6 @@ void DialogBox_ChatHistory::handle_scroll_input(const hb::client::kit_dialog& ki
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	// Mouse wheel scrolling
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ChatHistory)
 	{
 		short wheel_delta = hb::shared::input::get_mouse_wheel_delta();
@@ -58,7 +57,6 @@ void DialogBox_ChatHistory::handle_scroll_input(const hb::client::kit_dialog& ki
 		}
 	}
 
-	// Scroll bar dragging
 	if ((lb != 0) && (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ChatHistory))
 	{
 		// Kit groove: the thumb's centre follows the cursor (the inverse of its draw placement); the
@@ -123,7 +121,6 @@ void DialogBox_ChatHistory::draw_chat_messages(short sX, short sY)
 
 bool DialogBox_ChatHistory::on_click()
 {
-	// Chat history dialog has no click actions - scrolling is handled in on_draw
 	return false;
 }
 

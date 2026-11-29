@@ -25,7 +25,7 @@ namespace
 		std::snprintf(dest, destSize, "%s", reinterpret_cast<const char*>(text));
 	}
 
-	// Parse comma-separated waypoint indices into a char array
+	/// <summary>Parses comma-separated waypoint indices into a char array.</summary>
 	void ParseWaypointList(const char* waypointStr, char* waypointArray, int maxWaypoints)
 	{
 		std::memset(waypointArray, -1, maxWaypoints);
@@ -324,7 +324,6 @@ bool load_map_spot_mob_generators(hb::server::db::content_source& db, const char
 			stmt->column_int(4),
 			stmt->column_int(5));
 
-		// Parse waypoints for type 2
 		char waypointStr[256] = {};
 		CopyColumnText(*stmt, 6, waypointStr, sizeof(waypointStr));
 		ParseWaypointList(waypointStr, map->m_spot_mob_generator[idx].waypoints, 10);
@@ -591,8 +590,7 @@ bool load_map_item_events(hb::server::db::content_source& db, const char* map_na
 		map->m_item_event_list[idx].total_num = stmt->column_int(3);
 		map->m_item_event_list[idx].month = stmt->column_int(4);
 		map->m_item_event_list[idx].day = stmt->column_int(5);
-		// event_type (column 6) is not stored in CMap struct
-		// mob_list (column 7) could be parsed into separate mob fields if needed
+		// event_type (column 6) and mob_list (column 7) are not stored in the CMap
 		map->m_total_item_events++;
 	}
 
@@ -678,8 +676,6 @@ bool load_map_heldenian_gate_doors(hb::server::db::content_source& db, const cha
 
 bool load_map_npcs(hb::server::db::content_source& db, const char* map_name, CMap* map)
 {
-	// NPCs are handled differently - they are spawned by CGame, not stored in CMap directly
-	// This function is a placeholder for future NPC spawning from database
 	return true;
 }
 
@@ -760,14 +756,12 @@ bool load_map_config(hb::server::db::content_source& db, const char* map_name, C
 		return false;
 	}
 
-	// Load all components
 	if (!load_map_base_settings(db, map_name, map))
 	{
 		hb::logger::log("MapInfo SQLite: failed to load base settings for map {}", map_name);
 		return false;
 	}
 
-	// Load child tables - these are non-critical, log but don't fail
 	load_map_teleport_locations(db, map_name, map);
 	load_map_initial_points(db, map_name, map);
 	load_map_waypoints(db, map_name, map);

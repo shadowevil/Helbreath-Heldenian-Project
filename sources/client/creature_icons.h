@@ -23,13 +23,18 @@ namespace hb::client
 		creature_icons();
 		~creature_icons();
 
-		// Loads <sprite_dir>/mapkit/creatures.{json,png}; false (and empty) on any missing or bad file
+		/// <summary>Loads &lt;sprite_dir&gt;/mapkit/creatures.json and creatures.png; returns false, leaving the set
+		/// empty, when either file is missing or bad.</summary>
+		/// <tags>map kit, guide map</tags>
 		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir);
+
+		/// <summary>Frees the sheet and forgets every icon.</summary>
 		void unload();
 		bool is_loaded() const { return m_sheet != nullptr; }
 
-		// Draws the icon for npc_id fitted into a box_size square centred on (centre_x, centre_y),
-		// never enlarged. Draws nothing for an unknown id.
+		/// <summary>Draws the icon for npc_id fitted into a box_size square centred on (centre_x, centre_y),
+		/// never enlarged. Draws nothing for an unknown id.</summary>
+		/// <tags>map kit, guide map, monster event</tags>
 		void draw(hb::shared::render::IRenderer& renderer, int npc_id, float centre_x, float centre_y, float box_size) const;
 
 	private:

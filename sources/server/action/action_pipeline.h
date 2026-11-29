@@ -52,8 +52,9 @@ struct motion_request
 // desync). The pipeline then sends the reject and the NullAction broadcast (motion_reply::reject_step).
 constexpr int move_blocked = 3;
 
-// Runs one request for client_h, which must exist, be initialised and be alive. client_h may be disconnected on
-// return (socket error, gross abuse).
+/// <summary>Runs one request for client_h, which must exist, be initialised and be alive.</summary>
+/// <tags>motion, action budget</tags>
+/// <remarks>client_h may be disconnected on return (socket error, gross abuse).</remarks>
 void handle_motion(CGame& game, int client_h, motion_request request);
 
 // What an NPC attack does after its broadcast.
@@ -79,33 +80,41 @@ struct npc_attack_request
 	short magic_type = -1;    // magic: the spell
 };
 
-// A swing or shot: calculate_attack_effect on the target at (target_x, target_y), shown at (shown_x, shown_y).
+/// <summary>A swing or shot: calculate_attack_effect on the target at (target_x, target_y), shown at (shown_x, shown_y).</summary>
+/// <tags>npc, attack</tags>
 constexpr npc_attack_request npc_swing(short shown_x, short shown_y, short attack_type, short target_h, char target_type,
 	short target_x, short target_y)
 {
 	return {shown_x, shown_y, attack_type, npc_resolve::attack_effect, target_h, target_type, target_x, target_y};
 }
 
-// A cast: shown as an Attack of type 1 at (shown_x, shown_y), then the spell at (target_x, target_y).
+/// <summary>A cast: shown as an Attack of type 1 at (shown_x, shown_y), then the spell at (target_x, target_y).</summary>
+/// <tags>npc, magic, attack</tags>
 constexpr npc_attack_request npc_cast(short shown_x, short shown_y, short target_x, short target_y, short magic_type)
 {
 	return {shown_x, shown_y, 1, npc_resolve::magic, 0, 0, target_x, target_y, magic_type};
 }
 
-// Shown only.
+/// <summary>Builds an NPC attack request that is shown only, with no swing or spell resolved.</summary>
+/// <tags>npc, attack</tags>
 constexpr npc_attack_request npc_show(short shown_x, short shown_y, short attack_type)
 {
 	return {shown_x, shown_y, attack_type, npc_resolve::none};
 }
 
-// Steps npc_h one tile toward dir; the AI has picked a free tile (get_next_move_dir). npc_h must exist.
+/// <summary>Steps npc_h one tile toward dir; the AI has picked a free tile (get_next_move_dir).</summary>
+/// <tags>npc, motion</tags>
+/// <remarks>npc_h must exist.</remarks>
 void npc_move(CGame& game, int npc_h, hb::shared::direction::direction dir);
 
-// Shows the NPC's attack, then resolves it. npc_h must exist.
+/// <summary>Shows the NPC's attack, then resolves it.</summary>
+/// <tags>npc, attack</tags>
+/// <remarks>npc_h must exist.</remarks>
 void npc_attack(CGame& game, int npc_h, const npc_attack_request& request);
 
-// Knocks npc_h one tile toward dir (a hit's reaction, not an AI motion: moved only, no action_started), shown as a
-// Move as in 3.82. The caller has checked the tile is free and keeps its own dice picks. npc_h must exist.
+/// <summary>Knocks npc_h one tile toward dir (a hit's reaction, not an AI motion: moved only, no action_started), shown as a Move as in 3.82.</summary>
+/// <tags>npc, knockback</tags>
+/// <remarks>The caller has checked the tile is free and keeps its own dice picks. npc_h must exist.</remarks>
 void npc_knockback(CGame& game, int npc_h, hb::shared::direction::direction dir);
 
 } // namespace hb::server::action

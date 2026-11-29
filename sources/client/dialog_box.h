@@ -72,11 +72,15 @@ namespace kit_layout
 	constexpr hb::client::kit_point change_password_size{334, 256};
 }
 
-// The kit part names a kit_frame style stands for (for a kit_dialog a dialog or screen builds itself)
+/// <summary>The kit part names a kit_frame style stands for (for a kit_dialog a dialog or screen builds
+/// itself).</summary>
+/// <tags>panel kit, frame style, dialog frame</tags>
 const hb::client::panel_style& kit_frame_style(kit_frame::type style);
-// The notice box as a plain kit frame (the original's ruined city is dropped, user ruling; HH-0066) with its
-// sunken panel at (x, y). A non-empty title is drawn over the panel as the kit title (no flourishes), its ink
-// middle title_y px below the frame top (HH-0077)
+/// <summary>The notice box as a plain kit frame (the original's ruined city is dropped, user ruling;
+/// HH-0066) with its sunken panel at (x, y).</summary>
+/// <tags>panel kit, notice box, dialog frame</tags>
+/// <remarks>A non-empty title is drawn over the panel as the kit title (no flourishes), its ink middle title_y px
+/// below the frame top (HH-0077).</remarks>
 void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::string_view title = {}, int title_y = 0);
 
 class CGame;
@@ -98,32 +102,31 @@ public:
 	IDialogBox(DialogBoxId::Type id, CGame* game);
 	virtual ~IDialogBox() = default;
 
-	// --- Core virtual methods (no mouse params — use hb::shared::input) ---
+	// No mouse params: handlers read the cursor from hb::shared::input
 	virtual void on_draw() = 0;
 	virtual bool on_click() = 0;
 
-	// Optional virtual methods - override as needed
 	virtual void on_update() {}  // Called once per frame for enabled dialogs
 	virtual bool on_double_click() { return false; }
 
-	// Called on mouse button down within dialog bounds
+	/// <summary>Called on mouse button down within the dialog's bounds; the result decides whether the press may
+	/// start a drag.</summary>
+	/// <tags>mouse press, dialog drag, item selection</tags>
 	virtual PressResult on_press() { return PressResult::Normal; }
 
 	virtual bool on_item_drop() { return false; }  // Item dropped on dialog
 	virtual bool on_enable(int type, int64_t v1, int v2, const char* string) { return true; }
 	virtual bool on_disable() { return true; }
 
-	// --- Behavioral flags (override in subclasses) ---
 	virtual bool is_draggable() const { return true; }
 	virtual bool cancels_text_input_on_enable() const { return true; }
-	// False while the dialog draws nothing: the manager then skips it for every mouse hit-test, so
-	// its area behaves as world (click, double-click, press, right-click, drop)
+	/// <summary>False while the dialog draws nothing: the manager then skips it for every mouse hit-test, so
+	/// its area behaves as world (click, double-click, press, right-click, drop).</summary>
+	/// <tags>hit-testing, mouse, click-through</tags>
 	virtual bool is_hit_testable() const { return true; }
 
-	// --- Manager injection (called by DialogBoxManager::register_dialog_box) ---
 	void set_manager(DialogBoxManager& mgr) { m_manager = &mgr; }
 
-	// --- Common state ---
 	DialogBoxId::Type get_id() const { return m_id; }
 	bool is_enabled() const { return m_enabled; }
 	void set_enabled(bool enabled) { m_enabled = enabled; }
@@ -134,38 +137,52 @@ public:
 	bool m_can_close_on_right_click = true;
 
 protected:
-	// Returns true if mouse cursor is inside the rect (relative to dialog position)
+	/// <summary>Returns true when the mouse cursor is inside the rect, given relative to the dialog's position.</summary>
+	/// <tags>mouse, hit-testing</tags>
 	bool mouse_in(const ui_rect& r) const;
 
-	// Helper methods - delegate to CGame
 	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
 	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // CGame::draw_text_button
-	// A plain panel-kit frame of w x h at (x, y). transparent = the dialog transparency setting's 0.25 opacity
+	/// <summary>Draws a plain panel-kit frame of w x h at (x, y); transparent applies the dialog transparency
+	/// setting's 0.25 opacity.</summary>
+	/// <tags>panel kit, dialog frame, transparency</tags>
 	void draw_kit_background(kit_frame::type style, int x, int y, int w, int h, bool transparent = false);
-	// A tall 258x339 kit frame, title and sunken list panel. title_frame names the title by the old Text
-	// sprite strip's frame number (-1 = none; 11 Item for Sale, 10 Repair Item, 21 Items In Storage, 1 Skills,
-	// 4 Quest, 3 Party Menu, 18 Cityhall Menu, 19 Guild Menu, 2 Level up Setting, 5 Item Upgrade)
+	/// <summary>Draws a tall 258x339 kit frame with its title and sunken list panel. title_frame names the title by
+	/// the old Text sprite strip's frame number (-1 none; 11 Item for Sale, 10 Repair Item, 21 Items In
+	/// Storage, 1 Skills, 4 Quest, 3 Party Menu, 18 Cityhall Menu, 19 Guild Menu, 2 Level up
+	/// Setting, 5 Item Upgrade).</summary>
+	/// <tags>panel kit, tall dialog, dialog title, list panel</tags>
 	void draw_tall_frame(tall_frame::type style, int x, int y, int title_frame = -1,
 		tall_panel::type panel = tall_panel::full);
-	// The crusade map dialogs' frame (commander, constructor, soldier): a plain gold-cornered kit frame, the
-	// title named by the old Text strip's frame number (15 Commander Menu, 16 Constructor Menu, 17 Soldier
-	// Menu) and the sunken status bar. transparent = dialog transparency
+	/// <summary>Draws the crusade map dialogs' frame (commander, constructor, soldier): a plain gold-cornered kit
+	/// frame with the sunken status bar, the title named by the old Text strip's frame number (15 Commander Menu,
+	/// 16 Constructor Menu, 17 Soldier Menu). transparent applies the dialog transparency setting.</summary>
+	/// <tags>crusade, commander, panel kit, dialog frame</tags>
 	void draw_crusade_frame(int title_frame, int x, int y, bool transparent);
-	// The level-up and majestic dialogs' stat table on a tall frame at (x, y): the unlit +/- buttons at
-	// (195, 127 + 19 * row) (the old Game4 frame 4, HH-0094); its value boxes come with their values below
+	/// <summary>Draws the level-up and majestic dialogs' stat table on a tall frame at (x, y): the unlit +/-
+	/// buttons at (195, 127 + 19 * row) (the old Game4 frame 4, HH-0094). The value boxes are drawn with their
+	/// values by draw_stat_value.</summary>
+	/// <tags>level up, majestic, stat table, plus minus buttons</tags>
 	void draw_stat_table(int x, int y);
-	// One stat-table value: its sunken box (the old frame 4's, one px above text_y) and the text in the default
-	// font. A value too long for the box widens it, never past the neighbours (dialog at x, y; text_y relative)
+	/// <summary>Draws one stat-table value: its sunken box (the old frame 4's, one px above text_y) and the text
+	/// in the default font. A value too long for the box widens it, never past the neighbours. The dialog is at
+	/// (x, y) and text_y is relative to it.</summary>
+	/// <tags>level up, majestic, stat table, value box</tags>
 	void draw_stat_value(int x, int y, stat_box::type box, int text_y, const char* text,
 		hb::client::dialog_text::role::type role);
-	// A tall dialog's scrollbar at the original 274 px thumb travel: the kit groove and thumb at pos (0..1, clamped)
+	/// <summary>Draws a tall dialog's scrollbar at the original 274 px thumb travel: the kit groove and thumb at
+	/// pos (0..1, clamped).</summary>
+	/// <tags>scrollbar, tall dialog, panel kit</tags>
 	void draw_tall_scrollbar(int x, int y, float pos);
 	void put_string(int iX, int iY, const char* string, const hb::shared::render::Color& color);
 	void put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::render::Color& color);
-	// The same in a named dialog text style (colour + drop shadow, dialog_text_styles.h, d-046)
+	/// <summary>The same in a named dialog text style (colour and drop shadow, dialog_text_styles.h, d-046).</summary>
+	/// <tags>dialog text, text style, drop shadow</tags>
 	void put_string(int iX, int iY, const char* string, hb::client::dialog_text::role::type role);
 	void put_aligned_string(int x1, int x2, int iY, const char* string, hb::client::dialog_text::role::type role = hb::client::dialog_text::role::value);
-	// A special colour (an item's rarity name) with the drop shadow: pass TextStyle::with_drop_shadow(colour)
+	/// <summary>Draws text in a special colour (an item's rarity name) with the drop shadow: pass
+	/// TextStyle::with_drop_shadow(colour).</summary>
+	/// <tags>dialog text, text style, drop shadow, item rarity</tags>
 	void put_string(int iX, int iY, const char* string, const hb::shared::text::TextStyle& style);
 	void put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::text::TextStyle& style);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
@@ -178,17 +195,14 @@ protected:
 	}
 	void set_default_rect(short sX, short sY, short size_x, short size_y);
 
-	// Dialog management helpers
 	void enable_dialog_box(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
 	void disable_dialog_box(DialogBoxId::Type id);
 	void disable_this_dialog();
 
-	// Inter-dialog communication
 	IDialogBox* get_dialog_box(DialogBoxId::Type id);
 	template<typename T>
 	T* get_dialog_box_as(DialogBoxId::Type id) { return static_cast<T*>(get_dialog_box(id)); }
 
-	// Player access via manager
 	CPlayer& player() const;
 	DialogBoxManager& manager() const { return *m_manager; }
 

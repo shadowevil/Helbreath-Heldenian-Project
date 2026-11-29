@@ -141,13 +141,10 @@ public:
 	template<typename T>
 	T* get_active_screen_as() { return GameModeManager::get_active_screen_as<T>(); }
 
-	// Convenience accessor — routes through the active Screen_OnGame
+	// Routes through the active Screen_OnGame
 	DialogBoxManager& get_dialog_box_manager();
-	// Convenience accessor — routes through the active Screen_OnGame gameplay state
 	Screen_OnGame* on_game();
 
-
-	// Connect to the game server using stored connection info
 	void connect_to_game_server();
 
 	// --- application overrides ---
@@ -160,7 +157,6 @@ public:
 	void on_key_event(KeyCode key, bool pressed) override;
 	bool on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	                   uint32_t message, uintptr_t wparam, intptr_t lparam) override;
-	// CLEROTH - AURAS
 	/// <summary>Draws the buff auras around a player, such as defense shield and protection from magic or arrow.</summary>
 	/// <tags>aura, defense shield, magic protection, protection from arrow</tags>
 	void check_active_aura(short sX, short sY, uint32_t time, short owner_type);
@@ -190,16 +186,23 @@ public:
 	void grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties);
 	void meteor_strike_coming(int code);
 
-	// A text button of the old Button sheet from the panel kit: the frame picks the label, size, placement offset
-	// and hover state (button_frames.h), (sX, sY) is where the old frame was drawn. Not a sprite draw.
+	/// <summary>Draws a text button of the old Button sheet from the panel kit; not a sprite draw.</summary>
+	/// <tags>button, panel kit, ui, text button</tags>
+	/// <param name="sX">With sY, where the old frame was drawn.</param>
+	/// <param name="frame">Picks the label, size, placement offset and hover state (button_frames.h).</param>
 	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);
-	// The same button drawn into r instead of the frame's own place and size (the label keeps the kit's size)
+	/// <summary>Draws the same button into r instead of the frame's own place and size; the label keeps the kit's size.</summary>
+	/// <tags>button, panel kit, ui, text button</tags>
 	void draw_text_button_in(int frame, const hb::client::kit_rect& r, bool is_trans = false);
 	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
-	// Loads the panel kit (<sprites>/panelkit) and the HUD kit (<sprites>/hudkit); false, logged, when either is
-	// missing or bad. Screen_Loading calls it once and treats false as a fatal load error.
+	/// <summary>Loads the panel kit (sprites/panelkit) and the HUD kit (sprites/hudkit).</summary>
+	/// <tags>panel kit, hud kit, ui, loading</tags>
+	/// <returns>False, logged, when either is missing or bad.</returns>
+	/// <remarks>Screen_Loading calls it once and treats false as a fatal load error.</remarks>
 	bool load_ui_kits();
-	// The required kits, loaded by load_ui_kits before any screen draws; std::logic_error if used before that
+	/// <summary>Returns the required kits loaded by load_ui_kits before any screen draws.</summary>
+	/// <tags>panel kit, hud kit, ui</tags>
+	/// <exception cref="std::logic_error">Thrown when used before load_ui_kits.</exception>
 	hb::client::panel_kit& get_panel_kit();
 	hb::client::copyright_notice& get_copyright_notice();   // the front-end screens' copyright lines (HH-0088)
 	hb::client::hud_kit& get_hud_kit();
@@ -244,13 +247,13 @@ public:
 	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
 	void common_event_handler(char* data, uint32_t msg_size);
-	// — use get_dialog_box_manager().get_top_id(), enable_dialog_box(), disable_dialog_box()
 	void init_item_list(char* packet_data, uint32_t msg_size);
 	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
 	void chat_msg_handler(char* packet_data, uint32_t msg_size);
 	void release_unused_sprites();
-	// Pin the current map's tile and object sprites against release_unused_sprites and preload the ones
-	// around the player's start (HH-0141); call after the map file and pivot are set
+	/// <summary>Pins the current map's tile and object sprites against release_unused_sprites and preloads the ones around the player's start.</summary>
+	/// <tags>sprite, map, preload, memory</tags>
+	/// <remarks>HH-0141. Call after the map file and pivot are set.</remarks>
 	void pin_map_tile_sprites();
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
@@ -258,7 +261,8 @@ public:
 	void log_response_handler(char * packet_data, uint32_t msg_size);
 	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
-	// EntityUpdates: decodes the whole frame, then applies its entries in order (a refused frame applies none)
+	/// <summary>Handles an EntityUpdates frame: decodes the whole frame, then applies its entries in order; a refused frame applies none.</summary>
+	/// <tags>entity updates, network, packet, entity event</tags>
 	void entity_updates_handler(const char* data, uint32_t msg_size);
 	void apply_entity_event(entity_event& ev);
 	// apply_entity_event's reactions by action, after set_owner (the client action rows' on_event, HH-0265 C5)
@@ -289,7 +293,9 @@ public:
 	void entity_test_pump();        // once per update: handles every held frame whose time has come
 	void entity_test_release_all(); // handles every held frame now
 #endif
-	// The spell config at index, or nullptr when the index is out of range or the slot is empty (wire values)
+	/// <summary>Returns the spell config at index, or nullptr when the index is out of range or the slot is empty.</summary>
+	/// <tags>magic, spell, config</tags>
+	/// <param name="index">A wire value.</param>
 	const CMagic* magic_config(int index) const;
 	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
 	void init_data_response_handler(char* packet_data, uint32_t msg_size);
@@ -297,7 +303,7 @@ public:
 	void connection_establish_handler(char where);
 	void motion_response_handler(char* packet_data, std::size_t msg_size);
 	void game_recv_msg_handler(uint32_t msg_size, char * data);
-	// Convenience accessor — routes through the active Screen_OnGame
+	// Routes through the active Screen_OnGame
 	floating_text_manager& get_floating_text();
 	// --- Packet transport API (caller constructs packet, CGame owns the wire) ---
 	bool send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
@@ -320,22 +326,27 @@ public:
 		uint16_t target_id = 0;
 		int16_t magic_type = 0;
 	};
-	// The one path for a CommandMotion request (HH-0134): records it in the action controller's in-flight ring, which
-	// gives it its seq, and sends it from the player's tile. Call it before the player's tile is moved for a step.
+	/// <summary>The one path for a CommandMotion request: records it in the action controller's in-flight ring, which gives it its seq, and sends it from the player's tile.</summary>
+	/// <tags>motion, network, command, action controller, seq</tags>
+	/// <remarks>HH-0134. Call it before the player's tile is moved for a step.</remarks>
 	void send_motion(uint16_t action, direction dir, const motion_payload& payload);
 	void send_motion(uint16_t action, direction dir) { send_motion(action, dir, motion_payload{}); }
-	// A predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks
-	// for the step. The caller has already decided the step may be taken.
+	/// <summary>Sends a predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks for the step.</summary>
+	/// <tags>motion, step, prediction, move, run</tags>
+	/// <remarks>The caller has already decided the step may be taken.</remarks>
 	void send_step(uint16_t action, direction dir);
-	// The spell release (PacketCommandCastMagic) from the player's tile: the tile aimed at, the spell id (0-99) and
-	// the object under the cursor (0 = none).
+	/// <summary>Sends the spell release (PacketCommandCastMagic) from the player's tile.</summary>
+	/// <tags>magic, cast, network, spell</tags>
+	/// <param name="magic_type">The spell id, 0-99.</param>
+	/// <param name="target_object_id">The object under the cursor; 0 means none.</param>
 	void send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id);
 
 	void set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size);
 
-	// Queues a request for the login server (sent once the connection is up). This starts a new request, so
-	// it re-arms the one clock-skew retry. connect_port is the port the request connects to; 0 means the
-	// normal login port. A request that carries a build token is remembered so it can be re-signed.
+	/// <summary>Queues a request for the login server, sent once the connection is up.</summary>
+	/// <tags>login, network, clock skew, build token</tags>
+	/// <param name="connect_port">The port the request connects to; 0 means the normal login port.</param>
+	/// <remarks>This starts a new request, so it re-arms the one clock-skew retry. A request that carries a build token is remembered so it can be re-signed.</remarks>
 	template<typename PacketT>
 	void set_pending_login_packet(const PacketT& pkt, int connect_port = 0)
 	{
@@ -358,8 +369,9 @@ public:
 		}
 	}
 
-	// Reconnects and resends the last signed login request with the server's clock window. False when it
-	// cannot or must not retry (no signed request, already retried once, offset out of bounds).
+	/// <summary>Reconnects and resends the last signed login request with the server's clock window.</summary>
+	/// <tags>login, clock skew, retry, build token</tags>
+	/// <returns>False when it cannot or must not retry: no signed request, already retried once, or offset out of bounds.</returns>
 	bool retry_login_with_server_window(uint32_t server_window);
 
 	bool check_send_result(int result);
@@ -367,8 +379,7 @@ public:
 	bool process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	bool process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	void process_motion_commands(uint16_t action_type);
-	// process_motion_commands' per-command blocks (the client action rows' execute, HH-0265 C6); action_type is the
-	// clicked attack type
+	// process_motion_commands' per-command blocks (the client action rows' execute, HH-0265 C6); action_type is the clicked attack type
 	void execute_step(uint16_t action_type);     // Move, Run, DamageMove
 	void execute_swing(uint16_t action_type);    // Attack
 	void execute_dash(uint16_t action_type);     // AttackMove
@@ -387,7 +398,6 @@ public:
 	/// <tags>hero set, hero armor, warrior, mage</tags>
 	int has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType);
 
-	//50Cent - Repair All
 	short totalItemRepair;
 	int totalPrice;
 	struct
@@ -452,7 +462,6 @@ public:
 	uint32_t m_restart_count_time = 0;
 	uint32_t m_damaged_time;
 
-	//v2.2
 	uint32_t m_monster_event_time;
 	short m_monster_id;
 	short m_event_x, m_event_y;

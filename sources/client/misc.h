@@ -11,8 +11,9 @@ enum {CODE_ENG,CODE_HAN1,CODE_HAN2};
 
 namespace CMisc
 {
-	// Movement direction calculation using asymmetric zones (N/S 3:1, E/W 4:1 ratio)
-	// Returns direction 1-8 (N, NE, E, SE, S, SW, W, NW) or 0 if same position
+	/// <summary>Direction 1-8 (N, NE, E, SE, S, SW, W, NW) from one tile to another, or 0 when the positions are the same.</summary>
+	/// <tags>mouse walking, move direction</tags>
+	/// <remarks>Uses asymmetric zones: N/S wins at 3:1, E/W at 4:1.</remarks>
 	static inline direction get_next_move_dir(short sX, short sY, short dX, short dY)
 	{
 		short diffX = dX - sX;
@@ -30,7 +31,6 @@ namespace CMisc
 			return (diffY < 0) ? direction::north : direction::south;
 		}
 
-		// Asymmetric ratios: N/S uses 3:1, E/W uses 4:1
 		if (absY >= absX * 3) {
 			return (diffY < 0) ? direction::north : direction::south;
 		}
@@ -38,7 +38,6 @@ namespace CMisc
 			return (diffX > 0) ? direction::east : direction::west;
 		}
 
-		// Diagonal
 		if (diffX > 0 && diffY < 0) return direction::northeast;
 		if (diffX > 0 && diffY > 0) return direction::southeast;
 		if (diffX < 0 && diffY > 0) return direction::southwest;

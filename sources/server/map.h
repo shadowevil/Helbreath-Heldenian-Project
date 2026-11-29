@@ -1,5 +1,3 @@
-// map.h: interface for the CMap class.
-
 #pragma once
 
 
@@ -76,7 +74,7 @@ public:
 	int analyze(char type, int *pX, int *pY, int * v1, int *v2, int * v3);
 	bool get_is_water(short dX, short dY);
 	/// <summary>Reads the dead owner of a tile; owner and owner_class are 0 for a tile off the map.</summary>
-	/// <tags>tile, dead owner, corpse, map</tags>
+	/// <tags>tile, dead owner, corpse</tags>
 	void get_dead_owner(short * owner, char * owner_class, short sX, short sY);
 	bool get_is_move_allowed_tile(short dX, short dY);
 	void set_naming_value_empty(int value);
@@ -93,7 +91,7 @@ public:
 	void clear_owner(int debug_code, short owner_h, char owner_type, short sX, short sY);
 	bool get_moveable(short dX, short dY, short * d_otype = 0, short * top_item = 0);
 	/// <summary>Reads the live owner of a tile; owner and owner_class are 0 for an empty tile, a tile off the map, or a client handle past MaxClients.</summary>
-	/// <tags>tile, owner, map</tags>
+	/// <tags>tile, owner</tags>
 	void get_owner(short * owner, char * owner_class, short sX, short sY);
 	void set_owner(short owner, char owner_class, short sX, short sY);
 	void set_dead_owner(short owner, char owner_class, short sX, short sY);
@@ -112,7 +110,6 @@ public:
 	short m_size_x, m_size_y, m_tile_data_size;
 	class CTeleportLoc * m_teleport_loc[hb::server::map::MaxTeleportLoc];
 	
-	//short m_sInitialPointX, m_sInitialPointY;
 	hb::shared::geometry::GamePoint m_initial_point[hb::server::map::MaxInitialPoint];
 
 	bool  m_naming_value_using_status[1000]; // 0~999
@@ -263,7 +260,6 @@ public:
 private:
 	bool decode_map_data_file_contents();
 public:
-	// Snow BOOLean for certain maps to snow instead of rain
 	bool m_is_snow_enabled;
 	bool m_is_recall_impossible;
 	bool m_is_apocalypse_map;

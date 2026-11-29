@@ -1,9 +1,7 @@
 // screen_test_primitives.h: Visual Test Scene for Primitive Drawing
-//
 // Exercises every hb::shared::render::IRenderer primitive method:
 // draw_pixel, draw_line, draw_rect_filled, draw_rect_outline,
 // draw_rounded_rect_filled, draw_rounded_rect_outline
-//
 // Press ESC to exit the game.
 
 #pragma once

@@ -31,7 +31,8 @@ namespace hb::client
 {
 	namespace
 	{
-		// Python's // and ceil division, for negative numerators too
+		/// <summary>Floor division matching Python's // (and ceil_div, its ceil counterpart), for negative numerators too.</summary>
+		/// <remarks>The kit's reference composer, compose.py, uses these semantics.</remarks>
 		int floor_div(int a, int b)
 		{
 			int q = a / b;
@@ -50,7 +51,7 @@ namespace hb::client
 			return ((a % b) + b) % b;
 		}
 
-		// [r, g, b], each 0..255 (a value outside it is a bad kit, not a colour to wrap)
+		/// <summary>Reads an [r, g, b] colour, each channel 0..255; a value outside the range is a bad kit and throws rather than wrapping.</summary>
 		Color color_of(const json& value)
 		{
 			uint8_t c[3] = {};
@@ -69,7 +70,7 @@ namespace hb::client
 			return Color(static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k));
 		}
 
-		// fn(word) for each space-separated word, as views into text (no allocation)
+		/// <summary>Calls fn(word) for each space-separated word, as views into text (no allocation).</summary>
 		template <typename F>
 		void for_each_word(std::string_view text, F&& fn)
 		{
@@ -89,7 +90,7 @@ namespace hb::client
 
 		constexpr kit_point dialog_sizes[] = {{297, 376}, {364, 162}, {331, 303}};
 
-		// A button's rect at position: the style's size, or from the text where the style leaves it 0
+		/// <summary>Returns a button's rect at position: the style's size, or from the text where the style leaves it 0.</summary>
 		kit_rect button_rect(const panel_kit& kit, const button_style& s, std::string_view text, kit_point position)
 		{
 			const int w = s.w > 0 ? s.w : kit.text_width(s.recipe, text) + 2 * s.auto_pad;
@@ -115,7 +116,7 @@ namespace hb::client
 			bool bold = false;
 		};
 
-		// Ink box [left, right) x [top, bottom) of a run relative to its origin
+		/// <summary>Ink box [left, right) x [top, bottom) of a run relative to its origin.</summary>
 		struct ink_rect
 		{
 			int left = 0, top = 0, right = 0, bottom = 0;
@@ -236,7 +237,7 @@ namespace hb::client
 		hb::shared::render::IRenderer* renderer = nullptr;      // not owned
 		hb::shared::text::ITextRenderer* text = nullptr;        // not owned
 
-		// Part of a piece (sx, sy, sw, sh in piece pixels) into a destination rect
+		/// <summary>Draws part of a piece (sx, sy, sw, sh in piece pixels) into a destination rect.</summary>
 		void region(const piece& p, int sx, int sy, int sw, int sh, int x, int y, int w, int h, float alpha) const
 		{
 			renderer->draw_texture_region(sheet.get(), p.x + static_cast<float>(sx), p.y + static_cast<float>(sy),
@@ -262,7 +263,7 @@ namespace hb::client
 				region(*p, 0, 0, p->w, p->h, x, y, w, h, alpha);
 		}
 
-		// Repeat the piece over the rect, the tile grid starting at the origin, clipped to the rect
+		/// <summary>Repeats the piece over the rect, the tile grid starting at the origin, clipped to the rect.</summary>
 		void tile(std::string_view name, int x, int y, int w, int h, int origin_x, int origin_y, float alpha) const
 		{
 			tile(find(name), x, y, w, h, origin_x, origin_y, alpha);
@@ -311,8 +312,8 @@ namespace hb::client
 			return it == backgrounds.end() ? std::string_view() : std::string_view(it->second);
 		}
 
-		// The field tiles from origin: the panel's (1, 1) to line up with its cloth (kit_dialog passes it),
-		// else the inset's own (x + 1, y + 1)
+		/// <summary>Draws an inset: the field tiled from origin, an optional darkening, then the bevel.</summary>
+		/// <remarks>The origin is the panel's (1, 1) so the field lines up with its cloth (kit_dialog passes it), else the inset's own (x + 1, y + 1).</remarks>
 		void inset(const kit_rect& r, std::string_view field, float darken, float alpha, std::optional<kit_point> origin = {}) const
 		{
 			const kit_point o = origin.value_or(kit_point{r.x + 1, r.y + 1});
@@ -323,7 +324,7 @@ namespace hb::client
 			nine_slice(inset_bevel, r.x, r.y, r.w, r.h, inset_margin, alpha);
 		}
 
-		// Flourish size at a scale (the mask resized and rounded, as the reference does)
+		/// <summary>Returns a flourish's size at a scale (the mask resized and rounded, as the reference composer does).</summary>
 		kit_point flourish_size(std::string_view name, float scale) const
 		{
 			auto it = flourishes.find(name);
@@ -334,6 +335,7 @@ namespace hb::client
 			return {static_cast<int>(std::lround(p->w * sc)), static_cast<int>(std::lround(p->h * sc))};
 		}
 
+		/// <summary>Draws a flourish in the JSON's look (tint, blend, opacity, emboss) unless the caller's style overrides it; an override has no emboss.</summary>
 		void flourish(std::string_view name, int cx, int cy, bool mirror, float scale, float alpha,
 			const flourish_style* style) const
 		{
@@ -354,7 +356,6 @@ namespace hb::client
 					static_cast<float>(x + dx), static_cast<float>(y + dy), static_cast<float>(size.x), static_cast<float>(size.y),
 					opacity * alpha, {tint, additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha});
 			};
-			// The JSON's look unless the caller overrides it (tint, blend and opacity; an override has no emboss)
 			if (!style && spec.emboss && !additive)
 				put(1, 1, spec.emboss_color, false, 1.0f);
 			if (style)
@@ -367,8 +368,8 @@ namespace hb::client
 
 		using ink_entry = std::pair<const std::string, ink_rect>;
 
-		// The run's ink box in recipe r, faux bold included when the recipe is bold, measured once per text;
-		// the entry's key is the text, kept alive for draw_run
+		/// <summary>Returns the run's ink box in recipe r (faux bold included when the recipe is bold), measured once per text.</summary>
+		/// <remarks>The entry's key is the text, kept alive for draw_run.</remarks>
 		const ink_entry& ink(const text_recipe& r, std::string_view s) const
 		{
 			auto it = r.inks.find(s);
@@ -382,9 +383,11 @@ namespace hb::client
 			return *r.inks.emplace(std::move(key), rect).first;
 		}
 
-		// recolor: every draw in fill, its own colour or "fill x k" ignored (panel_kit::text_recolored). Each
-		// draw's dx, dy plus shift (a caller's copy, such as a drop shadow) go to draw_run as an offset from the
-		// origin, so they stay whole output pixels from the text at any UI scale (HH-0162)
+		/// <summary>Draws each of a recipe's text draws, at dx, dy plus shift as an offset from the origin.</summary>
+		/// <remarks>recolor draws every pass in fill, ignoring its own colour or "fill x k" (panel_kit::text_recolored).
+		/// shift (a caller's copy, such as a drop shadow) goes to draw_run as an offset, so it stays whole output
+		/// pixels from the text at any UI scale (HH-0162).</remarks>
+		/// <tags>text recipe, drop shadow, ui scale, faux bold</tags>
 		void passes(const text_recipe& r, const std::string& s, int ox, int oy, const Color& fill, float alpha,
 			bool recolor, kit_point shift) const
 		{
@@ -430,7 +433,7 @@ namespace hb::client
 			return total + r.word_gap * (words > 0 ? words - 1 : 0);
 		}
 
-		// The run origin's y for ink box i: the cap height ("H") centred on y, or the ink box itself for middle
+		/// <summary>Returns the run origin's y for ink box i: the cap height ("H") centred on y, or the ink box itself for the middle anchor.</summary>
 		static int origin_y(const text_recipe& r, const ink_rect& i, int y, text_anchor::type anchor)
 		{
 			if (anchor != text_anchor::middle || r.per_word)
@@ -438,6 +441,7 @@ namespace hb::client
 			return y - floor_div(i.top + i.bottom, 2);
 		}
 
+		/// <summary>Draws text in recipe r at (x, y) by anchor; a per-word recipe lays its words' ink boxes out left to right with word_gap between them.</summary>
 		void draw_text(const text_recipe& r, std::string_view s, int x, int y, text_anchor::type anchor,
 			const Color& fill, float alpha, bool recolor = false, kit_point shift = {}) const
 		{
@@ -453,7 +457,6 @@ namespace hb::client
 				return;
 			}
 
-			// Per word: ink boxes laid out left to right with word_gap between them, the run anchored
 			const int oy = y - r.cap_mid;
 			const int total = width(r, s);
 			int cx = anchor == text_anchor::lcap ? x : anchor == text_anchor::rcap ? x - total : x - ceil_div(total, 2);
@@ -632,7 +635,6 @@ namespace hb::client
 				data->recipes[name] = std::move(rec);
 			}
 
-			// Predefined button layouts from the "buttons" block
 			const json& b = doc.at("buttons");
 			const std::string tl = b.at("frame").at("tl").get<std::string>();
 			if (tl.size() < 3 || tl.substr(tl.size() - 3) != "_tl")
@@ -876,7 +878,6 @@ namespace hb::client
 
 	void panel_kit::diamond(int cx, int cy, int radius, const Color& fill_color, const Color& outline, float alpha) const
 	{
-		// One row per y: half-width radius - |dy|, the outline first and the fill one smaller over it
 		for (int dy = -radius; dy <= radius; dy++)
 		{
 			const int half = radius - std::abs(dy);
@@ -926,10 +927,6 @@ namespace hb::client
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
-		// The halo of a Gaussian-blurred black box (sigma = shadow_blur) d px outside an edge, composited
-		// shadow_passes times, drawn one ring per distance on the left, right and bottom only (the reference
-		// crops the blur at the list's top edge). Each pixel lies on one ring, the corner ones at their larger
-		// distance, so the list's own area is never shaded.
 		if (style.shadow > 0.0f && style.shadow_blur > 0)
 		{
 			const double sigma = static_cast<double>(style.shadow_blur);
@@ -1159,8 +1156,6 @@ namespace hb::client
 	{
 		if (flourish.empty())
 			return;
-		// One each side, gap px from the ink, the right one mirrored, centred on the cap height of the
-		// text as drawn (middle anchor), so descenders do not pull them down
 		const int reach = m_kit.text_width(recipe, text) / 2 + gap + m_kit.flourish_size(flourish).x / 2;
 		const int fy = m_kit.cap_middle(recipe, text, cy, text_anchor::middle);
 		m_kit.flourish(flourish, cx - reach, fy, false, 0.0f, m_alpha, style);

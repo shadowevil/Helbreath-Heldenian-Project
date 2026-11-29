@@ -6,7 +6,8 @@
 
 namespace hb::shared::sprite {
 
-// Frame rectangle of a sprite sheet, read from the asset's manifest.json
+/// <summary>Frame rectangle of a sprite sheet, read from the asset's manifest.json.</summary>
+/// <tags>sprite frames, manifest, pivot</tags>
 struct SpriteRect {
     uint16_t x;
     uint16_t y;
@@ -16,8 +17,8 @@ struct SpriteRect {
     int16_t pivotY;
 };
 
-// Bounding rectangle from last draw operation
-// Used for hit testing and collision detection
+/// <summary>Bounding rectangle from last draw operation Used for hit testing and collision detection.</summary>
+/// <tags>hit testing, collision, hover bounds</tags>
 struct BoundRect {
     int left = 0;
     int top = -1;  // -1 indicates invalid/not drawn
@@ -27,7 +28,8 @@ struct BoundRect {
     bool IsValid() const { return top != -1; }
 };
 
-// Alpha blend presets matching legacy transparency levels
+/// <summary>Alpha blend presets matching legacy transparency levels.</summary>
+/// <tags>transparency, alpha levels, legacy ddraw</tags>
 enum class AlphaPreset {
     Opaque = 100,   // No transparency
     Alpha70 = 70,   // 70% opacity
@@ -35,7 +37,8 @@ enum class AlphaPreset {
     Alpha25 = 25    // 25% opacity
 };
 
-// Blend modes for sprite rendering
+/// <summary>Blend modes for sprite rendering.</summary>
+/// <tags>additive blend, multiply, transparency</tags>
 enum class BlendMode {
     Alpha,          // Standard alpha blending: result = src * alpha + dst * (1-alpha)
     Additive,       // Additive blending: result = src + dst (for light effects)
@@ -44,7 +47,8 @@ enum class BlendMode {
     Multiply        // Multiply blending: result = src * dst (DDraw PutDarkSprite, for dark fog/shadow)
 };
 
-// Drawing parameters for sprite rendering
+/// <summary>Drawing parameters for sprite rendering.</summary>
+/// <tags>draw options, tint, alpha, blend</tags>
 struct DrawParams {
     // Alpha/transparency (0.0 = invisible, 1.0 = opaque)
     float m_alpha = 1.0f;
@@ -65,7 +69,7 @@ struct DrawParams {
     bool m_ignore_pivot = false;   // Draw at exact position, ignoring the sprite's baked-in pivot offset
     BlendMode m_blend_mode = BlendMode::Alpha;  // Blend mode for rendering
 
-    // Static factory methods for common configurations
+    /// <summary>Static factory methods for common configurations.</summary>
     static DrawParams opaque() {
         return {};
     }
@@ -126,8 +130,9 @@ struct DrawParams {
         return p;
     }
 
-    // Additive without color key - matches original PutTransSprite_NoColorKey
-    // Black pixels naturally become transparent through additive blending (adding 0 = no change)
+    /// <summary>Additive without color key - matches original PutTransSprite_NoColorKey Black pixels naturally become
+    /// transparent through additive blending (adding 0 = no change).</summary>
+    /// <tags>legacy ddraw, additive blend, glow, black key</tags>
     static DrawParams additive_no_color_key(float a = 1.0f) {
         DrawParams p;
         p.m_alpha = a;
@@ -136,8 +141,9 @@ struct DrawParams {
         return p;
     }
 
-    // Additive with tint offset and no color key - matches original PutTransSpriteRGB
-    // Applies RGB offset to source channels before additive blending
+    /// <summary>Additive with tint offset and no color key - matches original PutTransSpriteRGB Applies RGB offset to source
+    /// channels before additive blending.</summary>
+    /// <tags>legacy ddraw, tint, rgb offset</tags>
     static DrawParams additive_tinted(int16_t r, int16_t g, int16_t b) {
         DrawParams p;
         p.m_tint_r = r;
@@ -149,7 +155,8 @@ struct DrawParams {
         return p;
     }
 
-    // Additive with color boost for light effects - multiplies sprite by bright color before adding
+    /// <summary>Additive with color boost for light effects - multiplies sprite by bright color before adding.</summary>
+    /// <tags>light effects, glow, bright color</tags>
     static DrawParams additive_colored(int16_t r, int16_t g, int16_t b, float a = 1.0f) {
         DrawParams p;
         p.m_alpha = a;
@@ -161,17 +168,19 @@ struct DrawParams {
         return p;
     }
 
-    // 50/50 averaging blend: result = (src + dst) / 2
-    // Makes sprites semi-transparent by blending equally with background
+    /// <summary>50/50 averaging blend: result = (src + dst) / 2 Makes sprites semi-transparent by blending equally with
+    /// background.</summary>
+    /// <tags>transparency, 50% blend, ghost</tags>
     static DrawParams average() {
         DrawParams p;
         p.m_blend_mode = BlendMode::Average;
         return p;
     }
 
-    // Multiply blend: result = src * dst (darkening effect)
-    // Dark sprite pixels darken the background, white pixels preserve it
-    // Used for dark fog, shadows, and ground darkening effects (DDraw PutDarkSprite)
+    /// <summary>Multiply blend: result = src * dst (darkening effect).</summary>
+    /// <tags>darkening, shadow, blend</tags>
+    /// <remarks>Dark sprite pixels darken the background, white pixels preserve it Used for dark fog, shadows, and ground
+    /// darkening effects (DDraw PutDarkSprite)</remarks>
     static DrawParams multiply(float a = 1.0f) {
         DrawParams p;
         p.m_alpha = a;

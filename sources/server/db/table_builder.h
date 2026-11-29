@@ -8,7 +8,7 @@
 
 namespace hb::server::db
 {
-	// One schemata::Table, a chainable line per column. NOT NULL unless null() follows.
+	/// <summary>Builds one schemata::Table with a chainable line per column; a column is NOT NULL unless null() follows.</summary>
 	class table_builder
 	{
 	public:
@@ -38,14 +38,14 @@ namespace hb::server::db
 			return *this;
 		}
 
-		// Part of the primary key; on more than one column, a composite key in declaration order.
+		/// <summary>Marks the column as part of the primary key; on more than one column it is a composite key in declaration order.</summary>
 		table_builder& key()
 		{
 			last().primary_key = true;
 			return *this;
 		}
 
-		// INTEGER PRIMARY KEY AUTOINCREMENT, as the old table had it (a lone integer key).
+		/// <summary>Makes the column INTEGER PRIMARY KEY AUTOINCREMENT, as the old table had it (a lone integer key).</summary>
 		table_builder& autoincrement()
 		{
 			last().identity = true;
@@ -53,21 +53,21 @@ namespace hb::server::db
 			return *this;
 		}
 
-		// Raw SQL for the column default, verbatim into CREATE TABLE.
+		/// <summary>Sets the column default from raw SQL, verbatim into CREATE TABLE.</summary>
 		table_builder& defaults(std::string sql)
 		{
 			last().default_sql = std::move(sql);
 			return *this;
 		}
 
-		// Compare and sort this column under a collation alias the model maps (schemata::Model::collation).
+		/// <summary>Compares and sorts the column under a collation alias the model maps (schemata::Model::collation).</summary>
 		table_builder& collate(std::string alias)
 		{
 			last().collation = std::move(alias);
 			return *this;
 		}
 
-		// A CHECK on this column, the expression alone.
+		/// <summary>Adds a CHECK on the column; pass the expression alone.</summary>
 		table_builder& check(std::string expression)
 		{
 			last().check = std::move(expression);

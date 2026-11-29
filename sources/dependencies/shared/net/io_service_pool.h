@@ -24,16 +24,17 @@ public:
 	explicit IOServicePool(int threadCount);
 	~IOServicePool();
 
-	// Non-copyable
 	IOServicePool(const IOServicePool&) = delete;
 	IOServicePool& operator=(const IOServicePool&) = delete;
 
 	asio::io_context& get_context() { return m_ioContext; }
 
-	// start background threads (no-op if threadCount == 0)
+	/// <summary>start background threads (no-op if threadCount == 0).</summary>
+	/// <tags>asio, worker threads</tags>
 	void start();
 
-	// stop context, join all threads
+	/// <summary>stop context, join all threads.</summary>
+	/// <tags>asio, worker threads</tags>
 	void stop();
 
 private:

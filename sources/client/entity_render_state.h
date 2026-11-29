@@ -1,8 +1,4 @@
-﻿// entity_render_state.h: Temporary state for the entity currently being rendered
-//
-// This class encapsulates the _tmp_* global variables that were used to hold
-// the current entity's data during the render loop. It provides a clean
-// interface for accessing entity properties during drawing operations.
+﻿// The state of the entity currently being rendered; replaces the old _tmp_* globals of the render loop.
 
 #pragma once
 
@@ -17,7 +13,6 @@
 
 using hb::shared::direction::direction;
 
-// Maximum length for entity names
 constexpr int ENTITY_NAME_LENGTH = 12;
 
 class CEntityRenderState
@@ -45,7 +40,6 @@ public:
         m_effect_frame = 0;
     }
 
-    // get name as C-string
     const char* get_name() const { return m_name.data(); }
 
     //------------------------------------------------------------------
@@ -61,7 +55,6 @@ public:
     // Member Variables
     //------------------------------------------------------------------
 
-    // Identification
     uint16_t m_object_id;       // Entity's unique object ID
     short m_owner_type;         // Entity type (player/mob/NPC type ID)
     short m_npc_config_id;       // NPC config index (-1 if player or unknown)
@@ -69,23 +62,19 @@ public:
     // Unpacked appearance (named fields extracted from sAppr1-4 at packet reception)
     hb::shared::entity::PlayerAppearance m_appearance;
 
-    // State
     hb::shared::entity::PlayerStatus m_status;
     int8_t m_action;           // Current action (idle, walk, attack, etc.)
     direction m_dir;           // Facing direction (1-8)
     int8_t m_frame;            // Current animation frame
 
-    // Display
     std::array<char, ENTITY_NAME_LENGTH> m_name;  // Entity name
     int m_chat_index;           // Index into chat message array (0 = no message)
 
-    // Position/Movement
     int m_move_offset_x;         // Pixel offset during movement (was _tmp_dx)
     int m_move_offset_y;         // Pixel offset during movement (was _tmp_dy)
     int m_data_x;               // Map data array X index (was _tmp_dX)
     int m_data_y;               // Map data array Y index (was _tmp_dY)
 
-    // Effects
     int m_effect_type;          // Visual effect type (aura, spell, etc.)
     int m_effect_frame;         // Visual effect animation frame
 

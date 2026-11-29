@@ -133,7 +133,6 @@ bool DialogBox_Slates::on_item_drop()
 	if (player().m_item_list[item_id] == nullptr) return false;
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
 
-	// Check if other dialogs are blocking
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))
 	{
 		add_event_list(BITEMDROP_SKILLDIALOG1, 10);

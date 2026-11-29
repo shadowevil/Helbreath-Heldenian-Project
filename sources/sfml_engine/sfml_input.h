@@ -16,49 +16,43 @@ public:
 
     // ============== IInput Implementation ==============
 
-    // Frame management
     virtual void begin_frame() override;
 
-    // Keyboard
     virtual bool is_key_down(KeyCode key) const override;
     virtual bool is_key_pressed(KeyCode key) const override;
     virtual bool is_key_released(KeyCode key) const override;
 
-    // Mouse buttons
     virtual bool is_mouse_button_down(int button) const override;
     virtual bool is_mouse_button_pressed(int button) const override;
     virtual bool is_mouse_button_released(int button) const override;
 
-    // Mouse position (already in logical coordinates from SFMLWindow)
+    /// <summary>Mouse position (already in logical coordinates from SFMLWindow).</summary>
     virtual int get_mouse_x() const override;
     virtual int get_mouse_y() const override;
 
-    // Mouse wheel
     virtual int get_mouse_wheel_delta() const override;
     virtual void reset_mouse_wheel_delta() override;
 
-    // Modifier keys
     virtual bool is_shift_down() const override;
     virtual bool is_ctrl_down() const override;
     virtual bool is_alt_down() const override;
 
-    // hb::shared::render::Window focus
+    /// <summary>hb::shared::render::Window focus.</summary>
+    /// <tags>window focus, input suppression</tags>
     virtual bool is_window_active() const override;
     virtual void set_window_active(bool active) override;
 
-    // Input suppression
     virtual void set_suppressed(bool suppressed) override;
     virtual bool is_suppressed() const override;
 
-    // Clipboard
     virtual std::string get_clipboard_text() const override;
     virtual void set_clipboard_text(const std::string& text) override;
 
-    // Typed character buffer
     virtual void on_text_char(uint32_t codepoint) override;
     virtual std::vector<uint32_t> take_typed_chars() override;
 
-    // Input events (called by SFMLWindow with logical coordinates)
+    /// <summary>Input events (called by SFMLWindow with logical coordinates).</summary>
+    /// <tags>keyboard events, logical coordinates</tags>
     virtual void on_key_down(KeyCode key) override;
     virtual void on_key_up(KeyCode key) override;
     virtual void on_mouse_move(int x, int y) override;

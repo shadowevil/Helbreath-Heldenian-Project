@@ -26,8 +26,8 @@ public:
 	void sync_middleland_map_info();
 	void select_crusade_duty_handler(int client_h, int duty);
 	void check_crusade_result_calculation(int client_h);
-	// Crusade, apocalypse and heldenian GUIDs and winners from the Schemata gamedata database
-	// (paths.databases.gamedata, db/gamedata.db by default; HH-0147); called once at game start.
+	/// <summary>Loads the crusade, apocalypse and heldenian GUIDs and winners from the Schemata gamedata database (paths.databases.gamedata, db/gamedata.db by default; HH-0147); called once at game start.</summary>
+	/// <tags>crusade, apocalypse, heldenian</tags>
 	void load_war_state();
 	void check_commander_construction_point(int client_h);
 	bool set_construction_kit(int map_index, int dX, int dY, int type, int time_cost, int client_h);
@@ -50,9 +50,9 @@ public:
 	// ========================================================================
 	void send_map_status(int client_h);
 	void map_status_handler(int client_h, int mode, const char* map_name);
-	// CommonType::SummonWarUnit: v1 the unit type, v2 the count (always 1; the server makes one), v3 the order (0 follow
-	// the summoner, non-zero holds the spot: the client calls it m_selected_faction). dX, dY are the client's claimed tile and are
-	// not used: the unit spawns beside the summoner's server position.
+	/// <summary>Summons one crusade war unit for a player (the SummonWarUnit request); type is the unit type, num the count (always 1, the server makes one) and mode the order: 0 follows the summoner, non-zero holds the spot (the client calls it m_selected_faction).</summary>
+	/// <tags>crusade, summon, war unit</tags>
+	/// <remarks>dX, dY are the client's claimed tile and are not used: the unit spawns beside the summoner's server position.</remarks>
 	void request_summon_war_unit_handler(int client_h, int dX, int dY, char type, char num, char mode);
 	void request_guild_teleport_handler(int client_h);
 	void request_set_guild_teleport_loc_handler(int client_h, int dX, int dY, int guild_guid, const char* map_name);

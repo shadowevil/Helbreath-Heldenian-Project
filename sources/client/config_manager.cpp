@@ -26,9 +26,10 @@ config_manager& config_manager::get()
 	return instance;
 }
 
+/// <summary>Loads the built-in defaults once; a second call keeps the current values.</summary>
+/// <tags>settings, defaults, startup</tags>
 void config_manager::initialize()
 {
-	// Only initialize once - don't reset if already initialized
 	if (m_initialized)
 		return;
 
@@ -37,9 +38,10 @@ void config_manager::initialize()
 	m_dirty = false;
 }
 
+/// <summary>Saves any unsaved changes and marks the manager uninitialized.</summary>
+/// <tags>settings, shutdown, persistence</tags>
 void config_manager::shutdown()
 {
-	// Auto-save if dirty
 	if (m_dirty)
 	{
 		save();
@@ -47,9 +49,10 @@ void config_manager::shutdown()
 	m_initialized = false;
 }
 
+/// <summary>Resets every setting to its default and clears the dirty flag.</summary>
+/// <tags>settings, defaults</tags>
 void config_manager::set_defaults()
 {
-	// Shortcut defaults (none assigned)
 	m_magic_shortcut = -1;
 	m_recent_shortcut = -1;
 	for (int i = 0; i < MAX_SHORTCUTS; i++)
@@ -57,7 +60,6 @@ void config_manager::set_defaults()
 		m_shortcuts[i] = -1;
 	}
 
-	// Audio defaults
 	m_master_volume = 100;
 	m_sound_volume = 100;
 	m_music_volume = 100;
@@ -69,7 +71,6 @@ void config_manager::set_defaults()
 	m_ambient_enabled = true;
 	m_ui_enabled = true;
 
-	// Display model defaults
 	m_display = {};
 	m_display.width = 800;
 	m_display.height = 600;
@@ -84,7 +85,6 @@ void config_manager::set_defaults()
 	m_display.aspect = render::aspect_mode::letterbox;
 	m_last_fullscreen_mode = render::window_mode::borderless_fullscreen;
 
-	// Display/Detail defaults
 	m_show_fps = false;
 	m_show_latency = false;
 	m_detail_level = 2;
@@ -109,12 +109,20 @@ int config_manager::clamp(int value, int min, int max)
 	return value;
 }
 
+/// <summary>Reads the settings file over the current values, then saves it back so new keys and corrected values
+/// are written.</summary>
+/// <tags>settings, settings.json, load, persistence</tags>
+/// <returns>True when the file loaded or did not exist (defaults are then saved); false when it could not be
+/// parsed.</returns>
+/// <remarks>A parse failure keeps the values read so far and saves nothing now; the first later save copies the
+/// player's file to settings.json.bak first. Older files are migrated on read: windowMode replaces the two
+/// fullscreen and borderless booleans ("fullscreen" becomes borderless fullscreen, "borderless" becomes
+/// windowedBorderless), refreshRate replaces fpsLimit, and aspect replaces fullscreenStretch.</remarks>
 bool config_manager::load(const char* filename)
 {
 	std::ifstream file(filename);
 	if (!file.is_open())
 	{
-		// No config file - save defaults and return success
 		save(filename);
 		return true;
 	}
@@ -123,7 +131,6 @@ bool config_manager::load(const char* filename)
 	{
 		json j = json::parse(file);
 
-		// Shortcuts
 		if (j.contains("shortcuts"))
 		{
 			auto& shortcuts = j["shortcuts"];
@@ -143,7 +150,6 @@ bool config_manager::load(const char* filename)
 			}
 		}
 
-		// Audio settings
 		if (j.contains("audio"))
 		{
 			auto& audio = j["audio"];
@@ -189,7 +195,6 @@ bool config_manager::load(const char* filename)
 			}
 		}
 
-		// hb::shared::render::Window settings
 		if (j.contains("window"))
 		{
 			auto& window = j["window"];
@@ -203,7 +208,6 @@ bool config_manager::load(const char* filename)
 			}
 		}
 
-		// Display/Detail settings
 		if (j.contains("display"))
 		{
 			auto& display = j["display"];
@@ -227,9 +231,6 @@ bool config_manager::load(const char* filename)
 			{
 				m_running_mode = display["runningMode"].get<bool>();
 			}
-			// Window mode: one string; older files had two booleans. "fullscreen" showed the desktop size,
-			// so it becomes borderless fullscreen (no monitor mode switch, the windowed size is kept);
-			// "borderless" was the windowed decoration and becomes windowedBorderless
 			if (display.contains("windowMode") && display["windowMode"].is_string())
 			{
 				render::parse_window_mode(display["windowMode"].get<std::string>(), m_display.mode);
@@ -274,7 +275,7 @@ bool config_manager::load(const char* filename)
 			{
 				m_display.vsync = display["vsync"].get<bool>();
 			}
-			// Refresh rate (0 = unlimited); older files had the frame cap as fpsLimit
+			// 0 = unlimited
 			if (display.contains("refreshRate"))
 			{
 				m_display.refresh_rate = (std::max)(display["refreshRate"].get<int>(), 0);
@@ -287,7 +288,6 @@ bool config_manager::load(const char* filename)
 			{
 				m_background_fps_throttle = display["backgroundFpsThrottle"].get<bool>();
 			}
-			// Aspect: "letterbox" / "stretch"; older files had fullscreenStretch
 			if (display.contains("aspect") && display["aspect"].is_string())
 			{
 				render::parse_aspect_mode(display["aspect"].get<std::string>(), m_display.aspect);
@@ -324,24 +324,23 @@ bool config_manager::load(const char* filename)
 	}
 	catch (const json::exception&)
 	{
-		// Parse error - keep defaults (values read so far stay); nothing is saved now, and the first
-		// later save keeps a copy of the file the player had
 		m_load_failed = true;
 		m_backup_pending = true;
 		return false;
 	}
 
-	// save immediately to persist any defaults for new keys or corrected values
 	m_dirty = true;
 	save();
 	return true;
 }
 
+/// <summary>Writes every setting to the JSON settings file and clears the dirty flag.</summary>
+/// <tags>settings, settings.json, save, persistence</tags>
+/// <returns>False when the file could not be backed up (after a failed load) or opened for writing.</returns>
 bool config_manager::save(const char* filename)
 {
 	json j;
 
-	// Shortcuts
 	j["shortcuts"]["magic"] = m_magic_shortcut;
 	j["shortcuts"]["slots"] = json::array();
 	for (int i = 0; i < MAX_SHORTCUTS; i++)
@@ -349,7 +348,6 @@ bool config_manager::save(const char* filename)
 		j["shortcuts"]["slots"].push_back(m_shortcuts[i]);
 	}
 
-	// Audio settings
 	j["audio"]["masterVolume"] = m_master_volume;
 	j["audio"]["soundVolume"] = m_sound_volume;
 	j["audio"]["musicVolume"] = m_music_volume;
@@ -361,11 +359,9 @@ bool config_manager::save(const char* filename)
 	j["audio"]["ambientEnabled"] = m_ambient_enabled;
 	j["audio"]["uiEnabled"] = m_ui_enabled;
 
-	// hb::shared::render::Window settings
 	j["window"]["width"] = m_display.width;
 	j["window"]["height"] = m_display.height;
 
-	// Display/Detail settings
 	j["display"]["showFps"] = m_show_fps;
 	j["display"]["showLatency"] = m_show_latency;
 	j["display"]["detailLevel"] = m_detail_level;
@@ -389,7 +385,6 @@ bool config_manager::save(const char* filename)
 
 	if (m_backup_pending)
 	{
-		// The file did not parse at load: keep the player's original once before overwriting it
 		std::error_code ec;
 		std::filesystem::copy_file(filename, std::string(filename) + ".bak",
 			std::filesystem::copy_options::overwrite_existing, ec);

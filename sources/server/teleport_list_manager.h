@@ -54,21 +54,24 @@ namespace hb::server
 	public:
 		explicit teleport_list_manager(CGame& game) : m_game(game) {}
 
-		// Reads teleport_destinations, replacing what was loaded. False when the table cannot be read; an empty
-		// table loads (the menu then lists nothing).
+		/// <summary>Reads teleport_destinations, replacing what was loaded; false when the table cannot be read.</summary>
+		/// <remarks>An empty table loads; the menu then lists nothing.</remarks>
 		bool load(hb::server::db::content_source& db);
 
 		[[nodiscard]] std::size_t size() const { return m_destinations.size(); }
 
-		// RequestTeleportList (0x0EA03202): answers ResponseTeleportList with the entries this player may buy here.
+		/// <summary>Answers RequestTeleportList (0x0EA03202) with ResponseTeleportList: the entries this player may buy here.</summary>
+		/// <tags>city hall</tags>
 		void request_teleport_list_handler(int client_h, const char* data, std::size_t size);
 
-		// RequestChargedTeleport (0x0EA03204): checks the entry again, takes the gold and teleports.
+		/// <summary>Handles RequestChargedTeleport (0x0EA03204): checks the entry again, takes the gold and teleports.</summary>
+		/// <tags>city hall, gold</tags>
 		void request_charged_teleport_handler(int client_h, const char* data, std::size_t size);
 
 	private:
-		// The reason the charged teleport refuses this player (the client's RESPONSE_CHARGED_TELEPORT1..7),
-		// 0 when the entry is theirs. The list shows exactly the entries this returns 0 for.
+		/// <summary>Returns why the charged teleport refuses this player (the client's RESPONSE_CHARGED_TELEPORT1..7), 0 when the entry is theirs.</summary>
+		/// <tags>city hall</tags>
+		/// <remarks>The list shows exactly the entries this returns 0 for.</remarks>
 		[[nodiscard]] int16_t refusal(const teleport_destination& entry, const CClient& client) const;
 		[[nodiscard]] bool is_on_source(const teleport_destination& entry, const CClient& client) const;
 		[[nodiscard]] int dest_map_index(const teleport_destination& entry) const;

@@ -36,7 +36,6 @@ void DialogBox_Help::on_draw()
 
 	draw_tall_frame(tall_frame::rivet, sX, sY);
 
-	// Help topics list
 	draw_help_item(sX, size_x, sY, 0, DRAW_DIALOGBOX_HELP2, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 0));
 	draw_help_item(sX, size_x, sY, 1, DRAW_DIALOGBOX_HELP1, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 1));
 	draw_help_item(sX, size_x, sY, 2, DRAW_DIALOGBOX_HELP3, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 2));
@@ -52,7 +51,6 @@ void DialogBox_Help::on_draw()
 	draw_help_item(sX, size_x, sY, 12, "F.A.Q.", is_mouse_over_item(mouse_x, mouse_y, sX, sY, 12));
 	draw_help_item(sX, size_x, sY, 13, DRAW_DIALOGBOX_HELP13, is_mouse_over_item(mouse_x, mouse_y, sX, sY, 13));
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -67,7 +65,6 @@ bool DialogBox_Help::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Help topic clicks - each opens a different Text dialog
 	if (is_mouse_over_item(mouse_x, mouse_y, sX, sY, 0)) {
 		disable_dialog_box(DialogBoxId::Text);
 		enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
@@ -153,7 +150,6 @@ bool DialogBox_Help::on_click()
 		return true;
 	}
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y)) {
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

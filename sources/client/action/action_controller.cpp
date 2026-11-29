@@ -16,7 +16,8 @@ namespace
 	namespace act = hb::shared::action;
 	namespace Type = act::Type;
 
-	// True once `now` has reached `at` on the wrapping 32-bit clock.
+	/// <summary>True once `now` has reached `at` on the wrapping 32-bit clock.</summary>
+	/// <tags>timer, wrapping clock</tags>
 	constexpr bool reached(uint32_t now, uint32_t at)
 	{
 		return static_cast<int32_t>(now - at) >= 0;
@@ -33,7 +34,8 @@ namespace
 	}
 
 #ifdef DEF_CLAUDE_TESTING
-	// The frame trace's names for what ended a lock (frame_trace.h), by the action's lock rule.
+	/// <summary>The frame trace's names for what ended a lock (frame_trace.h), by the action's lock rule.</summary>
+	/// <tags>frame trace, action lock</tags>
 	hb::client::unlock_path::type unlock_path_of(int action)
 	{
 		switch (act::lock_rule_of(action))

@@ -1,5 +1,3 @@
-// build_item.h: interface for the CBuildItem class.
-
 #pragma once
 
 

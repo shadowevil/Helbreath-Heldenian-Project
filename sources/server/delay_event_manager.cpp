@@ -1,6 +1,3 @@
-// delay_event_manager.cpp: Manages timed delay events (magic expiration, meteors, etc.).
-// Extracted from game.cpp (Phase B5). The events live in the action scheduler (HH-0135 G2).
-
 #include "delay_event_manager.h"
 #include "game.h"
 #include "status_effect_manager.h"
@@ -92,13 +89,11 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 
 			if (m_game->m_client_list[ev.m_target_handle] == 0) break;
 			if (m_game->m_client_list[ev.m_target_handle]->m_skill_using_status[skill_num] == false) break;
-			// ID   v1.12
 			if (m_game->m_client_list[ev.m_target_handle]->m_skill_using_time_id[skill_num] != ev.m_v2) break;
 
 			m_game->m_client_list[ev.m_target_handle]->m_skill_using_status[skill_num] = false;
 			m_game->m_client_list[ev.m_target_handle]->m_skill_using_time_id[skill_num] = 0;
 
-			// Skill    .
 			result = m_game->m_item_manager->calculate_use_skill_item_effect(ev.m_target_handle, ev.m_target_type,
 				ev.m_v1, skill_num, ev.m_map_index, ev.m_dx, ev.m_dy);
 
@@ -111,7 +106,6 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 		break;
 
 	case sdelay::Type::MagicRelease:
-		// Removes the aura after time
 		switch (ev.m_target_type) {
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[ev.m_target_handle] == 0) break;
@@ -121,26 +115,21 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 
 			m_game->m_client_list[ev.m_target_handle]->m_magic_effect_status[ev.m_effect_type] = 0;
 
-			// Inbitition casting
 			if (ev.m_effect_type == hb::shared::magic::Inhibition)
 				m_game->m_client_list[ev.m_target_handle]->m_inhibition = false;
 
-			// Invisibility
 			if (ev.m_effect_type == hb::shared::magic::Invisibility)
 				m_game->m_status_effect_manager->set_invisibility_flag(ev.m_target_handle, hb::shared::owner_class::Player, false);
 
-			// Berserk
 			if (ev.m_effect_type == hb::shared::magic::Berserk)
 				m_game->m_status_effect_manager->set_berserk_flag(ev.m_target_handle, hb::shared::owner_class::Player, false);
 
-			// Confusion
 			if (ev.m_effect_type == hb::shared::magic::Confuse)
 				switch (ev.m_v1) {
 				case 3: m_game->m_status_effect_manager->set_illusion_flag(ev.m_target_handle, hb::shared::owner_class::Player, false); break;
 				case 4: m_game->m_status_effect_manager->set_illusion_movement_flag(ev.m_target_handle, hb::shared::owner_class::Player, false); break;
 				}
 
-			// Protection Magic
 			if (ev.m_effect_type == hb::shared::magic::Protect) {
 				switch (ev.m_v1) {
 				case 1:
@@ -158,7 +147,6 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 			}
 
 
-			// polymorph
 			if (ev.m_effect_type == hb::shared::magic::Polymorph) {
 				m_game->m_client_list[ev.m_target_handle]->m_type = m_game->m_client_list[ev.m_target_handle]->m_original_type;
 				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
@@ -173,15 +161,12 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 
 			m_game->m_npc_list[ev.m_target_handle]->m_magic_effect_status[ev.m_effect_type] = 0;
 
-			// Invisibility
 			if (ev.m_effect_type == hb::shared::magic::Invisibility)
 				m_game->m_status_effect_manager->set_invisibility_flag(ev.m_target_handle, hb::shared::owner_class::Npc, false);
 
-			// Berserk
 			if (ev.m_effect_type == hb::shared::magic::Berserk)
 				m_game->m_status_effect_manager->set_berserk_flag(ev.m_target_handle, hb::shared::owner_class::Npc, false);
 
-			// polymorph
 			if (ev.m_effect_type == hb::shared::magic::Polymorph) {
 				m_game->m_npc_list[ev.m_target_handle]->m_type = m_game->m_npc_list[ev.m_target_handle]->m_original_type;
 				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
@@ -190,11 +175,9 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 			if (ev.m_effect_type == hb::shared::magic::Ice)
 				m_game->m_status_effect_manager->set_ice_flag(ev.m_target_handle, hb::shared::owner_class::Npc, false);
 
-			// Illusion
 			if (ev.m_effect_type == hb::shared::magic::Confuse)
 				m_game->m_status_effect_manager->set_illusion_flag(ev.m_target_handle, hb::shared::owner_class::Npc, false);
 
-			// Protection Magic
 			if (ev.m_effect_type == hb::shared::magic::Protect) {
 				switch (ev.m_v1) {
 				case 1:

@@ -24,6 +24,7 @@ struct local_time
 	}
 };
 
+/// <summary>Writes the time as "YYYY-MM-DD hh:mm:ss"; each field is reduced modulo its width so the text is always 19 characters.</summary>
 inline void format_timestamp(const local_time& lt, char* buf, size_t size)
 {
 	std::snprintf(buf, size, "%04d-%02d-%02d %02d:%02d:%02d",

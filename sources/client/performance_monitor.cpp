@@ -107,14 +107,11 @@ void FrameTiming::begin_frame()
 {
 	s_frameStart = Clock::now();
 
-	// Calculate delta time in seconds
 	auto elapsed = std::chrono::duration<double>(s_frameStart - s_lastFrame);
 	s_deltaTime = elapsed.count();
 
-	// clamp delta to prevent spiral of death (e.g., debugger pause)
 	if (s_deltaTime > 0.1) s_deltaTime = 0.1;
 
-	// reset per-frame profiling times
 	if (s_profilingEnabled)
 	{
 		std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
@@ -129,7 +126,6 @@ void FrameTiming::end_frame(bool rendered)
 	{
 		end_profile(ProfileStage::FrameTotal);
 
-		// Accumulate for averaging
 		for (int i = 0; i < STAGE_COUNT; i++)
 		{
 			s_stageAccumMS[i] += s_stageTimeMS[i];
@@ -174,7 +170,6 @@ void FrameTiming::set_profiling_enabled(bool enabled)
 {
 	if (enabled && !s_profilingEnabled)
 	{
-		// reset when enabling
 		s_profileFrameCount = 0;
 		std::fill(s_stageTimeMS, s_stageTimeMS + STAGE_COUNT, 0.0);
 		std::fill(s_stageAccumMS, s_stageAccumMS + STAGE_COUNT, 0.0);
@@ -258,7 +253,6 @@ performance_monitor& performance_monitor::get()
 
 void performance_monitor::update_history()
 {
-	// Accumulate per-frame delta times, push one averaged sample every 250ms
 	double dt = FrameTiming::get_delta_time();     // seconds
 	double ms = FrameTiming::get_delta_time_ms();  // milliseconds
 
@@ -287,16 +281,11 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 	bool show_latency = config.is_show_latency_enabled();
 	bool show_profiling = FrameTiming::is_profiling_enabled();
 
-	// Accumulate frame times, push one averaged sample per second
 	if (show_profiling)
 		update_history();
 
 	if (!show_fps && !show_latency && !show_profiling)
 		return;
-
-	// ====================================================================
-	// Build items
-	// ====================================================================
 
 	std::vector<bar_item> items;
 
@@ -354,10 +343,6 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 	if (items.empty())
 		return;
 
-	// ====================================================================
-	// Layout: float left, from the window's left edge
-	// ====================================================================
-
 	const hb::client::window_edges edges = hb::client::ui_edges();
 	int x = edges.left + bar_padding_x;
 	for (auto& item : items)
@@ -366,19 +351,10 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		x += item.width + item_margin;
 	}
 
-	// ====================================================================
-	// Draw bar background (full viewport width, semi-transparent)
-	// ====================================================================
-
 	int vw = RENDER_LOGICAL_WIDTH();
 	renderer->draw_rect_filled_to_edges(0, 0, vw, bar_height, hb::shared::render::Color(0, 0, 0, 160));
 
-	// Subtle bottom edge for definition
 	renderer->draw_rect_filled_to_edges(0, bar_height - 1, vw, 1, hb::shared::render::Color(255, 255, 255, 20));
-
-	// ====================================================================
-	// Hover detection (frame time item + its panel)
-	// ====================================================================
 
 	bool was_hover = m_hover_active;
 	m_hover_active = false;
@@ -410,20 +386,12 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		m_hover_active = in_trigger || in_panel;
 	}
 
-	// ====================================================================
-	// Highlight hovered item
-	// ====================================================================
-
 	if (m_hover_active && frame_item_idx >= 0)
 	{
 		const auto& fi = items[frame_item_idx];
 		renderer->draw_rect_filled(fi.x - 4, 0, fi.width + 8, bar_height,
 		                           hb::shared::render::Color(255, 255, 255, 20));
 	}
-
-	// ====================================================================
-	// Draw separators between items
-	// ====================================================================
 
 	for (size_t i = 1; i < items.size(); i++)
 	{
@@ -432,16 +400,8 @@ void performance_monitor::render(hb::shared::render::IRenderer* renderer, int la
 		                           hb::shared::render::Color(255, 255, 255, 30));
 	}
 
-	// ====================================================================
-	// Draw text items (left-aligned, vertically centered in bar)
-	// ====================================================================
-
 	for (const auto& item : items)
 		draw_status_text_middle_left(item.x, 0, bar_height, item.text.c_str(), item.color, font_size);
-
-	// ====================================================================
-	// Draw hover panel
-	// ====================================================================
 
 	if (m_hover_active && frame_item_idx >= 0)
 	{
@@ -468,7 +428,6 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 
 	int breakdown_count = static_cast<int>(ProfileStage::COUNT) - 1; // exclude FrameTotal
 
-	// Panel geometry
 	int py = bar_height;
 	int pw = graph_width + panel_padding * 2;
 	int ph = panel_padding + graph_height + 8
@@ -478,22 +437,15 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	// Clamp to the window (the same rule as the hover test)
 	const int px = hb::client::ui_edges().clamp_x(anchor_x, pw);
 
-	// Panel background
 	renderer->draw_rect_filled(px, py, pw, ph,
 	                           hb::shared::render::Color(0, 0, 0, 210));
 
-	// Top highlight line
 	renderer->draw_rect_filled(px, py, pw, 1,
 	                           hb::shared::render::Color(255, 255, 255, 25));
-
-	// ====================================================================
-	// Line graph — frame time history
-	// ====================================================================
 
 	int gx = px + panel_padding;
 	int gy = py + panel_padding;
 
-	// Graph background
 	renderer->draw_rect_filled(gx, gy, graph_width, graph_height,
 	                           hb::shared::render::Color(10, 10, 20, 200));
 
@@ -518,7 +470,6 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	draw_ref_line(16.67, {80, 200, 80, 60});   // 60fps — green
 	draw_ref_line(33.33, {255, 100, 100, 60});  // 30fps — red
 
-	// Reference labels
 	const hb::shared::render::Color ref_color{180, 180, 180};
 	if (16.67 <= max_ms)
 	{
@@ -531,7 +482,6 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 		draw_status_text(gx + 2, ry30 - panel_line_height, "30fps", ref_color, false, font_size);
 	}
 
-	// Draw the line graph (oldest → newest, left → right)
 	if (sample_count >= 2)
 	{
 		hb::shared::render::Color line_color{120, 200, 255};
@@ -569,16 +519,11 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 	renderer->draw_rect_outline(gx, gy, graph_width, graph_height,
 	                            hb::shared::render::Color(255, 255, 255, 30));
 
-	// ====================================================================
-	// Per-stage text breakdown
-	// ====================================================================
-
 	const hb::shared::render::Color text_color{220, 220, 230};
 
 	int tx = px + panel_padding;
 	int ty = gy + graph_height + 8;
 
-	// Fixed column for values (right-aligned)
 	int value_col = tx + 100;
 
 	for (int i = 0; i < breakdown_count; i++)
@@ -586,13 +531,10 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 		ProfileStage stage = static_cast<ProfileStage>(i);
 		double avg_ms = FrameTiming::get_profile_avg_time_ms(stage);
 
-		// Color swatch
 		renderer->draw_rect_filled(tx, ty + 2, 8, 8, stage_colors[i]);
 
-		// Stage name
 		draw_status_text(tx + 12, ty, FrameTiming::get_stage_name(stage), stage_colors[i], true, font_size);
 
-		// Time value
 		int whole = static_cast<int>(avg_ms);
 		int frac = static_cast<int>((avg_ms - whole) * 100);
 		std::string value = std::format("{}.{:02}ms", whole, frac);
@@ -601,10 +543,6 @@ void performance_monitor::render_hover_panel(hb::shared::render::IRenderer* rend
 
 		ty += panel_line_height;
 	}
-
-	// ====================================================================
-	// Total separator + total line
-	// ====================================================================
 
 	renderer->draw_rect_filled(tx, ty, graph_width, 1,
 	                           hb::shared::render::Color(255, 255, 255, 30));

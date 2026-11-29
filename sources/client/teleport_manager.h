@@ -31,28 +31,23 @@ public:
 	void set_game(CGame* game);
 	void reset();
 
-	// Response handlers (moved from CGame)
 	void handle_teleport_list(char* data, uint32_t msg_size);
 	void handle_charged_teleport(char* data, uint32_t msg_size);
 	void handle_heldenian_teleport_list(char* data, uint32_t msg_size);
 
-	// Teleport list access
 	int get_map_count() const { return m_map_count; }
 	void set_map_count(int count) { m_map_count = count; }
 	auto& get_list() { return m_list; }
 	const auto& get_list() const { return m_list; }
 
-	// Crusade teleport location
 	int get_loc_x() const { return m_loc_x; }
 	int get_loc_y() const { return m_loc_y; }
 	const char* get_map_name() { return m_map_name.c_str(); }
 	const char* get_map_name() const { return m_map_name.c_str(); }
 
-	// Request state
 	bool is_requested() const { return m_is_requested; }
 	void set_requested(bool val) { m_is_requested = val; }
 
-	// Pre-auth + fade state machine
 	void request_auth(short player_x, short player_y);
 	void on_auth_approved();
 	void on_auth_rejected();
@@ -75,7 +70,6 @@ private:
 	int m_loc_y = -1;
 	std::string m_map_name;
 
-	// Pre-auth fade state
 	teleport_state m_state = teleport_state::idle;
 	float m_fade_alpha = 0.0f;
 	uint32_t m_fade_start_time = 0;

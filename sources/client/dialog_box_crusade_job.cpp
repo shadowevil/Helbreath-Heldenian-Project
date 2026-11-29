@@ -27,7 +27,6 @@ void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 
 	if (player().m_citizen)
 	{
-		// Soldier option
 		if (mouse_in(link_job_1))
 			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button_hover);
 		else
@@ -37,7 +36,6 @@ void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 	put_aligned_string(sX + 24, sX + 246, sY + 290 - 40, DRAWDIALOGBOX_CRUSADEJOB10);
 	put_aligned_string(sX + 24, sX + 246, sY + 305 - 40, DRAWDIALOGBOX_CRUSADEJOB17);
 
-	// Help button
 	if (mouse_in(btn_help))
 		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 	else
@@ -57,7 +55,6 @@ void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)
 
 	put_aligned_string(sX + 24, sX + 246, sY + 145, DRAWDIALOGBOX_CRUSADEJOB22);
 
-	// "View details" link
 	if (mouse_in(link_details))
 		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button_hover);
 	else
@@ -66,7 +63,6 @@ void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)
 	put_aligned_string(sX + 24, sX + 246, sY + 175, DRAWDIALOGBOX_CRUSADEJOB25);
 	put_aligned_string(sX + 24, sX + 246, sY + 190, DRAWDIALOGBOX_CRUSADEJOB26);
 
-	// OK button
 	if (mouse_in(btn_ok))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 	else
@@ -103,7 +99,6 @@ bool DialogBox_CrusadeJob::on_click()
 			return true;
 		}
 
-		// Soldier option
 		if (mouse_in(link_job_1))
 		{
 			{
@@ -116,7 +111,6 @@ bool DialogBox_CrusadeJob::on_click()
 			return true;
 		}
 
-		// Help button
 		if (mouse_in(btn_help))
 		{
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
@@ -127,7 +121,6 @@ bool DialogBox_CrusadeJob::on_click()
 		break;
 
 	case mode::confirm:
-		// View details link
 		if (mouse_in(link_details))
 		{
 			switch (player().m_crusade_duty)
@@ -139,7 +132,6 @@ bool DialogBox_CrusadeJob::on_click()
 			return true;
 		}
 
-		// OK button
 		if (mouse_in(btn_ok))
 		{
 			disable_dialog_box(DialogBoxId::CrusadeJob);

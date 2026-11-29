@@ -61,19 +61,17 @@ private:
 	std::array<std::uint64_t, (capacity + word_bits - 1) / word_bits> m_words{};
 };
 
-// Admin invisibility: a viewer of the same or a lower admin level does not see the player at all (the player still
-// sees itself). The one rule for every path that could reveal a player to another (publish, reconcile, map data, the
-// Debug /traffic chat command).
+/// <summary>Admin invisibility: a viewer of the same or a lower admin level does not see the player at all (the player still sees itself).</summary>
+/// <tags>admin, invisible, visibility</tags>
+/// <remarks>The one rule for every path that could reveal a player to another (publish, reconcile, map data, the Debug /traffic chat command).</remarks>
 [[nodiscard]] bool hidden_from(const CClient& owner, int owner_h, const CClient& viewer, int viewer_h);
 
-// The viewer's interest: same map, and (x, y) within x +-RangeX (12), y +-CenterY (9) of the viewer. This is the core
-// the client always keeps on a step, and the window init map data covers.
+/// <summary>The viewer's interest: same map, and (x, y) within x +-RangeX (12), y +-CenterY (9) of the viewer.</summary>
+/// <remarks>This is the core the client always keeps on a step, and the window init map data covers.</remarks>
 [[nodiscard]] bool in_interest(const CClient& viewer, int map_index, int x, int y);
 
-// Whether the viewer's client can hold the tile (x, y) of a map: column -RangeX..+(RangeX + 1), row
-// -CenterY..+(CenterY + 1) relative to the viewer. This is the union of every window a step leaves the client with
-// (column +13 survives a N, S, W, SW or NW step; row +10 a N, E, NE or NW step), so a pickup or removal update for a ground item or a dynamic
-// object there is never missed. Neither kind moves, so the tiles of the window are their known set.
+/// <summary>Whether the viewer's client can hold the tile (x, y) of a map: column -RangeX..+(RangeX + 1), row -CenterY..+(CenterY + 1) relative to the viewer.</summary>
+/// <remarks>This is the union of every window a step leaves the client with (column +13 survives a N, S, W, SW or NW step; row +10 a N, E, NE or NW step), so a pickup or removal update for a ground item or a dynamic object there is never missed. Neither kind moves, so the tiles of the window are their known set.</remarks>
 [[nodiscard]] bool holds_tile(const CClient& viewer, int map_index, int x, int y);
 
 // One event about the subject, in the (msg_type, v1..v3) form of the 3.82 broadcast: msg_type is a Type:: action,
@@ -86,31 +84,32 @@ struct entity_event
 	short v3 = 0;
 };
 
-// Appends the event to the batch of every client that knows the subject or has it in interest. Each viewer is
-// reconciled first: one that has just lost the subject gets a leave, one that has just gained it gets the body (as
-// this event's own entry when its op can carry one, else an appear before it). Confirm reconciles and refreshes the
-// body for clients that already know the subject; Reject is a leave to every client that knows it. An event with no
-// entry op, or one the wire cannot carry, is logged and dropped.
+/// <summary>Appends the event to the batch of every client that knows the subject or has it in interest.</summary>
+/// <tags>visibility, interest, known set, broadcast</tags>
+/// <remarks>Each viewer is reconciled first: one that has just lost the subject gets a leave, one that has just gained it gets the body (as this event's own entry when its op can carry one, else an appear before it). Confirm reconciles and refreshes the body for clients that already know the subject; Reject is a leave to every client that knows it. An event with no entry op, or one the wire cannot carry, is logged and dropped.</remarks>
 void publish(CGame& game, action::entity_ref subject, const entity_event& event);
 
-// Brings the viewer's knowledge of the subject in line with its interest: in and unknown gets an appear (a stop entry
-// with the whole body) and sets the bit; out of interest, hidden or gone and known gets a leave and clears the bit.
-// The viewer's own player is always known and never sent. Returns whether the subject was known before the call.
+/// <summary>Brings the viewer's knowledge of the subject in line with its interest: in and unknown gets an appear (a stop entry with the whole body) and sets the bit; out of interest, hidden or gone and known gets a leave and clears the bit.</summary>
+/// <tags>visibility, interest, known set</tags>
+/// <remarks>The viewer's own player is always known and never sent. Returns whether the subject was known before the call.</remarks>
 bool reconcile(CGame& game, int viewer_h, action::entity_ref subject);
 
-// reconcile for the subject against every client (a visibility change of the subject).
+/// <summary>Reconcile for the subject against every client (a visibility change of the subject).</summary>
+/// <tags>visibility, interest, known set</tags>
 void reconcile_subject(CGame& game, action::entity_ref subject);
 
-// reconcile for the viewer against every entity on the tiles of its interest and every id it knows (after its
-// window moved: a MoveConfirm, init data). A known id whose slot is gone is cleared with a leave.
+/// <summary>Reconcile for the viewer against every entity on the tiles of its interest and every id it knows (after its window moved: a MoveConfirm, init data).</summary>
+/// <tags>visibility, interest, known set, movement</tags>
+/// <remarks>A known id whose slot is gone is cleared with a leave.</remarks>
 void reconcile_viewer(CGame& game, int viewer_h);
 
-// Records that a map data entry about the subject was written for the viewer (it carries the whole body). The
-// viewer's own player is not recorded.
+/// <summary>Records that a map data entry about the subject was written for the viewer (it carries the whole body).</summary>
+/// <remarks>The viewer's own player is not recorded.</remarks>
 void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject);
 
-// Sends every open batch, in the order the clients opened them. Send failures are logged, never acted on: a dead
-// socket is cleaned up by its own read path.
+/// <summary>Sends every open batch, in the order the clients opened them.</summary>
+/// <tags>batching, main loop, send</tags>
+/// <remarks>Send failures are logged, never acted on: a dead socket is cleaned up by its own read path.</remarks>
 void flush(CGame& game);
 
 } // namespace hb::server::entity_stream

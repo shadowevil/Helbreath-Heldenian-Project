@@ -18,7 +18,6 @@
 
 namespace hb::shared::text {
 
-// Global accessor implementation
 static ITextRenderer* s_pTextRenderer = nullptr;
 
 ITextRenderer* GetTextRenderer()
@@ -309,9 +308,10 @@ void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, const char* te
 namespace
 {
 
-// The glyph coverage of a UTF-8 text as the alpha of an image: the ink box plus pad pixels on every side,
-// white glyphs onto transparent black at whole pixels (the union of the glyphs' coverage). False when the
-// text has no ink or the canvas cannot be made.
+/// <summary>The glyph coverage of a UTF-8 text as the alpha of an image: the ink box plus pad pixels on every side.</summary>
+/// <tags>glyph, coverage, mask, shadow</tags>
+/// <returns>White glyphs onto transparent black at whole pixels (the union of the glyphs' coverage). False when the
+/// text has no ink or the canvas cannot be made.</returns>
 bool rasterize_coverage(sf::Text& sf_text, int pad, sf::Image& image)
 {
     sf_text.setFillColor(sf::Color::White);
@@ -337,8 +337,9 @@ sf::String utf8_string(const char* text)
     return sf::String::fromUtf8(text, text + std::strlen(text));
 }
 
-// One separable pass over a width x height plane of alpha: each sample becomes the maximum (dilate) or the
-// weighted sum (blur) of its neighbours along one axis; horizontal or vertical
+/// <summary>One separable pass over a width x height plane of alpha: each sample becomes the maximum (dilate) or the
+/// weighted sum (blur) of its neighbours along one axis; horizontal or vertical.</summary>
+/// <tags>text blur, dilation, glow, outline</tags>
 template <typename Combine>
 void filter_plane(std::vector<float>& plane, unsigned int width, unsigned int height, bool horizontal, int radius, Combine combine)
 {
@@ -460,8 +461,9 @@ struct pixel_mask
     std::vector<std::uint8_t> on;   // size.x * size.y, row major, 1 where the pixel is ink
 };
 
-// One glyph's 1:1 mask: each logical pixel takes the coverage at the centre of its oversample block,
-// on a grid anchored at the pen position and baseline (not at the glyph's box), at half coverage or more
+/// <summary>One glyph's 1:1 mask: each logical pixel takes the coverage at the centre of its oversample block, at half coverage or more.</summary>
+/// <tags>glyph, mask, pixel font</tags>
+/// <remarks>The grid is anchored at the pen position and baseline (not at the glyph's box).</remarks>
 pixel_mask sample_mask(const sf::Glyph& glyph, const sf::Image& page)
 {
     pixel_mask mask;
@@ -496,7 +498,7 @@ pixel_mask sample_mask(const sf::Glyph& glyph, const sf::Image& page)
     return mask;
 }
 
-// Two triangles of a textured quad: dest in target units, src in texels
+/// <summary>Two triangles of a textured quad: dest in target units, src in texels.</summary>
 void append_quad(sf::VertexArray& quads, sf::FloatRect dest, sf::FloatRect src, sf::Color color)
 {
     const sf::Vector2f d0 = dest.position;
@@ -752,25 +754,21 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
     sf::Text sfText(m_font, text, logical_size);
     sf::FloatRect bounds = sfText.getLocalBounds();
 
-    // Extract alignment components
     uint8_t hAlign = alignment & Align::HMask;
     uint8_t vAlign = alignment & Align::VMask;
 
-    // Calculate X position based on horizontal alignment
     float drawX = static_cast<float>(x) - bounds.position.x;
     if (hAlign == Align::HCenter)
         drawX = static_cast<float>(x) + (static_cast<float>(width) - bounds.size.x) / 2.0f - bounds.position.x;
     else if (hAlign == Align::Right)
         drawX = static_cast<float>(x + width) - bounds.size.x - bounds.position.x;
 
-    // Calculate Y position based on vertical alignment
     float drawY = static_cast<float>(y) - bounds.position.y;
     if (vAlign == Align::VCenter)
         drawY = static_cast<float>(y) + (static_cast<float>(height) - bounds.size.y) / 2.0f - bounds.position.y;
     else if (vAlign == Align::Bottom)
         drawY = static_cast<float>(y + height) - bounds.size.y - bounds.position.y;
 
-    // Round to nearest pixel for pixel-perfect rendering
     int pixelX = static_cast<int>(drawX + 0.5f);
     int pixelY = static_cast<int>(drawY + 0.5f);
 
@@ -781,12 +779,10 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
 
 void SFMLTextRenderer::begin_batch()
 {
-    // No-op for SFML - we don't need DC acquisition
 }
 
 void SFMLTextRenderer::end_batch()
 {
-    // No-op for SFML
 }
 
 } // namespace hb::shared::text

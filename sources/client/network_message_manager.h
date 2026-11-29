@@ -3,14 +3,13 @@
 
 class CGame;
 
-// NetworkMessageManager: Lightweight orchestrator for network message handling
 class NetworkMessageManager
 {
 public:
 	explicit NetworkMessageManager(CGame* game);
 	~NetworkMessageManager() = default;
 
-	// Main entry point: processes incoming network messages
+	/// <summary>Routes one incoming network message to its handler; returns false when the id is not handled.</summary>
 	bool process_message(uint32_t msg_id, char* data, uint32_t msg_size);
 
 private:

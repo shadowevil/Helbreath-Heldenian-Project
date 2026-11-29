@@ -96,8 +96,9 @@ void DialogBox_Character::draw_value(int x, int y, const hb::client::kit_rect& b
 		hb::client::dialog_text::style(role), hb::shared::text::Align::Center);
 }
 
-// Find the topmost equipped slot colliding with the mouse, using the given table.
-// Returns the EquipPos of the topmost hit, or EquipPos::None if nothing collides.
+/// <summary>Finds the topmost equipped slot colliding with the mouse in the given slot table.</summary>
+/// <tags>character dialog, equipment, hover, collision</tags>
+/// <returns>The EquipPos of the topmost hit, or EquipPos::None when nothing collides.</returns>
 static EquipPos FindHoverSlot(CGame* game, const EquipSlotLayout* slots, int slotCount,
 	short sX, short sY, short mouse_x, short mouse_y, const char* equip_poi_status, int spriteOffset)
 {
@@ -121,7 +122,6 @@ static EquipPos FindHoverSlot(CGame* game, const EquipSlotLayout* slots, int slo
 	return EquipPos::None;
 }
 
-// Helper: render equipped item with optional hover highlight
 void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos, int drawX, int drawY,
 	const char* equip_poi_status, bool highlight, int spriteOffset)
 {
@@ -162,7 +162,6 @@ void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos
 		sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::additive(0.35f));
 }
 
-// Helper: draw hover button
 void DialogBox_Character::draw_hover_button(const hb::client::kit_dialog& kit, int sX, int sY, int btnX, int btnY,
 	short mouse_x, short mouse_y, const char* label)
 {
@@ -209,8 +208,9 @@ namespace
 		{"Vit.", {stat_x2, 281, stat_w, 18}}, {"Chr.", {stat_x2, 300, stat_w, 18}},
 	};
 
-	// The dialog's frame and fixed art from the panel kit, at the original sprite's positions (dialog
-	// coordinates; layout from the approved rebuild). Values, the doll and the buttons are drawn by on_draw on top.
+	/// <summary>Draws the dialog's frame and fixed art from the panel kit at the original sprite's positions, in dialog coordinates.</summary>
+	/// <tags>character dialog, panel kit, frame</tags>
+	/// <remarks>Layout from the approved rebuild; values, the doll and the buttons are drawn by on_draw on top.</remarks>
 	void draw_kit_frame(const hb::client::kit_dialog& d)
 	{
 		constexpr hb::shared::render::Color title_fill{140, 8, 8};
@@ -300,7 +300,6 @@ void DialogBox_Character::on_draw()
 		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
 	draw_kit_frame(kit);
 
-	// Player name and PK/contribution
 	std::string txt2;
 	std::string infoBuf = player().m_player_name + " : ";
 
@@ -312,7 +311,6 @@ void DialogBox_Character::on_draw()
 	infoBuf += txt2;
 	put_aligned_string(sX + 24, sX + frame_width - 18, sY + 52, infoBuf.c_str(), hb::client::dialog_text::role::warning);
 
-	// Citizenship status
 	std::string statusBuf;
 	if (!player().m_citizen)
 	{
@@ -335,12 +333,10 @@ void DialogBox_Character::on_draw()
 			angelic_bonus == 0 ? hb::client::dialog_text::role::label : hb::client::dialog_text::role::positive);
 	};
 
-	// Level, Exp, Next Exp
 	put_value(row_id::level, std::format("{}", player().m_level));
 	put_value(row_id::exp, m_game->format_comma_number(player().m_exp));
 	put_value(row_id::next_exp, m_game->format_comma_number(m_game->get_level_exp(player().m_level + 1)));
 
-	// Calculate max stats
 	int max_hp = hb::shared::calc::max_hp(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)player().m_vit}, hb::shared::calc::level{(double)player().m_level},
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str});
@@ -355,12 +351,10 @@ void DialogBox_Character::on_draw()
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str},
 		hb::shared::calc::level{(double)player().m_level});
 
-	// HP, MP, SP
 	put_value(row_id::health, std::format("{}/{}", player().m_hp, max_hp));
 	put_value(row_id::mana, std::format("{}/{}", player().m_mp, max_mp));
 	put_value(row_id::stamina, std::format("{}/{}", player().m_sp, max_sp));
 
-	// Max load, enemy kills
 	const int total_weight = inventory_manager::get().calc_total_weight();
 	put_value(row_id::max_load, std::format("{:.2f}/{}", CItem::weight_to_stones(total_weight), max_load));
 	put_value(row_id::ek_count, std::format("{}", player().m_enemy_kill_count));
@@ -373,11 +367,9 @@ void DialogBox_Character::on_draw()
 	put_stat(row_id::vit, player().m_vit, 0);
 	put_stat(row_id::chr, player().m_charisma, 0);
 
-	// Build equipment status array
 	char equip_poi_status[DEF_MAXITEMEQUIPPOS];
 	build_equip_status_array(equip_poi_status);
 
-	// draw character model based on gender
 	if (player().m_player_type >= 1 && player().m_player_type <= 3)
 	{
 		draw_male_character(sX, sY, mouse_x, mouse_y, equip_poi_status, collison);
@@ -387,7 +379,6 @@ void DialogBox_Character::on_draw()
 		draw_female_character(sX, sY, mouse_x, mouse_y, equip_poi_status, collison);
 	}
 
-	// draw buttons (Quest, Party, LevelUp)
 	draw_hover_button(kit, sX, sY, btn_quest.x, btn_quest.y, mouse_x, mouse_y, "Quest");
 	draw_hover_button(kit, sX, sY, btn_party.x, btn_party.y, mouse_x, mouse_y, "Party");
 	draw_hover_button(kit, sX, sY, btn_levelup.x, btn_levelup.y, mouse_x, mouse_y, "Level Set.");
@@ -396,26 +387,21 @@ void DialogBox_Character::on_draw()
 void DialogBox_Character::draw_male_character(short sX, short sY, short mouse_x, short mouse_y,
 	const char* equip_poi_status, char& collison)
 {
-	// Base body
 	m_game->m_sprite[ItemEquipPivotPoint + 0]->draw(sX + 171, sY + 290, player().m_player_type - 1);
 
-	// Hair (if no helmet)
 	if (equip_poi_status[to_int(EquipPos::Head)] == -1)
 	{
 		const auto& hc = m_game->m_color_palette[player().m_playerAppearance.hair_color];
 		m_game->m_sprite[ItemEquipPivotPoint + 18]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
 	}
 
-	// Underwear
 	m_game->m_sprite[ItemEquipPivotPoint + 19]->draw(sX + 171, sY + 290, player().m_playerAppearance.underwear_type);
 
-	// Find topmost hovered slot (reverse scan) before drawing
 	EquipPos hoverSlot = FindHoverSlot(m_game, MaleEquipSlots, static_cast<int>(std::size(MaleEquipSlots)),
 		sX, sY, mouse_x, mouse_y, equip_poi_status, 0);
 	if (hoverSlot != EquipPos::None)
 		collison = static_cast<char>(hoverSlot);
 
-	// Equipment slots (draw order from table)
 	for (const auto& slot : MaleEquipSlots)
 	{
 		draw_equipped_item(slot.equipPos, sX + slot.offsetX, sY + slot.offsetY,
@@ -449,7 +435,6 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 			skirt = true;
 	}
 
-	// Find topmost hovered slot (reverse scan) before drawing
 	EquipPos hoverSlot = FindHoverSlot(m_game, FemaleEquipSlots, static_cast<int>(std::size(FemaleEquipSlots)),
 		sX, sY, mouse_x, mouse_y, equip_poi_status, 40);
 	if (hoverSlot != EquipPos::None)
@@ -459,7 +444,6 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 	if (skirt)
 		draw_equipped_item(EquipPos::Boots, sX + 171, sY + 290, equip_poi_status, hoverSlot == EquipPos::Boots, 40);
 
-	// Equipment slots (draw order from table)
 	for (const auto& slot : FemaleEquipSlots)
 	{
 		if (skirt && slot.equipPos == EquipPos::Boots) continue; // already drawn
@@ -471,21 +455,18 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 
 bool DialogBox_Character::on_click()
 {
-	// Quest button
 	if (mouse_in(btn_quest)) {
 		enable_dialog_box(DialogBoxId::Quest, 1, 0, 0);
 		disable_this_dialog();
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
 	}
-	// Party button
 	if (mouse_in(btn_party)) {
 		enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 		disable_this_dialog();
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
 	}
-	// LevelUp button
 	if (mouse_in(btn_levelup)) {
 		enable_dialog_box(DialogBoxId::LevelUpSetting, 0, 0, 0);
 		disable_this_dialog();
@@ -506,11 +487,9 @@ bool DialogBox_Character::on_double_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Build equipment position status array
 	char equip_poi_status[DEF_MAXITEMEQUIPPOS];
 	build_equip_status_array(equip_poi_status);
 
-	// Find clicked item
 	char item_id = find_equip_item_at_point(mouse_x, mouse_y, sX, sY, equip_poi_status);
 	if (item_id == -1 || player().m_item_list[item_id] == nullptr)
 		return false;
@@ -526,7 +505,6 @@ bool DialogBox_Character::on_double_click()
 		item->m_instance.count > 1)
 		return false;
 
-	// Check if at repair shop
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SaleMenu) &&
 		!m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) &&
 		m_game->get_dialog_box_manager().m_give_item.action_type == 24)
@@ -545,7 +523,6 @@ bool DialogBox_Character::on_double_click()
 		// Release (unequip) the item — server will send Notify::ItemReleased with message + sound
 		if (m_game->m_is_item_equipped[item_id])
 		{
-			// Remove Angelic Stats
 			if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
 				cfg->get_item_type() == hb::shared::item::item_type::equipment)
 			{

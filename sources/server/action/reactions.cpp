@@ -12,8 +12,8 @@ namespace hb::server::action
 
 namespace
 {
-	// Today's reactions to damage belong to swings and damage spells only (the three sites in combat_manager.cpp
-	// that carried them inline): fields, poison, traps, the meteor and item curses never interrupted a cast.
+	/// <summary>Returns whether a damage cause interrupts a cast.</summary>
+	/// <remarks>Today's reactions to damage belong to swings and damage spells only (the three sites in combat_manager.cpp that carried them inline): fields, poison, traps, the meteor and item curses never interrupted a cast.</remarks>
 	constexpr bool interrupts_casting(hp_cause::type cause)
 	{
 		return cause == hp_cause::attack || cause == hp_cause::spell;
@@ -28,8 +28,8 @@ namespace
 		return e.game.m_client_list[e.target.handle];
 	}
 
-	// When the player last took damage. The action pipeline reads it on the next request to refund the part of an
-	// interruptible action the client cut short (action_state::interrupt).
+	/// <summary>Records when the player last took damage.</summary>
+	/// <remarks>The action pipeline reads it on the next request to refund the part of an interruptible action the client cut short (action_state::interrupt).</remarks>
 	void record_damage_time(const damaged& e)
 	{
 		if (CClient* client = damaged_player(e))
@@ -38,7 +38,8 @@ namespace
 		}
 	}
 
-	// Damage cancels a spell being cast: the client is told, and the cast it may still send is not counted.
+	/// <summary>Cancels a spell being cast on damage: the client is told, and the cast it may still send is not counted.</summary>
+	/// <tags>magic, damage, interrupt</tags>
 	void interrupt_casting(const damaged& e)
 	{
 		CClient* client = damaged_player(e);
@@ -52,9 +53,9 @@ namespace
 		reactions().on_interrupted.emit({e.game, e.target.handle, hb::shared::action::Type::Magic, GameClock::GetTimeMS()});
 	}
 
-	// A player who survives a swing that hurt: trans mana returns a share of the damage as mana, and charge
-	// critical may add a critical attack (moved verbatim from calculate_attack_effect, where it ran right after the
-	// HP change, before Notify::Hp).
+	/// <summary>Gives a player who survives a swing that hurt its trans mana return and charge critical effects.</summary>
+	/// <tags>trans mana, charge critical, damage</tags>
+	/// <remarks>Trans mana returns a share of the damage as mana; charge critical may add a critical attack. Moved verbatim from calculate_attack_effect, where it ran right after the HP change, before Notify::Hp.</remarks>
 	void grant_damage_charges(const damaged& e)
 	{
 		if (e.cause != hp_cause::attack || e.target.owner_type != hb::shared::owner_class::Player || e.hp_after <= 0)
@@ -88,8 +89,9 @@ namespace
 		}
 	}
 
-	// An NPC that survives a swing may turn on the attacker: one time in three, when the attacker is no farther than
-	// its current target (moved verbatim from calculate_attack_effect, where it ran right after the HP change).
+	/// <summary>Lets an NPC that survives a swing turn on the attacker: one time in three, when the attacker is no farther than its current target.</summary>
+	/// <tags>npc, retaliate, target</tags>
+	/// <remarks>Moved verbatim from calculate_attack_effect, where it ran right after the HP change.</remarks>
 	void npc_retaliate(const hit& e)
 	{
 		if (e.cause != hp_cause::attack || e.target.owner_type != hb::shared::owner_class::Npc)
@@ -186,7 +188,9 @@ namespace
 		}
 	}
 
-	// A player's missed swing breaks the combo (moved from calculate_attack_effect's miss branch).
+	/// <summary>Breaks the combo when a player's swing misses.</summary>
+	/// <tags>combo, miss</tags>
+	/// <remarks>Moved from calculate_attack_effect's miss branch.</remarks>
 	void reset_combo(const missed& e)
 	{
 		if (e.source.owner_type != hb::shared::owner_class::Player)
@@ -219,7 +223,6 @@ void install_core_listeners()
 	reaction_bus& bus = reactions();
 	bus.on_damaged.listen(record_damage_time);
 	bus.on_damaged.listen(interrupt_casting);
-	// calculate_attack_effect's reactions (HH-0135): after the two above, in the order the 3.82 code ran them.
 	bus.on_damaged.listen(grant_damage_charges);
 	bus.on_hit.listen(npc_retaliate);
 	bus.on_missed.listen(reset_combo);

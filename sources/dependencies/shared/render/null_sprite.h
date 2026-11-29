@@ -10,13 +10,11 @@ namespace hb::shared::sprite {
 
 class NullSprite : public ISprite {
 public:
-    // Singleton access
     static NullSprite& Instance() {
         static NullSprite instance;
         return instance;
     }
 
-    // Non-copyable, non-movable
     NullSprite(const NullSprite&) = delete;
     NullSprite& operator=(const NullSprite&) = delete;
     NullSprite(NullSprite&&) = delete;
@@ -73,7 +71,6 @@ private:
     ~NullSprite() = default;
 };
 
-// Convenience function to get NullSprite pointer
 inline ISprite* GetNullSprite() {
     return &NullSprite::Instance();
 }

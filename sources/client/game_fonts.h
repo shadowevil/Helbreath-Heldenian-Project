@@ -1,14 +1,10 @@
-// game_fonts.h: Game-specific font identifiers and the pixel-font table
-//
-// Defines the font IDs used by the game. These IDs are passed to TextLib
-// functions. TextLib owns the font objects, game owns the ID definitions.
+// The game's font ids and the pixel-font table; TextLib owns the font objects, the game owns the ids.
 
 #pragma once
 
 #include "text_lib.h"
 
-// Game-specific font identifiers
-// Using plain enum (not enum class) for implicit conversion to int
+// Plain enum, not enum class, so the ids convert to int implicitly.
 namespace GameFont
 {
 	enum ID : int
@@ -26,9 +22,9 @@ namespace GameFont
 		SprFont3_2 = 6,     // small, fonts/scratchmark.ttf
 	};
 
-	// A pixel font's face and the bitmap layout it keeps: its pixel size (the design grid of the traced
-	// fonts; for Black Chancery and AvQest the size that matches the old glyph heights), the baseline below
-	// the draw position, and the 5 px space of the old bitmap fonts
+	/// <summary>A pixel font's face and the bitmap layout it keeps: its pixel size, the baseline below the draw position, and the 5 px space of the old bitmap fonts.</summary>
+	/// <tags>ttf, bitmap font layout, 3.82 match</tags>
+	/// <remarks>The size is the design grid of the traced fonts; for Black Chancery and AvQest it is the size that matches the old glyph heights.</remarks>
 	struct pixel_font_spec
 	{
 		ID id;
@@ -51,7 +47,8 @@ namespace GameFont
 		{Numbers, "fonts/wine_tahoma_bold.ttf", 11, 9},
 	};
 
-	// Register every pixel font with TextLib; the path of the first that fails to load, or nullptr
+	/// <summary>Registers every pixel font with TextLib; returns the path of the first that fails to load, or nullptr.</summary>
+	/// <tags>ttf, loading screen</tags>
 	inline const char* load_pixel_fonts()
 	{
 		const char* failed = nullptr;

@@ -13,6 +13,8 @@
 using namespace hb::shared::net;
 using namespace hb::server::config;
 
+/// <summary>Fills milestones with the countdown warning times in seconds, largest first: the total, repeated halves above 60, then 60, 30, 15 and 5 where they are below the total.</summary>
+/// <tags>countdown, warning</tags>
 static void compute_milestones(int total_seconds, std::vector<int>& milestones)
 {
 	milestones.clear();
@@ -20,7 +22,6 @@ static void compute_milestones(int total_seconds, std::vector<int>& milestones)
 
 	milestones.push_back(total_seconds);
 
-	// Halve repeatedly until we reach 60s or below
 	int t = total_seconds / 2;
 	while (t > 60)
 	{
@@ -28,7 +29,6 @@ static void compute_milestones(int total_seconds, std::vector<int>& milestones)
 		t /= 2;
 	}
 
-	// Add fixed low-range milestones
 	const int fixed[] = {60, 30, 15, 5};
 	for (int m : fixed)
 	{
@@ -36,7 +36,6 @@ static void compute_milestones(int total_seconds, std::vector<int>& milestones)
 			milestones.push_back(m);
 	}
 
-	// Sort descending, remove duplicates
 	std::sort(milestones.begin(), milestones.end(), std::greater<int>());
 	milestones.erase(std::unique(milestones.begin(), milestones.end()), milestones.end());
 }
@@ -46,7 +45,6 @@ void CmdShutdown::execute(CGame* game, const char* args)
 	int delay_seconds = 0;
 	const char* message = nullptr;
 
-	// Parse: shutdown [seconds] [message]
 	if (args != nullptr && args[0] != '\0')
 	{
 		char* end = nullptr;
@@ -55,7 +53,6 @@ void CmdShutdown::execute(CGame* game, const char* args)
 		{
 			delay_seconds = static_cast<int>(val);
 
-			// Skip whitespace after number to find message
 			while (*end == ' ' || *end == '\t')
 				end++;
 
@@ -72,11 +69,9 @@ void CmdShutdown::execute(CGame* game, const char* args)
 	hb::console::info("Initiating graceful shutdown...");
 	hb::logger::log<hb::log_channel::commands>("shutdown: initiated (delay={}s)", delay_seconds);
 
-	// Save all players immediately as a safety snapshot
 	int count = game->save_all_players();
 	hb::console::success("Saved {} player(s)", count);
 
-	// Store custom message
 	if (message != nullptr)
 	{
 		std::strncpy(game->m_shutdown_message, message, sizeof(game->m_shutdown_message) - 1);
@@ -89,11 +84,9 @@ void CmdShutdown::execute(CGame* game, const char* args)
 
 	if (delay_seconds > 0)
 	{
-		// Compute countdown milestones
 		compute_milestones(delay_seconds, game->m_shutdown_milestones);
 		game->m_shutdown_next_milestone = 0;
 
-		// Send first noticement immediately (the total time)
 		for (int i = 1; i < MaxClients; i++)
 		{
 			if (game->m_client_list[i] != nullptr && game->m_client_list[i]->m_is_init_complete)
@@ -107,14 +100,12 @@ void CmdShutdown::execute(CGame* game, const char* args)
 			game->m_shutdown_next_milestone = 1;
 		}
 
-		// Schedule delayed shutdown
 		game->m_shutdown_start_time = GameClock::GetTimeMS();
 		game->m_shutdown_delay_ms = static_cast<uint32_t>(delay_seconds) * 1000;
 		hb::console::info("Shutdown scheduled in {} seconds.", delay_seconds);
 	}
 	else
 	{
-		// Immediate shutdown — send noticement then begin disconnect
 		for (int i = 1; i < MaxClients; i++)
 		{
 			if (game->m_client_list[i] != nullptr && game->m_client_list[i]->m_is_init_complete)

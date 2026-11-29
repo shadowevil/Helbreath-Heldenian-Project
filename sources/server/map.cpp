@@ -1,5 +1,3 @@
-// map.cpp: implementation of the CMap class.
-
 #include "common_types.h"
 #include "map.h"
 #include "string_compat.h"
@@ -7,7 +5,6 @@ using namespace hb::server::map;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
 
-// Construction/Destruction
 
 CMap::CMap(class CGame* game)
 	: m_is_snow_enabled(false)
@@ -70,8 +67,6 @@ CMap::CMap(class CGame* game)
 	m_maximum_object = 1000;  // Default max objects per map (can be overridden by config)
 	m_total_item_events = 0;
 	m_mob_event_amount = 15;
-	//m_sInitialPointX = 0;
-	//m_sInitialPointY = 0;
 
 	m_is_fixed_day_mode = false;
 
@@ -280,18 +275,6 @@ bool CMap::get_is_move_allowed_tile(short dX, short dY)
 	return true;
 }
 
-/*bool CMap::sub_4C0F20(short dX, short dY)
-{
- class CTile * tile;
-
-	3CA18h = 0;
-
-	if ((dX < 14) || (dX >= m_size_x - 16) || (dY < 12) || (dY >= m_size_y - 14)) return false;
-
-	tile = (class CTile *)(m_tile + dX + dY*m_size_y);
-
-}*/
-
 bool CMap::get_is_teleport(short dX, short dY)
 {
 	class CTile* tile;
@@ -352,7 +335,6 @@ bool CMap::set_item(short sX, short sY, CItem* item)
 		tile->m_item[i + 1] = tile->m_item[i];
 
 	tile->m_item[0] = item;
-	//tile->m_total_item++;
 	return true;
 }
 
@@ -504,7 +486,6 @@ bool CMap::decode_map_data_file_contents()
 
 bool CMap::search_teleport_dest(int sX, int sY, char* map_name, int* dx, int* dy, direction* dir)
 {
-	// Collect all matching teleport entries for this source tile
 	int matches[MaxTeleportLoc];
 	int matchCount = 0;
 
@@ -516,7 +497,6 @@ bool CMap::search_teleport_dest(int sX, int sY, char* map_name, int* dx, int* dy
 
 	if (matchCount == 0) return false;
 
-	// Randomly select among matching entries
 	int pick = matches[rand() % matchCount];
 	memcpy(map_name, m_teleport_loc[pick]->m_dest_map_name, 10);
 	*dx = m_teleport_loc[pick]->m_dest_x;
@@ -734,32 +714,6 @@ bool CMap::add_crusade_structure_info(char type, short sX, short sY, char side)
 
 	return false;
 }
-
-/*bool CMap::bAddHeldenianTowerInfo(char type, short sX, short sY, char side)
-{
- 
-
-	for(int i = 0; i < MaxHeldenianTower; i++)
-	if (m_heldenian_tower[i].type == 0) {
-	if (m_heldenian_tower[i].side == 1) {
-		m_heldenian_tower[i].type_id = type_id;
-		m_heldenian_tower[i].side = side;
-		m_heldenian_tower[i].x = sX;
-		m_heldenian_tower[i].y = sY;
-		m_heldenian_aresden_left_tower++;
-		return true;
-	}
-	else if (m_heldenian_tower[i].side == 2) {
-		m_heldenian_tower[i].type_id = type_id;
-		m_heldenian_tower[i].side = side;
-		m_heldenian_tower[i].x = sX;
-		m_heldenian_tower[i].y = sY;
-		m_heldenian_elvine_left_tower++;
-		return true;
-	}
-
-	return false;
-}*/
 
 bool CMap::remove_crusade_structure_info(short sX, short sY)
 {

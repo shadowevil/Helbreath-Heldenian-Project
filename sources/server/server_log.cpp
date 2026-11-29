@@ -30,7 +30,7 @@ static constexpr std::string_view channel_filenames[] =
 };
 static_assert(std::size(channel_filenames) == static_cast<size_t>(hb::log_channel::count));
 
-// The log channels d-044 made audit channels of logistics.db.
+/// <summary>Returns the audit channel a log channel routes to, if d-044 made it an audit channel of logistics.db.</summary>
 static constexpr std::optional<hb::server::db::audit_channel> audit_route(hb::log_channel ch)
 {
 	using hb::server::db::audit_channel;

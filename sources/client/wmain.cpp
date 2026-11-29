@@ -14,7 +14,7 @@
 
 // --------------------------------------------------------------
 // Platform-independent core
-// cmd_line holds every argument after the program name, space-separated (WinMain's lpCmdLine form)
+/// <summary>Runs the client from startup to shutdown; cmd_line holds every argument after the program name, space-separated (WinMain's lpCmdLine form).</summary>
 int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resource_id, [[maybe_unused]] std::string_view cmd_line)
 {
 #ifdef _DEBUG
@@ -31,10 +31,8 @@ int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	using namespace hb::shared::render;
     srand(static_cast<unsigned>(time(0)));
 
-    // Create game application
     auto game = application::create<CGame>(native_instance, icon_resource_id);
 
-    // Create and attach window (not yet realized — just allocated)
     auto* window = Window::create();
     if (!window)
     {
@@ -65,15 +63,14 @@ int GameMain(hb::shared::types::NativeInstance native_instance, int icon_resourc
     }
 #endif
 
-    // Run the main loop (realizes window, creates renderer, loops, shuts down)
     return game->run();
 }
 
 // --------------------------------------------------------------
 // Platform-specific entry points
 
-// Joins argv[1..argc) with single spaces, the form WinMain's lpCmdLine already has
-// Argument boundaries are lost here, so a later flag must not take a value that contains spaces
+/// <summary>Joins argv[1..argc) with single spaces, the form WinMain's lpCmdLine already has.</summary>
+/// <remarks>Argument boundaries are lost here, so a later flag must not take a value that contains spaces.</remarks>
 static std::string join_arguments(int argc, char* argv[])
 {
 	std::string joined;
@@ -107,13 +104,11 @@ static void InitDpiAwareness()
 
 int APIENTRY WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPSTR lpCmdLine, _In_ int nCmdShow)
 {
-    //InitDpiAwareness();
     return GameMain(hInstance, IDI_ICON1, lpCmdLine ? lpCmdLine : "");
 }
 
 int main(int argc, char* argv[])
 {
-    //InitDpiAwareness();
     return GameMain(GetModuleHandle(nullptr), IDI_ICON1, join_arguments(argc, argv));
 }
 #else

@@ -23,7 +23,6 @@ void Overlay_QueryDeleteCharacter::on_initialize()
 {
     m_dwStartTime = GameClock::get_time_ms();
 
-    // Play warning sound
     audio_manager::get().play_game_sound(sound_type::effect, 25, 0);
 
     int dlgX, dlgY;
@@ -32,11 +31,9 @@ void Overlay_QueryDeleteCharacter::on_initialize()
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(false);
 
-    // Yes button — confirm deletion
     auto* btn_yes = m_controls.add<cc::button>(BTN_YES, cc::rect{dlgX + 38, dlgY + 119, ui_layout::btn_size_x, ui_layout::btn_size_y});
     btn_yes->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
     btn_yes->set_on_click([this](int) {
-        // Build delete character packet for deferred send after connection establishes
         hb::net::DeleteCharacterRequest req{};
         req.header.msg_id = MsgId::RequestDeleteCharacter;
         req.header.msg_type = static_cast<uint16_t>(m_game->m_enter_game_type);
@@ -57,7 +54,6 @@ void Overlay_QueryDeleteCharacter::on_initialize()
         m_game->draw_text_button(sb.x, sb.y, frame);
     });
 
-    // No button — cancel
     auto* btn_no = m_controls.add<cc::button>(BTN_NO, cc::rect{dlgX + 208, dlgY + 119, ui_layout::btn_size_x, ui_layout::btn_size_y});
     btn_no->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
     btn_no->set_on_click([this](int) {
@@ -96,20 +92,16 @@ void Overlay_QueryDeleteCharacter::on_render()
     int dlgX, dlgY;
     draw_centered_notice_frame(dlgX, dlgY, "Delete Character", 42);
 
-    // Character name display
     put_string(dlgX + 53, dlgY + 70, UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER1, GameColors::UIBlack);
     put_string(dlgX + 173, dlgY + 74, "__________", GameColors::UIBlack);
 
-    // get character name from the selected character slot
     if (m_game->m_enter_game_type > 0 && m_game->m_char_list[m_game->m_enter_game_type - 1] != nullptr)
     {
         put_string(dlgX + 173, dlgY + 70, m_game->m_char_list[m_game->m_enter_game_type - 1]->m_name.c_str(), GameColors::UILabel);
     }
 
-    // Confirmation text
     put_aligned_string(dlgX + 16, dlgX + 291, dlgY + 95, UPDATE_SCREEN_ON_QUERY_DELETE_CHARACTER2);
 
-    // Buttons
     m_controls.render();
 
     draw_version();

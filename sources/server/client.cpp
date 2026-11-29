@@ -1,5 +1,3 @@
-// client.cpp: implementation of the CClient class.
-
 #include "common_types.h"
 #include "client.h"
 #ifdef _WIN32
@@ -11,7 +9,6 @@ using namespace hb::shared::direction;
 
 extern char G_cTxt[512];
 
-// Construction/Destruction
 
 CClient::CClient(asio::io_context& ctx)
 {
@@ -40,25 +37,20 @@ CClient::CClient(asio::io_context& ctx)
 
 	m_angelic_str = m_angelic_int = m_angelic_dex = m_angelic_mag = 0;
 
-	//m_cLU_Str = m_cLU_Int = m_cLU_Vit = m_cLU_Dex = m_cLU_Mag = m_cLU_Char = 0;
 	m_levelup_pool = 0;
 	m_aura = 0;
 
-	//m_iHitRatio_ItemEffect_SM = 0;
-	//m_iHitRatio_ItemEffect_L  = 0;
 	m_var = 0;
 	m_enemy_kill_count = 0;
 	m_player_kill_count = 0;
 	m_reward_gold = 0;
 	m_cur_weight_load = 0;
 
-	// Charges
 	m_add_trans_mana = 0;
 	m_add_charge_critical = 0;
 
 	m_is_safe_attack_mode  = false;
 
-	//50Cent - Repair All
 	total_item_repair = 0;
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++) {
 		m_repair_all[i].index = 0;
@@ -68,7 +60,6 @@ CClient::CClient(asio::io_context& ctx)
 	for(int i = 0; i < DEF_MAXITEMEQUIPPOS; i++) 
 		m_item_equipment_status[i] = -1;
 	
-	// initialize item list 
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++) {
 		m_item_list[i]       = 0;
 		m_item_pos_list[i].x   = 40;
@@ -77,12 +68,10 @@ CClient::CClient(asio::io_context& ctx)
 	}
 	m_arrow_index = -1;
 
-	// initialize item list.
 	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++) {
 		m_item_in_bank_list[i] = 0;
 	}
 
-	// Magic - Skill
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
 		m_magic_mastery[i] = 0;
 	
@@ -94,7 +83,6 @@ CClient::CClient(asio::io_context& ctx)
 		m_skill_using_time_id[i] = 0;
 	}
 
-	// testcode
 	m_map_index = -1;
 	m_x = -1;
 	m_y = -1;
@@ -117,7 +105,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_attack_bonus_sm    = 0;
 	m_attack_bonus_l     = 0;
 	
-	// NPC   .
 	m_side = 0;
 
 	m_hit_ratio = 0;
@@ -187,25 +174,14 @@ CClient::CClient(asio::io_context& ctx)
 
 	m_char_id_num1 = m_char_id_num2 = m_char_id_num3 = 0;
 
-	// New 06/05/2004
 	m_party_id = 0;
 	m_party_status = 0;
 	m_req_join_party_client_h = 0;
 	std::memset(m_req_join_party_name, 0, sizeof(m_req_join_party_name));
 
-	/*m_party_rank = -1; // v1.42
-	m_party_member_count = 0;
-	m_party_guid        = 0;
-
-	for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++) {
-		m_party_member_name[i].index = 0;
-		std::memset(m_party_member_name[i].name, 0, sizeof(m_party_member_name[i].name));
-	}*/
-
 	m_abuse_count     = 0;
 	m_is_exchange_mode = false;
 
-	//hbest
 	is_force_set = false;
 
 	m_penalty_block_year = m_penalty_block_month = m_penalty_block_day = 0; // v1.4
@@ -236,7 +212,6 @@ CClient::CClient(asio::io_context& ctx)
 
 	m_is_neutral      = false;
 
-	// 2000.8.1
 	m_special_event_id = 200081;
 
 	m_special_weapon_effect_type  = 0;	// : 0-None 1- 2- 3- 4-
@@ -304,8 +279,6 @@ CClient::CClient(asio::io_context& ctx)
 
 CClient::~CClient()
 {
-	// On every path that deletes a client (delete_client, failed sends, shutdown): pending handlers hold the
-	// socket until they end aborted and report nothing; the cancel and close run on its strand (HH-0178)
 	if (m_socket != nullptr)
 		m_socket->close_async();
 

@@ -14,7 +14,6 @@ namespace NetworkMessageHandlers {
 	{
 		game->add_event_list(NOTIFYMSG_EXCHANGEITEM_COMPLETE1, 10);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Exchange);
-		//Snoopy: MultiTrade
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ConfirmExchange);
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 5);
 	}
@@ -36,7 +35,6 @@ namespace NetworkMessageHandlers {
 				inventory_manager::get().unlock_item(slot);
 		}
 
-		//Snoopy: MultiTrade
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ConfirmExchange);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Exchange);
 	}

@@ -104,7 +104,6 @@ void DialogBox_Soldier::on_draw()
 		break;
 	}
 
-	// draw map overlay
 	switch (m_mode) {
 	case mode::overview:
 	case mode::teleport:

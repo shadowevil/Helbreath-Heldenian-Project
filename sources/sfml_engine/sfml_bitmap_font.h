@@ -15,11 +15,9 @@ public:
                    int frameOffset, const FontSpacing& spacing);
     ~SFMLBitmapFont() override = default;
 
-    // Text measurement
     int measure_text(const char* text) const override;
     int get_char_width(char c) const override;
 
-    // Drawing
     void draw_text(int x, int y, const char* text, const BitmapTextParams& params) override;
     void draw_text_centered(int x1, int x2, int y, const char* text, const BitmapTextParams& params) override;
 

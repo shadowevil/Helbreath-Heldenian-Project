@@ -41,8 +41,7 @@ namespace
 {
 	constexpr uint32_t corpse_linger_time_ms = 1000;
 
-	// The slide an entity was in when it left its old tile, as it stands at set_owner's time (not at the last
-	// render, a frame earlier), and when it reaches (or reached) its tile centre.
+	/// <summary>The slide an entity was in when it left its old tile, as it stands at set_owner's time (not at the last render, a frame earlier), and when it reaches (or reached) its tile centre.</summary>
 	struct carried_slide
 	{
 		bool moving = false;
@@ -52,13 +51,14 @@ namespace
 		uint32_t ends_at = 0;
 	};
 
-	// The later of two times on the wrapping 32-bit clock
+	/// <summary>Returns the later of two times on the wrapping 32-bit clock.</summary>
 	constexpr uint32_t later(uint32_t a, uint32_t b)
 	{
 		return static_cast<int32_t>(a - b) >= 0 ? a : b;
 	}
 
-	// The slide a vacated tile holds, advanced to `time`: the stored offset is the last render's (HH-0141)
+	/// <summary>Returns the slide a vacated tile holds, advanced to `time`.</summary>
+	/// <remarks>The stored offset is the last render's, so it is advanced here (HH-0141).</remarks>
 	carried_slide carry_of(const EntityMotion& motion, uint32_t time)
 	{
 		if (!motion.m_is_moving)
@@ -71,9 +71,11 @@ namespace
 			slide.m_start_time + slide.m_duration };
 	}
 
-	// How long an entity takes to cross a tile. An NPC walks its tile in its move clip, as 3.82 drew the walk offset
-	// from the clip frame (4 px a frame, Game.cpp DrawObject_OnMove); players, and every other moving action, use the
-	// shared slide time the action controller paces the local player by.
+	/// <summary>Returns how long an entity takes to cross a tile, in ms.</summary>
+	/// <remarks>An NPC walks its tile in its move clip, as 3.82 drew the walk offset from the clip frame (4 px a
+	/// frame, Game.cpp DrawObject_OnMove). Players, and every other moving action, use the shared slide time the
+	/// action controller paces the local player by.</remarks>
+	/// <tags>movement, tile slide, npc walk, 3.82</tags>
 	uint32_t slide_duration(short owner_type, int action, const hb::shared::entity::PlayerStatus& status)
 	{
 		if (action == Type::Move && !hb::shared::owner::is_player(owner_type))
@@ -90,7 +92,19 @@ namespace
 		return EntityMotion::get_duration_for_action(action, status.frozen);
 	}
 
-	// The tile slide of a moving action, as set_owner started it before HH-0140 (G3 replaces it with motion clocks).
+	/// <summary>Starts the tile slide of a moving action, as set_owner did before HH-0140 (G3 replaces it with motion clocks).</summary>
+	/// <remarks>The slide ends where the action controller ends it (HH-0141): a step (Move, Run) one duration
+	/// after the old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further
+	/// behind on every tile, and a slide that ended since the last render is caught up within this step; a
+	/// knockback or a dash ends one duration from now, whatever the old slide had left. The drawn slide never
+	/// lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster than the slide);
+	/// the cap holds the lag there so the entity settles at the server's speed rather than surging on alternate steps.
+	/// A move that begins while the entity is still sliding is queued instead.
+	/// Cardinal directions only move one axis, so on a diagonal-to-cardinal change only the axes the new direction
+	/// uses keep their offset; this may cause a small instant jump (1-3 px) but prevents a lateral slide. A
+	/// reconcile glide (direction 0, EntityMotion::glide_from) keeps both axes: its offset is a correction toward
+	/// this step's origin, not a sideways drift.</remarks>
+	/// <tags>movement, tile slide, knockback, reconcile</tags>
 	void start_tile_slide(EntityMotion& motion, short owner_type, int action, direction dir, uint32_t time,
 		const hb::shared::entity::PlayerStatus& status, const carried_slide& old)
 	{
@@ -101,17 +115,9 @@ namespace
 		const uint32_t duration = slide_duration(owner_type, action, status);
 		if (motion.is_moving())
 		{
-			// Entity still interpolating previous tile: queue this move
 			motion.queue_move(dir, duration);
 			return;
 		}
-		// The slide ends where the action controller ends it (HH-0141): a step (Move, Run) one duration after the
-		// old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further behind on every
-		// tile, and a slide that ended since the last render is caught up within this step; a knockback or a dash
-		// one duration from now, whatever the old slide had left.
-		// The drawn slide never lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster
-		// than the slide): the cap holds the lag there, so the entity settles at the server's speed rather than
-		// surging on alternate steps.
 		const bool chains = is_step(action);
 		const uint32_t max_lag = duration * 3 / 2;
 		uint32_t ends_at = (chains ? old.ends_at : time) + duration;
@@ -121,16 +127,10 @@ namespace
 		}
 		if (!old.moving || static_cast<int32_t>(ends_at - time) <= 0)
 		{
-			// No previous motion, or its chain already over: use standard start offset
 			motion.start_move(dir, time, duration);
 			return;
 		}
 
-		// Seamless tile transition. Cardinal directions (N/S/E/W) only move ONE axis: when changing from diagonal to
-		// cardinal, the unused axis has a residual offset that would cause unwanted lateral movement, so only the axes
-		// the new direction uses keep their offset. This may cause a small instant jump (1-3 pixels) but prevents the
-		// sliding effect during cardinal movement. A reconcile glide (direction 0, EntityMotion::glide_from) keeps both:
-		// its offset is a correction toward this step's origin, not a sideways drift.
 		int16_t std_start_x, std_start_y;
 		EntityMotion::get_direction_start_offset(dir, std_start_x, std_start_y);
 		const bool keep_both = (old.dir == dir) || (old.dir == 0);
@@ -159,8 +159,7 @@ CMapData::CMapData(class CGame* game)
 	std::fill(std::begin(m_object_id_cache_loc_y), std::end(m_object_id_cache_loc_y), 0);
 	m_dynamic_object_frame_time = m_frame_time = GameClock::get_time_ms();
 
-	// Animation clips for players and NPCs (HH-0140): the NPC frame table and PlayerAnim live in this data now.
-	hb::client::animation::library::get().load("contents/animations.json");
+	hb::client::animation::library::get().load("contents/animations.json");   // HH-0140: the NPC frame table and PlayerAnim live in this data
 }
 
 void CMapData::init()
@@ -271,7 +270,6 @@ void CMapData::evict_owner(int x, int y, [[maybe_unused]] uint16_t object_id)
 			.add("x", x + m_pivot_x).add("y", y + m_pivot_y);
 	});
 #endif
-	// The server still holds the occupant as known: it is placed again at its next update that names a tile
 	hold_pending(occupant_id, { x + m_pivot_x, y + m_pivot_y, tile.m_animation.m_dir, tile.m_owner_type, tile.m_npc_config_id, tile.m_appearance, tile.m_status, tile.m_owner_name }, "evicted");
 	if ((occupant_id < hb::shared::object_id::NpcMax) && (m_object_id_cache_loc_x[occupant_id] > 0))
 	{
@@ -561,7 +559,6 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	hb::shared::entity::PlayerStatus localStatus = status;
 	hb::shared::entity::PlayerAppearance localAppearance = appearance;
 	short localNpcConfigId = npcConfigId;
-	// Track old motion offset for seamless tile transitions during continuous movement
 	carried_slide old_slide;
 
 	if ((m_pivot_x == -1) || (m_pivot_y == -1))
@@ -724,7 +721,6 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 				effect_frame = m_data[iX][iY].m_effect_frame;
 				effect_total_frame = m_data[iX][iY].m_effect_total_frame;
 
-				// Capture old motion offset and direction for seamless continuous movement
 				old_slide = carry_of(m_data[iX][iY].m_motion, time);
 				// The slide is carried in old_slide: a vacated tile keeps none, so its next occupant
 				// does not inherit it through queue_move (HH-0141). Landing back on the same tile keeps it.
@@ -1293,10 +1289,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	dynObjsNeedUpdate = (time - m_dynamic_object_frame_time) > 100;
 	auto_update = (time - S_dwUpdateTime) > 40;
 
-	// PERFORMANCE OPTIMIZATION: Only process tiles near player's view
-	// Screen is ~LOGICAL_WIDTHxLOGICAL_HEIGHT pixels = ~20x15 tiles, add buffer for effects
-	// OLD: Processed all 60x55 = 3300 tiles every frame
-	// NEW: Process only ~35x30 = 1050 tiles (68% reduction)
 	int halfViewX = VIEW_TILE_WIDTH() / 2;
 	int halfViewY = VIEW_TILE_HEIGHT() / 2;
 	int bufferX = 5;
@@ -1316,7 +1308,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 			dist = (abs(center_x - dX) + abs(center_y - dY)) / 2;
 			lPan = halfViewX > 0 ? ((dX - center_x) * 100) / halfViewX : 0;
 
-			// Dynamic Object
 			if (dynObjsNeedUpdate)//00496B99  JBE 00496F43
 			{
 				m_data[dX][dY].m_effect_frame++;
@@ -1458,14 +1449,12 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 				}
 			}
 
-			// Dead think 00496F43
 			if (m_data[dX][dY].m_dead_owner_type != 0)
 			{
-				// Player corpses persist until revive/restart — only NPC corpses auto-fade
+				// Player corpses persist until revive/restart; only NPC corpses auto-fade
 				bool is_player_corpse = hb::shared::owner::is_player(m_data[dX][dY].m_dead_owner_type);
 				if (!is_player_corpse && (m_data[dX][dY].m_dead_owner_frame == -1) && ((time - m_data[dX][dY].m_dead_owner_time) > corpse_linger_time_ms))
 				{
-					// Auto-start fade after linger delay (NPCs only)
 					m_data[dX][dY].m_dead_owner_frame = 0;
 					m_data[dX][dY].m_dead_owner_time = time;
 					if (ret == 0)
@@ -1492,7 +1481,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 				}
 			}
 
-			// Alive thing 00496FD8
 			if (m_data[dX][dY].m_owner_type != 0)
 			{
 				// The animator advances by elapsed ms at the clip's frame time through the shared status rule (HH-0140).
@@ -1531,7 +1519,6 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 					{
 						if ((m_rect_x <= dX) && ((m_rect_x + 25) >= dX)
 							&& (m_rect_y <= dY) && ((m_rect_y + 19) >= dY))
-							// (!) Ower -> DeadOwner 004971AB
 						{
 							if (m_data[dX][dY].m_animation.m_action == Type::Dying) //10
 							{
@@ -1611,8 +1598,8 @@ namespace
 	// landed on fires its events, as the old per-frame switches did, rather than a burst of the whole clip.
 	constexpr uint32_t frame_event_catch_up_ms = 500;
 
-	// The pixel offset of a sliding tile on a frame of its 8-frame step (the old switches' frame_move_dots * steps
-	// left, back from the tile it moves to), so trail effects stay with the sprite.
+	/// <summary>Returns the pixel offset of a sliding tile on a frame of its 8-frame step, back from the tile it moves to, so trail effects stay with the sprite.</summary>
+	/// <remarks>Matches the old switches' frame_move_dots * steps left.</remarks>
 	void slide_offset(direction dir, int frame, short& dx, short& dy)
 	{
 		dx = dy = 0;
@@ -1625,7 +1612,7 @@ namespace
 		dy = static_cast<short>(-OffsetY[dir] * d);
 	}
 
-	// The hit sound of a damage value class in v2: 5 hand, 6 blade, 7 arrow.
+	/// <summary>Returns the hit sound index for the damage class carried in v2: 5 hand, 6 blade, 7 arrow.</summary>
 	int hit_sound_index(short v2)
 	{
 		if ((v2 >= 1) && (v2 <= 39))
@@ -1660,8 +1647,6 @@ void CMapData::fire_frame_events(int dX, int dY, int dist, long pan)
 	}
 }
 
-// What each frame event does: the bodies of the old per-frame switches of object_frame_counter, one per kind. A body
-// that read the current frame reads the event's frame.
 void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::frame_event& event, int dist, long pan)
 {
 	namespace kind = hb::client::animation::frame_event_kind;

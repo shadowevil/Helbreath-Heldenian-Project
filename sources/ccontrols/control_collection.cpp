@@ -9,7 +9,8 @@ namespace cc {
 
 namespace {
 
-// The mouse off every control (as the client's suppressed input), its buttons up
+/// <summary>Puts the mouse off every control (as the client's suppressed input) with its buttons up.</summary>
+/// <tags>input masking, dropdown, overlay</tags>
 void mask_mouse(input_state& in)
 {
 	in.mouse_x = -10000;
@@ -38,10 +39,8 @@ void control_collection::clear()
 	// then sets m_focus_index to -1 so it won't access them after they're destroyed.
 	m_focus.build(&m_root, {});
 
-	// Now safe to destroy all children
 	m_root.m_children.clear();
 
-	// Reset repeat/edge/tooltip state
 	m_prev_input = {};
 	m_prev_raw = {};
 	m_mask_mouse = false;
@@ -101,26 +100,20 @@ void control_collection::update(const input_state& raw, uint32_t time_ms)
 	input_state input = raw;
 	route_open_list(raw, input);
 
-	// Edge detection
 	m_mouse_released = !input.mouse_left_down && m_prev_input.mouse_left_down;
 	bool enter_edge = input.key_enter && !m_prev_input.key_enter;
 	bool escape_edge = input.key_escape && !m_prev_input.key_escape;
 
-	// 1. Update tree states (hover, held, pressed)
 	m_root.update(input, m_prev_input);
 
-	// 2. Focus management
 	m_focus.update(input, m_prev_input, m_hover_focus, time_ms,
 	               m_key_repeat_initial_ms, m_key_repeat_interval_ms);
 
-	// 3. Text input handling (chars, keys, clipboard)
 	handle_text_input_keys(input, time_ms);
 
-	// 4. Button click events (mouse-up while was-held)
 	if (m_mouse_released)
 		handle_button_clicks();
 
-	// 5. Enter/Space key handling
 	m_enter_pressed = false;
 	bool space_edge = input.key_space && !m_prev_input.key_space;
 
@@ -134,7 +127,6 @@ void control_collection::update(const input_state& raw, uint32_t time_ms)
 				m_focus.advance(1);
 				int after = m_focus.focused_id();
 
-				// Auto-fire if focus landed on the default button
 				if (m_default_button_id >= 0 && after == m_default_button_id)
 				{
 					auto* def_btn = dynamic_cast<button*>(m_root.find(m_default_button_id));
@@ -147,7 +139,6 @@ void control_collection::update(const input_state& raw, uint32_t time_ms)
 			}
 			else if (m_default_button_id >= 0)
 			{
-				// No advance — fire default button directly from textbox
 				auto* def_btn = dynamic_cast<button*>(m_root.find(m_default_button_id));
 				if (def_btn)
 				{
@@ -164,12 +155,10 @@ void control_collection::update(const input_state& raw, uint32_t time_ms)
 		}
 		else
 		{
-			// Enter pressed but not consumed by textbox or button
 			m_enter_pressed = true;
 		}
 	}
 
-	// Space activates focused button
 	if (space_edge)
 	{
 		auto* btn = dynamic_cast<button*>(m_focus.focused());
@@ -180,16 +169,12 @@ void control_collection::update(const input_state& raw, uint32_t time_ms)
 		}
 	}
 
-	// 6. Toggle button keyboard events
 	handle_toggle_keys(input, time_ms);
 
-	// 7. Tooltip delay
 	update_tooltip(time_ms);
 
-	// 8. Escape
 	m_escape_pressed = escape_edge;
 
-	// 9. Store previous input
 	m_prev_input = input;
 	m_prev_raw = raw;
 }
@@ -276,7 +261,6 @@ void control_collection::discard_pending_input(const input_state& input)
 
 void control_collection::play_click_sound(control* ctrl)
 {
-	// Check button override
 	if (auto* btn = dynamic_cast<button*>(ctrl))
 	{
 		if (btn->has_click_sound_override())
@@ -285,7 +269,6 @@ void control_collection::play_click_sound(control* ctrl)
 			return;
 		}
 	}
-	// Check toggle override
 	if (auto* tog = dynamic_cast<toggle_button*>(ctrl))
 	{
 		if (tog->has_click_sound_override())
@@ -294,7 +277,6 @@ void control_collection::play_click_sound(control* ctrl)
 			return;
 		}
 	}
-	// Fall back to collection default
 	if (m_default_click_sound)
 		m_default_click_sound();
 }
@@ -338,7 +320,6 @@ void control_collection::handle_toggle_keys(const input_state& input, uint32_t t
 	{
 		m_toggle_repeat_dir = 0;
 
-		// Also handle mouse clicks on toggle buttons
 		m_root.walk([this](control& c) {
 			auto* tog = dynamic_cast<toggle_button*>(&c);
 			if (!tog) return;
@@ -356,7 +337,6 @@ void control_collection::handle_toggle_keys(const input_state& input, uint32_t t
 		return;
 	}
 
-	// Handle mouse clicks on the focused toggle
 	if (toggle->minus_clicked())
 	{
 		play_click_sound(toggle);
@@ -368,7 +348,6 @@ void control_collection::handle_toggle_keys(const input_state& input, uint32_t t
 		toggle->fire_change(+1);
 	}
 
-	// Handle mouse clicks on OTHER toggles
 	m_root.walk([this, toggle](control& c) {
 		auto* tog = dynamic_cast<toggle_button*>(&c);
 		if (!tog || tog == toggle) return;
@@ -384,7 +363,6 @@ void control_collection::handle_toggle_keys(const input_state& input, uint32_t t
 		}
 	});
 
-	// Keyboard arrows on focused toggle
 	bool left = input.key_left;
 	bool right = input.key_right;
 	bool left_pressed = left && !m_prev_input.key_left;
@@ -438,14 +416,11 @@ void control_collection::handle_text_input_keys(const input_state& input, uint32
 		return;
 	}
 
-	// Update blink timer
 	ti->update_blink(time_ms);
 
-	// Route typed characters
 	for (int i = 0; i < input.typed_char_count; i++)
 		ti->handle_char(input.typed_chars[i]);
 
-	// Edge detection helpers
 	bool backspace_edge = input.key_backspace && !m_prev_input.key_backspace;
 	bool delete_edge = input.key_delete && !m_prev_input.key_delete;
 	bool left_edge = input.key_left && !m_prev_input.key_left;
@@ -457,7 +432,6 @@ void control_collection::handle_text_input_keys(const input_state& input, uint32
 	bool ctrl_x_edge = input.key_ctrl && input.key_x && !m_prev_input.key_x;
 	bool ctrl_v_edge = input.key_ctrl && input.key_v && !m_prev_input.key_v;
 
-	// Key repeat tracking for backspace, delete, arrows
 	auto do_repeat = [&](int key_id, bool edge, bool held) -> bool {
 		if (edge)
 		{
@@ -479,11 +453,9 @@ void control_collection::handle_text_input_keys(const input_state& input, uint32
 		return false;
 	};
 
-	// Backspace (with repeat)
 	if (do_repeat(1, backspace_edge, input.key_backspace))
 		ti->handle_backspace();
 
-	// Delete (with repeat)
 	if (do_repeat(2, delete_edge, input.key_delete))
 		ti->handle_delete();
 
@@ -497,17 +469,14 @@ void control_collection::handle_text_input_keys(const input_state& input, uint32
 			ti->move_cursor_right(input.key_shift);
 	}
 
-	// Home/End (no repeat)
 	if (home_edge)
 		ti->move_to_start(input.key_shift);
 	if (end_edge)
 		ti->move_to_end(input.key_shift);
 
-	// Ctrl+A: select all
 	if (ctrl_a_edge)
 		ti->select_all();
 
-	// Ctrl+C: copy
 	if (ctrl_c_edge && m_clipboard_set)
 	{
 		std::string copied = ti->copy();
@@ -515,7 +484,6 @@ void control_collection::handle_text_input_keys(const input_state& input, uint32
 			m_clipboard_set(copied);
 	}
 
-	// Ctrl+X: cut
 	if (ctrl_x_edge && m_clipboard_set)
 	{
 		std::string cut_text = ti->cut();
@@ -523,7 +491,6 @@ void control_collection::handle_text_input_keys(const input_state& input, uint32
 			m_clipboard_set(cut_text);
 	}
 
-	// Ctrl+V: paste
 	if (ctrl_v_edge && m_clipboard_get)
 	{
 		std::string pasted = m_clipboard_get();
@@ -536,7 +503,6 @@ void control_collection::update_tooltip(uint32_t time_ms)
 {
 	m_active_tooltip = nullptr;
 
-	// Find the hovered control with a tooltip
 	const control* hovered_with_tooltip = nullptr;
 	m_root.walk([&hovered_with_tooltip](const control& c) {
 		if (c.is_hovered() && c.tooltip() && c.is_effectively_visible())
@@ -554,13 +520,11 @@ void control_collection::update_tooltip(uint32_t time_ms)
 
 	if (hovered_id != m_hover_control_id)
 	{
-		// Started hovering a new control
 		m_hover_control_id = hovered_id;
 		m_hover_start_ms = time_ms;
 		return;
 	}
 
-	// Same control — check if delay has elapsed
 	if (time_ms - m_hover_start_ms >= m_tooltip_delay_ms)
 		m_active_tooltip = hovered_with_tooltip->tooltip();
 }

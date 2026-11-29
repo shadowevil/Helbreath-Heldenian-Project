@@ -117,7 +117,7 @@ void weather_manager::draw()
 				dX = m_particles[i].x - m_camera->get_x();
 				dY = m_particles[i].y - m_camera->get_y();
 
-				// Snoopy: Snow on lower bar
+				// Snow on the lower bar
 				if (dY >= LOGICAL_HEIGHT() - 20)
 				{
 					temp_frame = 39 + (m_particles[i].step / 20) * 3;
@@ -218,7 +218,7 @@ void weather_manager::update(uint32_t current_time)
 				if (add < 0) add = 0;
 				m_particles[i].y = m_particles[i].y + add;
 
-				//Snoopy: Snow on lower bar
+				// Snow on the lower bar
 				if (m_particles[i].y > (LOGICAL_HEIGHT() - 54 + m_camera->get_y()))
 				{
 					m_particles[i].y = LOGICAL_HEIGHT() - 10 + m_camera->get_y();
@@ -259,7 +259,6 @@ void weather_manager::set_ambient_light(char level)
 
 void weather_manager::set_weather(bool start, char effect_type)
 {
-	// Always stop weather sounds first when changing weather
 	audio_manager::get().stop_sound(sound_type::effect, 38);
 
 	if (start == true)
@@ -267,7 +266,6 @@ void weather_manager::set_weather(bool start, char effect_type)
 		m_is_active = true;
 		m_effect_type = effect_type;
 
-		// Rain sound (types 1-3)
 		if (audio_manager::get().is_sound_enabled() && (effect_type >= 1) && (effect_type <= 3))
 			audio_manager::get().play_sound_loop(sound_type::effect, 38);
 

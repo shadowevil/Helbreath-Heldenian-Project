@@ -12,7 +12,8 @@ namespace
 		return in.dist_x <= tiles && in.dist_y <= tiles;
 	}
 
-	// Big mobs and the gate can be struck from 2 tiles with any weapon.
+	/// <summary>Big mobs and the gate can be struck from 2 tiles with any weapon.</summary>
+	/// <tags>attack reach, wyvern, gate</tags>
 	bool is_large_target(short owner_type)
 	{
 		namespace owner = hb::shared::owner;
@@ -20,7 +21,8 @@ namespace
 			|| owner_type == owner::Gate;
 	}
 
-	// True when the player can swing at the target from where it stands.
+	/// <summary>True when the player can swing at the target from where it stands.</summary>
+	/// <tags>attack reach, weapon skill, super attack</tags>
 	bool in_reach(const attack_input& in)
 	{
 		if (within(in, 1))
@@ -50,7 +52,8 @@ namespace
 		}
 	}
 
-	// Weapons whose wielder walks toward a target out of reach; any other weapon ignores the click.
+	/// <summary>Weapons whose wielder walks toward a target out of reach; any other weapon ignores the click.</summary>
+	/// <tags>attack approach, weapon skill</tags>
 	bool closes_in(int skill)
 	{
 		switch (skill)
@@ -68,7 +71,8 @@ namespace
 		}
 	}
 
-	// The tiles a dash starts from: 2 tiles away straight down/up or diagonally.
+	/// <summary>True when the target is exactly 2 tiles away, straight up, down or sideways, or diagonally: the range a dash starts from.</summary>
+	/// <tags>dash, attack move, storm blade</tags>
 	bool at_dash_distance(const attack_input& in)
 	{
 		const bool diagonal = in.dist_x == 2 && in.dist_y == 2;

@@ -198,7 +198,7 @@ namespace hb::server::config
 			return header;
 		}
 
-		// "server.json + server.local.json"
+		/// <summary>Returns the config file names joined for a log line, e.g. server.json + server.local.json.</summary>
 		std::string joined_names(const std::vector<std::string>& files)
 		{
 			std::string names;
@@ -207,10 +207,8 @@ namespace hb::server::config
 			return names;
 		}
 
-		// A path as one file on disk: absolute (against the working directory), normalized, forward slashes. Where the
-		// platform's paths use '\' (Windows), the file systems the server runs on (NTFS, FAT) ignore case, so the
-		// text is lower-cased there; Linux file systems are case-sensitive and keep it. The test is the standard
-		// library's own separator, not a platform macro or API.
+		/// <summary>Returns a path as one comparable file: absolute against the working directory, normalized, forward slashes.</summary>
+		/// <remarks>Where the platform's paths use a backslash (Windows), the file systems the server runs on (NTFS, FAT) ignore case, so the text is lower-cased there; Linux file systems are case-sensitive and keep it. The test is the standard library's own separator, not a platform macro or API.</remarks>
 		std::string comparable_path(std::string_view file)
 		{
 			std::error_code code;
@@ -226,7 +224,7 @@ namespace hb::server::config
 			return text;
 		}
 
-		// Rules between keys that the per-key ranges cannot say. `source` names the files the merged document came from.
+		/// <summary>Checks the rules between keys that the per-key ranges cannot say; source names the files the merged document came from.</summary>
 		void check_relations(const json& document, std::string_view source, std::vector<std::string>& faults)
 		{
 			const auto at = [&document](std::string_view path) { return key_table::value_at(document, path)->get<int>(); };
@@ -343,7 +341,7 @@ namespace hb::server::config
 			return cfg;
 		}
 
-		// Loads base + local and checks the relations; logs the unknown keys.
+		/// <summary>Loads base and local files and checks the relations; logs the unknown keys.</summary>
 		settings::candidate load_files()
 		{
 			const std::array files = {base_file, local_file};
@@ -369,7 +367,8 @@ namespace hb::server::config
 			return true;
 		}
 
-		// The legacy file's path for a table key: every key kept its path except the raid schedule, now under events.
+		/// <summary>Returns the legacy file's path for a table key.</summary>
+		/// <remarks>Every key kept its path except the raid schedule, now under events.</remarks>
 		std::string legacy_path_of(std::string_view path)
 		{
 			constexpr std::string_view moved = "events.raid_schedule.";
@@ -390,8 +389,9 @@ namespace hb::server::config
 			}
 		}
 
-		// One-time import (HH-0145): the legacy server_config.json's values that differ from the template, plus the
-		// legacy notice files when present, written to server.local.json. The legacy file is never changed.
+		/// <summary>Imports the legacy server_config.json once: the values that differ from the template, plus the legacy notice files when present, are written to server.local.json.</summary>
+		/// <tags>legacy import</tags>
+		/// <remarks>One-time import (HH-0145). The legacy file is never changed.</remarks>
 		bool import_legacy(const json& base_document)
 		{
 			std::ifstream stream(legacy_file, std::ios::binary);

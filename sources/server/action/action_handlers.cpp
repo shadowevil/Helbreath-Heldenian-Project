@@ -22,10 +22,11 @@ namespace
 
 	// ---- Gates
 
-	// A DamageMove is the client playing a knockback the server sent; on its own it would be a free step.
+	/// <summary>Admits a DamageMove only when it matches a knockback the server sent, and refuses it otherwise.</summary>
+	/// <tags>knockback, motion, illusion</tags>
+	/// <remarks>A DamageMove is the client playing a knockback the server sent; on its own it would be a free step. Under illusion movement now the steps also count reversed, because the effect may have started since the knockback.</remarks>
 	bool claim_knockback(CClient& client, const motion_request& request, uint32_t now, gate_refusal& refusal)
 	{
-		// Under illusion movement now the steps also count reversed: the effect may have started since the knockback.
 		const bool illusion_now = client.m_magic_effect_status[hb::shared::magic::Confuse] == illusion_movement;
 		switch (client.m_action_state.take_knockback(request.dir, illusion_now, now))
 		{
@@ -58,7 +59,8 @@ namespace
 		return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 2, blocked_reason);
 	}
 
-	// DamageMove and AttackMove.
+	/// <summary>Resolves a DamageMove or AttackMove, the moves the budget does not price.</summary>
+	/// <tags>motion, attack move, knockback</tags>
 	int resolve_unpriced_move(CGame& game, int client_h, motion_request& request, motion_reject::type& blocked_reason)
 	{
 		return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 0, blocked_reason);
@@ -83,7 +85,8 @@ namespace
 
 	// ---- Before the broadcast
 
-	// A super attack (type 20 and up) spends one of the player's count.
+	/// <summary>Spends one of the player's super attack count when the attack type is 20 or higher.</summary>
+	/// <tags>super attack, critical, attack</tags>
 	void spend_super_attack(CGame& game, int client_h, CClient& client, const motion_request& request)
 	{
 		if (request.type >= 20)
@@ -93,7 +96,8 @@ namespace
 		}
 	}
 
-	// The precast: one spell release may follow it (action_state::take_precast).
+	/// <summary>Pauses magic and records the precast so one spell release may follow it (action_state::take_precast).</summary>
+	/// <tags>magic, precast, spell</tags>
 	void pause_magic(CGame&, int, CClient& client, const motion_request& request)
 	{
 		client.m_magic_pause_time = true;
@@ -102,9 +106,9 @@ namespace
 
 	// ---- After the broadcast
 
-	// The swing lands from the tile the dash reached. Its answer is ignored: the dash's MoveConfirm is the one reply,
-	// and a swing that cannot land draws no reject. It is always a plain swing, whatever type the client sent, as
-	// 2.20 forced (wType = 1, "a dash clears the critical flag"): no critical, no bow reach, no count spent (HH-0270 C1).
+	/// <summary>Lands a swing from the tile the dash reached.</summary>
+	/// <tags>dash, attack, motion</tags>
+	/// <remarks>Its answer is ignored: the dash's MoveConfirm is the one reply, and a swing that cannot land draws no reject. It is always a plain swing, whatever type the client sent, as 2.20 forced (wType = 1, "a dash clears the critical flag"): no critical, no bow reach, no count spent (HH-0270 C1).</remarks>
 	void land_dash_swing(CGame& game, int client_h, const motion_request& request)
 	{
 		constexpr short plain_swing = 1;
@@ -116,8 +120,9 @@ namespace
 		}
 	}
 
-	// A new precast clears an interrupted one (m_spell_count -1, reactions.cpp interrupt_casting), as 3.82's count up
-	// and back down did. Its client-clock "speed cast" warn is gone: the budget times Magic.
+	/// <summary>Raises m_spell_count from -1 to 0 so a new precast clears an interrupted one (reactions.cpp interrupt_casting), as 3.82's count up and back down did.</summary>
+	/// <tags>magic, spell count, precast</tags>
+	/// <remarks>Its client-clock "speed cast" warn is gone: the budget times Magic.</remarks>
 	void settle_spell_count(CGame& game, int client_h, const motion_request&)
 	{
 		CClient* client = game.m_client_list[client_h];
@@ -129,19 +134,20 @@ namespace
 
 	// ---- Broadcast values
 
-	// Attack: the target tile and the attack type.
+	/// <summary>Builds the Attack broadcast values: the target tile and the attack type.</summary>
 	motion_payload attack_payload(const CClient&, const motion_request& request)
 	{
 		return {request.dx, request.dy, request.type};
 	}
 
-	// Magic: the spell (3.82's fixed second value of 10 never reached the client's drawing and left the wire, HH-0207).
+	/// <summary>Builds the Magic broadcast values: the spell.</summary>
+	/// <remarks>3.82's fixed second value of 10 never reached the client's drawing and left the wire (HH-0207).</remarks>
 	motion_payload magic_payload(const CClient&, const motion_request& request)
 	{
 		return {request.magic_type, 0, 0};
 	}
 
-	// DamageMove: the damage that knocked the player back.
+	/// <summary>Builds the DamageMove broadcast values: the damage that knocked the player back.</summary>
 	motion_payload damage_move_payload(const CClient& client, const motion_request&)
 	{
 		return {client.m_last_damage, 0, 0};
@@ -178,14 +184,13 @@ namespace
 	// Regression checks: each row equals the switch or route it replaced (HH-0265 C3, 2026-11-28).
 	// ------------------------------------------------------------------------
 
-	// The shared actions no client requests: the server alone sends them.
+	/// <summary>True for the shared actions only the server sends: Damage, Dying and NullAction.</summary>
 	constexpr bool server_only(int action)
 	{
 		return action == Type::Damage || action == Type::Dying || action == Type::NullAction;
 	}
 
-	// Every shared action is either requestable, with one row that resolves it, or server-only, with none; and every
-	// row is a shared action.
+	/// <summary>True when every shared action is either requestable with one resolving row or server-only with none, and every row is a shared action.</summary>
 	constexpr bool covers_shared_table()
 	{
 		for (const hb::shared::action::action_def& def : hb::shared::action::action_defs)
@@ -206,9 +211,7 @@ namespace
 		return true;
 	}
 
-	// The request fields a row's steps read must be ones client_motion_handler parsed: a step that reads the attack
-	// fields (dx, dy, type, target_id) needs the attack shape, one that reads magic_type the magic shape. Otherwise
-	// the fields stay zero (an AttackMove with the plain shape would swing at 0,0).
+	/// <summary>True when a row's steps read the attack fields (dx, dy, type, target_id).</summary>
 	constexpr bool reads_attack_fields(const action_handler& row)
 	{
 		return row.resolve == resolve_attack || row.before == spend_super_attack || row.after == land_dash_swing ||
@@ -220,6 +223,8 @@ namespace
 		return row.before == pause_magic || row.payload == magic_payload;
 	}
 
+	/// <summary>True when every row that reads the attack fields has the attack request shape and every row that reads magic_type has the magic shape.</summary>
+	/// <remarks>The request fields a step reads must be ones client_motion_handler parsed; otherwise they stay zero (an AttackMove with the plain shape would swing at 0,0).</remarks>
 	constexpr bool shapes_match_readers()
 	{
 		namespace shape = hb::shared::action::request_shape_kind;

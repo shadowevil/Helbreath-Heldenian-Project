@@ -24,7 +24,6 @@ void textbox::on_focus_lost()
 {
 	text_input::on_focus_lost();
 
-	// Run final validation on focus loss
 	if (m_validator)
 		m_valid = m_validator(m_text);
 }

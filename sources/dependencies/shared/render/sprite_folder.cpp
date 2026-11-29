@@ -30,8 +30,10 @@ struct sprite_index
 	bool loaded = false;
 };
 
-// A relative path that stays below the folder it is joined to: no "..", no leading separator, no
-// backslash and no drive or stream colon. Data failing this is treated as missing.
+/// <summary>A relative path that stays below the folder it is joined to: no "..", no leading separator, no backslash and no
+/// drive or stream colon.</summary>
+/// <tags>path traversal, security, manifest paths</tags>
+/// <remarks>Data failing this is treated as missing.</remarks>
 bool is_safe_relative(std::string_view path)
 {
 	return !path.empty() && path.front() != '/' && path.find("..") == std::string_view::npos
@@ -84,10 +86,11 @@ const index_entry* find_entry(const std::string& sprite_root, const std::string&
 	return it != index.entries.end() ? &it->second : nullptr;
 }
 
-// Streams a manifest straight into folder_sprite records, building no JSON tree: only sprites[].index,
-// sprites[].art_scale, sprites[].frames and sprites[].image.file are read, every other value is skipped.
-// Over all manifests (20.9 MB) in a Debug build a filtered DOM parse took 7.3 s, this reader 3.7 s
-// (measured, HH-0056).
+/// <summary>Streams a manifest straight into folder_sprite records, building no JSON tree: only sprites[].index,
+/// sprites[].art_scale, sprites[].frames and sprites[].image.file are read, every other value is skipped.</summary>
+/// <tags>json parsing, sprite manifest, streaming, memory</tags>
+/// <remarks>Over all manifests (20.9 MB) in a Debug build a filtered DOM parse took 7.3 s, this reader 3.7 s (measured,
+/// HH-0056).</remarks>
 class manifest_reader : public nlohmann::json_sax<json>
 {
 public:
@@ -139,13 +142,13 @@ private:
 
 	scope current() const { return m_stack.empty() ? scope::skip : m_stack.back(); }
 
-	// Inside a sprite record, where an unexpected value is a malformed manifest rather than skipped data
+	/// <summary>Inside a sprite record, where an unexpected value is a malformed manifest rather than skipped data.</summary>
 	bool in_record() const
 	{
 		return current() == scope::frame || (current() == scope::sprite && (m_key == "index" || m_key == "art_scale"));
 	}
 
-	// A scalar is never valid as a sprites or frames element, nor as the frames or image value itself
+	/// <summary>A scalar is never valid as a sprites or frames element, nor as the frames or image value itself.</summary>
 	bool scalar()
 	{
 		if (current() == scope::sprites)

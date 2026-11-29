@@ -1,5 +1,4 @@
 ﻿// quest_manager.cpp: Handles client-side quest network messages.
-// Extracted from network_messages_quest.cpp (Phase B3).
 
 #include "quest_manager.h"
 #include "game.h"

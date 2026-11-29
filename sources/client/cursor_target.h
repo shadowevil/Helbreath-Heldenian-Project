@@ -118,37 +118,33 @@ enum class CursorStatus : char {
 // Cursor Target System API
 //=============================================================================
 namespace CursorTarget {
-    //-------------------------------------------------------------------------
-    // Frame Lifecycle
-    //-------------------------------------------------------------------------
-    // Call at start of draw_objects() to reset state, with the cursor's world-target point as picking reads it
-    // (Screen_OnGame's, which follows the composite's sub-pixel shift)
+    /// <summary>Resets the targeting state at the start of draw_objects().</summary>
+    /// <tags>targeting, frame, hit test</tags>
+    /// <param name="mouse_x">The cursor's world-target point as picking reads it (Screen_OnGame's, which follows the composite's sub-pixel shift).</param>
     void begin_frame(int mouse_x, int mouse_y);
 
-    // Call at end of draw_objects() to finalize cursor type
-    // relationship: server-computed relationship of focused entity (Neutral if no focus)
-    // commandType: m_point_command_type
-    // commandAvailable: m_command_available
-    // get_pointing_mode: m_is_get_pointing_mode
+    /// <summary>Finalizes the cursor type at the end of draw_objects().</summary>
+    /// <tags>targeting, frame, relationship</tags>
+    /// <param name="relationship">Server-computed relationship of the focused entity (Neutral if no focus).</param>
+    /// <param name="commandType">m_point_command_type.</param>
+    /// <param name="commandAvailable">m_command_available.</param>
+    /// <param name="get_pointing_mode">m_is_get_pointing_mode.</param>
     void end_frame(EntityRelationship relationship, int commandType, bool commandAvailable, bool get_pointing_mode);
 
-    //-------------------------------------------------------------------------
-    // Object Testing (called during draw_objects iteration)
-    //-------------------------------------------------------------------------
-    // Test if mouse is over object's bounding rect
-    // screenY used for depth sorting (lower Y = further back)
-    // maxScreenY: bottom boundary for valid targeting (typically LOGICAL_HEIGHT() - 49)
+    /// <summary>Tests whether the mouse is over an object's bounding rect; called during the draw_objects iteration.</summary>
+    /// <tags>targeting, hit test, focus</tags>
+    /// <param name="screenY">Used for depth sorting (lower Y is further back).</param>
+    /// <param name="maxScreenY">Bottom boundary for valid targeting (typically LOGICAL_HEIGHT() - 49).</param>
     void test_object(const hb::shared::sprite::BoundRect& bounds, const TargetObjectInfo& info, int screenY, int maxScreenY);
 
-    // Test ground item with circular proximity (13px radius)
+    /// <summary>Tests a ground item with circular proximity (13px radius).</summary>
+    /// <tags>targeting, ground item, pickup</tags>
     void test_ground_item(int screenX, int screenY, int maxScreenY);
 
-    // Test dynamic object (minerals, etc)
+    /// <summary>Tests a dynamic object (minerals and the like).</summary>
+    /// <tags>targeting, dynamic object, mineral</tags>
     void test_dynamic_object(const hb::shared::sprite::BoundRect& bounds, short mapX, short mapY, int maxScreenY);
 
-    //-------------------------------------------------------------------------
-    // Query Functions
-    //-------------------------------------------------------------------------
     const FocusedObject& GetFocusedObject();
     bool has_focused_object();
 
@@ -159,14 +155,10 @@ namespace CursorTarget {
     short get_focused_map_y();
     const char* get_focused_name();  // Returns pointer to internal name buffer
 
-    // Ground item hover state
     bool is_over_ground_item();
 
-    //-------------------------------------------------------------------------
-    // Focus Highlight Data (for redrawing focused object)
-    //-------------------------------------------------------------------------
-    // Returns full appearance data needed to redraw focused object
-    // with transparency highlight
+    /// <summary>Returns the full appearance data needed to redraw the focused object with a transparency highlight.</summary>
+    /// <tags>focus, highlight, appearance</tags>
     bool get_focus_highlight_data(
         short& outScreenX, short& outScreenY,
         uint16_t& outObjectID,
@@ -176,42 +168,36 @@ namespace CursorTarget {
         short& outDataX, short& outDataY
     );
 
-    // get focus status for relationship lookup
     const hb::shared::entity::PlayerStatus& GetFocusStatus();
 
-    //-------------------------------------------------------------------------
-    // Utilities
-    //-------------------------------------------------------------------------
     bool point_in_rect(int x, int y, const hb::shared::sprite::BoundRect& rect);
     bool point_in_circle(int x, int y, int cx, int cy, int radius);
 
-    //-------------------------------------------------------------------------
-    // UI Selection State (for item/dialog dragging)
-    //-------------------------------------------------------------------------
-    // Set selection when user clicks/drags an item or dialog
+    /// <summary>Sets the selection when the user clicks or drags an item or dialog.</summary>
+    /// <tags>selection, drag, dialog, item</tags>
     void set_selection(SelectedObjectType type, short objectID, short distX, short distY);
     void clear_selection();
 
-    // Query selection state
     SelectedObjectType GetSelectedType();
     short get_selected_id();
     short get_drag_dist_x();
     short get_drag_dist_y();
     bool has_selection();
 
-    // Selection click tracking (for double-click detection)
+    /// <summary>Selection click tracking, used for double-click detection.</summary>
+    /// <tags>selection, double click</tags>
     void record_selection_click(short x, short y, uint32_t time);
     void reset_selection_click_time();
     uint32_t get_selection_click_time();
     short get_selection_click_x();
     short get_selection_click_y();
 
-    // Previous position tracking (for drag delta)
+    // Previous position, for the drag delta
     void set_prev_position(short x, short y);
     short get_prev_x();
     short get_prev_y();
 
-    // Cursor interaction status (mouse button state machine)
+    // Mouse button state machine
     void set_cursor_status(CursorStatus status);
     CursorStatus GetCursorStatus();
 }

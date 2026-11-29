@@ -10,13 +10,14 @@ namespace cc {
 
 using selection_change_callback = std::function<void(int control_id, int index)>;
 
-// A collapsed field showing the current option; a click, Enter or Space opens a list of the options below it
-// (above it when the list would leave the screen: the collection's set_screen_size). While the list is open the
-// collection hands it all input and draws it over the other controls (control_collection::render_overlay):
-// a click on a row picks that option, a click elsewhere or Esc closes it unchanged, the wheel and a drag on the
-// scrollbar scroll a long list, Up / Down move the hot row and Enter or Space picks it.
-// The control's render handler draws the field; set_list_render_handler draws the open list.
-// Clicks, focus, the click sound and tooltips work as for cc::button; on_click is not used.
+/// <summary>A collapsed field showing the current option; a click, Enter or Space opens a list of the options below it
+/// (above it when the list would leave the screen: the collection's set_screen_size).</summary>
+/// <tags>combo box, select list, popup</tags>
+/// <remarks>While the list is open the collection hands it all input and draws it over the other controls
+/// (control_collection::render_overlay): a click on a row picks that option, a click elsewhere or Esc closes it unchanged,
+/// the wheel and a drag on the scrollbar scroll a long list, Up / Down move the hot row and Enter or Space picks it.
+/// The control's render handler draws the field; set_list_render_handler draws the open list.
+/// Clicks, focus, the click sound and tooltips work as for cc::button; on_click is not used.</remarks>
 class dropdown : public button
 {
 public:
@@ -30,7 +31,7 @@ public:
 	const std::string& selected_text() const;   // "" when there are no options
 	void set_selected(int index);               // clamped; fires no callback
 
-	// Fired when a pick changes the selection (picking the current option only closes the list)
+	/// <summary>Fired when a pick changes the selection (picking the current option only closes the list).</summary>
 	void set_on_change(selection_change_callback cb);
 	void set_list_render_handler(render_handler handler);
 
@@ -61,9 +62,10 @@ protected:
 private:
 	friend class control_collection;
 
-	// One frame of the open list on the raw input (the collection masks it from every other control).
-	// Returns the option picked this frame, else -1; the list is then closed and the collection calls
-	// commit(index) last, after the click sound.
+	/// <summary>One frame of the open list on the raw input (the collection masks it from every other control).</summary>
+	/// <tags>combo box, popup list, input masking</tags>
+	/// <returns>The option picked this frame, else -1; the list is then closed and the collection calls
+	/// commit(index) last, after the click sound.</returns>
 	int update_list(const input_state& input, const input_state& prev_input);
 	void commit(int index);
 	void render_list() const;

@@ -1,5 +1,4 @@
 // screen_loading.cpp: Loading Screen Implementation
-//
 // Handles progressive loading of all game resources including sprites,
 // tiles, effects, and sounds. Loading is split across multiple frames
 // to allow progress updates.
@@ -261,7 +260,6 @@ void Screen_Loading::LoadStage_Tiles3()
 
     make_sprite("objects/item-dynamic", ItemDynamicPivotPoint, 3, false);
 
-    // Item atlas sprites (unified atlas for new display_id system)
     hb::shared::sprite::SpriteLoader::open("items/item_atlas", [&](hb::shared::sprite::SpriteLoader& loader) {
         for (size_t i = 0; i < 3 && i < loader.get_sprite_count(); i++) {
             m_game->m_item_sprites[i] = loader.get_sprite(i, false);
@@ -280,7 +278,6 @@ void Screen_Loading::LoadStage_Tiles3()
 //=============================================================================
 void Screen_Loading::LoadStage_Equipment1()
 {
-    // Equipment models (body, hair, underwear) — male 0-2, female 3-5
     hb::shared::sprite::SpriteLoader::open("interface/equip_models", [&](hb::shared::sprite::SpriteLoader& loader) {
         m_game->m_sprite[ItemEquipPivotPoint + 0] = loader.get_sprite(0, false);
         m_game->m_sprite[ItemEquipPivotPoint + 18] = loader.get_sprite(1, false);
@@ -290,7 +287,6 @@ void Screen_Loading::LoadStage_Equipment1()
         m_game->m_sprite[ItemEquipPivotPoint + 59] = loader.get_sprite(5, false);
     });
 
-    // Player body sprites
     make_sprite("players/black-man", 500 + 15 * 8 * 0, 96, true);
     make_sprite("players/white-man", 500 + 15 * 8 * 1, 96, true);
     make_sprite("players/yellow-man", 500 + 15 * 8 * 2, 96, true);
@@ -462,7 +458,6 @@ void Screen_Loading::LoadStage_CosmeticsMale()
     make_sprite("npcs/gail", Mob + 7 * 8 * 80, 8, true);
     make_sprite("npcs/gate", Mob + 7 * 8 * 81, 24, true);
 
-    // Male underwear
     hb::shared::sprite::SpriteLoader::open("players/male-underwear", [&](hb::shared::sprite::SpriteLoader& loader) {
         for (int g = 0; g < 8; g++) {
             for (int i = 0; i < 12; i++) {
@@ -471,7 +466,6 @@ void Screen_Loading::LoadStage_CosmeticsMale()
         }
     });
 
-    // Male hair
     hb::shared::sprite::SpriteLoader::open("players/male-hair", [&](hb::shared::sprite::SpriteLoader& loader) {
         for (int g = 0; g < 8; g++) {
             for (int i = 0; i < 12; i++) {
@@ -488,7 +482,6 @@ void Screen_Loading::LoadStage_CosmeticsMale()
 //=============================================================================
 void Screen_Loading::LoadStage_CosmeticsFemale()
 {
-    // Female underwear
     hb::shared::sprite::SpriteLoader::open("players/female-underwear", [&](hb::shared::sprite::SpriteLoader& loader) {
         for (int g = 0; g < 8; g++) {
             for (int i = 0; i < 12; i++) {
@@ -497,7 +490,6 @@ void Screen_Loading::LoadStage_CosmeticsFemale()
         }
     });
 
-    // Female hair
     hb::shared::sprite::SpriteLoader::open("players/female-hair", [&](hb::shared::sprite::SpriteLoader& loader) {
         for (int g = 0; g < 8; g++) {
             for (int i = 0; i < 12; i++) {
@@ -516,7 +508,6 @@ void Screen_Loading::LoadStage_EquipmentBatch()
 {
     constexpr int equip_stages = 11; // stages 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96
 
-    // Count total loadable entries
     int total = 0;
     item_sprite_manager::get().for_each_equippable([&](const item_sprite_entry&) {
         total++;
@@ -575,7 +566,6 @@ void Screen_Loading::LoadStage_Effects()
     make_effect_spr("effects/effect3", 13, 6, false);
     make_effect_spr("effects/effect4", 19, 5, false);
 
-    // Effect5 batch load
     hb::shared::sprite::SpriteLoader::open("effects/effect5", [&](hb::shared::sprite::SpriteLoader& loader) {
         for (int i = 0; i <= 6; i++) {
             m_game->m_effect_sprites[i + 24] = loader.get_sprite(i + 1, false);
@@ -595,15 +585,12 @@ void Screen_Loading::LoadStage_Effects()
     make_effect_spr("effects/abaddon-effect3", 152, 16, false);
     make_effect_spr("effects/abaddon-effect4", 133, 7, false);
 
-    // initialize effect_manager with loaded sprites
     m_game->m_effect_manager->set_effect_sprites(m_game->m_effect_sprites);
     weather_manager::get().set_dependencies(*m_game->m_Renderer, m_game->m_effect_sprites, m_game->m_Camera);
     weather_manager::get().set_map_data(m_game->m_map_data.get());
 
-    // load all sound effects
     audio_manager::get().load_sounds();
 
-    // Loading complete - transition to main menu
     m_game->change_game_mode(GameMode::MainMenu);
 }
 

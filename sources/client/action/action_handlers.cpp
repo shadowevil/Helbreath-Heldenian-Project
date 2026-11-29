@@ -45,7 +45,8 @@ namespace
 		return nullptr;
 	}
 
-	// One client row per shared row, and no client row without a shared one.
+	/// <summary>One client row per shared row, and no client row without a shared one.</summary>
+	/// <tags>action table, shared</tags>
 	constexpr bool matches_shared_table()
 	{
 		if (handlers.size() != act::action_defs.size())
@@ -62,8 +63,9 @@ namespace
 		return true;
 	}
 
-	// Every action the old draw switch drew (all but NullAction) is drawn, for players and NPCs alike; a row draws
-	// both or neither, and only a drawn row can draw the focus.
+	/// <summary>Every action the old draw switch drew (all but NullAction) is drawn, for players and NPCs
+	/// alike; a row draws both or neither, and only a drawn row can draw the focus.</summary>
+	/// <tags>draw, player, npc, focus</tags>
 	constexpr bool draws_are_paired()
 	{
 		for (const action_handler& row : handlers)
@@ -78,9 +80,11 @@ namespace
 		return true;
 	}
 
-	// Every action the local player requests through process_motion_commands has an execute: each one the server
-	// budgets (budget_rule, the client's own requests) plus the knockback (DamageMove). stop is sent by the turn code
-	// instead, and the reactions (Damage, Dying) and NullAction are never commands.
+	/// <summary>Every action the local player requests through process_motion_commands has an execute: each
+	/// one the server budgets (budget_rule, the client's own requests) plus the knockback
+	/// (DamageMove). stop is sent by the turn code instead, and the reactions (Damage, Dying) and
+	/// NullAction are never commands.</summary>
+	/// <tags>motion command, server budget, knockback</tags>
 	constexpr bool requests_execute()
 	{
 		for (const act::action_def& def : act::action_defs)

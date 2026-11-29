@@ -12,8 +12,8 @@ using namespace hb::server::db;
 
 namespace
 {
-	// Starts a Save: an open transaction with the table emptied, or false with nothing left open.
-	// table is spliced into the SQL: pass only a fixed internal table name, never caller or player input.
+	/// <summary>Starts a save: opens a transaction and empties the table, or returns false with nothing left open.</summary>
+	/// <remarks>The table name is spliced into the SQL: pass only a fixed internal table name, never caller or player input.</remarks>
 	bool begin_replace(hb::server::db::player_db* db, std::string_view table)
 	{
 		if (!player_begin(db))

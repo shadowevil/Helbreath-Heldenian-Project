@@ -8,15 +8,12 @@
 #include <cstdint>
 #include <vector>
 
-// Forward declare KeyCode enum
 enum class KeyCode : int;
 
 namespace hb::shared::render {
 
-// Forward declaration
 class IWindowEventHandler;
 
-// Abstract window interface
 class IWindow
 {
 public:
@@ -46,14 +43,18 @@ public:
     virtual const display_settings& get_display_settings() const = 0;
     virtual bool is_window_mode_supported(window_mode::type mode) const = 0;
 
-    // The monitor's own mode (refresh_rate 0 when the platform cannot tell); valid before realize()
+    /// <summary>The monitor's own mode (refresh_rate 0 when the platform cannot tell); valid before realize().</summary>
+    /// <tags>desktop resolution, monitor, display mode</tags>
     virtual display_mode get_desktop_mode() const = 0;
-    // The current refresh rate of the monitor the window is on, in Hz, fractional where the platform reports
-    // it (59.94 for a nominal 60); 0 when it cannot tell
+    /// <summary>The current refresh rate of the monitor the window is on, in Hz, fractional where the platform reports it
+    /// (59.94 for a nominal 60); 0 when it cannot tell.</summary>
+    /// <tags>refresh rate, monitor hz, vsync</tags>
     virtual double get_refresh_rate() const = 0;
-    // The curated sizes between the logical size and the desktop, plus the desktop, labelled
+    /// <summary>The curated sizes between the logical size and the desktop, plus the desktop, labelled.</summary>
+    /// <tags>options menu, resolution list, desktop size</tags>
     virtual std::vector<resolution_option> get_resolution_options() const = 0;
-    // Unlimited (0) first, then the curated rates plus the driver's, labelled
+    /// <summary>Unlimited (0) first, then the curated rates plus the driver's, labelled.</summary>
+    /// <tags>options menu, frame cap, driver rates</tags>
     virtual std::vector<refresh_option> get_refresh_options() const = 0;
 
     // ============== Visibility ==============
@@ -73,8 +74,9 @@ public:
     virtual void set_icon_resource_id(int id) = 0;
 
     // ============== Icon (cross-platform) ==============
-    // Sets the window icon from raw RGBA pixel data (used on Linux/macOS).
-    // On Windows the icon is embedded via the .rc resource file instead.
+    /// <summary>Sets the window icon from raw RGBA pixel data (used on Linux/macOS).</summary>
+    /// <tags>window icon, linux, macos, rgba</tags>
+    /// <remarks>On Windows the icon is embedded via the .rc resource file instead.</remarks>
     virtual void set_icon(unsigned int width, unsigned int height, const unsigned char* rgba_pixels) = 0;
 
     // ============== Cursor ==============
@@ -85,10 +87,12 @@ public:
     virtual void show_message_box(const char* title, const char* message) = 0;
 
     // ============== Message Processing ==============
-    // Process pending messages, returns false if WM_QUIT received
+    /// <summary>Process pending messages, returns false if WM_QUIT received.</summary>
+    /// <tags>win32 message pump, wm_quit, event loop</tags>
     virtual bool process_messages() = 0;
 
-    // Wait for a message (used when inactive)
+    /// <summary>Wait for a message (used when inactive).</summary>
+    /// <tags>inactive window, background throttle, idle</tags>
     virtual void wait_for_message() = 0;
 
     // ============== Coordinate Mapping ==============
@@ -97,7 +101,8 @@ public:
     // UI units -> window pixels through the same rects (unclamped): the first pixel window_to_ui maps into
     // the unit, exact at fractional scales
     virtual void ui_to_window(int ui_x, int ui_y, int& window_x, int& window_y) const = 0;
-    // Clamp a UI point to the range real mouse input can reach (window_to_ui applies the same clamp)
+    /// <summary>Clamp a UI point to the range real mouse input can reach (window_to_ui applies the same clamp).</summary>
+    /// <tags>mouse clamp, ui coordinates, letterbox</tags>
     virtual void clamp_ui(int& ui_x, int& ui_y) const = 0;
 
     // ============== Event Handler ==============
@@ -105,8 +110,8 @@ public:
     virtual IWindowEventHandler* get_event_handler() const = 0;
 };
 
-// Window event callback interface
-// Implement this to receive window events
+/// <summary>Window event callback interface. Implement this to receive window events.</summary>
+/// <tags>window events, callbacks, resize, focus</tags>
 class IWindowEventHandler
 {
 public:
@@ -128,12 +133,14 @@ public:
     virtual void on_mouse_wheel(int delta, int x, int y) = 0;
 
     // ============== Custom Messages ==============
-    // For game-specific messages (sockets, timers, etc.)
-    // Return true if handled, false to pass to DefWindowProc
+    /// <summary>For game-specific messages (sockets, timers, etc.).</summary>
+    /// <tags>sockets, timers, win32 messages, custom events</tags>
+    /// <remarks>Return true if handled, false to pass to DefWindowProc.</remarks>
     virtual bool on_custom_message(uint32_t message, uintptr_t wparam, intptr_t lparam) = 0;
 
     // ============== Text Input ==============
-    // For IME and text composition
+    /// <summary>For IME and text composition.</summary>
+    /// <tags>ime, composition, text entry</tags>
     virtual bool on_text_input(hb::shared::types::NativeWindowHandle hwnd, uint32_t message, uintptr_t wparam, intptr_t lparam) = 0;
 };
 

@@ -19,7 +19,6 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Parse name (first word), then item_id and amount
 	char name[12];
 	std::memset(name, 0, sizeof(name));
 	int item_id = 0, amount = 1;
@@ -62,7 +61,6 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 
 	if (true_stack)
 	{
-		// True stacks: single item with count = amount (arrows, materials, gold)
 		CItem* item = new CItem();
 		if (game->m_item_manager->init_item_attr(item, item_name))
 		{
@@ -89,7 +87,6 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 	}
 	else
 	{
-		// Soft-linked items: individual items, one bulk notification
 		created = game->m_item_manager->add_client_bulk_item_list(target_h, item_name, amount);
 	}
 

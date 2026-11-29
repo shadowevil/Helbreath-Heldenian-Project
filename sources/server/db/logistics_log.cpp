@@ -19,7 +19,7 @@ namespace hb::server::db
 	{
 		using steady = std::chrono::steady_clock;
 
-		// The queue stops taking rows past this; the overflow is counted and reported at the next write.
+		// the queue stops taking rows past this; the overflow is counted and reported at the next write
 		constexpr std::size_t max_queued_rows = 100000;
 		constexpr auto write_interval = std::chrono::seconds(1);
 		constexpr auto purge_interval = std::chrono::hours(1);
@@ -46,7 +46,7 @@ namespace hb::server::db
 			std::string message;
 		};
 
-		// Filled from any thread under the mutex, swapped out by the main thread.
+		/// <summary>The rows waiting to be written: filled from any thread under the mutex, swapped out by the main thread.</summary>
 		struct row_queue
 		{
 			std::mutex mutex;
@@ -63,7 +63,7 @@ namespace hb::server::db
 			return state;
 		}
 
-		// Main thread only.
+		/// <summary>The connection, file and write and purge schedule; main thread only.</summary>
 		struct writer_state
 		{
 			schemata::driver::Connection* connection = nullptr;
@@ -85,13 +85,13 @@ namespace hb::server::db
 				std::chrono::system_clock::now().time_since_epoch()).count();
 		}
 
-		// Under the queue's mutex.
+		/// <summary>Returns true when the queue has reached its cap; call it under the queue's mutex.</summary>
 		bool is_full(const row_queue& q)
 		{
 			return q.chat.size() + q.audit.size() >= max_queued_rows;
 		}
 
-		// Stored text made safe for the console: control bytes (below 0x20, and 0x7F) become '?'.
+		/// <summary>Makes stored text safe for the console: control bytes (below 0x20 and 0x7F) become '?'.</summary>
 		std::string printable(std::string text)
 		{
 			for (char& c : text)
@@ -117,6 +117,7 @@ namespace hb::server::db
 			}
 		}
 
+		/// <summary>Swaps the queued rows out and writes them in one transaction; on a failed write the audit lines go to server.log and the chat lines are lost.</summary>
 		void write_queue()
 		{
 			std::vector<chat_row> chat;
@@ -199,7 +200,8 @@ namespace hb::server::db
 			}
 		}
 
-		// One bounded batch; the rows deleted.
+		/// <summary>Deletes one bounded batch of old rows and returns how many it deleted.</summary>
+		/// <tags>retention, history, batch</tags>
 		std::int64_t purge_batch(std::string_view table, std::string_view time_column, std::int64_t cutoff)
 		{
 			schemata::driver::Connection& connection = *writer().connection;

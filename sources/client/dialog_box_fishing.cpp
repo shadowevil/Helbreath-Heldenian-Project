@@ -54,7 +54,6 @@ void DialogBox_Fishing::on_draw()
 		txt = std::format("{} %", m_catch_chance);
 		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 157, sY + 40, txt.c_str(), hb::client::bitmap1_text::style(hb::client::bitmap1_text::fishing_chance));
 
-		// "Try Now!" button
 		if (mouse_in(btn_try_now))
 			hb::shared::text::draw_text(GameFont::Bitmap1, sX + 160, sY + 70, "Try Now!", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 		else

@@ -33,15 +33,15 @@ public:
 
 private:
 	void clear_input_line();
+	/// <summary>Redraws the prompt line: a green "> " prompt, the input text in bright white, then the cursor at its column.</summary>
+	/// <tags>prompt</tags>
 	void draw_input_line();
 
-	// Input buffer
 	char m_input[256];
 	int m_input_len;
 	int m_cursor_pos;
 	bool m_init;
 
-	// Command history
 	static constexpr int max_history = 64;
 	std::string m_history[max_history];
 	int m_history_count = 0;

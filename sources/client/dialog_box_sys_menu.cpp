@@ -32,7 +32,6 @@ using hb::shared::render::Color;
 
 namespace
 {
-	// ---- Layout (mockup b2, dialog-relative)
 	constexpr int dlg_w = 420;
 	constexpr int dlg_h = 303;
 	constexpr kit_rect tab_column{14, 42, 96, 247};
@@ -95,13 +94,15 @@ namespace
 		};
 	}
 
-	// The display model in effect (the window's, which config_manager mirrors)
+	/// <summary>The display model in effect (the window's, which config_manager mirrors).</summary>
+	/// <tags>system menu, display</tags>
 	const render::display_settings& current_display()
 	{
 		return render::Window::get()->get_display_settings();
 	}
 
-	// Apply a display change through the graphics protocol (nothing saved); false when the window had to fall back
+	/// <summary>Applies a display change through the graphics protocol (nothing saved); false when the window had to fall back.</summary>
+	/// <tags>system menu, display, apply</tags>
 	bool apply_to_window(const render::display_settings& settings)
 	{
 		render::IWindow* window = render::Window::get();
@@ -113,9 +114,9 @@ namespace
 		return exact;
 	}
 
-	// Save what took effect. The saved size stays unless the player picked another resolution: the window's size
-	// may be the start-up snap to a smaller desktop, which is for this session only. After a resolution change
-	// the size in effect is saved (a mode the monitor answered with a nearby size)
+	/// <summary>Saves what took effect.</summary>
+	/// <tags>system menu, display, save, resolution</tags>
+	/// <remarks>The saved size stays unless the player picked another resolution: the window's size may be the start-up snap to a smaller desktop, which is for this session only. After a resolution change the size in effect is saved (a mode the monitor answered with a nearby size).</remarks>
 	void persist_display(const render::display_settings& requested, const render::display_settings& before)
 	{
 		render::display_settings saved = current_display();
@@ -129,7 +130,8 @@ namespace
 		config_manager::get().set_display_settings(saved);
 	}
 
-	// A change that applies at once (VSync, window border): applied and saved
+	/// <summary>Applies a change that takes effect at once (VSync, window border) and saves it.</summary>
+	/// <tags>system menu, display, vsync, border</tags>
 	void apply_display_now(const render::display_settings& request)
 	{
 		const render::display_settings before = current_display();   // a copy: the apply replaces it
@@ -161,7 +163,9 @@ namespace
 			local_time.tm_year + 1900, hour12, local_time.tm_min, local_time.tm_sec, local_time.tm_hour < 12 ? "AM" : "PM");
 	}
 
-	// The server's clock as UTC HH:MM:SS, or "-" until the first time sync reply (HH-0137)
+	/// <summary>The server's clock as UTC HH:MM:SS, or "-" until the first time sync reply.</summary>
+	/// <tags>system menu, server time, clock</tags>
+	/// <remarks>HH-0137.</remarks>
 	std::string server_time_text(const hb::client::server_clock& clock)
 	{
 		if (!clock.has_sync()) return "-";

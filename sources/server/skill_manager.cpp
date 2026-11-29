@@ -39,7 +39,6 @@ bool SkillManager::send_client_skill_configs(int client_h)
 	constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
 
-	// Count total skills
 	int totalSkills = 0;
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++) {
 		if (m_game->m_skill_config_list[i] != 0) {
@@ -47,7 +46,6 @@ bool SkillManager::send_client_skill_configs(int client_h)
 		}
 	}
 
-	// Send skills in packets
 	int skillsSent = 0;
 	int packetIndex = 0;
 
@@ -181,12 +179,10 @@ void SkillManager::calculate_ssn_skill_index(int client_h, short skill_index, in
 
 	ss_npoint = m_game->m_skill_progress_threshold[m_game->m_client_list[client_h]->m_skill_mastery[skill_index] + 1];
 
-	// SkillSSN   Skill .
 	if ((m_game->m_client_list[client_h]->m_skill_mastery[skill_index] < 100) &&
 		(m_game->m_client_list[client_h]->m_skill_progress[skill_index] > ss_npoint)) {
 
 		m_game->m_client_list[client_h]->m_skill_mastery[skill_index]++;
-		// Skill .
 		switch (skill_index) {
 		case 0:
 		case 5:
@@ -199,7 +195,6 @@ void SkillManager::calculate_ssn_skill_index(int client_h, short skill_index, in
 			break;
 
 		case 3:
-			// Level*2 .
 			if (m_game->m_client_list[client_h]->m_skill_mastery[skill_index] > (m_game->m_client_list[client_h]->m_level * 2)) {
 				m_game->m_client_list[client_h]->m_skill_mastery[skill_index]--;
 				m_game->m_client_list[client_h]->m_skill_progress[skill_index] = old_ssn;
@@ -268,17 +263,14 @@ void SkillManager::calculate_ssn_skill_index(int client_h, short skill_index, in
 			if (m_game->m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)] != -1) {
 				weapon_index = m_game->m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
 				if (m_game->m_client_list[client_h]->m_item_list[weapon_index]->m_related_skill == skill_index) {
-					// Mace    .  1 .
 					m_game->m_client_list[client_h]->m_hit_ratio++;
 				}
 			}
 		}
 
 		if (m_game->m_client_list[client_h]->m_skill_progress[skill_index] == 0) {
-			// SKill  700     1 .
 			check_total_skill_mastery_points(client_h, skill_index);
 
-			// Skill    .
 			m_game->send_notify_msg(0, client_h, Notify::Skill, skill_index, m_game->m_client_list[client_h]->m_skill_mastery[skill_index], 0, 0);
 		}
 	}
@@ -299,7 +291,6 @@ bool SkillManager::check_total_skill_mastery_points(int client_h, int skill)
 	remain_point = total_points - MaxSkillPoints;
 
 	if (remain_point > 0) {
-		// .      SSN    .
 		while (remain_point > 0) {
 
 			down_skill_index = -1; // v1.4
@@ -308,7 +299,6 @@ bool SkillManager::check_total_skill_mastery_points(int client_h, int skill)
 				case 3:
 
 				default:
-					// 20    0  .
 					if (m_game->m_client_list[client_h]->m_skill_mastery[m_game->m_client_list[client_h]->m_down_skill_index] > 0) {
 						down_skill_index = m_game->m_client_list[client_h]->m_down_skill_index;
 					}
@@ -317,7 +307,6 @@ bool SkillManager::check_total_skill_mastery_points(int client_h, int skill)
 						for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
 							if ((m_game->m_client_list[client_h]->m_skill_mastery[i] >= 21) && (i != skill) &&
 								(m_game->m_client_list[client_h]->m_skill_progress[i] <= down_skill_ssn)) {
-								// V1.22     20    .
 								down_skill_ssn = m_game->m_client_list[client_h]->m_skill_progress[i];
 								down_skill_index = i;
 							}
@@ -325,7 +314,6 @@ bool SkillManager::check_total_skill_mastery_points(int client_h, int skill)
 					break;
 				}
 			}
-			// 1      SSN   down_skill_index
 
 			if (down_skill_index != -1) {
 
@@ -651,13 +639,11 @@ void SkillManager::reload_skill_configs()
 }
 
 void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
-//set_skill_all Acidx Command,  Added July 04, 2005 INDEPENDENCE BABY Fuck YEA
 {
 	if (m_game->m_client_list[client_h] == 0) return;
 	//Magic
 	if (m_game->m_client_list[client_h]->m_skill_mastery[4] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[4] = m_game->m_client_list[client_h]->m_mag * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[4] > 100)
 		{
@@ -667,14 +653,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[4] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 4, m_game->m_client_list[client_h]->m_skill_mastery[4], 0, 0);
 
 	}
 	//LongSword
 	if (m_game->m_client_list[client_h]->m_skill_mastery[8] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[8] = m_game->m_client_list[client_h]->m_dex * 2;
 
 		if (m_game->m_client_list[client_h]->m_skill_mastery[8] > 100)
@@ -685,14 +669,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[8] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 8, m_game->m_client_list[client_h]->m_skill_mastery[8], 0, 0);
 
 	}
 	//Hammer
 	if (m_game->m_client_list[client_h]->m_skill_mastery[14] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[14] = m_game->m_client_list[client_h]->m_dex * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[14] > 100)
 		{
@@ -702,14 +684,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[14] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 14, m_game->m_client_list[client_h]->m_skill_mastery[14], 0, 0);
 
 	}
 	//Axes
 	if (m_game->m_client_list[client_h]->m_skill_mastery[10] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[10] = m_game->m_client_list[client_h]->m_dex * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[10] > 100)
 		{
@@ -719,14 +699,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[10] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 10, m_game->m_client_list[client_h]->m_skill_mastery[10], 0, 0);
 
 	}
 	//hand attack
 	if (m_game->m_client_list[client_h]->m_skill_mastery[5] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[5] = m_game->m_client_list[client_h]->m_str * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[5] > 100)
 		{
@@ -736,14 +714,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[5] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 5, m_game->m_client_list[client_h]->m_skill_mastery[5], 0, 0);
 
 	}
 	//ShortSword
 	if (m_game->m_client_list[client_h]->m_skill_mastery[7] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[7] = m_game->m_client_list[client_h]->m_dex * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[7] > 100)
 		{
@@ -753,14 +729,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[7] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 7, m_game->m_client_list[client_h]->m_skill_mastery[7], 0, 0);
 
 	}
 	//archery
 	if (m_game->m_client_list[client_h]->m_skill_mastery[6] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[6] = m_game->m_client_list[client_h]->m_dex * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[6] > 100)
 		{
@@ -770,14 +744,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[6] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 6, m_game->m_client_list[client_h]->m_skill_mastery[6], 0, 0);
 
 	}
 	//Fencing
 	if (m_game->m_client_list[client_h]->m_skill_mastery[9] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[9] = m_game->m_client_list[client_h]->m_dex * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[9] > 100)
 		{
@@ -787,14 +759,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[9] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 9, m_game->m_client_list[client_h]->m_skill_mastery[9], 0, 0);
 
 	}
 	//Staff Attack
 	if (m_game->m_client_list[client_h]->m_skill_mastery[21] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[21] = m_game->m_client_list[client_h]->m_int * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[21] > 100)
 		{
@@ -804,14 +774,12 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[21] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 21, m_game->m_client_list[client_h]->m_skill_mastery[21], 0, 0);
 
 	}
 	//shield
 	if (m_game->m_client_list[client_h]->m_skill_mastery[11] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[11] = m_game->m_client_list[client_h]->m_dex * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[11] > 100)
 		{
@@ -821,68 +789,54 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[11] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 11, m_game->m_client_list[client_h]->m_skill_mastery[11], 0, 0);
 
 	}
 	//mining
 	if (m_game->m_client_list[client_h]->m_skill_mastery[0] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[0] = 100;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 0, m_game->m_client_list[client_h]->m_skill_mastery[0], 0, 0);
 
 	}
 	//fishing
 	if (m_game->m_client_list[client_h]->m_skill_mastery[1] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[1] = 100;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 1, m_game->m_client_list[client_h]->m_skill_mastery[1], 0, 0);
 
 	}
 	//farming
 	if (m_game->m_client_list[client_h]->m_skill_mastery[2] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[2] = 100;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 2, m_game->m_client_list[client_h]->m_skill_mastery[2], 0, 0);
 
 	}
 	//alchemy
 	if (m_game->m_client_list[client_h]->m_skill_mastery[12] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[12] = 100;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 12, m_game->m_client_list[client_h]->m_skill_mastery[12], 0, 0);
 
 	}
 	//manufacturing
 	if (m_game->m_client_list[client_h]->m_skill_mastery[13] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[13] = 100;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 13, m_game->m_client_list[client_h]->m_skill_mastery[13], 0, 0);
 
 	}
 	//poison resistance
 	if (m_game->m_client_list[client_h]->m_skill_mastery[23] < 20)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[23] = 20;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 23, m_game->m_client_list[client_h]->m_skill_mastery[23], 0, 0);
 
 	}
 	//pretend corpse
 	if (m_game->m_client_list[client_h]->m_skill_mastery[19] < 100)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[19] = m_game->m_client_list[client_h]->m_int * 2;
 		if (m_game->m_client_list[client_h]->m_skill_mastery[19] > 100)
 		{
@@ -892,16 +846,13 @@ void SkillManager::set_skill_all(int client_h, char* data, size_t msg_size)
 		{
 			m_game->m_client_list[client_h]->m_skill_mastery[19] = 100;
 		}
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 19, m_game->m_client_list[client_h]->m_skill_mastery[19], 0, 0);
 
 	}
 	//magic resistance
 	if (m_game->m_client_list[client_h]->m_skill_mastery[3] < 20)
 	{
-		// now we add skills
 		m_game->m_client_list[client_h]->m_skill_mastery[3] = 20;
-		//Send a notify to update the client
 		m_game->send_notify_msg(0, client_h, Notify::Skill, 3, m_game->m_client_list[client_h]->m_skill_mastery[3], 0, 0);
 
 	}

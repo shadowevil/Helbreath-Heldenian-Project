@@ -11,51 +11,19 @@
 #include <cstring>
 #include <chrono>
 
-// ============================================================================
-// Standard C++ Type Replacements
-// ============================================================================
-//
-// The following Windows typedefs have been replaced throughout the codebase:
-//   DWORD → uint32_t (32-bit unsigned integer)
-//   WORD  → uint16_t (16-bit unsigned integer)
-//   BYTE  → uint8_t  (8-bit unsigned integer)
-//
-// Hungarian notation is preserved (e.g., time remains time, but type is uint32_t)
-//
-// ============================================================================
-
 #include "game_geometry.h"
 #include "primitive_types.h"
 
-// ============================================================================
-// Memory Operations
-// ============================================================================
-
-// Windows ZeroMemory() should be replaced with std::memset() throughout the codebase
-// Old: ZeroMemory(&struct, sizeof(struct));
-// New: std::memset(&struct, 0, sizeof(struct));
-
-// ============================================================================
-// Timing System
-// ============================================================================
-
-// GameClock: Cross-platform timing system
-// Replaces Windows timeGetTime() with std::chrono for cross-platform compatibility
-//
-// Usage:
-//   GameClock::initialize();  // Call once at startup
-//   uint32_t time = GameClock::get_time_ms();  // get current time in milliseconds
-//
-// Note: Time wraps around after ~49.7 days (2^32 milliseconds), same as timeGetTime().
-//       Use delta time calculations for robust timing that handles wraparound.
-//
+/// <summary>Cross-platform game clock on std::chrono, replacing Windows timeGetTime().</summary>
+/// <tags>clock, time, timing, milliseconds</tags>
+/// <remarks>Call initialize() once at startup. get_time_ms() wraps after ~49.7 days (2^32 ms), same as
+/// timeGetTime(), so use delta-time calculations that handle the wrap.</remarks>
 class GameClock {
 private:
     static std::chrono::steady_clock::time_point s_startTime;
     static bool s_initialized;
 
 public:
-    // initialize the game clock - call once at application startup
     static void initialize() {
         if (!s_initialized) {
             s_startTime = std::chrono::steady_clock::now();
@@ -63,13 +31,8 @@ public:
         }
     }
 
-    // get milliseconds since initialization
-    // Returns: uint32_t milliseconds (0 to 4,294,967,295, wraps after ~49.7 days)
-    //
-    // This replaces Windows timeGetTime() with equivalent behavior:
-    //   Old: DWORD time = timeGetTime();
-    //   New: uint32_t time = GameClock::get_time_ms();
-    //
+    /// <summary>Returns the milliseconds since initialization, wrapping after ~49.7 days.</summary>
+    /// <tags>clock, time, milliseconds</tags>
     static uint32_t get_time_ms() {
         if (!s_initialized) initialize();
 
@@ -78,7 +41,8 @@ public:
         return static_cast<uint32_t>(elapsed.count());
     }
 
-    // The same clock with its fraction and no wrap: get_time_ms() is its whole part, modulo 2^32
+    /// <summary>Returns the same clock with its fraction and no wrap; get_time_ms() is its whole part, modulo 2^32.</summary>
+    /// <tags>clock, time, precise, fraction</tags>
     static double get_time_ms_precise() {
         if (!s_initialized) initialize();
 
@@ -86,13 +50,9 @@ public:
     }
 };
 
-// ============================================================================
-// hb::shared::render::Color System (defined in primitive_types.h)
-// ============================================================================
-
 namespace GameColors
 {
-	// Pre-computed math colors (independent constants, not from palette)
+	// Pre-computed colors from the original palette maths, independent constants
 	// original: m_wR[13]*2, m_wG[13]*2, m_wB[13]*2
 	inline constexpr hb::shared::render::Color Yellow2x{ 160, 160, 16 };
 	// original: m_wR[13]*4, m_wG[13]*4, m_wB[13]*4
@@ -103,24 +63,10 @@ namespace GameColors
 	inline constexpr hb::shared::render::Color PoisonText{ 88, 255, 88 };
 	// original: m_wR[5]*8, m_wG[5]*8, m_wB[5]*8
 	inline constexpr hb::shared::render::Color PoisonLabel{ 64, 255, 64 };
-	// Status effect additive colors (for AdditiveColored blend)
-	// Berserk: creates a bright reddish/golden glow when added to destination
+	// Berserk: a bright reddish/golden glow when added to the destination (AdditiveColored blend)
 	inline constexpr hb::shared::render::Color BerserkGlow{ 255, 240, 240 };
 
-	// ====================================================================
-	// UI Text Colors
-	// ====================================================================
-
-	// ====================================================================
-	// HUD / Name Plate Colors
-	// ====================================================================
-
-	// hb::shared::text::TextStyle::with_shadow (game.cpp, screen_on_game.cpp)
 	inline constexpr hb::shared::render::Color InfoGrayLight{ 180, 180, 180 };  // Lighter info text
-
-	// ====================================================================
-	// Additional UI Colors
-	// ====================================================================
 
 	inline constexpr hb::shared::render::Color UIMenuHighlight{ 250, 250, 0 };  // Teleport menu highlight (DialogBox_CityHallMenu, DialogBox_CommandHallMenu)
 	inline constexpr hb::shared::render::Color UINoticeRed{ 100, 10, 10 };      // Notice message text (DialogBox_Noticement)
@@ -145,7 +91,6 @@ namespace GameColors
 	inline constexpr hb::shared::render::Color NightBlueBright{ 50, 50, 200 };  // Night sky bright
 
 
-	// Completed
 	inline constexpr hb::shared::render::Color UIMagicBlue{ 4,0,50 };
 	inline constexpr hb::shared::render::Color UIMagicPurple{ 60, 10, 60 };
 	inline constexpr hb::shared::render::Color UIMagicDisabled{ 50, 15, 15 };  // INT requirement not met

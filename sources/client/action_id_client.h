@@ -6,8 +6,9 @@
 // Client-specific definitions for animation and rendering
 namespace hb::client::config
 {
-// One past the highest action id that has a clip key in the shared table (HH-0265 C7). The clip arrays are indexed by
-// action id, so this is their size; NullAction (no clip key) never indexes them.
+/// <summary>Returns one past the highest action id that has a clip key in the shared table (HH-0265 C7), which is the size of the clip arrays indexed by action id.</summary>
+/// <tags>action table, animation clip</tags>
+/// <remarks>NullAction (no clip key) never indexes them.</remarks>
 constexpr int named_action_count()
 {
 	int highest = -1;

@@ -22,11 +22,9 @@ using namespace hb::shared::net;
 
 namespace
 {
-	// A button tooltip's x, moved only as far as it takes to stay inside the window (System Menu's ran past the
-	// right edge). measure_text is the 1x layout width (measurement stays logical, d-050); at a scaled UI the
-	// text is drawn at the fitted size plus the faux bold, so reserve that much more, plus a px for the width's
-	// truncation (HH-0174). The fit's overshoot is about half a size step (~2.4% at 21 px, ~3.6% at 14 px);
-	// 4% is an empirical bound, measured 4-7 px inside the edge at 1x, 1.28x, 1.6x and 1.75x.
+	/// <summary>A button tooltip's x, moved only as far as it takes to stay inside the window.</summary>
+	/// <tags>tooltip, layout, window edge</tags>
+	/// <remarks>System Menu's tooltip ran past the right edge. measure_text is the 1x layout width (measurement stays logical, d-050); at a scaled UI the text is drawn at the fitted size plus the faux bold, so reserve that much more, plus a px for the width's truncation (HH-0174). The fit's overshoot is about half a size step (~2.4% at 21 px, ~3.6% at 14 px); 4% is an empirical bound, measured 4-7 px inside the edge at 1x, 1.28x, 1.6x and 1.75x.</remarks>
 	constexpr int tooltip_fit_pad_percent = 4;
 
 	int tooltip_x(int x, const char* text)
@@ -42,8 +40,9 @@ namespace
 	// blend, no drop shadow (user, 2026-11-26)
 	constexpr float stat_number_alpha = 0.85f;
 
-	// The number at x, centred vertically in its gauge's fill on the glyphs' ink (not the line box, so the face's
-	// ascent and descent never skew it; HH-0171). Without the kit (an empty fill) it keeps the layout's y.
+	/// <summary>Draws the number at x, centred vertically in its gauge's fill on the glyphs' ink; without the kit (an empty fill) it keeps the layout's y.</summary>
+	/// <tags>gauge, hp, mp, sp, text</tags>
+	/// <remarks>Centred on the ink, not the line box, so the face's ascent and descent never skew it (HH-0171).</remarks>
 	void draw_stat_number(int x, int y, const hb::client::hud_rect& fill, const std::string& text,
 		const hb::shared::render::Color& color = GameColors::UIWhite)
 	{
@@ -122,7 +121,6 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	kit.exp(m_bar_left, m_y, m_bar_width, player().m_exp, m_game->get_level_exp(player().m_level + 1));
 	kit.message_frame(m_left_dx, m_y);
 
-	// HP bar
 	max_point = hb::shared::calc::max_hp(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)player().m_vit}, hb::shared::calc::level{(double)player().m_level},
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str});
@@ -130,7 +128,6 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	display_value = std::min(player().m_hp, max_point);
 	kit.tube(hb::client::hud_tube::hp, m_left_dx, m_y, display_value, max_point);
 
-	// HP number
 	std::string statBuf;
 	statBuf = std::format("{}", display_value);
 	const hb::client::hud_rect hp_fill = kit.tube_fill_rect(hb::client::hud_tube::hp, m_left_dx, m_y);
@@ -145,7 +142,6 @@ void DialogBox_HudPanel::draw_gauge_bars()
 		draw_stat_number(HP_NUM_X(), HP_NUM_Y(), hp_fill, statBuf);
 	}
 
-	// MP bar
 	max_point = hb::shared::calc::max_mp(m_game->m_formula_engine,
 		hb::shared::calc::mag{(double)player().m_mag}, hb::shared::calc::angelic_mag{(double)player().m_angelic_mag},
 		hb::shared::calc::level{(double)player().m_level}, hb::shared::calc::intel{(double)player().m_int},
@@ -154,11 +150,9 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	display_value = std::min(player().m_mp, max_point);
 	kit.tube(hb::client::hud_tube::mp, m_left_dx, m_y, display_value, max_point);
 
-	// MP number
 	statBuf = std::format("{}", display_value);
 	draw_stat_number(HP_NUM_X(), MP_NUM_Y(), kit.tube_fill_rect(hb::client::hud_tube::mp, m_left_dx, m_y), statBuf);
 
-	// SP bar
 	max_point = hb::shared::calc::max_sp(m_game->m_formula_engine,
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str},
 		hb::shared::calc::level{(double)player().m_level});
@@ -166,11 +160,9 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	display_value = std::min(player().m_sp, max_point);
 	kit.stamina(m_left_dx, m_y, display_value, max_point);
 
-	// SP number
 	statBuf = std::format("{}", display_value);
 	draw_stat_number(SP_NUM_X(), SP_NUM_Y(), kit.stamina_fill_rect(m_left_dx, m_y), statBuf);
 
-	// Hunger bar (the kit drew EXP first, under the rest)
 	kit.hunger(m_left_dx, m_y, std::clamp(player().m_hunger_status, 0, MAX_HUNGER), MAX_HUNGER);
 }
 
@@ -186,7 +178,6 @@ void DialogBox_HudPanel::draw_status_icons()
 		: (player().m_is_safe_attack_mode ? hb::client::hud_combat::safe_attack : hb::client::hud_combat::attack);
 	kit.combat(m_right_dx, m_y, mode, combat_hover);
 
-	// Combat mode button hover
 	if (combat_hover)
 	{
 		const char* tooltip = player().m_is_combat_mode
@@ -195,7 +186,6 @@ void DialogBox_HudPanel::draw_status_icons()
 		put_string(tooltip_x(mouse_x - 10, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);
 	}
 
-	// Crusade icon
 	if (m_game->on_game()->m_is_crusade_mode && player().m_crusade_duty != 0)
 	{
 		kit.crusade(m_right_dx, m_y, player().m_aresden, is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()));
@@ -231,7 +221,6 @@ void DialogBox_HudPanel::draw_icon_buttons()
 	{
 		for (int i = 0; i < TOGGLE_BUTTON_COUNT; i++)
 		{
-			// Add X offset for wider resolutions
 			if (mouse_x > TOGGLE_BUTTONS[i].x1 + xOffset && mouse_x < TOGGLE_BUTTONS[i].x2 + xOffset)
 			{
 				hovered = i;
@@ -262,11 +251,9 @@ void DialogBox_HudPanel::draw_super_attack_overlay()
 
 	bool mastered = (player().m_skill_mastery[combat_system::get().get_weapon_skill_type()] == 100);
 
-	// draw additive overlay sprite at combat icon position only when ALT is held
 	if (hb::shared::input::is_alt_down() && mastered)
 		m_game->get_hud_kit().super_orb(m_right_dx, m_y);
 
-	// draw super attack count text at bottom-right of combat button area
 	std::string txt = std::format("{}", player().m_super_attack_left);
 	// 3.82 (d-048): PutString_SprFont2, the integrated shadow, in either colour
 	const auto color = mastered ? hb::client::bitmap1_text::super_attack : hb::client::bitmap1_text::super_attack_unmastered;
@@ -291,7 +278,6 @@ void DialogBox_HudPanel::on_draw()
 
 bool DialogBox_HudPanel::on_click()
 {
-	// Crusade button
 	if (is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()))
 	{
 		if (!m_game->on_game()->m_is_crusade_mode) return false;
@@ -306,7 +292,6 @@ bool DialogBox_HudPanel::on_click()
 		return true;
 	}
 
-	// Combat mode toggle
 	if (is_in_button(BTN_COMBAT_X1(), BTN_COMBAT_X2()))
 	{
 		m_game->send_game_packet(hb::net::make_common_command(CommonType::ToggleCombatMode, m_game->m_player->m_player_x, m_game->m_player->m_player_y));
@@ -314,12 +299,10 @@ bool DialogBox_HudPanel::on_click()
 		return true;
 	}
 
-	// Dialog toggle buttons (Character, Inventory, Magic, Skill, Chat, System)
 	const int xOffset = menu_x_offset();
 	for (int i = 0; i < TOGGLE_BUTTON_COUNT; i++)
 	{
 		const auto& btn = TOGGLE_BUTTONS[i];
-		// Add X offset for wider resolutions
 		if (is_in_button(btn.x1 + xOffset, btn.x2 + xOffset))
 		{
 			toggle_dialog_with_sound(btn.dialogId);

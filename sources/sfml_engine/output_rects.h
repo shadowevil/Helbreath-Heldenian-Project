@@ -32,15 +32,17 @@ struct output_space
         return {rect.position.x + logical.x * scale.x, rect.position.y + logical.y * scale.y};
     }
 
-    // The unit a window pixel falls in, as mouse input floors it (from_output, then floor)
+    /// <summary>The unit a window pixel falls in, as mouse input floors it (from_output, then floor).</summary>
+    /// <tags>mouse mapping, letterbox, ui units, pixel snapping</tags>
     sf::Vector2i unit_of_pixel(sf::Vector2i pixel) const
     {
         const sf::Vector2f logical = from_output({static_cast<float>(pixel.x), static_cast<float>(pixel.y)});
         return {static_cast<int>(std::floor(logical.x)), static_cast<int>(std::floor(logical.y))};
     }
 
-    // The first window pixel whose unit is `unit` (or, when the scale is below 1 and the unit has no pixel,
-    // the first one past it): the exact inverse of unit_of_pixel, at any fractional scale
+    /// <summary>The first window pixel whose unit is `unit` (or, when the scale is below 1 and the unit has no pixel, the
+    /// first one past it): the exact inverse of unit_of_pixel, at any fractional scale.</summary>
+    /// <tags>mouse mapping, scaling, pixel picking</tags>
     sf::Vector2i first_pixel_of_unit(sf::Vector2i unit) const
     {
         const sf::Vector2f edge = to_output({static_cast<float>(unit.x), static_cast<float>(unit.y)});

@@ -25,7 +25,7 @@ struct angelic_mag      { double value; static constexpr const char* key() { ret
 struct angelic_int      { double value; static constexpr const char* key() { return "angelic_int"; } };
 struct angelic_dex      { double value; static constexpr const char* key() { return "angelic_dex"; } };
 
-// Fold variadic args into stat_map
+/// <summary>Fold variadic args into stat_map.</summary>
 template <typename Arg>
 void collect_arg(stat_map& m, const Arg& arg) { m[Arg::key()] = arg.value; }
 

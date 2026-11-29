@@ -38,10 +38,8 @@ public:
 
 	CPlayer& get_player() { return m_player; }
 
-	// --- Registration ---
 	void register_dialog_box(std::unique_ptr<IDialogBox> dialog_box);
 
-	// --- Access ---
 	IDialogBox* get_dialog_box(DialogBoxId::Type id) const;
 	IDialogBox* get_dialog_box(int box_id) const;
 
@@ -51,21 +49,18 @@ public:
 		return static_cast<T*>(get_dialog_box(id));
 	}
 
-	// --- Enable/Disable ---
 	void enable_dialog_box(int box_id, int type, int64_t v1, int v2, const char* string = nullptr);
 	void enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string = nullptr);
 	void disable_dialog_box(int box_id);
 	void disable_dialog_box(DialogBoxId::Type id);
 	void toggle_dialog_box(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
 
-	// Short aliases
 	void enable(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
 	void enable(int id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
 	void disable(DialogBoxId::Type id);
 	void disable(int id);
 	void toggle(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
 
-	// --- Lifecycle methods ---
 	void reset_all_for_map_change();
 	void disable_npc_dialogs();
 	void disable_crusade_dialogs();
@@ -77,19 +72,19 @@ public:
 	void set_enabled(DialogBoxId::Type id, bool enabled);
 	void set_enabled(int box_id, bool enabled);
 
-	// --- Z-Order ---
 	void set_z_layer(DialogBoxId::Type id, z_layer::type layer);
 	int get_top_id() const;  // topmost normal-layer dialog
-	// The dialog a mouse press would land on (the click order: topmost layer first), 0 = none
+	/// <summary>The dialog a mouse press would land on (click order: topmost layer first); 0 when none.</summary>
+	/// <tags>dialog manager, click, hit test, z-order</tags>
 	int dialog_at_mouse() const;
 #ifdef DEF_CLAUDE_TESTING
 	// Agent bridge, read-only: every enabled dialog in click order (topmost layer first, then normal, then underlay)
 	std::vector<const IDialogBox*> agent_dialogs_top_to_bottom() const;
-	// The stable snake_case agent name of a dialog ("inventory"), or "dialog<N>" for an id with no entry
+	/// <summary>The stable snake_case agent name of a dialog ("inventory"), or "dialog<N>" for an id with no entry.</summary>
+	/// <tags>dialog manager, agent bridge, name</tags>
 	static std::string agent_dialog_name(DialogBoxId::Type id);
 #endif
 
-	// --- Rendering + Input (no mouse params — reads hb::shared::input) ---
 	void draw_all();
 	void update_all();
 	bool handle_click();
@@ -100,11 +95,11 @@ public:
 	PressResult handle_press(int dlg_id);
 	bool handle_item_drop(int dlg_id);
 
-	// Keep a dialog reachable: up to 75% of it may leave the window (the HUD's top counts as the bottom edge),
-	// past that it stops with 25% showing. Called on open, on a window-edge change and while dragging
+	/// <summary>Keeps a dialog reachable: up to 75% of it may leave the window (the HUD's top counts as the bottom edge); past that it stops with 25% showing.</summary>
+	/// <tags>dialog manager, clamp, position, drag</tags>
+	/// <remarks>Called on open, on a window-edge change and while dragging.</remarks>
 	void clamp_position(IDialogBox* dlg);
 
-	// --- Shared state (no dialog class) ---
 	give_item_state m_give_item;
 
 private:
@@ -127,7 +122,6 @@ private:
 	// The window's edges the open dialogs were last clamped to (update_all re-clamps when they change)
 	hb::client::window_edges m_clamp_edges{};
 
-	// Internal helpers
 	void bring_to_front(int id);
 	void remove_from_order(int id);
 	z_layer::type get_z_layer(int id) const;

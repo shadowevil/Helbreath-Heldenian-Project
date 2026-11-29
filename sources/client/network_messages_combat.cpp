@@ -5,7 +5,6 @@
 #include "packet/shared_packets.h"
 #include "game/action/action_def.h"
 #ifdef TESTER_ONLY
-// TESTER MENU — includes (tester builds only)
 #include "dialog_box_item_creator.h"
 #include "dialog_box_tester_menu.h"
 #endif // TESTER_ONLY
@@ -31,7 +30,6 @@ namespace NetworkMessageHandlers {
 		game->m_player->clear_pending_knockback();
 		game->m_player->m_hp = 0;
 		game->m_player->m_Controller.set_command(-1);
-		// Restart
 		game->on_game()->release_item_use();
 		game->clear_skill_using_status();
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
@@ -112,7 +110,6 @@ namespace NetworkMessageHandlers {
 	}
 
 #ifdef TESTER_ONLY
-	// TESTER MENU — notification handlers (tester builds only)
 	void HandleTesterItemSearchResult(CGame* game, char* data, uint32_t msg_size)
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyTesterItemSearchResult>(data, msg_size);

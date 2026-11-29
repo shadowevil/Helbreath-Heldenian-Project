@@ -1,5 +1,3 @@
-// entity_manager.cpp: implementation of the CEntityManager class.
-
 #include "common_types.h"
 #include "entity_manager.h"
 #include "game.h"
@@ -36,18 +34,15 @@ extern char _tmp_cTmpDirX[9];
 extern char _tmp_cTmpDirY[9];
 extern int ITEMSPREAD_FIEXD_COORD[25][2];
 
-// Construction/Destruction
 
 CEntityManager::CEntityManager()
 {
-    // Allocate entity array (EntityManager OWNS this)
     m_npc_list = new CNpc*[MaxNpcs];
     for(int i = 0; i < MaxNpcs; i++) {
         m_npc_list[i] = nullptr;
         m_entity_guid[i] = 0;
     }
 
-    // Allocate active entity tracking list for performance
     m_active_entity_list = new int[MaxNpcs];
     m_active_entity_count = 0;
 
@@ -61,7 +56,6 @@ CEntityManager::CEntityManager()
 
 CEntityManager::~CEntityManager()
 {
-    // Delete all entities (EntityManager owns them)
     if (m_npc_list != nullptr) {
         for(int i = 0; i < MaxNpcs; i++) {
             if (m_npc_list[i] != nullptr) {
@@ -73,7 +67,6 @@ CEntityManager::~CEntityManager()
         m_npc_list = NULL;
     }
 
-    // Delete active entity tracking list
     if (m_active_entity_list != nullptr) {
         delete[] m_active_entity_list;
         m_active_entity_list = nullptr;
@@ -109,7 +102,7 @@ void CEntityManager::set_game(CGame* game)
 }
 
 // ========================================================================
-// Core Spawn System - STUBS
+// Core Spawn System
 // ========================================================================
 
 void CEntityManager::process_spawns()
@@ -122,7 +115,6 @@ void CEntityManager::process_spawns()
 
     process_random_spawns(0);
 
-    // Loop through all maps and process their spot spawn generators
     for(int i = 0; i < m_max_maps; i++) {
         if (m_map_list[i] != nullptr) {
             process_spot_spawns(i);
@@ -155,7 +147,6 @@ int CEntityManager::create_entity(
     strcpy(tmp_name, map_name);
     map_index = -1;
 
-    // Find map index
     for(int i = 0; i < m_max_maps; i++)
         if (m_map_list[i] != nullptr) {
             if (memcmp(m_map_list[i]->m_name, tmp_name, 10) == 0)
@@ -164,12 +155,10 @@ int CEntityManager::create_entity(
 
     if (map_index == -1) return -1;
 
-    // Find free entity slot
     for(int i = 1; i < MaxNpcs; i++)
         if (m_npc_list[i] == nullptr) {
             m_npc_list[i] = new CNpc(name);
 
-            // initialize NPC attributes from config
             if (init_entity_attributes(m_npc_list[i], npc_config_id, sClass, sa) == false) {
                 hb::logger::log("Invalid NPC creation request (config_id={}), ignored", npc_config_id);
                 delete m_npc_list[i];
@@ -177,7 +166,6 @@ int CEntityManager::create_entity(
                 return -1;
             }
 
-            // Day of week check
             if (m_npc_list[i]->m_day_of_week_limit < 10) {
                 if (m_npc_list[i]->m_day_of_week_limit != SysTime.day_of_week) {
                     delete m_npc_list[i];
@@ -186,7 +174,6 @@ int CEntityManager::create_entity(
                 }
             }
 
-            // Determine spawn location, validate, and apply hide-gen check
             if (!find_spawn_position(map_index, move_type, offset_x, offset_y,
                     waypoint_list, area, hide_gen_mode, sX, sY)) {
                 delete m_npc_list[i];
@@ -194,13 +181,11 @@ int CEntityManager::create_entity(
                 return -1;
             }
 
-            // Set entity position
             m_npc_list[i]->m_x = sX;
             m_npc_list[i]->m_y = sY;
             m_npc_list[i]->m_vx = sX;
             m_npc_list[i]->m_vy = sY;
 
-            // Set waypoints
             if (waypoint_list != nullptr) {
                 for (t = 0; t < 10; t++)
                     m_npc_list[i]->m_waypoint_index[t] = waypoint_list[t];
@@ -213,12 +198,10 @@ int CEntityManager::create_entity(
             for (t = 0; t < 10; t++)
                 if (m_npc_list[i]->m_waypoint_index[t] != -1) m_npc_list[i]->m_total_waypoint++;
 
-            // Set random area if provided
             if (area != 0) {
                 m_npc_list[i]->m_random_area = *area;
             }
 
-            // Set destination based on move type
             switch (move_type) {
             case MoveType::Guard:
                 m_npc_list[i]->m_dx = m_npc_list[i]->m_x;
@@ -252,7 +235,6 @@ int CEntityManager::create_entity(
             m_npc_list[i]->m_tmp_error = 0;
             m_npc_list[i]->m_move_type = move_type;
 
-            // Set behavior based on action limit
             switch (m_npc_list[i]->m_action_limit) {
             case 2:
             case 3:
@@ -287,7 +269,6 @@ int CEntityManager::create_entity(
 
             setup_entity_appearance(m_npc_list[i]);
 
-            // Set entity properties
             m_npc_list[i]->m_map_index = (char)map_index;
             m_npc_list[i]->m_time = GameClock::GetTimeMS() + (rand() % 10000);
 			m_npc_list[i]->m_action_time += (rand() % 300); // ms jitter, as 3.82 (action_time is milliseconds, not ticks)
@@ -310,10 +291,8 @@ int CEntityManager::create_entity(
             m_npc_list[i]->m_bravery = (rand() % 3) + m_npc_list[i]->m_min_bravery;
             m_npc_list[i]->m_spot_mob_index = spot_mob_index;
 
-            // Generate and assign GUID
             m_entity_guid[i] = generate_entity_guid();
 
-            // Register with map
             m_map_list[map_index]->set_owner(i, hb::shared::owner_class::Npc, sX, sY);
             if (!bypass_mob_limit) {
                 m_map_list[map_index]->m_total_active_object++;
@@ -321,7 +300,6 @@ int CEntityManager::create_entity(
             m_map_list[map_index]->m_total_alive_object++;
             m_total_entities++;
 
-            // Special handling for crusade structures and crops
             if (is_crusade_structure(m_npc_list[i]->m_type)) {
                 m_map_list[map_index]->add_crusade_structure_info(static_cast<char>(m_npc_list[i]->m_type), sX, sY, m_npc_list[i]->m_side);
             }
@@ -329,14 +307,12 @@ int CEntityManager::create_entity(
                 m_map_list[map_index]->add_crops_total_sum();
             }
 
-            // Add to active entity list for efficient iteration (Performance!)
             add_to_active_list(i);
 
             m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
             return i; // Return entity handle (SUCCESS)
         }
 
-    // No free slots - log diagnostic info
     int used_slots = 0;
     for(int idx = 1; idx < MaxNpcs; idx++) {
         if (m_npc_list[idx] != nullptr) used_slots++;
@@ -489,7 +465,6 @@ void CEntityManager::award_kill_experience(int entity_handle, short attacker_h, 
         }
     }
 
-    // Rating adjustments (player only)
     if (attacker_type == hb::shared::owner_class::Player) {
         switch (type) {
         case 32:
@@ -598,7 +573,6 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 {
 	out_skip_ranged = false;
 
-	// Positive magic level: spell selection by tier
 	if ((m_npc_list[npc_h]->m_magic_level > 0) && (m_game->dice(1, 2) == 1) &&
 		(abs(sX - dX) <= 9) && (abs(sY - dY) <= 7)) {
 		int magic_type = -1;
@@ -713,7 +687,6 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 		}
 
 		if (magic_type != -1) {
-			// AI level >= 2: check if target has magic protection
 			if (m_npc_list[npc_h]->m_ai_level >= 2) {
 				switch (target_type) {
 				case hb::shared::owner_class::Player:
@@ -960,7 +933,6 @@ void CEntityManager::delete_entity(int entity_handle)
 
 void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char attacker_type, short damage)
 {
-    // Extracted from game.cpp:10810-11074 (NpcKilledHandler)
 
     if (!is_valid_entity(entity_handle)) {
         return;
@@ -968,7 +940,6 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
 
     CNpc* entity = m_npc_list[entity_handle];
 
-    // Check if already killed
     if (entity->m_is_killed) {
         return;
     }
@@ -977,9 +948,6 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
         return;
     }
 
-    // ========================================================================
-    // 1. Mark entity as killed and set death state
-    // ========================================================================
     entity->m_is_killed = true;
     health::set(*m_game, health::npc(entity_handle), 0, hp_cause::death);
     entity->m_last_damage = damage;
@@ -987,21 +955,14 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
     short type = entity->m_type;
     int map_index = entity->m_map_index;
 
-    // Decrement alive object counter
     m_map_list[map_index]->m_total_alive_object--;
 
-    // ========================================================================
-    // 2. Remove from target lists and release followers
-    // ========================================================================
     m_game->m_combat_manager->remove_from_target(entity_handle, hb::shared::owner_class::Npc);
     m_game->release_follow_mode(entity_handle, hb::shared::owner_class::Npc);
 
     entity->m_target_index = 0;
     entity->m_target_type = 0;
 
-    // ========================================================================
-    // 3. Send death animation event
-    // ========================================================================
     short attacker_weapon;
     if (attacker_type == hb::shared::owner_class::Player) {
         if (m_game->m_client_list[attacker_h] != nullptr)
@@ -1015,40 +976,23 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
 
     m_game->send_event_to_near_client_type_a(entity_handle, hb::shared::owner_class::Npc, Type::Dying, damage, attacker_weapon, 0);
 
-    // ========================================================================
-    // 4. Update map tiles
-    // ========================================================================
     m_map_list[map_index]->clear_owner(10, entity_handle, hb::shared::owner_class::Npc, entity->m_x, entity->m_y);
     m_map_list[map_index]->set_dead_owner(entity_handle, hb::shared::owner_class::Npc, entity->m_x, entity->m_y);
 
-    // ========================================================================
-    // 5. Set death behavior and timer
-    // ========================================================================
     entity->m_behavior = Behavior::Dead;
     entity->m_behavior_turn_count = 0;
     entity->m_dead_time = GameClock::GetTimeMS();
 
-    // ========================================================================
-    // 6. Check for no-penalty/no-reward maps
-    // ========================================================================
     if (m_map_list[map_index]->m_type == smap::MapType::NoPenaltyNoReward) {
         return;
     }
 
-    // ========================================================================
-    // 7. Generate item drops (delegate to CGame for now)
-    // ========================================================================
     npc_dead_item_generator(entity_handle, attacker_h, attacker_type);
 
-    // 8-9. Award experience, quest progress, and rating adjustments
     award_kill_experience(entity_handle, attacker_h, attacker_type);
 
-    // 10. Crusade construction points / war contribution
     apply_crusade_contribution(entity_handle, attacker_h, attacker_type);
 
-    // ========================================================================
-    // 11. Handle special ability death triggers (explosive NPCs)
-    // ========================================================================
     if (entity->m_special_ability == 7) {
         // Explosive ability - triggers magic on death
         entity->m_mana = 100;
@@ -1062,9 +1006,6 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
         npc_magic_handler(entity_handle, entity->m_x, entity->m_y, 61);
     }
 
-    // ========================================================================
-    // 12. Heldenian mode tower tracking
-    // ========================================================================
     if (m_game->m_is_heldenian_mode &&
         m_map_list[map_index]->m_is_heldenian_map &&
         m_game->m_heldenian_mode_type == 1) {
@@ -1090,7 +1031,7 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
 }
 
 // ========================================================================
-// Update & Behavior System - STUBS
+// Update & Behavior System
 // ========================================================================
 
 void CEntityManager::process_entities()
@@ -1248,7 +1189,6 @@ void CEntityManager::npc_behavior_move(int npc_h)
 		return;
 	}
 
-	// v1.432-2
 	int st_x, st_y;
 	if (m_map_list[m_npc_list[npc_h]->m_map_index] != 0) {
 		st_x = m_npc_list[npc_h]->m_x / 20;
@@ -1310,7 +1250,6 @@ void CEntityManager::npc_behavior_move(int npc_h)
 			if (m_npc_list[m_npc_list[npc_h]->m_follow_owner_index] == 0) {
 				m_npc_list[npc_h]->m_move_type = MoveType::Random;
 				m_npc_list[npc_h]->m_follow_owner_index = 0;
-				//bSerchMaster(npc_h);
 				return;
 			}
 
@@ -1377,7 +1316,6 @@ void CEntityManager::target_search(int npc_h, short* target, char* target_type)
 						m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(5, owner, hb::shared::owner_class::Player, ix, iy);
 					}
 					else {
-						// Skip GM mode and admin invisible players
 						if (m_game->m_client_list[owner]->m_is_gm_mode || m_game->m_client_list[owner]->m_is_admin_invisible)
 							continue;
 						dX = m_game->m_client_list[owner]->m_x;
@@ -1417,7 +1355,6 @@ void CEntityManager::target_search(int npc_h, short* target, char* target_type)
 				}
 
 				if (m_npc_list[npc_h]->m_side < 10) {
-					// NPC
 					if (target_side == 0) {
 						if (pk_count == 0) continue;
 					}
@@ -1470,7 +1407,6 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 		if (m_npc_list[npc_h]->m_build_count > 0) return;
 	}
 
-	// v1.432-2
 	int st_x, st_y;
 	if (m_map_list[m_npc_list[npc_h]->m_map_index] != 0) {
 		st_x = m_npc_list[npc_h]->m_x / 20;
@@ -1589,11 +1525,9 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 		if (dir == 0) return;
 		m_npc_list[npc_h]->m_dir = dir;
 
-		// Try magic attack (positive and negative magic levels)
 		if (try_magic_attack(npc_h, m_npc_list[npc_h]->m_target_index, m_npc_list[npc_h]->m_target_type, sX, sY, dX, dY, skip_to_chase))
 			return;
 
-		// Try ranged attack (guard towers, catapult, dark elf, frost/nizie, beholder, default ranged)
 		if (!skip_to_chase && try_ranged_attack(npc_h, m_npc_list[npc_h]->m_target_index, m_npc_list[npc_h]->m_target_type, sX, sY, dX, dY))
 			return;
 
@@ -1794,8 +1728,6 @@ void CEntityManager::calc_next_waypoint_destination(int npc_h)
 		break;
 
 	case MoveType::Random:
-		//m_npc_list[npc_h]->m_dx = (rand() % (m_map_list[m_npc_list[npc_h]->m_map_index]->m_size_x - 50)) + 15;
-		//m_npc_list[npc_h]->m_dy = (rand() % (m_map_list[m_npc_list[npc_h]->m_map_index]->m_size_y - 50)) + 15;
 		map_index = m_npc_list[npc_h]->m_map_index;
 
 		for(int i = 0; i <= 30; i++) {
@@ -1809,14 +1741,12 @@ void CEntityManager::calc_next_waypoint_destination(int npc_h)
 						(sX <= m_map_list[map_index]->m_mob_generator_avoid_rect[j].Right()) &&
 						(sY >= m_map_list[map_index]->m_mob_generator_avoid_rect[j].Top()) &&
 						(sY <= m_map_list[map_index]->m_mob_generator_avoid_rect[j].Bottom())) {
-						// Avoid Rect     .
 						flag = false;
 					}
 				}
 			if (flag) break;
 		}
 		if (!flag) {
-			// Fail!
 			m_npc_list[npc_h]->m_tmp_error = 0;
 			return;
 		}
@@ -1900,7 +1830,6 @@ void CEntityManager::npc_magic_handler(int npc_h, short dX, short dY, short type
 		}
 	}
 	else {
-		// Casting
 
 	}
 
@@ -1908,7 +1837,8 @@ void CEntityManager::npc_magic_handler(int npc_h, short dX, short dY, short type
 
 }
 
-// Whether the NPC may cast here: it exists, the tile is on the map, the spell exists, attacks are allowed.
+/// <summary>Whether the NPC may cast here: it exists, the tile is on the map, the spell exists, attacks are allowed.</summary>
+/// <tags>spell, monster, casting</tags>
 bool CEntityManager::npc_magic_admit(npc_cast_context& c)
 {
 	if (m_npc_list[c.npc_h] == nullptr) return false;
@@ -1922,7 +1852,8 @@ bool CEntityManager::npc_magic_admit(npc_cast_context& c)
 	return true;
 }
 
-// The cast's hit ratio, weather bonus and element.
+/// <summary>The cast's hit ratio, weather bonus and element.</summary>
+/// <tags>spell, monster, weather, element</tags>
 void CEntityManager::npc_magic_power(npc_cast_context& c)
 {
 	c.result = m_npc_list[c.npc_h]->m_magic_hit_ratio;
@@ -1933,7 +1864,8 @@ void CEntityManager::npc_magic_power(npc_cast_context& c)
 	c.magic_attr = m_game->m_magic_config_list[c.type]->m_attribute;
 }
 
-// Invisibility: hides the target (value 4 = 1) or reveals everyone within 8 tiles (2).
+/// <summary>Invisibility spell: hides the target (value 4 = 1) or reveals everyone within 8 tiles (value 4 = 2).</summary>
+/// <tags>spell, invisibility, monster</tags>
 void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
 {
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
@@ -1954,7 +1886,6 @@ void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
 			if (m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { c.no_effect = true; break; }
 			m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, true);
-			// NPC    .
 			m_game->m_combat_manager->remove_from_target(c.owner_h, hb::shared::owner_class::Npc);
 			break;
 		}
@@ -1969,7 +1900,6 @@ void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
 		break;
 
 	case 2:
-		// dX, dY  8  Invisibility  Object   .
 		for(int ix = c.dX - 8; ix <= c.dX + 8 && !c.no_effect; ix++)
 			for(int iy = c.dY - 8; iy <= c.dY + 8 && !c.no_effect; iy++) {
 				m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
@@ -2003,7 +1933,8 @@ void CEntityManager::npc_magic_invisibility(npc_cast_context& c)
 	}
 }
 
-// Hold: freezes the target unless it resists.
+/// <summary>Hold spell: freezes the target in place unless it resists.</summary>
+/// <tags>spell, hold person, monster</tags>
 void CEntityManager::npc_magic_hold(npc_cast_context& c)
 {
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2035,7 +1966,8 @@ void CEntityManager::npc_magic_hold(npc_cast_context& c)
 	}
 }
 
-// A line of damage from the NPC to the target, an area around it, then the target tile.
+/// <summary>Damages along the line from the NPC to the target, then the area around the target, then the target tile.</summary>
+/// <tags>spell, lightning, area damage, monster</tags>
 void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 {
 	c.sX = m_npc_list[c.npc_h]->m_x;
@@ -2045,7 +1977,6 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 		c.err = 0;
 		CMisc::GetPoint2(c.sX, c.sY, c.dX, c.dY, &c.tX, &c.tY, &c.err, i);
 
-		// tx, ty
 		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -2057,7 +1988,6 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx-1, ty
 		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX - 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -2069,7 +1999,6 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx+1, ty
 		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX + 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -2081,7 +2010,6 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx, ty-1
 		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY - 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -2093,7 +2021,6 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx, ty+1
 		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY + 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -2122,7 +2049,6 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 			}
 		}
 
-	// dX, dY
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if (m_game->m_combat_manager->check_resisting_magic_success(m_npc_list[c.npc_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 		m_game->m_combat_manager->effect_damage_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, false, c.magic_attr);
@@ -2135,7 +2061,8 @@ void CEntityManager::npc_magic_damage_linear(npc_cast_context& c)
 	}
 }
 
-// Damage on the target tile.
+/// <summary>Damage on the target tile.</summary>
+/// <tags>spell, monster, target tile</tags>
 void CEntityManager::npc_magic_damage_spot(npc_cast_context& c)
 {
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2150,14 +2077,16 @@ void CEntityManager::npc_magic_damage_spot(npc_cast_context& c)
 	}
 }
 
-// Heals the target tile.
+/// <summary>Heals the target tile.</summary>
+/// <tags>spell, monster, healing</tags>
 void CEntityManager::npc_magic_hp_up_spot(npc_cast_context& c)
 {
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	m_game->m_combat_manager->effect_hp_up_spot(c.npc_h, hb::shared::owner_class::Npc, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6);
 }
 
-// Damage on the target tile, then knockback damage around it.
+/// <summary>Damage on the target tile, then knockback damage around it.</summary>
+/// <tags>spell, monster, knockback, area damage</tags>
 void CEntityManager::npc_magic_damage_area(npc_cast_context& c)
 {
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2186,7 +2115,8 @@ void CEntityManager::npc_magic_damage_area(npc_cast_context& c)
 		}
 }
 
-// Knockback damage around the target tile.
+/// <summary>Knockback damage around the target tile.</summary>
+/// <tags>spell, monster, knockback, area damage</tags>
 void CEntityManager::npc_magic_damage_area_no_spot(npc_cast_context& c)
 {
 	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
@@ -2204,7 +2134,8 @@ void CEntityManager::npc_magic_damage_area_no_spot(npc_cast_context& c)
 		}
 }
 
-// Drains SP on the target tile and around it.
+/// <summary>Drains SP on the target tile and around it.</summary>
+/// <tags>spell, monster, stamina drain</tags>
 void CEntityManager::npc_magic_sp_down_area(npc_cast_context& c)
 {
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2218,7 +2149,8 @@ void CEntityManager::npc_magic_sp_down_area(npc_cast_context& c)
 		}
 }
 
-// Restores SP on the target tile and around it.
+/// <summary>Restores SP on the target tile and around it.</summary>
+/// <tags>spell, monster, stamina</tags>
 void CEntityManager::npc_magic_sp_up_area(npc_cast_context& c)
 {
 	m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2230,9 +2162,9 @@ void CEntityManager::npc_magic_sp_up_area(npc_cast_context& c)
 		}
 }
 
-// Freezes the owner in c.owner_h / c.owner_type (3.82's repeated ice block): a living target that fails the ice
-// resist roll (dir -1, ratio c.ice_atk_ratio) and is not already frozen gets ice level 1 for value 10 seconds; a
-// player is told. False when the entity is gone (3.82 skipped the rest of that tile then).
+/// <summary>Freezes the owner in c.owner_h / c.owner_type (3.82's repeated ice block): a living target that fails the ice resist roll (dir -1, ratio c.ice_atk_ratio) and is not already frozen gets ice level 1 for value 10 seconds; a player is told.</summary>
+/// <tags>spell, monster, ice resist, slow</tags>
+/// <remarks>False when the entity is gone (3.82 skipped the rest of that tile then).</remarks>
 bool CEntityManager::npc_magic_freeze_owner(npc_cast_context& c)
 {
 	switch (c.owner_type) {
@@ -2266,7 +2198,8 @@ bool CEntityManager::npc_magic_freeze_owner(npc_cast_context& c)
 	return true;
 }
 
-// Ice (23): knockback damage and a freeze on every tile around the target; a dead player's body is hit too.
+/// <summary>Ice spell (type 23): knockback damage and a freeze on every tile around the target; a dead player's body is hit too.</summary>
+/// <tags>spell, ice, freeze, knockback, monster</tags>
 void CEntityManager::npc_magic_ice(npc_cast_context& c)
 {
 	const auto& cfg = *m_game->m_magic_config_list[c.type];
@@ -2291,8 +2224,9 @@ void CEntityManager::npc_magic_ice(npc_cast_context& c)
 		}
 }
 
-// Ice linear (26): damage and a freeze along the line to the target, around it, then on the target tile.
-// +100 on the attribute (3.82) keeps the damage procedures from adding the Berserk Liche wand bonus.
+/// <summary>Ice linear spell (type 26): damage and a freeze along the line to the target (values 7-9), around it (values 7-9), then on the target tile (values 4-6).</summary>
+/// <tags>spell, ice, freeze, monster</tags>
+/// <remarks>The +100 on the attribute (3.82) keeps the damage procedures from adding the Berserk Liche wand bonus.</remarks>
 void CEntityManager::npc_magic_ice_linear(npc_cast_context& c)
 {
 	const auto& cfg = *m_game->m_magic_config_list[c.type];
@@ -2300,8 +2234,7 @@ void CEntityManager::npc_magic_ice_linear(npc_cast_context& c)
 	c.sX = m_npc_list[c.npc_h]->m_x;
 	c.sY = m_npc_list[c.npc_h]->m_y;
 
-	// Hits one tile (alive owner, then a dead player's body): damage when the magic resist roll fails, then the
-	// freeze. A living owner is frozen by the damage branch only (3.82 nests it there); the body is likewise.
+	// Hits one tile (alive owner, then a dead player's body): damage when the magic resist roll fails, then the freeze. A living owner is frozen by the damage branch only (3.82 nests it there); the body is likewise.
 	auto hit_tile = [&](int x, int y, short v1, short v2, short v3, bool give_exp)
 	{
 		m_map_list[m_npc_list[c.npc_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, x, y);
@@ -2328,28 +2261,24 @@ void CEntityManager::npc_magic_ice_linear(npc_cast_context& c)
 		for (const auto& o : offsets)
 			hit_tile(c.tX + o[0], c.tY + o[1], cfg.m_value_7, cfg.m_value_8, cfg.m_value_9, false);
 
-		// Exit if reaching the target
 		if ((abs(c.tX - c.dX) <= 1) && (abs(c.tY - c.dY) <= 1)) break;
 	}
 
-	// Area: values 7 8 9 around the target.
 	for(int iy = c.dY - cfg.m_value_3; iy <= c.dY + cfg.m_value_3; iy++)
 		for(int ix = c.dX - cfg.m_value_2; ix <= c.dX + cfg.m_value_2; ix++)
 			hit_tile(ix, iy, cfg.m_value_7, cfg.m_value_8, cfg.m_value_9, false);
 
-	// Target tile: values 4 5 6.
 	hit_tile(c.dX, c.dY, cfg.m_value_4, cfg.m_value_5, cfg.m_value_6, true);
 }
 
-// Pays the mana and shows the spell to the clients near the NPC.
+/// <summary>Pays the mana and shows the spell to the clients near the NPC.</summary>
+/// <tags>spell, monster, mana cost</tags>
 void CEntityManager::npc_magic_pay_and_show(npc_cast_context& c)
 {
-	// Mana .
 	m_npc_list[c.npc_h]->m_mana -= m_game->m_magic_config_list[c.type]->m_value_1; // value1 Mana Cost
 	if (m_npc_list[c.npc_h]->m_mana < 0)
 		m_npc_list[c.npc_h]->m_mana = 0;
 
-	// .  + 100
 	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, m_npc_list[c.npc_h]->m_map_index,
 		m_npc_list[c.npc_h]->m_x, m_npc_list[c.npc_h]->m_y, c.dX, c.dY, (c.type + 100), m_npc_list[c.npc_h]->m_type);
 }
@@ -2362,13 +2291,10 @@ EntityRelationship CEntityManager::get_npc_relationship(int npc_h, int viewer_h)
 	int npcSide = m_npc_list[npc_h]->m_side;
 	int viewerSide = m_game->m_client_list[viewer_h]->m_side;
 
-	// Side 10 = always hostile (monsters, aggressive NPCs)
 	if (npcSide == 10) return EntityRelationship::Enemy;
 
-	// NPC side 0 = neutral (townfolk, shopkeepers) or viewer has no faction
 	if (npcSide == 0 || viewerSide == 0) return EntityRelationship::Neutral;
 
-	// Same faction = friendly, different = enemy
 	if (npcSide == viewerSide) return EntityRelationship::Friendly;
 	return EntityRelationship::Enemy;
 }
@@ -2379,7 +2305,6 @@ void CEntityManager::npc_request_assistance(int npc_h)
 	short owner_h;
 	char  owner_type;
 
-	// iNpc     NPC  .
 	if (m_npc_list[npc_h] == nullptr) return;
 
 	sX = m_npc_list[npc_h]->m_x;
@@ -2392,7 +2317,6 @@ void CEntityManager::npc_request_assistance(int npc_h)
 				(npc_h != owner_h) && (m_npc_list[owner_h]->m_side == m_npc_list[npc_h]->m_side) &&
 				(m_npc_list[owner_h]->m_is_perm_attack_mode == false) && (m_npc_list[owner_h]->m_behavior == Behavior::Move)) {
 
-				// NPC .
 				m_npc_list[owner_h]->m_behavior = Behavior::Attack;
 				m_npc_list[owner_h]->m_behavior_turn_count = 0;
 				m_npc_list[owner_h]->m_target_index = m_npc_list[npc_h]->m_target_index;
@@ -2608,10 +2532,7 @@ void CEntityManager::set_npc_attack_mode(char* name, int target_h, char target_t
 			index = i;
 			break;
 
-			//testcode
-			//PutLogList("set_npc_attack_mode - Npc found");
 		}
-	// NPC .
 	if (index == -1) return;
 
 	switch (target_type) {
@@ -2631,8 +2552,6 @@ void CEntityManager::set_npc_attack_mode(char* name, int target_h, char target_t
 
 	m_npc_list[index]->m_is_perm_attack_mode = is_perm_attack;
 
-	//testcode
-	//PutLogList("set_npc_attack_mode - complete");
 }
 
 bool CEntityManager::is_crusade_structure(int npc_type)
@@ -2659,10 +2578,8 @@ void CEntityManager::delete_npc_internal(int npc_h)
 
 	std::memset(tmp, 0, sizeof(tmp));
 	strcpy(tmp, (char*)(m_npc_list[npc_h]->m_name + 2));
-	// NPC NamigValue    .
 	naming_value = atoi(tmp);
 
-	// NamingValue     .
 	m_map_list[m_npc_list[npc_h]->m_map_index]->set_naming_value_empty(naming_value);
 	if (!m_npc_list[npc_h]->m_bypass_mob_limit) {
 		m_map_list[m_npc_list[npc_h]->m_map_index]->m_total_active_object--;
@@ -2675,7 +2592,6 @@ void CEntityManager::delete_npc_internal(int npc_h)
 		m_map_list[m_npc_list[npc_h]->m_map_index]->m_total_alive_object--;
 	}
 
-	// Spot-mob-generator
 	if (m_npc_list[npc_h]->m_spot_mob_index != 0) {
 		int spot_idx = m_npc_list[npc_h]->m_spot_mob_index;
 		int map_idx = m_npc_list[npc_h]->m_map_index;
@@ -2691,13 +2607,13 @@ void CEntityManager::delete_npc_internal(int npc_h)
 		m_map_list[m_npc_list[npc_h]->m_map_index]->remove_crops_total_sum();
 	}
 
-	// DelayEvent
 	m_game->m_delay_event_manager->remove_from_delay_event_list(npc_h, hb::shared::owner_class::Npc, 0);
 	delete m_npc_list[npc_h];
 	m_npc_list[npc_h] = nullptr;
 }
 
-// Helper to apply drop rate multiplier (capped at 10000 = 100%)
+/// <summary>Scales a drop chance (out of 10000 = 100%) by the drop rate multiplier, clamped to 0-10000.</summary>
+/// <tags>loot, drop rate</tags>
 static uint32_t ApplyDropMultiplier(uint32_t baseChance, float multiplier)
 {
 	double result = static_cast<double>(baseChance) * static_cast<double>(multiplier);
@@ -2726,8 +2642,6 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 
 	const DropTable* table = m_game->m_item_manager->get_drop_table(m_npc_list[npc_h]->m_drop_table_id);
 
-	// Apply drop rate multipliers to base chances
-	// At 1.0: normal, at 1.5: 150% more likely, at 2.0: 200%, etc.
 	uint32_t primaryChance = ApplyDropMultiplier(BASE_PRIMARY_DROP_CHANCE, m_game->m_primary_drop_rate);
 	uint32_t goldChance = ApplyDropMultiplier(BASE_GOLD_DROP_CHANCE, m_game->m_gold_drop_rate);
 
@@ -2755,7 +2669,6 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 		}
 	}
 
-	// Primary item drop (from drop table tier 1) - uses same primary chance
 	if (!droppedGold && table != nullptr) {
 		if (m_game->dice(1, 10000) <= primaryChance) {
 			int min_count = 1;
@@ -2771,9 +2684,7 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 		}
 	}
 
-	// Secondary/bonus drop (from drop table tier 2) - affected by secondary multiplier
 	if (table != nullptr) {
-		// Base secondary chance, modified by player rating
 		double ratingModifier = 0.0;
 		if (m_game->m_client_list[attacker_h] != nullptr) {
 			ratingModifier = m_game->m_client_list[attacker_h]->m_rating * m_game->m_rep_drop_modifier;
@@ -2781,7 +2692,6 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 			if (ratingModifier < -1000) ratingModifier = -1000;
 		}
 
-		// Calculate effective secondary drop chance with rating modifier and multiplier
 		double baseSecondary = static_cast<double>(BASE_SECONDARY_DROP_CHANCE) - ratingModifier;
 		double effectiveSecondary = baseSecondary * static_cast<double>(m_game->m_secondary_drop_rate);
 		if (effectiveSecondary > 10000.0) effectiveSecondary = 10000.0;
@@ -2922,7 +2832,7 @@ int CEntityManager::find_entity_by_name(const char* name) const
 }
 
 // ========================================================================
-// Internal Helpers - STUBS
+// Internal Helpers
 // ========================================================================
 
 bool CEntityManager::init_entity_attributes(CNpc* npc, int npc_config_id, short sClass, char sa)
@@ -2962,41 +2872,35 @@ void CEntityManager::generate_entity_loot(int entity_handle, short attacker_h, c
 // Active Entity List Management (Performance Optimization)
 // ========================================================================
 
+/// <summary>Adds an entity to the active list so updates iterate only active entities (e.g. 70) instead of all 5000 slots.</summary>
+/// <tags>performance, iteration, active list</tags>
 void CEntityManager::add_to_active_list(int entity_handle)
 {
-    // Add entity to active list for fast iteration
-    // This allows us to iterate only active entities (e.g., 70) instead of all slots (5000)
-
     if (entity_handle < 1 || entity_handle >= MaxNpcs) {
         return; // Invalid handle
     }
 
-    // Check if already in list (shouldn't happen, but safety check)
     for(int i = 0; i < m_active_entity_count; i++) {
         if (m_active_entity_list[i] == entity_handle) {
             return; // Already in list
         }
     }
 
-    // Add to end of list
     m_active_entity_list[m_active_entity_count] = entity_handle;
     m_active_entity_count++;
 
 }
 
+/// <summary>Removes a deleted entity from the active list by swap-and-pop, so removal is O(1).</summary>
+/// <tags>performance, iteration, active list</tags>
 void CEntityManager::remove_from_active_list(int entity_handle)
 {
-    // Remove entity from active list when deleted
-    // Uses swap-and-pop for O(1) removal
-
     if (entity_handle < 1 || entity_handle >= MaxNpcs) {
         return; // Invalid handle
     }
 
-    // Find entity in list
     for(int i = 0; i < m_active_entity_count; i++) {
         if (m_active_entity_list[i] == entity_handle) {
-            // Swap with last element and decrement count (O(1) removal)
             m_active_entity_list[i] = m_active_entity_list[m_active_entity_count - 1];
             m_active_entity_count--;
 
@@ -3007,7 +2911,7 @@ void CEntityManager::remove_from_active_list(int entity_handle)
 }
 
 // ========================================================================
-// Spawn Point Management - STUBS
+// Spawn Point Management
 // ========================================================================
 
 void CEntityManager::process_random_spawns(int map_index)
@@ -3019,7 +2923,6 @@ void CEntityManager::process_random_spawns(int map_index)
 	if (m_game == nullptr || m_game->m_on_exit_process) return;
 
 	for(int i = 0; i < m_max_maps; i++) {
-		// Random Mob Generator
 
 		int result_num = 0;
 		if (m_map_list[i] != nullptr) {
@@ -3597,7 +3500,6 @@ void CEntityManager::process_random_spawns(int map_index)
 				pX = 0;
 				pY = 0;
 
-//				is_special_event = true;
 				if ((m_game->m_is_special_event_time ) && (m_game->dice(1,10) == 3)) is_special_event = true;
 
 				if (is_special_event ) {
@@ -3724,7 +3626,6 @@ void CEntityManager::process_random_spawns(int map_index)
 					{ 61,  90, -1, 15, 1,  0 },  // XY-Elvine
 				};
 
-				// Default values (Orc)
 				npc_config_id = 5;
 				notify_type = 14;
 				prob_sa = 15; kind_sa = 1;
@@ -3753,7 +3654,6 @@ void CEntityManager::process_random_spawns(int map_index)
 				}
 			}
 
-			// Determine follower count from spawn table
 			if (mob_dice_sides > 0)
 				total_mob = m_game->dice(1, mob_dice_sides) - 1;
 			else if (mob_dice_sides < 0)
@@ -3851,7 +3751,6 @@ void CEntityManager::process_random_spawns(int map_index)
 
 void CEntityManager::process_spot_spawns(int map_index)
 {
-    // Extracted from game.cpp:26370-26518 (MobGenerator spot spawn logic)
 
     if (map_index < 0 || map_index >= m_max_maps)
         return;
@@ -3859,7 +3758,6 @@ void CEntityManager::process_spot_spawns(int map_index)
     if (m_map_list[map_index] == nullptr)
         return;
 
-    // Check if map has room for more objects
     if (m_map_list[map_index]->m_maximum_object <= m_map_list[map_index]->m_total_active_object) {
         return;
     }
@@ -3868,7 +3766,6 @@ void CEntityManager::process_spot_spawns(int map_index)
     char cName_Master[11], waypoint[11];
     char sa;
 
-    // Loop through all spot mob generators
     for(int j = 1; j < smap::MaxSpotMobGenerator; j++) {
         if (!m_map_list[map_index]->m_spot_mob_generator[j].is_defined) continue;
 
@@ -3886,19 +3783,16 @@ void CEntityManager::process_spot_spawns(int map_index)
         int prob_sa = m_map_list[map_index]->m_spot_mob_generator[j].prob_sa;
         int kind_sa = m_map_list[map_index]->m_spot_mob_generator[j].kind_sa;
 
-        // Generate entity name
         std::memset(cName_Master, 0, sizeof(cName_Master));
         std::snprintf(cName_Master, sizeof(cName_Master), "XX%d", naming_value);
         cName_Master[0] = '_';
         cName_Master[1] = map_index + 65;
 
-        // Determine special ability
         sa = 0;
         if (prob_sa > 0 && (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa))) {
             sa = m_game->get_special_ability(kind_sa);
         }
 
-        // Create entity based on generator type
         int result = -1;
         pX = 0;
         pY = 0;
@@ -3939,8 +3833,6 @@ void CEntityManager::process_spot_spawns(int map_index)
 
 bool CEntityManager::can_spawn_at_spot(int map_index, int spot_index) const
 {
-    // TODO: Implement spawn condition checking
-    // This will be implemented in Phase 2
     return false;
 }
 

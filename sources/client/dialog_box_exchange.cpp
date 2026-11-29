@@ -202,7 +202,6 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 		}
 
 		if (m_slots[item_index].v5 != -1) {
-			// Crafting Magins completion fix
 			CItem* magin_cfg = m_game->get_item_config(m_slots[item_index].item_id);
 			if (magin_cfg && magin_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::accessory && magin_cfg->get_item_type() == hb::shared::item::item_type::equipment) {
 				// Magic gems (Diamond/Emerald/Ruby/Sapphire Ware) � show completion %
@@ -230,11 +229,9 @@ bool DialogBox_Exchange::on_click()
 	switch (m_mode) {
 	case mode::pending:
 		if (mouse_in(btn_exchange)) {
-			// Exchange button
 			if ((m_slots[0].v1 != -1) && (m_slots[4].v1 != -1)) {
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 				m_mode = mode::confirmed;
-				// Show confirmation dialog
 				m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ConfirmExchange, 0, 0, 0);
 				get_dialog_box_as<DialogBox_ConfirmExchange>(DialogBoxId::ConfirmExchange)->m_mode = DialogBox_ConfirmExchange::mode::question;
 			}
@@ -242,7 +239,6 @@ bool DialogBox_Exchange::on_click()
 		}
 		if (mouse_in(btn_cancel)
 			&& (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ConfirmExchange) == false)) {
-			// Cancel button
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Exchange);
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Map);
 			send_game_packet(hb::net::make_common_command(CommonType::cancel_exchange_item, player().m_player_x, player().m_player_y));
@@ -269,15 +265,13 @@ bool DialogBox_Exchange::on_item_drop()
 	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems) return false;
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
 
-	// Find first empty exchange slot
 	int slot = -1;
 	if (m_slots[0].v1 == -1) slot = 0;
 	else if (m_slots[1].v1 == -1) slot = 1;
 	else if (m_slots[2].v1 == -1) slot = 2;
 	else if (m_slots[3].v1 == -1) slot = 3;
-	else return false; // Impossible case
+	else return false;
 
-	// Stackable items - open quantity dialog
 	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
 	if (cfg && (cfg->is_stackable()) &&
 		(player().m_item_list[item_id]->m_instance.count > 1))
@@ -296,7 +290,6 @@ bool DialogBox_Exchange::on_item_drop()
 	}
 	else
 	{
-		// Single item - add directly
 		m_slots[slot].inv_slot = item_id;
 		inventory_manager::get().lock_item(item_id);
 		{

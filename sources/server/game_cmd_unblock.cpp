@@ -5,6 +5,8 @@
 #include "string_compat.h"
 
 using namespace hb::shared::net;
+/// <summary>Removes a character from the player's block list by name (first word, at most 10 characters, case-insensitive) and marks the list for saving.</summary>
+/// <tags>block list, chat, social</tags>
 bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -16,7 +18,6 @@ bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Extract character name (max 10 chars, first word only)
 	char char_name[hb::shared::limits::CharNameLen] = {};
 	size_t nameLen = std::strlen(args);
 	if (nameLen > 10) nameLen = 10;
@@ -30,7 +31,6 @@ bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 	if (char_name[0] == '\0')
 		return true;
 
-	// Find entry in block list by character name
 	auto& blockList = game->m_client_list[client_h]->m_blocked_accounts_list;
 	auto it = std::find_if(blockList.begin(), blockList.end(),
 		[&](const std::pair<std::string, std::string>& entry) {
@@ -45,7 +45,6 @@ bool GameCmdUnblock::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Remove from set and list
 	game->m_client_list[client_h]->m_blocked_accounts.erase(it->first);
 	blockList.erase(it);
 	game->m_client_list[client_h]->m_block_list_dirty = true;

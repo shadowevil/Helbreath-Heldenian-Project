@@ -1,5 +1,4 @@
 // screen_login.h: Login Screen Class
-//
 // Handles user login interaction, credential entry, and server connection request.
 
 #pragma once

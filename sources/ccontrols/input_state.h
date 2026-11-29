@@ -23,7 +23,6 @@ struct input_state
 	bool key_right = false;
 	bool key_space = false;
 
-	// Text input keys
 	bool key_ctrl = false;
 	bool key_home = false;
 	bool key_end = false;

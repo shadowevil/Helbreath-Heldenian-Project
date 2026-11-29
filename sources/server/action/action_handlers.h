@@ -53,8 +53,8 @@ struct action_handler
 	bool confirm;       // the pipeline sends the confirm; a step's MoveConfirm comes from the move handler
 };
 
-// The row for an action a client may request, or nullptr: anything else (Damage, Dying, NullAction, unknown ids) is
-// refused as invalid.
+/// <summary>Returns the row for an action a client may request, or nullptr; anything else (Damage, Dying, NullAction, unknown ids) is refused as invalid.</summary>
+/// <tags>motion, action registry</tags>
 [[nodiscard]] const action_handler* find_handler(int action);
 
 } // namespace hb::server::action

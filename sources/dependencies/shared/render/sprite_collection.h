@@ -13,7 +13,6 @@
 
 namespace hb::shared::sprite {
 
-// Forward declaration
 class SpriteCollection;
 
 //------------------------------------------------------------------
@@ -24,18 +23,14 @@ class SpriteProxy {
 public:
     SpriteProxy(SpriteCollection& collection, size_t index);
 
-    // Arrow operator for method access
     ISprite* operator->();
     const ISprite* operator->() const;
 
-    // Dereference operator
     ISprite& operator*();
     const ISprite& operator*() const;
 
-    // Assignment from factory-created sprite
     SpriteProxy& operator=(ISprite* sprite);
 
-    // Boolean conversion (check if sprite exists)
     explicit operator bool() const;
 
     // Comparison operators for null checks (defined after SpriteCollection)
@@ -44,7 +39,6 @@ public:
     bool operator==(int zero) const;
     bool operator!=(int zero) const;
 
-    // get raw pointer
     ISprite* get();
     const ISprite* get() const;
 
@@ -59,7 +53,6 @@ private:
 
 class SpriteCollection {
 public:
-    // Custom deleter that uses the sprite factory
     struct SpriteDeleter {
         void operator()(ISprite* sprite) const {
             if (sprite) {
@@ -73,11 +66,9 @@ public:
     SpriteCollection() = default;
     ~SpriteCollection() = default;
 
-    // Non-copyable
     SpriteCollection(const SpriteCollection&) = delete;
     SpriteCollection& operator=(const SpriteCollection&) = delete;
 
-    // Movable
     SpriteCollection(SpriteCollection&&) = default;
     SpriteCollection& operator=(SpriteCollection&&) = default;
 
@@ -88,43 +79,34 @@ public:
     // Returns a proxy for array-style access: collection[index]->draw(...)
     SpriteProxy operator[](size_t index);
 
-    // Const access returns raw pointer (no proxy assignment)
+    /// <summary>Const access returns raw pointer (no proxy assignment).</summary>
     const ISprite* operator[](size_t index) const;
 
     //------------------------------------------------------------------
     // Direct Access
     //------------------------------------------------------------------
 
-    // get sprite at index (nullptr if not present)
     ISprite* get(size_t index);
     const ISprite* get(size_t index) const;
 
-    // Set sprite at index (takes ownership)
     void set(size_t index, ISprite* sprite);
 
-    // Create and set sprite using factory
     ISprite* create(size_t index, const std::string& asset_name, int spriteIndex, bool alphaEffect = true);
 
-    // Remove sprite at index
     void remove(size_t index);
 
-    // Clear all sprites
     void clear();
 
     //------------------------------------------------------------------
     // Query
     //------------------------------------------------------------------
 
-    // Number of sprites in collection
     size_t size() const { return m_sprites.size(); }
 
-    // Check if index has a sprite
     bool contains(size_t index) const;
 
-    // Check if collection is empty
     bool empty() const { return m_sprites.empty(); }
 
-    // Swap sprites at two indices within this collection
     void swap_indices(size_t index_a, size_t index_b);
 
     //------------------------------------------------------------------
@@ -142,13 +124,10 @@ public:
     // Bulk Operations
     //------------------------------------------------------------------
 
-    // Preload all sprites in collection
     void preloadAll();
 
-    // Unload all sprites (release surfaces but keep metadata)
     void unloadAll();
 
-    // Restore all sprites (after device loss)
     void restoreAll();
 
 private:

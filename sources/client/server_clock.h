@@ -18,21 +18,22 @@ namespace hb::client
 class server_clock
 {
 public:
-	// A reply arrived. sent_ms and recv_ms are GameClock times (the same source the ping uses): the request's
-	// send time (echoed in the reply's token) and the receive stamp. Replies with a poor round trip are dropped.
+	/// <summary>Feeds in a reply sample: the request's send time (echoed in the reply's token) and the receive stamp, both GameClock times.</summary>
+	/// <tags>server time, ping, clock sync</tags>
+	/// <remarks>Replies with a poor round trip are dropped. GameClock is the same source the ping uses.</remarks>
 	void on_sample(uint64_t server_unix_ms, uint32_t sent_ms, uint32_t recv_ms);
 
-	// True once a sample has been accepted.
+	/// <summary>Returns true once a sample has been accepted.</summary>
 	[[nodiscard]] bool has_sync() const;
 
-	// The estimated server wall clock, UTC milliseconds since the Unix epoch. 0 until has_sync().
+	/// <summary>Returns the estimated server wall clock in UTC milliseconds since the Unix epoch; 0 until has_sync().</summary>
 	[[nodiscard]] uint64_t now_server_unix_ms() const;
 
-	// Request cadence: every second for the first few replies after entering the game, then every 30 s.
+	/// <summary>Returns true when a time request is due: every second for the first few replies after entering the game, then every 30 s.</summary>
 	[[nodiscard]] bool request_due(uint32_t now_ms) const;
 	void note_request(uint32_t now_ms);
 
-	// Forget everything (entering the game connection).
+	/// <summary>Forgets everything; called when entering the game connection.</summary>
 	void reset();
 
 private:

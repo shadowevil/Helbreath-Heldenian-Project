@@ -180,8 +180,8 @@ public:
     // Display Name Helpers
     //------------------------------------------------------------------------
 
-    // Returns display name if set, otherwise falls back to m_name
-    // Note: Since DB migration, m_name now contains display names directly
+    /// <summary>Returns the display name; the item name already holds it since the DB migration.</summary>
+    /// <tags>item name, database</tags>
     const char* get_display_name() const
     {
         return m_name;
@@ -288,7 +288,8 @@ public:
                m_instance.custom_made != 0;
     }
 
-    // Copy attribute fields to a packet or DB struct that has matching field names
+    /// <summary>Copies the attribute fields to a packet or DB struct that has matching field names.</summary>
+    /// <tags>item sync, packet, db</tags>
     template <typename T>
     void copy_attributes_to(T& target) const
     {
@@ -300,7 +301,8 @@ public:
         target.enchant_bonus = m_instance.enchant_bonus;
     }
 
-    // Load attribute fields from a packet or DB struct that has matching field names
+    /// <summary>Loads the attribute fields from a packet or DB struct that has matching field names.</summary>
+    /// <tags>item sync, packet, db</tags>
     template <typename T>
     void load_attributes_from(const T& source)
     {
@@ -312,7 +314,8 @@ public:
         m_instance.enchant_bonus = source.enchant_bonus;
     }
 
-    // Copy all attribute fields from another CItem
+    /// <summary>Copies all attribute fields from another CItem.</summary>
+    /// <tags>item clone</tags>
     void copy_attributes_from(const CItem* other)
     {
         m_instance.custom_made = other->m_instance.custom_made;
@@ -323,22 +326,22 @@ public:
         m_instance.enchant_bonus = other->m_instance.enchant_bonus;
     }
 
-    // Return a const reference to the instance data
     const hb::shared::item::item_instance_data& to_instance_data() const { return m_instance; }
 
-    // Check if item is stackable (reads the config flag)
     bool is_stackable() const
     {
         return m_stackable != 0;
     }
 
-    // Base damage range from dice values (throw D range + bonus)
+    /// <summary>Base damage range from the dice values (throw D range + bonus).</summary>
+    /// <tags>weapon damage, dice roll</tags>
     dice_range get_damage_range() const
     {
         return parse_dice(m_item_effect_value1, m_item_effect_value2, m_item_effect_value3);
     }
 
-    // Light attribute percentage — prefix_value is already the actual percentage
+    /// <summary>The light attribute percentage; prefix_value is already the actual percentage.</summary>
+    /// <tags>item light attribute, weight reduction</tags>
     int get_light_percent() const
     {
         if (m_instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Light))
@@ -346,7 +349,8 @@ public:
         return 0;
     }
 
-    // Weight adjusted for light attribute
+    /// <summary>The item's weight adjusted for the light attribute.</summary>
+    /// <tags>carry capacity, light attribute, inventory</tags>
     int get_effective_weight() const
     {
         int light = get_light_percent();
@@ -355,38 +359,38 @@ public:
         return m_weight;
     }
 
-    // Total weight for a stack of items (effective_weight * count), 0 for zero-weight items
+    /// <summary>Total weight of a stack (effective_weight * count); 0 for zero-weight items.</summary>
+    /// <tags>stack weight, carry capacity, inventory</tags>
     static inline constexpr int calc_item_stack_weight(int effective_weight, int count)
     {
         if (effective_weight <= 0) return 0;
         return effective_weight * count;
     }
 
-    // Clamp item count to int16_t range for wire protocol (v2 field)
+    /// <summary>Clamps an item count to the int16_t range of the wire protocol (v2 field).</summary>
+    /// <tags>item count, int16, wire limit</tags>
     static inline constexpr short count_to_v2(uint64_t count)
     {
         return static_cast<short>(count > 32767 ? 32767 : count);
     }
 
-    // Convert raw weight units to stones (float)
+    /// <summary>Converts raw weight units to stones.</summary>
+    /// <tags>weight, stones, display units</tags>
     static inline constexpr float weight_to_stones(int raw_weight)
     {
         return static_cast<float>(raw_weight) / hb::shared::balance::weight_units_per_stone;
     }
 
-    // Check if item is a weapon
     bool is_weapon() const
     {
         return hb::shared::item::is_weapon_slot(get_equip_pos());
     }
 
-    // Check if item is armor
     bool is_armor() const
     {
         return hb::shared::item::is_armor_slot(get_equip_pos());
     }
 
-    // Check if item is an accessory
     bool is_accessory() const
     {
         return hb::shared::item::is_accessory_slot(get_equip_pos());

@@ -23,12 +23,19 @@ namespace hb::client
 	class copyright_notice
 	{
 	public:
-		// Draws the lines bottom-centre of the renderer's visible area, baking them first, and again when
-		// the window's UI scale changes. show_company false leaves out the company line.
+		/// <summary>Draws the lines bottom-centre of the renderer's visible area, baking them first, and again
+		/// when the window's UI scale changes. show_company false leaves out the company line.</summary>
+		/// <tags>front-end screens, baked text, ui scale</tags>
+		/// <remarks>Until a rebake lands (a live resize), the baked textures draw at the scale they were baked
+		/// for.</remarks>
 		void draw(hb::shared::render::IRenderer& renderer, bool show_company);
+
+		/// <summary>Frees the baked textures; the next draw bakes them again.</summary>
 		void release();
 
 	private:
+		/// <summary>Bakes both lines at the window's resolution (white; the draw's tint colours them), to be drawn
+		/// back down at 1/scale.</summary>
 		void bake(float scale);
 
 		std::array<std::unique_ptr<hb::shared::render::ITexture>, 2> m_lines;   // company, recreation

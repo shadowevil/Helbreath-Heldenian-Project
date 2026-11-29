@@ -39,22 +39,28 @@ class audio_manager
 public:
 	static audio_manager& get();
 
-	// Lifecycle
+	/// <summary>Starts the miniaudio engine, creates the effects, ambient and UI sound groups (each with its own volume) and applies the master volume. Returns false, leaving sound unavailable, when the engine fails to start.</summary>
+	/// <tags>sound group</tags>
 	bool initialize();
 	void shutdown();
 
-	// Sound loading - pre-loads all sounds into memory
+	/// <summary>Decodes every character, monster and effect sound into memory up front.</summary>
+	/// <tags>sound effects</tags>
 	void load_sounds();
 	void unload_sounds();
 	void cleanup_finished_sounds();
 
-	// Sound effect playback
+	/// <summary>Plays a sound once. A positive distance fades it out over the view range and drops it beyond; pan runs -100 to 100. At most MAX_INSTANCES_PER_SOUND copies of one sound play together: the oldest is stopped first. Dropped silently when no pool slot is free.</summary>
+	/// <tags>positional sound, distance attenuation</tags>
 	void play_game_sound(sound_type type, int index, int distance = 0, int pan = 0);
+	/// <summary>Plays a sound on a loop until stop_sound or stop_all_sounds; dropped when no pool slot is free.</summary>
+	/// <tags>ambient loop</tags>
 	void play_sound_loop(sound_type type, int index);
 	void stop_sound(sound_type type, int index);
 	void stop_all_sounds();
 
-	// Background music
+	/// <summary>Streams music/&lt;trackName&gt;.wav on a loop, replacing the current track; does nothing for the track already playing or while music is disabled.</summary>
+	/// <tags>music</tags>
 	void play_music(const char* trackName);
 	void stop_music();
 	bool is_music_playing() const;
@@ -72,10 +78,11 @@ public:
 	int get_ambient_volume() const { return m_ambient_volume; }
 	int get_ui_volume() const { return m_ui_volume; }
 
-	// enable/disable
 	void set_master_enabled(bool enabled);
 	void set_sound_enabled(bool enabled);
 	void set_music_enabled(bool enabled);
+	/// <summary>Mutes the ambient group when disabled and restores its volume when enabled.</summary>
+	/// <tags>ambient</tags>
 	void set_ambient_enabled(bool enabled);
 	void set_ui_enabled(bool enabled);
 	bool is_master_enabled() const { return m_master_enabled; }
@@ -84,15 +91,13 @@ public:
 	bool is_ambient_enabled() const { return m_ambient_enabled; }
 	bool is_ui_enabled() const { return m_ui_enabled; }
 
-	// Hardware availability
 	bool is_sound_available() const { return m_sound_available; }
 
-	// Listener position (for positional audio)
 	void set_listener_position(int worldX, int worldY);
 	int get_listener_x() const { return m_listener_x; }
 	int get_listener_y() const { return m_listener_y; }
 
-	// Per-frame update
+	/// <summary>Releases finished sounds; called once per frame.</summary>
 	void update();
 
 private:
@@ -101,23 +106,24 @@ private:
 	audio_manager(const audio_manager&) = delete;
 	audio_manager& operator=(const audio_manager&) = delete;
 
-	// Decode a WAV file into a decoded_sound buffer (bypasses resource manager)
+	/// <summary>Decodes a WAV file to 32-bit float at the engine's sample rate (so playback needs no resampling) into a decoded_sound buffer, bypassing miniaudio's resource manager.</summary>
+	/// <tags>wav decode</tags>
 	bool decode_file(const char* filePath, decoded_sound& out);
 	void free_decoded_sound(decoded_sound& sound);
 
-	// Convert 0-100 volume to 0.0-1.0
+	/// <summary>Converts a 0-100 volume to 0.0-1.0.</summary>
 	float volume_to_float(int volume) const;
 
-	// get decoded sound data for a type/index
+	/// <summary>Returns the decoded sound for a type and index, or nullptr when the index is out of range or not loaded.</summary>
 	decoded_sound* get_decoded_sound(sound_type type, int index);
 
-	// get the appropriate sound group for a given sound type/index
+	/// <summary>Returns the ambient group for the rain loop, the UI group for the UI effect sounds, and the effects group for everything else.</summary>
+	/// <tags>sound group, ui sounds, ambient</tags>
 	ma_sound_group* get_group_for_sound(sound_type type, int index);
 
-	// Check if the appropriate category is enabled for a given sound
+	/// <summary>Returns the enable flag of the group get_group_for_sound routes this sound to.</summary>
 	bool is_category_enabled(sound_type type, int index) const;
 
-	// miniaudio engine
 	ma_engine m_engine;
 	bool m_sound_available = false;
 	bool m_initialized = false;
@@ -156,7 +162,6 @@ private:
 	ma_sound m_bgm_sound;
 	bool m_bgm_loaded = false;
 
-	// Current music track name
 	std::string m_current_music_track;
 
 	// Volume (0-100)
@@ -166,14 +171,12 @@ private:
 	int m_ambient_volume = 100;
 	int m_ui_volume = 100;
 
-	// enable flags
 	bool m_master_enabled = true;
 	bool m_sound_enabled = true;
 	bool m_music_enabled = true;
 	bool m_ambient_enabled = true;
 	bool m_ui_enabled = true;
 
-	// Listener position (for positional audio)
 	int m_listener_x = 0;
 	int m_listener_y = 0;
 };

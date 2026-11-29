@@ -54,8 +54,6 @@ std::size_t scheduler::cancel_owned(entity_ref owner, int kind)
 
 void scheduler::run_due(uint32_t now)
 {
-	// Tasks may be cancelled or scheduled while one runs, so the walk re-finds its place by id after each task
-	// instead of holding an iterator; ids at or above end were scheduled during this pass and wait for the next.
 	const task_id end = m_next_id;
 	task_id cursor = 0;
 	for (auto it = m_tasks.lower_bound(cursor); it != m_tasks.end() && it->first < end; it = m_tasks.lower_bound(cursor))

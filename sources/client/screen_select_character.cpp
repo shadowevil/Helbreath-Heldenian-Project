@@ -127,7 +127,6 @@ void Screen_SelectCharacter::on_initialize()
     m_game->m_arrow_pressed = 0;
     m_dwSelCharCTime = GameClock::get_time_ms();
 
-    // === CControls setup ===
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(false);
     m_controls.set_focus_nav_horizontal(true);
@@ -206,11 +205,9 @@ void Screen_SelectCharacter::on_initialize()
 
     update_layout();
 
-    // Focus order: only the 4 slot buttons
     m_controls.set_focus_order({SLOT_1, SLOT_2, SLOT_3, SLOT_4});
     m_controls.set_focus(SLOT_1);
 
-    // Sync game focus
     m_game->m_cur_focus = 1;
 
     // Discard any pending input from previous screen/overlay
@@ -311,7 +308,6 @@ void Screen_SelectCharacter::on_update()
     uint32_t time = GameClock::get_time_ms();
     m_game->m_cur_time = time;
 
-    // Fill input state and update controls
     cc::input_state input;
     hb::client::fill_input_state(input);
 
@@ -334,11 +330,9 @@ void Screen_SelectCharacter::on_update()
 
     m_controls.update(input, time);
 
-    // Reset click tracking when focus changes via keyboard
     if (m_controls.focused_id() != m_last_clicked_slot)
         m_last_clicked_slot = -1;
 
-    // ESC → main menu
     if (m_controls.escape_pressed())
     {
         m_game->change_game_mode(GameMode::MainMenu);
@@ -350,7 +344,6 @@ void Screen_SelectCharacter::on_update()
     if (focused >= SLOT_1 && focused <= SLOT_4)
         m_game->m_cur_focus = focused;
 
-    // Animation loop
     if ((time - m_dwSelCharCTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -394,7 +387,6 @@ bool Screen_SelectCharacter::enter_game()
     m_game->m_enter_game_type = EnterGameMsg::New;
     m_game->m_map_name = m_game->m_char_list[slot_index]->m_map_name;
 
-    // Build enter game packet for deferred send after connection establishes
     hb::net::EnterGameRequestFull req{};
     req.header.msg_id = MsgId::request_enter_game;
     req.header.msg_type = static_cast<uint16_t>(m_game->m_enter_game_type);
@@ -483,20 +475,16 @@ void Screen_SelectCharacter::on_render()
             m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
     }
 
-    // Slot cards (via render handlers)
     m_controls.render();
 
-    // Character previews
     render_character_previews();
 
-    // Menu button base sprites
     draw_menu_button(0, 51);
     draw_menu_button(1, 52);
     draw_menu_button(2, 53);
     draw_menu_button(3, 54);
     draw_menu_button(4, 55);
 
-    // Menu button hover highlights
     auto* btn_enter = m_controls.find_as<cc::button>(BTN_ENTER);
     auto* btn_new = m_controls.find_as<cc::button>(BTN_NEW);
     auto* btn_delete = m_controls.find_as<cc::button>(BTN_DELETE);
@@ -514,13 +502,10 @@ void Screen_SelectCharacter::on_render()
     else if (btn_exit && btn_exit->is_hovered())
         draw_menu_button(4, 60);
 
-    // Tooltip text
     render_tooltip_text();
 
-    // Account info
     render_account_info();
 
-    // Footer text
     static constexpr const char* footer[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER36};
     draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
 
@@ -620,7 +605,6 @@ void Screen_SelectCharacter::render_tooltip_text()
         lines = exit_help;
     else
     {
-        // Default tooltip based on total character count
         int total_char = 0;
         for (int i = 0; i < 4; i++)
         {
@@ -639,7 +623,6 @@ void Screen_SelectCharacter::render_account_info()
     std::string infoBuf;
     temp_mon = temp_day = temp_hour = temp_min = 0;
 
-    // Last login tracking
     int year = 0, month = 0, day = 0, hour = 0, minute = 0;
     int64_t temp1 = 0, temp2 = 0;
 

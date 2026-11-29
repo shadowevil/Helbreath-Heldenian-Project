@@ -58,7 +58,6 @@ void DialogBox_TesterMenu::draw_main_menu(short sX, short sY, short /*size_x*/)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Action rows
 	int hovered = get_hovered_row(sX, sY, mouse_x, mouse_y, action_count);
 	for (int i = 0; i < action_count; i++)
 	{
@@ -71,7 +70,6 @@ void DialogBox_TesterMenu::draw_main_menu(short sX, short sY, short /*size_x*/)
 			hb::shared::text::Align::TopCenter);
 	}
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -88,7 +86,6 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 100, size_x, 15, level_str.c_str(),
 hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-	// Buttons: [ -10 ] [ -1 ] [ +1 ] [ +10 ]
 	constexpr int btn_w = 40;
 	constexpr int btn_gap = 8;
 	constexpr int total_w = btn_w * 4 + btn_gap * 3;
@@ -108,7 +105,6 @@ hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared
 			hb::shared::text::Align::TopCenter);
 	}
 
-	// [ Apply ] button
 	int apply_x = sX + (size_x - 50) / 2;
 	int apply_y = sY + 220;
 	bool apply_hover = (mouse_x >= apply_x && mouse_x <= apply_x + 50 && mouse_y >= apply_y && mouse_y <= apply_y + 18);
@@ -118,7 +114,6 @@ hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared
 		hb::client::dialog_text::style(apply_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
-	// [ Back ] button
 	int back_x = sX + (size_x - 50) / 2;
 	int back_y = sY + 260;
 	bool back_hover = (mouse_x >= back_x && mouse_x <= back_x + 50 && mouse_y >= back_y && mouse_y <= back_y + 18);
@@ -154,7 +149,6 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 			put_aligned_string(sX, sX + size_x, sY + 48, scroll_info.c_str(), hb::client::dialog_text::role::value);
 		}
 
-		// Map list rows
 		int rows_to_show = std::min(visible_map_rows, m_map_count - m_map_scroll);
 		int hovered = get_hovered_row(sX, sY, mouse_x, mouse_y, rows_to_show, m_map_scroll);
 
@@ -175,7 +169,6 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 		}
 	}
 
-	// [ Back ] button
 	int back_x = sX + (size_x - 50) / 2;
 	int back_y = sY + 300;
 	bool back_hover = (mouse_x >= back_x && mouse_x <= back_x + 50 && mouse_y >= back_y && mouse_y <= back_y + 18);
@@ -208,7 +201,6 @@ void DialogBox_TesterMenu::on_draw()
 	else
 		draw_teleport_page(sX, sY, size_x);
 
-	// Mouse wheel scroll for teleport page
 	if (m_page == 2 && z != 0 && m_map_count > visible_map_rows)
 	{
 		if (z > 0)
@@ -257,7 +249,6 @@ bool DialogBox_TesterMenu::on_click_main_menu(short sX, short sY)
 		return true;
 	}
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{

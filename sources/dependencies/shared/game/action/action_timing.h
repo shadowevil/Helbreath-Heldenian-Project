@@ -27,9 +27,11 @@ constexpr uint32_t quick_chain_percent = 95;
 // Frame-time change for Magic when the local player has 100 magic mastery.
 constexpr int magic_mastery_frame_delay_ms = -17;
 
-// Per-frame animation time. Every input is a parameter because NPCs pass their own clip times and the
-// Magic mastery check uses the local player's mastery for every entity (an original-game quirk, kept).
-// The action's frame_mod column picks the status term; an id with no row gets only the frozen term.
+/// <summary>Per-frame animation time.</summary>
+/// <tags>animation speed, attack delay, frozen</tags>
+/// <remarks>Every input is a parameter because NPCs pass their own clip times and the Magic mastery check uses the local
+/// player's mastery for every entity (an original-game quirk, kept). The action's frame_mod column picks the status
+/// term; an id with no row gets only the frozen term.</remarks>
 constexpr int animation_frame_time_ms(int action, int base_frame_time, int attack_delay,
 	bool magic_mastered, bool frozen)
 {
@@ -54,7 +56,9 @@ constexpr int animation_frame_time_ms(int action, int base_frame_time, int attac
 	return base_frame_time + delay;
 }
 
-// All of an action's frames at animation_frame_time_ms. 0 for an id with no row.
+/// <summary>All of an action's frames at animation_frame_time_ms.</summary>
+/// <tags>attack delay, magic mastery, frozen</tags>
+/// <remarks>0 for an id with no row.</remarks>
 constexpr uint32_t frames_duration_ms(int action, int attack_delay, bool magic_mastered, bool frozen)
 {
 	const action_def* row = find_def(action);
@@ -67,9 +71,10 @@ constexpr uint32_t frames_duration_ms(int action, int attack_delay, bool magic_m
 	return static_cast<uint32_t>(frame_ms > 0 ? frame_ms : 0) * static_cast<uint32_t>(row->max_frame + 1);
 }
 
-// Tile-crossing time of a moving action (Move, Run, DamageMove, AttackMove): the shorter of its frames (without
-// attack delay) and its base duration scaled x1.25 frozen, truncating after each step as the client did
-// before P2. An action that does not move: its frames. 0 for an id with no row.
+/// <summary>Tile-crossing time of a moving action (Move, Run, DamageMove, AttackMove): the shorter of its frames (without
+/// attack delay) and its base duration scaled x1.25 frozen, truncating after each step as the client did before P2.</summary>
+/// <tags>movement speed, tile slide, frozen</tags>
+/// <remarks>An action that does not move: its frames. 0 for an id with no row.</remarks>
 constexpr uint32_t slide_duration_ms(int action, bool frozen)
 {
 	const uint32_t frames_ms = frames_duration_ms(action, 0, false, frozen);
@@ -86,8 +91,10 @@ constexpr uint32_t slide_duration_ms(int action, bool frozen)
 	return scaled_ms < frames_ms ? scaled_ms : frames_ms;
 }
 
-// How long one play of a player action takes with status modifiers (see the top of the file): the lock, the server's
-// honest minimum and, for a step (Move, Run), the slide. 0 for an id with no row.
+/// <summary>How long one play of a player action takes with status modifiers (see the top of the file): the lock, the server's
+/// honest minimum and, for a step (Move, Run), the slide.</summary>
+/// <tags>server rate check, anti-cheat, speed hack</tags>
+/// <remarks>0 for an id with no row.</remarks>
 constexpr uint32_t action_duration_ms(int action, int attack_delay, bool magic_mastered, bool frozen)
 {
 	const action_def* row = find_def(action);
@@ -98,7 +105,8 @@ constexpr uint32_t action_duration_ms(int action, int attack_delay, bool magic_m
 	return frames_duration_ms(action, attack_delay, magic_mastered, frozen);
 }
 
-// Status part of the expected swing time: the frozen term over swing_frames frames.
+/// <summary>Status part of the expected swing time: the frozen term over swing_frames frames.</summary>
+/// <tags>frozen, swing time, attack rate check</tags>
 constexpr int swing_status_adjust_ms(bool frozen)
 {
 	int adjust = 0;
@@ -109,16 +117,18 @@ constexpr int swing_status_adjust_ms(bool frozen)
 	return adjust;
 }
 
-// Expected swing duration for the attack-rate checks. Note: uses swing_frames (8) for AttackMove too,
-// although the AttackMove animation plays 13 frames.
+/// <summary>Expected swing duration for the attack-rate checks.</summary>
+/// <tags>attack rate, anti-cheat, speed hack, swing</tags>
+/// <remarks>Note: uses swing_frames (8) for AttackMove too, although the AttackMove animation plays 13 frames.</remarks>
 constexpr int effective_swing_time_ms(int attack_delay, bool frozen)
 {
 	return calc::swing_time(attack_delay) + swing_status_adjust_ms(frozen);
 }
 
-// The shortest time an honest client waits after this action before it can send the next one, from the client
-// action controller (client/action/action_controller.cpp): the one rule the client lock and the server's budget
-// read. The action's budget_rule column picks the rule. 0 = not budgeted, and for an id with no row.
+/// <summary>The shortest time an honest client waits after this action before it can send the next one, from the client action
+/// controller (client/action/action_controller.cpp): the one rule the client lock and the server's budget read.</summary>
+/// <tags>action pacing, speed hack check, input lock</tags>
+/// <remarks>The action's budget_rule column picks the rule. 0 = not budgeted, and for an id with no row.</remarks>
 constexpr uint32_t honest_minimum_ms(int action, int attack_delay, bool magic_mastered, bool frozen)
 {
 	const action_def* row = find_def(action);

@@ -122,7 +122,6 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 
 	game->m_enter_game_type = EnterGameMsg::NewToWlsButMls;
 
-	// Build enter game packet for deferred send after connection establishes
 	hb::net::EnterGameRequestFull req{};
 	req.header.msg_id = MsgId::request_enter_game;
 	req.header.msg_type = static_cast<uint16_t>(game->m_enter_game_type);

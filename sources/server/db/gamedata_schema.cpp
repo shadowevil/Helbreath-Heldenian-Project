@@ -42,8 +42,9 @@ namespace hb::server::db
 			return model;
 		}
 
-		// The old server read <War>GUID.txt but wrote <War>GUID.Txt, so on Linux the file is matched without case; when
-		// both spellings exist, the .Txt the server last wrote wins.
+		/// <summary>Finds a war file in the folder, matched without case.</summary>
+		/// <tags>war, import</tags>
+		/// <remarks>The old server read CrusadeGUID.txt but wrote CrusadeGUID.Txt (likewise for the other wars), so on Linux the file is matched without case; when both spellings exist, the .Txt the server last wrote wins.</remarks>
 		std::optional<std::filesystem::path> find_war_file(const std::filesystem::path& folder, std::string_view guid_key)
 		{
 			const std::string written = std::string(guid_key) + ".Txt";
@@ -65,15 +66,16 @@ namespace hb::server::db
 			return found;
 		}
 
-		// The connection's main database file, as SQLite opened it, for the log lines and the marker.
+		/// <summary>Returns the connection's main database file as SQLite opened it, for the log lines and the marker.</summary>
 		std::string database_file(schemata::driver::Connection& connection)
 		{
 			const auto statement = connection.prepare("SELECT file FROM pragma_database_list WHERE name = 'main'");
 			return statement->step() ? statement->get_string(0) : std::string("the gamedata database");
 		}
 
-		// The number after `key` and its `=`; nullopt when the key or the number is missing. Reads
-		// "HeldenianGUID = 5winner-side = 1" too, the line the old server wrote without a newline.
+		/// <summary>Returns the number after key and its equals sign; nullopt when the key or the number is missing.</summary>
+		/// <tags>war, import</tags>
+		/// <remarks>Reads 'HeldenianGUID = 5winner-side = 1' too, the line the old server wrote without a newline.</remarks>
 		std::optional<std::int64_t> value_after(const std::string& text, std::string_view key)
 		{
 			std::size_t at = text.find(key);
@@ -95,8 +97,9 @@ namespace hb::server::db
 			return value;
 		}
 
-		// Imports each war file found into a row not yet there, then writes the marker. Nothing is imported once the
-		// marker exists, nor when the folder is missing (a server that never ran a war).
+		/// <summary>Imports each war file found into a row not yet there, then writes the marker.</summary>
+		/// <tags>war, import, crusade</tags>
+		/// <remarks>Nothing is imported once the marker exists, nor when the folder is missing (a server that never ran a war).</remarks>
 		void import_war_files(schemata::driver::Connection& connection, const std::filesystem::path& folder)
 		{
 			std::error_code ec;

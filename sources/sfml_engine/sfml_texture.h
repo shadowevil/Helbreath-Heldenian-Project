@@ -12,12 +12,13 @@
 
 namespace sf { class Image; }
 
-// Straight-alpha bilinear sampling and mipmap generation blend the RGB of fully transparent texels into the
-// visible edge; sprite art keys those texels white or black, which draws as a light or dark fringe whenever the
-// art is scaled (HH-0203). Gives each alpha-0 texel within `rings` texels of a visible one the mean RGB of its
-// visible or already filled 8-neighbours, ring by ring. Alpha and visible texels are unchanged; rings = 0 changes
-// nothing. One ring covers bilinear sampling (bleed_bilinear_rings). Call before the image is uploaded or
-// downsampled, and multiply the rings by 2 for each halving that follows.
+/// <summary>Straight-alpha bilinear sampling and mipmap generation blend the RGB of fully transparent texels into the visible
+/// edge; sprite art keys those texels white or black, which draws as a light or dark fringe whenever the art is
+/// scaled (HH-0203). Gives each alpha-0 texel within `rings` texels of a visible one the mean RGB of its visible or
+/// already filled 8-neighbours, ring by ring. Alpha and visible texels are unchanged; rings = 0 changes nothing. One
+/// ring covers bilinear sampling (bleed_bilinear_rings). Call before the image is uploaded or downsampled, and
+/// multiply the rings by 2 for each halving that follows.</summary>
+/// <tags>texture bleed, mipmaps, alpha fringe, black halo</tags>
 void bleed_transparent_rgb(sf::Image& image, unsigned int rings);
 
 constexpr unsigned int bleed_bilinear_rings = 1;
@@ -33,11 +34,11 @@ constexpr unsigned int bleed_mipmap_rings = 16;
 class SFMLTexture : public hb::shared::render::ITexture
 {
 public:
-    // Render-target mode: creates both texture and render texture
+    /// <summary>Render-target mode: creates both texture and render texture.</summary>
     SFMLTexture(uint16_t width, uint16_t height);
 
-    // Image mode: loaded from pre-existing image (display-only); smooth = bilinear with mipmaps,
-    // otherwise nearest without mipmaps
+    /// <summary>Image mode: loaded from pre-existing image (display-only); smooth = bilinear with mipmaps, otherwise nearest
+    /// without mipmaps.</summary>
     SFMLTexture(const sf::Image& image, bool smooth);
 
     virtual ~SFMLTexture();
@@ -46,7 +47,8 @@ public:
     uint16_t get_width() const override;
     uint16_t get_height() const override;
 
-    // Render-target operations (no-ops in image mode)
+    /// <summary>Render-target operations (no-ops in image mode).</summary>
+    /// <tags>minimap, off-screen rendering</tags>
     void begin_render() override;
     void end_render() override;
     void set_view(float origin_x, float origin_y, float width, float height) override;
@@ -57,10 +59,10 @@ public:
 
     // ============== SFML-Specific Access ==============
 
-    // Get the texture to use for display (works for both modes)
+    /// <summary>Get the texture to use for display (works for both modes).</summary>
     const sf::Texture& get_display_texture() const;
 
-    // Get the SFML render texture (for rendering operations — render-target mode only)
+    /// <summary>Get the SFML render texture (for rendering operations — render-target mode only).</summary>
     sf::RenderTexture* GetRenderTexture() { return m_image_mode ? nullptr : &m_renderTexture; }
 
     bool is_image_mode() const { return m_image_mode; }

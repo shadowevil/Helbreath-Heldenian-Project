@@ -24,19 +24,17 @@ public:
 
     // ============== hb::shared::render::IRenderer Implementation ==============
 
-    // Initialization
     bool init(hb::shared::types::NativeWindowHandle hWnd) override;
     void shutdown() override;
 
-    // Display Modes (mirrored from the window's display model)
     bool is_fullscreen() const override;
     bool is_fullscreen_stretch() const override;
 
-    // Anti-aliasing (HH-0206): the world composite and magnified UI art through the banded-sample shader
+    /// <summary>Anti-aliasing (HH-0206): the world composite and magnified UI art through the banded-sample shader.</summary>
+    /// <tags>banded sampling, shader, pixel art smoothing</tags>
     void set_anti_aliasing(const hb::shared::render::anti_aliasing& strengths) override;
     hb::shared::render::anti_aliasing get_anti_aliasing() const override { return m_anti_aliasing; }
 
-    // Frame Management
     void begin_frame() override;
     void end_frame() override;
     bool end_frame_check_lost_surface() override;
@@ -44,7 +42,6 @@ public:
     void wait_frame() override;
     hb::shared::render::frame_pacing get_frame_pacing() const override;
 
-    // World / Screen Space
     void begin_world() override;
     using IRenderer::end_world;
     void end_world(float offset_x, float offset_y) override;
@@ -63,7 +60,6 @@ public:
     hb::shared::geometry::GamePoint ui_to_world(hb::shared::geometry::GamePoint ui) const override;
     hb::shared::geometry::GamePoint world_to_ui(hb::shared::geometry::GamePoint world) const override;
 
-    // Frame Metrics
     uint32_t get_fps() const override;
     double get_delta_time() const override;
     double get_delta_time_ms() const override;
@@ -71,7 +67,8 @@ public:
     double get_texture_load_ms() const override { return m_texture_load_ms; }
     uint64_t get_resident_gpu_bytes() const override;
     uint64_t get_resident_cpu_bytes() const override;
-    // Called by SFMLSprite after each on-demand texture load
+    /// <summary>Called by SFMLSprite after each on-demand texture load.</summary>
+    /// <tags>texture load stats, debug overlay</tags>
     void note_texture_load(double ms)
     {
         ++m_texture_load_count;
@@ -79,10 +76,10 @@ public:
     }
     uint64_t get_sprite_draw_count() const override { return m_sprite_draw_count; }
     double get_pacing_spin_ms() const override { return m_pacing_spin_ms; }
-    // Called by SFMLSprite for each draw call it submits
+    /// <summary>Called by SFMLSprite for each draw call it submits.</summary>
+    /// <tags>draw call stats, debug overlay</tags>
     void note_sprite_draw() { ++m_sprite_draw_count; }
 
-    // Primitive Rendering
     void draw_pixel(int x, int y, const hb::shared::render::Color& color) override;
     void draw_line(int x0, int y0, int x1, int y1, const hb::shared::render::Color& color,
                   hb::shared::render::BlendMode blend = hb::shared::render::BlendMode::Alpha) override;
@@ -95,17 +92,16 @@ public:
     void draw_rounded_rect_outline(int x, int y, int w, int h, int radius,
                                 const hb::shared::render::Color& color, int thickness = 1) override;
 
-    // Tile Batch (HH-0239): a vertex array per sheet texture, rebuilt every frame
+    /// <summary>Tile Batch (HH-0239): a vertex array per sheet texture, rebuilt every frame.</summary>
+    /// <tags>tile batch, ground layer, hh-0239</tags>
     void draw_tile(hb::shared::sprite::ISprite& sheet, int x, int y, int frame) override;
     void flush_tile_batch() override;
 
-    // Text Rendering
     void begin_text_batch() override;
     void end_text_batch() override;
     void draw_text(int x, int y, const char* text, const hb::shared::render::Color& color) override;
     void draw_text_rect(const hb::shared::geometry::GameRectangle& rect, const char* text, const hb::shared::render::Color& color) override;
 
-    // Surface/Texture Management
     hb::shared::render::ITexture* create_texture(uint16_t width, uint16_t height) override;
     hb::shared::render::ITexture* create_texture_from_file(const char* path, hb::shared::render::texture_filter filter) override;
     void destroy_texture(hb::shared::render::ITexture* texture) override;
@@ -115,134 +111,141 @@ public:
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                              const hb::shared::render::draw_tint& tint) override;
 
-    // Clip Area
     void set_clip_area(int x, int y, int w, int h) override;
     hb::shared::geometry::GameRectangle get_clip_area() const override;
 
-    // screenshot
     bool screenshot(const char* filename, const std::function<void()>& overlay = {}) override;
 
-    // Resolution
     int get_width() const override;
     int get_height() const override;
     int get_width_mid() const override;
     int get_height_mid() const override;
     void resize_back_buffer(int width, int height) override;
 
-    // Ambient Light
     char get_ambient_light_level() const override;
     void set_ambient_light_level(char level) override;
 
-    // hb::shared::render::Color Utilities
     void color_transfer_rgb(uint32_t rgb, int* outR, int* outG, int* outB) override;
 
-    // Text Measurement
     int get_text_length(const char* text, int maxWidth) override;
     int get_text_width(const char* text) override;
 
-    // Surface Operations
     void* get_back_buffer_native() override;
 
-    // Native Access
     void* get_native_renderer() override;
 
     // ============== SFML-Specific Access ==============
 
-    // The target every draw goes to: the world target inside begin_world/end_world, else the window
-    // through the UI view. Sprites, text and primitives must draw here, never to a fixed target.
+    /// <summary>The target every draw goes to: the world target inside begin_world/end_world, else the window through the UI
+    /// view.</summary>
+    /// <remarks>Sprites, text and primitives must draw here, never to a fixed target.</remarks>
     sf::RenderTarget* get_current_target() { return m_target; }
 
-    // Window pixels per logical unit for text drawn now: the screen-space rect in force (the UI rect,
-    // or the world rect inside push/pop_world_rect_view), 1 in the world pass
+    /// <summary>Window pixels per logical unit for text drawn now: the screen-space rect in force (the UI rect, or the world
+    /// rect inside push/pop_world_rect_view), 1 in the world pass.</summary>
+    /// <tags>text scale, ui scale, crisp text</tags>
     float text_scale() const { return m_in_world ? 1.0f : rect_scale(screen_rect()); }
 
-    // Screen space: move a logical (UI-unit) point so it lands on a whole window pixel through the
-    // UI view, using the same integer viewport SFML rasterises with. Identity when the UI is 1:1.
+    /// <summary>Screen space: move a logical (UI-unit) point so it lands on a whole window pixel through the UI view, using
+    /// the same integer viewport SFML rasterises with.</summary>
+    /// <tags>pixel snapping, screen space, crisp</tags>
+    /// <remarks>Identity when the UI is 1:1.</remarks>
     sf::Vector2f snap_to_output_pixel(sf::Vector2f logical) const;
-    // Screen space: window pixels per logical unit on each axis through that same integer viewport
-    // (the axes differ when the UI is stretched); (0, 0) when the viewport is empty
+    /// <summary>Screen space: window pixels per logical unit on each axis through that same integer viewport (the axes differ
+    /// when the UI is stretched); (0, 0) when the viewport is empty.</summary>
+    /// <tags>ui scale, per-axis stretch, screen space</tags>
     sf::Vector2f output_pixels_per_unit() const;
 
-    // True inside a world pass drawn into a supersampled target (HH-0141): a sprite drawn here magnifies, so
-    // bilinear sampling would blur it and bleed neighbouring frames where at logical size it was exact
+    /// <summary>True inside a world pass drawn into a supersampled target (HH-0141): a sprite drawn here magnifies, so
+    /// bilinear sampling would blur it and bleed neighbouring frames where at logical size it was exact.</summary>
+    /// <tags>supersampling, hh-0141, world pass, sprite smoothing</tags>
     bool in_supersampled_world() const { return m_in_world && m_world_supersample > 1; }
 
-    // True when a draw now goes to screen space and the UI is scaled away from 1:1: sprites should
-    // sample bilinear for that draw, like the world composite
+    /// <summary>True when a draw now goes to screen space and the UI is scaled away from 1:1: sprites should sample bilinear
+    /// for that draw, like the world composite.</summary>
+    /// <tags>ui smoothing, bilinear, pixel art, scaled ui</tags>
     bool wants_ui_smoothing() const
     {
         return !m_in_world
             && (screen_rect().size.x != static_cast<float>(m_width) || screen_rect().size.y != static_cast<float>(m_height));
     }
 
-    // Set the window to render to (called from SFMLWindow)
-    // This also creates the render textures since they need an OpenGL context
+    /// <summary>Set the window to render to (called from SFMLWindow).</summary>
+    /// <remarks>This also creates the render textures since they need an OpenGL context.</remarks>
     void SetRenderWindow(sf::RenderWindow* window);
 
-    // Additive offset shader for PutTransSpriteRGB emulation
+    /// <summary>Additive offset shader for PutTransSpriteRGB emulation.</summary>
+    /// <tags>additive blend, tint shader, legacy putTransSpriteRGB</tags>
     const sf::Shader* get_additive_offset_shader() const;
 
-    // The UI anti-aliasing shader for one alpha-blended screen-space draw of texture under wants_ui_smoothing,
-    // its uniforms set for that texture; nullptr at UI strength 100 (the texture's plain bilinear) or without shaders.
-    // A draw at 1:1 or minified passes through the shader unchanged.
+    /// <summary>The UI anti-aliasing shader for one alpha-blended screen-space draw of texture under wants_ui_smoothing, its
+    /// uniforms set for that texture; nullptr at UI strength 100 (the texture's plain bilinear) or without shaders.</summary>
+    /// <tags>anti-aliasing, ui art, shader, alpha blend</tags>
+    /// <remarks>A draw at 1:1 or minified passes through the shader unchanged.</remarks>
     const sf::Shader* ui_aa_shader(const sf::Texture& texture);
 
-    // src (texels, a negative size mirrors) with each edge that lies inside the texture pulled in half a texel:
-    // a smooth draw of an atlas piece that is scaled then never samples its neighbours or the gap beside it.
-    // The destination is not shrunk to match, so the piece is stretched by one texel over its width (about 3% on
-    // a 32 px piece) and loses half its outer texel ring; accepted, as only scaled UI draws take this path
+    /// <summary>src (texels, a negative size mirrors) with each edge that lies inside the texture pulled in half a texel: a
+    /// smooth draw of an atlas piece that is scaled then never samples its neighbours or the gap beside it.</summary>
+    /// <tags>texture bleed, atlas seams, edge inset</tags>
+    /// <remarks>The destination is not shrunk to match, so the piece is stretched by one texel over its width (about 3% on a
+    /// 32 px piece) and loses half its outer texel ring; accepted, as only scaled UI draws take this path.</remarks>
     static sf::FloatRect inset_source(sf::FloatRect src, sf::Vector2u texture_size);
 
-    // The display state SFMLWindow mirrors here (SFMLWindow::push_display_state)
+    /// <summary>The display state SFMLWindow mirrors here (SFMLWindow::push_display_state).</summary>
+    /// <tags>display state, window mirror</tags>
     void set_fullscreen(bool fullscreen);
     void set_fullscreen_stretch(bool stretch);
 
-    // Engine-owned frame rate control (called from SFMLWindow): the software cap in Hz, fractional so it can
-    // match the display's exact period; 0 = no cap (unlimited, or vsync pacing). background: the cap is the
-    // unfocused throttle, which limits drawn frames only; the loop still ticks every background_update_tick
+    /// <summary>Engine-owned frame rate control (called from SFMLWindow): the software cap in Hz, fractional so it can match
+    /// the display's exact period; 0 = no cap (unlimited, or vsync pacing). background: the cap is the unfocused
+    /// throttle, which limits drawn frames only; the loop still ticks every background_update_tick.</summary>
+    /// <tags>frame cap, fps limit, background throttle</tags>
     void SetFramerateLimit(double rate_hz, bool background);
     double GetFramerateLimit() const;
-    // Vsync on (SFMLWindow::push_display_state, after every apply and window create): watch the present
-    // gaps, and if the driver ignores the swap interval (the median gap well under the refresh period) cap
-    // at the monitor's exact rate. A call with the same vsync, rate and window keeps an earlier verdict;
-    // any change clears it. monitor_hz 0 = the platform cannot tell (Linux): several windows in a row
-    // whose gaps do not sit on one plausible refresh period count as unpaced, and the fallback caps at 60 Hz.
-    // The watch keeps running under the fallback and lifts it when gaps spread over whole refreshes again.
-    // A present call that blocks (the display wait) vetoes and lifts the cap and ends the watch for this context.
+    /// <summary>Vsync on (SFMLWindow::push_display_state, after every apply and window create): watch the present gaps, and if
+    /// the driver ignores the swap interval (the median gap well under the refresh period) cap at the monitor's exact
+    /// rate.</summary>
+    /// <tags>vsync, frame pacing, display state</tags>
+    /// <remarks>A call with the same vsync, rate and window keeps an earlier verdict; any change clears it. monitor_hz 0 = the
+    /// platform cannot tell (Linux): several windows in a row whose gaps do not sit on one plausible refresh period
+    /// count as unpaced, and the fallback caps at 60 Hz. The watch keeps running under the fallback and lifts it when
+    /// gaps spread over whole refreshes again. A present call that blocks (the display wait) vetoes and lifts the cap
+    /// and ends the watch for this context.</remarks>
     void set_vsync_watch(bool vsync, double monitor_hz);
 
 private:
-    // Create render textures (called when OpenGL context is available)
     bool CreateRenderTextures();
 
-    // Window client size in physical pixels
     sf::Vector2f get_output_size() const;
-    // Recompute the output size, world rect and UI rect for this frame
     void update_output_rects();
-    // Screen space: the logical region the view shows (0..logical, or wider when the UI rect is
-    // narrower than the world rect) and the window rect it lands in
+    /// <summary>Screen space: the logical region the view shows (0..logical, or wider when the UI rect is narrower than the
+    /// world rect) and the window rect it lands in.</summary>
+    /// <tags>widescreen, screen space, view mapping</tags>
     struct screen_mapping
     {
         sf::FloatRect view;
         sf::FloatRect viewport;
     };
     screen_mapping current_screen_mapping() const;
-    // The same for a given screen rect (the UI rect, or the world rect inside push_world_rect_view)
+    /// <summary>The same for a given screen rect (the UI rect, or the world rect inside push_world_rect_view).</summary>
+    /// <tags>screen space, world rect, hud</tags>
     screen_mapping screen_mapping_for(const sf::FloatRect& rect) const;
     // Logical units of one rect -> logical units of another, through window pixels; identity when equal
     hb::shared::geometry::GamePoint map_between(const sf::FloatRect& from, const sf::FloatRect& to,
         hb::shared::geometry::GamePoint point) const;
-    // Window pixels per logical unit of rect, on the smaller axis
+    /// <summary>Window pixels per logical unit of rect, on the smaller axis.</summary>
     float rect_scale(const sf::FloatRect& rect) const;
-    // 1:1 view over the window in output pixels, no scissor
+    /// <summary>1:1 view over the window in output pixels, no scissor.</summary>
+    /// <tags>output pixels, fades, 1:1 view</tags>
     sf::View output_view() const;
-    // Make the window the current target, drawing through the UI view
+    /// <summary>Make the window the current target, drawing through the UI view.</summary>
     void route_to_screen();
-    // After the window is set or recreated: recompute rects and re-route screen-space draws
+    /// <summary>After the window is set or recreated: recompute rects and re-route screen-space draws.</summary>
     void refresh_routing();
-    // Apply the current target's view and clip (as a view scissor, rounded outward to whole pixels)
+    /// <summary>Apply the current target's view and clip (as a view scissor, rounded outward to whole pixels).</summary>
+    /// <tags>scissor, clip, render target</tags>
     void apply_target_view();
-    // The full logical area (0, 0, m_width, m_height): every target's default clip
+    /// <summary>The full logical area (0, 0, m_width, m_height): every target's default clip.</summary>
     hb::shared::geometry::GameRectangle logical_area() const { return hb::shared::geometry::GameRectangle(0, 0, m_width, m_height); }
     hb::shared::geometry::GameRectangle& active_clip();
     const hb::shared::geometry::GameRectangle& active_clip() const;
@@ -261,9 +264,11 @@ private:
     // sub-pixel shift (end_world's offset, under one unit) reveals (HH-0239 C3)
     static constexpr int world_margin = 1;
     sf::Vector2f m_world_draw_offset;   // set_world_draw_offset, logical units, a multiple of 1/m_world_supersample
-    // Size the world target for this frame's world rect (begin_world)
+    /// <summary>Size the world target for this frame's world rect (begin_world).</summary>
+    /// <tags>supersampling, world pass, render target</tags>
     void fit_world_target();
-    // The world target's drawn area, margin included, in target pixels
+    /// <summary>The world target's drawn area, margin included, in target pixels.</summary>
+    /// <tags>supersampling, margin, world render target</tags>
     sf::Vector2f world_target_size() const
     {
         return {static_cast<float>((m_width + world_margin) * m_world_supersample),
@@ -277,7 +282,8 @@ private:
     sf::FloatRect m_world_rect;         // Where the world target lands in the window (pixels)
     sf::FloatRect m_ui_rect;            // Where the 800x600 UI space lands in the window (pixels)
     int m_world_rect_view_depth = 0;    // >0: screen-space draws map 800x600 onto m_world_rect (HUD)
-    // Where screen-space draws land now: the world rect inside push/pop_world_rect_view, else the UI rect
+    /// <summary>Where screen-space draws land now: the world rect inside push/pop_world_rect_view, else the UI rect.</summary>
+    /// <tags>screen space, hud, world rect</tags>
     const sf::FloatRect& screen_rect() const { return m_world_rect_view_depth > 0 ? m_world_rect : m_ui_rect; }
 
     // Display properties
@@ -288,10 +294,11 @@ private:
     hb::shared::geometry::GameRectangle m_world_clip;   // Logical units, world target
     hb::shared::geometry::GameRectangle m_screen_clip;  // Logical units, UI space on the window
 
-    // Engine-owned frame timing
-    // m_fps_limit is the cap in effect: the requested one, else the vsync fallback
+    /// <summary>Engine-owned frame timing m_fps_limit is the cap in effect: the requested one, else the vsync fallback.</summary>
+    /// <tags>frame cap, fps limit, background throttle</tags>
     void apply_frame_cap();
-    // present_ms: present-to-present gap; call_ms: time inside the present call (a vsync wait shows here)
+    /// <summary>present_ms: present-to-present gap; call_ms: time inside the present call (a vsync wait shows here).</summary>
+    /// <tags>vsync, frame pacing, present timing</tags>
     void watch_vsync(double present_ms, double call_ms);
     static constexpr std::size_t vsync_watch_frames = 120;
     static constexpr double vsync_ignored_ratio = 0.75;  // median gap under 3/4 of the period: not pacing
@@ -350,9 +357,10 @@ private:
     double m_pacing_spin_ms = 0.0;
     void pace_until(std::chrono::steady_clock::time_point deadline);  // precise_sleep_until, its spin counted
 
-    // Tile batch: one bucket per sheet texture queued since the last flush, first m_tile_bucket_count in use. A
-    // bucket keeps its vertex storage across frames (vertices past count are stale); textures are never held past a
-    // flush, as a sheet can be unloaded or swapped between frames.
+    /// <summary>Tile batch: one bucket per sheet texture queued since the last flush, first m_tile_bucket_count in use.</summary>
+    /// <tags>tile batch, vertex array, texture sheet</tags>
+    /// <remarks>A bucket keeps its vertex storage across frames (vertices past count are stale); textures are never held past
+    /// a flush, as a sheet can be unloaded or swapped between frames.</remarks>
     struct tile_bucket
     {
         const sf::Texture* texture = nullptr;
@@ -371,11 +379,14 @@ private:
     sf::Shader m_additive_offset_shader;
     bool m_additive_offset_shader_loaded = false;
 
-    // Anti-aliasing (HH-0206): one banded-sample program, an instance each for the world composite and the UI
-    // so neither re-sets the other's uniforms. Without them every strength draws plain bilinear.
+    /// <summary>Anti-aliasing (HH-0206): one banded-sample program, an instance each for the world composite and the UI so
+    /// neither re-sets the other's uniforms.</summary>
+    /// <tags>anti-aliasing, shader loading, banded sampling</tags>
+    /// <remarks>Without them every strength draws plain bilinear.</remarks>
     void load_aa_shaders();
     void update_aa_uniforms();
-    // The shader's band uniform for a strength: output px and texels, for an art pixel art_pixel_texels wide
+    /// <summary>The shader's band uniform for a strength: output px and texels, for an art pixel art_pixel_texels wide.</summary>
+    /// <tags>anti-aliasing, band width, shader uniform</tags>
     static sf::Glsl::Vec2 aa_band(int strength, float art_pixel_texels);
     hb::shared::render::anti_aliasing m_anti_aliasing;
     sf::Shader m_world_aa_shader;

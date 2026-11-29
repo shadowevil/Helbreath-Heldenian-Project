@@ -41,7 +41,7 @@ struct event
 		uintptr_t                           user_data;  // game-defined payload
 	};
 
-	// Convenience factories for engine events
+	/// <summary>Convenience factories for engine events.</summary>
 	static event make_closed();
 	static event make_resized(int w, int h);
 	static event make_focus_gained();

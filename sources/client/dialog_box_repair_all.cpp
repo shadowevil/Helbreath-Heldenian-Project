@@ -47,7 +47,6 @@ void DialogBox_RepairAll::on_draw()
 		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_offset) / static_cast<float>(total_lines - 15));
 	}
 
-	// Mouse wheel scrolling
 	if (total_lines > 15)
 	{
 		if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::RepairAll && z != 0)
@@ -65,28 +64,23 @@ void DialogBox_RepairAll::on_draw()
 
 	if (m_game->totalItemRepair > 0)
 	{
-		// Repair button
 		if (mouse_in(btn_repair))
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 43);
 		else
 			draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 42);
 
-		// Cancel button
 		if (mouse_in(btn_cancel))
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
 		else
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
 
-		// Total cost
 		txt = std::format("Total cost : {}", m_game->totalPrice);
 		put_string(sX + 30, sY + 270, txt.c_str(), hb::client::dialog_text::role::value);
 	}
 	else
 	{
-		// No items to repair
 		put_aligned_string(sX, sX + size_x, sY + 140, "There are no items to repair.", hb::client::dialog_text::role::value);
 
-		// Cancel button only
 		if (mouse_in(btn_cancel))
 			draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
 		else
@@ -98,7 +92,6 @@ bool DialogBox_RepairAll::on_click()
 {
 	if (m_game->totalItemRepair > 0)
 	{
-		// Repair button
 		if (mouse_in(btn_repair))
 		{
 			send_game_packet(hb::net::make_common_command(CommonType::ReqRepairAllConfirm, player().m_player_x, player().m_player_y));
@@ -107,7 +100,6 @@ bool DialogBox_RepairAll::on_click()
 		}
 	}
 
-	// Cancel button
 	if (mouse_in(btn_cancel))
 	{
 		disable_this_dialog();

@@ -7,9 +7,9 @@
 #include "appearance.h"
 #include "player_database.h"
 
-// The accounts, characters and block lists in player.db (HH-0146). Every function below that takes a player_db
-// is given hb::server::db::open_player_database(); the global checks open it themselves.
-
+/// <summary>An account's row in player.db.</summary>
+/// <tags>player db, account, character save</tags>
+/// <remarks>The accounts, characters and block lists live in player.db (HH-0146). Every function below that takes a player_db is given hb::server::db::open_player_database(); the global checks open it themselves.</remarks>
 struct account_record
 {
 	char name[11];
@@ -188,12 +188,20 @@ bool load_account_record(hb::server::db::player_db* db, const char* account_name
 bool update_account_password(hb::server::db::player_db* db, const char* account_name, const char* passwordHash, const char* passwordSalt);
 bool list_character_summaries(hb::server::db::player_db* db, const char* account_name, std::vector<character_summary>& outChars);
 bool load_character_state(hb::server::db::player_db* db, const char* character_name, character_state& outState);
+/// <summary>Loads the character's inventory rows, ordered by slot.</summary>
+/// <returns>False on a failed load: a read error ends the loop early, and anything but done is a failure (HH-0186). The loaders below follow the same rule.</returns>
 bool load_character_items(hb::server::db::player_db* db, const char* character_name, std::vector<item_row>& outItems);
+/// <summary>Loads the character's bank rows, ordered by slot.</summary>
 bool load_character_bank_items(hb::server::db::player_db* db, const char* character_name, std::vector<bank_item_row>& outItems);
+/// <summary>Loads the x and y position of each inventory slot.</summary>
 bool load_character_item_positions(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outPositionsX, std::vector<indexed_value>& outPositionsY);
+/// <summary>Loads which inventory slots are equipped.</summary>
 bool load_character_item_equips(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outEquips);
+/// <summary>Loads the mastery value of each magic.</summary>
 bool load_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery);
+/// <summary>Loads the mastery value of each skill.</summary>
 bool load_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery);
+/// <summary>Loads the skill-use counter (ssn) of each skill.</summary>
 bool load_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outValues);
 bool load_equipped_item_appearances(hb::server::db::player_db* db, const char* character_name, std::vector<equipped_item>& outItems);
 bool insert_character_state(hb::server::db::player_db* db, const character_state& state);
@@ -206,20 +214,24 @@ bool insert_character_skill_mastery(hb::server::db::player_db* db, const char* c
 bool insert_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& values);
 bool insert_account_record(hb::server::db::player_db* db, const account_record& data);
 bool insert_character_record(hb::server::db::player_db* db, const character_record& data);
+/// <summary>Saves a character's whole state (character row, items, bank, positions, equips, magic and skill values) in one transaction that rolls back on any failure.</summary>
+/// <tags>character save, snapshot, player db</tags>
 bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client);
-// Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.
+/// <summary>Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.</summary>
+/// <remarks>Scoped to the owning account because player.db holds every account's characters in one table.</remarks>
 bool delete_character_data(hb::server::db::player_db* db, const char* account_name, const char* character_name);
 
-// Block list of one account: (blocked account, blocked character) pairs. Save replaces the account's rows.
+/// <summary>Loads one account's block list as (blocked account, blocked character) pairs; save replaces the account's rows.</summary>
 bool load_block_list(hb::server::db::player_db* db, const char* account_name, std::vector<std::pair<std::string, std::string>>& outBlocks);
 bool save_block_list(hb::server::db::player_db* db, const char* account_name, const std::vector<std::pair<std::string, std::string>>& blocks);
 bool resolve_character_to_account(const char* character_name, char* outAccountName, size_t accountNameSize);
 
-// Global name checks (names compare without case)
+/// <summary>True when a character of that name exists in any account; names compare without case.</summary>
 bool character_name_exists_globally(const char* character_name);
+/// <summary>True when an account of that name exists; names compare without case.</summary>
 bool account_name_exists(const char* account_name);
 
-// Global counts
+/// <summary>Counts of accounts and characters, and the accounts above the four-character limit.</summary>
 struct account_stats
 {
 	int accounts;

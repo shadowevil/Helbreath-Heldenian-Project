@@ -120,22 +120,17 @@ void bleed_transparent_rgb(sf::Image& image, unsigned int rings)
     image.resize(size, pixels);
 }
 
-// Render-target mode constructor
 SFMLTexture::SFMLTexture(uint16_t width, uint16_t height)
     : m_width(width)
     , m_height(height)
     , m_image_mode(false)
 {
-    // Create the texture with the specified size
     if (!m_texture.resize({width, height}))
     {
-        // Texture creation failed - this shouldn't happen with a valid size
     }
 
-    // Create render texture for blit operations
     if (!m_renderTexture.resize({width, height}))
     {
-        // RenderTexture creation failed
     }
 
     // Initialize render texture to black
@@ -143,7 +138,8 @@ SFMLTexture::SFMLTexture(uint16_t width, uint16_t height)
     m_renderTexture.display();
 }
 
-// Image mode constructor — loaded from pre-existing image; smooth adds bilinear filtering and mipmaps
+/// <summary>Image mode constructor: loaded from a pre-existing image; smooth adds bilinear filtering and mipmaps.</summary>
+/// <tags>texture mipmaps, image upload</tags>
 SFMLTexture::SFMLTexture(const sf::Image& image, bool smooth)
     : m_width(static_cast<uint16_t>(image.getSize().x))
     , m_height(static_cast<uint16_t>(image.getSize().y))
@@ -161,7 +157,6 @@ SFMLTexture::SFMLTexture(const sf::Image& image, bool smooth)
 
 SFMLTexture::~SFMLTexture()
 {
-    // SFML handles cleanup automatically
 }
 
 uint16_t SFMLTexture::get_width() const
@@ -185,7 +180,6 @@ const sf::Texture& SFMLTexture::get_display_texture() const
 
 void SFMLTexture::begin_render()
 {
-    // Nothing to do: SFML render textures need no explicit begin
 }
 
 void SFMLTexture::end_render()

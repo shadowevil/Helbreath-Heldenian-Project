@@ -162,7 +162,6 @@ namespace hb::server::db
 
 	bool player_db::exec(std::string_view sql)
 	{
-		// The statement's first word, upper-cased (ASCII), to keep transaction control off the raw path.
 		std::size_t start = 0;
 		while (start < sql.size() && std::isspace(static_cast<unsigned char>(sql[start])))
 			++start;

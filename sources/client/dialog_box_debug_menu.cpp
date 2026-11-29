@@ -25,7 +25,6 @@ namespace tune = hb::client::animation;
 
 namespace
 {
-	// ---- Layout (dialog-relative)
 	// The System Menu's tab column and pane, sharing its kit (menu_tab_kit.h)
 	constexpr int dlg_w = 420;
 	constexpr int dlg_h = 290;
@@ -41,7 +40,8 @@ namespace
 	constexpr int title_y = 22;
 	constexpr int test_tab_count = 0;   // placeholder tabs after Animation, for checking the column's overflow (0 = none)
 
-	// Where the pages' rows sit (a row's y is its text's cap middle; controls sit 8 px above it)
+	/// <summary>Where the pages' rows sit (a row's y is its text's cap middle; controls sit 8 px above it).</summary>
+	/// <tags>debug menu, layout</tags>
 	hb::client::menu_layout page_layout()
 	{
 		hb::client::menu_layout layout;
@@ -71,7 +71,8 @@ namespace
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 	}
 
-	// The action's clip key in title case ("get_item" -> "Get Item"), or "Action n" for an id with no key.
+	/// <summary>The action's clip key in title case ("get_item" -> "Get Item"), or "Action n" for an id with no key.</summary>
+	/// <tags>debug menu, animation, action name</tags>
 	std::string tune_action_name(int action)
 	{
 		const hb::shared::action::action_def* row = hb::shared::action::find_def(action);
@@ -127,7 +128,6 @@ void DialogBox_DebugMenu::build_controls()
 	geo.tab_bottom = tab_column.y + tab_column.h - 6;
 	m_tabs = std::make_unique<hb::client::menu_tab_kit>(m_game->get_panel_kit(), m_rows, m_frame, geo, &m_alpha);
 
-	// One registration a tab: its name and the function that builds its page
 	m_tabs->add_tab("Animation", [this](cc::panel* page) { build_animation(page); });
 	// Overflow check: set test_tab_count above 8 to add that many placeholder tabs (a heading and a long page of rows)
 	for (int i = 1; i <= test_tab_count; i++)
@@ -195,7 +195,6 @@ void DialogBox_DebugMenu::build_animation(cc::panel* page)
 		return view.object_id() != 0 ? std::format("{} ({} ms a frame)", view.frame(), view.frame_ms()) : std::string("-");
 	});
 
-	// Step: show the previous or next frame, paused
 	m_rows.add_label(page, "Step Frame");
 	for (const int step : {-1, 1})
 	{

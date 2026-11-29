@@ -48,7 +48,6 @@ bool control::allow_overlap() const { return m_allow_overlap; }
 
 int control::resolved_x() const
 {
-	// If parent has horizontal flow and this control participates
 	if (m_parent && m_parent->m_flow == flow_direction::horizontal && !m_allow_overlap)
 	{
 		int x = 0;
@@ -61,7 +60,6 @@ int control::resolved_x() const
 		return x + m_h_margin;
 	}
 
-	// Cross axis or no flow — use alignment
 	if (m_h_align == align::horizontal::none)
 		return m_local_bounds.x;
 
@@ -77,7 +75,6 @@ int control::resolved_x() const
 
 int control::resolved_y() const
 {
-	// If parent has vertical flow and this control participates
 	if (m_parent && m_parent->m_flow == flow_direction::vertical && !m_allow_overlap)
 	{
 		int y = 0;
@@ -90,7 +87,6 @@ int control::resolved_y() const
 		return y + m_v_margin;
 	}
 
-	// Cross axis or no flow — use alignment
 	if (m_v_align == align::vertical::none)
 		return m_local_bounds.y;
 

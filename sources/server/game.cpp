@@ -92,21 +92,17 @@ class CDebugWindow* DbgWnd;
 extern char G_cTxt[512];
 extern char	G_cData50000[50000];
 
-// extern void PutDebugMsg(char * str);	// 2002-09-09 #2
 
 
-// Build a snapshot of a player's appearance with equipment item_id/display_id
-// populated from their currently equipped items. Called at each broadcast point
-// rather than stored, so it's always in sync with actual inventory.
+/// <summary>Build a snapshot of a player's appearance with equipment item_id/display_id populated from their currently equipped items.</summary>
+/// <tags>appearance, equipment</tags>
+/// <remarks>Called at each broadcast point rather than stored, so it's always in sync with actual inventory.</remarks>
 hb::shared::entity::PlayerAppearance CGame::build_broadcast_appearance(int client_h)
 {
 	auto* client = m_client_list[client_h];
 	auto appr = client->m_appearance;  // copy cosmetic + old type fields
 
-	// Helper: populate item_id + display_id for one equip slot.
-	// display_id comes from the item CONFIG template (m_item_config_list),
-	// not the player's inventory item instance (which has default -1).
-	// Writes through local copies to avoid packed struct ref/ptr issues on GCC.
+	// Helper: populate item_id + display_id for one equip slot. display_id comes from the item CONFIG template (m_item_config_list), not the player's inventory item instance (which has default -1). Writes through local copies to avoid packed struct ref/ptr issues on GCC.
 	auto fill_slot = [&](EquipPos pos, int16_t& out_item_id, int16_t& out_display_id) {
 		short slot_index = client->m_item_equipment_status[to_int(pos)];
 		if (slot_index >= 0 && client->m_item_list[slot_index] != nullptr) {
@@ -120,7 +116,6 @@ hb::shared::entity::PlayerAppearance CGame::build_broadcast_appearance(int clien
 		}
 	};
 
-	// Copy packed fields to locals, fill, then write back
 	int16_t helm_id = appr.helm_item_id,     helm_disp = appr.helm_display_id;
 	int16_t armor_id = appr.armor_item_id,   armor_disp = appr.armor_display_id;
 	int16_t arm_id = appr.arm_item_id,       arm_disp = appr.arm_display_id;
@@ -150,7 +145,6 @@ hb::shared::entity::PlayerAppearance CGame::build_broadcast_appearance(int clien
 	appr.shield_item_id = shield_id;   appr.shield_display_id = shield_disp;
 	appr.mantle_item_id = mantle_id;   appr.mantle_display_id = mantle_disp;
 
-	// Compute is_skirt from equipped pants
 	short pants_slot = client->m_item_equipment_status[to_int(EquipPos::Leggings)];
 	if (pants_slot >= 0 && client->m_item_list[pants_slot] != nullptr)
 		appr.is_skirt = (client->m_item_list[pants_slot]->m_is_skirt != 0);
@@ -158,9 +152,7 @@ hb::shared::entity::PlayerAppearance CGame::build_broadcast_appearance(int clien
 	return appr;
 }
 
-// Move location tables  auto-calculated from hb::shared::view::InitDataTilesX/Y.
-// Each direction lists the (X,Y) tile offsets revealed when the player
-// moves one step in that direction, terminated by -1.
+// Move location tables auto-calculated from hb::shared::view::InitDataTilesX/Y. Each direction lists the (X,Y) tile offsets revealed when the player moves one step in that direction, terminated by -1.
 int _tmp_iMoveLocX[9][hb::shared::view::MoveLocMaxEntries];
 int _tmp_iMoveLocY[9][hb::shared::view::MoveLocMaxEntries];
 
@@ -169,11 +161,9 @@ static void BuildMoveLocTables()
 	const int MAX_X = hb::shared::view::InitDataTilesX - 1;
 	const int MAX_Y = hb::shared::view::InitDataTilesY - 1;
 
-	// Zero-fill everything first
 	memset(_tmp_iMoveLocX, 0, sizeof(_tmp_iMoveLocX));
 	memset(_tmp_iMoveLocY, 0, sizeof(_tmp_iMoveLocY));
 
-	// Helper: write an entry pair and advance the index
 	auto put = [](int dir, int& idx, int x, int y) {
 		_tmp_iMoveLocX[dir][idx] = x;
 		_tmp_iMoveLocY[dir][idx] = y;
@@ -186,7 +176,6 @@ static void BuildMoveLocTables()
 
 	int n;
 
-	// Direction 0: unused
 	sentinel(0, 0);
 
 	// Direction 1 (North): top row, sweep X 0..MAX_X, Y=0
@@ -237,7 +226,6 @@ static void BuildMoveLocTables()
 char _tmp_cTmpDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
 char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
 
-// Construction/Destruction
 
 CGame::CGame()
 {
@@ -248,8 +236,6 @@ CGame::CGame()
 	m_is_game_started = false;
 	g_login = new LoginServer;
 
-	// initialize configurable settings with defaults
-	// Timing Settings (milliseconds)
 	m_client_timeout = ClientTimeout;
 	m_stamina_regen_interval = SpUpTime;
 	m_poison_damage_interval = PoisonTime;
@@ -260,7 +246,6 @@ CGame::CGame()
 	m_autosave_interval = AutoSaveTime;
 	m_lag_protection_interval = RagProtectionTime;
 
-	// Character/Leveling Settings
 	m_base_stat_value = 10;
 	m_max_creation_stat_value = 4;
 	m_creation_stat_points = 10;
@@ -269,11 +254,9 @@ CGame::CGame()
 	m_max_level = hb::shared::limits::PlayerMaxLevel;
 	m_max_stat_value = 0; // Calculated after config load
 
-	// Combat Settings
 	m_minimum_hit_ratio = MinimumHitRatio;
 	m_maximum_hit_ratio = MaximumHitRatio;
 
-	// Gameplay Settings
 	m_nighttime_duration = NightTime;
 	m_grand_magic_mana_consumption = GmgManaConsumeUnit;
 	m_max_construction_points = m_max_construction_points;
@@ -296,7 +279,6 @@ CGame::CGame()
 	for(int i = 0; i < MaxNpcTypes; i++)
 		m_npc_config_list[i] = 0;
 
-	// initialize Entity Manager (MUST be before any entity operations)
 	m_entity_manager = new CEntityManager();
 
 	// get reference to EntityManager's entity array for backward compatibility
@@ -305,7 +287,6 @@ CGame::CGame()
 	m_entity_manager->set_map_list(m_map_list, MaxMaps);
 	m_entity_manager->set_game(this);
 
-	// initialize Gathering Managers
 	m_fishing_manager = new FishingManager();
 	m_fishing_manager->set_game(this);
 	m_mining_manager = new MiningManager();
@@ -348,13 +329,10 @@ CGame::CGame()
 	for(int i = 0; i < MaxNotifyMsgs; i++)
 		m_notice_msg_list[i] = 0;
 
-	//	/for(int i = 0; i < DEF_MAXTELEPORTTYPE; i++)
-	//		m_pTeleportConfigList[i] = 0;
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
 		m_build_item_list[i] = 0;
 
-	// New 06/05/2004
 	for(int i = 0; i < MaxClients; i++) {
 		m_party_info[i].total_members = 0;
 		for (x = 0; x < hb::shared::limits::MaxPartyMembers; x++)
@@ -406,11 +384,6 @@ CGame::CGame()
 	m_gold_drop_rate = 1.0f;       // 1.0 = normal (30% base), 1.5 = 150%, etc.
 	m_secondary_drop_rate = 1.0f;  // 1.0 = normal (5% base), 1.5 = 150%, etc.
 
-	//Show Debug hb::shared::render::Window
-	//DbgWnd = new CDebugWindow();
-	//DbgWnd->Startup();
-	//DbgWnd->AddEventMsg("CGame Startup");
-	// 2002-09-09 #1
 	m_received_item_list = false;
 
 	for(int i = 0; i < MaxClientLoginSock; i++)
@@ -422,8 +395,6 @@ CGame::CGame()
 
 CGame::~CGame()
 {
-	//DbgWnd->shutdown();
-	//delete DbgWnd;
 
 	for(int i = 0; i < MaxClientLoginSock; i++)
 	{
@@ -436,13 +407,11 @@ CGame::~CGame()
 
 	delete m_party_manager;
 
-	// Cleanup Entity Manager
 	if (m_entity_manager != NULL) {
 		delete m_entity_manager;
 		m_entity_manager = NULL;
 	}
 
-	// Cleanup Gathering Managers
 	if (m_fishing_manager != nullptr) {
 		delete m_fishing_manager;
 		m_fishing_manager = nullptr;
@@ -585,7 +554,6 @@ bool CGame::accept_from_async(asio::ip::tcp::socket&& peer)
 				m_max_clients = m_total_clients;
 			}
 
-			// Set up async callbacks and start async read
 			m_client_list[i]->m_socket->set_socket_index(i);
 			{
 				const std::uint64_t connection_id = ++m_last_connection_id;
@@ -651,7 +619,6 @@ bool CGame::init()
 	hb::time::local_time SysTime{};
 	uint32_t time = GameClock::GetTimeMS();
 
-	//CMisc::Temp();
 
 	hb::logger::log("Initializing game server");
 
@@ -690,8 +657,6 @@ bool CGame::init()
 	for(int i = 0; i < MaxNotifyMsgs; i++)
 		if (m_notice_msg_list[i] != 0) delete m_notice_msg_list[i];
 
-	//	for(int i = 0; i < DEF_MAXTELEPORTTYPE; i++)
-	//	if (m_pTeleportConfigList[i] != 0) delete m_pTeleportConfigList[i];
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
 		if (m_build_item_list[i] != 0) delete m_build_item_list[i];
@@ -757,8 +722,6 @@ bool CGame::init()
 	for(int i = 0; i < MaxNotifyMsgs; i++)
 		m_notice_msg_list[i] = 0;
 
-	//	for(int i = 0; i < DEF_MAXTELEPORTTYPE; i++)
-	//		m_pTeleportConfigList[i] = 0;
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
 		m_build_item_list[i] = 0;
@@ -1066,7 +1029,6 @@ bool CGame::init()
 		return false;
 	}
 
-	// Log consolidated game data counts
 	{
 		int item_count = 0;
 		for (int i = 0; i < MaxItemTypes; i++)
@@ -1264,7 +1226,6 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 
 	if ((sX != m_client_list[client_h]->m_x) || (sY != m_client_list[client_h]->m_y)) return 2;
 
-	//locobans
 	time = GameClock::GetTimeMS();
 	/*m_client_list[client_h]->m_last_action_time = time;
 	if (move_type == 2) {
@@ -1285,8 +1246,6 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 		if (m_client_list[client_h]->m_move_msg_recv_count >= 3) {
 			if (m_client_list[client_h]->m_move_last_action_time != 0) {
 				if ((time - m_client_list[client_h]->m_move_last_action_time) < (590)) {
-					//sprintf(G_cTxt, "3.51 Walk Speeder: (%s) Player: (%s) walk difference: %d. Speed Hack?", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, time - m_client_list[client_h]->m_move_last_action_time);
-					//PutHackLogFileList(G_cTxt);
 					is_blocked = true;
 				}
 			}
@@ -1312,8 +1271,6 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 		if (m_client_list[client_h]->m_run_msg_recv_count >= 3) {
 			if (m_client_list[client_h]->m_run_last_action_time != 0) {
 				if ((time - m_client_list[client_h]->m_run_last_action_time) < (290)) {
-					//sprintf(G_cTxt, "3.51 Run Speeder: (%s) Player: (%s) run difference: %d. Speed Hack?", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, time - m_client_list[client_h]->m_run_last_action_time);
-					//PutHackLogFileList(G_cTxt);
 					is_blocked = true;
 				}
 			}
@@ -1487,7 +1444,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	std::memset(char_name, 0, sizeof(char_name));
 	memcpy(char_name, txt, hb::shared::limits::CharNameLen - 1);
 
-	//testcode
 	if (strlen(txt) == 0) hb::logger::warn("request_init_player_handler: empty character name after copy");
 
 	memcpy(account_name, req->account, hb::shared::limits::AccountNameLen - 1);
@@ -1528,7 +1484,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 			if (memcmp(m_client_list[i]->m_account_password, account_password, 10) == 0) {
 				sprintf(G_cTxt, "<%d> Duplicate account player! Deleted with data save : CharName(%s) AccntName(%s) IP(%s)", i, m_client_list[i]->m_char_name, m_client_list[i]->m_account_name, m_client_list[i]->m_ip_address);
 				hb::logger::log("{}", G_cTxt);
-				//PutLogFileList(G_cTxt);
 				delete_client(i, true, true, false);
 			}
 			else {
@@ -1546,7 +1501,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 			if (memcmp(m_client_list[i]->m_account_password, account_password, 10) == 0) {
 				sprintf(G_cTxt, "<%d> Duplicate player! Deleted with data save : CharName(%s) IP(%s)", i, m_client_list[i]->m_char_name, m_client_list[i]->m_ip_address);
 				hb::logger::log("{}", G_cTxt);
-				//PutLogFileList(G_cTxt);
 				delete_client(i, true, true, false);
 			}
 			else {
@@ -1563,7 +1517,6 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	memcpy(m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
 	memcpy(m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
 
-	// Admin validation
 	m_client_list[client_h]->m_admin_index = -1;
 	m_client_list[client_h]->m_admin_level = 0;
 	m_client_list[client_h]->m_is_gm_mode = false;
@@ -1686,7 +1639,6 @@ bool CGame::consume_game_entry(std::string_view account, std::string_view charac
 	return true;
 }
 
-// 05/22/2004 - Hypnotoad - sends client to proper location after dieing
 void CGame::request_init_data_handler(int client_h, char* data, char key, size_t msg_size)
 {
 	char player_name[hb::shared::limits::CharNameLen], txt[120];
@@ -1782,7 +1734,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	if (!color_palette_cache_valid) send_client_color_palette(client_h);
 	if (!attribute_type_cache_valid) send_client_attribute_types(client_h);
 
-	// Now send player data (configs are guaranteed loaded on client)
 	writer.Reset();
 	auto* char_pkt = writer.Append<hb::net::PacketResponsePlayerCharacterContents>();
 	char_pkt->header.msg_id = MsgId::PlayerCharacterContents;
@@ -1820,7 +1771,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	char_pkt->max_level = m_max_level;
 	char_pkt->max_bank_items = m_max_bank_items;
 
-	//hbest
 	m_client_list[client_h]->is_force_set = false;
 	m_client_list[client_h]->m_party_id = 0;
 	m_client_list[client_h]->m_party_status = PartyStatus::Null;
@@ -1849,7 +1799,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	item_header->item_count = static_cast<std::uint8_t>(total_item_a);
 
 	for(int i = 0; i < total_item_a; i++) {
-		// ### ERROR POINT!!!
 		if (m_client_list[client_h]->m_item_list[i] == 0) {
 			sprintf(G_cTxt, "request_init_data_handler error: Client(%s) Item(%d)", m_client_list[client_h]->m_char_name, i);
 			hb::logger::log<log_channel::events>("{}", G_cTxt);
@@ -1986,17 +1935,14 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 	hb::server::entity_stream::reconcile_viewer(*this, client_h);
 
-	// v2.13 
 	if ((memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) &&
 		(memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "elvine", 6) == 0)
 		) {
 
 		m_client_list[client_h]->m_war_begin_time = GameClock::GetTimeMS();
 		m_client_list[client_h]->m_is_war_location = true;
-		// v2.17 2002-7-15
 		set_force_recall_time(client_h);
 	}
-	// v2.13 
 	else if ((memcmp(m_client_list[client_h]->m_location, "elv", 3) == 0) &&
 		(memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "aresden", 7) == 0)
 		) {
@@ -2004,7 +1950,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		m_client_list[client_h]->m_war_begin_time = GameClock::GetTimeMS();
 		m_client_list[client_h]->m_is_war_location = true;
 
-		// v2.17 2002-7-15
 		set_force_recall_time(client_h);
 	}
 	else if (((memcmp(m_map_list[m_client_list[client_h]->m_map_index]->m_location_name, "arejail", 7) == 0) ||
@@ -2013,7 +1958,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		m_client_list[client_h]->m_is_war_location = true;
 		m_client_list[client_h]->m_war_begin_time = GameClock::GetTimeMS();
 
-		// v2.17 2002-7-15 
 		if (m_client_list[client_h]->m_time_left_force_recall == 0) {
 			m_client_list[client_h]->m_time_left_force_recall = 20 * 5;
 		}
@@ -2025,25 +1969,18 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	else
 	{
 		m_client_list[client_h]->m_is_war_location = false;
-		// v1.42
 		m_client_list[client_h]->m_time_left_force_recall = 0;
-		// 06/11/2004
 		set_force_recall_time(client_h);
 	}
 
-	// v2.17 2002-7-15
-	//hbest...
 	if ((m_client_list[client_h]->m_time_left_force_recall > 0) && (m_client_list[client_h]->m_is_war_location) && is_enemy_zone(client_h)) {
 		send_notify_msg(0, client_h, Notify::ForceRecallTime, m_client_list[client_h]->m_time_left_force_recall, 0, 0, 0);
-		//sprintf(G_cTxt,"(!) Game Server Force Recall Time  %d (%d)min", m_client_list[client_h]->m_time_left_force_recall, m_client_list[client_h]->m_time_left_force_recall/20) ;
-		//PutLogList(G_cTxt) ;
 	}
 
 	if (m_client_list[client_h]->m_gizon_item_upgrade_left < 0) {
 		m_client_list[client_h]->m_gizon_item_upgrade_left = 0;
 	}
 
-	// No entering enemy shops
 	int mapside, mapside2;
 
 	mapside = get_map_location_side(m_map_list[m_client_list[client_h]->m_map_index]->m_name);
@@ -2085,12 +2022,10 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	m_quest_manager->send_quest_contents(client_h);
 	m_quest_manager->check_quest_environment(client_h);
 
-	// v1.432
 	if (m_client_list[client_h]->m_special_ability_time == 0) {
 		send_notify_msg(0, client_h, Notify::SpecialAbilityEnabled, 0, 0, 0, 0);
 	}
 
-	// Crusade 
 	if (m_is_crusade_mode) {
 		if (m_client_list[client_h]->m_crusade_guid == 0) {
 			m_client_list[client_h]->m_crusade_duty = 0;
@@ -2147,7 +2082,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		}
 	}
 
-	// v1.42
 	if (memcmp(m_client_list[client_h]->m_map_name, "fightzone", 9) == 0) {
 		sprintf(G_cTxt, "Char(%s)-Enter(%s)", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
 		hb::logger::log<log_channel::log_events>("{}", G_cTxt);
@@ -2156,11 +2090,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	if (m_is_heldenian_mode) send_notify_msg(0, client_h, Notify::HeldenianTeleport, 0, 0, 0, 0, 0);
 	if (m_heldenian_initiated) send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0, 0);
 
-	// Crusade
 	send_notify_msg(0, client_h, Notify::ConstructionPoint, m_client_list[client_h]->m_construction_point, m_client_list[client_h]->m_war_contribution, 1, 0);
-	//Fix Sprite Bug
-	//			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
-	//Gizon point lefT???
 	send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
 	if ((m_is_apocalypse_mode) && (m_map_list[m_client_list[client_h]->m_map_index]->m_is_apocalypse_map)) {
@@ -2194,7 +2124,6 @@ bool CGame::send_client_npc_configs(int client_h)
 	constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
 
-	// Count total NPCs
 	int totalNpcs = 0;
 	for(int i = 0; i < MaxNpcTypes; i++) {
 		if (m_npc_config_list[i] != 0) {
@@ -2202,7 +2131,6 @@ bool CGame::send_client_npc_configs(int client_h)
 		}
 	}
 
-	// Send NPCs in packets
 	int npcsSent = 0;
 	int packetIndex = 0;
 
@@ -2347,7 +2275,6 @@ void CGame::build_magic_manual_index()
 
 void CGame::compute_config_hashes()
 {
-	// Compute SHA256 for item configs
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
@@ -2428,7 +2355,6 @@ void CGame::compute_config_hashes()
 		m_config_hash[0] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}
 
-	// Compute SHA256 for magic configs
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
@@ -2490,7 +2416,6 @@ void CGame::compute_config_hashes()
 		m_config_hash[1] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}
 
-	// Compute SHA256 for skill configs
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
@@ -2545,7 +2470,6 @@ void CGame::compute_config_hashes()
 		m_config_hash[2] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}
 
-	// Compute SHA256 for NPC configs
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
@@ -2599,7 +2523,6 @@ void CGame::compute_config_hashes()
 		m_config_hash[3] = allData.empty() ? std::string{} : hb::shared::util::sha256(allData.data(), allData.size());
 	}
 
-	// Compute SHA256 for map display name configs
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
@@ -2686,7 +2609,6 @@ bool CGame::send_client_balance_config(int client_h)
 	auto serialized = m_formula_engine.serialize();
 	if (serialized.empty()) return false;
 
-	// Send as a single packet: header + serialized data
 	std::vector<char> buf(sizeof(hb::net::PacketHeader) + serialized.size(), 0);
 	auto* header = reinterpret_cast<hb::net::PacketHeader*>(buf.data());
 	header->msg_id = MsgId::BalanceConfigContents;
@@ -2863,7 +2785,6 @@ void CGame::compute_attribute_types_hash()
 
 	std::vector<uint8_t> allData;
 
-	// Build prefix packet data
 	if (!m_attribute_prefix_types.empty())
 	{
 		char buf[7000]{};
@@ -2887,7 +2808,6 @@ void CGame::compute_attribute_types_hash()
 		allData.insert(allData.end(), buf, buf + packetSize);
 	}
 
-	// Build secondary packet data
 	if (!m_attribute_secondary_types.empty())
 	{
 		char buf[7000]{};
@@ -2923,7 +2843,6 @@ bool CGame::send_client_attribute_types(int client_h)
 	constexpr size_t prefixEntrySize = sizeof(hb::net::PacketAttributePrefixTypeEntry);
 	constexpr size_t secondaryEntrySize = sizeof(hb::net::PacketAttributeSecondaryTypeEntry);
 
-	// Send prefix entries
 	if (!m_attribute_prefix_types.empty())
 	{
 		std::memset(G_cData50000, 0, sizeof(G_cData50000));
@@ -2960,7 +2879,6 @@ bool CGame::send_client_attribute_types(int client_h)
 		}
 	}
 
-	// Send secondary entries
 	if (!m_attribute_secondary_types.empty())
 	{
 		std::memset(G_cData50000, 0, sizeof(G_cData50000));
@@ -3228,7 +3146,6 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 
 		m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 
-		// Delete all summoned NPCs belonging to this player
 		for (int i = 0; i < MaxNpcs; i++)
 			if (m_npc_list[i] != 0) {
 				if ((m_npc_list[i]->m_is_summoned) &&
@@ -3440,7 +3357,6 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 
 		//If player not same side and is invied (Beholder Hack)
 		// there is another person on the tiles, and the owner is not the player
-//xxxxxx
 		/*if ((m_client_list[tile->m_owner] != 0) && (tile->m_owner != client_h))
 			if ((m_client_list[tile->m_owner]->m_side != 0) &&
 				(m_client_list[tile->m_owner]->m_side != m_client_list[client_h]->m_side) &&
@@ -3595,7 +3511,6 @@ void CGame::check_client_response_time()
 	uint32_t time;
 	short item_index;
 	static uint32_t s_dwLastIdleLog = 0;
-	//locobans
 
 	   /*
 	   SysTime = hb::time::local_time::now();
@@ -3637,7 +3552,6 @@ void CGame::check_client_response_time()
 
 			if ((time - m_client_list[i]->m_time) > (uint32_t)m_client_timeout) {
 				if (m_client_list[i]->m_is_init_complete) {
-					//Testcode
 					hb::logger::log("Client timeout: {}", m_client_list[i]->m_ip_address);
 
 					delete_client(i, true, true);
@@ -3681,7 +3595,6 @@ void CGame::check_client_response_time()
 					if (time - m_client_list[i]->m_auto_save_time > (uint32_t)m_autosave_interval) m_client_list[i]->m_auto_save_time = time;
 				}
 
-				// ExpStock
 				if ((time - m_client_list[i]->m_exp_stock_time) > (uint32_t)ExpStockTime) {
 					m_client_list[i]->m_exp_stock_time += ExpStockTime;
 					if (time - m_client_list[i]->m_exp_stock_time > (uint32_t)ExpStockTime) m_client_list[i]->m_exp_stock_time = time;
@@ -3691,14 +3604,12 @@ void CGame::check_client_response_time()
 					m_war_manager->check_heldenian_result_calculation(i);
 				}
 
-				// AutoExe
 				if ((time - m_client_list[i]->m_auto_exp_time) > (uint32_t)AutoExpTime) {
 					value = (m_client_list[i]->m_level / 2);
 					if (value <= 0) value = 1;
 					uint32_t value_dw = static_cast<uint32_t>(value);
 					if (m_client_list[i]->m_auto_exp_amount < value_dw) {
 						if ((m_client_list[i]->m_exp + value_dw) < m_client_list[i]->m_next_level_exp) {
-							//m_client_list[i]->m_exp_stock += value;
 							get_exp(i, value_dw, false);
 							calc_exp_stock(i);
 						}
@@ -3709,11 +3620,8 @@ void CGame::check_client_response_time()
 					if (time - m_client_list[i]->m_auto_exp_time > (uint32_t)AutoExpTime) m_client_list[i]->m_auto_exp_time = time;
 				}
 
-				// v1.432
 				if (m_client_list[i]->m_special_ability_time == 3) {
 					send_notify_msg(0, i, Notify::SpecialAbilityEnabled, 0, 0, 0, 0);
-					// New 25/05/2004
-					// After the time up, add magic back
 					item_index = m_client_list[i]->m_item_equipment_status[to_int(EquipPos::RightHand)];
 					if (item_index != -1) {
 						if ((m_client_list[i]->m_item_list[item_index]->m_id_num == 865) || (m_client_list[i]->m_item_list[item_index]->m_id_num == 866)) {
@@ -3727,7 +3635,6 @@ void CGame::check_client_response_time()
 				m_client_list[i]->m_special_ability_time -= 3;
 				if (m_client_list[i]->m_special_ability_time < 0) m_client_list[i]->m_special_ability_time = 0;
 
-				// v1.432
 				if (m_client_list[i]->m_is_special_ability_enabled) {
 					uint32_t elapsedSec = (time - m_client_list[i]->m_special_ability_start_time) / 1000;
 					if (elapsedSec > static_cast<uint32_t>(m_client_list[i]->m_special_ability_last_sec)) {
@@ -3739,7 +3646,6 @@ void CGame::check_client_response_time()
 					}
 				}
 
-				//Crusade
 				m_client_list[i]->m_locked_map_time -= 3;
 				if (m_client_list[i]->m_locked_map_time < 0) {
 					m_client_list[i]->m_locked_map_time = 0;
@@ -3747,7 +3653,6 @@ void CGame::check_client_response_time()
 					strcpy(m_client_list[i]->m_locked_map_name, "NONE");
 				}
 
-				// v2.04
 				m_client_list[i]->m_dead_penalty_time -= 3;
 				if (m_client_list[i]->m_dead_penalty_time < 0) m_client_list[i]->m_dead_penalty_time = 0;
 
@@ -3755,7 +3660,6 @@ void CGame::check_client_response_time()
 				if (!m_client_list[i]->m_is_gm_mode) {
 
 				if ((m_client_list[i]->m_is_war_location) && is_enemy_zone(i)) {
-					// Crusade
 					if (m_is_crusade_mode == false)
 						if (m_client_list[i]->m_is_inside_own_town == false)
 							m_client_list[i]->m_time_left_force_recall--;
@@ -3781,8 +3685,6 @@ void CGame::check_client_response_time()
 
 				if (m_client_list[i] == 0) break;
 				if (m_client_list[i]->m_skill_msg_recv_count >= 2) {
-					// std::snprintf(G_cTxt, sizeof(G_cTxt), "(!)  (%s)  ", m_client_list[i]->m_char_name);
-					//PutLogFileList(G_cTxt);
 					delete_client(i, true, true);
 				}
 				else {
@@ -3790,15 +3692,12 @@ void CGame::check_client_response_time()
 				}
 
 				if (m_client_list[i] == 0) break;
-				//if (m_client_list[i]->m_level < m_map_list[m_client_list[i]->m_map_index]->m_level_requirement) {
 				if ((m_client_list[i]->m_level < m_map_list[m_client_list[i]->m_map_index]->m_level_requirement)) {
 					send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					request_teleport_handler(i, "0   ");
 				}
 
 				if (m_client_list[i] == 0) break;
-				//if ( (m_map_list[m_client_list[i]->m_map_index]->m_upper_level_limit != 0) &&
-				//	 (m_client_list[i]->m_level > m_map_list[m_client_list[i]->m_map_index]->m_upper_level_limit) ) {
 				if ((m_map_list[m_client_list[i]->m_map_index]->m_upper_level_limit != 0) &&
 					(m_client_list[i]->m_level > m_map_list[m_client_list[i]->m_map_index]->m_upper_level_limit)) {
 					send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
@@ -3827,7 +3726,6 @@ void CGame::check_client_response_time()
 					request_teleport_handler(i, "1   ");
 				}
 
-				//(m_is_crusade_mode )
 				/*
 				if (m_client_list[i] == 0) break;
 				if (((memcmp(m_client_list[i]->m_location, "aresden",7) == 0) || (memcmp(m_client_list[i]->m_location, "elvine",6) == 0)) ) {
@@ -3914,15 +3812,12 @@ void CGame::check_client_response_time()
 					max_super_attack = (m_client_list[i]->m_level / 10);
 					if (m_client_list[i]->m_super_attack_left < max_super_attack) m_client_list[i]->m_super_attack_left++;
 
-					// v1.12
 					send_notify_msg(0, i, Notify::SuperAttackLeft, 0, 0, 0, 0);
 				}
 
-				// v1.42
 				m_client_list[i]->m_time_left_firm_stamina--;
 				if (m_client_list[i]->m_time_left_firm_stamina < 0) m_client_list[i]->m_time_left_firm_stamina = 0;
 
-				// Crusade
 				if (m_client_list[i] == 0) break;
 				if (m_client_list[i]->m_is_sending_map_status) m_war_manager->send_map_status(i);
 
@@ -4287,7 +4182,6 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_is_neutral = true;
 	}
 
-	// Load block list
 	m_client_list[client_h]->m_blocked_accounts.clear();
 	m_client_list[client_h]->m_blocked_accounts_list.clear();
 	m_client_list[client_h]->m_block_list_dirty = false;
@@ -4311,18 +4205,9 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete) return;
 
-	// Log Server
-	//cp = (char *)(data + hb::shared::net::MessageOffsetType + 2);
 
-	//std::memset(name, 0, sizeof(name));
-	//memcpy(name, cp, hb::shared::limits::CharNameLen - 1);
-	//cp += 10;
 
-	////m_client_list[client_h]->m_cAccountStatus = *cp;
-	//cp++;
 
-	//cGuildStatus = *cp;
-	//cp++;
 
 	m_client_list[client_h]->m_hit_ratio = 0;
 	m_client_list[client_h]->m_defense_ratio = 0;
@@ -4336,7 +4221,6 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 
 	restore_player_characteristics(client_h);
 
-	// Clamp stats to max_stat_value on login
 	{
 		int* stats[] = {
 			&m_client_list[client_h]->m_str, &m_client_list[client_h]->m_int,
@@ -4359,9 +4243,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 		get_map_initial_point(m_client_list[client_h]->m_map_index, &m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y, m_client_list[client_h]->m_location);
 	}
 
-	// New 17/05/2004
 	set_playing_status(client_h);
-	// Set faction/identity status fields from player data
 	m_client_list[client_h]->m_status.pk = (m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.citizen = (m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.aresden = (m_client_list[client_h]->m_side == 1) ? 1 : 0;
@@ -4400,7 +4282,6 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 	send_notify_msg(0, client_h, Notify::Hunger, m_client_list[client_h]->m_hunger_status, 0, 0, 0);
 
 	if (m_client_list[client_h]->m_quest > 0) {
-		// Validate quest number to prevent out-of-bounds access
 		if(m_client_list[client_h]->m_quest >= hb::server::config::MaxQuestType || !m_quest_manager->m_quest_config_list[m_client_list[client_h]->m_quest])
 		{
 			m_client_list[client_h]->m_quest = 0;
@@ -4431,7 +4312,6 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 	case sock::Event::SocketError:
 	case sock::Event::CriticalError:
 	case sock::Event::SocketClosed:
-		// ## BUG POINT!!!
 		hb::logger::log("Client {}: init player data socket error, disconnected", client_h);
 
 		delete_client(client_h, false, true);
@@ -4448,7 +4328,7 @@ void CGame::game_process()
 	force_recall_process();
 }
 
-// Helper function to normalize item name for comparison (removes spaces and underscores)
+/// <summary>Helper function to normalize item name for comparison (removes spaces and underscores)</summary>
 static void NormalizeItemName(const char* src, char* dst, size_t dstSize)
 {
 	size_t j = 0;
@@ -4504,17 +4384,14 @@ int CGame::spawn_map_npcs_from_database(hb::server::db::content_source& db, int 
 	int naming_value;
 
 	while (stmt->step()) {
-		// get NPC config ID directly
 		int npc_config_id = stmt->column_int(0);
 		if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes || m_npc_config_list[npc_config_id] == nullptr) {
 			hb::logger::log("Invalid npc_config_id {} in map_npcs for map {}", npc_config_id, m_map_list[map_index]->m_name);
 			continue;
 		}
 
-		// get move type
 		npc_move_type = static_cast<char>(stmt->column_int(1));
 
-		// get waypoint list (comma-separated string like "0,0,0,0,0,0,0,0,0,0")
 		std::memset(npc_waypoint_index, 0, sizeof(npc_waypoint_index));
 		const char* waypointList = reinterpret_cast<const char*>(stmt->column_text(2));
 		if (waypointList != nullptr && strlen(waypointList) > 0) {
@@ -4530,23 +4407,19 @@ int CGame::spawn_map_npcs_from_database(hb::server::db::content_source& db, int 
 			}
 		}
 
-		// get name prefix
 		const char* prefix = reinterpret_cast<const char*>(stmt->column_text(3));
 		name_prefix = (prefix != nullptr && strlen(prefix) > 0) ? prefix[0] : '_';
 
-		// get a naming value for this NPC
 		naming_value = m_map_list[map_index]->get_empty_naming_value();
 		if (naming_value == -1) {
 			continue;
 		}
 
-		// Construct the NPC instance name
 		std::memset(name, 0, sizeof(name));
 		std::snprintf(name, sizeof(name), "XX%d", naming_value);
 		name[0] = name_prefix;
 		name[1] = static_cast<char>(map_index + 65);
 
-		// Spawn the NPC
 		if (create_new_npc(npc_config_id, name, m_map_list[map_index]->m_name, 0, 0, npc_move_type, 0, 0, npc_waypoint_index, 0, 0, -1, false) == false) {
 			m_map_list[map_index]->set_naming_value_empty(naming_value);
 			hb::logger::warn("- Failed to spawn static NPC (config_id={}) for map: {}", npc_config_id, m_map_list[map_index]->m_name);
@@ -4600,7 +4473,6 @@ void CGame::broadcast_server_message(const char* message)
 	std::memcpy(chatPkt.name, "Server", 6);
 	chatPkt.chat_type = 10;
 
-	// Message text follows immediately after the chat header
 	constexpr size_t chat_header_size = sizeof(hb::net::PacketChatMsg);
 	std::memcpy(pkt + chat_header_size, message, msgLen);
 	pkt[chat_header_size + msgLen] = '\0';
@@ -4624,7 +4496,6 @@ bool CGame::is_blocked_by(int sender_h, int receiver_h) const
 		m_client_list[sender_h]->m_account_name) > 0;
 }
 
-// 05/29/2004 - Hypnotoad - GM chat tweak
 void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 {
 	int ret = sock::Event::CriticalError;
@@ -4658,7 +4529,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		return;
 	}
 
-	// v1.432-2
 	int st_x, st_y;
 	if (m_map_list[m_client_list[client_h]->m_map_index] != 0) {
 		st_x = m_client_list[client_h]->m_x / 20;
@@ -4688,8 +4558,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		else send_mode = 0;
 		break;
 
-		// New 08/05/2004
-		// Party chat
 	case '$':
 		*cp = 32;
 
@@ -4710,7 +4578,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 
 		send_mode = 0;
 
-		// v1.4334
 		if (m_client_list[client_h]->m_hp < 0) send_mode = 0;
 
 		break;
@@ -4728,7 +4595,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		}
 		else send_mode = 0;
 
-		// v1.4334
 		if (m_client_list[client_h]->m_hp <= 0) send_mode = 0;
 
 		break;
@@ -4744,19 +4610,16 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 			send_mode = 3;
 		}
 		else send_mode = 0;
-		// v1.4334
 		if (m_client_list[client_h]->m_hp <= 0) send_mode = 0;
 		break;
 
 	case '/':
 		if (GameChatCommandManager::get().process_command(client_h, cp, msg_size - sizeof(hb::net::PacketCommandChatMsgHeader)))
 			return;
-		// Not a recognized command - fall through as normal chat
 		break;
 	}
 
 	if ((m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse] == 1) && (dice(1, 3) != 2)) {
-		// Confuse Language
 		cp = message;
 
 		while (*cp != 0) {
@@ -4801,7 +4664,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		m_client_list[client_h]->m_map_name, message);
 
 	header->msg_type = (uint16_t)client_h;
-	// Write chat send mode into the packet's chat_type field before relaying to clients
 	data[offsetof(hb::net::PacketCommandChatMsgHeader, chat_type)] = send_mode;
 
 	if (send_mode != 20) {
@@ -4818,7 +4680,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 						(m_client_list[i]->m_y > m_client_list[client_h]->m_y - hb::shared::view::CenterY) &&
 						(m_client_list[i]->m_y < m_client_list[client_h]->m_y + hb::shared::view::CenterY)) {
 
-						// Crusade
 						if (m_is_crusade_mode) {
 							if ((m_client_list[client_h]->m_side != 0) && (m_client_list[i]->m_side != 0) &&
 								(m_client_list[i]->m_side != m_client_list[client_h]->m_side)) {
@@ -4834,7 +4695,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 
 				case 2:
 				case 10:
-					// Crusade
 					if (m_is_crusade_mode) {
 						if ((m_client_list[client_h]->m_side != 0) && (m_client_list[i]->m_side != 0) &&
 							(m_client_list[i]->m_side != m_client_list[client_h]->m_side)) {
@@ -4863,13 +4723,11 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 				case sock::Event::SocketError:
 				case sock::Event::CriticalError:
 				case sock::Event::SocketClosed:
-					//delete_client(i, true, true);
 					break;
 				}
 			}
 	}
 	else {
-		// New 16/05/2004
 		ret = m_client_list[client_h]->m_socket->send_msg(data, msg_size);
 		{
 			int whisperTarget = m_client_list[client_h]->m_whisper_player_index;
@@ -4886,20 +4744,11 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 		case sock::Event::SocketError:
 		case sock::Event::CriticalError:
 		case sock::Event::SocketClosed:
-			//delete_client(i, true, true);
 			break;
 		}
 	}
 }
 
-//  int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, char dir, uint16_t target_object_id, bool is_dash)
-//  description			:: controls player attack
-//	return value		:: int
-//  last updated		:: October 29, 2004; 8:06 PM; Hypnotoad
-//  commentary			:: - contains attack hack detection
-//						   - added checks for Firebow and Directionbow to see if player is m_is_inside_warehouse, m_is_inside_wizard_tower, m_is_inside_own_town 
-//						   - added ability to attack moving object
-//						   - fixed attack unmoving object
 int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash)
 {
 	uint32_t time, exp;
@@ -5024,7 +4873,6 @@ int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short 
 					}
 
 					if (type1 == 2) {
-						// Centuu - fix for poison
 						switch (owner_type) {
 						case hb::shared::owner_class::Player:
 							if (!m_client_list[owner]->m_is_poisoned && !m_combat_manager->check_resisting_poison_success(owner, owner_type))
@@ -5193,9 +5041,9 @@ bool CGame::get_empty_position(short* pX, short* pY, char map_index)
 
 namespace
 {
-	// RequestTeleport from a client: true when an approval from RequestTeleportAuth waits for it on the player's tile
-	// (action_state::take_teleport_approval). A refusal is dropped and logged to the security log, capped per player;
-	// the honest client never sends RequestTeleport without one.
+	/// <summary>RequestTeleport from a client: true when an approval from RequestTeleportAuth waits for it on the player's tile (action_state::take_teleport_approval).</summary>
+	/// <tags>teleport, approval</tags>
+	/// <remarks>A refusal is dropped and logged to the security log, capped per player; the honest client never sends RequestTeleport without one.</remarks>
 	bool claim_teleport_approval(CClient* client)
 	{
 		if (client == nullptr)
@@ -5237,7 +5085,6 @@ void CGame::msg_process()
 	m_cur_msgs = 0;
 	while (get_msg_queue(&cFrom, data, &msg_size, &client_h, &key, &connection_id)) {
 
-		//v1.31
 		m_cur_msgs++;
 		if (m_cur_msgs > m_max_msgs) m_max_msgs = m_cur_msgs;
 
@@ -5247,7 +5094,6 @@ void CGame::msg_process()
 			// the new client, its timeout tracking included
 			if (m_client_list[client_h] == nullptr || m_client_list[client_h]->m_connection_id != connection_id) break;
 
-			// Update activity tracking (client messages arrive only through this queue)
 			m_client_list[client_h]->m_time = time;
 
 			// data is always m_msg_buffer, so only the received size tells a real header from the previous message's
@@ -5426,7 +5272,6 @@ void CGame::msg_process()
 						, header->msg_id
 						, m_client_list[client_h]->m_char_name
 						, m_client_list[client_h]->m_ip_address);
-					//DelayedDeleteClient(client_h, true, true, true, true);
 				}
 				else
 				{
@@ -5592,7 +5437,6 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	v4 = req.v4;
 	switch (command) {
 
-		//50Cent - Repair All
 	case CommonType::ReqRepairAll:
 		m_item_manager->request_repair_all_items_handler(client_h);
 		break;
@@ -5600,186 +5444,147 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		m_item_manager->request_repair_all_items_confirm_handler(client_h);
 		break;
 
-		// Crafting
 	case CommonType::CraftItem:
 		m_crafting_manager->req_create_crafting_handler(client_h, data, msg_size);
 		break;
 
-		// New 15/05/2004
 	case CommonType::ReqCreateSlate:
 		m_item_manager->req_create_slate_handler(client_h, data, msg_size);
 		break;
 
-		// 2.06 - by KLKS
 	case CommonType::RequestHuntMode:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> MsgId::RequestCivilRight");
 		request_change_play_mode(client_h);
 		break;
 
 	case CommonType::SummonWarUnit:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::SummonWarUnit");
 		m_war_manager->request_summon_war_unit_handler(client_h, sX, sY, v1, v2, v3);
 		break;
 
 	case CommonType::RequestMapStatus:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::RequestMapStatus");
 		m_war_manager->map_status_handler(client_h, v1, string);
 		break;
 
 	case CommonType::RequestSelectCrusadeDuty:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::RequestSelectCrusadeDuty");
 		m_war_manager->select_crusade_duty_handler(client_h, v1);
 		break;
 
 	case CommonType::RequestCancelQuest:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::RequestCancelQuest");
 		m_quest_manager->cancel_quest_handler(client_h);
 		break;
 
 	case CommonType::RequestActivateSpecAbility:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::RequestActivateSpecAbility");
 		activate_special_ability_handler(client_h);
 		break;
 
 	case CommonType::RequestJoinParty:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::RequestJoinParty");
 		join_party_handler(client_h, v1, string);
 		break;
 
 	case CommonType::GetMagicAbility:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::GetMagicAbility");
 		m_magic_manager->get_magic_ability_handler(client_h);
 		break;
 
 	case CommonType::BuildItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::BuildItem");
 		m_item_manager->build_item_handler(client_h, data, msg_size);
 		break;
 
 	case CommonType::QuestAccepted:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::QuestAccepted");
 		m_quest_manager->quest_accepted_handler(client_h);
 		break;
 
 	case CommonType::cancel_exchange_item:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::cancel_exchange_item");
 		m_item_manager->cancel_exchange_item(client_h);
 		break;
 
 	case CommonType::confirm_exchange_item:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::confirm_exchange_item");
 		m_item_manager->confirm_exchange_item(client_h);
 		break;
 
 	case CommonType::set_exchange_item:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::set_exchange_item");
 		m_item_manager->set_exchange_item(client_h, v1, v2);
 		break;
 
 	case CommonType::ReqGetHeroMantle:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqGetHeroMantle");
 		m_item_manager->get_hero_mantle_handler(client_h, v1, string);
 		break;
 
 	case CommonType::ReqGetOccupyFlag:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqGetOccupyFlag");
 		m_war_manager->get_occupy_flag_handler(client_h);
 		break;
 
 	case CommonType::ReqSetDownSkillIndex:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqSetDownSkillIndex");
 		m_skill_manager->set_down_skill_index_handler(client_h, v1);
 		break;
 
 	case CommonType::TalkToNpc:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::TalkToNpc");
-		// works for client, but for npc it returns middleland
-		// if ((m_map_list[m_npc_list[v1]->m_map_index]->m_name) != (m_map_list[m_client_list[client_h]->m_map_index]->m_name)) break;
 		m_quest_manager->npc_talk_handler(client_h, v1);
 		break;
 
 	case CommonType::ReqCreatePortion:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqCreatePortion");
 		m_crafting_manager->req_create_portion_handler(client_h, data, msg_size);
 		break;
 
 	case CommonType::ReqGetFishThisTime:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqGetFishThisTime");
 		m_fishing_manager->req_get_fish_this_time_handler(client_h);
 		break;
 
 	case CommonType::ReqRepairItemConfirm:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqRepairItemConfirm");
 		m_item_manager->req_repair_item_cofirm_handler(client_h, v1, string);
 		break;
 
 	case CommonType::ReqRepairItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqRepairItem");
 		m_item_manager->req_repair_item_handler(client_h, v1, v2, string);
 		break;
 
 	case CommonType::ReqSellItemConfirm:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqSellItemConfirm");
 		m_item_manager->req_sell_item_confirm_handler(client_h, v1, v2, string);
 		break;
 
 	case CommonType::ReqSellItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqSellItem");
 		m_item_manager->req_sell_item_handler(client_h, v1, v2, v3, string);
 		break;
 
 	case CommonType::ReqUseSkill:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqUseSkill");
 		m_skill_manager->use_skill_handler(client_h, v1, v2, v3);
 		break;
 
 	case CommonType::ReqUseItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqUseItem");
 		m_item_manager->use_item_handler(client_h, v1, v2, v3, v4);
 		break;
 
 	case CommonType::ReqGetRewardMoney:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqGetRewardMoney");
 		m_loot_manager->get_reward_money_handler(client_h);
 		break;
 
 	case CommonType::ItemDrop:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ItemDrop");
 		m_item_manager->drop_item_handler(client_h, v1, v2, string, true);
 		break;
 
 	case CommonType::equip_item:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::equip_item");
 		m_item_manager->equip_item_handler(client_h, v1);
 		break;
 
 	case CommonType::ReqPurchaseItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqPurchaseItem");
 		m_item_manager->request_purchase_item_handler(client_h, string, v1, v2);
 		break;
 
 	case CommonType::ReqStudyMagic:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReqStudyMagic");
 		m_magic_manager->request_study_magic_handler(client_h, string);
 		break;
 
 	case CommonType::GiveItemToChar:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::GiveItemToChar");
 		m_item_manager->give_item_handler(client_h, dir, v1, v2, v3, v4, string);
 		break;
 
 	case CommonType::ExchangeItemToChar:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ExchangeItemToChar");
 		m_item_manager->exchange_item_handler(client_h, dir, v1, v2, v3, v4, string);
 		break;
 
 	case CommonType::ReleaseItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ReleaseItem");
 		m_item_manager->release_item_handler(client_h, v1, true);
 		break;
 
 	case CommonType::ToggleCombatMode:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ToggleCombatMode");
 		toggle_combat_mode_handler(client_h);
 		break;
 
@@ -5795,18 +5600,14 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	break;
 
 	case CommonType::ToggleSafeAttackMode:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::ToggleSafeAttackMode");
 		toggle_safe_attack_mode_handler(client_h);
 		break;
 
-		// Upgrade Item
 	case CommonType::UpgradeItem:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::UpgradeItem");
 		m_item_manager->request_item_upgrade_handler(client_h, v1);
 		break;
 
 	case CommonType::RequestAcceptJoinParty:
-		//DbgWnd->AddEventMsg("RECV -> Source::Client -> MsgId::CommandCommon -> CommonType::RequestAcceptJoinParty");
 		request_accept_join_party_handler(client_h, v1);
 		break;
 
@@ -5823,7 +5624,6 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		{
 			auto* p = m_client_list[client_h];
 
-			// Reset stats
 			p->m_str = m_base_stat_value;
 			p->m_int = m_base_stat_value;
 			p->m_vit = m_base_stat_value;
@@ -5839,14 +5639,11 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 			send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 			calc_total_weight(client_h);
 
-			// Unequip items the player no longer meets requirements for
 			m_item_manager->validate_equipped_items(client_h);
-			// Clamp HP/MP/SP to new maximums
 			health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::restore);
 			p->m_mp = get_max_mp(client_h);
 			p->m_sp = get_max_sp(client_h);
 			send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
-			// LevelUp refreshes all stats on client, Exp refreshes XP bar
 			send_notify_msg(0, client_h, Notify::LevelUp, 0, 0, 0, 0);
 			send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
 			send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
@@ -6189,22 +5986,15 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	}
 }
 
-// New 07/05/2004
 
-//  int CGame::client_motion_get_item_handler(int client_h, short sX, short sY, char dir)
-//  description			:: check if player is dropping item or picking up item
-//  last updated		:: October 29, 2004; 7:12 PM; Hypnotoad
-//	return value		:: int
 
 void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4)
 {
 	int ret, short_cut_index;
 	bool flag;
 
-	// OPTIMIZATION FIX #2: Early exit if no clients online
 	if (m_client_shortcut[0] == 0) return;
 
-	// OPTIMIZATION FIX #2: Pre-check if any clients are in range before building packet
 	bool has_nearby_clients = false;
 	short_cut_index = 0;
 	while (m_client_shortcut[short_cut_index] != 0) {
@@ -6234,11 +6024,9 @@ void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type,
 	pkt.v3 = v3;
 	pkt.v4 = v4;
 
-	//for(int i = 1; i < MaxClients; i++)
 	flag = true;
 	short_cut_index = 0;
 	while (flag) {
-		// MaxClients 
 		int i = m_client_shortcut[short_cut_index];
 		short_cut_index++;
 		if (i == 0) flag = false;
@@ -6271,11 +6059,9 @@ void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type,
 	pkt.v3 = v3;
 	pkt.v4 = v4;
 
-	//for(int i = 1; i < MaxClients; i++)
 	flag = true;
 	short_cut_index = 0;
 	while (flag) {
-		// MaxClients 
 		int i = m_client_shortcut[short_cut_index];
 		short_cut_index++;
 		if (i == 0) flag = false;
@@ -6363,10 +6149,6 @@ void CGame::send_dynamic_object_event(uint16_t msg_type, char map_index, short s
 	}
 }
 
-//  int CGame::client_motion_stop_handler(int client_h, short sX, short sY, char dir)
-//  description			:: checks if player is stopped
-//  last updated		:: October 29, 2004; 6:46 PM; Hypnotoad
-//	return value		:: int
 int CGame::client_motion_stop_handler(int client_h, short sX, short sY, direction dir)
 {
 	short   owner_h;
@@ -6410,7 +6192,8 @@ int CGame::client_motion_stop_handler(int client_h, short sX, short sY, directio
 	return 1; // the action pipeline sends the MotionConfirm
 }
 
-// Dedicated attribute change notify — replaces send_notify_msg for Notify::ItemAttributeChange
+/// <summary>Sends Notify::ItemAttributeChange with the item's special attribute values, in its own packet layout.</summary>
+/// <tags>item attributes, enchantment</tags>
 void CGame::send_item_attribute_change(int client_h, int item_index, CItem* item, uint32_t spec_value1, uint32_t spec_value2)
 {
 	if (m_client_list[client_h] == nullptr) return;
@@ -6425,7 +6208,8 @@ void CGame::send_item_attribute_change(int client_h, int item_index, CItem* item
 	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
-// Dedicated gizon item change notify — replaces send_notify_msg for Notify::GizoneItemChange
+/// <summary>Sends Notify::GizoneItemChange for one inventory item, in its own packet layout.</summary>
+/// <tags>gizon, item upgrade, majestic</tags>
 void CGame::send_gizon_item_change(int client_h, int item_index, CItem* item)
 {
 	if (m_client_list[client_h] == nullptr) return;
@@ -6444,7 +6228,8 @@ void CGame::send_gizon_item_change(int client_h, int item_index, CItem* item)
 	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
-// Dedicated exchange item notify — replaces send_notify_msg for exchange item types
+/// <summary>Sends an exchange notify of the given type to to_h, describing one item and amount from from_h.</summary>
+/// <tags>exchange, trade</tags>
 void CGame::send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, int item_index, CItem* item, int amount)
 {
 	if (m_client_list[to_h] == nullptr) return;
@@ -6465,7 +6250,6 @@ void CGame::send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, i
 	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
-// 05/29/2004 - Hypnotoad - Purchase Dicount updated to take charisma into consideration
 
 void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
 {
@@ -6473,7 +6257,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 
 	if (m_client_list[to_h] == 0) return;
 
-	// !!! v1, v2, v3 DWORD .
 	switch (msg_type) {
 	case Notify::CurDurability:
 	{
@@ -6509,7 +6292,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// New 18/05/2004
 	case Notify::SpawnEvent:
 	{
 		hb::net::PacketNotifySpawnEvent pkt{};
@@ -6589,8 +6371,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// New 16/05/2004
-	//0xB4E2, 0xBEB
 	case Notify::SlateStatus:
 	{
 		hb::net::PacketNotifySimpleShort pkt{};
@@ -6601,7 +6381,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-		//0x0BE5, 0x0BE7, 0x0BE8, 0x0BEA
 	case Notify::Unknown0BE8:
 	case Notify::HeldenianTeleport:
 	case Notify::HeldenianEnd:
@@ -6636,7 +6415,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// New 07/05/2004
 	// Party Notify Msg's
 	case Notify::Party:
 		switch (v1) {
@@ -6693,7 +6471,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		}
 		break;
 
-	// New 06/05/2004
 	// Upgrade Notify Msg's
 	case Notify::ItemUpgradeFail:
 	{
@@ -6705,8 +6482,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// NOTE: Notify::ItemAttributeChange now uses send_item_attribute_change() directly
-	// NOTE: Notify::GizoneItemChange now uses send_gizon_item_change() directly
 	// v1 the majestic points left, v2 the reason (1: a point was just earned; the client shows "Item upgrade is
 	// possible."). Matches the client's HandleGizonItemUpgradeLeft (network_messages_items.cpp); before HH-0277 it
 	// was sent in the ItemAttributeChange layout, which put zeros where the reason is read.
@@ -6721,7 +6496,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// 2.06 - by KLKS
 	case Notify::ChangePlayMode:
 	{
 		hb::net::PacketNotifyChangePlayMode pkt{};
@@ -6734,7 +6508,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-	//New 11/05/2004
 	case Notify::grand_magic_result:
 	{
 		hb::net::PacketWriter writer;
@@ -6940,8 +6713,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// NOTE: Notify::set_exchange_item now uses send_exchange_item_notify() directly
-	// NOTE: Notify::OpenExchangeWindow now uses send_exchange_item_notify() directly
 
 	case Notify::NotFlagSpot:
 	{
@@ -7073,7 +6844,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// Crafting
 	case Notify::CraftingFail:		//reversed by Snoopy: 0x0BF1:
 	{
 		hb::net::PacketNotifyCraftingFail pkt{};
@@ -7237,7 +7007,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-	// New 10/05/2004 Changed
 	case Notify::WhisperModeOn:
 	case Notify::WhisperModeOff:
 	case Notify::PlayerNotOnGame:
@@ -7253,7 +7022,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 	break;
 
-	// New 06/05/2004
 	case Notify::ItemSold:
 	case Notify::ItemRepaired:
 	{
@@ -7266,7 +7034,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-	// New 06/05/2004
 	case Notify::RepairItemPrice:
 	case Notify::SellItemPrice:
 	{
@@ -7631,7 +7398,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 		break;
 	}
 
-	// State change failures
 	case Notify::StateChangeFailed:
 	case Notify::SettingFailed:
 	{
@@ -7712,14 +7478,13 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	case sock::Event::SocketError:
 	case sock::Event::CriticalError:
 	case sock::Event::SocketClosed:
-		// . Time Out  .
-		//delete_client(to_h, true, true);
 		return;
 	}
 }
 
-// Returns the npc_id of the one config row with this npc_type (and this side, unless side is -1).
-// No row, or more than one, returns -1 with a warning.
+/// <summary>Returns the npc_id of the one config row with this npc_type (and this side, unless side is -1).</summary>
+/// <tags>war, npc</tags>
+/// <remarks>No row, or more than one, returns -1 with a warning.</remarks>
 int CGame::find_npc_config_id(short npc_type, char side) const
 {
 	int found = -1;
@@ -7766,7 +7531,6 @@ bool CGame::init_npc_attr(class CNpc* npc, int npc_config_id, short sClass, char
 					npc->m_hp = m_npc_config_list[config_idx]->m_hp_min;
 				if (npc->m_hp <= 0) npc->m_hp = 1;
 
-				//50Cent - HP Bar
 				npc->m_max_hp = npc->m_hp;
 
 				npc->m_exp_dice_min = m_npc_config_list[config_idx]->m_exp_dice_min;
@@ -7930,10 +7694,6 @@ void CGame::toggle_combat_mode_handler(int client_h)
 
 }
 
-//  int CGame::client_motion_magic_handler(int client_h, short sX, short sY, char dir)
-//  description			:: checks if player is casting magic
-//  last updated		:: October 29, 2004; 6:51 PM; Hypnotoad
-//	return value		:: int
 
 void CGame::request_teleport_handler(int client_h, const char* data, const char* map_name, int dX, int dY)
 {
@@ -7978,7 +7738,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 
 	m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 
-	// Delete all summoned NPCs belonging to this player
 	for (int i = 0; i < MaxNpcs; i++)
 		if (m_npc_list[i] != 0) {
 			if ((m_npc_list[i]->m_is_summoned) &&
@@ -8014,7 +7773,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		}
 	}
 
-	// Crusade
 	if ((strcmp(m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (m_client_list[client_h]->m_locked_map_time > 0)) {
 		map_side = get_map_location_side(dest_map_name);
 		if (map_side > 3) map_side -= 2; // New 18/05/2004
@@ -8052,12 +7810,10 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 			std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
 			memcpy(m_client_list[client_h]->m_map_name, dest_map_name, 10);
 
-			// New 18/05/2004
 			send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
 				m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
 			m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
 
-			// send_msg_to_ls(ServerMsgId::RequestSavePlayerDataReply, client_h, false);  // !   .
 			m_client_list[client_h]->m_is_on_server_change = true;
 			m_client_list[client_h]->m_is_on_waiting_process = true;
 			return;
@@ -8067,7 +7823,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		switch (data[0]) {
 		case '0':
 		{
-			// Forced Recall.
 			std::memset(temp_map_name, 0, sizeof(temp_map_name));
 			if (memcmp(m_client_list[client_h]->m_location, "NONE", 4) == 0) {
 				strcpy(temp_map_name, "default");
@@ -8080,7 +7835,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 			}
 			else strcpy(temp_map_name, m_client_list[client_h]->m_location);
 
-			// Crusade
 			if ((strcmp(m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (m_client_list[client_h]->m_locked_map_time > 0)) {
 				is_locked_map_notify = true;
 				std::memset(temp_map_name, 0, sizeof(temp_map_name));
@@ -8108,12 +7862,10 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 				std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
 				memcpy(m_client_list[client_h]->m_map_name, temp_map_name, 10);
 
-				// New 18/05/2004
 				send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
 					m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
 				m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
 
-				// send_msg_to_ls(ServerMsgId::RequestSavePlayerDataReply, client_h, false); // !   .
 
 				m_client_list[client_h]->m_is_on_server_change = true;
 				m_client_list[client_h]->m_is_on_waiting_process = true;
@@ -8124,8 +7876,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 
 		case '1':
 		{
-			// Recall.     .
-			// if (memcmp(m_map_list[ m_client_list[client_h]->m_map_index ]->m_name, "resurr", 6) == 0) return;
 
 			std::memset(temp_map_name, 0, sizeof(temp_map_name));
 			if (memcmp(m_client_list[client_h]->m_location, "NONE", 4) == 0) {
@@ -8142,7 +7892,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 					else strcpy(temp_map_name, "elvfarm");
 				}
 			}
-			// Crusade
 			if ((strcmp(m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (m_client_list[client_h]->m_locked_map_time > 0)) {
 				is_locked_map_notify = true;
 				std::memset(temp_map_name, 0, sizeof(temp_map_name));
@@ -8171,12 +7920,10 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 				std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
 				memcpy(m_client_list[client_h]->m_map_name, temp_map_name, 10);
 
-				// New 18/05/2004
 				send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
 					m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
 				m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
 
-				// send_msg_to_ls(ServerMsgId::RequestSavePlayerDataReply, client_h, false); // !   .
 				m_client_list[client_h]->m_is_on_server_change = true;
 				m_client_list[client_h]->m_is_on_waiting_process = true;
 				return;
@@ -8186,7 +7933,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 
 		case '2':
 
-			// Crusade
 			if ((strcmp(m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (m_client_list[client_h]->m_locked_map_time > 0)) {
 				dX = -1;
 				dY = -1;
@@ -8207,12 +7953,10 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 				std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
 				memcpy(m_client_list[client_h]->m_map_name, temp_map_name, 10);
 
-				// New 18/05/2004
 				send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
 					m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
 				m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
 
-				// send_msg_to_ls(ServerMsgId::RequestSavePlayerDataReply, client_h, false); // !   .
 				m_client_list[client_h]->m_is_on_server_change = true;
 				m_client_list[client_h]->m_is_on_waiting_process = true;
 				return;
@@ -8228,15 +7972,12 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		}
 	}
 
-	// New 17/05/2004
 	set_playing_status(client_h);
-	// Set faction/identity status fields from player data
 	m_client_list[client_h]->m_status.pk = (m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.citizen = (m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.aresden = (m_client_list[client_h]->m_side == 1) ? 1 : 0;
 	m_client_list[client_h]->m_status.hunter = m_client_list[client_h]->m_is_player_civil ? 1 : 0;
 
-	// Crusade
 	if (is_locked_map_notify) send_notify_msg(0, client_h, Notify::LockedMap, m_client_list[client_h]->m_locked_map_time, 0, 0, m_client_list[client_h]->m_locked_map_name);
 
 	hb::net::PacketWriter writer;
@@ -8309,7 +8050,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 
 		m_client_list[client_h]->m_war_begin_time = GameClock::GetTimeMS();
 		m_client_list[client_h]->m_is_war_location = true;
-		// New 17/05/2004
 		check_force_recall_time(client_h);
 	}
 	else if ((memcmp(m_client_list[client_h]->m_location, "elv", 3) == 0) &&
@@ -8318,7 +8058,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		m_client_list[client_h]->m_war_begin_time = GameClock::GetTimeMS();
 		m_client_list[client_h]->m_is_war_location = true;
 
-		// New 17/05/2004
 		check_force_recall_time(client_h);
 	}
 	else {
@@ -8327,7 +8066,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		set_force_recall_time(client_h);
 	}
 
-	// No entering enemy shops
 	int mapside, mapside2;
 
 	mapside = get_map_location_side(m_map_list[m_client_list[client_h]->m_map_index]->m_name);
@@ -8358,17 +8096,12 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		}
 	}
 
-	// . v1.1
 	send_notify_msg(0, client_h, Notify::SafeAttackMode, 0, 0, 0, 0);
-	// v1.3
 	send_notify_msg(0, client_h, Notify::DownSkillIndexSet, m_client_list[client_h]->m_down_skill_index, 0, 0, 0);
-	// V1.3
 	send_notify_msg(0, client_h, Notify::ItemPosList, 0, 0, 0, 0);
-	// v1.4 
 	m_quest_manager->send_quest_contents(client_h);
 	m_quest_manager->check_quest_environment(client_h);
 
-	// v1.432
 	if (m_client_list[client_h]->m_special_ability_time == 0)
 		send_notify_msg(0, client_h, Notify::SpecialAbilityEnabled, 0, 0, 0, 0);
 
@@ -8383,7 +8116,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 			m_client_list[client_h]->m_construction_point = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = m_crusade_guid;
-			// ? GUID .  .
 			send_notify_msg(0, client_h, Notify::Crusade, (uint32_t)m_is_crusade_mode, 0, 0, 0, -1);
 		}
 		m_client_list[client_h]->m_var = 1;
@@ -8428,16 +8160,12 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		}
 	}
 
-	// v1.42
-	// 2002-7-4
 	if (memcmp(m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
 		hb::logger::log<log_channel::log_events>("Player '{}' entered map '{}'", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
 	}
 
-	// Crusade
 	send_notify_msg(0, client_h, Notify::ConstructionPoint, m_client_list[client_h]->m_construction_point, m_client_list[client_h]->m_war_contribution, 1, 0);
 
-	// v2.15
 	send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
 	if (m_is_heldenian_mode) {
@@ -8506,8 +8234,6 @@ void CGame::quit()
 	for(int i = 0; i < MaxNotifyMsgs; i++)
 		if (m_notice_msg_list[i] != 0) delete m_notice_msg_list[i];
 
-	//	for(int i = 0; i < DEF_MAXTELEPORTTYPE; i++)
-	//	if (m_pTeleportConfigList[i] != 0) delete m_pTeleportConfigList[i];
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
 		if (m_build_item_list[i] != 0) delete m_build_item_list[i];
@@ -8552,7 +8278,6 @@ bool CGame::check_level_up(int client_h)
 			if (m_client_list[client_h]->m_mag > CharPointLimit)      m_client_list[client_h]->m_mag = CharPointLimit;
 			if (m_client_list[client_h]->m_charisma > CharPointLimit) m_client_list[client_h]->m_charisma = CharPointLimit;
 
-			// New 17/05/2004
 			if (m_client_list[client_h]->m_level > 100)
 				if (m_client_list[client_h]->m_is_player_civil)
 					force_change_play_mode(client_h, true);
@@ -8578,7 +8303,6 @@ bool CGame::check_level_up(int client_h)
 
 	return false;
 }
-// 2003-04-14      ...
 void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 {
 	if (m_client_list[client_h] == 0) return;
@@ -8640,7 +8364,6 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 
 	hb::logger::log("Majestic stat upgrade: player={} cost={} STR={} VIT={} DEX={} INT={} MAG={} CHR={}", m_client_list[client_h]->m_char_name, majestic_cost, str, vit, dex, cInt, mag, cChar);
 
-	// Apply reductions
 	m_client_list[client_h]->m_gizon_item_upgrade_left -= majestic_cost;
 	m_client_list[client_h]->m_levelup_pool += total_reduction;
 
@@ -8651,7 +8374,6 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 	m_client_list[client_h]->m_mag -= mag;
 	m_client_list[client_h]->m_charisma -= cChar;
 
-	// Recalculate derived stats
 	health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::restore);
 	m_client_list[client_h]->m_mp = get_max_mp(client_h);
 	m_client_list[client_h]->m_sp = get_max_sp(client_h);
@@ -8661,12 +8383,13 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 	send_notify_msg(0, client_h, Notify::StateChangeSuccess, 0, 0, 0, 0);
 }
 
+/// <summary>Runs the tile teleport checks (player state, enemy town, force recall, tile, level) and records an approval for the RequestTeleport that follows.</summary>
+/// <tags>teleport, crusade, force recall</tags>
 void CGame::request_teleport_auth_handler(int client_h, const char* data)
 {
 	using namespace hb::shared::net;
 	using namespace hb::server::config;
 
-	// Basic player state validation (same checks as request_teleport_handler)
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) {
 		send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport not available");
@@ -8681,7 +8404,6 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 		return;
 	}
 
-	// Apocalypse recall-impossible map check
 	if ((m_map_list[m_client_list[client_h]->m_map_index]->m_is_recall_impossible) &&
 		(m_client_list[client_h]->m_is_killed == false) && (m_is_apocalypse_mode) && (m_client_list[client_h]->m_hp > 0)) {
 		send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
@@ -8706,7 +8428,6 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 		}
 	}
 
-	// Check teleport tile exists at current position
 	short sX = m_client_list[client_h]->m_x;
 	short sY = m_client_list[client_h]->m_y;
 	char dest_map_name[11]{};
@@ -8739,7 +8460,6 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 		}
 	}
 
-	// Look up destination map on this server
 	int dest_map_index = -1;
 	for (int i = 0; i < MaxMaps; i++) {
 		if (m_map_list[i] != 0 && memcmp(m_map_list[i]->m_name, dest_map_name, 10) == 0) {
@@ -8750,7 +8470,6 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 
 	// Destination map not on this server — still valid (server change), approve
 	if (dest_map_index >= 0 && !m_client_list[client_h]->m_is_gm_mode) {
-		// Check level limits on destination map (GMs bypass)
 		if (m_client_list[client_h]->m_level < m_map_list[dest_map_index]->m_level_requirement) {
 			char msg[128];
 			std::snprintf(msg, sizeof(msg), "You must be at least level %d to enter this area.",
@@ -8774,11 +8493,6 @@ void CGame::request_teleport_auth_handler(int client_h, const char* data)
 	send_notify_msg(0, client_h, Notify::TeleportApproved, 0, 0, 0, 0);
 }
 
-// 2003-04-21     ...
-//  bool CGame::check_magic_int(int client_h)  //another retarded korean function
-// desc		 ::     ... ...
-// return value ::  true   // ....dumbass koreans
-//  date		 :: 2003-04-21
 
 void CGame::level_up_settings_handler(int client_h, char* data, size_t msg_size)
 {
@@ -8810,7 +8524,6 @@ void CGame::level_up_settings_handler(int client_h, char* data, size_t msg_size)
 		return;
 	}
 
-	// Check if adding points would exceed the stat limit or be negative
 	if ((m_client_list[client_h]->m_str + str > CharPointLimit) || (str < 0))
 		return;
 
@@ -8832,7 +8545,6 @@ void CGame::level_up_settings_handler(int client_h, char* data, size_t msg_size)
 	total_setting = m_client_list[client_h]->m_str + m_client_list[client_h]->m_dex + m_client_list[client_h]->m_vit +
 		m_client_list[client_h]->m_int + m_client_list[client_h]->m_mag + m_client_list[client_h]->m_charisma;
 
-	// (  +   >   ) ..  ..      ..
 	if (total_setting + m_client_list[client_h]->m_levelup_pool > ((m_client_list[client_h]->m_level - 1) * m_levelup_stat_gain + m_base_stat_total))
 	{
 		m_client_list[client_h]->m_levelup_pool = (m_client_list[client_h]->m_level - 1) * m_levelup_stat_gain + m_base_stat_total - total_setting;
@@ -8844,7 +8556,6 @@ void CGame::level_up_settings_handler(int client_h, char* data, size_t msg_size)
 		return;
 	}
 
-	// (  +    D >   )  ..
 	if (total_setting + (str + vit + dex + cInt + mag + cChar) > ((m_client_list[client_h]->m_level - 1) * m_levelup_stat_gain + m_base_stat_total))
 	{
 		send_notify_msg(0, client_h, Notify::SettingFailed, 0, 0, 0, 0);
@@ -8860,10 +8571,8 @@ void CGame::level_up_settings_handler(int client_h, char* data, size_t msg_size)
 	m_client_list[client_h]->m_mag += mag;
 	m_client_list[client_h]->m_charisma += cChar;
 
-	// Recalculate item effects and weapon swing speed after stat changes
 	m_item_manager->calc_total_item_effect(client_h, -1, false);
 
-	// Recalculate weapon swing speed (m_status.attack_delay)
 	short weapon_index = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
 	if (weapon_index == -1)
 		weapon_index = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
@@ -8914,7 +8623,6 @@ void CGame::request_civil_right_handler(int client_h, char* data)
 		strcpy(m_client_list[client_h]->m_location, m_map_list[m_client_list[client_h]->m_map_index]->m_location_name);
 	}
 
-	// Side
 	if (memcmp(m_client_list[client_h]->m_location, "are", 3) == 0)
 		m_client_list[client_h]->m_side = 1;
 
@@ -8939,11 +8647,7 @@ void CGame::request_civil_right_handler(int client_h, char* data)
 	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
-// 05/21/2004 - Hypnotoad - send player to jail
 
-// 05/17/2004 - Hypnotoad - register pk log
-// 05/22/2004 - Hypnotoad - register in pk log
-// 05/29/2004 - Hypnotoad - Limits some items from not dropping
 
 int CGame::calc_max_load(int client_h)
 {
@@ -9030,7 +8734,6 @@ void CGame::restore_player_characteristics(int client_h)
 	if (to_be_restored_point == 0) return;
 
 	if (to_be_restored_point > 0) {
-		// to_be_restored_point   .
 		while (1) {
 			flag = false;
 
@@ -9069,7 +8772,6 @@ void CGame::restore_player_characteristics(int client_h)
 			if (to_be_restored_point <= 0) break;
 		}
 
-		// max, Str max/2   .
 		max = m_client_list[client_h]->m_skill_mastery[5];
 
 		if (m_client_list[client_h]->m_str < (max / 2)) {
@@ -9085,7 +8787,6 @@ void CGame::restore_player_characteristics(int client_h)
 			}
 		}
 
-		// max, Dex max/2   .
 		iA = m_client_list[client_h]->m_skill_mastery[7];
 		iB = m_client_list[client_h]->m_skill_mastery[8];
 		if (iA > iB)
@@ -9109,7 +8810,6 @@ void CGame::restore_player_characteristics(int client_h)
 			}
 		}
 
-		// max, Int max/2   .
 		max = m_client_list[client_h]->m_skill_mastery[19];
 
 		if (m_client_list[client_h]->m_int < (max / 2)) {
@@ -9125,7 +8825,6 @@ void CGame::restore_player_characteristics(int client_h)
 			}
 		}
 
-		// max, Mag max/2   .
 		iA = m_client_list[client_h]->m_skill_mastery[3];
 		iB = m_client_list[client_h]->m_skill_mastery[4];
 		if (iA > iB)
@@ -9205,7 +8904,6 @@ void CGame::restore_player_characteristics(int client_h)
 		}
 	}
 	else {
-		// .   . to_be_restored_point !
 
 		while (1) {
 			flag = false;
@@ -9506,7 +9204,6 @@ void CGame::calc_exp_stock(int client_h)
 	if (m_client_list[client_h] == 0) return;
 	if (m_client_list[client_h]->m_is_init_complete == false) return;
 	if (m_client_list[client_h]->m_exp_stock <= 0) return;
-	//if ((m_client_list[client_h]->m_level >= m_max_level) && (m_client_list[client_h]->m_exp >= m_level_exp_table[m_max_level])) return;
 
 	if (m_map_list[m_client_list[client_h]->m_map_index]->m_type == smap::MapType::NoPenaltyNoReward) {
 		m_client_list[client_h]->m_exp_stock = 0;
@@ -9524,7 +9221,6 @@ void CGame::calc_exp_stock(int client_h)
 	}
 
 	if ((is_level_up) && (m_client_list[client_h]->m_level <= 5)) {
-		// Gold .  1~5 100 Gold .
 		item = new CItem;
 		if (m_item_manager->init_item_attr(item, hb::shared::item::ItemId::Gold) == false) {
 			delete item;
@@ -9535,7 +9231,6 @@ void CGame::calc_exp_stock(int client_h)
 	}
 
 	if ((is_level_up) && (m_client_list[client_h]->m_level > 5) && (m_client_list[client_h]->m_level <= 20)) {
-		// Gold .  5~20 300 Gold .
 		item = new CItem;
 		if (m_item_manager->init_item_attr(item, hb::shared::item::ItemId::Gold) == false) {
 			delete item;
@@ -9606,7 +9301,6 @@ void CGame::weather_processor()
 			else {
 				if (dice(1, 300) == 13) {
 					m_map_list[i]->m_weather_status = static_cast<char>(dice(1, 3)); //This looks better or else we only get snow :(
-					//m_map_list[i]->m_weather_status = dice(1,3)+3; <- This original code looks fucked
 					m_map_list[i]->m_weather_start_time = time;
 					m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * dice(1, 7);
 				}
@@ -9714,9 +9408,7 @@ void CGame::force_disconnect_account(char* account_name, uint16_t count)
 		if ((m_client_list[i] != 0) && (hb_strnicmp(m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
 			hb::logger::log("Client {}: force disconnect char={} account={} count={}", i, m_client_list[i]->m_char_name, m_client_list[i]->m_account_name, count);
 
-			//delete_client(i, true, true);
 
-			//v1.4312
 			send_notify_msg(0, i, Notify::ForceDisconn, count, 0, 0, 0);
 		}
 }
@@ -9737,11 +9429,8 @@ bool CGame::on_close()
 	return false;
 }
 
-// 05/24/2004 - Hypnotoad - Hammer and Wand train to 100% fixed
 
-//Hero Code by Zabuza
 
-// New 14/05/2004
 
 int CGame::get_max_hp(int client_h)
 {
@@ -9753,7 +9442,6 @@ int CGame::get_max_hp(int client_h)
 		hb::shared::calc::str{(double)m_client_list[client_h]->m_str},
 		hb::shared::calc::angelic_str{(double)m_client_list[client_h]->m_angelic_str});
 
-	// Apply side effect reduction if active
 	if (m_client_list[client_h]->m_side_effect_max_hp_down != 0)
 		ret = ret - (ret / m_client_list[client_h]->m_side_effect_max_hp_down);
 
@@ -9805,7 +9493,8 @@ void CGame::get_map_initial_point(int map_index, short* pX, short* pY, char* pla
 	*pY = static_cast<short>(list[index].y);
 }
 
-// MODERNIZED: New function that polls login client socket instead of handling window messages
+/// <summary>Polls one login connection's socket for its message on the game thread and handles it.</summary>
+/// <tags>login, connection</tags>
 void CGame::on_login_client_socket_event(int login_client_h)
 {
 	int ret;
@@ -9874,7 +9563,6 @@ void CGame::delete_login_client(int h)
 	_lclients[h] = nullptr;
 }
 
-// 3.51 - 05/17/2004 - Hypnotoad/[KLKS] - Monster Special Abilities
 char CGame::get_special_ability(int kind_sa)
 {
 	char sa;
@@ -9911,7 +9599,6 @@ char CGame::get_special_ability(int kind_sa)
 		break;
 
 	case 4:
-		// no linked Npc
 		switch (dice(1, 3)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
@@ -9930,7 +9617,6 @@ char CGame::get_special_ability(int kind_sa)
 		break;
 
 	case 6:
-		// no linked Npc
 		switch (dice(1, 3)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
@@ -9960,7 +9646,6 @@ char CGame::get_special_ability(int kind_sa)
 		break;
 
 	case 9:
-		// no linked Npc
 		sa = static_cast<char>(dice(1, 8)); // All abilities available
 		break;
 	}
@@ -9994,7 +9679,6 @@ void CGame::check_special_event(int client_h)
 			if (m_item_manager->add_client_item_list(client_h, item, &erase_req)) {
 				if (m_client_list[client_h]->m_cur_weight_load < 0) m_client_list[client_h]->m_cur_weight_load = 0;
 
-				// testcode  .
 				hb::logger::log<log_channel::events>("get MemorialRing : Char({})", m_client_list[client_h]->m_char_name);
 
 				item->set_touch_effect_type(TouchEffectType::UniqueOwner);
@@ -10097,7 +9781,6 @@ void CGame::request_restart_handler(int client_h)
 		std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
 
 		if (strcmp(m_client_list[client_h]->m_location, "NONE") == 0) {
-			// default .
 			strcpy(m_client_list[client_h]->m_map_name, "default");
 		}
 		else {
@@ -10114,7 +9797,6 @@ void CGame::request_restart_handler(int client_h)
 						m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
 					}
 				}
-				// v2.16 2002-5-31
 				if (strcmp(tmp_map, "elvine") == 0) {
 					memcpy(m_client_list[client_h]->m_map_name, "elvjail", 7);
 					strcpy(m_client_list[client_h]->m_locked_map_name, "elvjail");
@@ -10155,7 +9837,6 @@ void CGame::request_restart_handler(int client_h)
 
 		std::memset(tmp_map, 0, sizeof(tmp_map));
 		strcpy(tmp_map, m_client_list[client_h]->m_map_name);
-		// !!! request_teleport_handler m_map_name
 		request_teleport_handler(client_h, "2   ", tmp_map, -1, -1);
 	}
 }
@@ -10164,7 +9845,6 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 {
 	if (m_client_list[client_h] == 0) return;
 	if (!m_is_shop_data_available) {
-		// No shop data configured
 		return;
 	}
 
@@ -10173,20 +9853,16 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 
 	int16_t npc_config_id = req->npcConfigId;
 
-	// Look up shop ID for this NPC config ID
 	auto mappingIt = m_npc_shop_mappings.find(static_cast<int>(npc_config_id));
 	if (mappingIt == m_npc_shop_mappings.end()) {
-		// No shop configured for this NPC config ID
 		hb::logger::log("Shop request for NPC config {} - no shop mapping found", npc_config_id);
 		return;
 	}
 
 	int shop_id = mappingIt->second;
 
-	// get shop data
 	auto shopIt = m_shop_data.find(shop_id);
 	if (shopIt == m_shop_data.end() || shopIt->second.item_ids.empty()) {
-		// Shop exists in mapping but has no items
 		hb::logger::log("Shop request for NPC config {}, shop {} - no items found", npc_config_id, shop_id);
 		return;
 	}
@@ -10197,8 +9873,6 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 		itemCount = hb::net::MAX_SHOP_ITEMS;
 	}
 
-	// Build response packet
-	// Header + array of int16_t item IDs
 	size_t packetSize = sizeof(hb::net::PacketShopResponseHeader) + (itemCount * sizeof(int16_t));
 	char* resp_data = new char[packetSize];
 	std::memset(resp_data, 0, packetSize);
@@ -10210,13 +9884,11 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 	resp->shopId = static_cast<int16_t>(shop_id);
 	resp->itemCount = itemCount;
 
-	// Copy item IDs after header
 	int16_t* item_ids = reinterpret_cast<int16_t*>(resp_data + sizeof(hb::net::PacketShopResponseHeader));
 	for (uint16_t i = 0; i < itemCount; i++) {
 		item_ids[i] = shop.item_ids[i];
 	}
 
-	// Send to client
 	m_client_list[client_h]->m_socket->send_msg(resp_data, static_cast<uint32_t>(packetSize));
 
 	hb::logger::log("Sent shop contents: NPC config {}, shop {}, {} items", npc_config_id, shop_id, itemCount);
@@ -10236,7 +9908,6 @@ void CGame::join_party_handler(int client_h, int v1, const char* member_name)
 		break;
 
 	case 1:
-		//testcode
 		hb::logger::log("Party join request: player={}({}) party={} status={} target={} name={}", m_client_list[client_h]->m_char_name, client_h, m_client_list[client_h]->m_party_id, m_client_list[client_h]->m_party_status, m_client_list[client_h]->m_req_join_party_client_h, m_client_list[client_h]->m_req_join_party_name);
 
 		if ((m_client_list[client_h]->m_party_id != 0) || (m_client_list[client_h]->m_party_status != PartyStatus::Null)) {
@@ -10244,7 +9915,6 @@ void CGame::join_party_handler(int client_h, int v1, const char* member_name)
 			m_client_list[client_h]->m_req_join_party_client_h = 0;
 			std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
 			m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			//testcode
 			hb::logger::log("Party join rejected (reason 1)");
 			return;
 		}
@@ -10253,19 +9923,15 @@ void CGame::join_party_handler(int client_h, int v1, const char* member_name)
 			if ((m_client_list[i] != 0) && (hb_stricmp(m_client_list[i]->m_char_name, member_name) == 0)) {
 				if (m_client_list[i]->m_appearance.is_walking) {
 					send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-					//testcode
 					hb::logger::log("Party join rejected (reason 2)");
 				}
 				else if (m_client_list[i]->m_side != m_client_list[client_h]->m_side) {
 					send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-					//testcode
 					hb::logger::log("Party join rejected (reason 3)");
 				}
 				else if (m_client_list[i]->m_party_status == PartyStatus::Processing) {
 					send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-					//testcode
 					hb::logger::log("Party join rejected (reason 4)");
-					//testcode
 					hb::logger::log("Party join rejected: client={} party={} name={}", i, m_client_list[i]->m_party_id, m_client_list[i]->m_req_join_party_name);
 
 					m_client_list[client_h]->m_req_join_party_client_h = 0;
@@ -10351,7 +10017,6 @@ void CGame::update_map_sector_info()
 			m_map_list[i]->m_top_elvine_sector_x = m_map_list[i]->m_top_elvine_sector_y = m_map_list[i]->m_top_monster_sector_x = m_map_list[i]->m_top_monster_sector_y = 0;
 			m_map_list[i]->m_top_player_sector_x = m_map_list[i]->m_top_player_sector_y = 0;
 
-			// TempSectorInfo   SectorInfo   TempSectorInfo .
 			for(int ix = 0; ix < smap::MaxSectors; ix++)
 				for(int iy = 0; iy < smap::MaxSectors; iy++) {
 					if (m_map_list[i]->m_temp_sector_info[ix][iy].neutral_activity > max_neutral_activity) {
@@ -10385,10 +10050,8 @@ void CGame::update_map_sector_info()
 					}
 				}
 
-			// TempSectorInfo .
 			m_map_list[i]->clear_temp_sector_info();
 
-			// Sector Info
 			if (m_map_list[i]->m_top_neutral_sector_x > 0) m_map_list[i]->m_sector_info[m_map_list[i]->m_top_neutral_sector_x][m_map_list[i]->m_top_neutral_sector_y].neutral_activity++;
 			if (m_map_list[i]->m_top_aresden_sector_x > 0) m_map_list[i]->m_sector_info[m_map_list[i]->m_top_aresden_sector_x][m_map_list[i]->m_top_aresden_sector_y].aresden_activity++;
 			if (m_map_list[i]->m_top_elvine_sector_x > 0) m_map_list[i]->m_sector_info[m_map_list[i]->m_top_elvine_sector_x][m_map_list[i]->m_top_elvine_sector_y].elvine_activity++;
@@ -10418,7 +10081,6 @@ void CGame::aging_map_sector_info()
 		}
 }
 
-// New 14/05/2004 Changed
 
 void CGame::check_connection_handler(int client_h, char* data, std::size_t msg_size, bool already_responded)
 {
@@ -10517,8 +10179,6 @@ void CGame::remove_client_short_cut(int client_h)
 			break;
 		}
 
-	//m_client_shortcut[i] = m_client_shortcut[m_total_clients+1];
-	//m_client_shortcut[m_total_clients+1] = 0;
 	for(int i = 0; i < MaxClients; i++)
 		if ((m_client_shortcut[i] == 0) && (m_client_shortcut[i + 1] != 0)) {
 			m_client_shortcut[i] = m_client_shortcut[i + 1];
@@ -10558,7 +10218,6 @@ int CGame::get_map_location_side(char* map_name)
 	return 0;
 }
 
-//ArchAngel Function
 
 void CGame::request_change_play_mode(int client_h)
 {
@@ -10642,7 +10301,6 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	if (m_client_list[client_h] == nullptr) return false;
 	if (dest_map == nullptr) return false;
 
-	// Find destination map index
 	int dest_map_index = -1;
 	for (int i = 0; i < MaxMaps; i++)
 	{
@@ -10654,13 +10312,11 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	}
 	if (dest_map_index == -1) return false;
 
-	// Remove from current location
 	m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 	m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(13, client_h, hb::shared::owner_class::Player,
 		m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
 	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
-	// Update position and map
 	m_client_list[client_h]->m_x = dest_x;
 	m_client_list[client_h]->m_y = dest_y;
 	m_client_list[client_h]->m_map_index = static_cast<char>(dest_map_index);
@@ -10670,7 +10326,6 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	// Always send full INITDATA — same pattern as request_teleport_handler RTH_NEXTSTEP.
 	// Even same-map teleports need INITDATA so the client reinitializes its view.
 	set_playing_status(client_h);
-	// Set faction/identity status fields from player data
 	m_client_list[client_h]->m_status.pk = (m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.citizen = (m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.aresden = (m_client_list[client_h]->m_side == 1) ? 1 : 0;
@@ -10732,8 +10387,6 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	return true;
 }
 
-// New 07/05/2004
-// Item Logging
 
 void CGame::get_exp(int client_h, uint32_t exp, bool is_attacker_own)
 {
@@ -10761,17 +10414,13 @@ void CGame::get_exp(int client_h, uint32_t exp, bool is_attacker_own)
 		}
 	}
 
-	//Check for party status, else give exp to player
 	if ((m_client_list[client_h]->m_party_id != 0) && (m_client_list[client_h]->m_party_status == PartyStatus::Confirm)) {
-		//Only divide exp if >= 1 person 
 		if (m_party_info[m_client_list[client_h]->m_party_id].total_members > 0) {
 
-			//Calc total ppl in party
 			total_party_members = 0;
 			for(int i = 0; i < m_party_info[m_client_list[client_h]->m_party_id].total_members; i++) {
 				iH = m_party_info[m_client_list[client_h]->m_party_id].index[i];
 				if ((m_client_list[iH] != 0) && (m_client_list[iH]->m_hp > 0)) {
-					//Newly added, Only players on same map get exp :}
 					if ((strlen(m_map_list[m_client_list[iH]->m_map_index]->m_name)) == (strlen(m_map_list[m_client_list[client_h]->m_map_index]->m_name))) {
 						if (memcmp(m_map_list[m_client_list[iH]->m_map_index]->m_name, m_map_list[m_client_list[client_h]->m_map_index]->m_name, strlen(m_map_list[m_client_list[client_h]->m_map_index]->m_name)) == 0) {
 							total_party_members++;
@@ -10780,13 +10429,11 @@ void CGame::get_exp(int client_h, uint32_t exp, bool is_attacker_own)
 				}
 			}
 
-			//Check for party bug
 			if (total_party_members > hb::shared::limits::MaxPartyMembers) {
 				hb::logger::error<log_channel::events>("Party bug: member count {} exceeds limit", total_party_members);
 				total_party_members = hb::shared::limits::MaxPartyMembers;
 			}
 
-			//Figure out how much exp a player gets
 			v1 = (double)exp;
 			v2 = v1;
 
@@ -10798,7 +10445,6 @@ void CGame::get_exp(int client_h, uint32_t exp, bool is_attacker_own)
 			v3 = v2 + 5.0e-1;
 			unit_value = (uint32_t)v3;
 
-			//Divide exp among party members
 			for(int i = 0; i < total_party_members; i++) {
 
 				iH = m_party_info[m_client_list[client_h]->m_party_id].index[i];
@@ -10817,11 +10463,8 @@ void CGame::get_exp(int client_h, uint32_t exp, bool is_attacker_own)
 	}
 }
 
-// New 12/05/2004
 
-// New 16/05/2004
 
-// New 18/05/2004
 void CGame::set_playing_status(int client_h)
 {
 	char map_name[11], location[11];
@@ -10913,7 +10556,6 @@ void CGame::show_version(int client_h)
 
 }
 
-// v2.14 05/22/2004 - Hypnotoad - adds pk log
 void CGame::request_resurrect_player(int client_h, bool resurrect)
 {
 	short sX, sY;
@@ -10945,19 +10587,14 @@ void CGame::request_resurrect_player(int client_h, bool resurrect)
 	hb::logger::log("Resurrect Player! {}", m_client_list[client_h]->m_char_name);
 
 	m_client_list[client_h]->m_is_killed = false;
-	// Player's HP becomes half of the Max HP.
 	health::set(*this, health::player(client_h), get_max_hp(client_h) / 2, hp_cause::revive);
-	// Player's MP
 	m_client_list[client_h]->m_mp = get_max_mp(client_h);
-	// Player's SP
 	m_client_list[client_h]->m_sp = get_max_sp(client_h);
 	send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
-	// Player's Hunger
 	m_client_list[client_h]->m_hunger_status = 100;
 
 	m_client_list[client_h]->m_is_being_resurrected = false;
 
-	// !!! request_teleport_handler m_map_name
 	request_teleport_handler(client_h, "2   ", m_client_list[client_h]->m_map_name, m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
 }
 
@@ -10973,20 +10610,15 @@ void CGame::on_timer(char type)
 		check_day_or_night_mode();
 		m_game_time_2 += 1000;
 		if (time - m_game_time_2 > 1000) m_game_time_2 = time;
-		// v1.41
 
-		// v1.41
 		if (m_is_game_started == false) {
 			on_start_game_signal();
 			m_is_game_started = true;
 
-			// initialize EntityManager now that maps are loaded
 			if (m_entity_manager != NULL) {
-				// EntityManager owns the entity array now, just set maps and game reference
 				m_entity_manager->set_map_list(m_map_list, MaxMaps);
 				m_entity_manager->set_game(this);
 
-	// initialize Gathering Managers
 	m_fishing_manager = new FishingManager();
 	m_fishing_manager->set_game(this);
 	m_mining_manager = new MiningManager();
@@ -11019,7 +10651,6 @@ void CGame::on_timer(char type)
 	m_status_effect_manager->set_game(this);
 			}
 
-			// initialize Gathering Managers
 			if (m_fishing_manager != nullptr) {
 				m_fishing_manager->set_game(this);
 			}
@@ -11063,7 +10694,6 @@ void CGame::on_timer(char type)
 		m_game_time_6 += 1000;
 		if (time - m_game_time_6 > 1000) m_game_time_6 = time;
 
-		// v2.05
 		if (m_final_shutdown_count != 0) {
 			m_final_shutdown_count--;
 			hb::logger::log("Final shutdown countdown: {}", m_final_shutdown_count);
@@ -11087,7 +10717,6 @@ void CGame::on_timer(char type)
 	}
 
 	if ((time - m_game_time_4) > 600) {
-		// Use EntityManager for spawn generation
 		if (m_entity_manager != NULL)
 			m_entity_manager->process_spawns();
 
@@ -11108,7 +10737,6 @@ void CGame::on_timer(char type)
 		m_fishing_manager->fish_generator();
 		m_war_manager->send_collected_mana();
 		m_war_manager->crusade_war_starter();
-		//ApocalypseStarter();
 		m_war_manager->apocalypse_ender();
 		m_fishing_manager->m_fish_time += 5000;
 		if (time - m_fishing_manager->m_fish_time > 5000) m_fishing_manager->m_fish_time = time;
@@ -11120,7 +10748,6 @@ void CGame::on_timer(char type)
 		if (time - m_weather_time > 1000 * 20) m_weather_time = time;
 	}
 
-	// Periodic equipment validation — catches cascading invalidations
 	if ((time - m_equip_validation_time) > 10000)
 	{
 		for (int i = 1; i < MaxClients; i++)
@@ -11136,14 +10763,12 @@ void CGame::on_timer(char type)
 	if ((m_heldenian_running) && (m_is_heldenian_mode)) {
 		m_war_manager->set_heldenian_mode();
 	}
-	// Scheduled shutdown: send milestone notifications, then begin disconnect
 	if (m_shutdown_start_time != 0 && !m_on_exit_process)
 	{
 		uint32_t elapsed_ms = time - m_shutdown_start_time;
 
 		if (elapsed_ms >= m_shutdown_delay_ms)
 		{
-			// Delay elapsed — save and begin disconnect sequence
 			hb::logger::log("Scheduled shutdown delay elapsed, beginning disconnect sequence...");
 			save_all_players();
 			m_on_exit_process = true;
@@ -11152,7 +10777,6 @@ void CGame::on_timer(char type)
 		}
 		else
 		{
-			// Check if we've crossed a milestone
 			uint32_t remaining_ms = m_shutdown_delay_ms - elapsed_ms;
 			int remaining_sec = static_cast<int>(remaining_ms / 1000);
 
@@ -11235,11 +10859,8 @@ void CGame::on_start_game_signal()
 
 }
 
-// New 12/05/2004 Changed
 
-//HBest force recall start code
 
-//HBest force recall code
 
 void CGame::set_force_recall_time(int client_h)
 {
@@ -11249,7 +10870,6 @@ void CGame::set_force_recall_time(int client_h)
 	if (m_client_list[client_h] == 0) return;
 
 	if (m_client_list[client_h]->m_time_left_force_recall == 0) {
-		// war_period .
 
 		if (m_force_recall_time > 0) {
 			m_client_list[client_h]->m_time_left_force_recall = 20 * m_force_recall_time;
@@ -11302,11 +10922,9 @@ void CGame::check_force_recall_time(int client_h)
 	if (m_client_list[client_h] == 0) return;
 
 	if (m_client_list[client_h]->m_time_left_force_recall == 0) {
-		// has admin set a recall time ??
 		if (m_force_recall_time > 0) {
 			m_client_list[client_h]->m_time_left_force_recall = m_force_recall_time * 20;
 		}
-		// use standard recall time calculations
 		else {
 			SysTime = hb::time::local_time::now();
 			switch (SysTime.day_of_week) {
@@ -11321,11 +10939,9 @@ void CGame::check_force_recall_time(int client_h)
 		}
 	}
 	else {
-		// has admin set a recall time ??
 		if (m_force_recall_time > 0) {
 			iTL_ = m_force_recall_time * 20;
 		}
-		// use standard recall time calculations
 		else {
 			SysTime = hb::time::local_time::now();
 			switch (SysTime.day_of_week) {
@@ -11376,7 +10992,6 @@ int ITEMSPREAD_FIEXD_COORD[25][2] =
 	{ 2, -2},
 };
 
-//New Changed 11/05/2004
 
 bool CGame::register_map(char* name)
 {
@@ -11422,7 +11037,6 @@ bool CGame::register_map(char* name)
 	return false;
 }
 
-//New Changed 11/05/2004
 
 void CGame::show_client_msg(int client_h, char* pMsg)
 {
@@ -11450,17 +11064,11 @@ at the start of client move handler check if the switch is true
 if it is not true add 1 warning, if the warning reaches 3
 delete client and log him, if the true switch
 */
-//and when a client walks into a map with dynamic portal
-//[KLKS] - [Pretty Good Coders] says:
-//u gotta inform it
-//[KLKS] - [Pretty Good Coders] says:
-//or else they wont see it
 
 /*void CGame::OpenApocalypseGate(int client_h)
 {
 	if (m_client_list[client_h] == 0) return;
 
-	//m_map_list[m_client_list[client_h]->m_map_index]->m_total_alive_object;
 	send_notify_msg(0, client_h, Notify::ApocGateOpen, 95, 31, 0, m_client_list[client_h]->m_map_name);
 }*/
 
@@ -11607,7 +11215,6 @@ void CGame::reload_color_palette()
 	}
 }*/
 
-// New 06/05/2004
 // Party Code
 void CGame::request_create_party_handler(int client_h)
 {
@@ -11633,7 +11240,6 @@ void CGame::request_create_party_handler(int client_h)
 	hb::logger::log("Party create request: client={}", client_h);
 }
 
-// Last Updated October 28, 2004 - 3.51 translation
 void CGame::party_operation_result_handler(char* data)
 {
 	char name[12];
@@ -11772,7 +11378,6 @@ void CGame::party_operation_result_create(int client_h, char* name, int result, 
 			if (m_party_info[m_client_list[client_h]->m_party_id].index[i] == 0) {
 				m_party_info[m_client_list[client_h]->m_party_id].index[i] = client_h;
 				m_party_info[m_client_list[client_h]->m_party_id].total_members++;
-				//testcode
 				hb::logger::log("Party {}: member {} added, total={}", m_client_list[client_h]->m_party_id, client_h, m_party_info[m_client_list[client_h]->m_party_id].total_members);
 				break;
 			}
@@ -11793,7 +11398,6 @@ void CGame::party_operation_result_create(int client_h, char* name, int result, 
 	}
 }
 
-// Last Updated October 28, 2004 - 3.51 translation
 void CGame::party_operation_result_join(int client_h, char* name, int result, int party_id)
 {
 	
@@ -11844,7 +11448,6 @@ void CGame::party_operation_result_join(int client_h, char* name, int result, in
 void CGame::party_operation_result_dismiss(int client_h, char* name, int result, int party_id)
 {
 	
-	// client_h     .
 
 	switch (result) {
 	case 0:
@@ -11852,7 +11455,6 @@ void CGame::party_operation_result_dismiss(int client_h, char* name, int result,
 
 	case 1:
 		if (client_h == 0) {
-			// client_h  NULL        .
 			for(int i = 1; i < MaxClients; i++)
 				if ((m_client_list[i] != 0) && (hb_stricmp(m_client_list[i]->m_char_name, name) == 0)) {
 					client_h = i;
@@ -11863,7 +11465,6 @@ void CGame::party_operation_result_dismiss(int client_h, char* name, int result,
 				if (m_party_info[party_id].index[i] == client_h) {
 					m_party_info[party_id].index[i] = 0;
 					m_party_info[party_id].total_members--;
-					//testcode
 					hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_party_info[party_id].total_members);
 					break;
 				}
@@ -11899,7 +11500,6 @@ void CGame::party_operation_result_dismiss(int client_h, char* name, int result,
 			if (m_party_info[party_id].index[i] == client_h) {
 				m_party_info[party_id].index[i] = 0;
 				m_party_info[party_id].total_members--;
-				//testcode
 				hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_party_info[party_id].total_members);
 				break;
 			}
@@ -11935,7 +11535,6 @@ void CGame::party_operation_result_delete(int party_id)
 			m_client_list[i]->m_party_id = 0;
 			m_client_list[i]->m_party_status = PartyStatus::Null;
 			m_client_list[i]->m_req_join_party_client_h = 0;
-			//testcode
 			hb::logger::log("Notify delete party: {}", i);
 		}
 }
@@ -12024,7 +11623,6 @@ void CGame::request_accept_join_party_handler(int client_h, int result)
 		}
 
 		send_notify_msg(0, iH, Notify::Party, 7, 0, 0, 0);
-		//testcode
 		hb::logger::log("Party join reject(3) ClientH:{} ID:{}", iH, m_client_list[iH]->m_party_id);
 
 		m_client_list[iH]->m_party_id = 0;
@@ -12091,7 +11689,6 @@ void CGame::request_accept_join_party_handler(int client_h, int result)
 		else {
 			iH = m_client_list[client_h]->m_req_join_party_client_h;
 
-			// NULL  .
 			if ((m_client_list[iH] != 0) && (m_client_list[iH]->m_req_join_party_client_h == client_h) &&
 				(hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) == 0)) {
 				m_client_list[iH]->m_req_join_party_client_h = 0;
@@ -12111,7 +11708,6 @@ void CGame::party_operation(char* data)
 {
 	char name[12], msg_data[120]{};
 
-	// Read the incoming payload as PartyOpPayload (superset of all request types)
 	const auto& req = *reinterpret_cast<const hb::net::PartyOpPayload*>(data);
 	uint16_t request_type = req.op_type;
 	int gsch = static_cast<int>(req.client_h);
@@ -12295,23 +11891,16 @@ void CGame::party_operation(char* data)
 		}
 		}
 		}
-	//catch(...)
 	{
 
 	}
 }*/
 
-// October 19, 2004 - 3.51 translated
 
-// October 19, 2004 - 3.51 translated
 
-// October 19, 2004 - 3.51 translated
 
-// October 19, 2004 - 3.51 translated
 
-// October 19, 2004 - 3.51 translated
 
-// October 19,2004 - 3.51 translated
 
 /*
 void CGame::StormBringer(int client_h, short dX, short dY)
@@ -12320,7 +11909,6 @@ void CGame::StormBringer(int client_h, short dX, short dY)
 	short owner, appr2, attacker_weapon;
 	int  damage, temp, v1, v2, v3;
 
-	//ArchAngel Fix
 
 	if (m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)] != -1) {
 		m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
@@ -12533,7 +12121,6 @@ void CGame::force_recall_process() {
 	for(int i = 1; i < MaxClients; i++) {
 		if (m_client_list[i] != 0) {
 			if (m_client_list[i]->m_is_init_complete) {
-				//force recall in enemy buidlings at crusade
 				map_side = get_map_location_side(m_map_list[m_client_list[i]->m_map_index]->m_name);
 				if ((memcmp(m_client_list[i]->m_location, "are", 3) == 0) && (map_side == 2) && (m_is_crusade_mode)) {
 					request_teleport_handler(i, "2   ", "aresden", -1, -1);
@@ -12542,7 +12129,6 @@ void CGame::force_recall_process() {
 					request_teleport_handler(i, "2   ", "elvine", -1, -1);
 				}
 
-				//remove mim in building
 				if ((memcmp(m_map_list[m_client_list[i]->m_map_index]->m_name, "wrhus", 5) == 0)
 					|| (strcmp(m_map_list[m_client_list[i]->m_map_index]->m_name, "gshop_1") == 0)
 					|| (strcmp(m_map_list[m_client_list[i]->m_map_index]->m_name, "bsmith_1") == 0)
@@ -12557,7 +12143,6 @@ void CGame::force_recall_process() {
 					|| (memcmp(m_map_list[m_client_list[i]->m_map_index]->m_name, "wzdtwr", 6) == 0)
 					|| (memcmp(m_map_list[m_client_list[i]->m_map_index]->m_name, "gldhall", 7) == 0))
 				{
-					//m_status_effect_manager->set_illusion_flag(i, hb::shared::owner_class::Player, false);
 					if (m_client_list[i]->m_status.illusion_movement) {
 						m_status_effect_manager->set_illusion_movement_flag(i, hb::shared::owner_class::Player, false);
 						m_delay_event_manager->remove_from_delay_event_list(i, hb::shared::owner_class::Player, hb::shared::magic::Confuse);
@@ -12565,7 +12150,6 @@ void CGame::force_recall_process() {
 					}
 				}
 			}
-			//check gizon errors
 			if (m_client_list[i]->m_level < m_max_level) {
 				if (m_client_list[i]->m_gizon_item_upgrade_left > 0) {
 					m_client_list[i]->m_gizon_item_upgrade_left = 0;
@@ -12575,7 +12159,6 @@ void CGame::force_recall_process() {
 	}
 }
 
-//in stat change, check skillpoints
 
 bool CGame::is_enemy_zone(int i) {
 	if (memcmp(m_client_list[i]->m_location, "elv", 3) == 0) {
@@ -12616,9 +12199,7 @@ void CGame::lotery_handler(int client_h)
 	case 17:item_id = 970; break; // CritCandy
 	}
 
-	//chance
 	if (dice(1, 120) <= 3) item_id = 650;//ZemstoneOfSacrifice
-	//chance
 
 	item = new CItem;
 	if (m_item_manager->init_item_attr(item, item_id) == false) {
@@ -12633,7 +12214,6 @@ void CGame::lotery_handler(int client_h)
 
 }
 
-//Angel Code By SlammeR(I dont know if it works)
 /*void CGame::GetAngelMantleHandler(int client_h,int item_id,char * string)
 {
  int   i, num, ret, erase_req;
@@ -12651,11 +12231,9 @@ void CGame::lotery_handler(int client_h)
 		return;
 	}
 
-	//Prevents a crash if item dosent exist
 	if (m_item_config_list[item_id] == 0)  return;
 
 	switch(item_id) {
-	//Angels
 	case 908: //AngelicPendant(STR)
 	case 909: //AngelicPendant(DEX)
 		case 910: //AngelicPendant(INT)
@@ -12863,11 +12441,9 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 	}
 }
 
-//50Cent - Repair All
 
 void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 {
-	// Drop rates
 	m_primary_drop_rate = cfg.drop_rates.primary;
 	m_gold_drop_rate = cfg.drop_rates.gold;
 	m_secondary_drop_rate = cfg.drop_rates.secondary;
@@ -12875,7 +12451,6 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 
 	hb::server::db::set_logistics_retention_days(cfg.logistics.retention_days);
 
-	// Timing
 	m_client_timeout = cfg.timing.client_timeout_ms;
 	m_stamina_regen_interval = cfg.timing.stamina_regen_ms;
 	m_poison_damage_interval = cfg.timing.poison_damage_ms;
@@ -12886,14 +12461,12 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 	m_autosave_interval = cfg.timing.autosave_ms;
 	m_lag_protection_interval = cfg.timing.lag_protection_ms;
 
-	// Combat
 	m_enemy_kill_mode = (cfg.combat.enemy_kill_mode == "deathmatch");
 	m_enemy_kill_adjust = cfg.combat.enemy_kill_adjust;
 	m_slate_success_rate = static_cast<short>(cfg.combat.slate_success_rate);
 	m_minimum_hit_ratio = cfg.combat.min_hit_ratio;
 	m_maximum_hit_ratio = cfg.combat.max_hit_ratio;
 
-	// Character
 	m_base_stat_value = cfg.character.base_stat_value;
 	m_max_creation_stat_value = cfg.character.max_creation_stat_value;
 	m_creation_stat_points = cfg.character.creation_stat_points;
@@ -12902,7 +12475,6 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 	m_max_level = cfg.character.max_level;
 	m_max_stat_value = cfg.character.max_stat_value;
 
-	// Gameplay
 	m_nighttime_duration = cfg.gameplay.nighttime_duration;
 	m_grand_magic_mana_consumption = cfg.gameplay.grand_magic_mana_cost;
 	m_max_construction_points = cfg.gameplay.max_construction_points;
@@ -12942,7 +12514,6 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 		m_apocalypse_schedule_end[i].minute = window.end_minute;
 	}
 
-	// Realm
 	std::snprintf(m_realm_name, sizeof(m_realm_name), "%s", cfg.realm.name.c_str());
 	std::snprintf(m_login_listen_ip, sizeof(m_login_listen_ip), "%s", cfg.realm.login_listen_ip.c_str());
 	m_login_listen_port = cfg.realm.login_listen_port;
@@ -12963,7 +12534,6 @@ void CGame::enforce_max_level(int new_max)
 	int base_total = m_base_stat_total;
 	int online_count = 0;
 
-	// Online characters
 	for (int i = 1; i < hb::server::config::MaxClients; i++)
 	{
 		if (m_client_list[i] == nullptr) continue;
@@ -12987,7 +12557,6 @@ void CGame::enforce_max_level(int new_max)
 	if (online_count > 0)
 		hb::logger::log("enforce_max_level: clamped {} online character(s) to level {}", online_count, new_max);
 
-	// Offline characters — every character in player.db
 	int offline_count = 0;
 	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
 	{
@@ -13018,7 +12587,6 @@ void CGame::enforce_max_stat_value(int new_max)
 {
 	int online_count = 0;
 
-	// Online characters
 	for (int i = 1; i < hb::server::config::MaxClients; i++)
 	{
 		if (m_client_list[i] == nullptr) continue;
@@ -13052,7 +12620,6 @@ void CGame::enforce_max_stat_value(int new_max)
 	if (online_count > 0)
 		hb::logger::log("enforce_max_stat_value: clamped {} online character(s) to max stat {}", online_count, new_max);
 
-	// Offline characters — every character in player.db
 	int offline_count = 0;
 	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
 	{
@@ -13089,7 +12656,6 @@ void CGame::enforce_base_stat_value()
 	int base_total = m_base_stat_total;
 	int online_count = 0;
 
-	// Online characters — reset all stats to base, recalculate levelup pool
 	for (int i = 1; i < hb::server::config::MaxClients; i++)
 	{
 		if (m_client_list[i] == nullptr) continue;
@@ -13112,7 +12678,6 @@ void CGame::enforce_base_stat_value()
 	if (online_count > 0)
 		hb::logger::log("enforce_base_stat_value: reset {} online character(s) to base stat {}", online_count, base);
 
-	// Offline characters — every character in player.db
 	int offline_count = 0;
 	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
 	{
@@ -13142,18 +12707,14 @@ void CGame::reprocess_online_player(int client_h)
 	auto* p = m_client_list[client_h];
 	if (p == nullptr) return;
 
-	// Recalculate item bonuses with current stats
 	m_item_manager->calc_total_item_effect(client_h, -1, false);
 
-	// Unequip items the player no longer meets requirements for
 	m_item_manager->validate_equipped_items(client_h);
 
-	// Recompute level-up pool from current stats
 	int stats = p->m_str + p->m_dex + p->m_vit + p->m_int + p->m_mag + p->m_charisma;
 	p->m_levelup_pool = (p->m_level - 1) * m_levelup_stat_gain - (stats - m_base_stat_total);
 	if (p->m_levelup_pool < 0) p->m_levelup_pool = 0;
 
-	// Clamp HP/MP/SP to new maximums
 	int max_hp = get_max_hp(client_h);
 	int max_mp = get_max_mp(client_h);
 	int max_sp = get_max_sp(client_h);
@@ -13161,14 +12722,11 @@ void CGame::reprocess_online_player(int client_h)
 	if (p->m_mp > max_mp) p->m_mp = max_mp;
 	if (p->m_sp > max_sp) p->m_sp = max_sp;
 
-	// Refresh mastery arrays on client (magic + skill) without triggering majestic path
 	send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 
-	// Force-update client-side stats, level, and pool
 	send_notify_msg(0, client_h, Notify::ForceStatRefresh, 0, 0, 0, 0);
 	send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
 
-	// Notify the player
 	send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
 		"Server config updated. Your character has been adjusted.");
 }

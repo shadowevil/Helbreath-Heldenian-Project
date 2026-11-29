@@ -146,17 +146,18 @@ namespace hb::server::config
 	// What the server exits with when it refuses its config files at boot (sysexits' EX_CONFIG).
 	inline constexpr int config_refused_exit_code = 78;
 
-	// The boot load, from the working directory: writes the commented template when server.json is missing, imports
-	// a legacy server_config.json once into server.local.json, then loads both. nullopt after logging every fault:
-	// the server must not start.
+	/// <summary>Loads the config at boot from the working directory: writes the commented template when server.json is missing, imports a legacy server_config.json once into server.local.json, then loads both.</summary>
+	/// <tags>boot</tags>
+	/// <remarks>Returns nullopt after logging every fault; the server must not start.</remarks>
 	[[nodiscard]] std::optional<loaded_server_config> load_server_config_at_boot();
 
-	// `reload config`: loads both files again. nullopt (logged) keeps the running config. Live keys take their new
-	// values; a changed restart key keeps its running value and is logged as needing a restart.
+	/// <summary>Reloads the config by reading both files again; nullopt (logged) keeps the running config.</summary>
+	/// <tags>reload</tags>
+	/// <remarks>Live keys take their new values; a changed restart key keeps its running value and is logged as needing a restart.</remarks>
 	[[nodiscard]] std::optional<loaded_server_config> reload_server_config_files(const loaded_server_config& current);
 
-	// Write the commented template (what a missing server.json is created from) to `file` and return true; on
-	// failure fill `error`. Touches no database or socket and does not log: the `--write-config-template` flag
-	// uses it so a check can diff the result against staged/server/server.json (HH-0156).
+	/// <summary>Writes the commented template (what a missing server.json is created from) to file and returns true; on failure fills error.</summary>
+	/// <tags>template</tags>
+	/// <remarks>Touches no database or socket and does not log: the --write-config-template flag uses it so a check can diff the result against staged/server/server.json (HH-0156).</remarks>
 	[[nodiscard]] bool write_config_template(const std::filesystem::path& file, std::string& error);
 }

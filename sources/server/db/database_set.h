@@ -14,8 +14,9 @@ namespace schemata::driver
 
 namespace hb::server::db
 {
-	// The four server databases (d-043, plan database-schemata-sqlite.md). SQLite has no cross-schema keys, so each
-	// is its own file and its own Schemata connection; references between them are checked in application code.
+	/// <summary>The four server databases, each its own file and its own Schemata connection.</summary>
+	/// <tags>sqlite, gamedata, player, world, logistics</tags>
+	/// <remarks>d-043, plan database-schemata-sqlite.md. SQLite has no cross-schema keys, so references between the databases are checked in application code.</remarks>
 	enum class schema_kind
 	{
 		gamedata,
@@ -26,11 +27,11 @@ namespace hb::server::db
 
 	inline constexpr std::size_t schema_kind_count = 4;
 
-	// The kind's key: "gamedata", "player", "world", "logistics" (also the default file stem).
+	/// <summary>Returns the kind's key: gamedata, player, world or logistics (also the default file stem).</summary>
 	[[nodiscard]] std::string_view database_key(schema_kind kind);
 
-	// One file path per kind, from server.json paths.databases.*; the default keeps the files in a db/ folder beside
-	// the server, so they cannot collide with the existing gamedata.db / mapinfo.db / accounts store.
+	/// <summary>One file path per kind, from server.json paths.databases.*.</summary>
+	/// <remarks>The default keeps the files in a db/ folder beside the server, so they cannot collide with the existing gamedata.db / mapinfo.db / accounts store.</remarks>
 	struct database_paths
 	{
 		std::array<std::string, schema_kind_count> files;
@@ -39,11 +40,12 @@ namespace hb::server::db
 		[[nodiscard]] const std::string& path(schema_kind kind) const;
 	};
 
-	// Called once per database right after it opens, to create or migrate its tables. Returns false to refuse the
-	// start. The server passes world_schema.h's schema_hook(); the default does nothing.
+	/// <summary>Called once per database right after it opens, to create or migrate its tables.</summary>
+	/// <returns>False to refuse the start.</returns>
+	/// <remarks>The server passes world_schema.h's schema_hook(); the default does nothing.</remarks>
 	using ensure_schema_hook = std::function<bool(schema_kind kind, schemata::driver::Connection& connection)>;
 
-	// Owns the four connections. Opened once at server start by the main thread, closed at shutdown.
+	/// <summary>Owns the four connections; opened once at server start by the main thread and closed at shutdown.</summary>
 	class database_set
 	{
 	public:
@@ -53,13 +55,14 @@ namespace hb::server::db
 		database_set(const database_set&) = delete;
 		database_set& operator=(const database_set&) = delete;
 
-		// Opens all four (creating empty files and the folder when missing), then runs `ensure` on each. On any
-		// failure it logs, closes whatever opened and returns false. Opening twice is refused.
+		/// <summary>Opens all four databases (creating empty files and the folder when missing), then runs ensure on each.</summary>
+		/// <tags>startup</tags>
+		/// <remarks>On any failure it logs, closes whatever opened and returns false. Opening twice is refused.</remarks>
 		[[nodiscard]] bool open(const database_paths& paths, const ensure_schema_hook& ensure = {});
 		void close();
 		[[nodiscard]] bool is_open() const;
 
-		// The connection of one kind; nullptr when the set is closed.
+		/// <summary>Returns the connection of one kind; nullptr when the set is closed.</summary>
 		[[nodiscard]] schemata::driver::Connection* connection(schema_kind kind);
 
 	private:

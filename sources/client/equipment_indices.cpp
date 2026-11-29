@@ -10,10 +10,8 @@ EquipmentIndices EquipmentIndices::CalcPlayer(const CEntityRenderState& state, i
 	const auto& appr = state.m_appearance;
 	bool female = state.is_female();
 
-	// Body index (still from m_sprite — not per-item)
 	eq.m_body_index = 500 + (state.m_owner_type - 1) * 8 * 15 + (bodyPose * 8);
 
-	// Cosmetics — still from m_sprite with old base IDs
 	int UNDIES = female ? UndiesW : UndiesM;
 	int HAIR   = female ? HairW  : HairM;
 	eq.m_undies_index = UNDIES + appr.underwear_type * 15 + bodyPose;
@@ -32,7 +30,6 @@ EquipmentIndices EquipmentIndices::CalcPlayer(const CEntityRenderState& state, i
 	eq.m_mantle_index    = (appr.mantle_item_id > 0)  ? equip_sprite::index(female, appr.mantle_display_id, bodyPose) : -1;
 	eq.m_helm_index      = (appr.helm_item_id > 0)    ? equip_sprite::index(female, appr.helm_display_id, bodyPose)   : -1;
 
-	// Weapon — same unified formula, direction now in frame (not index)
 	if (drawWeapon && appr.weapon_item_id > 0)
 	{
 		eq.m_weapon_index = equip_sprite::index(female, appr.weapon_display_id, bodyPose);
@@ -44,16 +41,13 @@ EquipmentIndices EquipmentIndices::CalcPlayer(const CEntityRenderState& state, i
 		eq.m_weapon_item_id = 0;
 	}
 
-	// Shield — same unified formula
 	if (drawShield && appr.shield_item_id > 0)
 		eq.m_shield_index = equip_sprite::index(female, appr.shield_display_id, bodyPose);
 	else
 		eq.m_shield_index = -1;
 
-	// Female skirt check — from is_skirt flag computed at broadcast time
 	eq.m_skirt_draw = (female && appr.is_skirt) ? 1 : 0;
 
-	// Colors and glare initialized to 0 by = {} above
 	return eq;
 }
 
@@ -74,7 +68,6 @@ EquipmentIndices EquipmentIndices::CalcNpc(const CEntityRenderState& state, int 
 	eq.m_helm_index      = -1;
 	eq.m_skirt_draw      = 0;
 
-	// Colors and glare initialized to 0 by = {} above
 	return eq;
 }
 

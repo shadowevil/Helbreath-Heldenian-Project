@@ -26,13 +26,11 @@ void DialogBox_ConfirmExchange::on_draw()
 	case mode::question:
 		put_string(sX + 35, sY + 30, "Do you really want to exchange?", hb::client::dialog_text::role::body);
 
-		// Yes button
 		if (mouse_in(btn_yes))
 			draw_text_button(sX + 30, sY + 55, 19);
 		else
 			draw_text_button(sX + 30, sY + 55, 18);
 
-		// No button
 		if (mouse_in(btn_no))
 			draw_text_button(sX + 170, sY + 55, 3);
 		else
@@ -53,7 +51,6 @@ bool DialogBox_ConfirmExchange::on_click()
 	switch (m_mode)
 	{
 	case mode::question:
-		// Yes button
 		if (mouse_in(btn_yes))
 		{
 			if ((get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[0].v1 != -1) && (get_dialog_box_as<DialogBox_Exchange>(DialogBoxId::Exchange)->m_slots[4].v1 != -1))
@@ -74,7 +71,6 @@ bool DialogBox_ConfirmExchange::on_click()
 			return true;
 		}
 
-		// No button
 		if (mouse_in(btn_no))
 		{
 			disable_this_dialog();

@@ -27,7 +27,6 @@ private:
 
 	int m_page = 0;
 
-	// Search state
 	std::string m_search_text;
 	std::string m_last_sent_search;
 	int m_result_count = 0;
@@ -40,7 +39,6 @@ private:
 	short m_last_sx = 0;
 	short m_last_sy = 0;
 
-	// Attribute configuration
 	int m_prefix_index = 0;
 	int m_prefix_value = 1;
 	int m_secondary_index = 0;
@@ -59,7 +57,6 @@ private:
 	std::vector<attr_option> m_valid_prefixes;
 	std::vector<attr_option> m_valid_secondaries;
 
-	// Dropdown state
 	enum class dropdown_id : int
 	{
 		none = -1,
@@ -82,7 +79,6 @@ private:
 	bool on_click_search(short sX, short sY, short size_x);
 	bool on_click_configure(short sX, short sY, short size_x);
 
-	// UI helpers
 	void draw_dropdown_field(int x, int y, int w, const char* text, bool is_open, bool is_hover);
 	int get_open_dropdown_count() const;
 };

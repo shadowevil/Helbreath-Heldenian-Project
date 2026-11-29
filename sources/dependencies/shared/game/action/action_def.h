@@ -164,7 +164,7 @@ inline constexpr auto action_defs = []
 	});
 }();
 
-// The row for an action id, or nullptr for an id with no row.
+/// <summary>The row for an action id, or nullptr for an id with no row.</summary>
 constexpr const action_def* find_def(int id)
 {
 	for (const action_def& row : action_defs)
@@ -177,8 +177,9 @@ constexpr const action_def* find_def(int id)
 	return nullptr;
 }
 
-// The row an EntityUpdates op stands for, or nullptr for an op with no action (appear, leave). Each op has at most
-// one row (checked below).
+/// <summary>The row an EntityUpdates op stands for, or nullptr for an op with no action (appear, leave).</summary>
+/// <tags>wire op, entity updates, netcode</tags>
+/// <remarks>Each op has at most one row (checked below).</remarks>
 constexpr const action_def* find_def_by_wire_op(hb::net::entity_op::type op)
 {
 	for (const action_def& row : action_defs)
@@ -191,7 +192,8 @@ constexpr const action_def* find_def_by_wire_op(hb::net::entity_op::type op)
 	return nullptr;
 }
 
-// The row whose clip key is this name, or nullptr; an empty name matches no row.
+/// <summary>The row whose clip key is this name, or nullptr; an empty name matches no row.</summary>
+/// <tags>clip key, animation clip</tags>
 constexpr const action_def* find_def_by_name(std::string_view name)
 {
 	if (name.empty())
@@ -211,48 +213,55 @@ constexpr const action_def* find_def_by_name(std::string_view name)
 // Column reads by id. Ids with no row (-1 for no command, MsgType values in set_owner, NPC-only ids) read false, or
 // lock_kind::frames.
 
-// A step (Move, Run).
+/// <summary>A step (Move, Run).</summary>
+/// <tags>movement, walk, run</tags>
 constexpr bool is_step(int id)
 {
 	const action_def* row = find_def(id);
 	return row != nullptr && row->step != step_kind::none;
 }
 
-// Crosses one tile while it plays (the moves column).
+/// <summary>Crosses one tile while it plays (the moves column).</summary>
+/// <tags>movement, moves column, animation</tags>
 constexpr bool crosses_tile(int id)
 {
 	const action_def* row = find_def(id);
 	return row != nullptr && row->moves;
 }
 
-// An offset-id update of it places the entity on the tile it names (the places_by_tile column).
+/// <summary>An offset-id update of it places the entity on the tile it names (the places_by_tile column).</summary>
+/// <tags>entity placement, offset id, entity updates</tags>
 constexpr bool is_placed_by_tile(int id)
 {
 	const action_def* row = find_def(id);
 	return row != nullptr && row->places_by_tile;
 }
 
-// Taking damage cancels it (the interruptible column).
+/// <summary>Taking damage cancels it (the interruptible column).</summary>
+/// <tags>damage cancel, action cancel</tags>
 constexpr bool is_interruptible(int id)
 {
 	const action_def* row = find_def(id);
 	return row != nullptr && row->interruptible;
 }
 
-// How the client locks after sending it.
+/// <summary>How the client locks after sending it.</summary>
+/// <tags>action cooldown, input gating</tags>
 constexpr lock_kind::type lock_rule_of(int id)
 {
 	const action_def* row = find_def(id);
 	return row != nullptr ? row->lock_rule : lock_kind::frames;
 }
 
-// Base duration of one play of the action, before status modifiers.
+/// <summary>Base duration of one play of the action, before status modifiers.</summary>
+/// <tags>action timing, animation speed</tags>
 constexpr uint32_t duration_ms(const action_def& row)
 {
 	return static_cast<uint32_t>(row.max_frame + 1) * static_cast<uint32_t>(row.frame_time_ms);
 }
 
-// Same, by id, at compile time only; an id with no row fails to compile.
+/// <summary>Same, by id, at compile time only; an id with no row fails to compile.</summary>
+/// <tags>action timing, animation speed</tags>
 consteval uint32_t duration_ms(int id)
 {
 	return duration_ms(*find_def(id));
@@ -300,7 +309,8 @@ namespace action_def_checks
 			row->request_shape == request_shape;
 	}
 
-	// The reverse map is well defined only while every op has at most one row.
+	/// <summary>The reverse map is well defined only while every op has at most one row.</summary>
+	/// <tags>static assert, wire op mapping</tags>
 	constexpr bool wire_ops_unique()
 	{
 		for (const action_def& row : action_defs)
@@ -325,7 +335,8 @@ namespace action_def_checks
 		return row != nullptr && row->id == id;
 	}
 
-	// The client columns (HH-0265 C4), each read through its by-id helper so the helper is pinned with the column.
+	/// <summary>The client columns (HH-0265 C4), each read through its by-id helper so the helper is pinned with the column.</summary>
+	/// <tags>static assert, action table, hh-0265</tags>
 	constexpr bool client_columns_are(int id, bool moves, bool interruptible, lock_kind::type lock_rule,
 		bool places_by_tile)
 	{

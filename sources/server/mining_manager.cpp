@@ -1,7 +1,3 @@
-// mining_manager.cpp: Implementation of MiningManager.
-// Mineral spawning, mining actions, and mineral lifecycle.
-// Extracted from CGame (Phase B1).
-
 #include "mining_manager.h"
 #include "game.h"
 #include "status_effect_manager.h"
@@ -365,7 +361,6 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 
 			m_mineral[m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_v1]->m_remain--;
 			if (m_mineral[m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_v1]->m_remain <= 0) {
-				// . Delete Mineral
 				delete_mineral(m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index]->m_v1);
 
 				delete m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_index];

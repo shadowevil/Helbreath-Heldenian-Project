@@ -32,8 +32,9 @@ public:
 	void request_enter_game(int h, char* data, size_t msg_size);
 	void create_new_account(int h, char* data, size_t msg_size);
 	void send_login_msg(uint32_t msgid, uint16_t msgtype, char* data, size_t sz, int h);
-	// Logs a login message shorter than the struct its handler reads (HH-0210, HH-0211), rate-capped on the security
-	// channel. Nothing is answered; the dispatcher closes the connection after every login message.
+	/// <summary>Logs a login message shorter than the struct its handler reads, rate-capped on the security channel.</summary>
+	/// <tags>security, malformed packet</tags>
+	/// <remarks>Nothing is answered; the dispatcher closes the connection after every login message (HH-0210, HH-0211).</remarks>
 	void refuse_short_request(int h, std::string_view what, std::size_t msg_size, std::size_t expected);
 	void send_balance_config(int h);
 	void send_server_config(int h);

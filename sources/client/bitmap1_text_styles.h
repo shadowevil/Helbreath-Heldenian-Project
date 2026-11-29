@@ -15,7 +15,9 @@
 
 namespace hb::client::bitmap1_text
 {
-	// The colour a PutString_SprFont tint gave the black glyphs; tint 0,0,0 drew the sprite untinted (black)
+	/// <summary>Returns the colour a PutString_SprFont tint gave the black glyphs; tint 0,0,0 drew the sprite
+	/// untinted (black).</summary>
+	/// <tags>bitmap1 font, 3.82 tint, rgb565</tags>
 	constexpr hb::shared::render::Color from_tint(int r, int g, int b)
 	{
 		if (r == 0 && g == 0 && b == 0)
@@ -27,7 +29,8 @@ namespace hb::client::bitmap1_text
 		return {expand(r, 31), expand(g, 63), expand(b, 31)};
 	}
 
-	// PutString_SprFont2 took an RGB, cut to RGB565 (ColorTransferRGB) and added as the tint
+	/// <summary>Returns the colour PutString_SprFont2 gave an RGB: cut to RGB565 (ColorTransferRGB) and added as the tint.</summary>
+	/// <tags>bitmap1 font, 3.82 tint, rgb565</tags>
 	constexpr hb::shared::render::Color from_rgb(int r, int g, int b)
 	{
 		return from_tint(r >> 3, g >> 2, b >> 3);
@@ -54,7 +57,9 @@ namespace hb::client::bitmap1_text
 	static_assert(spell_name.r == 8 && spell_name.g == 4 && spell_name.b == 66);
 	static_assert(spell_name_dim.r == 41 && spell_name_dim.g == 20 && spell_name_dim.b == 41);
 
-	// The face's 3.82 draw (PutString_SprFont): the colour over its +1,0 highlight copy, tinted 11,7,6 more
+	/// <summary>Returns the face's 3.82 text style (PutString_SprFont): the colour over its +1,0 highlight copy, tinted
+	/// 11,7,6 more.</summary>
+	/// <tags>bitmap1 font, highlight, text style</tags>
 	constexpr hb::shared::text::TextStyle style(const hb::shared::render::Color& color)
 	{
 		return hb::shared::text::TextStyle::with_highlight(color);

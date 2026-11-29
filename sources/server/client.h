@@ -1,5 +1,3 @@
-// client.h: interface for the CClient class.
-
 #pragma once
 
 
@@ -46,15 +44,14 @@ public:
 	short m_v1;
 	char m_hero_armour_bonus;
 
+	/// <summary>Starts a party led by this client with a new guid and no other members; returns false when the client already has a party rank.</summary>
+	/// <tags>party</tags>
 	bool create_new_party();
 
-	// Hack Checkers
 	bool m_magic_item;
 	hb::server::action::action_state m_action_state; // server-clock action timeline and budget (action pipeline)
 	int m_spell_count;
 	bool m_magic_pause_time;
-	//int m_iUninteruptibleCheck;
-	//char m_cConnectionCheck;
 
 	bool m_is_client_connected;
 	uint32_t m_last_msg_id;
@@ -62,6 +59,8 @@ public:
 	size_t m_last_msg_size;
 
 	CClient(asio::io_context& ctx);
+	/// <summary>Closes the socket and frees the item and bank item lists.</summary>
+	/// <remarks>Runs on every path that deletes a client (delete_client, failed sends, shutdown). Pending socket handlers hold the socket until they end aborted and report nothing; the cancel and close run on its strand (HH-0178).</remarks>
 	virtual ~CClient();
 
 	char m_char_name[hb::shared::limits::CharNameLen];
@@ -86,8 +85,9 @@ public:
 	hb::shared::entity::PlayerAppearance m_appearance;
 	hb::shared::entity::PlayerStatus m_status;
 
-	// Get the weapon_class of the currently equipped weapon.
-	// Returns weapon_class::none if unarmed. Reads directly from equipped item config.
+	/// <summary>Returns the weapon_class of the equipped weapon (right hand, else two hand), or weapon_class::none when unarmed.</summary>
+	/// <tags>weapon, equipment</tags>
+	/// <remarks>Reads directly from the equipped item's config.</remarks>
 	hb::shared::item::weapon_class::weapon_class get_equipped_weapon_class() const
 	{
 		using hb::shared::item::EquipPos;
@@ -100,7 +100,6 @@ public:
 
 	uint32_t m_time, m_hp_time, m_mp_time, m_sp_time, m_auto_save_time, m_hunger_time, m_warm_effect_time;
 	uint32_t m_afk_activity_time;
-	// Player
 
 	char m_sex, m_skin, m_hair_style, m_hair_color, m_underwear;
 
@@ -115,19 +114,15 @@ public:
 	int  m_defense_ratio;		// Defense Ratio
 	int  m_hit_ratio;			// Hit Ratio
 
-	// int  m_iHitRatio_ItemEffect_SM; //    HitRatio
-	//int  m_iHitRatio_ItemEffect_L;
 
 	int  m_damage_absorption_armor[hb::shared::item::DEF_MAXITEMEQUIPPOS];		// Damage
 	int  m_damage_absorption_shield;	// Parrying ?  Damage
 
 	int  m_level;
 	int  m_str, m_int, m_vit, m_dex, m_mag, m_charisma;
-	// char m_cLU_Str, m_cLU_Int, m_cLU_Vit, m_cLU_Dex, m_cLU_Mag, m_cLU_Char;   //  ?  .
 	int  m_luck; 
 	int  m_levelup_pool;
 	char m_aura;
-	//MOG var - 3.51
 	int m_gizon_item_upgrade_left;
 
 	int m_add_trans_mana, m_add_charge_critical;
@@ -141,7 +136,6 @@ public:
 	
 	bool m_inhibition;
 
-	//50Cent - Repair All
 	short total_item_repair;
 	struct
 	{
@@ -241,13 +235,6 @@ public:
 
 	int   m_abuse_count;
 	
-	// bool  m_is_exchange_mode;		//    ??
-	// int   m_exchange_h;				//  ?
-	// char  m_exchange_name[11];		//  ?
-	// char  m_cExchangeItemName[21];	//
-	// char  m_exchange_item_index;  //
-	// int   m_exchange_item_amount; //
-	// bool  m_is_exchange_confirm;  //
 
 	bool  m_is_exchange_mode;			// Is In Exchange Mode? 
 	int   m_exchange_h;					// Client ID to Exchanging with 
@@ -291,10 +278,7 @@ public:
 
 	int   m_special_weapon_effect_type;
 	int   m_special_weapon_effect_value;
-	// 0-None 1-? 2- 3-
-	// 5- 6- 7- 8- 9-
 
-	// v1.42
 	int   m_add_hp, m_add_sp, m_add_mp; 
 	int   m_add_attack_ratio, m_add_poison_resistance, m_add_defense_ratio;
 	int   m_add_magic_resistance, m_add_abs_physical_defense, m_add_abs_magical_defense; 
@@ -350,11 +334,8 @@ public:
 
 	int  m_construction_point;
 
-	// 2.06
 	bool m_is_player_civil;
 
-	// New 06/05/2004
-	// Party Stuff
 	int m_party_id;
 	int m_party_status;
 	int m_req_join_party_client_h;
@@ -368,11 +349,9 @@ public:
 	char name[hb::shared::limits::CharNameLen];
 	} m_party_member_name[hb::shared::limits::MaxPartyMembers];
 
-	// New 07/05/2004
 	uint32_t m_last_action_time;
 	int m_dead_penalty_time;
 
-	// New 16/05/2004
 	char m_whisper_player_name[hb::shared::limits::CharNameLen];
 	bool m_is_inside_warehouse;
 	bool m_is_inside_wizard_tower;
@@ -381,10 +360,8 @@ public:
 	bool m_is_own_location;
 	bool m_is_processing_allowed;
 
-	// Updated 10/11/2004 - 24/05/2004
 	char m_hero_armor_bonus;
 
-	// New 25/05/2004
 	bool m_is_being_resurrected;
 
 	char m_save_count;
@@ -394,7 +371,6 @@ public:
 	uint32_t m_last_damage_taken_time = 0;
 	uint32_t m_last_item_use_time = 0; // when the last potion or scroll use was accepted (d-076)
 
-	// Admin / GM
 	bool m_is_gm_mode = false;
 	bool m_is_admin_invisible = false;
 	uint32_t m_last_gm_immune_notify_time = 0;
@@ -404,7 +380,6 @@ public:
 	// The entity wire ids this client holds (HH-0248): set when it is sent an entity's body, cleared with a leave
 	hb::server::entity_stream::known_entities m_known_entities;
 
-	// Block list
 	struct CaseInsensitiveLess {
 		bool operator()(const std::string& a, const std::string& b) const {
 			return hb_stricmp(a.c_str(), b.c_str()) < 0;

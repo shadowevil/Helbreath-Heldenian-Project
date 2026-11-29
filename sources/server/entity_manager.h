@@ -1,6 +1,3 @@
-// Manages all NPC/entity spawning, deletion, and behavior.
-// Extracted from game.cpp to improve maintainability and fix spawn bugs.
-
 #pragma once
 #include "common_types.h"
 #include "entity_relationship.h"
@@ -21,33 +18,23 @@ public:
     // Core Spawn System
     // ========================================================================
 
-    /**
-     * Main spawn generation loop. Called each game tick.
-     * Processes all maps and spawn points, creating new NPCs as needed.
-     */
+    /// <summary>Runs the random mob generator and every map's spot mob generators; called each game tick, and skipped while the server is shutting down.</summary>
+    /// <tags>npc, spawn, mob generator</tags>
     void process_spawns();
 
-    /**
-     * Create a new NPC entity.
-     *
-     * @param npc_config_id - Index into m_npc_config_list[]
-     * @param name - Unique ID (e.g., "_A0001")
-     * @param map_name - Map to spawn on
-     * @param sClass - Movement class
-     * @param sa - Special ability
-     * @param move_type - Movement behavior
-     * @param offset_x, offset_y - Spawn position (output)
-     * @param waypoint_list - Waypoint array
-     * @param area - Spawn area bounds
-     * @param spot_mob_index - Spawn point index (0=random, 1-99=spot)
-     * @param change_side - Faction override
-     * @param hide_gen_mode - Hide if players nearby
-     * @param is_summoned - Summoned or natural spawn
-     * @param firm_berserk - start with berserk
-     * @param is_master - Guild war summon
-     * @param guild_guid - Guild ID
-     * @return NPC handle (1-4999) or -1 on failure
-     */
+    /// <summary>Creates an NPC in a free slot on the named map and returns its handle (1-4999), or -1 when the map is unknown, the config is invalid or limited to another weekday, or no slot or spawn position is found.</summary>
+    /// <tags>npc, spawn, summon</tags>
+    /// <param name="npc_config_id">Index into the NPC config list.</param>
+    /// <param name="name">Unique NPC name such as "_A0001": '_', map letter, naming value.</param>
+    /// <param name="offset_x">In and out: the spawn position, filled in when the spawn is placed.</param>
+    /// <param name="waypoint_list">Waypoint array for waypoint movement.</param>
+    /// <param name="area">Spawn area bounds for area movement.</param>
+    /// <param name="spot_mob_index">Spot mob generator the NPC belongs to: 0 for the random generator, 1-99 for a spot.</param>
+    /// <param name="change_side">Faction override, -1 to keep the config's side.</param>
+    /// <param name="hide_gen_mode">Reject spawn positions with a player within 7 tiles.</param>
+    /// <param name="is_summoned">A summon (expires after a time) rather than a natural spawn.</param>
+    /// <param name="is_master">A guild war summon.</param>
+    /// <param name="bypass_mob_limit">Do not count the NPC against the map's mob limit.</param>
     int create_entity(
         int npc_config_id, char* name, char* map_name,
         short sClass, char sa, char move_type,
@@ -59,58 +46,38 @@ public:
         bool bypass_mob_limit = false
     );
 
-    /**
-     * Remove entity from world and free resources.
-     * Handles item drops, counter updates, and cleanup.
-     *
-     * @param entity_handle - Entity to delete (1-4999)
-     */
+    /// <summary>Removes an NPC from its map, releases its naming value and spawn counters, and frees the slot.</summary>
+    /// <tags>npc, despawn, spawn</tags>
     void delete_entity(int entity_handle);
 
-    /**
-     * Handle entity death event.
-     * Awards XP, updates quests, generates loot.
-     *
-     * @param entity_handle - Entity that died
-     * @param attacker_h - Attacker handle
-     * @param attacker_type - Attacker type (player/npc)
-     * @param damage - Final damage dealt
-     */
+    /// <summary>Marks an NPC dead and handles its death: experience for the attacker, crusade contribution, loot and the death effects of explosive NPCs.</summary>
+    /// <tags>npc, kill, experience, loot, crusade</tags>
+    /// <param name="attacker_h">Handle of the killer; 0 when the NPC dies of age (summon timeout).</param>
+    /// <param name="damage">The final blow, kept as the NPC's last damage.</param>
     void on_entity_killed(int entity_handle, short attacker_h, char attacker_type, short damage);
 
     // ========================================================================
     // Update & Behavior System
     // ========================================================================
 
-    /**
-     * Main entity update loop. Called each game tick.
-     * Processes all active entities, updates AI, timers, etc.
-     */
+    /// <summary>Gives every NPC its turn: paces its action time (attack jitter, ice slow), regenerates mana and HP, runs its behavior, and kills summons whose time ran out.</summary>
+    /// <tags>npc, ai, behavior, regeneration, ice</tags>
+    /// <remarks>Called each game tick. Action times are milliseconds, as in 3.82.</remarks>
     void process_entities();
 
-    /**
-     * execute behavior for dead entity (respawn timer).
-     */
+    /// <summary>Runs the dead behavior (respawn timer).</summary>
     void update_dead_behavior(int entity_handle);
 
-    /**
-     * execute movement behavior.
-     */
+    /// <summary>Runs the move behavior.</summary>
     void update_move_behavior(int entity_handle);
 
-    /**
-     * execute combat behavior.
-     */
+    /// <summary>Runs the attack behavior.</summary>
     void update_attack_behavior(int entity_handle);
 
-    /**
-     * execute idle behavior.
-     */
+    /// <summary>Runs the idle behavior.</summary>
     void update_stop_behavior(int entity_handle);
 
-    /**
-     * execute flee behavior.
-     */
+    /// <summary>Runs the flee behavior.</summary>
     void update_flee_behavior(int entity_handle);
 
     // ========================================================================
@@ -125,6 +92,8 @@ public:
     void npc_behavior_dead(int npc_h);
     void calc_next_waypoint_destination(int npc_h);
     void npc_magic_handler(int npc_h, short dX, short dY, short type);
+    /// <summary>Returns how the NPC looks to the viewer: side 10 is always an enemy, side 0 (townfolk, shopkeepers) or a viewer with no side is neutral, the same side is friendly, otherwise an enemy.</summary>
+    /// <tags>relationship, faction, side</tags>
     EntityRelationship get_npc_relationship(int npc_h, int viewer_h);
     void npc_request_assistance(int npc_h);
     bool npc_behavior_mana_collector(int npc_h);
@@ -137,97 +106,49 @@ public:
     // Query & Access
     // ========================================================================
 
-    /**
-     * get entity pointer by handle.
-     * @return CNpc pointer or NULL if invalid
-     */
+    /// <summary>Returns the NPC at the handle, or nullptr when the handle is invalid or the slot is empty.</summary>
     CNpc* get_entity(int entity_handle) const;
 
-    /**
-     * get entity pointer by GUID.
-     * @return CNpc pointer or NULL if not found
-     */
+    /// <summary>Returns the NPC with the GUID, or nullptr when none has it.</summary>
     CNpc* get_entity_by_guid(uint32_t guid) const;
 
-    /**
-     * get entity handle by GUID.
-     * @return Entity handle (1-4999) or -1 if not found
-     */
+    /// <summary>Returns the handle (1-4999) of the NPC with the GUID, or -1 when none has it.</summary>
     int get_entity_handle_by_guid(uint32_t guid) const;
 
-    /**
-     * get entity GUID by handle.
-     * @return GUID or 0 if invalid handle
-     */
+    /// <summary>Returns the GUID of the slot, or 0 for an invalid handle.</summary>
     uint32_t get_entity_guid(int entity_handle) const;
 
-    /**
-     * get total active entities across all maps.
-     */
+    /// <summary>Returns the number of active NPCs on all maps.</summary>
     int get_total_active_entities() const;
 
-    /**
-     * get total entities on specific map.
-     */
+    /// <summary>Returns the map's count of active NPC objects, the count its mob limit is checked against.</summary>
     int get_map_entity_count(int map_index) const;
 
-    /**
-     * Find entity by name.
-     * @return Entity handle or -1 if not found
-     */
+    /// <summary>Returns the handle of the NPC with the name, or -1 when none has it.</summary>
     int find_entity_by_name(const char* name) const;
 
-    /**
-     * get active entity list for efficient iteration.
-     * Returns array of active entity indices (not handles!).
-     * Use with get_active_entity_count() to iterate only active entities.
-     *
-     * Performance: O(active_count) instead of O(hb::server::config::MaxNpcs)
-     *
-     * Example:
-     *   int* pActiveList = m_entity_manager->get_active_entity_list();
-     *   int count = m_entity_manager->get_active_entity_count();
-     *   for(int i = 0; i < count; i++) {
-     *       int handle = pActiveList[i];
-     *       npc_process(handle);
-     *   }
-     */
+    /// <summary>Returns the slot indices (not GUIDs) of the active NPCs, for iterating only those instead of every slot; pair it with get_active_entity_count().</summary>
+    /// <tags>npc, entity list, performance</tags>
     int* get_active_entity_list() const { return m_active_entity_list; }
 
-    /**
-     * get number of active entities.
-     * Use with get_active_entity_list() for efficient iteration.
-     */
+    /// <summary>Returns how many entries of get_active_entity_list() are in use.</summary>
     int get_active_entity_count() const { return m_active_entity_count; }
 
-    /**
-     * get direct access to entity array for backward compatibility.
-     * WARNING: Direct array access bypasses EntityManager logic.
-     * Prefer using get_entity() or get_active_entity_list().
-     *
-     * @return CNpc** array (indices 0-4999, index 0 unused)
-     */
+    /// <summary>Returns the raw NPC slot array (indices 0-4999, index 0 unused), kept for older callers.</summary>
+    /// <remarks>Direct access bypasses this class's bookkeeping; prefer get_entity() or get_active_entity_list().</remarks>
     CNpc** get_entity_array() const { return m_npc_list; }
 
-    /**
-     * delete every NPC, null its slot, and reset the active list, entity
-     * count and per-slot GUIDs. The next GUID stays monotonic.
-     */
+    /// <summary>Deletes every NPC and resets the slots, the active list, the entity count and the per-slot GUIDs; the next GUID stays monotonic.</summary>
     void clear_all();
 
     // ========================================================================
     // Configuration
     // ========================================================================
 
-    /**
-     * Set map list pointer (from CGame).
-     * Required for spawn system to access map data.
-     */
+    /// <summary>Sets the map list the spawn system reads (from CGame).</summary>
     void set_map_list(class CMap** map_list, int max_maps);
 
-    /**
-     * Set game instance pointer for callbacks.
-     */
+    /// <summary>Sets the game instance used for callbacks; the manager is ready once the game and the map list are both set.</summary>
     void set_game(class CGame* game);
 
 private:
@@ -256,12 +177,10 @@ private:
     // Internal Helpers
     // ========================================================================
 
-    /**
-     * initialize NPC attributes from configuration.
-     */
+    /// <summary>Whether the NPC type is a crusade structure (guard towers, generators, mana stone) tracked in the map's structure list.</summary>
+    /// <tags>crusade, structure</tags>
     static bool is_crusade_structure(int npc_type);
 
-    // Extracted helpers from long functions
     bool find_spawn_position(int map_index, char move_type,
         int* offset_x, int* offset_y, char* waypoint_list,
         hb::shared::geometry::GameRectangle* area,
@@ -275,27 +194,20 @@ private:
         bool firm_berserk, int prob_sa, int kind_sa,
         const char* master_name, int pX, int pY);
 
+    /// <summary>Fills the NPC's attributes from its config row (through CGame::init_npc_attr); false when the game is not set.</summary>
     bool init_entity_attributes(CNpc* npc, int npc_config_id, short sClass, char sa);
 
-    /**
-     * Find first available entity slot.
-     * @return Slot index (1-4999) or -1 if full
-     */
+    /// <summary>Returns the first free NPC slot (1-4999), or -1 when all are taken.</summary>
     int get_free_entity_slot() const;
 
-    /**
-     * Validate entity handle is in range and exists.
-     */
+    /// <summary>Whether the handle is in range and its slot holds an NPC.</summary>
     bool is_valid_entity(int entity_handle) const;
 
-    /**
-     * Generate item drops when entity dies.
-     */
+    /// <summary>Generates the item drops of a dead NPC.</summary>
     void generate_entity_loot(int entity_handle, short attacker_h, char attacker_type);
 
-    /**
-     * Internal cleanup for entity deletion (drops, counters, naming value).
-     */
+    /// <summary>Frees one NPC: tells nearby clients, clears its tile and naming value, fixes the map's mob counters, drops it from target lists and pending delay events, and deletes it.</summary>
+    /// <tags>npc, despawn, counters</tags>
     void delete_npc_internal(int npc_h);
 
     void npc_dead_item_generator(int npc_h, short attacker_h, char attacker_type);
@@ -306,45 +218,35 @@ private:
     // Spawn Point Management
     // ========================================================================
 
-    /**
-     * Process random mob generators for a map.
-     */
+    /// <summary>Spawns random mobs on every map whose generator is on and whose mob count is below its limit.</summary>
+    /// <tags>npc, spawn, mob generator</tags>
     void process_random_spawns(int map_index);
 
-    /**
-     * Process spot mob generators for a map.
-     */
+    /// <summary>Spawns mobs for the map's spot mob generators that are below their count.</summary>
+    /// <tags>npc, spawn, mob generator</tags>
     void process_spot_spawns(int map_index);
 
-    /**
-     * Check if spawn point can spawn (limits, timers).
-     */
+    /// <summary>Placeholder for a spawn point's limit and timer check; not implemented, always false.</summary>
     bool can_spawn_at_spot(int map_index, int spot_index) const;
 
-    /**
-     * Generate next unique GUID for new entity.
-     */
+    /// <summary>Returns the next unique entity GUID; 0 is never issued.</summary>
     uint32_t generate_entity_guid();
 
     // ========================================================================
     // Data Members
     // ========================================================================
 
-    // Entity Storage (OWNED by EntityManager)
     class CNpc** m_npc_list;                // Entity array (indices 0-4999, index 0 unused)
     uint32_t m_entity_guid[hb::server::config::MaxNpcs];  // GUID for each entity slot
 
-    // Performance: Active Entity Tracking
-    // Instead of iterating 5,000 slots, iterate only active entities
+    // Active entities only, so loops skip the 5,000 slots that are mostly empty
     int* m_active_entity_list;               // Indices of active entities
     int m_active_entity_count;               // Number of active entities
 
-    // External References
     class CMap** m_map_list;                // Reference to map list (from CGame)
     class CGame* m_game;                   // Reference to game instance
     int m_max_maps;                         // Number of maps
 
-    // Entity Statistics
     int m_total_entities;                   // Total active entities (same as m_active_entity_count)
     uint32_t m_next_guid;                     // Next GUID to assign (monotonically increasing)
 
@@ -354,15 +256,9 @@ private:
     // Active Entity List Management (Private Helpers)
     // ========================================================================
 
-    /**
-     * Add entity to active list when created.
-     * Called by create_entity().
-     */
+    /// <summary>Adds an NPC to the active list; create_entity calls it.</summary>
     void add_to_active_list(int entity_handle);
 
-    /**
-     * Remove entity from active list when deleted.
-     * Called by delete_entity().
-     */
+    /// <summary>Removes an NPC from the active list; delete_entity calls it.</summary>
     void remove_from_active_list(int entity_handle);
 };

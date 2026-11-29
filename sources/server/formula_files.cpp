@@ -27,7 +27,7 @@ namespace hb::server
 
 		using json = nlohmann::json;
 
-		// One formula's value: { "expression": "...", "description": "..." }; an empty string when it is valid.
+		/// <summary>Checks one formula value ({ expression, description }); returns an empty string when it is valid, else the fault.</summary>
 		std::string check_formula(const json& value)
 		{
 			if (!value.is_object())
@@ -45,7 +45,7 @@ namespace hb::server
 			return {};
 		}
 
-		// Adds one file's formulas to `formulas`; false after logging each fault in it.
+		/// <summary>Adds one file's formulas to the map; false after logging each fault in it.</summary>
 		bool read_formula_file(const std::filesystem::path& file, std::map<std::string, formula_entry>& formulas)
 		{
 			const std::string name = file.filename().string();
@@ -162,7 +162,6 @@ namespace hb::server
 		// unordered map, so the insertion order is kept as it was
 		for (const auto& [id, formula] : formulas)
 		{
-			// add_formula logs the parse error itself
 			if (!engine.add_formula(id, formula.expression, formula.description))
 			{
 				hb::logger::error("formulas: {}: formula '{}' does not parse", formula.file, id);

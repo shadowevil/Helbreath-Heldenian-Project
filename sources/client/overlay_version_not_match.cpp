@@ -18,7 +18,6 @@ Overlay_VersionNotMatch::Overlay_VersionNotMatch(CGame* game)
 
 void Overlay_VersionNotMatch::on_initialize()
 {
-    // Close game socket
     m_game->game_link().close();
 
 	m_backdrop.load(m_game);
@@ -61,7 +60,6 @@ void Overlay_VersionNotMatch::on_update()
 {
     update_controls(m_controls);
 
-    // ESC also closes app
     if (m_controls.escape_pressed())
     {
         close_app();
@@ -80,7 +78,6 @@ void Overlay_VersionNotMatch::on_render()
     const std::string client_line = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
     put_aligned_string(dlgX + 6, dlgX + 312, dlgY + 75, client_line.c_str());
 
-    // OK button
     m_controls.render();
 
     draw_version();

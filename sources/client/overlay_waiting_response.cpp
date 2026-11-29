@@ -30,17 +30,14 @@ void Overlay_WaitingResponse::on_update()
     {
         if (elapsed > 7000)
         {
-            // Close sockets
             m_game->login_link().close();
             m_game->game_link().close();
 
-            // clear overlay - base screen will be revealed
             clear_overlay();
             return;
         }
     }
 
-    // Animation frame updates (for cursor/menu animations)
     if ((time - m_dwAnimTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -70,7 +67,6 @@ void Overlay_WaitingResponse::on_render()
     // Show appropriate message based on elapsed time
     if (elapsed > 7000)
     {
-        // Show ESC hint after 7 seconds
         put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_WATING_RESPONSE1);
         put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 115, UPDATE_SCREEN_ON_WATING_RESPONSE2);
     }

@@ -8,13 +8,13 @@ namespace hb::server::action
 
 namespace
 {
-	// Signed distance from `from` to `to` on the wrapping 32-bit server clock: positive when `to` is later.
+	/// <summary>Returns the signed distance from from to to on the wrapping 32-bit server clock: positive when to is later.</summary>
 	constexpr int32_t clock_ahead(uint32_t to, uint32_t from)
 	{
 		return static_cast<int32_t>(to - from);
 	}
 
-	// A direction mask (bit d-1 = direction d) plus every direction turned half way round.
+	/// <summary>Returns a direction mask (bit d-1 is direction d) plus every direction turned half way round.</summary>
 	constexpr uint8_t with_reverse(uint8_t dirs)
 	{
 		return static_cast<uint8_t>(dirs | (dirs << 4) | (dirs >> 4));
@@ -51,16 +51,11 @@ void action_state::begin(int action, uint32_t now, uint32_t cost_ms)
 	m_started_at = now;
 	m_budget_start = budget_start;
 	m_ends_at = budget_start + std::min(cost_ms, max_action_cost_ms);
-	// Any other action but a turn or a pickup ends the targeting the precast opened. The honest client sends neither
-	// a step nor a swing in between, but a click on its own tile picks up before it leaves targeting mode
-	// (client/game.cpp process_left_click); the release's tile check still holds.
 	namespace Type = hb::shared::action::Type;
 	if (action != Type::Magic && action != Type::stop && action != Type::GetItem)
 	{
 		m_precast = {};
 	}
-	// Any motion but a turn cancels a teleport approval: the honest client stays idle on the tile between
-	// RequestTeleportAuth and RequestTeleport (its input is blocked while the teleport runs).
 	if (action != Type::stop)
 	{
 		m_teleport = {};
@@ -154,8 +149,6 @@ void action_state::expect_knockback(hb::shared::direction::direction dir, bool r
 	{
 		dirs |= static_cast<uint8_t>(1u << ((base + turn + 8) % 8));
 	}
-	// The client decides the reversal when it plays the knockback, so under illusion movement both ways stay open
-	// (the effect can end in between).
 	m_knockbacks[m_knockback_count++] = { reversed ? with_reverse(dirs) : dirs, now + knockback_window_ms };
 }
 

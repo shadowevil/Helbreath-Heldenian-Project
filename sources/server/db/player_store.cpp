@@ -22,7 +22,7 @@ namespace
 		return stmt.bind_text(idx, value) == player_ok;
 	}
 
-	// True when the query, given one text parameter, returns a row; the first column copied to out when given.
+	/// <summary>Returns true when the query, given one text parameter, returns a row; the first column is copied to out when given.</summary>
 	bool QueryOneText(const char* sql, const char* value, char* out = nullptr, size_t outSize = 0)
 	{
 		hb::server::db::player_db* db = open_player_database();
@@ -319,7 +319,6 @@ bool load_character_items(hb::server::db::player_db* db, const char* character_n
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -375,7 +374,6 @@ bool load_character_bank_items(hb::server::db::player_db* db, const char* charac
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -415,7 +413,6 @@ bool load_character_item_positions(hb::server::db::player_db* db, const char* ch
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -450,7 +447,6 @@ bool load_character_item_equips(hb::server::db::player_db* db, const char* chara
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -485,7 +481,6 @@ bool load_character_magic_mastery(hb::server::db::player_db* db, const char* cha
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -520,7 +515,6 @@ bool load_character_skill_mastery(hb::server::db::player_db* db, const char* cha
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -555,7 +549,6 @@ bool load_character_skill_ssn(hb::server::db::player_db* db, const char* charact
 	}
 
 	stmt.reset();
-	// a read error ends the loop early: anything but done is a failed load (HH-0186)
 	return step == player_done;
 }
 
@@ -1096,8 +1089,6 @@ bool delete_character_data(hb::server::db::player_db* db, const char* account_na
 		return false;
 	}
 
-	// Scoped to the owning account: player.db holds every account's characters in one table, and the child rows
-	// cascade from this delete.
 	const char* sql = "DELETE FROM characters WHERE character_name = ? COLLATE NOCASE AND account_name = ? COLLATE NOCASE;";
 	auto stmt = db->prepare(sql);
 	if (!stmt)
@@ -1119,7 +1110,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		return false;
 	}
 
-	// Helper: capture the real SQLite error before ROLLBACK clears it
+	// logs the real SQLite error before the rollback clears it
 	auto FailAndRollback = [&](const char* stage)
 	{
 		hb::logger::error("SQLite: save snapshot failed at [{}]: {}", stage, db->last_error());

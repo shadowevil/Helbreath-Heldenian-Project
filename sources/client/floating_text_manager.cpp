@@ -17,7 +17,9 @@
 
 using namespace hb::shared::action;
 
-// Multibyte character kind detection (replicates CGame::get_char_kind)
+/// <summary>Kind of the character at index in a legacy EUC-KR string: 1 single byte, 2 lead byte of a multibyte pair, 3 its trail byte.</summary>
+/// <tags>euc-kr, multibyte text</tags>
+/// <remarks>Replicates CGame::get_char_kind.</remarks>
 static int get_char_kind(const char* str, int index)
 {
 	int kind = 1;
@@ -223,17 +225,17 @@ void floating_text_manager::draw_single(int index, short sX, short sY,
 	draw_message(*m_messages[index], sX, sY, cur_time, renderer);
 }
 
+/// <summary>Draws one message at the anchor: nothing until its show delay passes, then it rises by linear interpolation and is drawn in the sprite-font, spell-cast shout or wrapped-text path.</summary>
+/// <tags>chat bubble, damage numbers, spell shout, 3.82 match</tags>
 void floating_text_manager::draw_message(const floating_text& msg, short sX, short sY,
                                        uint32_t cur_time, hb::shared::render::IRenderer* renderer)
 {
 	const auto& params = msg.get_params();
 
-	// Compute elapsed time
 	uint32_t elapsed = cur_time - msg.m_time;
 	if (elapsed < params.m_show_delay_ms) return;
 	uint32_t visible = elapsed - params.m_show_delay_ms;
 
-	// Compute rise offset via linear interpolation
 	int rise;
 	if (params.m_rise_duration_ms <= 0 || static_cast<int>(visible) >= params.m_rise_duration_ms)
 		rise = params.m_rise_pixels;
@@ -244,13 +246,11 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 	if (params.m_settle_back && static_cast<int>(visible) > params.m_rise_duration_ms + settle_hold_ms)
 		rise = params.m_rise_pixels - 1;
 
-	// Detail-level transparency
 	bool is_trans = (config_manager::get().get_detail_level() != 0);
 
 	if (params.m_use_sprite_font)
 	{
-		// Sprite font path: split text into 20-char lines for multi-line display
-		// Note: Text encoding is EUC-KR (legacy Korean). get_char_kind detects multibyte boundaries.
+		// The text is split into lines of 20 chars; it is EUC-KR (legacy Korean), so get_char_kind keeps a multibyte pair whole.
 		const std::string& text = msg.m_text;
 		std::string msg_a, msg_b, msg_c;
 		int lines = 0;
@@ -289,7 +289,6 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 			lines = 3;
 		}
 
-		// Compute text pixel width for centering
 		int size = 0;
 		for (size_t i = 0; i < msg_a.size(); i++)
 		{
@@ -300,7 +299,6 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		int font_id = GameFont::SprFont3_0 + params.m_font_offset;
 		int base_y = sY - params.m_start_offset_y - rise;
 
-		// Damage/LevelUp/enemy_kill: yellow sprite font with multi-line support
 		auto style = is_trans
 			? hb::shared::text::TextStyle::from_color(GameColors::Yellow2x).with_alpha(0.7f).with_additive()
 			: hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow2x).with_additive();
@@ -335,7 +333,6 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 	}
 	else
 	{
-		// hb::shared::render::Renderer text path (chat, skill change) — word-wrap handled by TextLib
 		const char* text = msg.m_text.c_str();
 		hb::shared::render::Color rgb = params.m_color;
 
@@ -350,7 +347,6 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		const int box_height = params.m_start_offset_y + line_step * extra_lines;
 		const int box_y = sY - box_height - rise + gdi_ink_top;
 
-		// Shadow (+1,0) and (0,+1) offsets in black, then foreground
 		auto black = hb::shared::text::TextStyle::from_color(hb::shared::render::Color::Black());
 		hb::shared::text::draw_text_wrapped(GameFont::Default, sX - 80 + 1, box_y, 160, box_height, text, black, hb::shared::text::Align::TopCenter);
 		hb::shared::text::draw_text_wrapped(GameFont::Default, sX - 80, box_y + 1, 160, box_height, text, black, hb::shared::text::Align::TopCenter);

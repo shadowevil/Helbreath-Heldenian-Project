@@ -33,7 +33,6 @@
 using namespace hb::server::config;
 using hb::log_channel;
 
-// --- Globals ---
 
 char            G_cTxt[512];
 char            G_cData50000[50000];
@@ -52,7 +51,6 @@ hb::shared::net::ConcurrentQueue<hb::shared::net::SocketErrorEvent> G_errorQueue
 
 bool G_bRunning = true;
 
-// --- Signal handlers for graceful shutdown ---
 
 static void signal_handler(int sig)
 {
@@ -71,7 +69,6 @@ static BOOL WINAPI console_ctrl_handler(DWORD ctrl_type)
 }
 #endif
 
-// --- Async I/O helpers (called from main loop) ---
 
 void DrainAcceptQueues()
 {
@@ -122,7 +119,8 @@ void PollLoginClients()
 	}
 }
 
-// Called from EntityManager during NPC processing
+/// <summary>Drains the accept and error queues and polls the login clients; the entity manager calls it during NPC processing.</summary>
+/// <tags>network, sockets, login</tags>
 void PollAllSockets()
 {
 	DrainAcceptQueues();
@@ -130,7 +128,6 @@ void PollAllSockets()
 	PollLoginClients();
 }
 
-// --- Entry point ---
 
 int main(int argc, char** argv)
 {
@@ -154,14 +151,12 @@ int main(int argc, char** argv)
 		return 0;
 	}
 
-	// Register signal handlers for graceful shutdown
 	std::signal(SIGINT, signal_handler);
 	std::signal(SIGTERM, signal_handler);
 #ifdef _WIN32
 	SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
 #endif
 
-	// Portable startup timestamp
 	auto now = std::chrono::system_clock::now();
 	std::time_t t = std::chrono::system_clock::to_time_t(now);
 	std::tm tm_buf;
@@ -212,10 +207,8 @@ int main(int argc, char** argv)
 			tm_buf.tm_hour, tm_buf.tm_min);
 	}
 
-	// initialize console first so log messages get ANSI color
 	GetServerConsole().init();
 
-	// initialize logger
 	hb::logger::initialize("gamelogs/");
 	hb::logger::log("Server {} (sql {}, {} tree, commit {})",
 		hb::shared::version::version_string(hb::shared::version::component::server),
@@ -253,10 +246,8 @@ int main(int argc, char** argv)
 	hb::server::db::set_player_connection(schemata_databases.connection(hb::server::db::schema_kind::player),
 		database_files.path(hb::server::db::schema_kind::player));
 
-	// Create I/O service pool
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
 
-	// Create and initialize game
 	G_pGame = new CGame();
 	G_pGame->adopt_server_config(std::move(*boot_config));
 	if (!G_pGame->init()) {
@@ -275,14 +266,12 @@ int main(int argc, char** argv)
 	ServerCommandManager::get().initialize(G_pGame);
 	GameChatCommandManager::get().initialize(G_pGame);
 
-	// start listen sockets
 	G_pListenSock = new hb::shared::net::ASIOSocket(G_pIOPool->get_context(), ServerSocketBlockLimit);
 	G_pListenSock->listen(G_pGame->m_game_listen_ip, G_pGame->m_game_listen_port);
 
 	G_pLoginSock = new hb::shared::net::ASIOSocket(G_pIOPool->get_context(), ServerSocketBlockLimit);
 	G_pLoginSock->listen(G_pGame->m_login_listen_ip, G_pGame->m_login_listen_port);
 
-	// start async accept
 	G_pListenSock->start_async_accept([](asio::ip::tcp::socket peer) {
 		G_gameAcceptQueue.push(std::move(peer));
 	});
@@ -290,10 +279,8 @@ int main(int argc, char** argv)
 		G_loginAcceptQueue.push(std::move(peer));
 	});
 
-	// start I/O thread pool
 	G_pIOPool->start();
 
-	// --- Main loop ---
 	constexpr uint32_t tick_interval = 300 / GameTickMultiplier;
 	uint32_t last_tick = GameClock::GetTimeMS();
 
@@ -323,7 +310,6 @@ int main(int argc, char** argv)
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}
 
-	// --- shutdown ---
 	hb::logger::log("Saving all player data before shutdown...");
 	int saved = G_pGame->save_all_players();
 	hb::logger::log("Saved {} player(s)", saved);

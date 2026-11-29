@@ -16,8 +16,9 @@ namespace hb::shared::sprite {
 
 class SpriteLoader {
 public:
-    // Read an asset's manifest (e.g. "npcs/ogre") and execute a callback with the loader.
-    // Only frame metadata is read; each texture is loaded from its image file on first draw.
+    /// <summary>Read an asset's manifest (e.g. "npcs/ogre") and execute a callback with the loader.</summary>
+    /// <tags>sprite manifest, asset loading</tags>
+    /// <remarks>Only frame metadata is read; each texture is loaded from its image file on first draw.</remarks>
     template<typename Func>
     static void open(const std::string& asset_name, Func&& use) {
         ISpriteFactory* factory = Sprites::get_factory();
@@ -31,8 +32,8 @@ public:
         use(loader);
     }
 
-    // get a sprite from the loaded asset.
-    // Returns a sprite with only metadata — texture loaded on demand from disk.
+    /// <summary>get a sprite from the loaded asset.</summary>
+    /// <remarks>Returns a sprite with only metadata — texture loaded on demand from disk.</remarks>
     ISprite* get_sprite(size_t index, bool alphaEffect = true) {
         if (index >= m_sprites.size()) {
             throw std::out_of_range("Sprite index out of range: " + std::to_string(index) +
@@ -51,10 +52,8 @@ public:
             m_sprites[index].art_scale);
     }
 
-    // get the number of sprites in the asset
     size_t get_sprite_count() const { return m_sprites.size(); }
 
-    // get asset name
     const std::string& get_asset_name() const { return m_asset_name; }
 
 private:

@@ -44,7 +44,7 @@ public:
                 nullptr, OPEN_EXISTING, 0, nullptr);
             if (s_hConsole != INVALID_HANDLE_VALUE)
             {
-                // point the std handles at the console, so child processes and Win32 writers match the streams
+                // The std handles point at the console too, so child processes and Win32 writers match the streams
                 SetStdHandle(STD_OUTPUT_HANDLE, s_hConsole);
                 SetStdHandle(STD_ERROR_HANDLE, s_hConsole);
 
@@ -96,8 +96,9 @@ public:
 
     static bool is_allocated() { return s_bAllocated; }
 
-    // True when console output may carry ANSI colour codes: always off Windows (a terminal), and on
-    // Windows only once virtual-terminal processing was switched on for the debug console
+    /// <summary>True when console output may carry ANSI colour codes: always off Windows (a terminal), and
+    /// on Windows only once virtual-terminal processing was switched on for the debug console.</summary>
+    /// <tags>debug console, ansi colour</tags>
     static bool ansi_colors_enabled()
     {
 #ifdef _WIN32
@@ -145,7 +146,6 @@ public:
     }
 };
 
-// Static member initialization
 inline bool DebugConsole::s_bAllocated = false;
 inline FILE* DebugConsole::s_pOut = nullptr;
 inline FILE* DebugConsole::s_pErr = nullptr;
@@ -236,7 +236,6 @@ public:
     }
 };
 
-// Static members initialization
 inline BenchmarkScope::BenchmarkSlot BenchmarkScope::s_slots[64];
 inline int BenchmarkScope::s_iSlotCount = 0;
 

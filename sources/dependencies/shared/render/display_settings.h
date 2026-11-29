@@ -40,7 +40,8 @@ namespace aspect_mode
 	};
 }
 
-// A monitor mode: size in pixels and refresh rate in Hz (0 when unknown)
+/// <summary>A monitor mode: size in pixels and refresh rate in Hz (0 when unknown).</summary>
+/// <tags>monitor mode, refresh hz, video mode</tags>
 struct display_mode
 {
 	int width = 0;
@@ -48,7 +49,8 @@ struct display_mode
 	int refresh_rate = 0;
 };
 
-// Everything one apply call sets
+/// <summary>Everything one apply call sets.</summary>
+/// <tags>apply call, fullscreen, vsync, letterbox, frame cap</tags>
 struct display_settings
 {
 	window_mode::type mode = window_mode::windowed;
@@ -65,7 +67,8 @@ struct display_settings
 	bool operator==(const display_settings&) const = default;
 };
 
-// A resolution the player can pick; label like "1920 x 1080 (16:9)", the desktop's own size marked
+/// <summary>A resolution the player can pick; label like "1920 x 1080 (16:9)", the desktop's own size marked.</summary>
+/// <tags>resolution picker, options menu, aspect label</tags>
 struct resolution_option
 {
 	int width = 0;
@@ -74,7 +77,8 @@ struct resolution_option
 	std::string label;
 };
 
-// A refresh rate the player can pick; rate 0 is "Unlimited"
+/// <summary>A refresh rate the player can pick; rate 0 is "Unlimited".</summary>
+/// <tags>refresh picker, unlimited fps, options menu</tags>
 struct refresh_option
 {
 	int rate = 0;
@@ -86,7 +90,8 @@ inline constexpr bool is_fullscreen(window_mode::type mode)
 	return mode != window_mode::windowed;
 }
 
-// The letterbox layout applies only in the fullscreen modes; windowed always fills the window
+/// <summary>The letterbox layout applies only in the fullscreen modes; windowed always fills the window.</summary>
+/// <tags>letterbox, fullscreen, borderless</tags>
 inline constexpr bool uses_letterbox(const display_settings& settings)
 {
 	return is_fullscreen(settings.mode) && settings.aspect == aspect_mode::letterbox;
@@ -156,7 +161,8 @@ inline constexpr std::array<display_size, 25> curated_resolutions{{
 inline constexpr std::array<int, 19> curated_refresh_rates{
 	{24, 30, 48, 50, 60, 70, 75, 80, 85, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360}};
 
-// "1920 x 1080 (16:9)": the nearest named ratio within 3%, else the reduced w:h
+/// <summary>"1920 x 1080 (16:9)": the nearest named ratio within 3%, else the reduced w:h.</summary>
+/// <tags>aspect ratio, 16:9, options menu</tags>
 inline std::string resolution_label(int width, int height, bool desktop = false)
 {
 	static constexpr std::array<display_size, 6> named{{{4, 3}, {5, 4}, {3, 2}, {16, 10}, {16, 9}, {21, 9}}};
@@ -187,7 +193,8 @@ inline std::string refresh_label(int rate)
 	return rate > 0 ? std::format("{} Hz", rate) : std::string("Unlimited");
 }
 
-// Curated sizes between the logical size and the desktop, plus the desktop's own size, ascending
+/// <summary>Curated sizes between the logical size and the desktop, plus the desktop's own size, ascending.</summary>
+/// <tags>options menu, desktop size, resolution list</tags>
 inline std::vector<resolution_option> build_resolution_options(const display_mode& desktop, int logical_width, int logical_height)
 {
 	const int max_w = desktop.width > 0 ? desktop.width : logical_width;
@@ -222,7 +229,8 @@ inline std::vector<resolution_option> build_resolution_options(const display_mod
 	return out;
 }
 
-// 0 (Unlimited) first, then the curated rates and the driver's rates (rounded, deduplicated), ascending
+/// <summary>0 (Unlimited) first, then the curated rates and the driver's rates (rounded, deduplicated), ascending.</summary>
+/// <tags>options menu, frame cap, fps limit, driver rates</tags>
 inline std::vector<refresh_option> build_refresh_options(const std::vector<double>& driver_rates)
 {
 	std::vector<int> rates(curated_refresh_rates.begin(), curated_refresh_rates.end());
@@ -243,7 +251,8 @@ inline std::vector<refresh_option> build_refresh_options(const std::vector<doubl
 	return out;
 }
 
-// The option nearest a size (exact first, then the smallest width + height difference)
+/// <summary>The option nearest a size (exact first, then the smallest width + height difference).</summary>
+/// <tags>settings migration, closest resolution</tags>
 inline const resolution_option* nearest_resolution(const std::vector<resolution_option>& options, int width, int height)
 {
 	const resolution_option* best = nullptr;
@@ -267,7 +276,8 @@ constexpr int aa_strength_full = 100;
 constexpr int world_aa_strength_default = 0;
 constexpr int ui_aa_strength_default = 50;
 
-// The step nearest a stored strength, so a hand-edited settings file still lands on an offered choice
+/// <summary>The step nearest a stored strength, so a hand-edited settings file still lands on an offered choice.</summary>
+/// <tags>anti-aliasing, settings file, strength step</tags>
 [[nodiscard]] constexpr int snap_aa_strength(int percent)
 {
 	int best = aa_strength_steps[0];
@@ -281,8 +291,9 @@ constexpr int ui_aa_strength_default = 50;
 	return best;
 }
 
-// The two strengths (IRenderer::set_anti_aliasing): the world as it is scaled to the window, and the UI art
-// drawn magnified in screen space
+/// <summary>The two strengths (IRenderer::set_anti_aliasing): the world as it is scaled to the window, and the UI art drawn
+/// magnified in screen space.</summary>
+/// <tags>smoothing, ui magnify, world scale, shader</tags>
 struct anti_aliasing
 {
 	int world = world_aa_strength_default;

@@ -17,7 +17,7 @@ public:
 	{
 	}
 
-	int		m_side;			// ������ �������� �Ҽ�: 0�̸� �߸�
-	int     m_value;			// �߿䵵
-	int		m_x, m_y;			// ��ġ
+	int		m_side;			// owning side; 0 = neutral
+	int     m_value;
+	int		m_x, m_y;
 };

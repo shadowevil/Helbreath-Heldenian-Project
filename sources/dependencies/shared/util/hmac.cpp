@@ -13,7 +13,8 @@ namespace hb::shared::util
 
 		using block = std::array<std::uint8_t, sha256_block_bytes>;
 
-		// SHA-256 over two buffers in sequence, without joining them first.
+		/// <summary>SHA-256 over two buffers in sequence, without joining them first.</summary>
+		/// <tags>build proof, anti-cheat</tags>
 		sha256_digest sha256_concat(std::span<const std::uint8_t> first, std::span<const std::uint8_t> second)
 		{
 			picosha2::hash256_one_by_one hasher;

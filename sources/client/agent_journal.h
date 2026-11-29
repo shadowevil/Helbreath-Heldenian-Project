@@ -82,7 +82,7 @@ namespace hb::client
 		journal_channel::client_errors,   journal_channel::net_warnings,   journal_channel::net_errors,
 	};
 
-	// The wire name of a channel. Not user-facing text (nothing here is): it is a protocol token.
+	/// <summary>The wire name of a channel. Not user-facing text (nothing here is): it is a protocol token.</summary>
 	[[nodiscard]] constexpr std::string_view journal_channel_name(journal_channel channel)
 	{
 		switch (channel)
@@ -128,8 +128,9 @@ namespace hb::client
 		}
 	}
 
-	// Does `selector` (a dotted PREFIX, "" or "*" for everything) select this channel? By whole segment,
-	// never raw prefix: "state" selects state.player, "stat" selects nothing.
+	/// <summary>Does `selector` (a dotted PREFIX, "" or "*" for everything) select this channel? By whole
+	/// segment, never raw prefix: "state" selects state.player, "stat" selects nothing.</summary>
+	/// <tags>journal channel, selector, prefix match</tags>
 	[[nodiscard]] constexpr bool journal_channel_matches(journal_channel channel, std::string_view selector)
 	{
 		if (selector.empty() || selector == journal_channel_all)
@@ -176,7 +177,8 @@ namespace hb::client
 	class journal_data_filter
 	{
 	public:
-		// Admits only events naming this object id.
+		/// <summary>Admits only events naming this object id.</summary>
+		/// <tags>journal filter, object id</tags>
 		void set_object_id(std::int64_t object_id);
 		void set_message_contains(std::string needle);
 
@@ -185,7 +187,8 @@ namespace hb::client
 	private:
 		// `"key":<id>` per id key, built once; a hit must end at ',' or '}' so 5 never matches 57.
 		std::vector<std::string> m_object_id_needles;
-		// true when the first string value under `opening` contains the needle
+		/// <summary>True when the first string value under `opening` contains the needle.</summary>
+		/// <tags>journal filter, message contains</tags>
 		[[nodiscard]] bool string_field_contains(std::string_view data, std::string_view opening) const;
 		std::string m_message_contains;
 	};
@@ -268,8 +271,8 @@ namespace hb::client
 	{
 	public:
 		journal_fields& add(std::string_view key, std::string_view value);
-		// explicit, because without it a string literal would bind to the bool overload (pointer-to-bool
-		// is a standard conversion and beats the user-defined conversion to string_view)
+		/// <summary>Takes `const char*` explicitly: without it a string literal would bind to the bool overload (pointer-to-bool
+		/// is a standard conversion and beats the user-defined conversion to string_view).</summary>
 		journal_fields& add(std::string_view key, const char* value);
 		journal_fields& add(std::string_view key, bool value);
 
@@ -288,7 +291,7 @@ namespace hb::client
 			return add_real(key, static_cast<double>(value));
 		}
 
-		// The finished object text, moved out. Valid exactly once.
+		/// <summary>The finished object text, moved out. Valid exactly once.</summary>
 		[[nodiscard]] std::string take();
 
 	private:
@@ -308,7 +311,7 @@ namespace hb::client
 			{'\f', "\\f"},
 		});
 
-		// Appends `text` as a JSON string literal (quotes included) with the required escapes.
+		/// <summary>Appends `text` as a JSON string literal (quotes included) with the required escapes.</summary>
 		static void append_json_string(std::string& out, std::string_view text);
 
 		journal_fields& add_integer(std::string_view key, std::int64_t value);
@@ -346,18 +349,22 @@ namespace hb::client
 		agent_journal(const agent_journal&) = delete;
 		agent_journal& operator=(const agent_journal&) = delete;
 
-		// The whole cost an emission site pays when its channel is off: one relaxed atomic load and a
-		// mask test. Call it before building any fields.
+		/// <summary>The whole cost an emission site pays when its channel is off: one relaxed atomic load and a
+		/// mask test. Call it before building any fields.</summary>
+		/// <tags>journal channel, hot path</tags>
 		[[nodiscard]] bool enabled(journal_channel channel) const
 		{
 			return (m_enabled_mask.load(std::memory_order_relaxed) & channel_bit(channel)) != 0;
 		}
 
-		// Records one event. Safe from ANY thread. Never logs, never throws.
+		/// <summary>Records one event. Safe from ANY thread.</summary>
+		/// <tags>event record, thread safety</tags>
+		/// <remarks>Never logs, never throws.</remarks>
 		void append(journal_channel channel, std::string_view type, std::string data);
 
-		// Advances the frame counter. Called once per frame from the application loop, before the frame's
-		// work, so every event appended during the frame carries that frame's number.
+		/// <summary>Advances the frame counter. Called once per frame from the application loop, before the
+		/// frame's work, so every event appended during the frame carries that frame's number.</summary>
+		/// <tags>frame counter</tags>
 		void begin_frame();
 
 		[[nodiscard]] std::uint64_t frame() const
@@ -365,37 +372,44 @@ namespace hb::client
 			return m_frame.load(std::memory_order_relaxed);
 		}
 
-		// Copies retained events with seq >= `since` that `selector` admits into `out`, up to max_events. The
-		// ring is NOT emptied, so a window re-drains identically until eviction.
+		/// <summary>Copies retained events with seq >= `since` that `selector` admits into `out`, up to
+		/// max_events. The ring is NOT emptied, so a window re-drains identically until eviction.</summary>
+		/// <tags>drain, cursor</tags>
 		drain_result drain(std::uint64_t since, std::size_t max_events, const journal_selector& selector,
 		                   std::vector<journal_event>& out, journal_drain_accounting accounting);
 
-		// A drain that touches no accounting, for pending wait_fors. Returns the seq to pass next, so a peek
-		// cut short by max_events resumes where it stopped (bounded work per frame).
+		/// <summary>A drain that touches no accounting, for pending wait_fors. Returns the seq to pass next, so
+		/// a peek cut short by max_events resumes where it stopped (bounded work per frame).</summary>
+		/// <tags>wait_for, peek</tags>
 		std::uint64_t peek(std::uint64_t since, std::size_t max_events, std::vector<journal_event>& out) const;
 
-		// The event-log read: the NEWEST max_events events `window` and `selector` admit, newest first. Const:
-		// a query never touches the drain's accounting.
+		/// <summary>The event-log read: the NEWEST max_events events `window` and `selector` admit, newest
+		/// first. Const: a query never touches the drain's accounting.</summary>
+		/// <tags>query, event log</tags>
 		query_result query(const journal_window& window, std::size_t max_events, const journal_selector& selector,
 		                   std::vector<journal_event>& out) const;
 
-		// The seq the NEXT appended event will carry - a wait registers this as its scan start, so it
-		// matches only events that arrive after it was registered.
+		/// <summary>The seq the NEXT appended event will carry - a wait registers this as its scan start, so it
+		/// matches only events that arrive after it was registered.</summary>
+		/// <tags>wait_for, scan seq</tags>
 		[[nodiscard]] std::uint64_t next_seq() const;
 
-		// Switches a channel on or off. Used by journal_config so a noisy channel cannot flood the ring
-		// during an unrelated test.
+		/// <summary>Switches a channel on or off. Used by journal_config so a noisy channel cannot flood the
+		/// ring during an unrelated test.</summary>
+		/// <tags>journal channel, journal_config</tags>
 		void set_enabled(journal_channel channel, bool on);
 
-		// Resizes the ring (clamped to the bounds), keeping the newest events; discarded unread ones count as
-		// dropped. Returns the effective capacity.
+		/// <summary>Resizes the ring (clamped to the bounds), keeping the newest events; discarded unread ones
+		/// count as dropped. Returns the effective capacity.</summary>
+		/// <tags>ring capacity</tags>
 		std::size_t set_capacity(std::size_t capacity);
 
 		[[nodiscard]] std::size_t capacity() const;
 
-		// Milliseconds since the journal came up: the clock every event's t_ms is read from.
+		/// <summary>Milliseconds since the journal came up: the clock every event's t_ms is read from.</summary>
 		[[nodiscard]] std::uint64_t elapsed_ms() const;
-		// The same clock in microseconds, for an instant taken elsewhere (a network-thread read stamp); 0 before it.
+		/// <summary>The same clock in microseconds, for an instant taken elsewhere (a network-thread read
+		/// stamp); 0 before it.</summary>
 		[[nodiscard]] std::uint64_t micros_at(std::chrono::steady_clock::time_point instant) const;
 
 	private:
@@ -404,10 +418,11 @@ namespace hb::client
 		// The component a captured log line came from: this journal only sees the client's own logger.
 		static constexpr std::string_view log_component_name = "client";
 
-		// The log observer: folds warnings and errors into client.warnings / client.errors. Runs on whichever
-		// thread logged and must neither log nor throw.
+		/// <summary>The log observer: folds warnings and errors into client.warnings / client.errors by severity (debug stays in
+		/// client.log). Runs on whichever thread logged and must neither log nor throw.</summary>
+		/// <tags>log observer, warnings, errors</tags>
 		static void on_log_line(void* context, int entry_level, std::string_view message);
-		// The wire name of a log level (log_line's `level` field).
+		/// <summary>The wire name of a log level (log_line's `level` field).</summary>
 		[[nodiscard]] static std::string_view level_name(int entry_level);
 
 		[[nodiscard]] static constexpr std::uint32_t channel_bit(journal_channel channel)
@@ -415,8 +430,8 @@ namespace hb::client
 			return 1u << static_cast<std::uint32_t>(channel);
 		}
 
-		// Records the eviction of one event, counting it as dropped when nobody had read it yet.
-		// Caller holds m_mutex.
+		/// <summary>Records the eviction of one event, counting it as dropped when nobody had read it yet.
+		/// Caller holds m_mutex.</summary>
 		void note_evicted(const journal_event& evicted);
 
 		// Every channel on: recording is on by default in a testing build (the contract), and a caller
@@ -434,8 +449,9 @@ namespace hb::client
 		std::chrono::steady_clock::time_point m_started_at;
 	};
 
-	// Records one event when its channel is on. `build` (a lambda filling journal_fields) runs ONLY then, so
-	// a disabled channel costs the enabled() test and nothing else.
+	/// <summary>Records one event when its channel is on. `build` (a lambda filling journal_fields) runs ONLY
+	/// then, so a disabled channel costs the enabled() test and nothing else.</summary>
+	/// <tags>event record, hot path</tags>
 	template <typename build_fields>
 	void journal_record(journal_channel channel, std::string_view type, build_fields&& build)
 	{
@@ -452,11 +468,12 @@ namespace hb::client
 	// A log_line's message is cut to this many bytes, so one long line cannot bloat the ring or a reply.
 	constexpr std::size_t journal_max_log_message = 1024;
 
-	// net.packet event for a send or receive: the message id, type and size only, never a byte of the payload (a
-	// login packet carries credentials). Defined in game.cpp; observes only.
+	/// <summary>net.packet event for a send or receive: the message id, type and size only, never a byte of
+	/// the payload (a login packet carries credentials). Defined in game.cpp; observes only.</summary>
+	/// <tags>net packet, privacy</tags>
 	void journal_note_packet(const char* type, const char* link, const void* data, std::size_t size);
 
-	// A span in whole microseconds: the unit of every `*_us` journal field.
+	/// <summary>A span in whole microseconds: the unit of every `*_us` journal field.</summary>
 	[[nodiscard]] inline std::int64_t journal_micros(std::chrono::steady_clock::duration span)
 	{
 		return std::chrono::duration_cast<std::chrono::microseconds>(span).count();

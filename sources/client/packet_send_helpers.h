@@ -7,7 +7,7 @@
 
 namespace hb::net {
 
-// Build a CommandCommon packet (no text). Fills header, player pos, timestamp.
+/// <summary>Builds a CommandCommon packet without text; fills the header, player position and timestamp.</summary>
 inline PacketCommandCommonWithTime make_common_command(
 	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir = 0)
 {
@@ -21,7 +21,7 @@ inline PacketCommandCommonWithTime make_common_command(
 	return pkt;
 }
 
-// Build a CommandCommon packet (with text). Fills header, player pos.
+/// <summary>Builds a CommandCommon packet with text; fills the header and player position.</summary>
 inline PacketCommandCommonWithString make_common_command_str(
 	uint16_t command, int16_t player_x, int16_t player_y, uint8_t dir = 0)
 {
@@ -34,7 +34,7 @@ inline PacketCommandCommonWithString make_common_command_str(
 	return pkt;
 }
 
-// The part every CommandMotion request shares: the action, the request's seq, the player's tile and the timestamp.
+/// <summary>Fills the part every CommandMotion request shares: the action, the request's seq, the player's tile and the timestamp.</summary>
 inline PacketCommandMotionBase make_motion_base(
 	uint16_t command, uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir)
 {
@@ -49,7 +49,7 @@ inline PacketCommandMotionBase make_motion_base(
 	return base;
 }
 
-// Build a motion packet without a payload (stop, move, run, damagemove, getitem).
+/// <summary>Builds a motion packet without a payload (stop, move, run, damagemove, getitem).</summary>
 inline PacketCommandMotion make_motion(
 	uint16_t command, uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir)
 {
@@ -58,7 +58,8 @@ inline PacketCommandMotion make_motion(
 	return pkt;
 }
 
-// Build an attack/attackmove motion packet: the target tile, the attack type and the target's object id.
+/// <summary>Builds an attack or attackmove motion packet: the target tile, the attack type and the target's object id.</summary>
+/// <tags>combat, attack</tags>
 inline PacketCommandMotionAttack make_motion_attack(
 	uint16_t command, uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir,
 	int16_t target_x, int16_t target_y, int16_t attack_type, uint16_t target_id)
@@ -72,7 +73,8 @@ inline PacketCommandMotionAttack make_motion_attack(
 	return pkt;
 }
 
-// Build the cast motion packet: the spell id.
+/// <summary>Builds the cast motion packet: the spell id.</summary>
+/// <tags>magic, spell cast</tags>
 inline PacketCommandMotionMagic make_motion_magic(
 	uint16_t seq, int16_t player_x, int16_t player_y, uint8_t dir, int16_t magic_type)
 {
@@ -82,7 +84,8 @@ inline PacketCommandMotionMagic make_motion_magic(
 	return pkt;
 }
 
-// Build the spell release: the tile aimed at, the spell id (raw) and the object under the cursor (0 = none).
+/// <summary>Builds the spell release packet: the tile aimed at, the raw spell id and the object under the cursor (0 = none).</summary>
+/// <tags>magic, spell cast</tags>
 inline PacketCommandCastMagic make_cast_magic(int16_t player_x, int16_t player_y,
 	int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
 {

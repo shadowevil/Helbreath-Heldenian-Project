@@ -1,4 +1,3 @@
-// item_sprite_metadata.cpp: JSON loading for atlas-based item sprite metadata
 
 #include "item_sprite_metadata.h"
 #include "json.hpp"
@@ -64,11 +63,9 @@ bool item_sprite_manager::load(const std::string& json_path)
 		item_sprite_entry entry{};
 		entry.id = obj["id"].get<int16_t>();
 
-		// Parse equip_type if present
 		if (obj.contains("equip_type") && obj["equip_type"].is_string())
 			entry.equip_slot = equip_type::from_string(obj["equip_type"].get<std::string>().c_str());
 
-		// Equippable items have a sprite_folder and male/female sub-objects
 		if (obj.contains("sprite_folder") && obj["sprite_folder"].is_string())
 		{
 			entry.sprite_folder = obj["sprite_folder"].get<std::string>();
@@ -96,7 +93,6 @@ bool item_sprite_manager::load(const std::string& json_path)
 		}
 		else
 		{
-			// Non-equippable items (potions, scrolls, etc.)
 			entry.is_equippable = false;
 			entry.inventory_frame = obj.value("inventory_frame_index", (int16_t)-1);
 			entry.ground_frame = obj.value("ground_frame_index", (int16_t)-1);

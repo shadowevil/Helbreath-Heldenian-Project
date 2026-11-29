@@ -39,24 +39,20 @@ void DialogBox_Text::on_draw()
 
 	int total_lines = get_total_lines();
 
-	// Mouse wheel scrolling
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Text && z != 0)
 	{
 		m_scroll_view -= z / 60;
 
 	}
 
-	// clamp scroll view
 	if (m_scroll_view < 0)
 		m_scroll_view = 0;
 	if (total_lines > 17 && m_scroll_view > total_lines - 17)
 		m_scroll_view = total_lines - 17;
 
-	// draw scroll bar
 	if (total_lines > 17)
 		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_view) / static_cast<float>(total_lines - 17));
 
-	// draw text lines
 	short view = m_scroll_view;
 	for (int i = 0; i < 17; i++)
 	{
@@ -85,7 +81,6 @@ void DialogBox_Text::on_draw()
 		}
 	}
 
-	// Handle scroll bar dragging
 	if (lb != 0 && total_lines > 17)
 	{
 		if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Text)
@@ -107,7 +102,6 @@ void DialogBox_Text::on_draw()
 		m_is_scroll_selected = false;
 	}
 
-	// Close button hover highlight
 	if (mouse_in(btn_close))
 		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 	else
@@ -116,7 +110,6 @@ void DialogBox_Text::on_draw()
 
 bool DialogBox_Text::on_click()
 {
-	// Close button
 	if (mouse_in(btn_close))
 	{
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
@@ -129,7 +122,6 @@ bool DialogBox_Text::on_click()
 
 PressResult DialogBox_Text::on_press()
 {
-	// Scroll bar region
 	if (mouse_in(area_scroll))
 		return PressResult::ScrollClaimed;
 

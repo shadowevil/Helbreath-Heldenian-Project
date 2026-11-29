@@ -1,10 +1,8 @@
-// This file now includes the unified shared Item implementation.
-// See dependencies/shared/item/ for the actual definitions.
+// Forwards to the unified shared item implementation in dependencies/shared/item/.
 
 #pragma once
 
 
 #include "common_types.h"
 
-// Include unified shared Item system
 #include "item/shared_item.h"

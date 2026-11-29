@@ -1,6 +1,4 @@
 // screen_on_game_draw_objects.cpp: Screen_OnGame partial implementation — draw_objects coordinator + dispatchers
-//
-// Moved from Game.DrawObjects.cpp and game.cpp as part of Phase 5a render pipeline migration.
 
 #include "screen_on_game.h"
 #include "game.h"
@@ -91,7 +89,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	static int xmas_tree_bulb_delay = 76;
 	int idelay = 75;
 
-	// Item's desc on floor
 	int item_selectedx, item_selectedy;
 	short item_id;
 	short item_selected_id = 0;
@@ -104,18 +101,15 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	m_ground_item_tooltip.clear();
 	if (div_y < 0 || div_x < 0) return;
 
-	// initialize Picking system for this frame
 	CursorTarget::begin_frame(mouse_x, mouse_y);
 
 	uint32_t time = m_game->m_cur_time;
 
-	// Pre-calculate map data bounds for efficient boundary checking
 	const short mapMinX = m_game->m_map_data->m_pivot_x;
 	const short mapMaxX = m_game->m_map_data->m_pivot_x + MapDataSizeX;
 	const short mapMinY = m_game->m_map_data->m_pivot_y;
 	const short mapMaxY = m_game->m_map_data->m_pivot_y + MapDataSizeY;
 
-	// Tile-based loop bounds (much cleaner than pixel-based)
 	// Buffer: 7 tiles around visible area for smooth object sliding
 	// Extra 2 tiles on bottom for layering/depth sorting of tall objects
 	constexpr int TILE_SIZE = 32;
@@ -130,13 +124,11 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 	const int startTileY = -BUFFER_TILES;
 	const int endTileY = visibleTilesY + BUFFER_TILES + EXTRA_BOTTOM_TILES;
 
-	// Visibility bounds in pixels (for culling non-visible tiles from detailed processing)
 	const int visMinX = -mod_x;
 	const int visMaxX = res_x + 16;
 	const int visMinY = -mod_y;
 	const int visMaxY = res_y + 32 + 16;
 
-	// Loop over tiles, calculate pixel positions when needed
 	for (int tileY = startTileY; tileY <= endTileY; tileY++)
 	{
 		indexY = div_y + pivot_y + tileY;
@@ -192,7 +184,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				{
 					auto ground_draw = m_game->get_item_draw(m_game->m_item_config_list[item_id]->m_display_id, item_atlas::ground, m_game->m_item_config_list[item_id]->sprite_is_female());
 
-					// Center ground item sprite on tile, offset by half-tile to align with tile center
 					auto rect = ground_draw.sprite->GetFrameRect(ground_draw.frame);
 					int cx = ix + (TILE_SIZE - rect.width) / 2 - (TILE_SIZE / 2);
 					int cy = iy + (TILE_SIZE - rect.height) / 2 - (TILE_SIZE / 2);
@@ -218,7 +209,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						item_selectedy = iy;
 					}
 
-					// Test ground item with Picking system
 					CursorTarget::test_ground_item(ix, iy, res_msy);
 				}
 
@@ -226,7 +216,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				{
 					auto dead_bounds = draw_object_on_dead(indexX, indexY, ix, iy, false, time);
 
-					// Enable hover name for player corpses
 					if (m_game->m_entity_state.is_player())
 					{
 						TargetObjectInfo info = {};
@@ -302,7 +291,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						bounds = draw_object_for(*handler, indexX, indexY, ix, iy, false, time);
 					place_entity_draws(-1, 0);
 
-					// Build picking info for living object
 					TargetObjectInfo info = {};
 					info.m_object_id = m_game->m_entity_state.m_object_id;
 					info.m_map_x = indexX;
@@ -319,7 +307,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					info.m_name = m_game->m_entity_state.m_name.data();
 					info.m_appearance = m_game->m_entity_state.m_appearance;
 					info.m_status = m_game->m_entity_state.m_status;
-					// Determine type based on owner type
 					info.m_type = (m_game->m_entity_state.is_player()) ?
 						FocusedObjectType::Player : FocusedObjectType::NPC;
 					CursorTarget::test_object(bounds, info, iy, res_msy);
@@ -334,7 +321,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				}
 			}
 
-			// CLEROTH - Object sprites on tiles
 			// Bounds check for tile array access (752x752)
 			if (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
 			{
@@ -385,7 +371,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					case 223:
 						if (obj_spr_frame == 4)
 						{
-							if (weather_manager::get().is_night()) //nuit
+							if (weather_manager::get().is_night())
 							{
 								// Lamp fixture lights (the actual light sources on the lamp)
 								m_game->m_effect_sprites[0]->draw(ix + 2, iy - 147, 1, hb::shared::sprite::DrawParams::additive_colored(255, 230, 180, 0.8f));
@@ -448,13 +434,12 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						}
 						else
 						{
-							// Normal rendering - draw shadow and tree opaque (matches original PutSpriteFast)
 							m_game->m_tile_spr[obj_spr + 50]->draw(ix, iy, obj_spr_frame);
 							m_game->m_tile_spr[obj_spr]->draw(ix - 16, iy - 16, obj_spr_frame);
 						}
 						if (m_is_xmas == true)
 						{
-							if (weather_manager::get().is_night()) // nuit
+							if (weather_manager::get().is_night())
 							{
 								if (xmas_tree_bulb_delay < 0 || xmas_tree_bulb_delay > idelay + 1) xmas_tree_bulb_delay = 0;
 								if (xmas_tree_bulb_delay > idelay)
@@ -480,7 +465,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				}
 			}
 
-			// Dynamic Object
 			if ((ret == true) && (dynamic_object != 0))
 			{
 				switch (dynamic_object) {
@@ -561,16 +545,13 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 
 	if ((time - m_env_effect_time) > 400) m_env_effect_time = time;
 
-	// Finalize Picking system - determines cursor type
 	EntityRelationship focusRelationship = CursorTarget::has_focused_object() ? CursorTarget::GetFocusStatus().relationship : EntityRelationship::Neutral;
 	CursorTarget::end_frame(focusRelationship, m_point_command_type, m_game->m_player->m_Controller.is_command_available(), m_is_get_pointing_mode);
 
-	// update legacy compatibility variables from Picking system
 	m_game->m_mcx = CursorTarget::get_focused_map_x();
 	m_game->m_mcy = CursorTarget::get_focused_map_y();
 	m_game->m_mc_name = CursorTarget::get_focused_name();
 
-	// draw focused object with highlight (transparency)
 	if (CursorTarget::has_focused_object())
 	{
 		short focusSX, focusSY;
@@ -586,7 +567,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 			focusNpcConfigId, focusAction, focusDir, focusFrame, focusAppearance,
 			focusStatus, focusDataX, focusDataY))
 		{
-			// Set up temporary vars for drawing
 			m_game->m_entity_state.m_object_id = focusObjID;
 			m_game->m_entity_state.m_owner_type = focusOwnerType;
 			m_game->m_entity_state.m_npc_config_id = focusNpcConfigId;
@@ -601,7 +581,6 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 			std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", CursorTarget::get_focused_name());
 
 			if ((focusAction != ObjectDead) && (focusFrame < 0)) {
-				// Skip drawing invalid frame
 			} else {
 				// A corpse never moves: the tile's motion belongs to whoever stands on it
 				place_entity_draws((focusAction == ObjectDead) ? -1 : focusDataX, focusDataY);
@@ -705,12 +684,10 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 {
 	if (div_x < 0 || div_y < 0) return;
 
-	// Tile-based loop constants
 	constexpr int TILE_SIZE = 32;
 	const int visibleTilesX = (LOGICAL_WIDTH() / TILE_SIZE) + 2;   // +2 for partial tiles on edges
 	const int visibleTilesY = (LOGICAL_HEIGHT() / TILE_SIZE) + 2;
 
-	// Map pivot for tile array access
 	const short pivotX = m_game->m_map_data->m_pivot_x;
 	const short pivotY = m_game->m_map_data->m_pivot_y;
 
@@ -728,7 +705,6 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 			int indexX = div_x + pivotX + tileX;
 			int ix = tileX * TILE_SIZE - mod_x;
 
-			// Bounds check for tile array (752x752)
 			if (indexX >= 0 && indexX < 752 && indexY >= 0 && indexY < 752)
 			{
 				short spr = m_game->m_map_data->m_tile[indexX][indexY].m_sTileSprite;
@@ -759,9 +735,6 @@ void Screen_OnGame::draw_top_msg()
 	}
 }
 
-// -----------------------------------------------------------------------
-// Phase 5b: Methods moved from CGame to Screen_OnGame
-// -----------------------------------------------------------------------
 
 void Screen_OnGame::draw_character_body(CGame& game, short sX, short sY, short type)
 {
@@ -813,7 +786,6 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 		else
 			text = npcName();
 	}
-	// Crusade structure kit suffix
 	else if ((owner_type == hb::shared::owner::ArrowGuardTower || owner_type == hb::shared::owner::CannonGuardTower ||
 		owner_type == hb::shared::owner::ManaCollector || owner_type == hb::shared::owner::Detector) &&
 		m_game->m_entity_state.m_appearance.HasNpcSpecialState()) {
@@ -955,7 +927,8 @@ void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char*
 		is_hunter = m_game->m_player->m_hunter;
 	}
 	else
-	{	// CLEROTH - CRASH BUG ( STATUS )
+	{
+		// CLEROTH crash fix (status): other entities read their own status, not the player's
 		is_pk = status.pk;
 		is_citizen = status.citizen;
 		is_aresden = status.aresden;

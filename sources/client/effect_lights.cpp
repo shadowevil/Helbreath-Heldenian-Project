@@ -6,6 +6,9 @@
 #include "effect.h"
 #include "global_def.h"
 
+/// <summary>Draws the additive light sprites of the live effects: the glow of an explosion fading with its frame, the
+/// ground light under a flying spell, and the aura, shield and illusion lights.</summary>
+/// <tags>visual effects, lighting, additive blend, spells</tags>
 void effect_manager::draw_effect_lights_impl()
 {
 	int i, dX, dY, dvalue;
@@ -67,7 +70,6 @@ void effect_manager::draw_effect_lights_impl()
 			case EffectType::FIRE_BALL_FLYING:
 			case EffectType::FIRE_STRIKE_FLYING:
 			case EffectType::LIGHTNING_ARROW_FLYING: // Lightning arrow
-				// Light on ground below the flying effect
 				dX = (m_effect_list[i]->m_move_x) - m_game->m_Camera.get_x();
 				dY = (m_effect_list[i]->m_move_y) - m_game->m_Camera.get_y();
 				dvalue = -5;

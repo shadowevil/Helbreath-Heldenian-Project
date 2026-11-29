@@ -60,7 +60,6 @@ namespace NetworkMessageHandlers {
 		magic_num = static_cast<char>(pkt->magic_id);
 		if (magic_num < 0 || magic_num >= hb::shared::limits::MaxMagicType) return;
 		game->m_player->m_magic_mastery[magic_num] = 1;
-	  // Magic learned - affects magic list
 		memcpy(name, pkt->magic_name, 30);
 		txt = std::format(NOTIFYMSG_MAGICSTUDY_SUCCESS1, name);
 		game->add_event_list(txt.c_str(), 10);

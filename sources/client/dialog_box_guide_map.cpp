@@ -86,7 +86,6 @@ bool DialogBox_GuideMap::mouse_in_widget(short sX, short sY) const
 
 void DialogBox_GuideMap::on_update()
 {
-	// clear expired monster event
 	if (m_game->m_monster_event_time != 0 &&
 		(m_game->m_cur_time - m_game->m_monster_event_time) >= 30000)
 	{
@@ -144,7 +143,6 @@ void DialogBox_GuideMap::draw_location_tooltip(short mouse_x, short mouse_y, int
 {
 	std::string G_cTxt = std::format("{}, {}", shX, shY);
 
-	// Aresden map locations
 	if (m_game->m_map_index == 11)
 	{
 		if (shX > 46 && shX < 66 && shY > 107 && shY < 127) G_cTxt = DEF_MSG_MAPNAME_MAGICTOWER;
@@ -162,7 +160,6 @@ void DialogBox_GuideMap::draw_location_tooltip(short mouse_x, short mouse_y, int
 		else if (shX > 265 && shX < 285 && shY > 195 && shY < 215) G_cTxt = DEF_MSG_MAPNAME_FARM;
 		else if (shX > 88 && shX < 108 && shY > 150 && shY < 170) G_cTxt = DEF_MSG_MAPNAME_CMDHALL;
 	}
-	// Elvine map locations
 	else if (m_game->m_map_index == 3)
 	{
 		if (shX > 170 && shX < 190 && shY > 65 && shY < 85) G_cTxt = DEF_MSG_MAPNAME_MAGICTOWER;
@@ -180,7 +177,6 @@ void DialogBox_GuideMap::draw_location_tooltip(short mouse_x, short mouse_y, int
 		else if (shX > 264 && shX < 284 && shY > 177 && shY < 207) G_cTxt = DEF_MSG_MAPNAME_FARM;
 		else if (shX > 207 && shX < 227 && shY > 79 && shY < 99) G_cTxt = DEF_MSG_MAPNAME_CMDHALL;
 	}
-	// Elvine Farm
 	else if (m_game->m_map_index == 5)
 	{
 		if (shX > 62 && shX < 82 && shY > 187 && shY < 207) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
@@ -189,7 +185,6 @@ void DialogBox_GuideMap::draw_location_tooltip(short mouse_x, short mouse_y, int
 		else if (shX > 130 && shX < 150 && shY > 195 && shY < 215) G_cTxt = DEF_MSG_MAPNAME_DUNGEON;
 		else if (shX > 86 && shX < 106 && shY > 139 && shY < 159) G_cTxt = DEF_MSG_MAPNAME_BARRACK;
 	}
-	// Aresden Farm
 	else if (m_game->m_map_index == 6)
 	{
 		if (shX > 30 && shX < 50 && shY > 80 && shY < 100) G_cTxt = DEF_MSG_MAPNAME_WAREHOUSE;
@@ -218,7 +213,6 @@ void DialogBox_GuideMap::on_draw()
 
 	if (lb != 0) return;
 
-	// Mouse hover - location tooltip
 	if (mouse_in_widget(sX, sY))
 	{
 		const auto& map = *m_game->m_map_data;

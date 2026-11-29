@@ -21,8 +21,6 @@ void combat_system::set_game(CGame& game)
 	m_game = &game;
 }
 
-// Returns the weapon_class enum for the currently equipped weapon.
-// Returns weapon_class::none (0) if unarmed or config unavailable.
 int8_t combat_system::get_weapon_class() const
 {
 	if (!m_player || !m_game) return weapon_class::none;
@@ -52,7 +50,7 @@ int combat_system::get_attack_type() const
 		return 1; // Fencing
 	case weapon_class::long_sword:
 	{
-		// StormBringer (item 845) has unique super attack animation
+		// StormBringer (item 845) has its own attack and super attack animations
 		int16_t weapon_id = m_player->m_playerAppearance.weapon_item_id;
 		if (weapon_id == 845)
 		{

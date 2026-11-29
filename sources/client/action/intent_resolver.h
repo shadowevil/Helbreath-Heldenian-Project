@@ -81,10 +81,12 @@ struct intent
 	bool plan_turn = false; // move and run: choose the obstacle turn toward the destination (calculate_player_turn)
 };
 
-// Walking toward a tile: Run when asked for, with stamina, as a human; Move otherwise.
+/// <summary>Walking toward a tile: Run when asked for, with stamina, as a human; Move otherwise.</summary>
+/// <tags>walk, run, stamina</tags>
 intent resolve_walk(bool wants_run, bool has_stamina, bool is_human);
 
-// A click on a target: attack it in reach, else close in as the click kind allows.
+/// <summary>A click on a target: attack it in reach, else close in as the click kind allows.</summary>
+/// <tags>attack, click, dash</tags>
 intent resolve_attack(const attack_input& in);
 
 } // namespace hb::client::action

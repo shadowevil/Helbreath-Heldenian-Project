@@ -35,8 +35,9 @@ namespace
 	constexpr int magic_skill = 4;
 	constexpr int full_mastery = 100;
 
-	// The shortest time an honest client waits after this action before it can send the next one: the shared rule
-	// (action_timing.h, honest_minimum_ms) fed this player's status. 0 = not budgeted.
+	/// <summary>The shortest time an honest client waits after this action before it can send the next one: the shared rule (action_timing.h, honest_minimum_ms) fed this player's status.</summary>
+	/// <tags>action budget, speed hack</tags>
+	/// <remarks>0 = not budgeted.</remarks>
 	uint32_t honest_minimum_ms(const CClient& client, int action)
 	{
 		const auto& status = client.m_status;
@@ -49,16 +50,17 @@ namespace
 		return honest_minimum_ms(client, action) * cost_percent / 100;
 	}
 
-	// The burst allowance for this action, from its burst column: swings get the tighter attack_burst_allowance_ms
-	// (action_state.h); an id with no row the normal one.
+	/// <summary>The burst allowance for this action, from its burst column: swings get the tighter attack_burst_allowance_ms (action_state.h); an id with no row the normal one.</summary>
+	/// <tags>action budget, attack, speed hack</tags>
 	uint32_t burst_allowance_for(int action)
 	{
 		const act::action_def* row = act::find_def(action);
 		return (row != nullptr && row->burst == act::burst_kind::attack) ? attack_burst_allowance_ms : burst_allowance_ms;
 	}
 
-	// The one timing gate (HH-0202): the server-clock budget. The client's time_ms is not read; network jitter and
-	// clumped delivery are absorbed by the burst allowance (action_state.h).
+	/// <summary>The one timing gate (HH-0202): the server-clock budget.</summary>
+	/// <tags>action budget, speed hack, motion</tags>
+	/// <remarks>The client's time_ms is not read; network jitter and clumped delivery are absorbed by the burst allowance (action_state.h).</remarks>
 	action_result::type validate(CClient& client, int action, uint32_t now, uint32_t cost_ms)
 	{
 		action_state& state = client.m_action_state;
@@ -70,9 +72,9 @@ namespace
 		return action_result::accepted;
 	}
 
-	// How long until the budget admits this action again: the debt past its burst allowance (above 0 whenever the
-	// budget refused). An honest debt stays under burst_allowance_ms + max_action_cost_ms (action_state.h), so the
-	// wait fits the wire's uint16.
+	/// <summary>How long until the budget admits this action again: the debt past its burst allowance (above 0 whenever the budget refused).</summary>
+	/// <tags>action budget, motion reject</tags>
+	/// <remarks>An honest debt stays under burst_allowance_ms + max_action_cost_ms (action_state.h), so the wait fits the wire's uint16.</remarks>
 	uint16_t budget_wait_ms(uint32_t debt, int action)
 	{
 		const uint32_t allowance = burst_allowance_for(action);
@@ -83,12 +85,9 @@ namespace
 		return static_cast<uint16_t>(std::min(debt - allowance, max_action_cost_ms));
 	}
 
-	// Refuses one request the gates caught: MotionReject with the reason (the client snaps or glides back and
-	// reacts), then the gross-abuse check. detail names the refusal in the log. Refusal lines are capped per player
-	// (refusal_log_limiter: 5 a minute), so one hacked client can neither flood the security log nor hide another's
-	// lines; the disconnect line is always written.
-	// timing: only timing refusals add up to a disconnect. An unclaimable DamageMove is worth at most one tile, and a
-	// stale one a client replays (after a teleport or death) must not count against it.
+	/// <summary>Refuses one request the gates caught: MotionReject with the reason (the client snaps or glides back and reacts), then the gross-abuse check.</summary>
+	/// <tags>motion, security log, speed hack</tags>
+	/// <remarks>detail names the refusal in the log. Refusal lines are capped per player (refusal_log_limiter: 5 a minute), so one hacked client can neither flood the security log nor hide another's lines; the disconnect line is always written. timing: only timing refusals add up to a disconnect. An unclaimable DamageMove is worth at most one tile, and a stale one a client replays (after a teleport or death) must not count against it.</remarks>
 	void refuse(CGame& game, int client_h, const motion_request& request, motion_reject::type reason,
 		std::string_view detail, bool timing, uint32_t now)
 	{
@@ -122,8 +121,8 @@ namespace
 		}
 	}
 
-	// Broadcast of an accepted action (broadcast.h), with the row's side effects just before and after it, in 3.82's
-	// order.
+	/// <summary>Broadcasts an accepted action (broadcast.h), running the row's side effects just before and after it, in 3.82's order.</summary>
+	/// <tags>motion, broadcast</tags>
 	void emit_accepted(CGame& game, int client_h, const action_handler& row, const motion_request& request)
 	{
 		CClient* client = game.m_client_list[client_h];
@@ -143,7 +142,8 @@ namespace
 		}
 	}
 
-	// What ran after every request in 3.82, whatever the handler answered.
+	/// <summary>Runs the killed handler when the move left the player at 0 hp, after every request whatever the handler answered, as 3.82 did.</summary>
+	/// <tags>spike tiles, death, motion</tags>
 	void after_resolve(CGame& game, int client_h, const action_handler& row)
 	{
 		const CClient* client = game.m_client_list[client_h];
@@ -172,7 +172,6 @@ void handle_motion(CGame& game, int client_h, motion_request request)
 	}
 
 	const uint32_t now = GameClock::GetTimeMS();
-	// The row's own refusals (a DamageMove with no knockback to claim) come before the budget; none is a timing one.
 	gate_refusal refusal{};
 	if (row->gate != nullptr && !row->gate(*client, request, now, refusal))
 	{
@@ -254,7 +253,8 @@ namespace
 		short from_x, from_y, to_x, to_y;
 	};
 
-	// Moves npc_h one tile toward dir on its map: the tile owners, then its position and facing.
+	/// <summary>Moves npc_h one tile toward dir on its map: the tile owners, then its position and facing.</summary>
+	/// <tags>npc, motion</tags>
 	npc_step_result step_npc(CGame& game, int npc_h, hb::shared::direction::direction dir)
 	{
 		CNpc& npc = *game.m_npc_list[npc_h];
@@ -275,7 +275,6 @@ void npc_move(CGame& game, int npc_h, hb::shared::direction::direction dir)
 {
 	const npc_step_result step = step_npc(game, npc_h, dir);
 
-	// Listeners run before the broadcast, as for players.
 	const entity_ref actor = health::npc(npc_h);
 	reaction_bus& bus = reactions();
 	bus.on_action_started.emit({game, actor, Type::Move, GameClock::GetTimeMS()});

@@ -44,7 +44,6 @@ void copyright_notice::bake(float scale)
 	if (!text)
 		return;
 
-	// Baked at the window's resolution (white; the colour is the draw's tint) and drawn back at 1/scale
 	const hb::shared::text::text_run run{0, static_cast<int>(std::lround(static_cast<float>(font_px) * scale))};
 	for (std::size_t i = 0; i < m_lines.size(); i++)
 	{
@@ -59,8 +58,6 @@ void copyright_notice::draw(hb::shared::render::IRenderer& renderer, bool show_c
 	const float scale = renderer.ui_scale();
 	if (m_debounce.update(m_scale, scale))
 		bake(scale);
-
-	// Until a rebake lands (a live resize), the baked textures draw at the scale they were baked for
 
 	const hb::shared::render::screen_extent extent = renderer.get_screen_extent();
 	const hb::shared::render::pixel_origin origin = renderer.ui_origin();

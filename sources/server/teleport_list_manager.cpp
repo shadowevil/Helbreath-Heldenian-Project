@@ -125,16 +125,17 @@ namespace hb::server
 		return it != m_destinations.end() ? &*it : nullptr;
 	}
 
-	// 3.82 matches the source against the map's location name (2.20 used the map name): the 3.82 list names
-	// locations (aresden, elvine, lost), and the city halls cityhall_1 / cityhall_2 are located in aresden / elvine.
+	/// <summary>Returns true when the entry's source location is the one the client's map is in.</summary>
+	/// <tags>city hall</tags>
+	/// <remarks>3.82 matches the map's location name where 2.20 used the map name: the 3.82 list names locations (aresden, elvine, lost), and the city halls cityhall_1 / cityhall_2 are located in aresden / elvine.</remarks>
 	bool teleport_list_manager::is_on_source(const teleport_destination& entry, const CClient& client) const
 	{
 		const CMap* map = m_game.m_map_list[client.m_map_index];
 		return map != nullptr && fixed_text(map->m_location_name, 10) == entry.source_location;
 	}
 
-	// The destination's map index, or -1 when this server has no such map: request_teleport_handler would then
-	// start a server change after the gold was taken.
+	/// <summary>Returns the destination's map index, or -1 when this server has no such map.</summary>
+	/// <remarks>Without this check request_teleport_handler would start a server change after the gold was taken.</remarks>
 	int teleport_list_manager::dest_map_index(const teleport_destination& entry) const
 	{
 		char name[hb::shared::limits::MapNameLen]{};
@@ -142,7 +143,9 @@ namespace hb::server
 		return m_game.get_map_index(name);
 	}
 
-	// A crusade-locked player is sent back to the locked map by any teleport, so the gold would buy nothing.
+	/// <summary>Returns true when the player is locked to a map by a crusade.</summary>
+	/// <tags>crusade</tags>
+	/// <remarks>Any teleport sends such a player back to the locked map, so the gold would buy nothing.</remarks>
 	bool teleport_list_manager::is_map_locked(const CClient& client) const
 	{
 		return std::strcmp(client.m_locked_map_name, "NONE") != 0 && client.m_locked_map_time > 0;

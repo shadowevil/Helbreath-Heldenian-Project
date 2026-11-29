@@ -16,11 +16,7 @@ constexpr const char* DEF_SERVER_IP = "127.0.0.1";
 constexpr const int DEF_SERVER_PORT = 2500;
 constexpr const int DEF_GSERVER_PORT = 9907;
 
-// Resolution-dependent values are now provided by hb::shared::render::ResolutionConfig singleton
-// Include resolution_config.h and use hb::shared::render::ResolutionConfig::get().MethodName()
-//
-// For backward compatibility, these inline functions provide the same interface
-// as the old macros but now return dynamic values based on settings.json
+// Resolution-dependent values come from ResolutionConfig; these wrappers keep the old macro names.
 
 // Define guard to prevent render_constants.h from redefining these functions
 #define GLOBALDEF_H_RESOLUTION_FUNCTIONS

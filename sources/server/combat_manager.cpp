@@ -44,11 +44,9 @@ namespace hp_cause = hb::server::action::hp_cause;
 
 extern char G_cTxt[512];
 
-// Direction lookup tables (duplicated from game.cpp)
 static char _tmp_cTmpDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
 static char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
 
-// Combo attack bonus tables (duplicated from game.cpp)
 static int ___iCAB5[] = { 0,0, 0,1,2 };
 static int ___iCAB6[] = { 0,0, 0,0,0 };
 static int ___iCAB7[] = { 0,0, 1,2,3 };
@@ -138,7 +136,6 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	if (m_game->m_client_list[client_h]->m_is_killed) return;
 
 	m_game->m_client_list[client_h]->m_is_killed = true;
-	// HP 0.
 	health::set(*m_game, health::player(client_h), 0, hp_cause::death);
 	{
 		// Fields and traps pass the victim as its own attacker: report those as killed by the environment.
@@ -149,7 +146,6 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	}
 	if (m_game->m_client_list[client_h] == nullptr) return;
 
-	// Snoopy: Remove all magic effects and flags
 	for(int i = 0; i < hb::server::config::MaxMagicEffects; i++)
 		m_game->m_client_list[client_h]->m_magic_effect_status[i] = 0;
 
@@ -174,10 +170,8 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		m_game->m_item_manager->clear_exchange_status(client_h);
 	}
 
-	// NPC    .
 	remove_from_target(client_h, hb::shared::owner_class::Player);
 
-	// Delete all summoned NPCs belonging to this player
 	for (int i = 0; i < MaxNpcs; i++)
 		if (m_game->m_npc_list[i] != 0) {
 			if ((m_game->m_npc_list[i]->m_is_summoned) &&
@@ -226,7 +220,6 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	}
 
 	if (attacker_type == hb::shared::owner_class::Player) {
-		// v1.432
 		switch (m_game->m_client_list[attacker_h]->m_special_ability_type) {
 		case 1:
 		case 2:
@@ -273,17 +266,10 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		}
 
 		if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
-			// Innocent
 			if (memcmp(m_game->m_client_list[attacker_h]->m_location, "NONE", 4) == 0) {
-				//m_game->m_client_list[client_h]->m_exp -= m_game->dice(1, 100);
-				//if (m_game->m_client_list[client_h]->m_exp < 0) m_game->m_client_list[client_h]->m_exp = 0;
-				//m_game->send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
 			}
 			else {
 				if (memcmp(m_game->m_client_list[attacker_h]->m_location, m_game->m_client_list[client_h]->m_location, 10) == 0) {
-					//m_game->m_client_list[client_h]->m_exp -= m_game->dice(1, 100);
-					//if (m_game->m_client_list[client_h]->m_exp < 0) m_game->m_client_list[client_h]->m_exp = 0;
-					//m_game->send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
 				}
 				else {
 					m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 2, is_s_aattacked);
@@ -291,15 +277,12 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 			}
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 1) && (m_game->m_client_list[client_h]->m_player_kill_count <= 3)) {
-			// Criminal 
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 3, is_s_aattacked);
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 4) && (m_game->m_client_list[client_h]->m_player_kill_count <= 11)) {
-			// Murderer 
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 6, is_s_aattacked);
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 12)) {
-			// Slaughterer 
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 12, is_s_aattacked);
 		}
 		char txt[128];
@@ -318,19 +301,15 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		pk_log(PkLog::ByNpc, client_h, 0, attacker_name);
 
 		if (m_game->m_client_list[client_h]->m_player_kill_count == 0) {
-			// Innocent
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 1, is_s_aattacked);
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 1) && (m_game->m_client_list[client_h]->m_player_kill_count <= 3)) {
-			// Criminal 
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 3, is_s_aattacked);
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 4) && (m_game->m_client_list[client_h]->m_player_kill_count <= 11)) {
-			// Murderer 
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 6, is_s_aattacked);
 		}
 		else if ((m_game->m_client_list[client_h]->m_player_kill_count >= 12)) {
-			// Slaughterer 
 			m_game->m_loot_manager->apply_combat_killed_penalty(client_h, 12, is_s_aattacked);
 		}
 		char txt[128];
@@ -344,10 +323,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 	}
 	else if (attacker_type == hb::shared::owner_class::PlayerIndirect) {
 		pk_log(PkLog::ByOther, client_h, 0, 0);
-		// m_game->m_client_list[client_h]->m_exp -= m_game->dice(1, 50);
-		// if (m_game->m_client_list[client_h]->m_exp < 0) m_game->m_client_list[client_h]->m_exp = 0;
 
-		// m_game->send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
 	}
 }
 
@@ -463,7 +439,6 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		if (m_game->m_client_list[target_h]->m_is_init_complete == false) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
 
-		// GM mode damage immunity
 		if (m_game->m_client_list[target_h]->m_is_gm_mode)
 		{
 			uint32_t now = GameClock::GetTimeMS();
@@ -711,7 +686,6 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 			hb::server::action::npc_knockback(*m_game, target_h, damage_move_dir);
 
 			if (m_game->m_war_manager->check_energy_sphere_destination(target_h, attacker_h, attacker_type)) {
-				// Use EntityManager for NPC deletion
 				if (m_game->m_entity_manager != NULL)
 					m_game->m_entity_manager->delete_entity(target_h);
 			}
@@ -748,7 +722,6 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 
 		health::apply_delta(*m_game, health::npc(target_h), -damage, {attacker_h, attacker_type}, hp_cause::spell);
 		if (m_game->m_npc_list[target_h]->m_hp < 0) {
-			// Use EntityManager for NPC death handling
 			if (m_game->m_entity_manager != NULL)
 				m_game->m_entity_manager->on_entity_killed(target_h, attacker_h, attacker_type, damage);
 		}
@@ -880,13 +853,11 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		damage = (int)(tmp3 + 0.5f);
 		if (damage <= 0) damage = 0;
 
-		// v1.432 2001 4 7 13 7
 		damage += m_game->m_client_list[attacker_h]->m_add_magical_damage;
 
 		if (m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_is_fight_zone)
 			damage += damage / 3;
 
-		// Crusade :     1.33
 		if ((target_type == hb::shared::owner_class::Player) && (m_game->m_is_crusade_mode) && (m_game->m_client_list[attacker_h]->m_crusade_duty == 1))
 		{
 			if (m_game->m_client_list[attacker_h]->m_level <= 80)
@@ -929,7 +900,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		if (m_game->m_client_list[target_h]->m_is_init_complete == false) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
 
-		// GM mode damage immunity
 		if (m_game->m_client_list[target_h]->m_is_gm_mode)
 		{
 			uint32_t now = GameClock::GetTimeMS();
@@ -951,7 +921,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 
 		if ((attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_is_neutral) && (m_game->m_client_list[target_h]->m_player_kill_count == 0) && (m_game->m_client_list[target_h]->m_is_player_civil)) return;
 
-		// 01-12-17
 		if ((m_game->m_client_list[target_h]->m_party_id != 0) && (party_id == m_game->m_client_list[target_h]->m_party_id)) return;
 
 		if (attacker_type == hb::shared::owner_class::Player) {
@@ -1138,9 +1107,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 				}
 
 				if (m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-					// Hold-Person    .     .
-					// 1: Hold-Person 
-					// 2: Paralize
 					m_game->send_notify_msg(0, target_h, Notify::MagicEffectOff, hb::shared::magic::HoldObject, m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::HoldObject], 0, 0);
 
 					m_game->m_client_list[target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = 0;
@@ -1179,7 +1145,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 			break;
 		}
 
-		// (AbsDamage 0 )    .
 		if (m_game->m_npc_list[target_h]->m_abs_damage > 0) {
 			tmp1 = (double)damage;
 			tmp2 = (double)(m_game->m_npc_list[target_h]->m_abs_damage) / 100.0f;
@@ -1194,7 +1159,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 
 		health::apply_delta(*m_game, health::npc(target_h), -damage, {attacker_h, attacker_type}, hp_cause::spell);
 		if (m_game->m_npc_list[target_h]->m_hp < 0) {
-			// NPC .
 			m_game->m_entity_manager->on_entity_killed(target_h, attacker_h, attacker_type, damage);
 		}
 		else {
@@ -1218,30 +1182,23 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 					(m_game->m_npc_list[attacker_h]->m_type == m_game->m_npc_list[target_h]->m_type) &&
 					(m_game->m_npc_list[attacker_h]->m_side == m_game->m_npc_list[target_h]->m_side)) return;
 
-				// ActionLimit 1   .   .
 				m_game->m_npc_list[target_h]->m_behavior = Behavior::Attack;
 				m_game->m_npc_list[target_h]->m_behavior_turn_count = 0;
 				m_game->m_npc_list[target_h]->m_target_index = attacker_h;
 				m_game->m_npc_list[target_h]->m_target_type = attacker_type;
 
-				// Damage    .
 				m_game->m_npc_list[target_h]->m_time = time;
 
 				if (m_game->m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-					// Hold    .
 					m_game->m_npc_list[target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = 0;
 					m_game->m_delay_event_manager->remove_from_delay_event_list(target_h, hb::shared::owner_class::Npc, hb::shared::magic::HoldObject);
 				}
 
-				//Crusade
 				uint32_t exp;
 
-				// NPC           .
 				if ((m_game->m_npc_list[target_h]->m_no_die_remain_exp > 0) && (m_game->m_npc_list[target_h]->m_is_summoned != true) &&
 					(attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h] != 0)) {
-					// ExpStock .      .
 					if (m_game->m_npc_list[target_h]->m_no_die_remain_exp > static_cast<uint32_t>(damage)) {
-						// Crusade
 						exp = damage;
 						if ((m_game->m_is_crusade_mode) && (exp > 10)) exp = 10;
 
@@ -1268,7 +1225,6 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 						m_game->m_npc_list[target_h]->m_no_die_remain_exp -= damage;
 					}
 					else {
-						// Crusade
 						exp = m_game->m_npc_list[target_h]->m_no_die_remain_exp;
 						if ((m_game->m_is_crusade_mode) && (exp > 10)) exp = 10;
 
@@ -1353,14 +1309,11 @@ void CombatManager::effect_sp_down_spot(short attacker_h, char attacker_type, sh
 		if (m_game->m_client_list[target_h] == 0) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
 
-		// New 19/05/2004
-		// Is the user having an invincibility slate
 		if (m_game->m_client_list[target_h]->m_status.slate_invincible) return;
 
 		max_sp = (2 * (m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str)) + (2 * m_game->m_client_list[target_h]->m_level);
 		if (m_game->m_client_list[target_h]->m_sp > 0) {
 
-			//v1.42 
 			if (m_game->m_client_list[target_h]->m_time_left_firm_stamina == 0) {
 				m_game->m_client_list[target_h]->m_sp -= sp;
 				if (m_game->m_client_list[target_h]->m_sp < 0) m_game->m_client_list[target_h]->m_sp = 0;
@@ -1370,7 +1323,6 @@ void CombatManager::effect_sp_down_spot(short attacker_h, char attacker_type, sh
 		break;
 
 	case hb::shared::owner_class::Npc:
-		// NPC   .
 		break;
 	}
 }
@@ -1402,7 +1354,6 @@ void CombatManager::effect_sp_up_spot(short attacker_h, char attacker_type, shor
 		break;
 
 	case hb::shared::owner_class::Npc:
-		// NPC   .
 		break;
 	}
 }
@@ -1495,8 +1446,6 @@ bool CombatManager::check_resisting_ice_success(direction attacker_dir, short ta
 
 	if (target_ice_resist_ratio < 10) target_ice_resist_ratio = 10;
 
-	// The attacker's ice attack ratio widens the die, so a higher ratio makes the resist roll less likely to succeed.
-	// attacker_dir is unused, as in 3.82 (bCheckResistingIceSuccess, Game.cpp:33030).
 	result = m_game->dice(1, 100 + hit_ratio);
 	if (result <= target_ice_resist_ratio) return true;
 
@@ -1598,7 +1547,6 @@ void CombatManager::poison_effect(int client_h, int v1)
 	if (m_game->m_client_list[client_h]->m_is_killed) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
-	// GM mode: instantly cure poison instead of taking damage
 	if (m_game->m_client_list[client_h]->m_is_gm_mode)
 	{
 		m_game->m_client_list[client_h]->m_is_poisoned = false;
@@ -1686,7 +1634,6 @@ int CombatManager::get_player_relationship_raw(int client_h, int opponent_h)
 	else {
 		if (m_game->m_client_list[client_h]->m_side != m_game->m_client_list[opponent_h]->m_side) {
 			if ((m_game->m_client_list[client_h]->m_side != 0) && (m_game->m_client_list[opponent_h]->m_side != 0)) {
-				// 0(Traveler)  .
 				ret = 2;
 			}
 			else {
@@ -1712,27 +1659,21 @@ EntityRelationship CombatManager::get_player_relationship(int owner_h, int viewe
 	if (m_game->m_client_list[owner_h] == 0 || m_game->m_client_list[viewer_h] == 0)
 		return EntityRelationship::Neutral;
 
-	// Viewer is PK → everyone is enemy to them
 	if (m_game->m_client_list[viewer_h]->m_player_kill_count != 0)
 		return EntityRelationship::Enemy;
 
-	// Target is PK
 	if (m_game->m_client_list[owner_h]->m_player_kill_count != 0)
 		return EntityRelationship::PK;
 
-	// No faction = neutral
 	if (m_game->m_client_list[owner_h]->m_side == 0 || m_game->m_client_list[viewer_h]->m_side == 0)
 		return EntityRelationship::Neutral;
 
-	// Same faction = friendly
 	if (m_game->m_client_list[owner_h]->m_side == m_game->m_client_list[viewer_h]->m_side)
 		return EntityRelationship::Friendly;
 
-	// Different factions
 	if (m_game->m_is_crusade_mode)
 		return EntityRelationship::Enemy;
 
-	// Both are combatants (non-hunter) = enemy
 	if (!m_game->m_client_list[viewer_h]->m_is_player_civil && !m_game->m_client_list[owner_h]->m_is_player_civil)
 		return EntityRelationship::Enemy;
 
@@ -1741,11 +1682,10 @@ EntityRelationship CombatManager::get_player_relationship(int owner_h, int viewe
 
 namespace
 {
-	// StormBringer: a long sword with its own normal swing (type 5) and critical (type 30), as the client picks them
-	// (client/combat_system.cpp get_attack_type).
+	// StormBringer: a long sword with its own normal swing (type 5) and critical (type 30), as the client picks them (client/combat_system.cpp get_attack_type).
 	constexpr int storm_bringer_id = 845;
 
-	// The item id in the hand the weapon class is read from (CClient::get_equipped_weapon_class), -1 for none.
+	/// <summary>The item id in the hand the weapon class is read from (CClient::get_equipped_weapon_class), -1 for none.</summary>
 	int equipped_weapon_id(const CClient& client)
 	{
 		int slot = client.m_item_equipment_status[to_int(EquipPos::RightHand)];
@@ -1754,8 +1694,8 @@ namespace
 		return client.m_item_list[slot]->m_id_num;
 	}
 
-	// Big mobs and the gate: the client lets any weapon swing at them from 2 tiles (client/action/intent_resolver.cpp
-	// is_large_target, which tests the NPC's owner type).
+	/// <summary>True for the big mobs and the gate, which the client lets any weapon swing at from 2 tiles.</summary>
+	/// <remarks>Mirrors client/action/intent_resolver.cpp is_large_target, which tests the NPC's owner type.</remarks>
 	bool is_large_target(short npc_type)
 	{
 		namespace owner = hb::shared::owner;
@@ -1764,11 +1704,9 @@ namespace
 	}
 }
 
-// The attack type the server accepts for the player's weapon and mastery: a critical the player cannot make falls
-// back to a plain swing (2.20 _CheckAttackType), and so, since HH-0270 H1, does a critical for another weapon class
-// than the equipped one, a StormBringer type without the StormBringer, and any type the client never sends. The
-// honest set (client/combat_system.cpp get_attack_type, client/game.cpp execute_swing): 0 a bow with no arrows, 1,
-// 2 a bow, 5 the StormBringer, 20-27 the criticals and 30 the StormBringer critical.
+/// <summary>Replaces the player's attack type with one the server accepts for its weapon and mastery, falling back to a plain swing.</summary>
+/// <tags>attack type, critical, stormbringer</tags>
+/// <remarks>A critical the player cannot make falls back to a plain swing (2.20 _CheckAttackType); since HH-0270 H1 so does a critical for another weapon class than the equipped one, a StormBringer type without the StormBringer, and any type the client never sends. The honest set (client/combat_system.cpp get_attack_type, client/game.cpp execute_swing): 0 a bow with no arrows, 1, 2 a bow, 5 the StormBringer, 20-27 the criticals and 30 the StormBringer critical.</remarks>
 void CombatManager::check_attack_type(int client_h, short* spType)
 {
 	CClient* client = m_game->m_client_list[client_h];
@@ -1862,10 +1800,6 @@ bool CombatManager::in_swing_reach(int client_h, short type, short dX, short dY,
 	if (client == nullptr) return false;
 	if (type == 2 || type == 25) return true; // bow shots: no melee limit (HH-0267 M1 is separate)
 
-	// The reach per attack type, as the server had it (a superset of the client's in_reach): the StormBringer's
-	// normal swing (type 5) 4 (the client swings it from 3), its critical 5, fencing 4, long sword 3, axe, hammer and
-	// wand 2, the rest 1 (a plain swing with the StormBringer included, such as the forced dash swing). check_attack_type
-	// has already turned a type 5 without the StormBringer into a plain swing.
 	int reach = 1;
 	switch (type)
 	{
@@ -2115,7 +2049,6 @@ bool CombatManager::calculate_durability_decrement(short target_h, short attacke
 
 	if (m_game->m_client_list[target_h] == 0) return false;
 
-	// Player-specific weapon skill logic (only when attacker is a player)
 	if (attacker_type == hb::shared::owner_class::Player) {
 		if (attacker_h > MaxClients) return false;
 		if (m_game->m_client_list[attacker_h] == 0) return false;
@@ -2154,7 +2087,6 @@ bool CombatManager::calculate_durability_decrement(short target_h, short attacke
 			}
 		}
 	}
-	// NPC attackers use default down_value = 1
 	if (m_game->m_client_list[target_h]->m_is_special_ability_enabled) {
 		switch (m_game->m_client_list[target_h]->m_special_ability_type) {
 		case 52:
@@ -2217,7 +2149,7 @@ bool CombatManager::calculate_durability_decrement(short target_h, short attacke
 	return true;
 }
 
-// calculate_attack_effect's working state, shared by its stages (the 3.82 function's locals, unchanged).
+/// <summary>calculate_attack_effect's working state, shared by its stages: the 3.82 function's locals, unchanged.</summary>
 struct CombatManager::attack_context
 {
 	short target_h;
@@ -2293,7 +2225,8 @@ uint32_t CombatManager::calculate_attack_effect(short target_h, char target_type
 	return c.exp;
 }
 
-// The attacker: base attack power and hit ratio from weapon, stats, items and modes; breaks its invisibility.
+/// <summary>Works out the attacker's base attack power and hit ratio from weapon, stats, items and modes, and breaks its invisibility.</summary>
+/// <tags>attack power, hit ratio</tags>
 bool CombatManager::attack_attacker(attack_context& c)
 {
 	switch (c.attacker_type) {
@@ -2577,7 +2510,8 @@ bool CombatManager::attack_attacker(attack_context& c)
 	return true;
 }
 
-// The target: whether it can be hit here; crusade construction and farming swings end here.
+/// <summary>Checks whether the target can be hit here; crusade construction and farming swings end here.</summary>
+/// <tags>crusade, farming</tags>
 bool CombatManager::attack_target(attack_context& c)
 {
 	switch (c.target_type) {
@@ -2586,7 +2520,6 @@ bool CombatManager::attack_target(attack_context& c)
 		if (m_game->m_client_list[c.target_h] == 0) return false;
 		if (m_game->m_client_list[c.target_h]->m_is_killed) return false;
 
-		// GM mode damage immunity
 		if (m_game->m_client_list[c.target_h]->m_is_gm_mode)
 		{
 			uint32_t now = GameClock::GetTimeMS();
@@ -2709,10 +2642,8 @@ bool CombatManager::attack_target(attack_context& c)
 					case 1:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 3;
 						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
-						//sub_4B67E0
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 1);
-						// Use EntityManager for NPC deletion
 						if (m_game->m_entity_manager != NULL)
 							m_game->m_entity_manager->delete_entity(c.target_h);
 						return false;
@@ -2747,7 +2678,8 @@ bool CombatManager::attack_target(attack_context& c)
 	return true;
 }
 
-// The chance to hit: safe tiles, dexterity, weather, protection, arrows, defense.
+/// <summary>Works out the chance to hit from safe tiles, dexterity, weather, protection, arrows and defense.</summary>
+/// <tags>hit chance, weather</tags>
 bool CombatManager::attack_hit_chance(attack_context& c)
 {
 	if ((c.attacker_type == hb::shared::owner_class::Player) && (c.target_type == hb::shared::owner_class::Player)) {
@@ -2863,7 +2795,8 @@ bool CombatManager::attack_hit_chance(attack_context& c)
 	return true;
 }
 
-// Damage before the hit roll: berserk, added damage, near attack, the target's vitality dice, floors.
+/// <summary>Works out the damage before the hit roll from berserk, added damage, near attack, the target's vitality dice and the floors.</summary>
+/// <tags>damage, berserk</tags>
 void CombatManager::attack_base_damage(attack_context& c)
 {
 	if ((c.is_attacker_berserk) && (c.attack_mode < 20)) {
@@ -2896,7 +2829,8 @@ void CombatManager::attack_base_damage(attack_context& c)
 	}
 }
 
-// A player's landed swing: hunger miss, combo, weapon specials, zone and crusade bonuses.
+/// <summary>Applies the bonuses of a player's landed swing: hunger miss, combo, weapon specials, zone and crusade bonuses.</summary>
+/// <tags>combo, hunger</tags>
 bool CombatManager::attack_landed_bonuses(attack_context& c)
 {
 	if (c.attacker_type == hb::shared::owner_class::Player) {
@@ -2961,7 +2895,9 @@ bool CombatManager::attack_landed_bonuses(attack_context& c)
 	return true;
 }
 
-// Strikes a player.
+/// <summary>Applies a landed hit to a player: absorption, special abilities, the lucky-effect save, armour wear, protection strip, poison, the HP change and its outcome.</summary>
+/// <returns>False when the hit is refused because the target's last action is older than the lag protection interval.</returns>
+/// <tags>damage, lucky effect, lag protection</tags>
 bool CombatManager::attack_strike_player(attack_context& c)
 {
 	m_game->m_skill_manager->clear_skill_using_status(c.target_h);
@@ -3003,7 +2939,8 @@ bool CombatManager::attack_strike_player(attack_context& c)
 	return true;
 }
 
-// Armour and shield absorption at the hit location (shield wear included).
+/// <summary>Applies armour and shield absorption at the hit location, wearing the shield.</summary>
+/// <tags>armour, shield, absorption</tags>
 void CombatManager::attack_absorb_player(attack_context& c)
 {
 	c.iAP_Abs_Armor = 0;
@@ -3093,7 +3030,8 @@ void CombatManager::attack_absorb_player(attack_context& c)
 	if (c.iAP_SM < 0) c.iAP_SM = 0;
 }
 
-// The attacker's special ability on the struck player.
+/// <summary>Applies the attacker's special ability to the struck player.</summary>
+/// <tags>special ability</tags>
 void CombatManager::attack_attacker_ability(attack_context& c)
 {
 	if ((c.attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.attacker_h] != 0) && (m_game->m_client_list[c.attacker_h]->m_is_special_ability_enabled)) {
@@ -3134,7 +3072,8 @@ void CombatManager::attack_attacker_ability(attack_context& c)
 	}
 }
 
-// The struck player's defensive special ability.
+/// <summary>Applies the struck player's defensive special ability.</summary>
+/// <tags>special ability, defense</tags>
 void CombatManager::attack_target_ability(attack_context& c)
 {
 	if ((c.attacker_type == hb::shared::owner_class::Player) && (m_game->m_client_list[c.attacker_h] != 0) && (m_game->m_client_list[c.target_h]->m_is_special_ability_enabled)) {
@@ -3156,7 +3095,8 @@ void CombatManager::attack_target_ability(attack_context& c)
 	}
 }
 
-// Wears the armour piece at the hit location.
+/// <summary>Wears the armour piece at the hit location.</summary>
+/// <tags>armour, durability</tags>
 void CombatManager::attack_wear_armor(attack_context& c)
 {
 	switch (c.hit_point) {
@@ -3196,7 +3136,8 @@ void CombatManager::attack_wear_armor(attack_context& c)
 	}
 }
 
-// An armour-breaking swing strips the player's protection.
+/// <summary>Strips the player's protection when the swing breaks armour.</summary>
+/// <tags>armour break, protection</tags>
 void CombatManager::attack_strip_protect_player(attack_context& c)
 {
 	if ((c.attacker_sa == 2) && (m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Protect] != 0)) {
@@ -3219,7 +3160,8 @@ void CombatManager::attack_strip_protect_player(attack_context& c)
 	}
 }
 
-// A poisoning swing poisons the player unless resisted.
+/// <summary>Poisons the player when the swing poisons and the player fails to resist.</summary>
+/// <tags>poison</tags>
 void CombatManager::attack_poison_player(attack_context& c)
 {
 	if ((m_game->m_client_list[c.target_h]->m_is_poisoned == false) &&
@@ -3237,7 +3179,8 @@ void CombatManager::attack_poison_player(attack_context& c)
 	}
 }
 
-// After the HP change: the kill, or the player's reaction to the hit.
+/// <summary>After the HP change, either kills the player or runs the player's reaction to the hit.</summary>
+/// <tags>kill, damage</tags>
 void CombatManager::attack_outcome_player(attack_context& c)
 {
 	if (m_game->m_client_list[c.target_h]->m_hp <= 0) {
@@ -3262,7 +3205,8 @@ void CombatManager::attack_outcome_player(attack_context& c)
 	}
 }
 
-// Knockback (DamageMove) or the flinch broadcast.
+/// <summary>Knocks the struck player back (DamageMove) when the damage reaches 40 (60 in a fight zone), else sometimes broadcasts the flinch.</summary>
+/// <tags>knockback, flinch, fight zone</tags>
 void CombatManager::attack_flinch_player(attack_context& c)
 {
 	if (c.attacker_type == hb::shared::owner_class::Player)
@@ -3312,7 +3256,8 @@ void CombatManager::attack_flinch_player(attack_context& c)
 	}
 }
 
-// A hit releases a hold.
+/// <summary>A hit releases the hold magic effect on the struck player.</summary>
+/// <tags>hold object, magic effect</tags>
 void CombatManager::attack_release_hold_player(attack_context& c)
 {
 	if (m_game->m_client_list[c.target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] == 1) {
@@ -3322,7 +3267,8 @@ void CombatManager::attack_release_hold_player(attack_context& c)
 	}
 }
 
-// Being hit charges the player's critical attacks.
+/// <summary>Counts a hit toward the struck player's critical attack charges: every 15th hit adds one, up to level / 10.</summary>
+/// <tags>critical attack, super attack</tags>
 void CombatManager::attack_charge_super_player(attack_context& c)
 {
 	m_game->m_client_list[c.target_h]->m_super_attack_count++;
@@ -3334,7 +3280,8 @@ void CombatManager::attack_charge_super_player(attack_context& c)
 	}
 }
 
-// Strikes an NPC.
+/// <summary>Applies a landed hit to an NPC: the admission check, its damage, the protection strip, the HP change (only for action limits 0, 3 and 5) and its outcome.</summary>
+/// <tags>damage, action limit</tags>
 bool CombatManager::attack_strike_npc(attack_context& c)
 {
 	if (!attack_admit_npc(c)) return false;
@@ -3355,7 +3302,8 @@ bool CombatManager::attack_strike_npc(attack_context& c)
 	return true;
 }
 
-// Whether the NPC takes the hit (crusade sides, mana stock, action limit).
+/// <summary>Decides whether the NPC takes the hit, by crusade sides, mana stock and action limit.</summary>
+/// <tags>crusade, mana stock, npc</tags>
 bool CombatManager::attack_admit_npc(attack_context& c)
 {
 	if (m_game->m_npc_list[c.target_h]->m_behavior == Behavior::Dead) return false;
@@ -3400,7 +3348,8 @@ bool CombatManager::attack_admit_npc(attack_context& c)
 	return true;
 }
 
-// The NPC's damage: its size, its damage absorption.
+/// <summary>Works out the NPC's damage from its size and its damage absorption.</summary>
+/// <tags>damage, npc</tags>
 void CombatManager::attack_damage_npc(attack_context& c)
 {
 	if (m_game->m_npc_list[c.target_h]->m_size == 0)
@@ -3419,7 +3368,8 @@ void CombatManager::attack_damage_npc(attack_context& c)
 	}
 }
 
-// An armour-breaking swing strips the NPC's protection.
+/// <summary>Strips the NPC's protection when the swing breaks armour.</summary>
+/// <tags>armour break, npc</tags>
 void CombatManager::attack_strip_protect_npc(attack_context& c)
 {
 	if ((c.attacker_sa == 2) && (m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::Protect] != 0)) {
@@ -3441,7 +3391,8 @@ void CombatManager::attack_strip_protect_npc(attack_context& c)
 	}
 }
 
-// After the HP change: the kill, or the NPC's reaction to the hit.
+/// <summary>After the HP change, either kills the NPC or runs the NPC's reaction to the hit.</summary>
+/// <tags>kill, npc</tags>
 bool CombatManager::attack_outcome_npc(attack_context& c)
 {
 	if (m_game->m_npc_list[c.target_h]->m_hp <= 0) {
@@ -3464,7 +3415,8 @@ bool CombatManager::attack_outcome_npc(attack_context& c)
 	return true;
 }
 
-// Knockback for NPCs that are pushed (energy sphere goal), else the flinch broadcast.
+/// <summary>Knocks back the NPCs that are pushed (energy sphere goal), else broadcasts the flinch.</summary>
+/// <tags>knockback, energy sphere</tags>
 bool CombatManager::attack_flinch_npc(attack_context& c)
 {
 	if (c.attacker_type == hb::shared::owner_class::Player)
@@ -3531,7 +3483,6 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 
 					m_game->get_exp(c.attacker_h, c.exp);
 
-					// Use EntityManager for NPC deletion
 					if (m_game->m_entity_manager != NULL)
 						m_game->m_entity_manager->delete_entity(c.target_h);
 					return false;
@@ -3545,7 +3496,8 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 	return true;
 }
 
-// A hit releases a hold, or a held NPC may resist it.
+/// <summary>A hit releases the hold on the NPC, unless the held NPC resists.</summary>
+/// <tags>hold, npc</tags>
 void CombatManager::attack_release_hold_npc(attack_context& c)
 {
 	if (m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] == 1) {
@@ -3560,7 +3512,8 @@ void CombatManager::attack_release_hold_npc(attack_context& c)
 	}
 }
 
-// Experience from an NPC that gives it while alive.
+/// <summary>Gives the attacker the experience of an NPC that pays it while still alive.</summary>
+/// <tags>experience, npc</tags>
 void CombatManager::attack_remaining_exp_npc(attack_context& c)
 {
 	if ((m_game->m_npc_list[c.target_h]->m_no_die_remain_exp > 0) && (m_game->m_npc_list[c.target_h]->m_is_summoned != true) &&
@@ -3595,7 +3548,8 @@ void CombatManager::attack_remaining_exp_npc(attack_context& c)
 	}
 }
 
-// Wears the attacker's weapon and trains its skill.
+/// <summary>Wears the attacker's weapon and trains its skill.</summary>
+/// <tags>weapon, durability, skill</tags>
 void CombatManager::attack_wear_weapon(attack_context& c)
 {
 	if (c.attacker_type == hb::shared::owner_class::Player) {

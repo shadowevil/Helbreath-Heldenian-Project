@@ -1,5 +1,4 @@
 // overlay_log_res_msg.h: Login/Account result message overlay
-//
 // Displays various login, account creation, and character operation results.
 // Has an OK button that transitions based on context.
 

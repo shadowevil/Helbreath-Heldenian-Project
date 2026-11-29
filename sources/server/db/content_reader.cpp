@@ -91,7 +91,8 @@ namespace hb::server::db
 		}
 	}
 
-	// Schemata throws for a column out of range; the loaders expect sqlite3's NULL answer
+	/// <summary>True when the column exists and is not NULL.</summary>
+	/// <remarks>Schemata throws for a column out of range; the loaders expect sqlite3's NULL answer.</remarks>
 	bool content_statement::has_value(int column) const
 	{
 		return column >= 0 && column < m_statement->column_count() && !m_statement->is_null(column);

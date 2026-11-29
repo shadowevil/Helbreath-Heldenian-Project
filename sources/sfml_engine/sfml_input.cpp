@@ -66,7 +66,6 @@ void SFMLInput::SetRenderWindow(sf::RenderWindow* window)
 
 void SFMLInput::begin_frame()
 {
-    // Reset per-frame edge states (pressed/released)
     // Note: m_wheel_delta is NOT reset here — it accumulates across skip frames
     // and is cleared by ResetMouseWheelDelta() after a rendered frame consumes it
     std::memset(m_mousePressed, 0, sizeof(m_mousePressed));
@@ -200,7 +199,6 @@ int SFMLInput::get_mouse_y() const
 
 void SFMLInput::on_mouse_move(int x, int y)
 {
-    // SFMLWindow already transforms to logical coordinates
     m_mouse_x = x;
     m_mouse_y = y;
 }

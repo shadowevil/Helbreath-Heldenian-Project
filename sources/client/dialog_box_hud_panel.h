@@ -18,11 +18,9 @@ public:
 	bool cancels_text_input_on_enable() const override { return false; }
 
 private:
-	// The bar spans the window's width at its bottom, in UI units (HH-0126): only the background (and the EXP
-	// fill over its top trim) stretches; every control keeps the UI's uniform scale and moves with its end of
-	// the bar. Run each draw; sets m_x, m_y and the size to the bar, so the dialog manager hit-tests all of it
-	// (the next frame's input reads the rect this frame drew). When the window shows exactly 800x600 UI units
-	// (4:3, letterbox) every shift is 0 and the bar is 0,547 800x53.
+	/// <summary>Lays the bar out across the window's width at its bottom, in UI units; sets m_x, m_y and the size to the bar. Run each draw.</summary>
+	/// <tags>layout, window width, hit test</tags>
+	/// <remarks>HH-0126: only the background (and the EXP fill over its top trim) stretches; every control keeps the UI's uniform scale and moves with its end of the bar. The dialog manager hit-tests all of it (the next frame's input reads the rect this frame drew). At exactly 800x600 UI units (4:3, letterbox) every shift is 0 and the bar is 0,547 800x53.</remarks>
 	void update_layout();
 
 	float m_bar_left = 0.0f;    // the background's span (the window's width in UI units, fractional)
@@ -111,7 +109,6 @@ private:
 	// Tester menu text position (above Level Up text)
 	static constexpr int BASE_TESTER_TEXT_Y = 433;
 
-	// Helper methods
 	void draw_gauge_bars();
 	void draw_icon_buttons();
 	void draw_status_icons();

@@ -59,7 +59,7 @@ namespace frame_event_kind
 		count,
 	};
 
-	// none for a name that is not a kind.
+	/// <summary>Returns the frame event kind a name stands for, or none for a name that is not a kind.</summary>
 	[[nodiscard]] type from_name(std::string_view name);
 }
 
@@ -88,16 +88,20 @@ class library
 public:
 	static library& get();
 
-	// Reads the file and replaces every clip. On a missing or malformed file it logs an error, keeps the clips it had
-	// (before the first load: the built-in clips, players from the shared action table and NPCs from the old NPC table)
-	// and returns false. May be called again to reload.
+	/// <summary>Reads the file and replaces every clip. On a missing or malformed file it logs an error,
+	/// keeps the clips it had (before the first load: the built-in clips, players from the shared
+	/// action table and NPCs from the old NPC table) and returns false.</summary>
+	/// <tags>animations.json, clip library</tags>
+	/// <remarks>May be called again to reload.</remarks>
 	bool load(const std::string& path);
 
-	// The action whose clip plays for an owner type's action: the action itself, or stop for a player action with no
-	// clip (an empty cell or an id out of range); -1 for an owner type or action out of range.
+	/// <summary>The action whose clip plays for an owner type's action: the action itself, or stop for a
+	/// player action with no clip (an empty cell or an id out of range); -1 for an owner type or
+	/// action out of range.</summary>
+	/// <tags>animation clip, stop fallback</tags>
 	[[nodiscard]] int resolve(int owner_type, int action) const;
 
-	// The clip resolve() picks; an empty clip for -1.
+	/// <summary>The clip resolve() picks; an empty clip for -1.</summary>
 	[[nodiscard]] const clip& find(int owner_type, int action) const;
 
 	using clip_table = std::array<std::array<clip, hb::client::config::TotalAction>, hb::client::config::TotalCharacters>;

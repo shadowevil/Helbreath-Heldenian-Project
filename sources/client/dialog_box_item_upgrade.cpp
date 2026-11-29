@@ -62,7 +62,6 @@ int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
     int value = player().m_item_list[item_index]->m_instance.enchant_bonus;
     value = value * (value + 6) / 8 + 2;
 
-    // Special handling for Angelic Pendants
     CItem* cfg = m_game->get_item_config(player().m_item_list[item_index]->m_id_num);
     if (cfg && (cfg->get_equip_pos() >= EquipPos::LeftFinger)
         && (cfg->get_item_type() == hb::shared::item::item_type::equipment))
@@ -156,7 +155,6 @@ void DialogBox_ItemUpgrade::DrawMode1_GizonUpgrade(int sX, int sY)
     else
         m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 46);
 
-    // Cancel button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
     else
@@ -192,7 +190,6 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
                 upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame, hb::shared::sprite::DrawParams::tint(upg2_tint.r, upg2_tint.g, upg2_tint.b));
             }
 
-            // Flickering effect
             if ((rand() % 5) == 0)
                 upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
         }
@@ -233,7 +230,6 @@ void DialogBox_ItemUpgrade::DrawMode3_Success(int sX, int sY)
         draw_item_preview(sX, sY, item_index);
     }
 
-    // OK button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
     else
@@ -248,7 +244,6 @@ void DialogBox_ItemUpgrade::DrawMode4_Failed(int sX, int sY)
 
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 55 + 30 + 282 - 117 - 170, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE9, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // Check if item was destroyed
     if ((item_index != -1) && (player().m_item_list[item_index] == 0))
     {
         audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
@@ -262,7 +257,6 @@ void DialogBox_ItemUpgrade::DrawMode4_Failed(int sX, int sY)
         draw_item_preview(sX, sY, item_index);
     }
 
-    // OK button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
     else
@@ -275,7 +269,6 @@ void DialogBox_ItemUpgrade::DrawMode5_SelectUpgradeType(int sX, int sY)
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 45, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE13, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // Normal item upgrade option
     if (mouse_in(link_normal_upgrade))
     {
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 100, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE14, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
@@ -291,7 +284,6 @@ void DialogBox_ItemUpgrade::DrawMode5_SelectUpgradeType(int sX, int sY)
     else
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 100, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE14, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
 
-    // Majestic item upgrade option
     if (mouse_in(link_majestic_upgrade))
     {
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 120, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE15, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
@@ -305,7 +297,6 @@ void DialogBox_ItemUpgrade::DrawMode5_SelectUpgradeType(int sX, int sY)
     else
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 120, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE15, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
 
-    // Cancel button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
     else
@@ -358,7 +349,6 @@ void DialogBox_ItemUpgrade::DrawMode6_StoneUpgrade(int sX, int sY)
             m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 46);
     }
 
-    // Cancel button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
     else
@@ -372,7 +362,6 @@ void DialogBox_ItemUpgrade::DrawMode7_ItemLost(int sX, int sY)
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 130, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE36, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 145, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE37, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // OK button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
     else
@@ -385,7 +374,6 @@ void DialogBox_ItemUpgrade::DrawMode8_MaxUpgrade(int sX, int sY)
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 130, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE38, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // OK button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
     else
@@ -398,7 +386,6 @@ void DialogBox_ItemUpgrade::DrawMode9_CannotUpgrade(int sX, int sY)
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 130, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE39, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // OK button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
     else
@@ -411,7 +398,6 @@ void DialogBox_ItemUpgrade::DrawMode10_NoPoints(int sX, int sY)
     short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 20 + 130, (sX + 248) - (sX + 24), 15, DRAW_DIALOGBOX_ITEMUPGRADE40, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // OK button
     if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
         m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
     else
@@ -466,7 +452,6 @@ bool DialogBox_ItemUpgrade::on_click()
         break;
 
     case mode::select_upgrade_type:
-        // Normal item upgrade (Stone)
         if (mouse_in(link_normal_upgrade))
         {
             audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -493,7 +478,6 @@ bool DialogBox_ItemUpgrade::on_click()
             }
             return true;
         }
-        // Majestic item upgrade (Gizon)
         if (mouse_in(link_majestic_upgrade))
         {
             audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -508,7 +492,6 @@ bool DialogBox_ItemUpgrade::on_click()
             }
             return true;
         }
-        // Cancel
         if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x)
             && (mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
         {

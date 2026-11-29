@@ -88,7 +88,6 @@ void SFMLWindow::destroy()
         m_renderWindow.close();
     }
 
-    // Restore default timer resolution
     if (m_realized)
         hb::platform::restore_timer_resolution(1);
 
@@ -104,11 +103,12 @@ bool SFMLWindow::is_open() const
     return m_open && m_renderWindow.isOpen();
 }
 
+/// <summary>Closes the window without calling the event handler's on_close().</summary>
+/// <tags>window shutdown, event handler</tags>
+/// <remarks>on_close() may call Window::close(), which would recurse; it is only called from the SFML event loop
+/// when the user clicks the close button.</remarks>
 void SFMLWindow::close()
 {
-    // Don't call m_event_handler->on_close() here — that creates infinite recursion
-    // since on_close() may call Window::close(). on_close() is only called from the
-    // SFML event loop when the user clicks the close button.
     m_open = false;
     m_renderWindow.close();
 }
@@ -473,13 +473,13 @@ void SFMLWindow::set_icon_resource_id(int id)
     m_icon_resource_id = id;
 }
 
+/// <summary>Sets the title bar icon from RGBA pixels.</summary>
+/// <remarks>On Windows the icon is set via the .rc resource file (embedded in the .exe); elsewhere SFML's setIcon sets it.</remarks>
 void SFMLWindow::set_icon(unsigned int width, unsigned int height, const unsigned char* rgba_pixels)
 {
     if (!rgba_pixels)
         return;
 
-    // On Windows the icon is set via the .rc resource file (embedded in the .exe).
-    // On Linux/macOS, we use SFML's setIcon to set the window title bar icon.
 #ifndef _WIN32
     if (m_realized)
     {
@@ -512,7 +512,6 @@ void SFMLWindow::show_message_box(const char* title, const char* message)
 
 bool SFMLWindow::process_messages()
 {
-    // Check if window was closed programmatically (via close() method)
     if (!m_open || !m_renderWindow.isOpen())
         return false;
 
@@ -541,12 +540,9 @@ bool SFMLWindow::process_messages()
         if (const auto* focusGained = event->getIf<sf::Event::FocusGained>())
         {
             m_active = true;
-            // Reactivate OpenGL context when focus is regained
             (void)m_renderWindow.setActive(true);
-            // Re-grab mouse cursor if capture is enabled
             apply_cursor_grab();
             update_cursor_clip();
-            // Restore the user's frame cap
             if (SFMLRenderer* renderer = sfml_renderer())
                 renderer->SetFramerateLimit(current_frame_cap(), background_throttled());
             if (m_event_handler)
@@ -666,10 +662,11 @@ bool SFMLWindow::process_messages()
     return true;
 }
 
+/// <summary>Looks about once a second for a change of the desktop resolution; an exclusive window owns the monitor mode itself.</summary>
+/// <tags>desktop, resolution, display</tags>
+/// <remarks>SFML sends no event when the desktop resolution changes (a remote desktop session, a display settings change).</remarks>
 void SFMLWindow::watch_desktop_mode()
 {
-    // SFML sends no event when the desktop resolution changes (a remote desktop session, a display settings
-    // change), so look about once a second. An exclusive window owns the monitor mode itself
     constexpr auto poll_interval = std::chrono::seconds(1);
     const auto now = std::chrono::steady_clock::now();
     if (m_in_exclusive || now - m_desktop_checked_at < poll_interval)
@@ -689,11 +686,12 @@ void SFMLWindow::watch_desktop_mode()
     fit_to_desktop();
 }
 
+/// <summary>Fits a windowed size into the room a window has.</summary>
+/// <tags>size, desktop, work area</tags>
+/// <param name="work_area">True: the monitor's work area less the title bar. False: the whole desktop, as the offered list and
+/// the start-up snap cap it, so the desktop-size entry the player picks still opens at that size.</param>
 bool SFMLWindow::fit_windowed_size(int& width, int& height, bool work_area) const
 {
-    // The room a window has. work_area: the monitor's work area less the title bar (else the whole desktop).
-    // Otherwise the desktop itself, as the offered list and the start-up snap cap it, so the desktop-size
-    // entry the player picks still opens at that size
     const render::display_mode desktop = get_desktop_mode();
     int room_w = desktop.width;
     int room_h = desktop.height;
@@ -766,10 +764,11 @@ void SFMLWindow::fit_to_desktop()
     push_display_state();
 }
 
+/// <summary>Waits for an event and processes it instead of discarding it.</summary>
+/// <tags>event loop, focus, background</tags>
+/// <remarks>Critical for handling FocusGained when the window is inactive.</remarks>
 void SFMLWindow::wait_for_message()
 {
-    // Wait for an event and process it (don't discard it)
-    // This is critical for handling FocusGained when the window is inactive
     if (const std::optional<sf::Event> event = m_renderWindow.waitEvent())
     {
         // Process the event we received (same logic as process_messages)
@@ -816,12 +815,12 @@ hb::shared::render::IWindowEventHandler* SFMLWindow::get_event_handler() const
     return m_event_handler;
 }
 
-// Convert SFML key codes to abstract KeyCode enum values
+/// <summary>Converts an SFML key code to the abstract KeyCode enum value.</summary>
+/// <tags>keyboard, vk mapping, input</tags>
 KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
 {
     switch (key)
     {
-    // Letters
     case sf::Keyboard::Key::A: return KeyCode::A;
     case sf::Keyboard::Key::B: return KeyCode::B;
     case sf::Keyboard::Key::C: return KeyCode::C;
@@ -849,7 +848,6 @@ KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
     case sf::Keyboard::Key::Y: return KeyCode::Y;
     case sf::Keyboard::Key::Z: return KeyCode::Z;
 
-    // Numbers
     case sf::Keyboard::Key::Num0: return KeyCode::Num0;
     case sf::Keyboard::Key::Num1: return KeyCode::Num1;
     case sf::Keyboard::Key::Num2: return KeyCode::Num2;
@@ -861,14 +859,12 @@ KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
     case sf::Keyboard::Key::Num8: return KeyCode::Num8;
     case sf::Keyboard::Key::Num9: return KeyCode::Num9;
 
-    // Special keys
     case sf::Keyboard::Key::Escape: return KeyCode::Escape;
     case sf::Keyboard::Key::Space: return KeyCode::Space;
     case sf::Keyboard::Key::Enter: return KeyCode::Enter;
     case sf::Keyboard::Key::Backspace: return KeyCode::Backspace;
     case sf::Keyboard::Key::Tab: return KeyCode::Tab;
 
-    // Modifiers
     case sf::Keyboard::Key::LControl: return KeyCode::LControl;
     case sf::Keyboard::Key::LShift: return KeyCode::LShift;
     case sf::Keyboard::Key::LAlt: return KeyCode::LAlt;
@@ -876,7 +872,6 @@ KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
     case sf::Keyboard::Key::RShift: return KeyCode::RShift;
     case sf::Keyboard::Key::RAlt: return KeyCode::RAlt;
 
-    // Navigation
     case sf::Keyboard::Key::PageUp: return KeyCode::PageUp;
     case sf::Keyboard::Key::PageDown: return KeyCode::PageDown;
     case sf::Keyboard::Key::End: return KeyCode::End;
@@ -884,13 +879,11 @@ KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
     case sf::Keyboard::Key::Insert: return KeyCode::Insert;
     case sf::Keyboard::Key::Delete: return KeyCode::Delete;
 
-    // Arrow keys
     case sf::Keyboard::Key::Left: return KeyCode::Left;
     case sf::Keyboard::Key::Right: return KeyCode::Right;
     case sf::Keyboard::Key::Up: return KeyCode::Up;
     case sf::Keyboard::Key::Down: return KeyCode::Down;
 
-    // Function keys
     case sf::Keyboard::Key::F1: return KeyCode::F1;
     case sf::Keyboard::Key::F2: return KeyCode::F2;
     case sf::Keyboard::Key::F3: return KeyCode::F3;
@@ -904,7 +897,6 @@ KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
     case sf::Keyboard::Key::F11: return KeyCode::F11;
     case sf::Keyboard::Key::F12: return KeyCode::F12;
 
-    // Numpad numbers
     case sf::Keyboard::Key::Numpad0: return KeyCode::Numpad0;
     case sf::Keyboard::Key::Numpad1: return KeyCode::Numpad1;
     case sf::Keyboard::Key::Numpad2: return KeyCode::Numpad2;
@@ -916,13 +908,11 @@ KeyCode SFMLWindow::SfmlKeyToKeyCode(sf::Keyboard::Key key)
     case sf::Keyboard::Key::Numpad8: return KeyCode::Numpad8;
     case sf::Keyboard::Key::Numpad9: return KeyCode::Numpad9;
 
-    // Numpad operators
     case sf::Keyboard::Key::Add: return KeyCode::NumpadAdd;
     case sf::Keyboard::Key::Subtract: return KeyCode::NumpadSubtract;
     case sf::Keyboard::Key::Multiply: return KeyCode::NumpadMultiply;
     case sf::Keyboard::Key::Divide: return KeyCode::NumpadDivide;
 
-    // OEM keys
     case sf::Keyboard::Key::Grave: return KeyCode::Grave;
     case sf::Keyboard::Key::Hyphen: return KeyCode::Hyphen;
     case sf::Keyboard::Key::Equal: return KeyCode::Equal;
@@ -965,7 +955,6 @@ void SFMLWindow::clamp_ui(const output_rects& rects, int& ui_x, int& ui_y)
 
 output_rects SFMLWindow::current_output_rects() const
 {
-    // get actual window size in physical pixels
     float windowWidth, windowHeight;
 
     int client_w = 0, client_h = 0;
@@ -1002,21 +991,18 @@ void SFMLWindow::TransformMouseCoords(int windowX, int windowY, int& logicalX, i
     clamp_ui(rects, logicalX, logicalY);
 }
 
+/// <summary>Grabs the cursor in windowed mode when the user has enabled mouse capture; fullscreen is already confined by the OS.</summary>
+/// <tags>mouse, cursor, grab, capture</tags>
+/// <remarks>On Windows SFML uses ClipCursor, which confines the pointer without interfering with mouse events. On Linux/X11
+/// setMouseCursorGrabbed calls XGrabPointer with an empty event mask, which swallows all mouse events and makes the cursor
+/// appear frozen, so process_messages clamps in software by warping the cursor back when it leaves the window bounds.</remarks>
 void SFMLWindow::apply_cursor_grab()
 {
-    // In fullscreen the cursor is already confined to the window by the OS,
-    // so only grab in windowed mode when the user has enabled mouse capture.
     bool grab = !render::is_fullscreen(m_display.mode) && m_mouse_capture_enabled;
 
 #ifdef _WIN32
-    // On Windows, SFML uses ClipCursor which confines the pointer without
-    // interfering with mouse events.
     m_renderWindow.setMouseCursorGrabbed(grab);
 #else
-    // On Linux/X11, SFML's setMouseCursorGrabbed calls XGrabPointer with an
-    // empty event mask (None), which swallows ALL mouse events and makes the
-    // cursor appear frozen.  Instead we do software clamping in process_messages
-    // by warping the cursor back when it leaves the window bounds.
     (void)grab;
 #endif
 }

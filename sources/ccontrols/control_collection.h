@@ -61,8 +61,11 @@ public:
 	void set_clipboard_provider(clipboard_get_fn get, clipboard_set_fn set);
 
 	// ===== Per-frame calls =====
-	// While a dropdown's list is open it takes all input; every other control sees the mouse away and no
-	// navigation keys until the list closes and the mouse button is up
+	/// <summary>Runs one frame: hover and press states, focus, text input, button and toggle clicks, Enter and Space,
+	/// tooltip delay and Escape, in that order.</summary>
+	/// <tags>ui focus, tooltip, keyboard, input routing</tags>
+	/// <remarks>While a dropdown's list is open it takes all input; every other control sees the mouse away and no
+	/// navigation keys until the list closes and the mouse button is up.</remarks>
 	void update(const input_state& raw, uint32_t time_ms);
 	void render() const;           // render_tree() then render_overlay()
 	void render_tree() const;      // the controls, depth-first
@@ -98,11 +101,9 @@ private:
 	bool m_mask_mouse = false;    // a list is open, or closed with the mouse button still down
 	sound_callback m_default_click_sound;
 
-	// Clipboard
 	clipboard_get_fn m_clipboard_get;
 	clipboard_set_fn m_clipboard_set;
 
-	// Tooltip delay
 	uint32_t m_tooltip_delay_ms = 500;
 	uint32_t m_hover_start_ms = 0;
 	int m_hover_control_id = -1;

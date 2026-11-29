@@ -37,7 +37,6 @@ hb::shared::sprite::ISprite* SFMLSpriteFactory::create_sprite_from_metadata(
 {
     SFMLSprite* sprite = new SFMLSprite(m_renderer, frames, image_path, alphaEffect, art_scale);
 
-    // Apply global alpha degree
     if (alphaEffect && m_ambient_light_level != 1)
     {
         sprite->set_ambient_light_level(static_cast<char>(m_ambient_light_level));
@@ -55,7 +54,6 @@ void SFMLSpriteFactory::set_ambient_light_level(int level)
 {
     m_ambient_light_level = level;
 
-    // Update renderer's sprite alpha degree
     if (m_renderer)
     {
         m_renderer->set_ambient_light_level(static_cast<char>(level));

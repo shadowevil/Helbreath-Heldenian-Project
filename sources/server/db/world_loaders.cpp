@@ -22,7 +22,7 @@ using namespace hb::server::config;
 
 namespace
 {
-	// A column's text copied into a fixed buffer (NULL as an empty string, truncated to fit)
+	/// <summary>Copies a column's text into a fixed buffer: NULL becomes an empty string and the text is truncated to fit.</summary>
 	void CopyColumnText(const hb::server::db::content_statement& stmt, int col, char* dest, size_t destSize)
 	{
 		const unsigned char* text = stmt.column_text(col);
@@ -130,7 +130,6 @@ bool load_active_maps(hb::server::db::content_source& db, CGame* game)
 		return false;
 	}
 
-	// Count total maps in database
 	int totalMaps = 0;
 	auto countStmt = db.prepare("SELECT COUNT(*) FROM active_maps;");
 	if (countStmt)
@@ -325,7 +324,6 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 
 	hb::logger::log("Loading shop configs from world.db:");
 
-	// Load NPC -> shop mappings
 	const char* mappingSql = "SELECT npc_config_id, shop_id, description FROM npc_shop_mapping ORDER BY npc_config_id;";
 	auto stmt = db.prepare(mappingSql);
 	if (!stmt)
@@ -344,7 +342,6 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 	}
 	stmt.reset();
 
-	// Load shop items
 	const char* itemsSql = "SELECT shop_id, item_id FROM shop_items ORDER BY shop_id, sort_order, item_id;";
 	if (!(stmt = db.prepare(itemsSql)))
 	{
@@ -358,7 +355,6 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 		int shop_id = stmt->column_int(0);
 		int16_t item_id = static_cast<int16_t>(stmt->column_int(1));
 
-		// Create shop if it doesn't exist
 		if (game->m_shop_data.find(shop_id) == game->m_shop_data.end())
 		{
 			ShopData shop = {};
@@ -860,15 +856,13 @@ bool load_build_item_configs(hb::server::db::content_source& db, CGame* game)
 		build->m_attribute = (uint16_t)stmt->column_int(col++);
 		int storedItemId = stmt->column_int(col++);
 
-		// Use the stored item_id directly instead of looking up by name
-		// (names in items table are now display names, not internal names)
+		// items.name holds display names now, so the stored item_id is used first and the name lookup is only the fallback.
 		if (storedItemId > 0 && storedItemId < MaxItemTypes && game->m_item_config_list[storedItemId] != nullptr)
 		{
 			build->m_item_id = static_cast<short>(storedItemId);
 		}
 		else
 		{
-			// Fallback to name lookup for backwards compatibility
 			CItem tempItem;
 			if (game->m_item_manager->init_item_attr(&tempItem, build->m_name))
 			{

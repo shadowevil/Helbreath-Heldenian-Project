@@ -13,10 +13,11 @@
 // Night darkening of an alpha-effect sprite (ambient light level 2): RGB scaled by this, in DrawInternal and the tile batch
 static constexpr float night_darkening = 0.7f;
 
-// Visible bounds of the target's current view, in logical coordinates. Using view center/size
-// accounts for views with non-zero origins (e.g. detail LOD) and for the window's UI view,
-// whose logical size differs from the window's pixel size. Rounded outward: a view at a sub-pixel
-// origin (the world's sub-pixel camera) still shows part of the unit on each edge.
+/// <summary>Visible bounds of the target's current view, in logical coordinates, rounded outward.</summary>
+/// <tags>culling, view bounds, clip</tags>
+/// <remarks>View center and size account for views with non-zero origins (e.g. detail LOD) and for the window's UI view,
+/// whose logical size differs from the window's pixel size. A view at a sub-pixel origin (the world's sub-pixel camera)
+/// still shows part of the unit on each edge.</remarks>
 static hb::shared::sprite::BoundRect get_view_bounds(const sf::RenderTarget& target)
 {
     const sf::View& view = target.getView();
@@ -30,12 +31,13 @@ static hb::shared::sprite::BoundRect get_view_bounds(const sf::RenderTarget& tar
     return bounds;
 }
 
-// Smooths a pixel-art sprite texture for one screen-space draw while the UI is scaled, then restores it: a
-// scaled UI filters bilinear, never nearest (d-050). Bilinear sampling reads half a texel outside the source
-// rect, which would bleed neighbouring frames of packed sheets and seam sliced chrome, so a smoothed draw goes
-// through draw() with its rect's interior edges pulled in half a texel. Needs renderer->wants_ui_smoothing()
-// (screen space, UI scaled) and no m_nearest_filter (the unused bitmap fonts). An alpha-blended draw with no
-// shader of its own also takes the UI anti-aliasing shader (HH-0206), which eases the magnified seams by strength.
+/// <summary>Smooths a pixel-art sprite texture for one screen-space draw while the UI is scaled, then restores it.</summary>
+/// <tags>ui, smoothing, bilinear, anti-aliasing</tags>
+/// <remarks>A scaled UI filters bilinear, never nearest (d-050). Bilinear sampling reads half a texel outside the source
+/// rect, which would bleed neighbouring frames of packed sheets and seam sliced chrome, so a smoothed draw goes
+/// through draw() with its rect's interior edges pulled in half a texel. Needs renderer->wants_ui_smoothing()
+/// (screen space, UI scaled) and no m_nearest_filter (the unused bitmap fonts). An alpha-blended draw with no
+/// shader of its own also takes the UI anti-aliasing shader (HH-0206), which eases the magnified seams by strength.</remarks>
 class scoped_ui_smoothing
 {
 public:
@@ -54,8 +56,9 @@ public:
             m_texture.setSmooth(false);
     }
 
-    // Draw the sprite: when this smoothed it, as a quad whose texture coordinates are its rect with the interior
-    // edges pulled in half a texel (SFMLRenderer::inset_source), so its lookups stay inside the frame
+    /// <summary>Draw the sprite: when this smoothed it, as a quad whose texture coordinates are its rect with the interior
+    /// edges pulled in half a texel (SFMLRenderer::inset_source), so its lookups stay inside the frame.</summary>
+    /// <tags>sprite smoothing, ui smoothing, quad draw</tags>
     void draw(sf::RenderTarget& target, const sf::Sprite& sprite, sf::RenderStates states) const
     {
         if (m_renderer)
@@ -91,8 +94,9 @@ private:
     bool m_active;
 };
 
-// A high-resolution frame (image pixels) in logical pixels: sizes and pivots divided by the art scale
-// and rounded, the position floored (only meaningful to the image, which the sprite reads in image pixels)
+/// <summary>A high-resolution frame (image pixels) in logical pixels: sizes and pivots divided by the art scale and rounded, the position floored.</summary>
+/// <tags>high resolution, art scale, frame</tags>
+/// <remarks>Only meaningful to the image, which the sprite reads in image pixels.</remarks>
 static hb::shared::sprite::SpriteRect to_logical(const hb::shared::sprite::SpriteRect& art, int scale)
 {
     const auto divide = [scale](int value) { return static_cast<int>(std::lround(static_cast<double>(value) / scale)); };
@@ -145,7 +149,6 @@ bool SFMLSprite::load_texture()
 
     const auto load_start = std::chrono::steady_clock::now();
 
-    // SFML detects the image format (PNG, BMP, JPEG) from the bytes
     const std::vector<uint8_t> imageData = hb::shared::sprite::read_file_bytes(m_image_path);
     const bool decoded = !imageData.empty() && m_collisionImage.loadFromMemory(imageData.data(), imageData.size());
 
@@ -162,7 +165,6 @@ bool SFMLSprite::load_texture()
         return false;
     }
 
-    // get dimensions from loaded image
     sf::Vector2u size = m_collisionImage.getSize();
     m_bitmapWidth = static_cast<uint16_t>(size.x);
     m_bitmapHeight = static_cast<uint16_t>(size.y);
@@ -195,14 +197,12 @@ bool SFMLSprite::load_texture()
 
 void SFMLSprite::draw(int x, int y, int frame, const hb::shared::sprite::DrawParams& params)
 {
-    // Lazy load texture on first draw, or reload after Unload()
     if (!m_textureLoaded)
         load_texture();
 
     if (!m_textureLoaded || !m_renderer || frame < 0 || frame >= static_cast<int>(m_frames.size()))
         return;
 
-    // Sync alpha degree with global (day/night mode)
     if (m_alphaEffect && m_ambient_light_level != m_renderer->get_ambient_light_level())
     {
         m_ambient_light_level = m_renderer->get_ambient_light_level();
@@ -267,14 +267,12 @@ bool SFMLSprite::tile_vertices(int x, int y, int frame, sf::Vertex* out)
 
 void SFMLSprite::DrawToSurface(void* destSurface, int x, int y, int frame, const hb::shared::sprite::DrawParams& params)
 {
-    // Lazy load texture on first draw, or reload after Unload()
     if (!m_textureLoaded)
         load_texture();
 
     if (!destSurface || !m_textureLoaded || frame < 0 || frame >= static_cast<int>(m_frames.size()))
         return;
 
-    // Sync alpha degree with global (day/night mode)
     if (m_alphaEffect && m_ambient_light_level != m_renderer->get_ambient_light_level())
     {
         m_ambient_light_level = m_renderer->get_ambient_light_level();
@@ -315,7 +313,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         int drawX = x + frameRect.pivotX;
         int drawY = y + frameRect.pivotY;
 
-        // Create sprite for this frame (image pixels, scaled to logical size)
         sf::Sprite sprite(m_texture, art_src);
         sprite.setScale({inv_scale, inv_scale});
 
@@ -327,11 +324,9 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         // Set origin to bottom-left of sprite so transforms anchor there (at feet); local, image pixels
         sprite.setOrigin({0.0f, static_cast<float>(art.height)});
 
-        // Shadow dimensions
         float scaleY = 1.0f / 3.0f;
         float shadowHeight = frameRect.height * scaleY;
 
-        // Position: shadow base at sprite's feet (bottom of sprite)
         float baseX = static_cast<float>(drawX);
         float baseY = static_cast<float>(drawY + frameRect.height);
 
@@ -364,7 +359,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         if (m_renderer)
             m_renderer->note_sprite_draw();
 
-        // Update bounds (approximate)
         m_boundRect.left = drawX;
         m_boundRect.top = static_cast<int>(baseY - shadowHeight);
         m_boundRect.right = drawX + frameRect.width;
@@ -373,17 +367,14 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         return;
     }
 
-    // Calculate draw position — apply pivot unless caller opted out
     int drawX = params.m_ignore_pivot ? x : x + frameRect.pivotX;
     int drawY = params.m_ignore_pivot ? y : y + frameRect.pivotY;
 
-    // Update bounds
     m_boundRect.left = drawX;
     m_boundRect.top = drawY;
     m_boundRect.right = drawX + frameRect.width;
     m_boundRect.bottom = drawY + frameRect.height;
 
-    // Clip to render target's visible view bounds (logical coordinates)
     hb::shared::sprite::BoundRect view = get_view_bounds(*target);
 
     sf::Sprite sprite(m_texture);
@@ -407,7 +398,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         int srcW = frameRect.width;
         int srcH = frameRect.height;
 
-        // Clip left edge
         if (drawX < view.left)
         {
             int diff = view.left - drawX;
@@ -415,7 +405,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
             srcW -= diff;
             drawX = view.left;
         }
-        // Clip top edge
         if (drawY < view.top)
         {
             int diff = view.top - drawY;
@@ -423,18 +412,15 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
             srcH -= diff;
             drawY = view.top;
         }
-        // Clip right edge
         if (drawX + srcW > view.right)
         {
             srcW = view.right - drawX;
         }
-        // Clip bottom edge
         if (drawY + srcH > view.bottom)
         {
             srcH = view.bottom - drawY;
         }
 
-        // Skip if completely clipped
         if (srcW <= 0 || srcH <= 0)
             return;
 
@@ -446,7 +432,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
     // restores early. A high-resolution sheet is already smooth, so this leaves it alone.
     scoped_ui_smoothing ui_smoothing(m_texture, m_renderer, params.m_nearest_filter);
 
-    // Check if we need any color modifications
     // Skip multiplicative tint for AdditiveOffset — shader handles the color offset
     bool is_additive_offset = (params.m_blend_mode == hb::shared::sprite::BlendMode::AdditiveOffset);
     bool needs_color_change = (params.m_alpha < 1.0f) ||
@@ -458,7 +443,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
     {
         sf::Color color = sf::Color::White;
 
-        // Apply alpha
         if (params.m_alpha < 1.0f)
         {
             color.a = static_cast<uint8_t>(params.m_alpha * 255.0f);
@@ -473,7 +457,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
             int g = params.m_tint_g;
             int b = params.m_tint_b;
 
-            // Clamp to valid range
             color.r = static_cast<uint8_t>(r < 0 ? 0 : (r > 255 ? 255 : r));
             color.g = static_cast<uint8_t>(g < 0 ? 0 : (g > 255 ? 255 : g));
             color.b = static_cast<uint8_t>(b < 0 ? 0 : (b > 255 ? 255 : b));
@@ -512,7 +495,6 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         sprite.setColor(color);
     }
 
-    // Set up render states based on blend mode
     sf::RenderStates states;
     bool wasSmooth = m_texture.isSmooth();
     bool needSmoothRestore = false;
@@ -579,10 +561,8 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
         states.blendMode = sf::BlendAlpha;
     }
 
-    // draw the sprite
     ui_smoothing.draw(*target, sprite, states);
 
-    // Restore smooth setting if we changed it
     if (needSmoothRestore) {
         m_texture.setSmooth(false);
     }
@@ -590,14 +570,12 @@ void SFMLSprite::DrawInternal(sf::RenderTarget* target, int x, int y, int frame,
 
 void SFMLSprite::DrawWidth(int x, int y, int frame, int width, bool vertical)
 {
-    // Lazy load texture on first draw, or reload after Unload()
     if (!m_textureLoaded)
         load_texture();
 
     if (!m_textureLoaded || !m_renderer || frame < 0 || frame >= static_cast<int>(m_frames.size()))
         return;
 
-    // Sync alpha degree with global (day/night mode)
     if (m_alphaEffect && m_ambient_light_level != m_renderer->get_ambient_light_level())
     {
         m_ambient_light_level = m_renderer->get_ambient_light_level();
@@ -612,7 +590,6 @@ void SFMLSprite::DrawWidth(int x, int y, int frame, int width, bool vertical)
     int drawX = x + frameRect.pivotX;
     int drawY = y + frameRect.pivotY;
 
-    // Clamp width (logical pixels)
     int maxSize = vertical ? frameRect.height : frameRect.width;
     if (width > maxSize) width = maxSize;
     if (width < 0) width = 0;
@@ -647,7 +624,6 @@ void SFMLSprite::DrawWidth(int x, int y, int frame, int width, bool vertical)
         ui_smoothing.draw(*target, sprite, sf::RenderStates(sf::BlendAlpha));
     }
 
-    // Update bounds
     m_boundRect.left = drawX;
     m_boundRect.top = drawY;
     m_boundRect.right = drawX + (vertical ? frameRect.width : width);
@@ -656,20 +632,18 @@ void SFMLSprite::DrawWidth(int x, int y, int frame, int width, bool vertical)
     m_inUse = false;
 }
 
+/// <summary>Draws a 128x128 subregion of the sprite starting at (shiftX, shiftY).</summary>
+/// <tags>guide map, minimap viewport</tags>
+/// <remarks>Used by the guide map to show a viewport window into a large map sprite. Matches DDraw's CSprite::PutShiftSpriteFast / PutShiftTransSprite2.</remarks>
 void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, const hb::shared::sprite::DrawParams& params)
 {
-    // DrawShifted draws a 128x128 subregion of the sprite starting at (shiftX, shiftY)
-    // This is used for the guide map to show a viewport window into a large map sprite
-    // Matches DDraw's CSprite::PutShiftSpriteFast / PutShiftTransSprite2
 
-    // Lazy load texture on first draw, or reload after Unload()
     if (!m_textureLoaded)
         load_texture();
 
     if (!m_textureLoaded || !m_renderer || frame < 0 || frame >= static_cast<int>(m_frames.size()))
         return;
 
-    // Sync alpha degree with global (day/night mode)
     if (m_alphaEffect && m_ambient_light_level != m_renderer->get_ambient_light_level())
     {
         m_ambient_light_level = m_renderer->get_ambient_light_level();
@@ -725,7 +699,6 @@ void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, co
         if (srcH <= 0) { m_inUse = false; return; }
     }
 
-    // Update bounds
     m_boundRect.left = drawX;
     m_boundRect.top = drawY;
     m_boundRect.right = drawX + srcW;
@@ -741,17 +714,14 @@ void SFMLSprite::DrawShifted(int x, int y, int shiftX, int shiftY, int frame, co
     sf::Sprite sprite(m_texture, srcRect);
     sprite.setScale({inv_scale, inv_scale});
 
-    // Apply alpha if specified
     if (params.m_alpha < 1.0f)
     {
         std::uint8_t alphaVal = static_cast<std::uint8_t>(params.m_alpha * 255.0f);
         sprite.setColor(sf::Color(255, 255, 255, alphaVal));
     }
 
-    // Position at destination
     sprite.setPosition({static_cast<float>(drawX), static_cast<float>(drawY)});
 
-    // draw to target
     // BlendNone ignores alpha: transparent texels draw their RGB, which load_texture() bleeds from the art near
     // its edge (HH-0203) and the key colour elsewhere; no caller uses DrawShifted today
     sf::RenderStates states;
@@ -838,15 +808,12 @@ bool SFMLSprite::CheckCollision(int spriteX, int spriteY, int frame, int pointX,
     int right = left + frameRect.width;
     int bottom = top + frameRect.height;
 
-    // Bounding box check
     if (pointX < left || pointX >= right || pointY < top || pointY >= bottom)
         return false;
 
-    // Reload texture if evicted (needed for pixel-perfect collision image)
     if (!m_textureLoaded)
         load_texture();
 
-    // Pixel-perfect check using cached image alpha channel
     if (m_collisionImage.getSize().x == 0)
         return true; // Fallback to bounding box if image not available
 
@@ -874,13 +841,10 @@ void SFMLSprite::Unload()
     if (!m_textureLoaded)
         return;
 
-    // Release GPU texture — replace with default (empty) texture
     m_texture = sf::Texture();
 
-    // Release collision image
     m_collisionImage = sf::Image();
 
-    // Reset dimensions
     m_bitmapWidth = 0;
     m_bitmapHeight = 0;
 
@@ -925,8 +889,8 @@ void SFMLSprite::set_ambient_light_level(char level)
     }
 }
 
+/// <summary>Does nothing: the alpha degree is applied at draw time via the sprite color, so the texture is not modified.</summary>
+/// <tags>ambient light, alpha, night mode</tags>
 void SFMLSprite::ApplyAmbientLightLevel()
 {
-    // Alpha degree is now applied at draw time via sprite color
-    // No need to modify the texture
 }

@@ -42,9 +42,7 @@ extern char G_cData50000[50000];
 static int _tmp_iMCProb[] = { 0, 300, 250, 200, 150, 100, 80, 70, 60, 50, 40 };
 static int _tmp_iMLevelPenalty[] = { 0,   5,   5,   8,   8,  10, 14, 28, 32, 36, 40 };
 
-// The ice attack ratio a player's spell passes to the ice resist roll (d-055, HH-0215). 3.82 takes it from the
-// elemental damage bonus (m_iAddDamageWater * 4), a 3.82-only system the server does not have, so it is 0.
-// 2.20's spell hit ratio cannot stand in: 3.82's roll widens the die by it, and spells 80+ add 10000.
+/// The ice attack ratio a player's spell passes to the ice resist roll (d-055, HH-0215). 3.82 takes it from the elemental damage bonus (m_iAddDamageWater * 4), a 3.82-only system the server does not have, so it is 0. 2.20's spell hit ratio cannot stand in: 3.82's roll widens the die by it, and spells 80+ add 10000.
 static constexpr int spell_ice_attack_ratio = 0;
 
 bool MagicManager::send_client_magic_configs(int client_h)
@@ -58,7 +56,6 @@ bool MagicManager::send_client_magic_configs(int client_h)
 	constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
 
-	// Count total magics
 	int totalMagics = 0;
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++) {
 		if (m_game->m_magic_config_list[i] != 0) {
@@ -66,7 +63,6 @@ bool MagicManager::send_client_magic_configs(int client_h)
 		}
 	}
 
-	// Send magics in packets
 	int magicsSent = 0;
 	int packetIndex = 0;
 
@@ -174,7 +170,7 @@ int MagicManager::client_motion_magic_handler(int client_h, short sX, short sY, 
 	return 1; // the action pipeline sends the MotionConfirm
 }
 
-// player_magic_handler's working state, shared by its stages (the 3.82 function's locals, unchanged).
+/// <summary>The working state that player_magic_handler's stages share: the 3.82 function's locals, unchanged.</summary>
 struct MagicManager::player_cast_context
 {
 	int client_h;
@@ -212,8 +208,6 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 
 	player_magic_mana_cost(c);
 
-	// The cast's end (mana, skill, Mp notify, the magic event) is player_magic_finish.
-
 	if (!player_magic_fail_rolls(c)) return;
 
 	if (!player_magic_power(c)) return;
@@ -248,7 +242,6 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			if (!player_magic_polymorph(c)) return;
 			break;
 
-			// 05/20/2004 - Hypnotoad - Cancellation
 		case hb::shared::magic::Cancellation:
 			player_magic_cancellation(c);
 			break;
@@ -338,7 +331,6 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 			player_magic_damage_area_armor_break(c);
 			break;
 
-			// Resurrection Magic. 
 		case hb::shared::magic::Resurrection:
 			if (!player_magic_resurrection(c)) return;
 			break;
@@ -359,17 +351,16 @@ void MagicManager::player_magic_handler(int client_h, int dX, int dY, short type
 
 }
 
-// The cast's end: pays the mana (none with a mana slate), trains magic, sends Mp and shows the spell. Was the magic_noeffect lambda.
+/// <summary>Ends a cast: pays the mana (none with a mana slate), trains the magic skill, sends the Mp notify and shows the spell.</summary>
+/// <tags>mana, cast</tags>
 void MagicManager::player_magic_finish(player_cast_context& c)
 {
 	if (m_game->m_client_list[c.client_h] == 0) return;
 
-	//Mana Slate
 	if (m_game->m_client_list[c.client_h]->m_status.slate_mana) {
 		c.mana_cost = 0;
 	}
 
-	// Mana  .
 	m_game->m_client_list[c.client_h]->m_mp -= c.mana_cost; // value1 Mana Cost
 	if (m_game->m_client_list[c.client_h]->m_mp < 0)
 		m_game->m_client_list[c.client_h]->m_mp = 0;
@@ -378,12 +369,12 @@ void MagicManager::player_magic_finish(player_cast_context& c)
 
 	m_game->send_notify_msg(0, c.client_h, Notify::Mp, 0, 0, 0, 0);
 
-	// .  + 100
 	m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, m_game->m_client_list[c.client_h]->m_map_index,
 		m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, (c.type + 100), m_game->m_client_list[c.client_h]->m_type);
 }
 
-// Marks the cast confirmed and unpaused; the caster must exist and be initialised.
+/// <summary>Admits the cast: the caster must exist and be initialised, and the magic pause is cleared.</summary>
+/// <tags>cast</tags>
 bool MagicManager::player_magic_admit(player_cast_context& c)
 {
 	if (m_game->m_client_list[c.client_h] == 0) return false;
@@ -392,18 +383,17 @@ bool MagicManager::player_magic_admit(player_cast_context& c)
 	return true;
 }
 
-// Clamps the target tile to the caster's view, snaps it to the aimed object, keeps it on the map.
+/// <summary>Aims the cast: clamps the target tile to the caster's view, snaps it to the aimed object's current server-side position when it is within auto-aim range (lag compensation), and keeps it on the map.</summary>
+/// <tags>aim, auto-aim, viewport</tags>
 bool MagicManager::player_magic_aim(player_cast_context& c)
 {
 	int casterX = m_game->m_client_list[c.client_h]->m_x;
 	int casterY = m_game->m_client_list[c.client_h]->m_y;
 
-	// Viewport clamp: clamp target to the caster's visible area instead of cancelling
-	// Y is asymmetric: CenterY = RangeY + 1, so top extends 1 tile further than RangeY
+	// Y is asymmetric: CenterY = RangeY + 1, so the top extends 1 tile further than RangeY
 	c.dX = std::clamp(c.dX, casterX - MaxCastRangeX, casterX + MaxCastRangeX);
 	c.dY = std::clamp(c.dY, casterY - MaxCastRangeY - 1, casterY + MaxCastRangeY);
 
-	// Auto-aim: snap to target's current server-side position to compensate for latency
 	if (c.targetObjectID != 0)
 	{
 		int targetMapIndex = m_game->m_client_list[c.client_h]->m_map_index;
@@ -437,7 +427,6 @@ bool MagicManager::player_magic_aim(player_cast_context& c)
 		{
 			int distX = abs(targetX - c.dX);
 			int distY = abs(targetY - c.dY);
-			// Only snap if target is within auto-aim range AND still inside the caster's viewport
 			if (distX <= MaxAutoAimRange && distY <= MaxAutoAimRange &&
 				abs(targetX - casterX) <= MaxCastRangeX &&
 				targetY >= casterY - MaxCastRangeY - 1 && targetY <= casterY + MaxCastRangeY)
@@ -453,7 +442,8 @@ bool MagicManager::player_magic_aim(player_cast_context& c)
 	return true;
 }
 
-// The cast gates: rate, map, spell, mastery, INT, no-attack zones, inhibition, hands, the precast count.
+/// <summary>Applies the cast gates: rate limit, map, spell, mastery, INT, no-attack zones, inhibition, equipped hands and the precast count; returns false when the cast is refused.</summary>
+/// <tags>cast, anti-cheat, no-attack zone, precast</tags>
 bool MagicManager::player_magic_gate(player_cast_context& c)
 {
 	if (((c.time - m_game->m_client_list[c.client_h]->m_recent_attack_time) < 1000) && (c.item_effect == 0)) {
@@ -471,7 +461,6 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 
 	if ((c.item_effect == false) && (m_game->m_client_list[c.client_h]->m_magic_mastery[c.type] != 1)) return false;
 
-	// Direct INT check at cast time — reject if player no longer meets the spell's INT requirement
 	if (c.item_effect == false && m_game->m_magic_config_list[c.type]->m_intelligence_limit >
 		(m_game->m_client_list[c.client_h]->m_int + m_game->m_client_list[c.client_h]->m_angelic_int))
 	{
@@ -507,7 +496,6 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 			return false;
 		}
 	}
-	//if ((var_874 ) && (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_is_heldenian_map ) && (m_game->m_magic_config_list[type]->m_type != 8)) return false;
 
 	if ((m_game->m_client_list[c.client_h]->m_status.inhibition_casting) && (c.item_effect != true)) {
 		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
@@ -522,7 +510,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	if ((m_game->m_client_list[c.client_h]->m_item_equipment_status[to_int(EquipPos::LeftHand)] != -1) ||
 		(m_game->m_client_list[c.client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)] != -1)) return false;
 
-	// Reject spell if the cast was interrupted by damage (sentinel value -1)
+	// spell_count -1 marks a cast interrupted by damage
 	if ((c.item_effect == false) && (m_game->m_client_list[c.client_h]->m_spell_count == -1)) {
 		m_game->m_client_list[c.client_h]->m_spell_count = 0;
 		return false;
@@ -532,12 +520,6 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
-
-	/*if (((m_game->m_client_list[c.client_h]->m_iUninteruptibleCheck - (m_game->get_max_hp(c.client_h)/10)) > (m_game->m_client_list[c.client_h]->m_hp)) && (m_game->m_client_list[c.client_h]->m_magic_item == false)) {
-		m_game->send_event_to_near_client_type_b(MsgId::EventCommon, CommonEvent::Magic, 0,
-			0, 0, 0, 0, 0, 0);
-		return false;
-	}*/
 
 	if (m_game->m_magic_config_list[c.type]->m_type == 32) { // Invisiblity
 		c.eq_status = m_game->m_client_list[c.client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
@@ -550,7 +532,8 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	return true;
 }
 
-// The chance the cast succeeds (circle, INT, level, weather, weapon) and the weather bonus.
+/// <summary>Computes the cast success chance (magic circle, INT, level, weather, weapon) and the weather bonus.</summary>
+/// <tags>cast chance, weather</tags>
 void MagicManager::player_magic_cast_chance(player_cast_context& c)
 {
 	c.sX = m_game->m_client_list[c.client_h]->m_x;
@@ -603,7 +586,8 @@ void MagicManager::player_magic_cast_chance(player_cast_context& c)
 	c.whether_bonus = get_weather_magic_bonus_effect(c.type, m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_weather_status);
 }
 
-// The mana cost (safe attack mode, mana save).
+/// <summary>Computes the mana cost: raised in safe attack mode outside fight zones, lowered by the mana save ratio.</summary>
+/// <tags>mana, mana save</tags>
 void MagicManager::player_magic_mana_cost(player_cast_context& c)
 {
 	c.mana_cost = m_game->m_magic_config_list[c.type]->m_value_1;
@@ -624,7 +608,8 @@ void MagicManager::player_magic_mana_cost(player_cast_context& c)
 	}
 }
 
-// The cast fails on its roll or from hunger, or there is not enough mana.
+/// <summary>Decides whether the cast fails: the success-chance roll, hunger or no stamina (10% chance), or not enough mana; returns false on failure.</summary>
+/// <tags>mana, hunger, fail roll</tags>
 bool MagicManager::player_magic_fail_rolls(player_cast_context& c)
 {
 	if (c.result < 100) {
@@ -646,7 +631,8 @@ bool MagicManager::player_magic_fail_rolls(player_cast_context& c)
 	return true;
 }
 
-// The spell's hit ratio (magic skill, MAG, level), and safe tiles for category 1.
+/// <summary>Computes the spell's hit ratio from magic skill, MAG and the level penalty; a category 1 spell is refused when the caster stands on a tile with attribute bits 0x05.</summary>
+/// <tags>hit ratio, magic circle</tags>
 bool MagicManager::player_magic_power(player_cast_context& c)
 {
 	c.result = m_game->m_client_list[c.client_h]->m_skill_mastery[4];
@@ -682,7 +668,8 @@ bool MagicManager::player_magic_power(player_cast_context& c)
 	return true;
 }
 
-// Casting breaks the caster's invisibility.
+/// <summary>Breaks the caster's invisibility when a spell is cast.</summary>
+/// <tags>invisibility</tags>
 void MagicManager::player_magic_reveal_caster(player_cast_context& c)
 {
 	if (m_game->m_client_list[c.client_h]->m_status.invisibility) {
@@ -692,7 +679,8 @@ void MagicManager::player_magic_reveal_caster(player_cast_context& c)
 	}
 }
 
-// Civilians and combatants outside the crusade may not cast hostile spells on each other.
+/// <summary>Refuses spells between civilians and combatants of opposing sides outside a crusade.</summary>
+/// <tags>civilian, combatant, crusade</tags>
 bool MagicManager::player_magic_civil_rules(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -718,7 +706,8 @@ bool MagicManager::player_magic_civil_rules(player_cast_context& c)
 	return true;
 }
 
-// The DamageSpot spell's effect.
+/// <summary>Deals the spell's damage to whoever stands on the target tile, unless it resists the magic.</summary>
+/// <tags>damage</tags>
 void MagicManager::player_magic_damage_spot(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -732,14 +721,16 @@ void MagicManager::player_magic_damage_spot(player_cast_context& c)
 	}
 }
 
-// The HpUpSpot spell's effect.
+/// <summary>Heals whoever stands on the target tile.</summary>
+/// <tags>heal, hp</tags>
 void MagicManager::player_magic_hp_up_spot(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	m_game->m_combat_manager->effect_hp_up_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6);
 }
 
-// The DamageArea spell's effect.
+/// <summary>Deals the spell's damage on the target tile and in the area around it, unless a target resists the magic.</summary>
+/// <tags>damage, area</tags>
 void MagicManager::player_magic_damage_area(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -766,7 +757,8 @@ void MagicManager::player_magic_damage_area(player_cast_context& c)
 		}
 }
 
-// The SpDownArea spell's effect.
+/// <summary>Drains stamina on the target tile and in the area around it, unless a target resists the magic.</summary>
+/// <tags>stamina, area</tags>
 void MagicManager::player_magic_sp_down_area(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -780,7 +772,8 @@ void MagicManager::player_magic_sp_down_area(player_cast_context& c)
 		}
 }
 
-// The Polymorph spell's effect.
+/// <summary>Transforms the player or NPC on the target tile for the spell's duration and schedules the end of the effect.</summary>
+/// <tags>polymorph, transformation</tags>
 bool MagicManager::player_magic_polymorph(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -814,7 +807,8 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 	return true;
 }
 
-// The Cancellation spell's effect.
+/// <summary>Strips the magical status effects from the player on the target tile: invisibility, illusion, shields, magic and arrow protection, berserk, ice and paralysis.</summary>
+/// <tags>cancellation, dispel, status effect</tags>
 void MagicManager::player_magic_cancellation(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -876,12 +870,12 @@ void MagicManager::player_magic_cancellation(player_cast_context& c)
 		m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Confuse, c.time + (m_game->m_magic_config_list[c.type]->m_last_time),
 			c.owner_h, c.owner_type, 0, 0, 0, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
 
-		// Update Client
 		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	}
 }
 
-// The DamageAreaNoSpotSpDown spell's effect.
+/// <summary>Deals the spell's damage and drains stamina on every tile of the area around the target, unless a target resists the magic.</summary>
+/// <tags>damage, stamina, area</tags>
 void MagicManager::player_magic_damage_area_no_spot_sp_down(player_cast_context& c)
 {
 	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
@@ -903,7 +897,8 @@ void MagicManager::player_magic_damage_area_no_spot_sp_down(player_cast_context&
 		}
 }
 
-// The DamageLinear spell's effect.
+/// <summary>Fires a line from the caster toward the target tile that damages whoever stands along it, unless they resist the magic.</summary>
+/// <tags>damage, line</tags>
 void MagicManager::player_magic_damage_linear(player_cast_context& c)
 {
 	c.sX = m_game->m_client_list[c.client_h]->m_x;
@@ -913,7 +908,6 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 		c.err = 0;
 		CMisc::GetPoint2(c.sX, c.sY, c.dX, c.dY, &c.tX, &c.tY, &c.err, i);
 
-		// tx, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -925,7 +919,6 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx-1, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX - 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -937,7 +930,6 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx+1, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX + 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -949,7 +941,6 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx, ty-1
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY - 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -961,7 +952,6 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 				m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
 		}
 
-		// tx, ty+1
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY + 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -990,7 +980,6 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 			}
 		}
 
-	// dX, dY
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false)
 		m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr); // v1.41 false
@@ -1003,7 +992,8 @@ void MagicManager::player_magic_damage_linear(player_cast_context& c)
 	}
 }
 
-// The IceLinear spell's effect.
+/// <summary>Fires a line of ice from the caster toward the target tile that damages, and may freeze, whoever stands along it.</summary>
+/// <tags>ice, freeze, line</tags>
 bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 {
 	c.sX = m_game->m_client_list[c.client_h]->m_x;
@@ -1013,7 +1003,6 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 		c.err = 0;
 		CMisc::GetPoint2(c.sX, c.sY, c.dX, c.dY, &c.tX, &c.tY, &c.err, i);
 
-		// tx, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1081,7 +1070,6 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			}
 		}
 
-		// tx-1, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX - 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1148,7 +1136,6 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			}
 		}
 
-		// tx+1, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX + 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1215,7 +1202,6 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			}
 		}
 
-		// tx, ty-1
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY - 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1282,7 +1268,6 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			}
 		}
 
-		// tx, ty+1
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY + 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1421,7 +1406,6 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 			}
 		}
 
-	// dX, dY
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 		m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr); // v1.41 false
@@ -1489,7 +1473,8 @@ bool MagicManager::player_magic_ice_linear(player_cast_context& c)
 	return true;
 }
 
-// The Inhibition spell's effect.
+/// <summary>Inhibits the player on the target tile from casting; refused for GMs, a player already inhibited, a protected player and a player on the caster's side.</summary>
+/// <tags>inhibition, silence</tags>
 bool MagicManager::player_magic_inhibition(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -1510,7 +1495,8 @@ bool MagicManager::player_magic_inhibition(player_cast_context& c)
 	return true;
 }
 
-// The Tremor spell's effect.
+/// <summary>Deals the spell's damage on the target tile and in the area around it, unless a target resists the magic.</summary>
+/// <tags>tremor, damage, area</tags>
 void MagicManager::player_magic_tremor(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -1539,7 +1525,8 @@ void MagicManager::player_magic_tremor(player_cast_context& c)
 		}
 }
 
-// The DamageAreaNoSpot spell's effect.
+/// <summary>Deals the spell's damage on every tile of the area around the target, with no separate hit on the centre, unless a target resists the magic.</summary>
+/// <tags>damage, area</tags>
 void MagicManager::player_magic_damage_area_no_spot(player_cast_context& c)
 {
 	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
@@ -1557,7 +1544,8 @@ void MagicManager::player_magic_damage_area_no_spot(player_cast_context& c)
 		}
 }
 
-// The SpUpArea spell's effect.
+/// <summary>Restores stamina on the target tile and in the area around it.</summary>
+/// <tags>stamina, area</tags>
 void MagicManager::player_magic_sp_up_area(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -1569,7 +1557,8 @@ void MagicManager::player_magic_sp_up_area(player_cast_context& c)
 		}
 }
 
-// The DamageLinearSpDown spell's effect.
+/// <summary>Fires a line from the caster toward the target tile that damages and drains stamina from whoever stands along it, unless they resist the magic.</summary>
+/// <tags>damage, stamina, line</tags>
 bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 {
 	c.sX = m_game->m_client_list[c.client_h]->m_x;
@@ -1579,7 +1568,6 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 		c.err = 0;
 		CMisc::GetPoint2(c.sX, c.sY, c.dX, c.dY, &c.tX, &c.tY, &c.err, i);
 
-		// tx, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1631,7 +1619,6 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 			}
 		}
 
-		// tx-1, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX - 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1684,7 +1671,6 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 			}
 		}
 
-		// tx+1, ty
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX + 1, c.tY);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1736,7 +1722,6 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 			}
 		}
 
-		// tx, ty-1
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY - 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1788,7 +1773,6 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 			}
 		}
 
-		// tx, ty+1
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.tX, c.tY + 1);
 		if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 			m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.sX, c.sY, m_game->m_magic_config_list[c.type]->m_value_7, m_game->m_magic_config_list[c.type]->m_value_8, m_game->m_magic_config_list[c.type]->m_value_9 + c.whether_bonus, false, c.magic_attr);
@@ -1897,7 +1881,6 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 			}
 		}
 
-	// dX, dY
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 		m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr); // v1.41 false
@@ -1952,24 +1935,23 @@ bool MagicManager::player_magic_damage_linear_sp_down(player_cast_context& c)
 	return true;
 }
 
-// The Teleport spell's effect.
+/// <summary>Teleports the caster when the caster targets themselves (spell value 4 = 1).</summary>
+/// <tags>teleport</tags>
 void MagicManager::player_magic_teleport(player_cast_context& c)
 {
-	// . value 4    .
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
 	case 1:
-		// . Recall.
 		if ((c.owner_type == hb::shared::owner_class::Player) && (c.owner_h == c.client_h)) {
-			// Recall  .
 			m_game->request_teleport_handler(c.client_h, "1   ");
 		}
 		break;
 	}
 }
 
-// The Summon spell's effect.
+/// <summary>Summons a creature, picked from the summon thresholds, to follow the player on the target tile; refused in fight zones and when that player already has as many followers as magic skill / 20 allows.</summary>
+/// <tags>summon, follower, pet</tags>
 bool MagicManager::player_magic_summon(player_cast_context& c)
 {
 	{
@@ -1994,7 +1976,6 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 			return true;
 		}
 
-		// Build eligible pool from mastery-based thresholds
 		int mastery = m_game->m_client_list[c.client_h]->m_skill_mastery[4];
 		int total_weight = 0;
 		for (const auto& entry : m_game->m_summon_thresholds)
@@ -2053,7 +2034,8 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 	return true;
 }
 
-// The Create spell's effect.
+/// <summary>Creates the item the spell names (value 4, for example Meat or Baguette) on the walkable target tile and announces it as a ground drop.</summary>
+/// <tags>create food, item creation</tags>
 bool MagicManager::player_magic_create(player_cast_context& c)
 {
 	if (m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_is_move_allowed_tile(c.dX, c.dY) == false)
@@ -2063,7 +2045,6 @@ bool MagicManager::player_magic_create(player_cast_context& c)
 
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
 	case 1:
-		// Food
 		if (m_game->dice(1, 2) == 1)
 			std::snprintf(c.item_name, sizeof(c.item_name), "Meat");
 		else std::snprintf(c.item_name, sizeof(c.item_name), "Baguette");
@@ -2085,7 +2066,8 @@ bool MagicManager::player_magic_create(player_cast_context& c)
 	return true;
 }
 
-// The Protect spell's effect.
+/// <summary>Gives the player or NPC on the target tile the protection effect the spell names and schedules its end.</summary>
+/// <tags>protection, buff</tags>
 bool MagicManager::player_magic_protect(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2115,7 +2097,6 @@ bool MagicManager::player_magic_protect(player_cast_context& c)
 	case hb::shared::owner_class::Npc:
 		if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 		if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Protect] != 0) { player_magic_finish(c); return false; }
-		// NPC    .
 		if (m_game->m_npc_list[c.owner_h]->m_action_limit != 0) { player_magic_finish(c); return false; }
 		m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Protect] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 
@@ -2143,7 +2124,8 @@ bool MagicManager::player_magic_protect(player_cast_context& c)
 	return true;
 }
 
-// The Scan spell's effect.
+/// <summary>Shows the caster the HP and MP of the player or NPC on the target tile, unless it resists the magic.</summary>
+/// <tags>scan, detect</tags>
 bool MagicManager::player_magic_scan(player_cast_context& c)
 {
 	std::memset(c.scan_message, 0, sizeof(c.scan_message));
@@ -2168,7 +2150,8 @@ bool MagicManager::player_magic_scan(player_cast_context& c)
 	return true;
 }
 
-// The HoldObject spell's effect.
+/// <summary>Holds the player or NPC on the target tile for the spell's duration and schedules its end, unless it resists; refused for GMs and for targets with poison resistance of 500 or more.</summary>
+/// <tags>hold, paralysis</tags>
 bool MagicManager::player_magic_hold(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2181,14 +2164,12 @@ bool MagicManager::player_magic_hold(player_cast_context& c)
 			if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) { player_magic_finish(c); return false; }
 			if (m_game->m_client_list[c.owner_h]->m_add_poison_resistance >= 500) { player_magic_finish(c); return false; }
 			if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) { player_magic_finish(c); return false; }
-			// 2002-09-10 #2 (No-Attack-Area)
 			if (c.owner_type == hb::shared::owner_class::Player) {
 
 				if (m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->get_attribute(c.sX, c.sY, 0x00000006) != 0) { player_magic_finish(c); return false; }
 				if (m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->get_attribute(c.dX, c.dY, 0x00000006) != 0) { player_magic_finish(c); return false; }
 			}
 
-			// 2002-09-10 #3
 			if (strcmp(m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, "middleland") != 0 &&
 				m_game->m_is_crusade_mode == false &&
 				m_game->m_client_list[c.client_h]->m_side == m_game->m_client_list[c.owner_h]->m_side)
@@ -2214,7 +2195,8 @@ bool MagicManager::player_magic_hold(player_cast_context& c)
 	return true;
 }
 
-// The Invisibility spell's effect.
+/// <summary>Makes the player or NPC on the target tile invisible and schedules the end of the effect.</summary>
+/// <tags>invisibility, buff</tags>
 bool MagicManager::player_magic_invisibility(player_cast_context& c)
 {
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
@@ -2238,10 +2220,8 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 			if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] != 0) { player_magic_finish(c); return false; }
 
 			if (m_game->m_npc_list[c.owner_h]->m_action_limit == 0) {
-				// NPC     .
 				m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 				m_game->m_status_effect_manager->set_invisibility_flag(c.owner_h, c.owner_type, true);
-				// NPC    .
 				m_game->m_combat_manager->remove_from_target(c.owner_h, hb::shared::owner_class::Npc, hb::shared::magic::Invisibility);
 			}
 			break;
@@ -2258,7 +2238,6 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 		if (memcmp(m_game->m_client_list[c.client_h]->m_location, "NONE", 4) == 0) { player_magic_finish(c); return false; }
 		if ((memcmp(m_game->m_client_list[c.client_h]->m_location, "elvhunter", 9) == 0) || (memcmp(m_game->m_client_list[c.client_h]->m_location, "arehunter", 9) == 0)) { player_magic_finish(c); return false; }
 
-		// dX, dY  8  Invisibility  Object   .
 		for(int ix = c.dX - 8; ix <= c.dX + 8; ix++)
 			for(int iy = c.dY - 8; iy <= c.dY + 8; iy++) {
 				m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
@@ -2289,15 +2268,14 @@ bool MagicManager::player_magic_invisibility(player_cast_context& c)
 	return true;
 }
 
-// The CreateDynamic spell's effect.
+/// <summary>Creates a dynamic world object (fire, spike, poison cloud and similar) on the target tile; refused in the towns and farms outside a crusade.</summary>
+/// <tags>dynamic object, fire wall</tags>
 bool MagicManager::player_magic_create_dynamic(player_cast_context& c)
 {
-	// Dynamic Object    .
 
 	if (m_game->m_is_crusade_mode == false) {
 		if (strcmp(m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, "aresden") == 0) return false;
 		if (strcmp(m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, "elvine") == 0) return false;
-		// v2.14
 		if (strcmp(m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, "arefarm") == 0) return false;
 		if (strcmp(m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, "elvfarm") == 0) return false;
 	}
@@ -2310,7 +2288,6 @@ bool MagicManager::player_magic_create_dynamic(player_cast_context& c)
 
 		switch (m_game->m_magic_config_list[c.type]->m_value_11) {
 		case 1:
-			// wall - type
 			c.dir = CMisc::get_next_move_dir(m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY);
 			switch (c.dir) {
 			case 1:	c.rx = 1; c.ry = 0;   break;
@@ -2340,7 +2317,6 @@ bool MagicManager::player_magic_create_dynamic(player_cast_context& c)
 			break;
 
 		case 2:
-			// Field - Type
 			bool flag = false;
 			int cx, cy;
 			for(int ix = c.dX - m_game->m_magic_config_list[c.type]->m_value_12; ix <= c.dX + m_game->m_magic_config_list[c.type]->m_value_12; ix++)
@@ -2360,7 +2336,6 @@ bool MagicManager::player_magic_create_dynamic(player_cast_context& c)
 		break;
 
 	case dynamic_object::IceStorm:
-		// Ice-Storm Dynamic Object 
 		m_game->m_dynamic_object_manager->add_dynamic_object_list(c.client_h, hb::shared::owner_class::PlayerIndirect, m_game->m_magic_config_list[c.type]->m_value_10, m_game->m_client_list[c.client_h]->m_map_index,
 			c.dX, c.dY, m_game->m_magic_config_list[c.type]->m_last_time * 1000,
 			m_game->m_client_list[c.client_h]->m_skill_mastery[4]);
@@ -2372,7 +2347,8 @@ bool MagicManager::player_magic_create_dynamic(player_cast_context& c)
 	return true;
 }
 
-// The Possession spell's effect.
+/// <summary>Picks up the item lying on the empty target tile into the caster's inventory; the caster must belong to a side.</summary>
+/// <tags>possession, item pickup</tags>
 bool MagicManager::player_magic_possession(player_cast_context& c)
 {
 	{
@@ -2399,7 +2375,6 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 					return false;
 				}
 
-				// Broadcast remaining item state to nearby clients
 				m_game->send_ground_item_event(CommonEvent::SetItem,
 					m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, remain);
 			}
@@ -2424,10 +2399,10 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 	return true;
 }
 
-// The Confuse spell's effect.
+/// <summary>Confuses players of the opposing side on the target tile or in the area around it, unless they resist, and schedules the end of the effect.</summary>
+/// <tags>confusion, illusion</tags>
 bool MagicManager::player_magic_confuse(player_cast_context& c)
 {
-	// if the caster side is the same as the targets side, no effect occurs
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
 	case 1: // confuse Language.
 	case 2: // Confusion, Mass Confusion 	
@@ -2501,7 +2476,8 @@ bool MagicManager::player_magic_confuse(player_cast_context& c)
 	return true;
 }
 
-// The Poison spell's effect.
+/// <summary>Poisons the player or NPC on the target tile unless it resists the magic or the poison; refused for GMs.</summary>
+/// <tags>poison, criminal action</tags>
 bool MagicManager::player_magic_poison(player_cast_context& c)
 {
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
@@ -2520,7 +2496,6 @@ bool MagicManager::player_magic_poison(player_cast_context& c)
 					m_game->m_client_list[c.owner_h]->m_is_poisoned = true;
 					m_game->m_client_list[c.owner_h]->m_poison_level = m_game->m_magic_config_list[c.type]->m_value_5;
 					m_game->m_client_list[c.owner_h]->m_poison_time = c.time;
-					// 05/06/2004 - Hypnotoad - poison aura appears when cast Poison
 					m_game->m_status_effect_manager->set_poison_flag(c.owner_h, c.owner_type, true);
 					m_game->send_notify_msg(0, c.owner_h, Notify::MagicEffectOn, hb::shared::magic::Poison, m_game->m_magic_config_list[c.type]->m_value_5, 0, 0);
 
@@ -2560,7 +2535,8 @@ bool MagicManager::player_magic_poison(player_cast_context& c)
 	return true;
 }
 
-// The Berserk spell's effect.
+/// <summary>Makes the player or NPC on the target tile berserk and schedules the end of the effect.</summary>
+/// <tags>berserk, buff</tags>
 bool MagicManager::player_magic_berserk(player_cast_context& c)
 {
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
@@ -2579,7 +2555,6 @@ bool MagicManager::player_magic_berserk(player_cast_context& c)
 			if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 			if (m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Berserk] != 0) { player_magic_finish(c); return false; }
 			if (m_game->m_npc_list[c.owner_h]->m_action_limit != 0) { player_magic_finish(c); return false; }
-			// 2002-09-11 #3
 			if (m_game->m_client_list[c.client_h]->m_side != m_game->m_npc_list[c.owner_h]->m_side) { player_magic_finish(c); return false; }
 
 			m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Berserk] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
@@ -2597,7 +2572,8 @@ bool MagicManager::player_magic_berserk(player_cast_context& c)
 	return true;
 }
 
-// The DamageAreaArmorBreak spell's effect.
+/// <summary>Deals the spell's damage in the area around the target and wears down the armor life of every target that fails to resist the magic.</summary>
+/// <tags>damage, armour break, area</tags>
 void MagicManager::player_magic_damage_area_armor_break(player_cast_context& c)
 {
 	hb::logger::debug<log_channel::events>("ArmorBreak: caster={} target_area=({},{}) radius=({},{}) value10={}",
@@ -2622,26 +2598,20 @@ void MagicManager::player_magic_damage_area_armor_break(player_cast_context& c)
 		}
 }
 
-// The Resurrection spell's effect.
+/// <summary>Revives the dead player on the target tile with half of their maximum HP.</summary>
+/// <tags>resurrection, revive</tags>
+/// <remarks>The caster can use it once per 10 minutes (special_ability_time is set to SpecialAbilityTimeSec / 2).</remarks>
 bool MagicManager::player_magic_resurrection(player_cast_context& c)
 {
-	// 10 Mins once
 	if (m_game->m_client_list[c.client_h]->m_special_ability_time != 0) { player_magic_finish(c); return false; }
 	m_game->m_client_list[c.client_h]->m_special_ability_time = SpecialAbilityTimeSec / 2;
-	// get the ID of the dead Player/NPC on coords dX, dY. 
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 	switch (c.owner_type) {
-		// For Player. 
 	case hb::shared::owner_class::Player:
-		// The Player has to exist. 
 		if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
-		// Resurrection is not for alive Players. 
 		if (m_game->m_client_list[c.owner_h]->m_is_killed == false) { player_magic_finish(c); return false; }
-		// Set Deadflag to Alive. 
 		m_game->m_client_list[c.owner_h]->m_is_killed = false;
-		// Player's HP becomes half of the Max HP. 
 		health::set(*m_game, health::player(c.owner_h), m_game->get_max_hp(c.owner_h) / 2, hp_cause::revive);
-		// Send new HP to Player. 
 		m_game->send_notify_msg(0, c.owner_h, Notify::Hp, 0, 0, 0, 0);
 		// Make Player stand up. (Currently, by a fake damage). 
 		m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->clear_dead_owner(c.dX, c.dY);
@@ -2649,7 +2619,6 @@ bool MagicManager::player_magic_resurrection(player_cast_context& c)
 		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::Damage, 0, 0, 0);
 		m_game->send_notify_msg(0, c.owner_h, Notify::Hp, 0, 0, 0, 0);
 		break;
-		// Resurrection is not for NPC's. 
 	case hb::shared::owner_class::Npc:
 		{ player_magic_finish(c); return false; }
 		break;
@@ -2657,7 +2626,8 @@ bool MagicManager::player_magic_resurrection(player_cast_context& c)
 	return true;
 }
 
-// The Ice spell's effect.
+/// <summary>Damages every target in the area around the target tile, unless it resists the magic, and freezes players and NPCs that fail the ice resist roll.</summary>
+/// <tags>ice, freeze, area</tags>
 bool MagicManager::player_magic_ice(player_cast_context& c)
 {
 	for(int iy = c.dY - m_game->m_magic_config_list[c.type]->m_value_3; iy <= c.dY + m_game->m_magic_config_list[c.type]->m_value_3; iy++)
@@ -2665,7 +2635,6 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, ix, iy);
 			if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
-				//m_game->m_combat_manager->effect_damage_spot(client_h, hb::shared::owner_class::Player, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
 				m_game->m_combat_manager->effect_damage_spot_damage_move(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, c.dX, c.dY, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
 				switch (c.owner_type) {
 				case hb::shared::owner_class::Player:
@@ -2702,7 +2671,6 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 				(m_game->m_client_list[c.owner_h]->m_hp > 0)) {
 				if (m_game->m_combat_manager->check_resisting_magic_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, c.result) == false) {
 
-					//m_game->m_combat_manager->effect_damage_spot(client_h, hb::shared::owner_class::Player, owner_h, owner_type, m_game->m_magic_config_list[type]->m_value_4, m_game->m_magic_config_list[type]->m_value_5, m_game->m_magic_config_list[type]->m_value_6 + whether_bonus, true, magic_attr);
 					m_game->m_combat_manager->effect_damage_spot(c.client_h, hb::shared::owner_class::Player, c.owner_h, c.owner_type, m_game->m_magic_config_list[c.type]->m_value_4, m_game->m_magic_config_list[c.type]->m_value_5, m_game->m_magic_config_list[c.type]->m_value_6 + c.whether_bonus, true, c.magic_attr);
 					if ((m_game->m_client_list[c.owner_h]->m_hp > 0) && (m_game->m_combat_manager->check_resisting_ice_success(m_game->m_client_list[c.client_h]->m_dir, c.owner_h, c.owner_type, spell_ice_attack_ratio) == false)) {
 						if (m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Ice] == 0) {
@@ -2720,14 +2688,12 @@ bool MagicManager::player_magic_ice(player_cast_context& c)
 	return true;
 }
 
-// A spell with a delay: the resurrection wand.
+/// <summary>Starts the resurrection wand's delayed cast: a dead player on the caster's side is offered the resurrection and the caster's special-ability timer starts.</summary>
+/// <tags>resurrection, delayed spell, special ability</tags>
 bool MagicManager::player_magic_delayed(player_cast_context& c)
 {
-	// Casting
-	// Resurrection wand(MS.10) or Resurrection wand(MS.20)
 
 	if (m_game->m_magic_config_list[c.type]->m_type == hb::shared::magic::Resurrection) {
-		//Check if player has resurrection wand
 		if (m_game->m_client_list[c.client_h] != 0 && m_game->m_client_list[c.client_h]->m_special_ability_time == 0 &&
 			m_game->m_client_list[c.client_h]->m_is_special_ability_enabled == false) {
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_dead_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);

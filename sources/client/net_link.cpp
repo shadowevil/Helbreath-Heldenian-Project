@@ -37,7 +37,7 @@ namespace
 	}
 }
 
-// A link's event queue, shared by the main thread (pop) and the network thread (push)
+/// <summary>A link's event queue, shared by the main thread (pop) and the network thread (push).</summary>
 struct net_link_queue
 {
 	std::mutex mutex;
@@ -51,7 +51,7 @@ struct net_link_queue
 		events.push_back(std::move(event));
 	}
 
-	// false when the queue is now full: the reader must stop until it is resumed
+	/// <summary>Queues a packet. Returns false when the queue is now full, so the reader must stop until it is resumed.</summary>
 	bool push_packet(net_event&& event, const std::shared_ptr<net_connection>& reader)
 	{
 		std::lock_guard lock(mutex);
@@ -62,8 +62,8 @@ struct net_link_queue
 	}
 };
 
-// net_connection: one socket, network thread only
-
+/// <summary>One socket and its read/write chain; network thread only. Kept alive by its pending handlers.</summary>
+/// <tags>network, threading, tcp backpressure</tags>
 class net_connection : public std::enable_shared_from_this<net_connection>
 {
 public:
@@ -103,7 +103,7 @@ public:
 		if (m_connected && m_in_flight.empty()) write_next();
 	}
 
-	// Asked for by the main thread: flush the sends already queued, then close. No event follows.
+	/// <summary>Closes at the main thread's request: flushes the sends already queued (up to close_linger), then closes. No event follows.</summary>
 	void close()
 	{
 		if (m_closing) return;
@@ -155,8 +155,8 @@ private:
 		if (m_closing) return;
 		if (ec)
 		{
-			// The old polling socket retried a failed connect for as long as the link stayed open; so does
-			// this, a little apart so a refused connect does not spin. The Connecting overlay's timeout ends it.
+			// Retries like the old polling socket did, a little apart so a refused connect does not spin;
+			// the Connecting overlay's timeout ends it
 			m_timer.expires_after(connect_retry_delay);
 			m_timer.async_wait([self = shared_from_this()](const asio::error_code& wait_ec)
 			{
@@ -240,7 +240,7 @@ private:
 		}
 	}
 
-	// Writes every queued frame in one gathered write
+	/// <summary>Writes every queued frame in one gathered write, or finishes the close when nothing is left.</summary>
 	void write_next()
 	{
 		if (m_writes.empty())
@@ -281,7 +281,7 @@ private:
 		write_next();
 	}
 
-	// An error the main thread did not ask for: report it once, then close
+	/// <summary>Handles an error the main thread did not ask for: queues one closed event, then closes.</summary>
 	void fail(int code, const asio::error_code& ec)
 	{
 		if (m_closing) return;
@@ -297,6 +297,8 @@ private:
 		finish_close();
 	}
 
+	/// <summary>Closes the socket: sends the FIN after what is already sent and reads off what the peer left, so the close is not a reset.</summary>
+	/// <remarks>The old polling socket's close did the same.</remarks>
 	void finish_close()
 	{
 		if (m_done) return;
@@ -307,8 +309,6 @@ private:
 
 		if (!m_socket.is_open()) return;
 
-		// Send the FIN after what is already sent, and read off what the peer left so the close is not a reset
-		// (the old polling socket's close did the same)
 		asio::error_code shutdown_ec;
 		m_socket.shutdown(tcp::socket::shutdown_send, shutdown_ec);
 		asio::error_code read_ec;
@@ -339,8 +339,6 @@ private:
 	bool m_closing = false;   // no more events, reads or new sends
 	bool m_done = false;      // the socket is closed
 };
-
-// net_link: main thread
 
 net_link::net_link(net_service& service, std::size_t index)
 	: m_service(service)
@@ -382,7 +380,7 @@ int net_link::send(const char* data, std::size_t size, char key)
 
 bool net_link::pop(net_event& out)
 {
-	// A dead network thread will never answer: the link is lost
+	// A dead network thread will never answer, so the link is reported lost
 	if (m_open && m_service.network_thread_died())
 	{
 		out = net_event{};
@@ -419,8 +417,8 @@ bool net_link::pop(net_event& out)
 	return found;
 }
 
-// The old connection's events will never be dispatched; free them now. Its reader, if paused, stays
-// paused until the close posted with this reaches it.
+/// <summary>Frees the old connection's queued events, which will never be dispatched.</summary>
+/// <remarks>Its reader, if paused, stays paused until the close posted with this reaches it.</remarks>
 void net_link::discard_queued()
 {
 	std::lock_guard lock(m_queue->mutex);
@@ -428,8 +426,6 @@ void net_link::discard_queued()
 	m_queue->packet_count = 0;
 	m_queue->paused.reset();
 }
-
-// net_service: the network thread
 
 net_service::net_service()
 	: m_work(asio::make_work_guard(m_io))

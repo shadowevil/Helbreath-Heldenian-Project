@@ -17,12 +17,16 @@ void CCamera::reset()
     m_shake_degree = 0;
 }
 
+/// <summary>Moves the camera toward its destination with an exponential ease, snapping at once on the first frame,
+/// after a gap over 0.5 s, or when the destination is more than 128 pixels away (teleport).</summary>
+/// <tags>scroll, smoothing, teleport</tags>
+/// <remarks>Steps are whole pixels, as before the camera kept a fraction; the camera snaps when the step rounds to
+/// zero so it never stalls short of the destination.</remarks>
 void CCamera::update(uint32_t currentTime)
 {
     const double dx = m_destination_x - m_position_x;
     const double dy = m_destination_y - m_position_y;
 
-    // Already at destination
     if (dx == 0.0 && dy == 0.0)
     {
         m_last_update_time = currentTime;
@@ -32,7 +36,6 @@ void CCamera::update(uint32_t currentTime)
     float dt = (currentTime - m_last_update_time) * 0.001f;
     m_last_update_time = currentTime;
 
-    // First frame or large time gap — snap immediately
     if (dt <= 0.0f || dt > 0.5f)
     {
         m_position_x = m_destination_x;
@@ -40,7 +43,6 @@ void CCamera::update(uint32_t currentTime)
         return;
     }
 
-    // Large distance (teleport) — snap immediately
     if (std::abs(dx) > 128.0 || std::abs(dy) > 128.0)
     {
         m_position_x = m_destination_x;
@@ -48,15 +50,12 @@ void CCamera::update(uint32_t currentTime)
         return;
     }
 
-    // Exponential lerp: fast tracking with smooth micro-gap bridging
     constexpr float SMOOTH_SPEED = 18.0f;
     float t = 1.0f - expf(-SMOOTH_SPEED * dt);
 
-    // Whole-pixel steps, as before the camera kept a fraction
     const double moveX = std::trunc(dx * t);
     const double moveY = std::trunc(dy * t);
 
-    // Snap when sub-pixel close to avoid never arriving
     if (moveX == 0.0 && moveY == 0.0)
     {
         m_position_x = m_destination_x;

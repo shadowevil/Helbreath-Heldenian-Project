@@ -26,17 +26,22 @@ namespace cc
 // more are out of sight), and a page taller than the pane scrolls in whole rows.
 namespace hb::client
 {
-	// Hide or grey a control without leaving it a stale click: CControls stops updating a hidden or disabled control,
-	// but the collection still fires a button whose last update saw a click, so one idle update clears it first
+	/// <summary>Gives a control one idle update (mouse far off screen) so a pending click is cleared.</summary>
+	/// <remarks>CControls stops updating a hidden or disabled control, but the collection still fires a button
+	/// whose last update saw a click; show_control and enable_control call this before hiding or greying.</remarks>
+	/// <tags>controls, hidden, disabled, stale click</tags>
 	void quiesce_control(cc::control& c);
+	/// <summary>Shows or hides a control, quiescing it first when it is being hidden.</summary>
 	void show_control(cc::control& c, bool visible);
+	/// <summary>Enables or greys a control, quiescing it first when it is being disabled.</summary>
 	void enable_control(cc::control& c, bool enabled);
 
-	// A kit small button drawn at the control, lit while highlighted or when lit() says so
+	/// <summary>Returns a render handler that draws a kit small button at the control.</summary>
+	/// <remarks>The button is lit while the control is highlighted or when lit() returns true.</remarks>
 	cc::render_handler kit_button_handler(const panel_kit& kit, std::function<std::string()> text,
 		std::function<bool()> lit, const float* alpha);
 
-	// Where a page's rows sit (dialog-relative)
+	/// <summary>Where a page's rows sit, in dialog-relative pixels.</summary>
 	struct menu_layout
 	{
 		int head_x = 0;
@@ -50,7 +55,8 @@ namespace hb::client
 		int list_rows = 8;     // a dropdown's visible rows
 	};
 
-	// Row builders on a page at the row cursor (dialog-relative cap middle); each advances it
+	/// <summary>Row builders for a page. Each adds its controls at the row cursor (dialog-relative cap middle) and advances it.</summary>
+	/// <tags>settings menu, rows, tabs</tags>
 	class menu_rows
 	{
 	public:
@@ -63,18 +69,19 @@ namespace hb::client
 		int next_id() { return m_next_id++; }
 		const menu_layout& layout() const { return m_layout; }
 
+		/// <summary>Adds a small heading at the left with a groove rule running from its text to the row's end.</summary>
 		void add_heading(cc::panel* page, const char* text);
 		cc::label* add_label(cc::panel* page, const char* text);
 		cc::check_box* add_check(cc::panel* page, const char* text, std::function<void(bool)> on_change);
 		cc::dropdown* add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change);
 		void add_info(cc::panel* page, const char* text, std::function<std::string()> value);
-		// A kit small button on the current row at x (dialog-relative); the caller advances with skip_row()
+		/// <summary>Adds a kit small button on the current row at x (dialog-relative). The caller advances with skip_row().</summary>
 		cc::button* add_button(cc::panel* page, int x, int w, std::string text);
 
-		// A row's label greys with its control; the last label added, for a row's tooltip
+		/// <summary>Ties a row's label to its control so the label greys with it (see sync_labels). last_label() returns the most recent label, for a row's tooltip.</summary>
 		void link(cc::label* label, cc::control* control) { m_label_links.emplace_back(label, control); }
 		cc::label* last_label() const { return m_label_links.empty() ? nullptr : m_label_links.back().first; }
-		// A box mirroring a setting: the getter is re-read by sync_checks()
+		/// <summary>Registers a box that mirrors a setting; sync_checks() re-reads the getter.</summary>
 		void track(cc::check_box* box, std::function<bool()> get) { m_checks.emplace_back(box, std::move(get)); }
 
 		void sync_checks();
@@ -93,7 +100,8 @@ namespace hb::client
 		std::vector<std::pair<cc::check_box*, std::function<bool()>>> m_checks;
 	};
 
-	// The tab column and the pane's pages
+	/// <summary>The tab column and the settings pane's pages of a tab menu.</summary>
+	/// <tags>settings menu, tabs, scrolling</tags>
 	class menu_tab_kit
 	{
 	public:
@@ -111,27 +119,27 @@ namespace hb::client
 			int tab_bottom = 0;   // tabs end above this y; more tabs than fit scroll as a window
 		};
 
-		// parent: the panel the column, pages and scrollbar are made in (the dialog's, at its position)
+		/// <param name="parent">The panel the column, pages and scrollbar are made in (the dialog's, at its position).</param>
 		menu_tab_kit(const panel_kit& kit, menu_rows& rows, cc::panel* parent, const geometry& geo, const float* alpha);
 
-		// Register a tab: its button, a page, and the page's rows built by build (the row cursor starts at the top).
-		// Returns its index, or -1 (nothing added) when called after finish()
+		/// <summary>Registers a tab: its button, a page, and the page's rows built by build (the row cursor starts at the top).</summary>
+		/// <returns>The tab's index, or -1 (nothing added) when called after finish().</returns>
 		int add_tab(std::string name, const std::function<void(cc::panel*)>& build);
-		// After the last add_tab: the pane's scrollbar goes over the pages
+		/// <summary>Adds the pane's scrollbar over the pages, plus small ^ / v marks in the column for tabs out of sight. Call once, after the last add_tab.</summary>
 		void finish();
 
 		int active() const { return m_active; }
 		int count() const { return static_cast<int>(m_tabs.size()); }
 		void set_active(int index);
 
-		// Per frame, before the collection updates: tab window, the active page, its rows in or out of the pane
+		/// <summary>Per frame, before the collection updates: scrolls the tab window to follow the active tab, shows only the active page, and shows or hides its rows by whether they fit wholly in the pane.</summary>
 		void layout();
-		// After the collection updates: the scrollbar thumb being dragged (mouse_y is the controls input's)
+		/// <summary>Moves the scrollbar thumb while it is dragged. Call after the collection updates; mouse_y is the controls input's.</summary>
 		void handle_drag(int mouse_y);
-		// A wheel notch (+1 up, -1 down): scrolls a page that does not fit over the pane, steps the tabs over the column
+		/// <summary>Handles a wheel notch (+1 up, -1 down): over the pane it scrolls a page that does not fit, over the column it steps the tabs.</summary>
 		void handle_wheel(int notches);
 
-		// The column's and the pane's fields, in the dialog's on_draw
+		/// <summary>Draws the column's and the pane's fields; call from the dialog's on_draw.</summary>
 		void draw_fields(const kit_dialog& frame) const;
 
 	private:

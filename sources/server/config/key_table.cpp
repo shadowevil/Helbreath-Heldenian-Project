@@ -21,13 +21,13 @@ namespace hb::server::config::settings
 		[[nodiscard]] bool has_low(double low) { return low > -no_bound; }
 		[[nodiscard]] bool has_high(double high) { return high < no_bound; }
 
-		// A bound as a person writes it: 100000, not 1e+05.
+		/// <summary>A bound as a person writes it: 100000, not 1e+05.</summary>
 		[[nodiscard]] std::string bound_text(double bound)
 		{
 			return bound == std::floor(bound) ? std::format("{:.0f}", bound) : std::format("{}", bound);
 		}
 
-		// "0 to 1", "1 or more", "up to 5"; empty when there is no bound.
+		/// <summary>"0 to 1", "1 or more", "up to 5"; empty when there is no bound.</summary>
 		[[nodiscard]] std::string range_text(double low, double high)
 		{
 			if (has_low(low) && has_high(high))
@@ -39,7 +39,7 @@ namespace hb::server::config::settings
 			return {};
 		}
 
-		// Why `number` is outside [low, high]; empty when it is inside.
+		/// <summary>Why `number` is outside [low, high]; empty when it is inside.</summary>
 		[[nodiscard]] std::string range_fault(double number, double low, double high)
 		{
 			if (!std::isfinite(number))
@@ -395,7 +395,6 @@ namespace hb::server::config::settings
 	{
 		if (!patch.is_object())
 			return;
-		// every table key is a leaf, so only the blocks above them merge
 		for (const key_spec& spec : m_keys)
 		{
 			if (const nlohmann::json* value = value_at(patch, spec.path); value != nullptr)
@@ -437,7 +436,6 @@ namespace hb::server::config::settings
 			}
 			if (!exists)
 			{
-				// only a missing override is skipped
 				if (is_base)
 					result.faults.push_back(std::format("{}: the file is missing", name));
 				continue;
@@ -468,7 +466,6 @@ namespace hb::server::config::settings
 				continue;
 			}
 			const std::size_t faults_before = result.faults.size();
-			// an unknown key in an override is a fault: the file was written by hand for this server
 			std::vector<std::string> unknown;
 			table.check(parsed, name, result.faults, unknown);
 			auto& unknown_sink = is_base ? result.unknown : result.faults;

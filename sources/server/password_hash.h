@@ -36,7 +36,7 @@ inline void sha256(const unsigned char* data, size_t len, unsigned char out[32])
 } // namespace detail
 
 // =========================================================================
-// Public API (same interface as before)
+// Public API
 // =========================================================================
 
 inline void BytesToHex(const unsigned char* bytes, size_t len, char* outHex, size_t outSize)
@@ -58,6 +58,8 @@ inline bool HexToBytes(const char* hex, unsigned char* outBytes, size_t outLen)
 	return true;
 }
 
+/// <summary>Fills outSaltHex with 16 random bytes from the operating system as 32 lowercase hex characters; returns false when the buffer is too small or no randomness is available.</summary>
+/// <tags>salt, security</tags>
 inline bool GenerateSalt(char* outSaltHex, size_t outSize)
 {
 	if (outSize < SaltHexLen) return false;
@@ -78,11 +80,12 @@ inline bool GenerateSalt(char* outSaltHex, size_t outSize)
 	return true;
 }
 
+/// <summary>Writes the SHA-256 of the salt followed by the password as 64 lowercase hex characters; returns false when the output buffer is too small.</summary>
+/// <tags>security</tags>
 inline bool HashPassword(const char* password, const char* saltHex, char* outHashHex, size_t outSize)
 {
 	if (outSize < HashHexLen) return false;
 
-	// Construct input: saltHex + password
 	char input[256] = {};
 	std::snprintf(input, sizeof(input), "%s%s", saltHex, password);
 	size_t inputLen = std::strlen(input);
@@ -93,13 +96,15 @@ inline bool HashPassword(const char* password, const char* saltHex, char* outHas
 	std::memset(outHashHex, 0, outSize);
 	BytesToHex(hashResult, sizeof(hashResult), outHashHex, outSize);
 
-	// Clear sensitive data
+	// wiped through a volatile pointer so the compiler cannot drop the stores as dead
 	volatile char* p = input;
 	for (size_t i = 0; i < sizeof(input); i++) p[i] = 0;
 
 	return true;
 }
 
+/// <summary>Returns true when hashing the password with the salt gives the stored hash.</summary>
+/// <tags>login, security</tags>
 inline bool VerifyPassword(const char* password, const char* saltHex, const char* storedHashHex)
 {
 	char computedHash[HashHexLen] = {};

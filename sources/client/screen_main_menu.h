@@ -1,5 +1,4 @@
 // screen_main_menu.h: Main Menu Screen
-//
 // Handles the initial menu (Login, New Account, Quit). The backdrop is 16:9 art (1920x1080) covering
 // the window: the full image in a widescreen window, its centre 4:3 crop in letterbox or a 4:3 window.
 // The buttons keep the original 800x600 menu's places, mapped onto the art's centre 4:3 region, and are

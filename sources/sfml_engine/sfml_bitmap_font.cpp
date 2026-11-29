@@ -3,7 +3,6 @@
 
 namespace hb::shared::text {
 
-// Global accessor implementation
 static BitmapFontFactory* s_pBitmapFontFactory = nullptr;
 
 BitmapFontFactory* GetBitmapFontFactory()
@@ -16,7 +15,6 @@ void SetBitmapFontFactory(BitmapFontFactory* factory)
     s_pBitmapFontFactory = factory;
 }
 
-// SFMLBitmapFont implementation
 
 SFMLBitmapFont::SFMLBitmapFont(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                int frameOffset, const FontSpacing& spacing)
@@ -85,7 +83,6 @@ void SFMLBitmapFont::draw_text(int x, int y, const char* text, const BitmapTextP
     if (!text || !m_sprite)
         return;
 
-    // Set up draw parameters for bitmap font rendering
     // Bitmap font sprites are pure white - SFML multiply tint acts as color replacement:
     // white(255) * tint / 255 = tint. m_has_tint flag ensures tint block runs even for (0,0,0).
     hb::shared::sprite::DrawParams drawParams;
@@ -97,7 +94,6 @@ void SFMLBitmapFont::draw_text(int x, int y, const char* text, const BitmapTextP
                             (params.m_tint_r != 0 || params.m_tint_g != 0 || params.m_tint_b != 0);
 
 
-    // Use additive blending when explicitly requested (for bright text like damage numbers)
     // This matches DDraw's additive tinting behavior for bright colors
     if (params.m_use_additive)
     {
@@ -156,7 +152,6 @@ void SFMLBitmapFont::draw_text_centered(int x1, int x2, int y, const char* text,
     draw_text(drawX, y, text, params);
 }
 
-// SFMLBitmapFontFactory implementation
 
 std::unique_ptr<IBitmapFont> SFMLBitmapFontFactory::CreateFont(hb::shared::sprite::ISprite* sprite, char firstChar, char lastChar,
                                                                 int frameOffset, const FontSpacing& spacing)

@@ -12,8 +12,7 @@ namespace hb::client
 {
 	namespace
 	{
-		// Level pixels shown along the long side: the widget-native size of level 03
-		constexpr float window_pixels = 170.0f;
+		constexpr float window_pixels = 170.0f;   // level pixels shown along the long side: the native size of level 03
 		constexpr float tile_centre = 0.5f;
 
 		struct span
@@ -23,8 +22,8 @@ namespace hb::client
 			float lead_in;  // source pixels between the first whole pixel and the true start
 		};
 
-		// The whole source pixels covering [start, start + length), kept inside the level; the dest is
-		// pulled back by the lead-in and clipped, so the view slides by sub-pixel steps
+		/// <summary>Returns the whole source pixels covering [start, start + length), kept inside the level.</summary>
+		/// <remarks>The destination is pulled back by the lead-in and clipped, so the view slides by sub-pixel steps.</remarks>
 		span cover_span(float start, float length, int level_extent)
 		{
 			const int first = std::clamp(static_cast<int>(std::floor(start)), 0, level_extent);
@@ -93,14 +92,11 @@ namespace hb::client
 		v.window_w = std::min(window_pixels, level_w);
 		v.window_h = std::min(window_pixels, level_h);
 
-		// A window centred on the player, clamped to the level: the one clamp gives the whole map at the
-		// coarsest tier and a sliding view whose marker leaves the centre only at the map edges
 		const float player_px = (static_cast<float>(player_tile_x) + tile_centre) * v.px_per_tile_x;
 		const float player_py = (static_cast<float>(player_tile_y) + tile_centre) * v.px_per_tile_y;
 		v.source_x = std::clamp(player_px - v.window_w / 2.0f, 0.0f, level_w - v.window_w);
 		v.source_y = std::clamp(player_py - v.window_h / 2.0f, 0.0f, level_h - v.window_h);
 
-		// Letterbox a window smaller than the widget (a non-square map at the coarsest tier)
 		v.dest_x = static_cast<float>(widget_x) + (static_cast<float>(widget_size) - v.window_w * v.scale) / 2.0f;
 		v.dest_y = static_cast<float>(widget_y) + (static_cast<float>(widget_size) - v.window_h * v.scale) / 2.0f;
 		v.valid = true;
@@ -120,7 +116,7 @@ namespace hb::client
 		if (span_x.count <= 0 || span_y.count <= 0)
 			return;
 
-		// Clip to the window; the covering pixels overhang it by the lead-in
+		// The covering pixels overhang the window by the lead-in, so clip to the window
 		const int clip_x = static_cast<int>(std::floor(v.dest_x));
 		const int clip_y = static_cast<int>(std::floor(v.dest_y));
 		const int clip_w = static_cast<int>(std::ceil(v.dest_x + v.window_w * v.scale)) - clip_x;

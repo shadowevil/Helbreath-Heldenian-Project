@@ -1,5 +1,3 @@
-// quest.h: interface for the CQuest class.
-
 #pragma once
 
 #include "common_types.h"
@@ -37,22 +35,21 @@ public:
 	
 	char m_side;
 	
-	int m_type;				// Quest
+	int m_type;
 	int m_target_config_id;			// Quest target NPC config ID
 	int m_max_count;
 
-	int m_from;				// Quest  NPC
+	int m_from;			// NPC type that gives the quest
 	
-	int m_min_level;			// Quest    .
-	int m_max_level;			// Quest
+	int m_min_level;
+	int m_max_level;
 
 	int m_required_skill_num;
 	int m_required_skill_level;
 
 	int m_time_limit;
-	int m_assign_type;			// . -1 . 1 Crusade .
+	int m_assign_type;			// 1 = crusade-only: offered only in crusade mode; any other value is offered outside it
 
-								// . 3  1  . 0   .
 	int m_reward_type[4]; 
 	int m_reward_amount[4];
 
@@ -69,7 +66,5 @@ public:
 	int  m_req_contribution;
 
 
-	//CQuest();
-	//virtual ~CQuest();
 
 };

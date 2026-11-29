@@ -1,6 +1,3 @@
-// crafting_manager.cpp: Manages potion brewing and crafting recipe processing.
-// Extracted from CGame (Phase B2).
-
 #include "crafting_manager.h"
 #include "game.h"
 #include "skill_manager.h"
@@ -105,7 +102,6 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 			if (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_instance.count < static_cast<uint64_t>(item_number[i])) return;
 		}
 
-	// . Bubble Sort
 	flag = true;
 	while (flag) {
 		flag = false;
@@ -199,8 +195,6 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 					break;
 				}
 
-				//if ((item->m_sell_price * item->m_instance.count) > 1000)
-				//	SendMsgToLS(ServerMsgId::RequestSavePlayerData, client_h);
 			}
 			else {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
@@ -228,7 +222,6 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 	}
 }
 
-///		Snoopy: Added Crafting to the same file than potions
 void CraftingManager::req_create_crafting_handler(int client_h, char* data, std::size_t msg_size)
 {
 	char cI[6], crafting_name[hb::shared::limits::ItemNameLen];
@@ -302,12 +295,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			{
 				item_purity[i] = -1;
 			}
-			/*std::snprintf(G_cTxt, sizeof(G_cTxt), "Crafting: %d x %s (%d)"
-				, item_number[i]
-				, m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_name
-				, m_game->m_client_list[client_h]->m_item_list[item_index[i]]->m_id_num);
-			PutLogList(G_cTxt);*/
-
 			if ((m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::equipment)
 				&& (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_equip_pos() == EquipPos::Neck))
 			{
@@ -315,7 +302,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			}
 		}
 
-	// Bubble Sort
 	flag = true;
 	while (flag)
 	{
@@ -348,7 +334,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 		j += 2;
 	}
 
-	// Search Crafting you wanna build
 	std::memset(crafting_name, 0, sizeof(crafting_name));
 	for(int i = 0; i < MaxPortionTypes; i++)
 		if (m_crafting_config_list[i] != 0)
@@ -367,23 +352,19 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			}
 		}
 
-	// Check if recipe is OK
 	if (strlen(crafting_name) == 0)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 1, 0, 0, 0); // "There is not enough material"
 		return;
 	}
-	// Check for Contribution
 	if (m_game->m_client_list[client_h]->m_contribution < needed_contrib)
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 2, 0, 0, 0); // "There is not enough Contribution Point"
 		return;
 	}
-	// Check possible Failure
 	if (m_game->dice(1, 100) > static_cast<uint32_t>(difficulty))
 	{
 		m_game->send_notify_msg(0, client_h, Notify::CraftingFail, 3, 0, 0, 0); // "Crafting failed"
-		// Remove parts...
 		item = 0;
 		item = new CItem;
 		if (item == 0) return;
@@ -395,7 +376,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 					m_game->m_item_manager->item_deplete_handler(client_h, item_index[i], false);
 				}
 				else
-					// Risk to deplete any other items (not stackable ones) // DEF_ITEMTYPE_CONSUME
 					if ((m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::equipment)
 						|| (m_game->m_client_list[client_h]->m_item_list[item_index[i]]->get_item_type() == hb::shared::item::item_type::material))
 					{
@@ -408,7 +388,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 		return;
 	}
 
-	// Purity
 	int purity, tot = 0, count = 0;
 	for(int i = 0; i < 6; i++)
 	{
@@ -464,7 +443,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 		if (needed_contrib != 0)
 		{
 			m_game->m_client_list[client_h]->m_contribution -= needed_contrib;
-			// No known msg to send info to client, so client will compute shown Contrib himself.
 		}
 
 		m_game->send_notify_msg(0, client_h, Notify::CraftingSuccess, 0, 0, 0, 0);
@@ -481,7 +459,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			item->set_touch_effect_type(TouchEffectType::ID);
 			item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
 			item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
-			// item->m_instance.touch_effect_value3 = GameClock::GetTimeMS();
 			hb::time::local_time SysTime{};
 			char temp[256];
 			SysTime = hb::time::local_time::now();
@@ -489,7 +466,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			std::snprintf(temp, sizeof(temp), "%d%2d", (short)SysTime.month, (short)SysTime.day);
 			item->m_instance.touch_effect_value3 = atoi(temp);
 
-			// SNOOPY log anything above WAREs
 			if (need_log)
 			{
 				hb::logger::log<log_channel::events>("Player '{}' crafting '{}' purity={}", m_game->m_client_list[client_h]->m_char_name, item->m_name, item->m_instance.special_effect_value2);
@@ -505,8 +481,6 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 					m_game->delete_client(client_h, true, true);
 					break;
 				}
-				//if ((item->m_sell_price * item->m_instance.count) > 1000)
-				//	SendMsgToLS(ServerMsgId::RequestSavePlayerData, client_h);
 			}
 			else
 			{

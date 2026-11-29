@@ -31,7 +31,7 @@
 namespace hb::client
 {
 
-// One message or connection change from the network thread
+/// <summary>One message or connection change from the network thread, queued for the main thread.</summary>
 struct net_event
 {
 	enum class kind : uint8_t
@@ -53,6 +53,8 @@ class net_service;
 class net_connection;
 struct net_link_queue;
 
+/// <summary>The main thread's handle on one server link (game or login); work is posted to the network thread and answered with net_events.</summary>
+/// <tags>network, threading, packet queue</tags>
 class net_link
 {
 public:
@@ -62,27 +64,27 @@ public:
 	net_link(const net_link&) = delete;
 	net_link& operator=(const net_link&) = delete;
 
-	// Replaces any current connection with a new one to addr:port; a connected event follows.
-	// Does nothing once the service is shut down.
+	/// <summary>Replaces any current connection with a new one to addr:port; a connected event follows.
+	/// Does nothing once the service is shut down.</summary>
 	void open(const std::string& addr, int port);
 
-	// Drops the connection, if any, after flushing what was already sent; no event follows
+	/// <summary>Drops the connection, if any, after flushing what was already sent. No event follows.</summary>
 	void close();
 
-	// A connection exists (connecting or connected)
+	/// <summary>True while a connection exists (connecting or connected).</summary>
 	bool is_open() const { return m_open; }
 
-	// The connected event has been popped
+	/// <summary>True once the connected event has been popped.</summary>
 	bool is_connected() const { return m_connected; }
 
-	// Changes on every open and close
+	/// <summary>Changes on every open and close; events from an older generation are dropped by pop().</summary>
 	uint32_t generation() const { return m_generation; }
 
-	// Frames, encrypts (key != 0) and queues one message; returns the payload size or a socket::Event error.
-	// Write errors arrive later as a closed event.
+	/// <summary>Frames, encrypts (key != 0) and queues one message.</summary>
+	/// <returns>The payload size, or a socket::Event error. Write errors arrive later as a closed event.</returns>
 	int send(const char* data, std::size_t size, char key = 0);
 
-	// Takes the next event of the current connection; false when there is none
+	/// <summary>Takes the next event of the current connection; returns false when there is none.</summary>
 	bool pop(net_event& out);
 
 private:
@@ -98,6 +100,8 @@ private:
 	uint32_t m_generation = 0;
 };
 
+/// <summary>Owns the asio io_context, the one network thread and the game and login links.</summary>
+/// <tags>network, threading</tags>
 class net_service
 {
 public:
@@ -110,7 +114,7 @@ public:
 	net_link& game() { return m_links[0]; }
 	net_link& login() { return m_links[1]; }
 
-	// Closes both links and joins the network thread; later link calls are safe and do nothing on the wire
+	/// <summary>Closes both links and joins the network thread. Later link calls are safe and do nothing on the wire.</summary>
 	void shutdown();
 
 private:
@@ -123,7 +127,7 @@ private:
 	void post_send(std::size_t index, uint32_t generation, std::vector<char> frame);
 	void post_resume(std::shared_ptr<net_connection> connection);
 
-	// Main thread: the network thread ended on an exception (logged once, here)
+	/// <summary>Main thread: true when the network thread ended on an exception; logs it once.</summary>
 	bool network_thread_died();
 
 	asio::io_context m_io;

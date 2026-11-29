@@ -8,10 +8,7 @@
 
 namespace hb::shared::render { class IRenderer; }
 
-// ============================================================================
-// Profiling stage IDs - add new stages here
-// ============================================================================
-
+// Profiling stage IDs; add new stages here
 enum class ProfileStage {
 	update,              // UpdateScreen logic
 	ClearBuffer,         // ClearBackB4
@@ -28,30 +25,12 @@ enum class ProfileStage {
 	COUNT                // Must be last
 };
 
-// ============================================================================
-// FrameTiming: Per-frame delta timing and stage profiling
-//
-// FPS and frame counting are handled engine-side (hb::shared::render::IRenderer::get_fps).
-// FrameTiming provides: Per-frame delta and per-stage profiling.
-//
-// Usage:
-//   FrameTiming::initialize();  // Call once at startup
-//
-//   // In game loop:
-//   FrameTiming::begin_frame();
-//   // ... update and render ...
-//   FrameTiming::end_frame(rendered);
-//
-//   double dt = FrameTiming::get_delta_time();  // Seconds since last frame
-//
-// Profiling Usage:
-//   FrameTiming::begin_profile(ProfileStage::draw_objects);
-//   draw_objects();
-//   FrameTiming::end_profile(ProfileStage::draw_objects);
-//
-//   double ms = FrameTiming::get_profile_time_ms(ProfileStage::draw_objects);
-// ============================================================================
-
+/// <summary>Per-frame delta timing and per-stage profiling.</summary>
+/// <tags>frame, timing, delta, profiling, fps</tags>
+/// <remarks>FPS and frame counting are engine-side (hb::shared::render::IRenderer::get_fps). Call initialize() once at
+/// startup; bracket each game-loop pass with begin_frame() and end_frame(rendered); bracket a stage with
+/// begin_profile(stage) and end_profile(stage), then read get_profile_time_ms(stage). The delta is clamped to 0.1 s
+/// so a debugger pause does not spiral.</remarks>
 class FrameTiming
 {
 public:
@@ -59,11 +38,9 @@ public:
 	static void begin_frame();
 	static void end_frame(bool rendered);  // rendered: the iteration drew a frame (its profile counts)
 
-	// Accessors
 	static double get_delta_time();        // Seconds since last frame
 	static double get_delta_time_ms();     // Milliseconds since last frame
 
-	// Profiling
 	static void set_profiling_enabled(bool enabled);
 	static bool is_profiling_enabled();
 	static void begin_profile(ProfileStage stage);
@@ -83,7 +60,6 @@ private:
 	static double s_accumulator;          // Time accumulator for profile averaging
 	static uint32_t s_profileFrameCount;  // Frames accumulated for averaging
 
-	// Profiling data
 	static constexpr int STAGE_COUNT = static_cast<int>(ProfileStage::COUNT);
 	static bool s_profilingEnabled;
 	static TimePoint s_stageStart[STAGE_COUNT];
@@ -92,20 +68,16 @@ private:
 	static double s_stageAvgMS[STAGE_COUNT];      // Averaged timing (updated each second)
 };
 
-// ============================================================================
-// performance_monitor: Compact overlay bar drawn at the top of the viewport.
-// Shows FPS, latency, and frame timing as modular float-left items.
-// Hover over the frame time item to expand a profiling breakdown panel
-// with a stacked bar graph and per-stage timing.
-// ============================================================================
-
+/// <summary>Compact overlay bar at the top of the viewport showing FPS, latency and frame timing as float-left items.</summary>
+/// <tags>fps, latency, profiling, overlay</tags>
+/// <remarks>Hovering the frame time item expands a profiling panel with a stacked bar graph and per-stage timing.</remarks>
 class performance_monitor
 {
 public:
 	static performance_monitor& get();
 
-	// Render the bar overlay and optional hover panel.
-	// Call after all game/UI content, before cursor and flip.
+	/// <summary>Renders the bar overlay and the optional hover panel; call after all game/UI content, before cursor and flip.</summary>
+	/// <tags>overlay, render</tags>
 	void render(hb::shared::render::IRenderer* renderer, int latency_ms);
 
 private:
@@ -114,13 +86,11 @@ private:
 	performance_monitor(const performance_monitor&) = delete;
 	performance_monitor& operator=(const performance_monitor&) = delete;
 
-	// Bar layout
 	static constexpr int bar_height = 18;
 	static constexpr int item_margin = 12;
 	static constexpr int bar_padding_x = 8;
 	static constexpr int font_size = 11;
 
-	// Hover panel layout
 	static constexpr int panel_padding = 10;
 	static constexpr int panel_line_height = 12;
 	static constexpr int graph_height = 60;
@@ -135,15 +105,14 @@ private:
 		int x = 0;
 	};
 
-	// Hover state (persists across frames for smooth panel)
+	// Persists across frames for a smooth panel
 	bool m_hover_active = false;
 
-	// Frame time history ring buffer (one sample per second, averaged)
+	// Ring buffer, one averaged sample per second
 	double m_frame_history[graph_history_size] = {};
 	int m_history_write = 0;
 	bool m_history_filled = false;
 
-	// Per-second accumulator
 	double m_accum_ms = 0.0;
 	int m_accum_frames = 0;
 	double m_accum_timer = 0.0;

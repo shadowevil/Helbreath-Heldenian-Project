@@ -29,34 +29,34 @@ struct limits
 	std::optional<int> floor; // HP at or below 0 is set to it (0 or 1 in 3.82)
 };
 
-// Adds delta (negative = damage) to the target's HP, then applies lim. After the change it emits hit (a damage
-// cause from an entity source, even for 0) and then damaged (a requested loss above 0). Returns the HP after the
-// change, before any listener ran. A target that does not exist is left alone and 0 returned.
+/// <summary>Adds delta (negative is damage) to the target's HP, then applies lim; returns the HP after the change, before any listener ran.</summary>
+/// <tags>hp, damage, heal</tags>
+/// <remarks>After the change it emits hit (a damage cause from an entity source, even for 0) and then damaged (a requested loss above 0). A target that does not exist is left alone and 0 is returned.</remarks>
 int apply_delta(CGame& game, entity_ref target, int delta, entity_ref source, hp_cause::type cause, limits lim = {});
 
-// Sets the target's HP outright (login load, restores, revives, the killed handler's 0). Emits nothing: setting is
-// not damage, and a death is reported by the killed event. Returns the HP after.
+/// <summary>Sets the target's HP outright (login load, restores, revives, the killed handler's 0) and returns the HP after; emits nothing.</summary>
+/// <tags>hp</tags>
+/// <remarks>Setting is not damage, and a death is reported by the killed event.</remarks>
 int set(CGame& game, entity_ref target, int value, hp_cause::type cause);
 
-// Lowers HP to max when it is above it (a new, smaller maximum). Emits nothing.
+/// <summary>Lowers HP to max when it is above it (a new, smaller maximum); emits nothing.</summary>
 inline int limit_to(CGame& game, entity_ref target, int max)
 {
 	return apply_delta(game, target, 0, {}, hp_cause::max_changed, {.max = max});
 }
 
-// Sets HP at or below 0 to value (the 3.82 move handler floors HP at 0 after every step). Emits nothing.
+/// <summary>Sets HP at or below 0 to value; emits nothing.</summary>
+/// <remarks>The 3.82 move handler floors HP at 0 after every step.</remarks>
 inline int floor_at(CGame& game, entity_ref target, int value)
 {
 	return apply_delta(game, target, 0, {}, hp_cause::floored, {.floor = value});
 }
 
-// A player by handle.
 constexpr entity_ref player(int client_h)
 {
 	return {client_h, hb::shared::owner_class::Player};
 }
 
-// An NPC by handle.
 constexpr entity_ref npc(int npc_h)
 {
 	return {npc_h, hb::shared::owner_class::Npc};

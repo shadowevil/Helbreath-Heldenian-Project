@@ -42,7 +42,8 @@ public:
 		return view;
 	}
 
-	// Holds an entity (releasing the one held before) and plays action facing dir from frame 0
+	/// <summary>Holds an entity (releasing the one held before) and plays action facing dir from frame 0</summary>
+	/// <tags>animation tuning, anim_tune, hold</tags>
 	void hold(uint16_t object_id, int action, hb::shared::direction::direction dir, double speed, bool loop)
 	{
 		if (object_id != m_object_id)
@@ -64,7 +65,8 @@ public:
 		m_driven = false;
 	}
 
-	// The held entity plays stop on the next pass and returns to the real clock
+	/// <summary>The held entity plays stop on the next pass and returns to the real clock</summary>
+	/// <tags>animation tuning, anim_tune, hold</tags>
 	void release()
 	{
 		if (m_object_id != 0 && std::find(m_released.begin(), m_released.end(), m_object_id) == m_released.end())
@@ -74,7 +76,8 @@ public:
 		m_object_id = 0;
 	}
 
-	// Drops the hold and the pending stops without touching a tile: the map data was cleared
+	/// <summary>Drops the hold and the pending stops without touching a tile: the map data was cleared</summary>
+	/// <tags>animation tuning, map change</tags>
 	void forget()
 	{
 		m_object_id = 0;
@@ -82,7 +85,9 @@ public:
 		m_driven = false;
 	}
 
-	// The end of an object_frame_counter pass: an id it did not drive is gone (removed, replaced or out of the view)
+	/// <summary>The end of an object_frame_counter pass: an id it did not drive is gone (removed, replaced or
+	/// out of the view)</summary>
+	/// <tags>animation tuning, object_frame_counter</tags>
 	void end_pass()
 	{
 		m_released.clear();
@@ -98,7 +103,8 @@ public:
 	void set_paused(bool paused) { m_paused = paused; }
 	void set_loop(bool loop) { m_loop = loop; }
 
-	// Scrub: show frame, paused (unpausing plays on from it)
+	/// <summary>Scrub: show frame, paused (unpausing plays on from it)</summary>
+	/// <tags>animation tuning, scrub</tags>
 	void seek(int frame)
 	{
 		m_start_frame = static_cast<int8_t>(frame);
@@ -106,7 +112,8 @@ public:
 		m_restart = true;
 	}
 
-	// Plays the clip again from the frame last asked for, after the clip library was reloaded
+	/// <summary>Plays the clip again from the frame last asked for, after the clip library was reloaded</summary>
+	/// <tags>animation tuning, clip reload</tags>
 	void restart() { m_restart = true; }
 
 	[[nodiscard]] uint16_t object_id() const { return m_object_id; }
@@ -115,14 +122,15 @@ public:
 	[[nodiscard]] double speed() const { return m_speed; }
 	[[nodiscard]] bool paused() const { return m_paused; }
 	[[nodiscard]] bool loop() const { return m_loop; }
-	// Whether object_frame_counter drove the held tile in its last pass
+	/// <summary>Whether object_frame_counter drove the held tile in its last pass</summary>
 	[[nodiscard]] bool driven() const { return m_driven; }
 	[[nodiscard]] int frame() const { return m_frame; }
 	[[nodiscard]] int frame_ms() const { return m_frame_ms; }
 	[[nodiscard]] double view_ms() const { return m_view_ms; }
 
-	// Called by object_frame_counter for each live tile before its own update. True when the tile is held and this
-	// played it: the caller then skips its frame events and finish handling.
+	/// <summary>Called by object_frame_counter for each live tile before its own update. True when the tile
+	/// is held and this played it: the caller then skips its frame events and finish handling.</summary>
+	/// <tags>animation tuning, frame event</tags>
 	bool drive(CTile& tile, uint32_t real_ms, const play_modifiers& modifiers)
 	{
 		if (const auto released = std::find(m_released.begin(), m_released.end(), tile.m_object_id); released != m_released.end())

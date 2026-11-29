@@ -62,7 +62,6 @@ private:
 		std::function<void()> save;
 	};
 
-	// ---- Building (once; values are synced every frame, so nothing is rebuilt from a callback)
 	void build_controls();
 	void build_general(cc::panel* page);
 	void build_graphics(cc::panel* page);
@@ -72,23 +71,24 @@ private:
 
 	// The rows and tab column are the shared menu_tab_kit's (HH-0208); the volume and anti-aliasing rows are this menu's
 	void add_volume(cc::panel* page, const char* text, volume_row row);
-	// An anti-aliasing strength row (HH-0206): a dropdown of the steps writing one field, applied at once, its hint
-	// a tooltip on the row
+	/// <summary>An anti-aliasing strength row: a dropdown of the steps writing one field, applied at once, its hint a tooltip on the row.</summary>
+	/// <tags>system menu, anti-aliasing, dropdown</tags>
+	/// <remarks>HH-0206.</remarks>
 	cc::dropdown* add_aa_row(cc::panel* page, const char* text, const char* hint,
 		int hb::shared::render::anti_aliasing::* field);
-	// The hovered row's tooltip, beside the mouse (lines split at '\n')
+	/// <summary>Draws the hovered row's tooltip beside the mouse (lines split at '\n').</summary>
+	/// <tags>system menu, tooltip, hint</tags>
 	void draw_hint(const char* hint) const;
 
-	// ---- Per frame
 	void update_controls();
 	void sync_controls();         // values, enabled and visible states from the settings
 	void handle_drags();
 	bool any_list_open() const { return m_rows.any_list_open(); }
-	// The mouse for the controls: away unless this dialog is the one under it (or a press began here). Mouse
-	// and wheel only: the keys belong to the game (chat, hotkeys) while the menu is open
+	/// <summary>The mouse for the controls: away unless this dialog is the one under it (or a press began here). Mouse and wheel only.</summary>
+	/// <tags>system menu, input, mouse</tags>
+	/// <remarks>The keys belong to the game (chat, hotkeys) while the menu is open.</remarks>
 	cc::input_state controls_input();
 
-	// ---- Display staging (HH-0118)
 	void rebuild_display_options();   // the mode, resolution and refresh lists the window offers
 	bool is_display_pending() const;  // a staged row differs from what is in effect
 	void apply_pending();             // Apply: the staged rows over the current settings
@@ -111,7 +111,6 @@ private:
 	std::vector<hb::shared::render::resolution_option> m_resolutions;
 	std::vector<hb::shared::render::refresh_option> m_refresh_rates;
 
-	// ---- Controls
 	cc::control_collection m_controls;
 	cc::panel* m_frame = nullptr;     // at the dialog's position
 	cc::panel* m_main = nullptr;      // everything but the popup (disabled while it asks)

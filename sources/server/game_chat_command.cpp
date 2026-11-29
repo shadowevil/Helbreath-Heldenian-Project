@@ -72,17 +72,14 @@ bool GameChatCommandManager::process_command(int client_h, const char* message, 
 				while (*args == ' ' || *args == '\t')
 					args++;
 
-				// Permission check: DB is sole authority, default to Administrator if not configured
 				int required_level = m_game->get_command_required_level(cmd->get_name());
 
-				// Level 0 = no restriction (player commands like /to, /block)
 				if (required_level > 0)
 				{
 					int player_level = m_game->m_client_list[client_h]->m_admin_level;
 					if (player_level < required_level)
 						return false;
 
-					// Admin commands require GM mode to be active (except /gm itself)
 					if (cmd->requires_gm_mode() && !m_game->m_client_list[client_h]->m_is_gm_mode)
 					{
 						m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You must enable GM mode first (/gm on).");

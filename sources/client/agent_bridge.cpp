@@ -242,7 +242,6 @@ namespace hb::client
 		m_acceptor.close(ec);
 	}
 
-	// The entry points from the frame loop: anything that still throws disables the bridge, never the game
 	bool agent_bridge::start(std::uint16_t port)
 	{
 		try
@@ -1469,8 +1468,10 @@ namespace hb::client
 		return queue_click(id, args, x, y, json::object(), error);
 	}
 
-	// The click shared by click and widget_click: args carry button, count, shift, ctrl and timeout_ms; extra keys
-	// are merged into the reply. false = queued, the reply comes when the job finishes.
+	/// <summary>Queues the click shared by click and widget_click: args carry button, count, shift, ctrl and
+	/// timeout_ms; extra keys are merged into the reply. Returns false when queued; the reply then comes when the
+	/// job finishes.</summary>
+	/// <tags>click, input queue</tags>
 	bool agent_bridge::queue_click(const json& id, const json& args, int x, int y, const json& extra, std::string& error,
 		const std::string& widget)
 	{
@@ -1544,7 +1545,9 @@ namespace hb::client
 		return queue_click(id, args, x, y, json{{"widget", wanted}, {"enabled", enabled}}, error, wanted);
 	}
 
-	// Every widget that takes input now: the overlay's or screen's controls, and (no overlay) the dialogs
+	/// <summary>Lists every widget that takes input now: the overlay's or screen's controls, and the dialogs when
+	/// no overlay is up.</summary>
+	/// <tags>widget, overlay</tags>
 	std::vector<agent_bridge::widget_row> agent_bridge::input_rows(CGame& active_game) const
 	{
 		std::vector<widget_row> rows = control_rows(input_surface());
@@ -1556,7 +1559,8 @@ namespace hb::client
 		return rows;
 	}
 
-	// The clamped centre of a named, visible widget; false with `error` set when there is none
+	/// <summary>Returns the clamped centre of a named, visible widget; false with `error` set when there is none.</summary>
+	/// <tags>widget</tags>
 	bool agent_bridge::widget_centre(CGame& active_game, const std::string& name, int& x, int& y, bool& enabled,
 		std::string& error) const
 	{
@@ -2059,8 +2063,9 @@ namespace hb::client
 		return true;
 	}
 
-	// The events since the wait's trail start, as a drain reply: OBSERVE, not consume, so a wait never swallows
-	// the dropped counter a caller's own journal_drain must see
+	/// <summary>Appends the events since the wait's trail start, as a drain reply. The drain only observes, so a wait
+	/// never swallows the dropped counter a caller's own journal_drain must see.</summary>
+	/// <tags>wait_for, journal</tags>
 	void agent_bridge::append_wait_trail(const deferred_reply& wait, json& result) const
 	{
 		std::vector<journal_event> drained;
@@ -2279,7 +2284,9 @@ namespace hb::client
 			{"data", parsed.is_object() ? std::move(parsed) : json::object()}};
 	}
 
-	// Runs are consecutive IN THIS REPLY (after the filter); a reader counts with `count`
+	/// <summary>Builds the reply rows for journal events, collapsing runs of identical events. Runs are consecutive
+	/// in this reply (after the filter); a reader counts with `count`.</summary>
+	/// <tags>journal, coalesced runs</tags>
 	agent_bridge::json agent_bridge::journal_events_json(const std::vector<journal_event>& events)
 	{
 		json rows = json::array();
@@ -2486,7 +2493,8 @@ namespace hb::client
 		}
 	}
 
-	// A tile's centre as UI units and window pixels, through the camera and the world rect
+	/// <summary>Returns a tile's centre as UI units and window pixels, through the camera and the world rect.</summary>
+	/// <tags>tile, camera</tags>
 	bool agent_bridge::tile_point(CGame& active_game, int tile_x, int tile_y, json& point, bool& on_screen) const
 	{
 		if (active_game.m_Renderer == nullptr)
@@ -2510,7 +2518,8 @@ namespace hb::client
 		return true;
 	}
 
-	// The map tile under a UI point (the rule the cursor picks by); false outside the loaded map
+	/// <summary>Returns the map tile under a UI point, by the rule the cursor picks with; false outside the loaded map.</summary>
+	/// <tags>tile picking</tags>
 	bool agent_bridge::tile_at_ui(CGame& active_game, int ui_x, int ui_y, int& tile_x, int& tile_y) const
 	{
 		if (active_game.m_Renderer == nullptr || active_game.m_map_data == nullptr)
@@ -2523,7 +2532,8 @@ namespace hb::client
 		return true;
 	}
 
-	// The entities and the ground item on one loaded map cell, as rows ordered by (distance, id)
+	/// <summary>Lists the entities and the ground item on one loaded map cell, as rows ordered by (distance, id).</summary>
+	/// <tags>map cell, entity</tags>
 	void agent_bridge::cell_rows(CGame& active_game, int cell_x, int cell_y, std::vector<std::pair<std::pair<int, int>, json>>& out) const
 	{
 		namespace owner = hb::shared::owner;
@@ -3010,10 +3020,12 @@ namespace hb::client
 		}
 	}
 
-	// Exploit testing: one hand-built game packet through the live link (net_link::send, so framing, encryption and
-	// the link's own size cap apply). Two forms. Common: a CommandCommon packet from sub_type, x, y, dir, v1..v4 and
-	// text (a field left out is zero). Raw: msg_id, msg_type and hex, the payload after the 6-byte header
-	// (u32 msg_id + u16 msg_type, little-endian), which the bridge prepends.
+	/// <summary>Exploit testing: one hand-built game packet through the live link (net_link::send, so
+	/// framing, encryption and the link's own size cap apply). Two forms.</summary>
+	/// <tags>send_packet, exploit testing</tags>
+	/// <remarks>Common: a CommandCommon packet from sub_type, x, y, dir, v1..v4 and text (a field left out is zero). Raw:
+	/// msg_id, msg_type and hex, the payload after the 6-byte header (u32 msg_id + u16 msg_type, little-endian),
+	/// which the bridge prepends.</remarks>
 	bool agent_bridge::run_send_packet(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		const bool raw = args.contains("hex") || args.contains("msg_id") || args.contains("msg_type");
@@ -3209,8 +3221,9 @@ namespace hb::client
 		}
 	}
 
-	// frame_trace (HH-0141): arm {capacity} starts an empty ring; read {max} returns the most recent rows and a
-	// summary of all held; clear stops and drops the ring
+	/// <summary>Runs frame_trace (HH-0141): arm {capacity} starts an empty ring; read {max} returns the most
+	/// recent rows and a summary of all held; clear stops and drops the ring.</summary>
+	/// <tags>frame trace</tags>
 	bool agent_bridge::run_frame_trace(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		frame_trace& trace = frame_trace::get();
@@ -3289,10 +3302,12 @@ namespace hb::client
 		return true;
 	}
 
-	// anim_tune (HH-0140 G4 S5): the animation tuning view. hold {object_id, anim, dir, speed_pct, loop} plays one
-	// entity's clip on the view's clock; set {speed_pct, paused, loop, frame} changes it (frame scrubs, paused);
-	// release gives the entity back; reload {path} reloads the clip library (default contents/animations.json);
-	// status reports. Every reply carries the view's state.
+	/// <summary>Runs anim_tune (HH-0140 G4 S5), the animation tuning view. hold {object_id, anim, dir, speed_pct,
+	/// loop} plays one entity's clip on the view's clock; set {speed_pct, paused, loop, frame}
+	/// changes it (frame scrubs, paused); release gives the entity back; reload {path} reloads the
+	/// clip library (default contents/animations.json); status reports. Every reply carries the
+	/// view's state.</summary>
+	/// <tags>animation tuning, anim_tune</tags>
 	bool agent_bridge::run_anim_tune(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		namespace anim = hb::client::animation;
@@ -3381,12 +3396,13 @@ namespace hb::client
 		return true;
 	}
 
-	// manufacture_test (HH-0073): drives the manufacture dialog into states a live session rarely reaches.
-	// open {progress, skill} (re)opens the recipe list; skill lists it as if Manufacturing were that high (client
-	// side only); progress >= 0 then picks that display slot, as a click would;
-	// success {item_id, item_count} and fail feed a made-up build-item result through the real crafting handler;
-	// clear {index} empties one recipe display slot, as a rebuild would; status reports. Every reply carries the
-	// dialog's state.
+	/// <summary>Runs manufacture_test (HH-0073), which drives the manufacture dialog into states a live session rarely
+	/// reaches. open {progress, skill} (re)opens the recipe list; skill lists it as if Manufacturing
+	/// were that high (client side only); progress at or above 0 then picks that display slot, as a click
+	/// would; success {item_id, item_count} and fail feed a made-up build-item result through the
+	/// real crafting handler; clear {index} empties one recipe display slot, as a rebuild would;
+	/// status reports. Every reply carries the dialog's state.</summary>
+	/// <tags>manufacture, recipe</tags>
 	bool agent_bridge::run_manufacture_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		Screen_OnGame* on_game = active_game.on_game();
@@ -3482,16 +3498,17 @@ namespace hb::client
 		}
 	}
 
-	// dialog_test (HH-0092): opens a dialog in a state a test character cannot reach, with made-up client-side values.
-	// It sends nothing itself and changes nothing on the server, but an open dialog runs its own update: the crusade
-	// dialogs request middleland's map status every 10 s, as they do live, and a click sends what a click sends.
-	// Close it with close_window, then restore.
-	//   item_upgrade {stones, item}: the stone upgrade with its slot panel; item (an inventory index) fills the slot
-	//   majestic {points}: the majestic stat table with that many points
-	//   level_up {points, pending}: level-up with points to spend (hover a + to light it); pending adds strength
-	//   crusade {role}: the soldier (1), constructor (2) or commander (3) dialog
-	//   manufacture {progress, items}: a recipe as buildable, with items (inventory indices) in its slots
-	//   restore: puts back the level-up points, pending strength and majestic points it changed
+	/// <summary>Runs dialog_test (HH-0092): opens a dialog in a state a test character cannot reach, with made-up client-side values.
+	/// It sends nothing itself and changes nothing on the server. Close it with close_window, then restore.</summary>
+	/// <tags>dialog_test, crusade, manufacture</tags>
+	/// <remarks>An open dialog runs its own update: the crusade dialogs request middleland's map status every 10 s, as they do live, and a click sends what a click sends.
+	/// Sub-commands:
+	/// item_upgrade {stones, item}: the stone upgrade with its slot panel; item (an inventory index) fills the slot.
+	/// majestic {points}: the majestic stat table with that many points.
+	/// level_up {points, pending}: level-up with points to spend (hover a + to light it); pending adds strength.
+	/// crusade {role}: the soldier (1), constructor (2) or commander (3) dialog.
+	/// manufacture {progress, items}: a recipe as buildable, with items (inventory indices) in its slots.
+	/// restore: puts back the level-up points, pending strength and majestic points it changed.</remarks>
 	bool agent_bridge::run_dialog_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		Screen_OnGame* on_game = active_game.on_game();
@@ -3652,14 +3669,14 @@ namespace hb::client
 
 		std::optional<std::chrono::steady_clock::time_point> g_motion_test_last_burst;
 
-		// Is the tile in the loaded map window (where set_owner can place the player)?
+		/// <summary>True when the tile is in the loaded map window, where set_owner can place the player.</summary>
 		bool in_map_window(const CMapData& map, int x, int y)
 		{
 			return x >= map.m_pivot_x && x < map.m_pivot_x + hb::client::config::MapDataSizeX
 				&& y >= map.m_pivot_y && y < map.m_pivot_y + hb::client::config::MapDataSizeY;
 		}
 
-		// Does any entity stand on the steps-tile path from (x, y) toward dir?
+		/// <summary>True when any entity stands on the path of `steps` tiles from (x, y) toward dir.</summary>
 		bool path_occupied(CMapData& map, int x, int y, int dir, int steps)
 		{
 			std::string name;
@@ -3681,32 +3698,33 @@ namespace hb::client
 		}
 	}
 
-	// motion_test (HH-0134): motion requests a click cannot make, to observe the server's replies and the client's
-	// reconcile in the journal (state.player: motion_sent, motion_reply, reconcile).
-	//   step {dir, run, allow_occupied}: one predicted step toward dir (1-8), skipping the client's tile gate, as the
-	//     walk sends it
-	//   burst {dir, n, run, allow_occupied, resume}: n predicted steps (1..in_flight_capacity) back to back, ignoring
-	//     the lock: the later ones are over the server's budget. One burst per 10 s; an early one is refused, the
-	//     error naming the cooldown_ms left. resume: true leaves the walk commanded to the last step's tile (Move or
-	//     Run), so a too_fast wait or a re-path resumes it (step takes resume too)
-	//   forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction
-	//   cast {magic, x, y, target_id}: a spell release (PacketCommandCastMagic) for spell magic (0-99) aimed at tile
-	//     (x, y) (default the player's tile) with target_id (default 0) as the object under the cursor; the server
-	//     snaps the aim to that object when it stands within auto-aim range of (x, y). Sent only: no cast motion goes
-	//     first, so the server's own gates (mastery, mana, the 1 s cast rate) still decide
-	//   attack_burst {x, y, n, move, attack_type, target_id}: n Attack requests (move: true sends AttackMove) at tile
-	//     (x, y), 1..in_flight_capacity, back to back with no lock between them, to check the server's swing burst
-	//     limit (HH-0235). The facing is the direction toward (x, y); target_id defaults to the entity standing on
-	//     that tile (0 if none), attack_type to 0. Sent only: no swing is animated and no step predicted, so the
-	//     later requests are the server's to accept or refuse. Shares the 10 s burst cooldown
-	//   status: the reply fields only
-	// short: true (step and cast) sends the request one byte short of its struct instead, sent only
-	// (no prediction, no in-flight entry, no reply): the server refuses it as forged and adds a violation, 1000 to a
-	// level that drains 1 per ms and disconnects above 10000, so about 10 inside a few seconds disconnect.
-	// step and burst refuse a path with an entity on it unless allow_occupied is true (the entity-bump test). The
-	// predicted step then puts the player in that entity's map cell, so the entity vanishes locally until the server
-	// next sends it. Every action but status needs the player alive, standing (command stop) and not teleporting.
-	// Every reply carries the player's tile, the requests in flight and the controller state.
+	/// <summary>Runs motion_test (HH-0134): motion requests a click cannot make, to observe the server's replies and the client's
+	/// reconcile in the journal (state.player: motion_sent, motion_reply, reconcile). Every reply carries the player's tile,
+	/// the requests in flight and the controller state.</summary>
+	/// <tags>motion_test, reconcile, too fast</tags>
+	/// <remarks>Sub-commands:
+	/// step {dir, run, allow_occupied}: one predicted step toward dir (1-8), skipping the client's tile gate, as the walk sends it.
+	/// burst {dir, n, run, allow_occupied, resume}: n predicted steps (1..in_flight_capacity) back to back, ignoring
+	/// the lock: the later ones are over the server's budget. One burst per 10 s; an early one is refused, the
+	/// error naming the cooldown_ms left. resume: true leaves the walk commanded to the last step's tile (Move or
+	/// Run), so a too_fast wait or a re-path resumes it (step takes resume too).
+	/// forge_origin {dir, dx, dy}: a Move that claims the origin (player + dx, dy); sent only, no prediction.
+	/// cast {magic, x, y, target_id}: a spell release (PacketCommandCastMagic) for spell magic (0-99) aimed at tile
+	/// (x, y) (default the player's tile) with target_id (default 0) as the object under the cursor; the server
+	/// snaps the aim to that object when it stands within auto-aim range of (x, y). Sent only: no cast motion goes
+	/// first, so the server's own gates (mastery, mana, the 1 s cast rate) still decide.
+	/// attack_burst {x, y, n, move, attack_type, target_id}: n Attack requests (move: true sends AttackMove) at tile
+	/// (x, y), 1..in_flight_capacity, back to back with no lock between them, to check the server's swing burst
+	/// limit (HH-0235). The facing is the direction toward (x, y); target_id defaults to the entity standing on
+	/// that tile (0 if none), attack_type to 0. Sent only: no swing is animated and no step predicted, so the
+	/// later requests are the server's to accept or refuse. Shares the 10 s burst cooldown.
+	/// status: the reply fields only.
+	/// short: true (step and cast) sends the request one byte short of its struct instead, sent only
+	/// (no prediction, no in-flight entry, no reply): the server refuses it as forged and adds a violation, 1000 to a
+	/// level that drains 1 per ms and disconnects above 10000, so about 10 inside a few seconds disconnect.
+	/// step and burst refuse a path with an entity on it unless allow_occupied is true (the entity-bump test). The
+	/// predicted step then puts the player in that entity's map cell, so the entity vanishes locally until the server
+	/// next sends it. Every action but status needs the player alive, standing (command stop) and not teleporting.</remarks>
 	bool agent_bridge::run_motion_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		if (!in_world(active_game))
@@ -3938,26 +3956,28 @@ namespace hb::client
 		return true;
 	}
 
-	// entity_test (HH-0207 T6 and T7, HH-0237): hooks on the EntityUpdates path; the journal (net.packet, net.warnings)
-	// shows what each did: entity_updates, entity_updates_refused, entity_update_unheld, entity_test_*.
-	//   forget {object_id}: the next entry WITH a body for that id (appear or state) is applied as a body-less stop on
-	//     its tile, so the client sees an update for an id it does not hold: it must drop it (entity_update_unheld) and
-	//     send nothing (HH-0248). The id then stays unheld until it leaves and enters the view again.
-	//     Arm it before the entity comes into view; an id the client already holds just stops
-	//   feed {frame, object_id}: handles a hand-built frame through the real handler, to see it refused and the session
-	//     survive (T7). frame: valid (one leave entry for object_id, default 29999, accepted), truncated (the valid
-	//     frame one byte short), trailing (the valid frame plus one byte), bad_op (an op past the last). The reply
-	//     carries the decoder's verdict as `decoder`
-	//   hold {object_id, ms}: the next EntityUpdates frame with a body entry (for object_id when not 0) is held back, its
-	//     other entries too, then handled as if it had just arrived: after ms (1..60000), or on release when ms is
-	//     omitted. Hold, walk the entity out of the map window, release (HH-0237)
-	//   release: handles every held frame now
-	//   clear: disarms forget and hold and discards held frames
-	//   tile {x, y}: one map cell's raw owner fields (HH-0247): object_id, owner_type, name, and the dead owner's, with
-	//     the window origin. A cell a departed owner left keeps its id with owner_type 0
-	//   cell_dump {x, y, radius 0..8}: every cell in the square that holds an owner id or a dead owner, as `cells`
-	//   status: the reply fields only
-	// Every reply carries forget_armed, hold_armed and the number of held frames.
+	/// <summary>Runs entity_test (HH-0207 T6 and T7, HH-0237): hooks on the EntityUpdates path. The journal (net.packet,
+	/// net.warnings) shows what each did: entity_updates, entity_updates_refused, entity_update_unheld, entity_test_*.
+	/// Every reply carries forget_armed, hold_armed and the number of held frames.</summary>
+	/// <tags>entity_test, entity updates, exploit testing</tags>
+	/// <remarks>Sub-commands:
+	/// forget {object_id}: the next entry WITH a body for that id (appear or state) is applied as a body-less stop on
+	/// its tile, so the client sees an update for an id it does not hold: it must drop it (entity_update_unheld) and
+	/// send nothing (HH-0248). The id then stays unheld until it leaves and enters the view again.
+	/// Arm it before the entity comes into view; an id the client already holds just stops.
+	/// feed {frame, object_id}: handles a hand-built frame through the real handler, to see it refused and the session
+	/// survive (T7). frame: valid (one leave entry for object_id, default 29999, accepted), truncated (the valid
+	/// frame one byte short), trailing (the valid frame plus one byte), bad_op (an op past the last). The reply
+	/// carries the decoder's verdict as `decoder`.
+	/// hold {object_id, ms}: the next EntityUpdates frame with a body entry (for object_id when not 0) is held back, its
+	/// other entries too, then handled as if it had just arrived: after ms (1..60000), or on release when ms is
+	/// omitted. Hold, walk the entity out of the map window, release (HH-0237).
+	/// release: handles every held frame now.
+	/// clear: disarms forget and hold and discards held frames.
+	/// tile {x, y}: one map cell's raw owner fields (HH-0247): object_id, owner_type, name, and the dead owner's, with
+	/// the window origin. A cell a departed owner left keeps its id with owner_type 0.
+	/// cell_dump {x, y, radius 0..8}: every cell in the square that holds an owner id or a dead owner, as `cells`.
+	/// status: the reply fields only.</remarks>
 	bool agent_bridge::run_entity_test(const json&, const json& args, CGame& active_game, json& result, std::string& error)
 	{
 		auto& hooks = active_game.m_entity_test;

@@ -17,7 +17,7 @@ namespace hb::server::db
 {
 	namespace
 	{
-		// "column IN ('a', 'b', ...)"
+		/// <summary>Builds a column IN ('a', 'b', ...) check expression.</summary>
 		template<std::size_t N>
 		std::string one_of(std::string_view column, const std::array<std::string_view, N>& keys)
 		{
@@ -29,11 +29,11 @@ namespace hb::server::db
 			return sql + ")";
 		}
 
+		/// <summary>Builds the logistics model: chat_messages (every delivered chat line, with names rather than ids so a line reads on its own after the character is gone) and audit_events (the audit channels of d-044, each line as the server logged it).</summary>
 		schemata::Model build()
 		{
 			schemata::Model model;
 			{
-				// Every delivered chat line. Names, not ids, so a line reads on its own after the character is gone.
 				table_builder t{std::string(chat_messages_table)};
 				t.integer("id").key();
 				// Unix seconds
@@ -52,7 +52,6 @@ namespace hb::server::db
 				model.add_table(t.take());
 			}
 			{
-				// The audit channels (d-044): the line the server logged, as it logged it.
 				table_builder t{std::string(audit_events_table)};
 				t.integer("id").key();
 				// Unix seconds

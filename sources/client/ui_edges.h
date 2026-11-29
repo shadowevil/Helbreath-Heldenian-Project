@@ -8,9 +8,9 @@
 namespace hb::client
 {
 
-// The window's edges in whole UI units, for screen-space UI that docks to the window rather than the 800x600 UI
-// rect: exactly 0..800 x 0..600 when the window shows the UI rect alone (4:3, letterbox), wider in a widescreen
-// window or stretch (about -134..934 at 16:9), taller in a window narrower than 4:3
+/// <summary>The window's edges in whole UI units, for screen-space UI that docks to the window rather than the 800x600 UI rect.</summary>
+/// <tags>widescreen, window edges, ui scaling</tags>
+/// <remarks>Exactly 0..800 x 0..600 when the window shows the UI rect alone (4:3, letterbox), wider in a widescreen window or stretch (about -134..934 at 16:9), taller in a window narrower than 4:3.</remarks>
 struct window_edges
 {
 	int left = 0;
@@ -20,12 +20,12 @@ struct window_edges
 
 	bool operator==(const window_edges&) const = default;
 
-	// x for a box w wide, moved only as far as it takes to stay inside the window (left wins when it cannot fit)
+	/// <summary>Returns x for a box w wide, moved only as far as it takes to stay inside the window; left wins when it cannot fit.</summary>
 	int clamp_x(int x, int w) const { return std::max(left, std::min(x, right - w)); }
 	int clamp_y(int y, int h) const { return std::max(top, std::min(y, bottom - h)); }
 
-	// A box placed at x, y kept inside the window, with LOGICAL_MAX_X / LOGICAL_MAX_Y as the last whole unit:
-	// the NPC-dialog placement rule, unchanged at 4:3
+	/// <summary>Keeps a box placed at x, y inside the window, with LOGICAL_MAX_X / LOGICAL_MAX_Y as the last whole unit.</summary>
+	/// <remarks>The NPC-dialog placement rule, unchanged at 4:3.</remarks>
 	template<typename T>
 	void place_inside(T& x, T& y, int w, int h) const
 	{
@@ -34,8 +34,9 @@ struct window_edges
 	}
 };
 
-// The window's edges from the renderer's screen extent, rounded outward to whole units; an edge within snap of a
-// whole unit is that unit, so float residue never moves a 4:3 edge by 1. No renderer: the UI rect.
+/// <summary>Returns the window's edges from the renderer's screen extent, rounded outward to whole units; with no renderer, the UI rect.</summary>
+/// <tags>widescreen, window edges, ui scaling</tags>
+/// <remarks>An edge within snap of a whole unit is that unit, so float residue never moves a 4:3 edge by 1.</remarks>
 inline window_edges ui_edges()
 {
 	window_edges edges{0, LOGICAL_WIDTH(), 0, LOGICAL_HEIGHT()};
@@ -54,7 +55,8 @@ inline window_edges ui_edges()
 	return edges;
 }
 
-// The chat input line's x: its place on the UI rect, moved with the window's left edge
+/// <summary>Returns the chat input line's x: its place on the UI rect, moved with the window's left edge.</summary>
+/// <tags>chat input, widescreen</tags>
 inline int chat_input_x()
 {
 	return ui_edges().left + CHAT_INPUT_X();

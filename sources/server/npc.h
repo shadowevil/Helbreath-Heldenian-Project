@@ -1,5 +1,3 @@
-// npc.h: interface for the CNpc class.
-
 #pragma once
 
 
@@ -50,7 +48,6 @@ public:
 	CNpc(const char * name5);
 	virtual ~CNpc();
 
-	// Auras
 	char m_magic_config_list[100];
 
 	char  m_npc_name[hb::shared::limits::NpcNameLen];
@@ -136,12 +133,6 @@ public:
 	int   m_ai_level;
 
 	int   m_attack_range;
-	/*
-		AI-Level 
-			1: ���� �ൿ 
-			2: �������� ���� ���� ��ǥ���� ���� 
-			3: ���� ��ȣ���� ��ǥ�� ���� ���ݴ�󿡼�? ���� 
-	*/
 	int   m_attack_count;
 	bool  m_is_killed;
 	bool  m_is_unsummoned;
@@ -154,21 +145,11 @@ public:
 	int   m_item_ratio;
 	int   m_assigned_item;
 
+	/// Special ability id: 0 none, 1 penetrating invisibility, 2 breaking magic protection, 3 absorbing physical damage,
+	/// 4 absorbing magical damage, 5 poisonous, 6 extremely poisonous, 7 explosive, 8 hi-explosive.
+	/// Ids above 60 (61, 62) are player-side flags the combat code sets on the attacker; an NPC's effect table ignores them.
 	char  m_special_ability;
 
-									/*
-case 0: break;
-case 1:  "Penetrating Invisibility"
-case 2:  "Breaking Magic Protection"
-case 3:  "Absorbing Physical Damage"
-case 4:  "Absorbing Magical Damage"
-case 5:  "Poisonous"
-case 6:  "Extremely Poisonous"
-case 7:  "Explosive"
-case 8:  "Hi-Explosive" 
-
- ���� �� ���� 60���� ũ�� NPC�� ȿ���ʹ� �����ϹǷ� �����Ѵ�.
-									*/
 
 	int	  m_build_count;			// ?      .  m_min_bravery.
 	int   m_mana_stock;

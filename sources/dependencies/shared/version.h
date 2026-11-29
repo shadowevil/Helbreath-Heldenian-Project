@@ -16,8 +16,9 @@
 // writes into each project's untracked build folder before every compile. Only version.cpp reads it.
 namespace hb::shared::version
 {
-	// The independently versioned parts. Each has its own hand-assigned release; there is no umbrella
-	// project version.
+	/// <summary>The independently versioned parts.</summary>
+	/// <tags>versioning, client release, server release, sql release</tags>
+	/// <remarks>Each has its own hand-assigned release; there is no umbrella project version.</remarks>
 	enum class component
 	{
 		client, // the game client and its assets
@@ -25,7 +26,8 @@ namespace hb::shared::version
 		sql,    // the databases: schema, migrations and seed data
 	};
 
-	// alpha while major systems change, beta for testing and polish, stable (no suffix) from 1.0.0.
+	/// <summary>alpha while major systems change, beta for testing and polish, stable (no suffix) from 1.0.0.</summary>
+	/// <tags>versioning, alpha, beta, release maturity</tags>
 	enum class maturity
 	{
 		alpha,
@@ -33,7 +35,9 @@ namespace hb::shared::version
 		stable,
 	};
 
-	// Major for overhauls, Minor for additions, Patch for fixes. Never incremented automatically.
+	/// <summary>Major for overhauls, Minor for additions, Patch for fixes.</summary>
+	/// <tags>versioning, semver, release numbers</tags>
+	/// <remarks>Never incremented automatically.</remarks>
 	struct release
 	{
 		int major = 0;
@@ -67,8 +71,10 @@ namespace hb::shared::version
 		}
 	}
 
-	// The environment a binary was built for. DEV is daily work; TEST and PROD need a clean tree, the
-	// Release configuration and an explicit fresh-source assertion (gen_build_id.py enforces all three).
+	/// <summary>The environment a binary was built for.</summary>
+	/// <tags>environments, dev, test, prod, release channel</tags>
+	/// <remarks>DEV is daily work; TEST and PROD need a clean tree, the Release configuration and an explicit fresh-source
+	/// assertion (gen_build_id.py enforces all three).</remarks>
 	enum class channel
 	{
 		dev,
@@ -78,34 +84,45 @@ namespace hb::shared::version
 
 	[[nodiscard]] channel build_channel();
 
-	// "DEV" / "TEST" / "PROD". PROD omits its label from the displayed version but still reports it here.
+	/// <summary>"DEV" / "TEST" / "PROD".</summary>
+	/// <tags>environments, dev, test, prod</tags>
+	/// <remarks>PROD omits its label from the displayed version but still reports it here.</remarks>
 	[[nodiscard]] std::string_view channel_name();
 
-	// Build ID halves, each 0-65535. One build has one source state, so every component shares them.
+	/// <summary>Build ID halves, each 0-65535.</summary>
+	/// <tags>build id, generated header, login gate</tags>
+	/// <remarks>One build has one source state, so every component shares them.</remarks>
 	[[nodiscard]] std::uint16_t build_id_high();
 	[[nodiscard]] std::uint16_t build_id_low();
 
 	// (high << 16) | low: the form the Build ID takes on the wire.
 	[[nodiscard]] std::uint32_t build_id_value();
 
-	// "41279+37580"
+	/// <summary>"41279+37580".</summary>
+	/// <tags>build id, generated, version display</tags>
 	[[nodiscard]] std::string_view build_id();
 
-	// True when the Build ID came from HEAD alone; false for a dirty DEV tree, whose id is a reproducible
-	// fingerprint of the working state that cannot be resolved back to a commit.
+	/// <summary>True when the Build ID came from HEAD alone; false for a dirty DEV tree, whose id is a reproducible fingerprint
+	/// of the working state that cannot be resolved back to a commit.</summary>
+	/// <tags>build id, dirty tree, git</tags>
 	[[nodiscard]] bool source_clean();
 
-	// Full sha of the commit the build started from. Authoritative, unlike the 8-hex Build ID.
+	/// <summary>Full sha of the commit the build started from.</summary>
+	/// <tags>git commit, build provenance</tags>
+	/// <remarks>Authoritative, unlike the 8-hex Build ID.</remarks>
 	[[nodiscard]] std::string_view commit_sha();
 
-	// "0.2.52-alpha" for the named component.
+	/// <summary>"0.2.52-alpha" for the named component.</summary>
+	/// <tags>release number, version display</tags>
 	[[nodiscard]] std::string_view release_version(component which);
 
-	// The canonical full form, e.g. "0.2.52-alpha:DEV.41279+37580" (PROD: "0.2.52-alpha:41279+37580").
+	/// <summary>The canonical full form, e.g. "0.2.52-alpha:DEV.41279+37580" (PROD: "0.2.52-alpha:41279+37580").</summary>
+	/// <tags>version string, login screen, build id</tags>
 	[[nodiscard]] std::string_view version_string(component which);
 
-	// The pair players see: "Version 0.2.52-alpha" for a component, and the build line they all share,
-	// "Build 41279+37580".
+	/// <summary>The pair players see: "Version 0.2.52-alpha" for a component, and the build line they all share, "Build
+	/// 41279+37580".</summary>
+	/// <tags>player-facing version, login screen</tags>
 	[[nodiscard]] std::string_view player_version_line(component which);
 	[[nodiscard]] std::string_view player_build_line();
 
@@ -125,9 +142,10 @@ namespace hb::shared::version
 	inline constexpr bool build_gate_enforced = false;
 #endif
 
-	// The per-release secret a Release client and server share; 0 in Debug. It only keys the build proof.
-	// Never send or log it. It sits in plain form in the binary: it keeps builds in step, it is not
-	// anti-tamper.
+	/// <summary>The per-release secret a Release client and server share; 0 in Debug.</summary>
+	/// <tags>release seed, build proof, secret, anti-cheat</tags>
+	/// <remarks>It only keys the build proof. Never send or log it. It sits in plain form in the binary: it keeps builds in step,
+	/// it is not anti-tamper.</remarks>
 	[[nodiscard]] std::uint64_t release_seed();
 
 	// 128 bits: far past guessing within one window, and half the wire cost of the full digest.
@@ -145,8 +163,9 @@ namespace hb::shared::version
 	// (2: the channel joined the message).
 	inline constexpr std::string_view build_proof_domain_tag = "HB-BUILD-PROOF-2";
 
-	// Who built a client, the clock window its proof is for, and the proof. 24 bytes on the wire:
-	// u32 build_id LE, u32 window LE, 16 proof bytes.
+	/// <summary>Who built a client, the clock window its proof is for, and the proof.</summary>
+	/// <tags>login gate, handshake, anti-cheat</tags>
+	/// <remarks>24 bytes on the wire: u32 build_id LE, u32 window LE, 16 proof bytes.</remarks>
 	struct client_build_token
 	{
 		std::uint32_t build_id = 0;
@@ -157,8 +176,9 @@ namespace hb::shared::version
 	};
 	inline constexpr std::size_t client_build_token_size = 24;
 
-	// What a token is made with and checked against.
-	// A channel mismatch is caught by the proof itself: both sides sign with their own channel.
+	/// <summary>What a token is made with and checked against.</summary>
+	/// <tags>login gate, release seed</tags>
+	/// <remarks>A channel mismatch is caught by the proof itself: both sides sign with their own channel.</remarks>
 	struct build_identity
 	{
 		std::uint32_t build_id = 0;
@@ -166,22 +186,26 @@ namespace hb::shared::version
 		version::channel channel = version::channel::dev;
 	};
 
-	// This binary's own identity (build_id_value(), release_seed(), build_channel()).
+	/// <summary>This binary's own identity (build_id_value(), release_seed(), build_channel()).</summary>
+	/// <tags>release seed, anti-cheat</tags>
 	[[nodiscard]] build_identity local_build_identity();
 
-	// unix_seconds / build_proof_window_seconds, from the local clock.
+	/// <summary>unix_seconds / build_proof_window_seconds, from the local clock.</summary>
+	/// <tags>clock skew, time window, anti-cheat</tags>
 	[[nodiscard]] std::uint32_t current_build_window();
 
-	// The first build_proof_bytes of HMAC-SHA256(key = seed LE,
-	// domain tag || channel id (1 byte) || build_id LE || window LE || request_msg_id LE).
+	/// <summary>The first build_proof_bytes of HMAC-SHA256(key = seed LE, domain tag || channel id (1 byte) || build_id LE ||
+	/// window LE || request_msg_id LE).</summary>
+	/// <tags>hmac, domain tag, anti-cheat</tags>
 	[[nodiscard]] build_proof compute_build_proof(const build_identity& identity, std::uint32_t window,
 		std::uint32_t request_msg_id);
 
 	[[nodiscard]] client_build_token make_build_token(const build_identity& identity, std::uint32_t window,
 		std::uint32_t request_msg_id);
 
-	// The client's helper: this binary's token for a request, at the local window plus `window_offset`
-	// (the server's window minus ours, learned from a clock_skew reply; 0 until then).
+	/// <summary>The client's helper: this binary's token for a request, at the local window plus `window_offset` (the server's
+	/// window minus ours, learned from a clock_skew reply; 0 until then).</summary>
+	/// <tags>handshake, clock skew, login</tags>
 	[[nodiscard]] client_build_token make_build_token(std::uint32_t request_msg_id, std::int32_t window_offset = 0);
 
 	// The largest clock offset a client will adopt from a clock_skew reply: 1440 windows, 24 hours, which
@@ -190,12 +214,14 @@ namespace hb::shared::version
 	// bound of its own: it admits only its own window plus or minus build_proof_window_tolerance.
 	inline constexpr std::int64_t max_build_window_offset = 1440;
 
-	// The window_offset to retry with after a clock_skew reply carrying `server_window`
-	// (server_window - current_build_window()), or nullopt when it is past max_build_window_offset.
+	/// <summary>The window_offset to retry with after a clock_skew reply carrying `server_window` (server_window -
+	/// current_build_window()), or nullopt when it is past max_build_window_offset.</summary>
+	/// <tags>clock skew, build proof, login retry</tags>
 	[[nodiscard]] std::optional<std::int32_t> learn_window_offset(std::uint32_t server_window);
 
-	// Which check a token failed. absent / build_differs / proof_differs mean "version mismatch";
-	// window_skew means "clock skew" and its reply carries the server's window so the client can retry.
+	/// <summary>Which check a token failed. absent / build_differs / proof_differs mean "version mismatch"; window_skew means
+	/// "clock skew" and its reply carries the server's window so the client can retry.</summary>
+	/// <tags>login gate, version mismatch, clock skew</tags>
 	enum class build_check_result : std::uint8_t
 	{
 		admitted,
@@ -214,13 +240,16 @@ namespace hb::shared::version
 		[[nodiscard]] bool clock_skew() const { return result == build_check_result::window_skew; }
 	};
 
-	// The gate, in its fixed order: absent or another Build ID, then the window, then a constant-time proof
-	// compare for THEIR window and the request. Admits everything when not enforced.
+	/// <summary>The gate, in its fixed order: absent or another Build ID, then the window, then a constant-time proof compare for
+	/// THEIR window and the request.</summary>
+	/// <tags>login gate, constant time, anti-cheat</tags>
+	/// <remarks>Admits everything when not enforced.</remarks>
 	[[nodiscard]] build_check check_build_token(const std::optional<client_build_token>& theirs,
 		std::uint32_t request_msg_id, const build_identity& ours, std::uint32_t our_window, bool enforced);
 
-	// For a warning log line: which check failed, the window delta, and THEIR Build ID only when it
-	// differs. Never a seed or a proof.
+	/// <summary>For a warning log line: which check failed, the window delta, and THEIR Build ID only when it differs.</summary>
+	/// <tags>login gate, refusal log, security log</tags>
+	/// <remarks>Never a seed or a proof.</remarks>
 	[[nodiscard]] std::string describe_build_refusal(const std::optional<client_build_token>& theirs,
 		const build_check& check);
 

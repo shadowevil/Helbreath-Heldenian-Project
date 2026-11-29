@@ -98,12 +98,10 @@ bool Screen_OnGame::item_use_ready() const
 
 void Screen_OnGame::on_initialize()
 {
-    // Create the player
     Screen_OnGame::create_player();
     m_game->m_player = s_player.get();
     combat_system::get().set_player(*s_player);
 
-    // Reset CGame-level state
     m_game->m_check_connection_time = 0;
     m_game->m_Camera.set_shake(0);
 
@@ -135,7 +133,6 @@ void Screen_OnGame::on_initialize()
 
     teleport_manager::get().reset();
 
-    // Reset gameplay state (now on Screen_OnGame)
     m_is_get_pointing_mode = false;
     m_wait_for_new_click = false;
     m_magic_cast_time = 0;
@@ -203,11 +200,9 @@ void Screen_OnGame::on_initialize()
     m_gizon_item_upgrade_left = 0;
 
 
-    // Copy session identity into the player
     s_player->m_player_name = m_game->m_selected_char_name;
     s_player->m_level = m_game->m_selected_char_level;
 
-    // Create dialog box manager — owned by this screen
     m_dialog_box_manager = std::make_unique<DialogBoxManager>(*m_game, *s_player);
     m_dialog_box_manager->initialize_dialog_boxes();
 
@@ -261,7 +256,6 @@ void Screen_OnGame::on_uninitialize()
 
 bool Screen_OnGame::on_text_input(uint32_t codepoint)
 {
-    // Auto-activate chat on printable keypress when toggle-to-chat is disabled
     if (!text_input_manager::get().is_active()
         && !config_manager::get().is_toggle_to_chat_enabled()
         && GameModeManager::get_active_overlay() == nullptr
@@ -305,13 +299,11 @@ void Screen_OnGame::on_update()
 
     m_game->m_cur_time = GameClock::get_time_ms();
 
-    // Sync manager singletons with game state
     audio_manager::get().set_listener_position(m_game->m_player->m_player_x, m_game->m_player->m_player_y);
 
     // Pump CControls input for text_input_manager (before Enter key handling)
     text_input_manager::get().update(m_time);
 
-    // Enter key handling
     if (hb::shared::input::is_key_pressed(KeyCode::Enter) == true)
     {
         if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal) == true) && (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::input) && (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ItemDropExternal)) {
@@ -509,7 +501,6 @@ void Screen_OnGame::on_update()
         }
     }
 
-    // Calculate viewport tile coordinates
     m_pivot_x = m_game->m_map_data->m_pivot_x;
     m_pivot_y = m_game->m_map_data->m_pivot_y;
     val = m_game->m_Camera.get_x() - (m_pivot_x * 32);
@@ -519,7 +510,6 @@ void Screen_OnGame::on_update()
     m_sDivY = val / 32;
     m_sModY = val % 32;
 
-    // Logout countdown
     if (m_logout_count > 0) {
         if ((m_time - m_logout_count_time) > 1000) {
             m_logout_count--;
@@ -539,7 +529,6 @@ void Screen_OnGame::on_update()
         return;
     }
 
-    // Restart countdown
     if (m_game->m_restart_count > 0) {
         if ((m_time - m_game->m_restart_count_time) > 1000) {
             m_game->m_restart_count--;
@@ -559,7 +548,6 @@ void Screen_OnGame::on_update()
         return;
     }
 
-    // update frame counters and process commands
     m_game->m_map_data->object_frame_counter(m_game->m_player->m_player_name, m_game->m_Camera.get_x(), m_game->m_Camera.get_y());
     if (m_game->m_effect_manager) m_game->m_effect_manager->update();
     // The action controller ends locks from its own timeline and the shared action table (HH-0133); the
@@ -588,7 +576,6 @@ void Screen_OnGame::on_update()
 
 void Screen_OnGame::on_render()
 {
-    // update all dialog boxes first (before drawing)
     m_game->get_dialog_box_manager().update_all();
 
     // update entity motion interpolation for all tiles, at the time this frame is expected on screen (HH-0140 G3 S2):
@@ -622,7 +609,6 @@ void Screen_OnGame::on_render()
         }
         m_game->m_Camera.snap_to(camX, camY);
 
-        // Recalculate viewport to match snapped camera
         int val = m_game->m_Camera.get_x() - (m_pivot_x * 32);
         m_sDivX = val / 32;
         m_sModX = val % 32;
@@ -733,7 +719,6 @@ void Screen_OnGame::on_render()
     // Chat bubbles and damage numbers join the names already queued by draw_objects
     m_floating_text.queue_visible(-100, 0, LOGICAL_WIDTH(), LOGICAL_HEIGHT(), m_world_overlay);
 
-    // Apocalypse map effects
     if (m_game->m_map_index == 26) {
         m_game->m_effect_sprites[89]->draw(1296 - m_game->m_Camera.get_x(), 1283 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
         m_game->m_effect_sprites[89]->draw(1520 - m_game->m_Camera.get_x(), 1123 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
@@ -748,7 +733,6 @@ void Screen_OnGame::on_render()
         m_game->m_effect_sprites[89]->draw(1648 - m_game->m_Camera.get_x(), 3913 - m_game->m_Camera.get_y(), m_game->m_entity_state.m_effect_frame % 12, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
     }
 
-    // Apocalypse gate
     if ((m_gate_posit_x >= m_game->m_Camera.get_x() / 32) && (m_gate_posit_x <= m_game->m_Camera.get_x() / 32 + VIEW_TILE_WIDTH())
         && (m_gate_posit_y >= m_game->m_Camera.get_y() / 32) && (m_gate_posit_y <= m_game->m_Camera.get_y() / 32 + VIEW_TILE_HEIGHT())) {
         m_game->m_effect_sprites[101]->draw(m_gate_posit_x * 32 - m_game->m_Camera.get_x() - 96, m_gate_posit_y * 32 - m_game->m_Camera.get_y() - 69, m_game->m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
@@ -767,7 +751,6 @@ void Screen_OnGame::on_render()
     if (!m_ground_item_tooltip.empty())
         m_ground_item_tooltip.draw(m_sMsX, m_sMsY + 25, m_game->m_Renderer);
 
-    // UI rendering
     FrameTiming::begin_profile(ProfileStage::DrawDialogs);
     m_game->get_dialog_box_manager().draw_all();
     FrameTiming::end_profile(ProfileStage::DrawDialogs);
@@ -781,7 +764,6 @@ void Screen_OnGame::on_render()
 
     event_list_manager::get().show_events(m_game->m_cur_time);
 
-    // Item tooltip on cursor
     short tooltip_item_id = CursorTarget::get_selected_id();
     if ((CursorTarget::GetSelectedType() == SelectedObjectType::Item) &&
         (tooltip_item_id >= 0) && (tooltip_item_id < hb::shared::limits::MaxItems) &&
@@ -797,7 +779,6 @@ void Screen_OnGame::on_render()
         m_game->m_effect_manager->add_effect(EffectType::BUBBLES_DRUNK, m_game->m_Camera.get_x() + rand() % LOGICAL_MAX_X(), m_game->m_Camera.get_y() + rand() % LOGICAL_MAX_Y(), 0, 0, -1 * (rand() % 80), 1);
     }
 
-    // Heldenian tower count
     if ((m_heldenian_aresden_left_tower != -1) && (m_game->m_cur_location.starts_with("BtField"))) {
         std::string G_cTxt;
         const int text_x = hb::client::ui_edges().left + 10;
@@ -854,7 +835,6 @@ void Screen_OnGame::render_item_tooltip()
     else
         tooltip.add_line(itemInfo.name, GameColors::UIWhite);
 
-    // 2. Classification
     if (cfg->m_armor_class == armor_class::clothing)
     {
         const char* slot = equip_pos_name(cfg->get_equip_pos());
@@ -895,7 +875,6 @@ void Screen_OnGame::render_item_tooltip()
     }
 
     // 3. Base combat stats with inline modifiers
-    // Collect inline modifiers from effects
     std::string damage_mod_str;
     std::string defense_mod_str;
     std::string weight_mod_str;
@@ -929,7 +908,6 @@ void Screen_OnGame::render_item_tooltip()
     if (!defense_mod_str.empty()) defense_mod_str += ")";
     if (!weight_mod_str.empty()) weight_mod_str += ")";
 
-    // Weapon damage
     if (cfg->get_equip_pos() == EquipPos::RightHand || cfg->get_equip_pos() == EquipPos::TwoHand)
     {
         auto range = cfg->get_damage_range();
@@ -939,7 +917,6 @@ void Screen_OnGame::render_item_tooltip()
         else
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
-    // Shield/armor defense
     else if (cfg->is_armor() || cfg->get_equip_pos() == EquipPos::LeftHand)
     {
         G_cTxt = std::format("Defence: +{}%", cfg->m_item_effect_value1);
@@ -949,7 +926,6 @@ void Screen_OnGame::render_item_tooltip()
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
-    // 4. Standalone bonuses
     for (const auto& eff : itemInfo.effects)
     {
         if (eff.category != effect_category::standalone) continue;
@@ -960,7 +936,6 @@ void Screen_OnGame::render_item_tooltip()
             tooltip.add_dual_line(eff.label, GameColors::InfoGrayLight, eff.value, GameColors::UIItemName_Special);
     }
 
-    // 5. Consumable info — HP/MP/SP potions and food
     auto effectType = cfg->get_item_effect_type();
     if (effectType == ItemEffectType::HP)
     {
@@ -987,7 +962,6 @@ void Screen_OnGame::render_item_tooltip()
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
-    // 6. Requirements
     if (cfg->m_level_requirement != 0)
     {
         G_cTxt = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, cfg->m_level_requirement);
@@ -1031,7 +1005,6 @@ void Screen_OnGame::render_item_tooltip()
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
-    // 8. Durability / Usages
     if (is_equippable)
     {
         if (!durability_mod_str.empty())
@@ -1056,7 +1029,6 @@ void Screen_OnGame::render_item_tooltip()
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
-    // 9. Stack count
     if (cfg->is_stackable())
     {
         auto count = std::count_if(m_game->m_player->m_item_list.begin(), m_game->m_player->m_item_list.end(),
@@ -1074,11 +1046,8 @@ void Screen_OnGame::render_item_tooltip()
     tooltip.draw(m_sMsX, m_sMsY + 25, m_game->m_Renderer);
 }
 
-//=============================================================================
-// draw_spell_target_overlay - Debug overlay showing spell AoE tiles (DEBUG ONLY)
-// Draws faint blue outlines on tiles that would be affected by the current spell
-// while the player is in targeting mode (m_is_get_pointing_mode).
-//=============================================================================
+/// <summary>Debug only: draws faint blue outlines on the tiles the current spell would affect while the player is in targeting mode (m_is_get_pointing_mode).</summary>
+/// <tags>spell, targeting, area of effect, debug overlay</tags>
 void Screen_OnGame::draw_spell_target_overlay()
 {
 #ifndef _DEBUG
@@ -1097,7 +1066,6 @@ void Screen_OnGame::draw_spell_target_overlay()
     int casterX = m_game->m_player->m_player_x;
     int casterY = m_game->m_player->m_player_y;
 
-    // Mouse world tile (same formula as command_processor call on line 383)
     int targetX = ((m_sDivX + m_pivot_x) * 32 + m_sModX + pick_mouse_x() - 17) / 32 + 1;
     int targetY = ((m_sDivY + m_pivot_y) * 32 + m_sModY + pick_mouse_y() - 17) / 32 + 1;
 
@@ -1127,11 +1095,9 @@ void Screen_OnGame::draw_spell_target_overlay()
 #endif
 }
 
-//=============================================================================
-// draw_tile_grid - Simple dark grid lines showing tile boundaries (DEBUG ONLY)
-// Enabled via F12 > Graphics > Tile Grid toggle
-// Called BEFORE objects so it appears below entities
-//=============================================================================
+/// <summary>Debug only: draws dark grid lines on the tile boundaries; toggled in F12 > Graphics > Tile Grid.</summary>
+/// <tags>tile grid, debug overlay</tags>
+/// <remarks>Called before the objects so the grid appears below entities.</remarks>
 void Screen_OnGame::draw_tile_grid()
 {
 #ifndef _DEBUG
@@ -1146,7 +1112,6 @@ void Screen_OnGame::draw_tile_grid()
     int screenW = LOGICAL_WIDTH();
     int screenH = LOGICAL_HEIGHT();
 
-    // draw dark gray grid lines (subtle)
     hb::shared::render::Color gridColor(40, 40, 40, static_cast<uint8_t>(GRID_ALPHA * 255));
     for (int x = -m_sModX + HALF_TILE; x <= screenW; x += TILE_SIZE) {
         m_game->m_Renderer->draw_line(x, 0, x, screenH, gridColor);
@@ -1157,10 +1122,8 @@ void Screen_OnGame::draw_tile_grid()
 #endif
 }
 
-//=============================================================================
-// draw_patching_grid - Debug grid with direction zone colors (DEBUG ONLY)
-// Enabled via F12 > Graphics > Patching Grid toggle
-//=============================================================================
+/// <summary>Debug only: draws a grid coloured by direction zone; toggled in F12 > Graphics > Patching Grid.</summary>
+/// <tags>patching grid, direction, debug overlay</tags>
 void Screen_OnGame::draw_patching_grid()
 {
 #ifndef _DEBUG
@@ -1188,13 +1151,11 @@ void Screen_OnGame::draw_patching_grid()
         short absX = (dx < 0) ? -dx : dx;
         short absY = (dy < 0) ? -dy : dy;
 
-        // Cardinal directions
         if (absY == 0) return (dx > 0) ? 3 : 7;  // E or W
         if (absX == 0) return (dy < 0) ? 1 : 5;  // N or S
         if (absY >= absX * 3) return (dy < 0) ? 1 : 5;  // N or S zone
         if (absX >= absY * 4) return (dx > 0) ? 3 : 7;  // E or W zone
 
-        // Diagonal fallback
         if (dx > 0 && dy < 0) return 2;  // NE
         if (dx > 0 && dy > 0) return 4;  // SE
         if (dx < 0 && dy > 0) return 6;  // SW
@@ -1233,7 +1194,6 @@ void Screen_OnGame::draw_patching_grid()
         }
     }
 
-    // draw subtle dark grid lines over the colored zones
     hb::shared::render::Color overlayGridColor(20, 20, 20, static_cast<uint8_t>(0.35f * 255));
     for (int x = -m_sModX + HALF_TILE; x <= screenW; x += TILE_SIZE) {
         m_game->m_Renderer->draw_line(x, 0, x, screenH, overlayGridColor);

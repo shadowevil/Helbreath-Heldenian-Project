@@ -27,25 +27,28 @@ enum class BlendMode : uint8_t
 	Additive    // Additive blending (glow effects)
 };
 
-// Sampling of a texture loaded with IRenderer::create_texture_from_file.
-// smooth: bilinear with mipmaps (scaled art). nearest: no filtering and no mipmaps, so stretched
-// 1 px rows and 9-slice edges stay sharp and atlas neighbours never bleed in (pixel-art kits).
+/// <summary>Sampling of a texture loaded with IRenderer::create_texture_from_file. smooth: bilinear with mipmaps (scaled art).
+/// nearest: no filtering and no mipmaps, so stretched 1 px rows and 9-slice edges stay sharp and atlas neighbours
+/// never bleed in (pixel-art kits).</summary>
+/// <tags>texture sampling, mipmaps, bilinear, pixel art</tags>
 enum class texture_filter : uint8_t
 {
 	smooth,
 	nearest
 };
 
-// Colour and blend of an IRenderer::draw_texture_region call. The colour multiplies every texel
-// (white = unchanged; tint white masks, not black ones) and its alpha multiplies the draw's alpha.
-// Alpha blending draws over the target; additive adds texel * colour * alpha to it.
+/// <summary>Colour and blend of an IRenderer::draw_texture_region call.</summary>
+/// <tags>vertex colour, blend, tint, ui art</tags>
+/// <remarks>The colour multiplies every texel (white = unchanged; tint white masks, not black ones) and its alpha multiplies
+/// the draw's alpha. Alpha blending draws over the target; additive adds texel * colour * alpha to it.</remarks>
 struct draw_tint
 {
 	Color color = Color::White();
 	BlendMode blend = BlendMode::Alpha;
 };
 
-// The window's visible area in UI units (IRenderer::get_screen_extent); fractional in stretch
+/// <summary>The window's visible area in UI units (IRenderer::get_screen_extent); fractional in stretch.</summary>
+/// <tags>screen space, window area, letterbox, ui units</tags>
 struct screen_extent
 {
 	float x = 0.0f;
@@ -54,22 +57,25 @@ struct screen_extent
 	float height = 0.0f;
 };
 
-// Window pixel of UI unit 0 (IRenderer::ui_origin); fractional when the UI rect is centred on an odd leftover
+/// <summary>Window pixel of UI unit 0 (IRenderer::ui_origin); fractional when the UI rect is centred on an odd leftover.</summary>
+/// <tags>pixel snapping, ui origin, crisp rendering</tags>
 struct pixel_origin
 {
 	float x = 0.0f;
 	float y = 0.0f;
 };
 
-// A UI position (unit) snapped to a whole window pixel: a unit lands at origin + unit * scale, so round that
-// sum, not the unit alone. origin is ui_origin().x or .y, scale is ui_scale().
+/// <summary>A UI position (unit) snapped to a whole window pixel: a unit lands at origin + unit * scale, so round that sum,
+/// not the unit alone. origin is ui_origin().x or .y, scale is ui_scale().</summary>
+/// <tags>pixel snapping, crisp, ui scale</tags>
 inline float snap_to_pixel(float unit, float origin, float scale)
 {
 	return (std::round(origin + unit * scale) - origin) / scale;
 }
 
-// A source image of art_w x art_h pixels fitted to cover an extent, centred (the overflow is cropped):
-// UI units = origin + art pixels * scale
+/// <summary>A source image of art_w x art_h pixels fitted to cover an extent, centred (the overflow is cropped): UI units =
+/// origin + art pixels * scale.</summary>
+/// <tags>cover fit, crop, background art, ui scale</tags>
 struct art_fit
 {
 	float scale = 1.0f;

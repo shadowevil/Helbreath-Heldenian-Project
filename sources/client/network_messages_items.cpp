@@ -241,9 +241,7 @@ namespace NetworkMessageHandlers {
 		uint16_t weight = pkt->weight;
 		char item_color = static_cast<char>(pkt->item_color);
 		short special_ev2 = static_cast<short>(pkt->spec_value2);
-		// Attribute fields loaded directly from pkt via load_attributes_from
 
-		// One chat message for the entire batch
 		std::string txt;
 		{
 			hb::shared::item::item_instance_data idata;
@@ -420,7 +418,6 @@ namespace NetworkMessageHandlers {
 		else if (cfg) {
 			auto eff = cfg->get_item_effect_type();
 			if (eff == ItemEffectType::HP || eff == ItemEffectType::SP || eff == ItemEffectType::MP || eff == ItemEffectType::HPStock) {
-				// Food/drink items — show eating message and sound
 				if (is_use_item_result == true) {
 					txt = std::format(NOTIFYMSG_ITEMDEPlETED_ERASEITEM4, itemInfo3.name.c_str());
 					if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 3))
@@ -430,7 +427,6 @@ namespace NetworkMessageHandlers {
 				}
 			}
 			else if (cfg->get_item_type() == item_type::consumable || cfg->get_item_sub_type() == item_sub_type::target) {
-				// Generic consumable or target-use item — show destroyed message
 				if (is_use_item_result == true) {
 					txt = std::format(NOTIFYMSG_ITEMDEPlETED_ERASEITEM3, itemInfo3.name.c_str());
 				}
@@ -847,7 +843,6 @@ namespace NetworkMessageHandlers {
 
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Exchange, 1, 0, 0, 0);
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
-		// initialize all exchange slots
 		for (int j = 0; j < 8; j++)
 		{
 			exDlg->m_slots[j].v1 = -1;
@@ -926,7 +921,6 @@ namespace NetworkMessageHandlers {
 	{
 		game->add_event_list(NOTIFY_MSG_HANDLER65, 10);
 		game->add_event_list(NOTIFY_MSG_HANDLER66, 10);
-		// Bank dialog Box
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 

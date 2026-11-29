@@ -22,23 +22,22 @@ namespace hb::shared::text {
 class SFMLTextRenderer : public ITextRenderer
 {
 public:
-    // Text draws to the renderer's current target (world target or window), never a fixed one
+    /// <summary>Text draws to the renderer's current target (world target or window), never a fixed one.</summary>
     explicit SFMLTextRenderer(SFMLRenderer* renderer);
     ~SFMLTextRenderer() override = default;
 
-    // Font loading - client calls these to set up fonts
     bool LoadFontFromFile(const char* fontPath) override;
 
-    // Font configuration
     void SetFontSize(int size) override;
     bool IsFontLoaded() const override;
 
-    // Text measurement (fontSize: 0 = use default)
+    /// <summary>Text measurement (fontSize: 0 = use default).</summary>
+    /// <tags>text width, layout, font size</tags>
     TextMetrics measure_text(const char* text, int fontSize = 0) const override;
     int get_fitting_char_count(const char* text, int maxWidth, int fontSize = 0) const override;
     int get_line_height(int fontSize = 0) const override;
 
-    // Drawing (fontSize: 0 = use default, nonzero = per-call override)
+    /// <summary>Drawing (fontSize: 0 = use default, nonzero = per-call override).</summary>
     void draw_text(int x, int y, const char* text, const hb::shared::render::Color& color,
                   int fontSize = 0, bool bold = false) override;
     void draw_text_aligned(int x, int y, int width, int height, const char* text, const hb::shared::render::Color& color,
@@ -49,7 +48,6 @@ public:
                                   const hb::shared::render::Color& color, Align alignment = Align::TopLeft,
                                   int fontSize = 0, bool bold = false) override;
 
-    // Styled runs in extra faces
     int load_face(const char* path, bool smooth = true) override;
     ink_box measure_run(const char* text, const text_run& run) const override;
     void draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
@@ -59,14 +57,13 @@ public:
     hb::shared::render::ITexture* bake_glow(const char* text, const text_run& run,
                                             const hb::shared::render::Color& color, int dilate, float blur) override;
 
-    // Pixel faces (TTF recreations of bitmap fonts)
     int load_pixel_face(const char* path, int pixel_size) override;
     int measure_pixel_run(const char* text, const pixel_run& run) const override;
     ink_box measure_pixel_ink(const char* text, const pixel_run& run) const override;
     void draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
                         const hb::shared::render::Color& color, hb::shared::render::BlendMode blend) override;
 
-    // Batching (no-op for SFML, no DC acquisition needed)
+    /// <summary>Batching (no-op for SFML, no DC acquisition needed).</summary>
     void begin_batch() override;
     void end_batch() override;
 
@@ -100,44 +97,50 @@ private:
         std::array<pixel_glyph, pixel_glyph_count> glyphs;
     };
 
-    // The face for a pixel run's face id, or nullptr when it is not loaded
+    /// <summary>The face for a pixel run's face id, or nullptr when it is not loaded.</summary>
     const pixel_face* pixel_face_at(int face_id) const;
-    // The glyph for a byte, or nullptr for a space, a byte outside ' '..'~' or a character the face lacks
+    /// <summary>The glyph for a byte, or nullptr for a space, a byte outside ' '..'~' or a character the face lacks.</summary>
     static const pixel_glyph* pixel_glyph_for(const pixel_face& face, char c);
-    // Lay out a pixel run: visit(c, glyph, pen) for each glyph at its pen position (logical px from the run's
-    // start); a space or anything without a glyph advances run.space_advance. Returns the run's width.
+    /// <summary>Lay out a pixel run: visit(c, glyph, pen) for each glyph at its pen position (logical px from the run's
+    /// start); a space or anything without a glyph advances run.space_advance.</summary>
+    /// <tags>pixel font, layout, pen position</tags>
+    /// <remarks>Returns the run's width.</remarks>
     template <typename Visit>
     static int for_each_pixel_glyph(const pixel_face& face, const char* text, const pixel_run& run, Visit visit);
 
-    // The font for a run's face id, or nullptr when it is not loaded
+    /// <summary>The font for a run's face id, or nullptr when it is not loaded.</summary>
     const sf::Font* face_font(int face_id) const;
 
-    // A run laid out at its logical pixel size, tracking applied
+    /// <summary>A run laid out at its logical pixel size, tracking applied.</summary>
+    /// <tags>letter spacing, ttf run</tags>
     sf::Text make_run(const sf::Font& font, const sf::String& text, const text_run& run) const;
 
-    // (dx, dy) logical px as a logical shift of whole output pixels, added after the origin is snapped
+    /// <summary>(dx, dy) logical px as a logical shift of whole output pixels, added after the origin is snapped.</summary>
+    /// <tags>pixel snapping, text shadow offset</tags>
     sf::Vector2f output_shift(int dx, int dy) const;
 
-    // Load the bundled font (bundled_font_path)
     bool LoadDefaultFont();
 
-    // Resolve font size for a draw/measure call.
-    // 0 = use m_font_size (default), nonzero = apply GDI-2 adjustment.
-    // sf::Font lazily caches glyph pages per character size internally.
+    /// <summary>Resolve font size for a draw/measure call.</summary>
+    /// <remarks>0 = use m_font_size (default), nonzero = apply GDI-2 adjustment. sf::Font lazily caches glyph pages per
+    /// character size internally.</remarks>
     unsigned int resolve_font_size(int fontSize) const;
 
-    // The character size to rasterise a logical size at for a UI scale: the integer size near
-    // logical * scale whose reference-line width, in logical units, best matches the logical size's.
-    // Cached per font, size and scale (a session sees only a few scales).
+    /// <summary>The character size to rasterise a logical size at for a UI scale: the integer size near logical * scale whose
+    /// reference-line width, in logical units, best matches the logical size's.</summary>
+    /// <tags>ui scale, crisp text, integer font size</tags>
+    /// <remarks>Cached per font, size and scale (a session sees only a few scales).</remarks>
     unsigned int fitted_size(const sf::Font& font, unsigned int logical_size, float scale) const;
 
-    // Draw text laid out at logical size with its origin at a logical position. In screen space it is
-    // rasterised at the window's resolution (fitted_size, drawn at 1/scale on a whole-pixel origin);
-    // in the world pass, or at 1:1, it draws exactly as given.
+    /// <summary>Draw text laid out at logical size with its origin at a logical position.</summary>
+    /// <tags>crisp text, ui scale, output pixels</tags>
+    /// <remarks>In screen space it is rasterised at the window's resolution (fitted_size, drawn at 1/scale on a whole-pixel
+    /// origin); in the world pass, or at 1:1, it draws exactly as given.</remarks>
     void draw_at_output_resolution(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size,
                                    float x, float y, const sf::RenderStates& states = sf::RenderStates::Default,
                                    sf::Vector2f subpixel = {}) const;
-    // A bundled-font draw: draw_at_output_resolution twice, the second copy bundled_bold_dx to the right
+    /// <summary>A bundled-font draw: draw_at_output_resolution twice, the second copy bundled_bold_dx to the right.</summary>
+    /// <tags>bundled font, faux bold</tags>
     void draw_bundled(sf::RenderTarget& target, sf::Text& text, unsigned int logical_size, float x, float y,
                       sf::Vector2f shift) const;
 

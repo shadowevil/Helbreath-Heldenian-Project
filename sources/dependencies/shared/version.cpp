@@ -39,7 +39,8 @@ namespace hb::shared::version
 			"the release seed belongs to another channel");
 #endif
 
-		// Every displayed form is fixed for the life of the process, so each is built once.
+		/// <summary>Every displayed form is fixed for the life of the process, so each is built once.</summary>
+		/// <tags>version display, startup cache</tags>
 		struct version_text
 		{
 			std::string release;
@@ -82,7 +83,7 @@ namespace hb::shared::version
 			return value;
 		}
 
-		// One entry per component, in enum order; only the release half differs between them.
+		/// <summary>One entry per component, in enum order; only the release half differs between them.</summary>
 		const version_text& text(component which)
 		{
 			static const std::array<version_text, 3> texts{
@@ -90,7 +91,8 @@ namespace hb::shared::version
 			return texts[static_cast<std::size_t>(which)];
 		}
 
-		// Appends `value` little-endian, `byte_count` bytes of it.
+		/// <summary>Appends `value` little-endian, `byte_count` bytes of it.</summary>
+		/// <tags>build proof, serialization, little-endian</tags>
 		void append_le(std::vector<std::uint8_t>& out, std::uint64_t value, std::size_t byte_count)
 		{
 			for (std::size_t index = 0; index < byte_count; ++index)
@@ -99,8 +101,8 @@ namespace hb::shared::version
 			}
 		}
 
-		// Equal-time compare: the loop never stops early, so a forger learns nothing from how long a refusal
-		// took.
+		/// <summary>Equal-time compare: the loop never stops early, so a forger learns nothing from how long a refusal took.</summary>
+		/// <tags>build proof, timing attack, constant time, login gate</tags>
 		bool proofs_equal(const build_proof& first, const build_proof& second)
 		{
 			std::uint8_t difference = 0;

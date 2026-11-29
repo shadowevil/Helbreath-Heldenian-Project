@@ -51,8 +51,9 @@ struct action_handler
 	bool polymorph_ok;
 };
 
-// The row for an action id, or nullptr: ids with no row (ObjectDead, MsgType values, unknown ids) draw nothing, react
-// with nothing and are not refused to a polymorph.
+/// <summary>The row for an action id, or nullptr: ids with no row (ObjectDead, MsgType values, unknown
+/// ids) draw nothing, react with nothing and are not refused to a polymorph.</summary>
+/// <tags>action table, polymorph</tags>
 [[nodiscard]] const action_handler* find_handler(int action);
 
 } // namespace hb::client::action

@@ -31,7 +31,6 @@ using namespace hb::shared::item;
 using namespace hb::server::config;
 namespace sock = hb::shared::net::socket;
 extern char	G_cData50000[50000];
-//extern void PutLogList(char* cMsg);
 extern char G_cTxt[512];
 extern class CGame* G_pGame;
 
@@ -45,7 +44,7 @@ namespace
 {
 	namespace version = hb::shared::version;
 
-	// Why a login or enter-game request failed the version gate. An empty reason means it passed.
+	/// <summary>Why a login or enter-game request failed the version gate; an empty reason means it passed.</summary>
 	struct version_refusal
 	{
 		std::string reason;
@@ -55,9 +54,9 @@ namespace
 		[[nodiscard]] bool refused() const { return !reason.empty(); }
 	};
 
-	// The protocol must always match; the Build ID, clock window and proof are checked only where
-	// build_gate_enforced is on (Release), in check_build_token's fixed order with its constant-time proof
-	// compare. The proof signs the request's own header.msg_id, as the client does.
+	/// <summary>Checks a login or enter-game request against the version gate and returns the refusal, empty when it passes.</summary>
+	/// <tags>version gate, build id, protocol version</tags>
+	/// <remarks>The protocol must always match. The Build ID, clock window and proof are checked only where build_gate_enforced is on (Release), in check_build_token's fixed order with its constant-time proof compare. The proof signs the request's own header.msg_id, as the client does.</remarks>
 	template <typename request_type>
 	version_refusal check_request_version(const request_type& req)
 	{
@@ -82,8 +81,8 @@ namespace
 			.server_window = our_window};
 	}
 
-	// Reads the request only when the whole struct arrived; a shorter one (a legacy or truncated client) is
-	// refused rather than read past its end. Fills `refusal` and returns nullptr when the gate refuses.
+	/// <summary>Reads the request only when the whole struct arrived; a shorter one (a legacy or truncated client) is refused rather than read past its end.</summary>
+	/// <remarks>Fills `refusal` and returns nullptr when the gate refuses.</remarks>
 	template <typename request_type>
 	const request_type* admit_versioned_request(const char* data, size_t msg_size, version_refusal& refusal)
 	{
@@ -103,8 +102,9 @@ namespace
 	static_assert(sizeof(hb::net::PacketLogClockSkew) == sizeof(hb::net::PacketHeader) + sizeof(std::uint32_t),
 		"PacketLogClockSkew is the header plus the server window");
 
-	// Logs the refusal on the security channel (rate-capped) and replies ClockSkew with our window, or
-	// VersionMismatch. The dispatcher closes the login connection afterwards, so a skew retry comes on a new one.
+	/// <summary>Logs the refusal on the security channel (rate-capped) and replies ClockSkew with our window, or VersionMismatch.</summary>
+	/// <tags>version gate, clock skew</tags>
+	/// <remarks>The dispatcher closes the login connection afterwards, so a skew retry comes on a new one.</remarks>
 	void refuse_version(LoginServer& login, int h, std::string_view stage, const version_refusal& refusal)
 	{
 		const hb::server::refusal_log_limiter::verdict logged = version_refusal_log.note(std::chrono::steady_clock::now());
@@ -148,7 +148,6 @@ bool IsValidName(char* str)
 	size_t len = strlen(str);
 	for(size_t i = 0; i < len; i++)
 	{
-		//if (str[i] < 0)	return false;
 		if ((str[i] == ',') || (str[i] == '=') || (str[i] == ' ') || (str[i] == '\n') ||
 			(str[i] == '\t') || (str[i] == '.') || (str[i] == '\\') || (str[i] == '/') ||
 			(str[i] == ':') || (str[i] == '*') || (str[i] == '?') || (str[i] == '<') ||
@@ -159,7 +158,7 @@ bool IsValidName(char* str)
 	}
 	return true;
 }
-// The player database when the account is in it; nullptr otherwise.
+/// <summary>The player database when the account is in it; nullptr otherwise.</summary>
 hb::server::db::player_db* OpenAccountDatabaseIfExists(const char* account_name)
 {
 	if (!account_name_exists(account_name)) {
@@ -223,7 +222,7 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 	{
 	case LogIn::Ok:
 	{
-		// Send configs BEFORE login response — login response closes the socket
+		// Configs go out before the login response: the response closes the socket
 		send_balance_config(h);
 		send_server_config(h);
 		send_color_palette(h);
@@ -292,14 +291,12 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 		return LogIn::NoAcc;
 	}
 
-	// Compute equipment appearance from equipped items for each character
 	for (auto& entry : chars) {
 		std::vector<equipped_item> equippedItems;
 		if (load_equipped_item_appearances(db, entry.character_name, equippedItems)) {
 			for (const auto& item : equippedItems) {
 				if (item.item_id > 0 && item.item_id < MaxItemTypes && G_pGame->m_item_config_list[item.item_id] != nullptr) {
 					auto* config = G_pGame->m_item_config_list[item.item_id];
-					// Populate item_id + display_id + color/flags for each equipment slot
 					uint8_t color = static_cast<uint8_t>(item.item_color);
 					switch (config->get_equip_pos()) {
 					case EquipPos::Head:
@@ -398,7 +395,6 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	if (string(world_name) != WORLDNAMELS)
 		return;
 
-	// Validate creation stats against server config
 	{
 		int total = str + vit + dex + intl + mag + chr;
 		int expected_total = G_pGame->m_base_stat_total;
@@ -434,14 +430,12 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	if (!IsValidName(acc) || !IsValidName(password) || !IsValidName(name))
 		return;
 
-	// Check if character name already exists globally (across all accounts)
 	if (character_name_exists_globally(name)) {
 		hb::logger::log("Character name '{}' already exists globally", name);
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
 		return;
 	}
 
-	// Also check within current account (redundant but kept for safety)
 	for (const auto& entry : chars) {
 		if (hb_strnicmp(entry.character_name, name, hb::shared::limits::CharNameLen - 1) == 0) {
 			send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
@@ -466,7 +460,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	}
 
 	// Read the actual stored account_name so the FK constraint matches exactly.
-	// acc was lowercased (line 210) but the accounts table may store original case.
+	// acc was lowercased earlier but the accounts table may store original case.
 	account_record storedAccount = {};
 	if (!load_account_record(db, acc, storedAccount)) {
 		send_login_msg(LogResMsg::NewCharacterFailed, LogResMsg::NewCharacterFailed, 0, 0, h);
@@ -546,20 +540,16 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	state.appearance.hair_style = static_cast<uint8_t>(state.hair_style);
 	state.appearance.skin_color = static_cast<uint8_t>(state.skin);
 
-	// Collect creation items for this class + gender
 	std::vector<item_row> items;
 	for (const auto& entry : G_pGame->m_creation_items)
 	{
-		// Skip if not for this class (and not "all")
 		if (entry.class_type != hb::shared::character_class::all
 			&& entry.class_type != player_class)
 			continue;
 
-		// Skip if gender-restricted and doesn't match
 		if (entry.gender_limit != 0 && entry.gender_limit != gender)
 			continue;
 
-		// Validate item_id exists in config
 		if (entry.item_id <= 0 || entry.item_id >= MaxItemTypes
 			|| G_pGame->m_item_config_list[entry.item_id] == nullptr)
 		{
@@ -606,7 +596,6 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 		equip.index = i;
 		pos_x.value = 40;
 		pos_y.value = 30;
-		// Derive equip status from the items we just built
 		equip.value = 0;
 		for (const auto& it : items) {
 			if (it.slot == i) {
@@ -903,7 +892,6 @@ void LoginServer::send_login_msg(uint32_t msg_id, uint16_t msg_type, char* data,
 	if (sz)
 		memcpy((char*)cp, data, sz);
 
-	//if is registered
 	if (true)
 	{
 		ret = G_pGame->_lclients[index]->sock->send_msg(G_cData50000, sz + 6);
@@ -929,7 +917,6 @@ void LoginServer::send_balance_config(int h)
 	auto serialized = G_pGame->m_formula_engine.serialize();
 	if (serialized.empty()) return;
 
-	// Build packet: header + serialized formula data
 	std::vector<char> buf(sizeof(hb::net::PacketHeader) + serialized.size(), 0);
 	auto* header = reinterpret_cast<hb::net::PacketHeader*>(buf.data());
 	header->msg_id = MsgId::BalanceConfigContents;
@@ -1003,7 +990,6 @@ void LoginServer::send_color_palette(int h)
 
 void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 {
-	//	PutLogList("request_enter_game()");
 
 	char name[hb::shared::limits::CharNameLen] = {};
 	char map_name[11] = {};
@@ -1031,7 +1017,6 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	char resp_data[112] = {};
 	if (string(ws_name) != WORLDNAMELS)
 	{
-		//SendEventToWLS(ENTERGAMERESTYPE_REJECT, ENTERGAMERESTYPE_REJECT, 0, 0, h);
 		return;
 	}
 

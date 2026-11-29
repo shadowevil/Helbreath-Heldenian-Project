@@ -11,7 +11,6 @@ public:
 	{
 
 		std::memset(m_dest_map_name, 0, sizeof(m_dest_map_name));
-		//std::memset(m_dest_map_name2, 0, sizeof(m_dest_map_name2));
 		m_src_x   = -1;
 		m_src_y	  = -1;
 		m_dest_x  = -1;

@@ -5,7 +5,6 @@
 
 namespace hb::shared::sprite {
 
-// Static member initialization
 ISpriteFactory* Sprites::s_factory = nullptr;
 
 void Sprites::set_factory(ISpriteFactory* factory) {

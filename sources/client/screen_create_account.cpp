@@ -90,13 +90,11 @@ void Screen_CreateAccount::on_initialize()
     m_controls.set_enter_advances_focus(true);
     m_controls.set_default_button(BTN_CREATE);
 
-    // Clipboard provider (via engine abstraction)
     m_controls.set_clipboard_provider(
         [] { return hb::shared::input::get_clipboard_text(); },
         [](const std::string& s) { hb::shared::input::set_clipboard_text(s); }
     );
 
-    // Textbox render helper — draws text, cursor, and selection for all states
     auto textbox_renderer = [](const cc::control& c) {
         auto& field = static_cast<const cc::text_input&>(c);
         hb::client::draw_text_field(field, GameClock::get_time_ms(),
@@ -104,7 +102,6 @@ void Screen_CreateAccount::on_initialize()
             hb::shared::text::TextStyle::with_shadow(GameColors::InputInvalid));
     };
 
-    // === Textboxes ===
     auto* tb_account = m_controls.add<cc::textbox>(TXT_ACCOUNT, cc::rect{0, 0, 1, 1}, 11);
     tb_account->set_character_filter(hb::client::username_allowed_chars);
     tb_account->set_validator([](const std::string& s) {
@@ -136,7 +133,6 @@ void Screen_CreateAccount::on_initialize()
     });
     tb_email->set_render_handler(textbox_renderer);
 
-    // === Buttons ===
     // Kit buttons (the small layout, 78 wide) at the control's bounds
     auto draw_button = [this](const cc::control& c, const char* label, bool lit) {
         const auto sb = c.screen_bounds();
@@ -300,11 +296,9 @@ void Screen_CreateAccount::submit_create_account()
 
     m_game->m_arrow_pressed = 0;
 
-    // Copy account credentials to session data
     m_game->m_account_name = tb_name->text().c_str();
     m_game->m_account_password = tb_pass->text().c_str();
 
-    // Build CreateAccountRequest packet
     hb::net::CreateAccountRequest req{};
     req.header.msg_id = MsgId::RequestCreateNewAccount;
     req.header.msg_type = 0;
@@ -312,11 +306,9 @@ void Screen_CreateAccount::submit_create_account()
     std::snprintf(req.password, sizeof(req.password), "%s", tb_pass->text().c_str());
     std::snprintf(req.email, sizeof(req.email), "%s", tb_email->text().c_str());
 
-    // Store packet for sending after connection completes
     auto* p = reinterpret_cast<char*>(&req);
     m_game->m_pending_login_packet.assign(p, p + sizeof(req));
 
-    // Connection logic
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
     m_game->change_game_mode(GameMode::Connecting);
@@ -363,7 +355,6 @@ void Screen_CreateAccount::on_render()
     }
     kit.rule(m_form_x + label_x, m_form_y + rule_y, form_w - 2 * label_x);
 
-    // Controls (textbox values + buttons)
     m_controls.render();
 
     // Help text based on focused control: up to three lines under the rule, centred on the form
@@ -392,7 +383,6 @@ void Screen_CreateAccount::on_render()
         break;
     case BTN_CREATE:
     {
-        // Compute validation flag for error messages
         auto* tb_name = m_controls.find_as<cc::textbox>(TXT_ACCOUNT);
         auto* tb_pass = m_controls.find_as<cc::textbox>(TXT_PASSWORD);
         auto* tb_confirm = m_controls.find_as<cc::textbox>(TXT_CONFIRM);

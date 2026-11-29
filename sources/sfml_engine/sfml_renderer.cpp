@@ -140,8 +140,8 @@ SFMLRenderer::~SFMLRenderer()
 }
 
 #ifdef _WIN32
-// Enumerate GPUs and log their VRAM information
-// Returns the index of the GPU with the most dedicated VRAM
+/// <summary>Enumerates the GPUs and logs their VRAM; returns the index of the GPU with the most dedicated VRAM.</summary>
+/// <tags>gpu, vram, log, startup</tags>
 static void LogGPUInfo()
 {
     IDXGIFactory* factory = nullptr;
@@ -164,7 +164,6 @@ static void LogGPUInfo()
         DXGI_ADAPTER_DESC desc;
         if (SUCCEEDED(adapter->GetDesc(&desc)))
         {
-            // Convert wide string to narrow for printf
             char adapterName[128];
             WideCharToMultiByte(CP_ACP, 0, desc.Description, -1, adapterName, sizeof(adapterName), nullptr, nullptr);
 
@@ -197,7 +196,6 @@ static void LogGPUInfo()
 
 bool SFMLRenderer::init(hb::shared::types::NativeWindowHandle hWnd)
 {
-    // Log GPU information for debugging/verification
 #ifdef _WIN32
     LogGPUInfo();
 #endif
@@ -210,7 +208,6 @@ bool SFMLRenderer::CreateRenderTextures()
     if (m_texturesCreated)
         return true;
 
-    // Update dimensions from hb::shared::render::ResolutionConfig (initialized before renderer creation)
     m_width = RENDER_LOGICAL_WIDTH();
     m_height = RENDER_LOGICAL_HEIGHT();
     m_world_clip = logical_area();
@@ -226,23 +223,18 @@ bool SFMLRenderer::CreateRenderTextures()
         return false;
     }
 
-    // Disable texture smoothing for pixel-perfect scaling (matches DDraw sharpness)
-    // This uses nearest-neighbor filtering instead of bilinear
     m_world_target.setSmooth(false);
 
-    // Disable texture repeating to prevent edge artifacts
     m_world_target.setRepeated(false);
 
-    // Set explicit views to ensure 1:1 pixel mapping and prevent edge artifacts
-    // The view must match exactly the surface dimensions
+    // Set explicit views to ensure 1:1 pixel mapping and prevent edge artifacts The view must match exactly the
+    // surface dimensions.
     sf::View world_view(sf::FloatRect({0.f, 0.f}, {static_cast<float>(m_width), static_cast<float>(m_height)}));
     m_world_target.setView(world_view);
 
-    // Clear buffer - use transparent for proper alpha compositing
     m_world_target.clear(sf::Color::Transparent);
     m_world_target.display();
 
-    // Load additive offset shader for PutTransSpriteRGB emulation
     m_additive_offset_shader_loaded = m_additive_offset_shader.loadFromMemory(
         ADDITIVE_OFFSET_FRAG_SRC, sf::Shader::Type::Fragment);
     if (m_additive_offset_shader_loaded)
@@ -273,13 +265,13 @@ void SFMLRenderer::load_aa_shaders()
         && m_ui_aa_shader.loadFromMemory(aa_sample_frag_src, sf::Shader::Type::Fragment);
     if (!m_aa_shaders_loaded)
     {
-        // The closest choice left at every strength: the plain bilinear world composite and UI draws (d-050)
+        // The closest choice left at every strength: the plain bilinear world composite and UI draws (d-050).
         hb::logger::warn("Anti-aliasing shader unavailable: the world and UI draw plain bilinear at every strength");
         return;
     }
     for (sf::Shader* shader : {&m_world_aa_shader, &m_ui_aa_shader})
         shader->setUniform("texture", sf::Shader::CurrentTexture);
-    // UI art: one texel per art pixel, always eased (its 100% draws without the shader)
+    // UI art: one texel per art pixel, always eased (its 100% draws without the shader).
     m_ui_aa_shader.setUniform("ease", 1.0f);
     m_ui_aa_shader.setUniform("max_band", 1.0f);
     m_ui_aa_texture_size = {};
@@ -299,7 +291,8 @@ void SFMLRenderer::update_aa_uniforms()
     if (!m_aa_shaders_loaded)
         return;
     // The world's 100% blends linearly over one game pixel at every seam: for art on the game-pixel grid that is
-    // plain bilinear of the logical-size world. Its band waits for end_world, which knows the supersample.
+    // plain bilinear of the logical-size world.
+    // Its band waits for end_world, which knows the supersample.
     m_world_aa_shader.setUniform("ease", m_anti_aliasing.world >= hb::shared::render::aa_strength_full ? 0.0f : 1.0f);
     m_ui_aa_shader.setUniform("band", aa_band(m_anti_aliasing.ui, 1.0f));
 }
@@ -368,10 +361,11 @@ void SFMLRenderer::SetRenderWindow(sf::RenderWindow* window)
     refresh_routing();
 }
 
+/// <summary>Recomputes the output rects and re-points screen-space draws at the (new) window.</summary>
+/// <tags>window resize, letterbox, mouse mapping</tags>
+/// <remarks>The window or its size may have changed. An open world pass keeps its target; end_world uses the new rects.</remarks>
 void SFMLRenderer::refresh_routing()
 {
-    // The window or its size may have changed: recompute the rects, and re-point screen-space
-    // draws at the (new) window. An open world pass keeps its target; end_world uses the new rects.
     update_output_rects();
     if (!m_in_world)
         route_to_screen();
@@ -408,10 +402,12 @@ void SFMLRenderer::SetFramerateLimit(double rate_hz, bool background)
     apply_frame_cap();
 }
 
+/// <summary>Starts or restarts the vsync watch for a vsync state, monitor refresh rate or new window.</summary>
+/// <tags>vsync, frame pacing, refresh rate</tags>
+/// <remarks>A re-push of the same state (every screen transition re-applies the display settings) keeps what the
+/// watch found; vsync toggled, another refresh rate or a new window (its own context) starts it again.</remarks>
 void SFMLRenderer::set_vsync_watch(bool vsync, double monitor_hz)
 {
-    // A re-push of the same state (every screen transition re-applies the display settings) keeps what the
-    // watch found; vsync toggled, another refresh rate or a new window (its own context) starts it again
     const double rate = monitor_hz > 0.0 ? monitor_hz : 0.0;
     const bool unchanged = !m_vsync_window_changed && vsync == m_vsync_watch
         && std::abs(rate - m_vsync_monitor_hz) < vsync_rate_tolerance_hz;
@@ -431,7 +427,8 @@ void SFMLRenderer::set_vsync_watch(bool vsync, double monitor_hz)
     apply_frame_cap();
 }
 
-// Gap statistics over one sorted watch window (SFMLRenderer::watch_vsync)
+/// <summary>Gap statistics over one sorted watch window (SFMLRenderer::watch_vsync).</summary>
+/// <tags>vsync, frame pacing, gaps</tags>
 namespace
 {
     double sorted_percentile(const std::vector<double>& sorted, double p)
@@ -439,8 +436,9 @@ namespace
         return sorted[static_cast<std::size_t>(p * static_cast<double>(sorted.size() - 1))];
     }
 
-    // Share of gaps within tolerance of a whole multiple of period: a paced display that misses a refresh
-    // presents after two or three periods, never between them
+    /// <summary>Share of gaps within tolerance of a whole multiple of period: a paced display that misses a refresh presents
+    /// after two or three periods, never between them.</summary>
+    /// <tags>vsync, frame pacing, judder detection</tags>
     double share_on_period_grid(const std::vector<double>& gaps, double period_ms, double tolerance)
     {
         std::size_t on_grid = 0;
@@ -453,10 +451,12 @@ namespace
     }
 }
 
+/// <summary>Judges from present timings whether the driver honours the swap interval, and lifts or applies the fallback frame cap.</summary>
+/// <tags>vsync, frame pacing, frame cap, present</tags>
+/// <remarks>Only while vsync paces, or the fallback cap stands in for it; a requested software cap paces by itself.
+/// Once presents have blocked in this context the swap interval is known to be honoured: nothing to watch.</remarks>
 void SFMLRenderer::watch_vsync(double present_ms, double call_ms)
 {
-    // Only while vsync paces, or the fallback cap stands in for it; a requested software cap paces by itself.
-    // Once presents have blocked in this context the swap interval is known to be honoured: nothing to watch.
     if (!m_vsync_watch || m_requested_fps_limit > 0.0 || m_vsync_blocking_seen)
         return;
     m_vsync_samples.push_back(present_ms);
@@ -658,7 +658,6 @@ double SFMLRenderer::GetFramerateLimit() const
 
 void SFMLRenderer::begin_frame()
 {
-    // Ensure OpenGL context is active before any rendering operations
     if (m_render_window)
     {
         (void)m_render_window->setActive(true);
@@ -666,7 +665,6 @@ void SFMLRenderer::begin_frame()
 
     update_output_rects();
 
-    // Each target's clip starts the frame at its full logical area
     m_world_clip = logical_area();
     m_screen_clip = m_world_clip;
     m_world_rect_view_depth = 0;
@@ -678,7 +676,6 @@ void SFMLRenderer::begin_frame()
         m_render_window->clear(sf::Color::Black);
     }
 
-    // Screen space until a screen opens a world pass
     route_to_screen();
 }
 
@@ -727,8 +724,8 @@ SFMLRenderer::screen_mapping SFMLRenderer::screen_mapping_for(const sf::FloatRec
     if (rect == m_world_rect)
         return {sf::FloatRect({0.0f, 0.0f}, logical), rect};
 
-    // The UI rect is narrower than the world: widen the view to the whole world rect at UI scale,
-    // so UI-unit draws outside 0..logical (cursor, names at the world's edges) still reach the window
+    // The UI rect is narrower than the world: widen the view to the whole world rect at UI scale, so UI-unit draws
+    // outside 0..logical (cursor, names at the world's edges) still reach the window.
     const sf::Vector2f scale(rect.size.x / logical.x, rect.size.y / logical.y);
     return {sf::FloatRect({(m_world_rect.position.x - rect.position.x) / scale.x,
                            (m_world_rect.position.y - rect.position.y) / scale.y},
@@ -742,7 +739,7 @@ hb::shared::geometry::GamePoint SFMLRenderer::map_between(const sf::FloatRect& f
     if (from == to || from.size.x <= 0.0f || from.size.y <= 0.0f || to.size.x <= 0.0f || to.size.y <= 0.0f)
         return point;
 
-    // Map the centre of the unit, so a whole unit lands on the unit it covers most
+    // Map the centre of the unit, so a whole unit lands on the unit it covers most.
     const sf::Vector2f logical(static_cast<float>(m_width), static_cast<float>(m_height));
     float pixel_x = from.position.x + (static_cast<float>(point.x) + 0.5f) * from.size.x / logical.x;
     float pixel_y = from.position.y + (static_cast<float>(point.y) + 0.5f) * from.size.y / logical.y;
@@ -760,9 +757,11 @@ hb::shared::geometry::GamePoint SFMLRenderer::world_to_ui(hb::shared::geometry::
     return map_between(m_world_rect, m_ui_rect, world);
 }
 
+/// <summary>The window-pixel (1:1) view for output draws.</summary>
+/// <tags>output draws, fades, window pixels</tags>
+/// <remarks>SFML's default view changes with setSize(), so it is always set explicitly.</remarks>
 sf::View SFMLRenderer::output_view() const
 {
-    // 1:1 window pixels; SFML's default view changes with setSize(), so always set it explicitly
     return sf::View(sf::FloatRect({0.f, 0.f}, m_output_size));
 }
 
@@ -908,15 +907,16 @@ void SFMLRenderer::begin_world()
     m_world_draw_offset = {0.0f, 0.0f};
     apply_target_view();
 
-    // Clear to TRANSPARENT black (alpha=0) so that sprite alpha compositing works correctly;
-    // the composite in end_world draws it over the window's black clear
+    // Clear to TRANSPARENT black (alpha=0) so that sprite alpha compositing works correctly; the composite in
+    // end_world draws it over the window's black clear.
     m_world_target.clear(sf::Color::Transparent);
 }
 
+/// <summary>Picks the world target's supersample factor: the smallest whole factor that puts at least one target pixel on each window pixel, capped.</summary>
+/// <tags>world target, supersample, resolution</tags>
+/// <remarks>The bilinear composite (always smooth, d-050) filters any minification.</remarks>
 void SFMLRenderer::fit_world_target()
 {
-    // The smallest whole factor that puts at least one target pixel on each window pixel, capped; the
-    // bilinear composite (always smooth, d-050) filters any minification
     const int whole = static_cast<int>(std::ceil((std::max)(m_world_rect.size.x / static_cast<float>(m_width),
                                                             m_world_rect.size.y / static_cast<float>(m_height)) - 0.01f));
     const int wanted = std::clamp(whole, 1, m_world_supersample_limit);
@@ -934,7 +934,7 @@ void SFMLRenderer::fit_world_target()
     }
     else
     {
-        // Keep drawing at logical size (whole-pixel camera) for the session rather than lose the world pass
+        // Keep drawing at logical size (whole-pixel camera) for the session rather than lose the world pass.
         hb::logger::warn("World target {}x supersample failed to create; staying at logical size", wanted);
         m_world_supersample_limit = 1;
         m_world_supersample = 1;
@@ -956,9 +956,11 @@ void SFMLRenderer::set_world_draw_offset(float x, float y)
     m_world_draw_offset = {std::round(x * factor) / factor, std::round(y * factor) / factor};
 }
 
+/// <summary>Ends the world pass: draws the queued tile batch, then composites the world target onto the window.</summary>
+/// <tags>world pass, composite, tile batch</tags>
+/// <remarks>Also reached from end_frame and fill_output, so a batch left queued on either target is drawn before they go on.</remarks>
 void SFMLRenderer::end_world(float offset_x, float offset_y)
 {
-    // Also reached from end_frame and fill_output, so a batch left queued on either target is drawn before they go on
     flush_tile_batch();
     if (!m_in_world)
         return;
@@ -1004,16 +1006,16 @@ void SFMLRenderer::end_world(float offset_x, float offset_y)
         }
         m_render_window->draw(world_quad, 4, sf::PrimitiveType::TriangleStrip, states);
 
-        // Restore nearest-neighbor for internal rendering
         const_cast<sf::Texture&>(m_world_target.getTexture()).setSmooth(false);
     }
 
     route_to_screen();
 }
 
+/// <summary>Fills the whole output with a color; output fills are screen space, so an open world pass ends here.</summary>
+/// <tags>fill, output, screen space, world pass</tags>
 void SFMLRenderer::fill_output(const hb::shared::render::Color& color)
 {
-    // Output fills are screen space; a world pass still open ends here
     end_world();
 
     if (color.a == 0 || !m_render_window)
@@ -1027,10 +1029,12 @@ void SFMLRenderer::fill_output(const hb::shared::render::Color& color)
     apply_target_view();
 }
 
+/// <summary>Snaps a logical position to the nearest output pixel.</summary>
+/// <tags>pixel snapping, crisp rendering, ui scale</tags>
+/// <remarks>SFML rounds the view's viewport to whole pixels (RenderTarget::getViewport), so it maps through
+/// the rounded rect: pixel = vp.pos + (logical - view.pos) * vp.size / view.size.</remarks>
 sf::Vector2f SFMLRenderer::snap_to_output_pixel(sf::Vector2f logical) const
 {
-    // SFML rounds the view's viewport to whole pixels (RenderTarget::getViewport), so map through
-    // the rounded rect: pixel = vp.pos + (logical - view.pos) * vp.size / view.size
     const screen_mapping mapping = current_screen_mapping();
     const sf::FloatRect& shown = mapping.view;
     float vp_x = std::round(mapping.viewport.position.x);
@@ -1054,9 +1058,10 @@ sf::Vector2f SFMLRenderer::output_pixels_per_unit() const
             std::round(mapping.viewport.size.y) / mapping.view.size.y};
 }
 
+/// <summary>Window pixels per logical unit on the smaller axis (the rect stretches per axis in the world view).</summary>
+/// <tags>ui scale, letterbox, stretch</tags>
 float SFMLRenderer::rect_scale(const sf::FloatRect& rect) const
 {
-    // Window pixels per logical unit on the smaller axis (the rect stretches per axis in the world view)
     float scale_x = rect.size.x / static_cast<float>(m_width);
     float scale_y = rect.size.y / static_cast<float>(m_height);
     float scale = (std::min)(scale_x, scale_y);
@@ -1073,9 +1078,10 @@ hb::shared::render::pixel_origin SFMLRenderer::ui_origin() const
     return {m_ui_rect.position.x, m_ui_rect.position.y};
 }
 
+/// <summary>The UI view widened to the whole window: the same region screen-space draws reach.</summary>
+/// <tags>widescreen, ui view, screen space</tags>
 hb::shared::render::screen_extent SFMLRenderer::get_screen_extent() const
 {
-    // The UI view widened to the whole window (the same region screen-space draws reach)
     const sf::FloatRect view = screen_mapping_for(m_ui_rect).view;
     return {view.position.x, view.position.y, view.size.x, view.size.y};
 }
@@ -1097,7 +1103,7 @@ void SFMLRenderer::pop_world_rect_view()
 
 void SFMLRenderer::end_frame()
 {
-    // A world pass a screen left open still reaches the window
+    // A world pass a screen left open still reaches the window.
     end_world();
 
     if (m_render_window && m_render_window->isOpen())
@@ -1106,7 +1112,6 @@ void SFMLRenderer::end_frame()
         m_render_window->display();
         m_presented = true;
 
-        // Track frame metrics at the actual point of present
         auto now = std::chrono::steady_clock::now();
         auto elapsed = std::chrono::duration<double>(now - m_lastPresentedFrameTime);
         m_delta_time = elapsed.count();
@@ -1259,33 +1264,30 @@ void SFMLRenderer::draw_rect_outline(int x, int y, int w, int h, const hb::share
     float fh = static_cast<float>(h);
     float ft = static_cast<float>(thickness);
 
-    // Top edge
     sf::RectangleShape top({fw, ft});
     top.setPosition({fx, fy});
     top.setFillColor(c);
     m_target->draw(top);
 
-    // Bottom edge
     sf::RectangleShape bottom({fw, ft});
     bottom.setPosition({fx, fy + fh - ft});
     bottom.setFillColor(c);
     m_target->draw(bottom);
 
-    // Left edge (between top and bottom)
     sf::RectangleShape left({ft, fh - 2.0f * ft});
     left.setPosition({fx, fy + ft});
     left.setFillColor(c);
     m_target->draw(left);
 
-    // Right edge (between top and bottom)
     sf::RectangleShape right({ft, fh - 2.0f * ft});
     right.setPosition({fx + fw - ft, fy + ft});
     right.setFillColor(c);
     m_target->draw(right);
 }
 
-// Helper: generate rounded rect corner points into an array, deduplicating coincident points.
-// Returns the number of unique points written.
+/// <summary>Generates rounded rect corner points into an array, deduplicating coincident points.</summary>
+/// <tags>rounded rect, corners, geometry</tags>
+/// <returns>The number of unique points written.</returns>
 static int GenerateRoundedRectPoints(sf::Vector2f* out, int maxVerts,
                                      float fx, float fy, float fw, float fh, float fr)
 {
@@ -1310,7 +1312,6 @@ static int GenerateRoundedRectPoints(sf::Vector2f* out, int maxVerts,
         }
     }
 
-    // Deduplicate adjacent coincident points
     int count = 0;
     for (int i = 0; i < idx && count < maxVerts; ++i)
     {
@@ -1321,7 +1322,6 @@ static int GenerateRoundedRectPoints(sf::Vector2f* out, int maxVerts,
             out[count++] = pts[i];
         }
     }
-    // Check wrap-around (last vs first)
     if (count > 1 &&
         std::abs(out[count - 1].x - out[0].x) <= kEpsilon &&
         std::abs(out[count - 1].y - out[0].y) <= kEpsilon)
@@ -1353,11 +1353,10 @@ void SFMLRenderer::draw_rounded_rect_filled(int x, int y, int w, int h, int radi
     int count = GenerateRoundedRectPoints(pts, 32, fx, fy, fw, fh, fr);
     if (count < 3) { draw_rect_filled(x, y, w, h, color); return; }
 
-    // Use TriangleFan — avoids ConvexShape's edge-normal computation entirely
+    // Use TriangleFan — avoids ConvexShape's edge-normal computation entirely.
     sf::VertexArray fan(sf::PrimitiveType::TriangleFan, count + 2);
     sf::Color c(color.r, color.g, color.b, color.a);
 
-    // Center point
     fan[0].position = { fx + fw * 0.5f, fy + fh * 0.5f };
     fan[0].color = c;
     for (int i = 0; i < count; ++i)
@@ -1365,7 +1364,6 @@ void SFMLRenderer::draw_rounded_rect_filled(int x, int y, int w, int h, int radi
         fan[i + 1].position = pts[i];
         fan[i + 1].color = c;
     }
-    // Close the fan back to the first perimeter point
     fan[count + 1].position = pts[0];
     fan[count + 1].color = c;
 
@@ -1393,21 +1391,18 @@ void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int rad
 
     float ft = static_cast<float>(thickness);
 
-    // Inner rect dimensions (inset by thickness on all sides)
     float ifx = fx + ft;
     float ify = fy + ft;
     float ifw = fw - 2.0f * ft;
     float ifh = fh - 2.0f * ft;
     float ifr = (std::max)(0.0f, fr - ft);
 
-    // If inner rect is degenerate, fall back to filled
     if (ifw <= 0.0f || ifh <= 0.0f)
     {
         draw_rounded_rect_filled(x, y, w, h, radius, color);
         return;
     }
 
-    // Generate both perimeters with identical point counts using same angles
     constexpr int kSegments = 8;
     constexpr float kPi = 3.14159265f;
     constexpr float kHalfPi = kPi * 0.5f;
@@ -1417,15 +1412,12 @@ void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int rad
 
     float cornerAngles[4] = { kPi, kHalfPi, 0.0f, -kHalfPi };
 
-    // Outer corner centers
     float oCX[4] = { fx + fr, fx + fw - fr, fx + fw - fr, fx + fr };
     float oCY[4] = { fy + fr, fy + fr, fy + fh - fr, fy + fh - fr };
 
-    // Inner corner centers
     float cx[4] = { ifx + ifr, ifx + ifw - ifr, ifx + ifw - ifr, ifx + ifr };
     float cy[4] = { ify + ifr, ify + ifr, ify + ifh - ifr, ify + ifh - ifr };
 
-    // TriangleStrip: for each perimeter point, emit outer then inner
     sf::VertexArray strip(sf::PrimitiveType::TriangleStrip, (totalPts + 1) * 2);
 
     for (int corner = 0; corner < 4; ++corner)
@@ -1445,7 +1437,6 @@ void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int rad
         }
     }
 
-    // Close the strip back to the first point pair
     strip[totalPts * 2].position = strip[0].position;
     strip[totalPts * 2].color = sfColor;
     strip[totalPts * 2 + 1].position = strip[1].position;
@@ -1456,7 +1447,6 @@ void SFMLRenderer::draw_rounded_rect_outline(int x, int y, int w, int h, int rad
 
 void SFMLRenderer::begin_text_batch()
 {
-    // Delegate to TextLib for consistency
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
         text_renderer->begin_batch();
@@ -1464,7 +1454,6 @@ void SFMLRenderer::begin_text_batch()
 
 void SFMLRenderer::end_text_batch()
 {
-    // Delegate to TextLib for consistency
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
         text_renderer->end_batch();
@@ -1475,7 +1464,6 @@ void SFMLRenderer::draw_text(int x, int y, const char* text, const hb::shared::r
     if (!text || !m_texturesCreated)
         return;
 
-    // Delegate to TextLib - single point of font handling
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
         text_renderer->draw_text(x, y, text, color);
@@ -1486,7 +1474,6 @@ void SFMLRenderer::draw_text_rect(const hb::shared::geometry::GameRectangle& rec
     if (!text || !m_texturesCreated)
         return;
 
-    // Delegate to TextLib - single point of font handling
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
     {
@@ -1500,8 +1487,8 @@ hb::shared::render::ITexture* SFMLRenderer::create_texture(uint16_t width, uint1
     return new SFMLTexture(width, height);
 }
 
-// Box-filter downscale an sf::Image by half (2:1 in each dimension).
-// Averages 2x2 pixel blocks for high-quality minification.
+/// <summary>Box-filter downscale of an sf::Image by half (2:1 in each dimension): averages 2x2 pixel blocks.</summary>
+/// <tags>mipmaps, texture quality, box filter</tags>
 static sf::Image downsample_half(const sf::Image& src)
 {
     auto [sw, sh] = src.getSize();
@@ -1522,7 +1509,6 @@ static sf::Image downsample_half(const sf::Image& src)
             unsigned int sx1 = std::min(sx + 1, sw - 1);
             unsigned int sy1 = std::min(sy + 1, sh - 1);
 
-            // Average 2x2 block
             auto p00 = src.getPixel({sx, sy});
             auto p10 = src.getPixel({sx1, sy});
             auto p01 = src.getPixel({sx, sy1});
@@ -1554,7 +1540,6 @@ hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char*
         return nullptr;
     }
 
-    // Downscale if image exceeds GPU max texture size
     unsigned int max_size = sf::Texture::getMaximumSize();
     auto [w, h] = image.getSize();
 
@@ -1624,8 +1609,8 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
         src_h = src.size.y;
     }
 
-    // A quad with float texture coordinates, so the destination can be fractional and the
-    // texture's smoothing/mipmaps do the resampling
+    // A quad with float texture coordinates, so the destination can be fractional and the texture's
+    // smoothing/mipmaps do the resampling.
     sf::VertexArray quad(sf::PrimitiveType::TriangleStrip, 4);
     quad[0].position = {dst_x, dst_y};
     quad[1].position = {dst_x + dst_w, dst_y};
@@ -1638,7 +1623,7 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
     for (std::size_t i = 0; i < 4; i++)
         quad[i].color = vertex_color;
 
-    // BlendAdd is dst + src * src_alpha: the kit's additive rule (dst + tint * mask * opacity)
+    // BlendAdd is dst + src * src_alpha: the kit's additive rule (dst + tint * mask * opacity).
     sf::RenderStates states(tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
     states.texture = &display;
     m_target->draw(quad, states);
@@ -1646,7 +1631,7 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
 
 void SFMLRenderer::set_clip_area(int x, int y, int w, int h)
 {
-    // Clip belongs to the current target; applied to every draw as the view's scissor
+    // Clip belongs to the current target; applied to every draw as the view's scissor.
     active_clip() = hb::shared::geometry::GameRectangle(x, y, w, h);
     apply_target_view();
 }
@@ -1661,10 +1646,8 @@ bool SFMLRenderer::screenshot(const char* filename, const std::function<void()>&
     if (!filename || !m_render_window)
         return false;
 
-    // A screenshot is of the composited window
     end_world();
 
-    // Read back the window's current (not yet presented) frame
     sf::Texture capture;
     if (!capture.resize(m_render_window->getSize()))
         return false;
@@ -1710,11 +1693,11 @@ int SFMLRenderer::get_height_mid() const
     return m_height / 2;
 }
 
+/// <summary>Intentionally a no-op: the back buffer always stays at 640x480 (logical resolution).</summary>
+/// <tags>logical resolution, fixed 640x480, window resize</tags>
+/// <remarks>Window scaling is handled in end_frame() when presenting to the window.</remarks>
 void SFMLRenderer::resize_back_buffer(int width, int height)
 {
-    // The back buffer always stays at 640x480 (logical resolution)
-    // hb::shared::render::Window scaling is handled in end_frame() when presenting to the window
-    // This is intentionally a no-op for SFML
 }
 
 char SFMLRenderer::get_ambient_light_level() const
@@ -1741,7 +1724,6 @@ int SFMLRenderer::get_text_length(const char* text, int maxWidth)
     if (!text)
         return 0;
 
-    // Delegate to TextLib - single point of font handling
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
         return text_renderer->get_fitting_char_count(text, maxWidth);
@@ -1754,7 +1736,6 @@ int SFMLRenderer::get_text_width(const char* text)
     if (!text)
         return 0;
 
-    // Delegate to TextLib - single point of font handling
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
     {
@@ -1772,7 +1753,6 @@ void* SFMLRenderer::get_back_buffer_native()
 
 void* SFMLRenderer::get_native_renderer()
 {
-    // Return this renderer itself for SFML
     // Legacy code expecting DXC_ddraw* should check renderer type first
     return this;
 }

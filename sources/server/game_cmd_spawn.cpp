@@ -6,6 +6,9 @@
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
+/// <summary>Spawns 1 to 50 NPCs of the given type at the GM's position.</summary>
+/// <tags>gm command, npc</tags>
+/// <remarks>The NPCs are not summoned, so they give EXP and drops, and they bypass the map's mob limit.</remarks>
 bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -38,7 +41,6 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 		int tX = game->m_client_list[client_h]->m_x;
 		int tY = game->m_client_list[client_h]->m_y;
 
-		// is_summoned=false so NPCs give EXP/drops, bypass_mob_limit=true so they don't count toward map limit
 		if (game->create_new_npc(npc_id, unique_name, map_name, 0, 0, hb::server::npc::MoveType::Random,
 			&tX, &tY, nullptr, nullptr, 0, -1, false, false, false, false, true))
 		{

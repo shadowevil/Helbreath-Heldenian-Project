@@ -1,5 +1,4 @@
 // overlay_query_delete_character.h: "Delete Character" confirmation overlay
-//
 // Asks if player wants to permanently delete a character.
 // Shows the character name and Yes/No buttons.
 

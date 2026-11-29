@@ -91,7 +91,6 @@ void DialogBox_Shop::draw_item_list(short sX, short sY)
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 22, sY + 45, (sX + 165) - (sX + 22), 15, DRAW_DIALOGBOX_SHOP1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter); // "ITEM"
     hb::shared::text::draw_text_aligned(GameFont::Default, sX + 153, sY + 45, (sX + 250) - (sX + 153), 15, DRAW_DIALOGBOX_SHOP3, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 
-    // draw item names
     for (int i = 0; i < 13; i++)
         if (((i + m_scroll_offset) < game_limits::max_menu_items) &&
             (shop_manager::get().get_item_list()[i + m_scroll_offset] != 0)) {
@@ -102,7 +101,6 @@ void DialogBox_Shop::draw_item_list(short sX, short sY)
             else hb::shared::text::draw_text_aligned(GameFont::Default, sX + 10, sY + i * 18 + 65, (sX + 190) - (sX + 10), 15, itemInfo.name.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::body), hb::shared::text::Align::TopCenter);
         }
 
-    // draw prices
     for (int i = 0; i < 13; i++)
         if (((i + m_scroll_offset) < game_limits::max_menu_items) &&
             (shop_manager::get().get_item_list()[i + m_scroll_offset] != 0)) {
@@ -210,7 +208,6 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
     draw_level_requirement(sX, sY, item_index, flag_red_shown);
     draw_quantity_selector(sX, sY, mouse_x, mouse_y, z);
 
-    // draw buttons
     if (mouse_in(btn_buy))
         m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 31);
     else m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 30);
@@ -399,16 +396,13 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
     constexpr int offset_y = -5;
     constexpr int button_x[] = {128, 142, 156, 170};
 
-    // 4 up buttons
     for (int x : button_x)
     {
         kit.piece("btn_sq_plus", sX + x + offset_x, sY + 219 + offset_y);
     }
 
-    // "Quantity:" label
     hb::shared::text::draw_text(GameFont::Default, sX + 80, sY + 227, DRAW_DIALOGBOX_SHOP27, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
-    // Mouse wheel quantity adjustment
     if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::SaleMenu && z != 0) {
         m_quantity = m_quantity + z / 60;
     }
@@ -418,7 +412,6 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
     if (m_quantity < 1)
         m_quantity = 1;
 
-    // Draw 4 digits (zero-padded)
     std::snprintf(temp, sizeof(temp), "%04d", m_quantity);
     constexpr int digit_x[] = {137, 151, 165, 179};
     for (int i = 0; i < 4; i++)
@@ -427,7 +420,6 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
         hb::shared::text::draw_text(GameFont::Default, sX + digit_x[i], sY + 227, digit, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
     }
 
-    // 4 down buttons
     for (int x : button_x)
     {
         kit.piece("btn_sq_minus", sX + x + offset_x, sY + 244 + offset_y);
@@ -475,63 +467,54 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
 
     int max_qty = get_max_quantity();
 
-    // +1000 quantity button
     if (mouse_in(btn_qty_up_1000)) {
         m_quantity += 1000;
         if (m_quantity > max_qty) m_quantity = max_qty;
         return true;
     }
 
-    // -1000 quantity button
     if (mouse_in(btn_qty_down_1000)) {
         m_quantity -= 1000;
         if (m_quantity < 1) m_quantity = 1;
         return true;
     }
 
-    // +100 quantity button
     if (mouse_in(btn_qty_up_100)) {
         m_quantity += 100;
         if (m_quantity > max_qty) m_quantity = max_qty;
         return true;
     }
 
-    // -100 quantity button
     if (mouse_in(btn_qty_down_100)) {
         m_quantity -= 100;
         if (m_quantity < 1) m_quantity = 1;
         return true;
     }
 
-    // +10 quantity button
     if (mouse_in(btn_qty_up_10)) {
         m_quantity += 10;
         if (m_quantity > max_qty) m_quantity = max_qty;
         return true;
     }
 
-    // -10 quantity button
     if (mouse_in(btn_qty_down_10)) {
         m_quantity -= 10;
         if (m_quantity < 1) m_quantity = 1;
         return true;
     }
 
-    // +1 quantity button
     if (mouse_in(btn_qty_up_1)) {
         m_quantity++;
         if (m_quantity > max_qty) m_quantity = max_qty;
         return true;
     }
 
-    // -1 quantity button
     if (mouse_in(btn_qty_down_1)) {
         m_quantity--;
         if (m_quantity < 1) m_quantity = 1;
         return true;
     }
 
-    // Purchase button
     if (mouse_in(btn_buy)) {
         if ((50 - inventory_manager::get().get_total_item_count()) < m_quantity) {
             m_game->add_event_list(DLGBOX_CLICK_SHOP1, 10);//"ou cannot buy anything because your bag is full."
@@ -556,7 +539,6 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
         return true;
     }
 
-    // Cancel button
     if (mouse_in(btn_cancel)) {
         m_mode = 0;
         m_quantity = 1;

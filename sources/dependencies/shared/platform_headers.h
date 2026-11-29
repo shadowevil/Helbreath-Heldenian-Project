@@ -164,9 +164,10 @@ inline int get_monitor_refresh_rate()
 	return 60;
 }
 
-// The current refresh rate of the monitor hwnd is on (the primary without a window), in Hz: the exact rational
-// rate of the active display path (59.94 for a nominal 60) where Windows reports it, else the monitor mode's
-// whole rate. 0 where the platform cannot tell.
+/// <summary>The current refresh rate of the monitor hwnd is on (the primary without a window), in Hz: the exact rational rate
+/// of the active display path (59.94 for a nominal 60) where Windows reports it, else the monitor mode's whole rate.</summary>
+/// <tags>refresh rate, monitor hz, display timing, vsync</tags>
+/// <remarks>0 where the platform cannot tell.</remarks>
 inline double get_window_refresh_rate(handle hwnd)
 {
 #ifdef _WIN32
@@ -235,9 +236,10 @@ inline std::vector<int> get_display_refresh_rates(int width = 0, int height = 0)
 	return rates;
 }
 
-// Switch the primary display, already in exclusive fullscreen at width x height, to that size at rate Hz.
-// SFML's fullscreen switch sets only size and depth, so Windows picks the rate; this sets it (as
-// SDL's DM_DISPLAYFREQUENCY). Returns false where unsupported or when the driver refuses.
+/// <summary>Switch the primary display, already in exclusive fullscreen at width x height, to that size at rate Hz.</summary>
+/// <tags>exclusive fullscreen, monitor mode, display switch</tags>
+/// <remarks>SFML's fullscreen switch sets only size and depth, so Windows picks the rate; this sets it (as SDL's
+/// DM_DISPLAYFREQUENCY). Returns false where unsupported or when the driver refuses.</remarks>
 inline bool set_display_refresh_rate(int width, int height, int rate)
 {
 #ifdef _WIN32

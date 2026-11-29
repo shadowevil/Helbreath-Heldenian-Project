@@ -105,7 +105,8 @@ bool is_summonable_war_npc(int npc_type)
 	return false;
 }
 
-// npc_id of the war NPC of this type for this side, or -1 (unknown type, or a sided type without side 1 or 2).
+/// <summary>Returns the npc config id of the war NPC of this type for this side, or -1 for an unknown type or a sided type without side 1 or 2.</summary>
+/// <tags>npc, summon</tags>
 int war_npc_config_id(CGame& game, int npc_type, int side)
 {
 	for (const war_npc_kind& kind : war_npc_kinds)
@@ -167,7 +168,6 @@ void WarManager::local_start_crusade_mode(uint32_t crusade_guid)
 	m_game->m_crusade_winner_side = 0;
 
 	if (crusade_guid != 0) {
-		// GUID  .
 		hb::server::db::save_war_state(hb::server::db::war_kind::crusade, {crusade_guid, 0});
 		m_game->m_crusade_guid = crusade_guid;
 	}
@@ -192,7 +192,6 @@ void WarManager::local_end_crusade_mode(int winner_side)
 {
 	
 
-	//testcode
 	hb::logger::log("local_end_crusade_mode({})", winner_side);
 
 	if (m_game->m_is_crusade_mode == false) return;
@@ -217,7 +216,6 @@ void WarManager::local_end_crusade_mode(int winner_side)
 	remove_crusade_recall_time();
 
 	if (m_game->m_middleland_map_index != -1) {
-		//send_msg_to_ls(0x3D00123C, 0, true, 0);
 	}
 }
 
@@ -243,10 +241,8 @@ void WarManager::create_crusade_structures()
 				if ((m_game->m_map_list[z] != 0) && (strcmp(m_game->m_map_list[z]->m_name, m_game->m_crusade_structures[i].map_name) == 0)) {
 					naming_value = m_game->m_map_list[z]->get_empty_naming_value();
 					if (naming_value == -1) {
-						// NPC  .     .
 					}
 					else {
-						// NPC .
 						std::snprintf(name, sizeof(name), "XX%d", naming_value);
 						name[0] = '_';
 						name[1] = z + 65;
@@ -272,7 +268,6 @@ void WarManager::create_crusade_structures()
 						if ((npc_config_id == -1) || (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[z]->m_name, 0, 0, MoveType::Random,
 							&tX, &tY, npc_way_point, 0, 0, -1, false) == false))
 						{
-							// NameValue is freed
 							m_game->m_map_list[z]->set_naming_value_empty(naming_value);
 						}
 						else {
@@ -297,7 +292,6 @@ void WarManager::remove_crusade_structures()
 			case 40:
 			case 41:
 			case 42:
-				// Use EntityManager for NPC deletion
 				if (m_game->m_entity_manager != NULL)
 					m_game->m_entity_manager->delete_entity(i);
 				break;
@@ -360,9 +354,6 @@ void WarManager::sync_middleland_map_info()
 		}
 
 		if (m_game->m_total_middle_crusade_structures != 0) {
-			//testcode
-			//std::snprintf(G_cTxt, sizeof(G_cTxt), "m_game->m_total_middle_crusade_structures: %d", m_game->m_total_middle_crusade_structures);
-			//PutLogList(G_cTxt);
 		}
 	}
 }
@@ -382,10 +373,9 @@ namespace
 	constexpr int commander_construction_points = 3000;
 }
 
-// RequestSelectCrusadeDuty (HH-0276). Only during a crusade, which is the only time the client offers it (the city
-// hall's crusade-job link and the prompt at login both test crusade mode), and only a duty that exists. The duty may
-// change, as in 2.20; the commander's points come only with a first duty of the crusade (2.20 tested the old duty
-// is 0), so re-selecting the commander does not refill them. No guild-master test until the guild rebuild (d-071).
+/// <summary>Handles a client's request to take a crusade duty (soldier, constructor or commander); HH-0276.</summary>
+/// <tags>crusade, duty, commander</tags>
+/// <remarks>Only during a crusade, which is the only time the client offers it (the city hall's crusade-job link and the prompt at login both test crusade mode), and only a duty that exists. The duty may change, as in 2.20; the commander's points come only with a first duty of the crusade (2.20 tested the old duty is 0), so re-selecting the commander does not refill them. No guild-master test until the guild rebuild (d-071).</remarks>
 void WarManager::select_crusade_duty_handler(int client_h, int duty)
 {
 	CClient* client = m_game->m_client_list[client_h];
@@ -544,10 +534,8 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 		return false;
 	}
 
-	// NPC .
 	naming_value = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_empty_naming_value();
 	if (naming_value == -1) {
-		// NPC  .     .
 	}
 	else {
 
@@ -561,7 +549,6 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 				}
 			}
 
-		// NPC .
 		if (is_war_side(m_game->m_client_list[client_h]->m_side) == false)
 		{
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
@@ -583,7 +570,6 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 		if ((npc_config_id == -1) || (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, (rand() % 9),
 			MoveType::Random, &tX, &tY, npc_waypoint, 0, 0, -1, false, false) == false))
 		{
-			// NameValue .
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 		}
 		else {
@@ -630,7 +616,6 @@ void WarManager::meteor_strike_handler(int map_index)
 		}
 	}
 
-	//testcode
 	hb::logger::log("Map({}) has {} available strike points", m_game->m_map_list[map_index]->m_name, index);
 
 	m_game->m_meteor_strike_result.casualties = 0;
@@ -659,8 +644,6 @@ void WarManager::meteor_strike_handler(int map_index)
 			dX = m_game->m_map_list[map_index]->m_strike_point[target_index].x;
 			dY = m_game->m_map_list[map_index]->m_strike_point[target_index].y;
 
-			// dX, dY    2  Energy Shield Generator    .  1   HP .
-			// NPC       .
 			total_esg = 0;
 			for(int ix = dX - 10; ix <= dX + 10; ix++)
 				for(int iy = dY - 10; iy <= dY + 10; iy++) {
@@ -670,7 +653,6 @@ void WarManager::meteor_strike_handler(int map_index)
 					}
 				}
 
-			// testcode
 			hb::logger::log("Meteor Strike Target({}, {}) ESG({})", dX, dY, total_esg);
 
 			if (total_esg < 2) {
@@ -766,7 +748,6 @@ void WarManager::calc_meteor_strike_effect_handler(int map_index)
 		}
 	}
 
-	//testcode
 	hb::logger::log("ActiveStructure:{} MapIndex:{} AresdenMap:{} ElvineMap:{}", active_structure, map_index, m_game->m_aresden_map_index, m_game->m_elvine_map_index);
 
 	if (active_structure == 0) {
@@ -812,7 +793,6 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 				damage = m_game->m_client_list[i]->m_level + m_game->dice(1, 10);
 			else damage = m_game->m_client_list[i]->m_level * 2 + m_game->dice(1, 10);
 			damage = m_game->dice(1, m_game->m_client_list[i]->m_level) + m_game->m_client_list[i]->m_level;
-			// 255   .
 			if (damage > 255) damage = 255;
 
 			if (m_game->m_client_list[i]->m_magic_effect_status[hb::shared::magic::Protect] == 2) { //magic cut in half
@@ -840,7 +820,6 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 					}
 
 					if (m_game->m_client_list[i]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0) {
-						// Hold-Person    .     .
 						// 1: Hold-Person 
 						// 2: Paralize
 						m_game->send_notify_msg(0, i, Notify::MagicEffectOff, hb::shared::magic::HoldObject, m_game->m_client_list[i]->m_magic_effect_status[hb::shared::magic::HoldObject], 0, 0);
@@ -864,7 +843,6 @@ void WarManager::link_strike_point_map_index()
 					for (x = 0; x < MaxMaps; x++)
 						if ((m_game->m_map_list[x] != 0) && (strcmp(m_game->m_map_list[x]->m_name, m_game->m_map_list[i]->m_strike_point[z].related_map_name) == 0)) {
 							m_game->m_map_list[i]->m_strike_point[z].map_index = x;
-							//testcode
 							hb::logger::log("{}", G_cTxt);
 
 							break;
@@ -890,7 +868,6 @@ void WarManager::collected_mana_handler(uint16_t aresden_mana, uint16_t elvine_m
 {
 	if (m_game->m_aresden_map_index != -1) {
 		m_game->m_aresden_mana += aresden_mana;
-		//testcode
 		if (aresden_mana > 0) {
 			hb::logger::log("Aresden Mana: {} Total:{}", aresden_mana, m_game->m_aresden_mana);
 		}
@@ -898,7 +875,6 @@ void WarManager::collected_mana_handler(uint16_t aresden_mana, uint16_t elvine_m
 
 	if (m_game->m_elvine_map_index != -1) {
 		m_game->m_elvine_mana += elvine_mana;
-		//testcode
 		if (elvine_mana > 0) {
 			hb::logger::log("Elvine Mana: {} Total:{}", elvine_mana, m_game->m_elvine_mana);
 		}
@@ -910,7 +886,6 @@ void WarManager::send_collected_mana()
 
 	if ((m_game->m_collected_mana[1] == 0) && (m_game->m_collected_mana[2] == 0)) return;
 
-	//testcode
 	hb::logger::log("Sending Collected Mana: {} {}", m_game->m_collected_mana[1], m_game->m_collected_mana[2]);
 
 	collected_mana_handler(m_game->m_collected_mana[1], m_game->m_collected_mana[2]);
@@ -972,7 +947,6 @@ void WarManager::map_status_handler(int client_h, int mode, const char* map_name
 		break;
 
 	case 3:
-		//if (m_game->m_client_list[client_h]->m_crusade_duty != 3) return;
 		for(int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++) {
 			m_game->m_client_list[client_h]->m_crusade_structure_info[i].type = 0;
 			m_game->m_client_list[client_h]->m_crusade_structure_info[i].side = 0;
@@ -1047,7 +1021,6 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 	// Joined to this crusade (the id request_init_data_handler or the crusade start sets): a client that holds back
 	// its init data still carries its stored points and id (HH-0276).
 	if (m_game->m_client_list[client_h]->m_crusade_guid != m_game->m_crusade_guid) return;
-	//hbest - crusade units summon mapcheck
 	if (((strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, "toh3") == 0) || (strcmp(m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, "icebound") == 0))) {
 		return;
 	}
@@ -1064,14 +1037,11 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 
 	num = 1;
 
-	// ConstructionPoint     .
 	for (x = 1; x <= num; x++) {
 		naming_value = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_empty_naming_value();
 		if (naming_value == -1) {
-			// NPC  .     .
 		}
 		else {
-			// NPC .
 			std::memset(name, 0, sizeof(name));
 			std::snprintf(name, sizeof(name), "XX%d", naming_value);
 			name[0] = '_';
@@ -1090,7 +1060,6 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 				return;
 			}
 
-			//testcode
 			hb::logger::log("Request Summon War Unit ({}) ({})", type, m_game->m_npc_config_list[npc_config_id]->m_npc_name);
 
 			// Spawn beside the summoner, where the server has it: the request's x and y are only the position the
@@ -1158,7 +1127,6 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 			else ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Guard, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
 
 			if (ret == false) {
-				// NameValue .
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 			}
 			else {
@@ -1326,7 +1294,6 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
 							else {
-								//m_game->m_map_list[x]->get_owner(&owner_h, &owner_type, dX, dY);
 								if ((m_game->m_npc_list[ret] != 0) && (ret > 0) && (ret < MaxNpcs)) {
 									m_game->m_npc_list[ret]->m_build_count = 0;
 									m_game->m_npc_list[ret]->m_dir = m_game->m_map_list[x]->m_heldenian_gate_door[i].dir;
@@ -1346,7 +1313,6 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 
 void WarManager::global_end_heldenian_mode()
 {
-	//char * cp, data[32];
 
 	if (m_game->m_is_heldenian_mode == false) return;
 
@@ -1672,7 +1638,6 @@ void WarManager::remove_occupy_flags(int map_index)
 
 	if (m_game->m_map_list[map_index] == 0) return;
 	for(int i = 1; i < smap::MaxOccupyFlag; i++)
-		//if (m_game->m_map_list[map_index]->m_occupy_flag[i]) return; // centu : wtf ?
 		if (m_game->m_map_list[map_index]->m_occupy_flag[i]) {
 			dX = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_x;
 			dY = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_y;
@@ -1743,20 +1708,16 @@ void WarManager::local_end_apocalypse()
 void WarManager::local_start_apocalypse(uint32_t apocalypse_guid)
 {
 	
-	//uint32_t dwApocalypse;
 
 	m_game->m_is_apocalypse_mode = true;
 
 	if (apocalypse_guid != 0) {
 		hb::server::db::save_war_state(hb::server::db::war_kind::apocalypse, {apocalypse_guid, std::nullopt});
-		//m_game->m_apocalypse_guid = dwApocalypse;
 	}
 
 	for(int i = 1; i < MaxClients; i++) {
 		if (m_game->m_client_list[i] != 0) {
 			m_game->send_notify_msg(0, i, Notify::ApocGateStartMsg, 0, 0, 0, 0);
-			//m_game->request_teleport_handler(i, "0   ");
-			//m_game->send_notify_msg(0, i, Notify::ApocForceRecallPlayers, 0, 0, 0, 0);
 		}
 	}
 	hb::logger::log("Apocalypse mode enabled");
@@ -1943,7 +1904,6 @@ void WarManager::get_occupy_flag_handler(int client_h)
 	case 2: strcpy(item_name, "¿¤¹ÙÀÎ±ê¹ß");   break;
 	}
 
-	// ReqPurchaseItemHandler   .
 	num = 1;
 	for(int i = 1; i <= num; i++) {
 
@@ -1965,10 +1925,8 @@ void WarManager::get_occupy_flag_handler(int client_h)
 					m_game->m_client_list[client_h]->m_enemy_kill_count = 0;
 				}
 
-				// EKNum .
 				item->m_instance.special_effect_value1 = ek_num;
 
-				// testcode  .
 				hb::logger::log<log_channel::events>("Flag captured: player={} flag_ek={} player_ek={}", m_game->m_client_list[client_h]->m_char_name, ek_num, m_game->m_client_list[client_h]->m_enemy_kill_count);
 
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
@@ -2126,7 +2084,6 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 	if (m_game->m_heldenian_type == 2) {
 		if (side == m_game->m_last_heldenian_winner) {
 			m_game->m_heldenian_victory_type = side;
-			//sub_4AB9D0
 		}
 	}
 	return true;

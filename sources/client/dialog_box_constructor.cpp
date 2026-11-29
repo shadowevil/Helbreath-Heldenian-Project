@@ -75,7 +75,6 @@ void DialogBox_Constructor::on_draw()
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 18);
 		else m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 4);
 
-		// Tooltips
 		if (mouse_in(btn_construct))
 			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR3, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 		else if (mouse_in(btn_set_tp))
@@ -117,7 +116,6 @@ void DialogBox_Constructor::on_draw()
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 322, 18);
 		else m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 322, 4);
 
-		// Tooltips
 		if (mouse_in(btn_building_1))
 			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR13, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 		else if (mouse_in(btn_building_2))
@@ -148,7 +146,6 @@ void DialogBox_Constructor::on_draw()
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 18);
 		else m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 4);
 
-		// Tooltips
 		if (mouse_in(btn_set_tp))
 			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR20, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 		else if (mouse_in(btn_back_tp))
@@ -158,7 +155,6 @@ void DialogBox_Constructor::on_draw()
 		break;
 	}
 
-	// draw map overlay
 	switch (m_mode) {
 	case mode::main:
 	case mode::teleport:

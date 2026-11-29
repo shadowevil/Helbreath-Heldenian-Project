@@ -30,7 +30,6 @@ int text_input::prev_char_boundary(int pos) const
 {
 	if (pos <= 0) return 0;
 	pos--;
-	// Skip UTF-8 continuation bytes (10xxxxxx)
 	while (pos > 0 && (static_cast<unsigned char>(m_text[pos]) & 0xC0) == 0x80)
 		pos--;
 	return pos;
@@ -41,7 +40,6 @@ int text_input::next_char_boundary(int pos) const
 	int len = static_cast<int>(m_text.size());
 	if (pos >= len) return len;
 	pos++;
-	// Skip UTF-8 continuation bytes (10xxxxxx)
 	while (pos < len && (static_cast<unsigned char>(m_text[pos]) & 0xC0) == 0x80)
 		pos++;
 	return pos;
@@ -56,20 +54,16 @@ void text_input::mark_activity(uint32_t time_ms)
 
 void text_input::handle_char(uint32_t codepoint)
 {
-	// Ignore control characters
 	if (codepoint < 32 || codepoint == 127) return;
 
-	// Character filter — reject if not in allowed set
 	if (!m_allowed_chars.empty())
 	{
 		if (codepoint >= 128 || m_allowed_chars.find(static_cast<char>(codepoint)) == std::string::npos)
 			return;
 	}
 
-	// Delete selection first if active
 	delete_selection();
 
-	// Encode codepoint to UTF-8
 	std::string encoded;
 	if (codepoint < 0x80)
 	{
@@ -141,7 +135,6 @@ void text_input::move_cursor_left(bool extend_selection)
 {
 	if (!extend_selection && has_selection())
 	{
-		// Collapse selection to left edge
 		m_cursor_pos = selection_start();
 		clear_selection();
 		mark_activity();
@@ -163,7 +156,6 @@ void text_input::move_cursor_right(bool extend_selection)
 {
 	if (!extend_selection && has_selection())
 	{
-		// Collapse selection to right edge
 		m_cursor_pos = selection_end();
 		clear_selection();
 		mark_activity();
@@ -282,7 +274,6 @@ void text_input::paste(const std::string& pasted)
 {
 	delete_selection();
 
-	// Check length limit
 	if (m_max_length > 0)
 	{
 		int available = m_max_length - 1 - static_cast<int>(m_text.size());
@@ -320,7 +311,6 @@ void text_input::update_blink(uint32_t time_ms)
 
 void text_input::on_focus_gained()
 {
-	// Reset cursor blink and place cursor at end
 	m_cursor_pos = static_cast<int>(m_text.size());
 	mark_activity();
 }

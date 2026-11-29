@@ -31,7 +31,6 @@
 #define MSG_WORLDNAME15	"15th Server"
 #define MSG_WORLDNAME16	"16th Server"
 
-// Slates - Diuuude
 #define DEF_MSG_NOTIFY_SLATE_CREATESUCCESS	"The ancient prophecy slate is completed."
 #define DEF_MSG_NOTIFY_SLATE_CREATEFAIL		"The slates are broken with a sharp clink."
 #define DEF_MSG_NOTIFY_SLATECLEAR			"The effect of the prophecy-slate is disappeared."
@@ -41,7 +40,6 @@
 #define DEF_MSG_NOTIFY_SLATE_ALREADYUSING	"You're already using another slate."
 #define DEF_MSG_NOTIFY_SLATE_WRONG_MAP		"You cannot use it right here."
 
-// Snoopy: 360+ reversing
 #define DEF_MSG_NOTIFY_SLATE_BERSERK		"Berserk magic casted!"
 #define DEF_MSG_NOTIFY_CRAFTING_NO_CONTRIB  "There is not enough Contribution Point"
 #define DEF_MSG_NOTIFY_CRAFTING_NO_PART		"There is not enough material"
@@ -435,7 +433,6 @@
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD3	"New-Pass"
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD4	"Pass-Confirm"
 
-// 2002-10-18 #1
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD5	"Enter your new password. Password should"
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD6	"be at least 8 letters. The new password"
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD7	"must be different with the previous one."
@@ -447,12 +444,11 @@
 
 
 
-//Snoopy:
 
 
 
 
-//Snoopy: New mob's names
+// New mob names
 
 
 #define	DRAW_OBJECT_NAME50	" Berserked"
@@ -584,7 +580,6 @@
 #define GET_OFFICIAL_MAP_NAME65	"Promiseland"
 #define GET_OFFICIAL_MAP_NAME66	"Ice Map"
 
-//Snoopy:
 #define GET_OFFICIAL_MAP_NAME70	"Druncnian City"
 #define GET_OFFICIAL_MAP_NAME71	"Infernia A"
 #define GET_OFFICIAL_MAP_NAME72	"Infernia B"
@@ -674,7 +669,6 @@
 #define	GET_ITEM_NAME34	"Experience+{}%"
 #define	GET_ITEM_NAME35	"Gold+{}%"
 
-//50Cent - Repair all
 #define DRAW_DIALOGBOX_NPCACTION_QUERY49    "Repair All"
 
 #define	CALC_SOCKET_CLOSED1	"Game exits because paying sockect disconnected."
@@ -739,7 +733,7 @@
 #define	DRAW_DIALOGBOX_LEVELUP_SETTING12	"Press the OK button when you"
 #define	DRAW_DIALOGBOX_LEVELUP_SETTING13	"finish level up setting."
 
-// MJ Stats Change - Diuuude
+// Stats change
 #define DEF_NOTIFY_MSG_STATECHANGE_SUCCESS		"Stats has been changed"
 #define DEF_NOTIFY_MSG_STATECHANGE_FAILED			"Stats has NOT been changed"
 #define	DRAW_DIALOGBOX_LEVELUP_SETTING14			"You can change 3 stats point"
@@ -752,7 +746,7 @@
 #define	DRAW_DIALOGBOX_CITYHALL_MENU4	"Take the Prize Gold."
 
 
-// 3.51 Cityhall Menu - Diuuude
+// Cityhall menu
 #define	DRAW_DIALOGBOX_CITYHALL_MENU8	"Take the HERO's items."
 
 #define	DRAW_DIALOGBOX_CITYHALL_MENU11	"Cancel the Quest."
@@ -781,7 +775,7 @@
 #define	DRAW_DIALOGBOX_CITYHALL_MENU34	"activities is {} Gold. Do"
 #define	DRAW_DIALOGBOX_CITYHALL_MENU35	"you wish to receive this now?"
 
-// 3.51 Cityhall Menu - Request Hero's Items - Diuuude
+// Cityhall menu: request hero's items
 #define	DRAW_DIALOGBOX_CITYHALL_MENU46	"Here are the available HERO's items :"
 #define	DRAW_DIALOGBOX_CITYHALL_MENU47	"Hero's Cape (EK 300)"
 #define	DRAW_DIALOGBOX_CITYHALL_MENU48	"Hero's Helm (EK 150 - Contrib 20)"
@@ -970,7 +964,7 @@
 #define	DRAW_DIALOGBOX_MAGICSHOP11	"Spell Name"
 #define	DRAW_DIALOGBOX_MAGICSHOP13	"Cost"
 #define	DRAW_DIALOGBOX_MAGICSHOP14	"Select a magic which you want to learn."
-// CLEROTH - MAGIC CFG
+// Magic config
 #define DRAW_DIALOGBOX_MAGICSHOP15	"Req Str"
 #define	DRAW_DIALOGBOX_MAGICSHOP12	"Int"
 
@@ -979,7 +973,6 @@
 
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY13	"Offer"
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY17	"Withdraw"
-// CLEROTH
 #define DRAW_DIALOGBOX_NPCACTION_QUERY19	"Learn"
 
 #define	DRAW_DIALOGBOX_NPCACTION_QUERY21	"Trade"
@@ -1343,7 +1336,7 @@
 #define	NOTIFYMSG_ITEMTOBANK3	"Item {}: put in safekeeping."
 
 
-// Snoopy: reduced by one line (my server sends a msg with killed ID)
+// One line shorter than the original: the server sends a separate message with the killed id.
 #define	NOTIFYMSG_KILLED1	"You have died!  Click the restart button in system menu "
 #define	NOTIFYMSG_KILLED3	"to start again, or click the Log Out button to exit."
 
@@ -1371,7 +1364,6 @@
 #define	NOTIFYMSG_MAGICEFFECT_OFF13	"Freeze effect released."
 #define	NOTIFYMSG_MAGICEFFECT_OFF14 "Absolute Magic Protection has been vanished."
 
-// Snoopy
 #define	NOTIFYMSG_MAGICEFFECT_OFF15  "At last, you gather your senses."
 
 
@@ -1391,7 +1383,6 @@
 #define	NOTIFYMSG_MAGICEFFECT_ON12	"Transformation magic effect, you have been transformed as a monster"
 #define	NOTIFYMSG_MAGICEFFECT_ON13	"You have been frozen! Your movement decreases to 50"
 #define	NOTIFYMSG_MAGICEFFECT_ON14  "You are completely protected from magic!"
-// Snoopy
  #define	NOTIFYMSG_MAGICEFFECT_ON15	"You are thrown into confusion, and you are flustered yourself."
 
 
@@ -1399,7 +1390,6 @@
 #define	NOTIFYMSG_MAGICSTUDY_FAIL1	"Magic ({}) :You failed learning magic! Insufficient Gold or Int ."
 #define	NOTIFYMSG_MAGICSTUDY_FAIL2	"Magic ({}): You failed learning!"
 #define	NOTIFYMSG_MAGICSTUDY_FAIL3	"INT must be more than {} to learn."
-// CLEROTH
 #define	NOTIFYMSG_MAGICSTUDY_FAIL4	"Failed learning ({})! Cost:{}  Int:{}  Str:{}"
 
 #define	NOTIFYMSG_MAGICSTUDY_SUCCESS1	"Magic({}): learned!"
@@ -1631,7 +1621,6 @@
 #define DRAW_DIALOGBOX_ITEMUPGRADE36 "Due to the failure of upgrade, the"
 #define DRAW_DIALOGBOX_ITEMUPGRADE37 "item is gone. Try next time!"
 
-// v2.17 2002-7-21
 #define DRAW_DIALOGBOX_ITEMUPGRADE38 "Upgrading the item is not possible any more."
 #define DRAW_DIALOGBOX_ITEMUPGRADE39 "Upgrading the item is not possible."
 #define DRAW_DIALOGBOX_ITEMUPGRADE40 "A point to upgrade items is not present"
@@ -1663,7 +1652,6 @@
 #define	MSG_SHORTCUT4	"Item({} {} {}) : set to [F{}]."
 #define	MSG_SHORTCUT5	"Magic({}) : set to [F{}]."
 
-// v2.17 2002-7-15
 #define NOTIFY_MSG_FORCERECALLTIME1 "You have {} minutes to get forced recall. Recall is not available in the opposite town."
 #define NOTIFY_MSG_FORCERECALLTIME2 "You'll be forced to recall soon."
 
@@ -1699,7 +1687,6 @@
 #define DEF_MSG_MAPNAME_SHOP		"Shop"
 #define DEF_MSG_MAPNAME_BLACKSMITH	"BlackSmith"
 #define DEF_MSG_MAPNAME_CATH		"Church"
-//Snoopy
 #define DEF_MSG_MAPNAME_CMDHALL		"Command Hall"
 #define DEF_MSG_MAPNAME_FARM		"The entrance to the Farm"
 #define DEF_MSG_MAPNAME_HUNT		"The entrance to the Hunt-Zone"

@@ -54,7 +54,6 @@ DialogBox_Inventory::DialogBox_Inventory(CGame* game)
 	set_default_rect(540 , 210 , 225, 185);
 }
 
-// Helper: draw a single inventory item with proper coloring and state
 void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY)
 {
 	CItem* cfg = m_game->get_item_config(item->m_id_num);
@@ -75,7 +74,6 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 
 	if (item_color == 0)
 	{
-		// No color tint
 		if (disabled)
 			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
 		else
@@ -83,7 +81,6 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	}
 	else
 	{
-		// Apply color tint
 		int r = colors[item_color].r;
 		int g = colors[item_color].g;
 		int b = colors[item_color].b;
@@ -94,7 +91,6 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tint(r, g, b));
 	}
 
-	// Show item count for consumables and arrows
 	if (cfg->is_stackable())
 	{
 		std::string countBuf;
@@ -113,7 +109,6 @@ void DialogBox_Inventory::on_draw()
 
 	draw_new_dialog_box(InterfaceNdInventory, sX, sY, 0);
 
-	// draw all inventory items
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		int itemIdx = m_game->m_item_order[i];
@@ -125,7 +120,6 @@ void DialogBox_Inventory::on_draw()
 		CItem* item = player().m_item_list[itemIdx].get();
 		if (item == nullptr) continue;
 
-		// Skip items that are selected (being dragged) or equipped
 		bool selected = (CursorTarget::GetSelectedType() == SelectedObjectType::Item) &&
 		                 (CursorTarget::get_selected_id() == itemIdx);
 		bool equipped = m_game->m_is_item_equipped[itemIdx];
@@ -136,14 +130,12 @@ void DialogBox_Inventory::on_draw()
 		}
 	}
 
-	// Item Upgrade button hover
 	if ((mouse_x >= sX + BTN_UPGRADE_X1) && (mouse_x <= sX + BTN_UPGRADE_X2) &&
 	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
 	{
 		draw_new_dialog_box(InterfaceNdInventory, sX + BTN_UPGRADE_X1, sY + BTN_Y1, 1);
 	}
 
-	// Manufacture button hover
 	if ((mouse_x >= sX + BTN_MANUFACTURE_X1) && (mouse_x <= sX + BTN_MANUFACTURE_X2) &&
 	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
 	{
@@ -158,7 +150,6 @@ bool DialogBox_Inventory::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Item Upgrade button
 	if ((mouse_x >= sX + BTN_UPGRADE_X1) && (mouse_x <= sX + BTN_UPGRADE_X2) &&
 	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
 	{
@@ -167,7 +158,6 @@ bool DialogBox_Inventory::on_click()
 		return true;
 	}
 
-	// Manufacture button
 	if ((mouse_x >= sX + BTN_MANUFACTURE_X1) && (mouse_x <= sX + BTN_MANUFACTURE_X2) &&
 	    (mouse_y >= sY + BTN_Y1) && (mouse_y <= sY + BTN_Y2))
 	{
@@ -188,7 +178,6 @@ bool DialogBox_Inventory::on_click()
 		}
 		else
 		{
-			// Look for manufacturing hammer
 			for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 			{
 				CItem* item = player().m_item_list[i].get();
@@ -236,7 +225,6 @@ bool DialogBox_Inventory::on_double_click()
 
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_id].get());
 
-	// Check if at repair shop
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SaleMenu) &&
 		!m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) &&
 		m_game->get_dialog_box_manager().m_give_item.action_type == 24)
@@ -255,19 +243,16 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// Bank dialog - drop item there
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Bank))
 	{
 		m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Bank)->on_item_drop();
 		return true;
 	}
-	// Sell list dialog
 	else if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellList))
 	{
 		m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::SellList)->on_item_drop();
 		return true;
 	}
-	// Item upgrade dialog
 	else if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemUpgrade))
 	{
 		m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemUpgrade)->on_item_drop();
@@ -312,7 +297,6 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// Handle skill items (pointing mode)
 	if (cfg->get_item_type() == hb::shared::item::item_type::tool && !is_map && cfg->get_item_sub_type() != hb::shared::item::item_sub_type::target && cfg->get_item_sub_type() != hb::shared::item::item_sub_type::crafting)
 	{
 		if (m_game->is_item_on_hand())
@@ -339,7 +323,6 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// Handle deplete-dest items (use on other items)
 	if (cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 	{
 		if (m_game->is_item_on_hand())
@@ -366,7 +349,6 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// Handle skill items that enable dialog boxes (alchemy pot, anvil, crafting, slates)
 	if (cfg->get_item_sub_type() == hb::shared::item::item_sub_type::crafting)
 	{
 		if (m_game->is_item_on_hand())
@@ -422,7 +404,6 @@ bool DialogBox_Inventory::on_double_click()
 		}
 	}
 
-	// If alchemy/manufacture/crafting dialog is open, drop item there
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Manufacture))
 	{
 		auto mfg_mode = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_mode;
@@ -430,7 +411,6 @@ bool DialogBox_Inventory::on_double_click()
 			m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Manufacture)->on_item_drop();
 	}
 
-	// Auto-equip equipment items
 	if (cfg->get_item_type() == hb::shared::item::item_type::equipment)
 	{
 		CursorTarget::set_selection(SelectedObjectType::Item, static_cast<short>(item_id), 0, 0);
@@ -445,14 +425,12 @@ PressResult DialogBox_Inventory::on_press()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	// Don't allow item selection if certain dialogs are open
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal)) return PressResult::Normal;
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropConfirm)) return PressResult::Normal;
 
 	short sX = m_x;
 	short sY = m_y;
 
-	// Check items in reverse order (topmost first)
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		int item_id = m_game->m_item_order[hb::shared::limits::MaxItems - 1 - i];
@@ -464,11 +442,9 @@ PressResult DialogBox_Inventory::on_press()
 		CItem* cfg = m_game->get_item_config(item->m_id_num);
 		if (cfg == nullptr) continue;
 
-		// Skip disabled or equipped items
 		if (inventory_manager::get().is_locked(item_id)) continue;
 		if (m_game->m_is_item_equipped[item_id]) continue;
 
-		// Calculate item bounds using atlas
 		auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		int itemDrawX = sX + ITEM_OFFSET_X + item->m_x;
 		int itemDrawY = sY + ITEM_OFFSET_Y + item->m_y;
@@ -476,17 +452,13 @@ PressResult DialogBox_Inventory::on_press()
 		inv_draw.sprite->CalculateBounds(itemDrawX, itemDrawY, inv_draw.frame);
 		auto bounds = inv_draw.sprite->GetBoundRect();
 
-		// Check if click is within item bounds (expanded by margin for small items)
 		if (mouse_x > bounds.left - item_hit_margin && mouse_x < bounds.right + item_hit_margin &&
 			mouse_y > bounds.top - item_hit_margin && mouse_y < bounds.bottom + item_hit_margin)
 		{
-			// Pixel-perfect collision check with margin for small items
 			if (check_item_collision(inv_draw.sprite, itemDrawX, itemDrawY, inv_draw.frame, mouse_x, mouse_y, item_hit_margin))
 			{
-				// Bring item to top of order
 				inventory_manager::get().set_item_order(0, item_id);
 
-				// Handle pointing mode (using items on other items)
 				bool handled_pointing = false;
 				if (m_game->on_game()->m_is_get_pointing_mode &&
 					m_game->on_game()->m_point_command_type >= 0 &&
@@ -505,7 +477,6 @@ PressResult DialogBox_Inventory::on_press()
 				}
 				if (!handled_pointing)
 				{
-					// Select the item for dragging
 					CursorTarget::set_selection(SelectedObjectType::Item, item_id,
 						mouse_x - itemDrawX, mouse_y - itemDrawY);
 				}
@@ -535,13 +506,11 @@ bool DialogBox_Inventory::on_item_drop()
 	}
 	if (inventory_manager::get().warn_if_locked(selected_id)) return false;
 
-	// Calculate new position in inventory grid
 	short sX = m_x;
 	short sY = m_y;
 	short dX = mouse_x - sX - ITEM_OFFSET_X - CursorTarget::get_drag_dist_x();
 	short dY = mouse_y - sY - ITEM_OFFSET_Y - CursorTarget::get_drag_dist_y();
 
-	// clamp to valid inventory area
 	if (dY < -10) dY = -10;
 	if (dX < 0) dX = 0;
 	if (dX > 170) dX = 170;
@@ -550,7 +519,6 @@ bool DialogBox_Inventory::on_item_drop()
 	player().m_item_list[selected_id]->m_x = dX;
 	player().m_item_list[selected_id]->m_y = dY;
 
-	// Shift+drop: move all items with the same name to this position
 	if (hb::shared::input::is_shift_down())
 	{
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -595,7 +563,6 @@ bool DialogBox_Inventory::on_item_drop()
 		CItem* cfg = m_game->get_item_config(player().m_item_list[selected_id]->m_id_num);
 		if (cfg == nullptr) return false;
 
-		// Remove Angelic Stats
 		if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
 			cfg->get_item_type() == hb::shared::item::item_type::equipment)
 		{

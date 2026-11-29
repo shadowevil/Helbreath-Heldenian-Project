@@ -20,7 +20,6 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	short gmX = game->m_client_list[client_h]->m_x;
 	short gmY = game->m_client_list[client_h]->m_y;
 
-	// Try online first
 	int target_h = game->find_client_by_name(args);
 	if (target_h != 0 && game->m_client_list[target_h] != nullptr)
 	{
@@ -39,7 +38,6 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Offline path: update saved position in DB
 	char account_name[12];
 	std::memset(account_name, 0, sizeof(account_name));
 	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))
@@ -63,7 +61,6 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Update position to GM's location
 	std::memset(state.map_name, 0, sizeof(state.map_name));
 	std::memcpy(state.map_name, gmMap, 10);
 	state.map_x = gmX;

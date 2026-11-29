@@ -1,6 +1,3 @@
-// quest_manager.cpp: Manages quest assignment, progress tracking, and completion.
-// Extracted from CGame (Phase B3).
-
 #include "quest_manager.h"
 #include "game.h"
 #include "item_manager.h"
@@ -266,7 +263,6 @@ int QuestManager::search_for_quest(int client_h, int who, int* quest_type, int* 
 		SFQ_SKIP:;
 		}
 
-	// index     .    1 .
 	if (index == 0) return -1;
 	quest = (m_game->dice(1, index)) - 1;
 	quest_index = quest_list[quest];
@@ -288,14 +284,12 @@ int QuestManager::search_for_quest(int client_h, int who, int* quest_type, int* 
 	return quest_index;
 }
 
-// New 14/05/2004
 void QuestManager::quest_accepted_handler(int client_h)
 {
 	int index;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 
-	// Does the quest exist ??
 	if (m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest] == 0) return;
 
 	if (m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_assign_type == 1) {
@@ -328,12 +322,10 @@ void QuestManager::send_quest_contents(int client_h)
 
 	index = m_game->m_client_list[client_h]->m_quest;
 	if (index == 0) {
-		// Quest .
 		m_game->send_notify_msg(0, client_h, Notify::QuestContents, 0, 0, 0, 0,
 			0, 0, 0, 0, 0, 0, 0);
 	}
 	else {
-		// Quest  .
 		who = m_quest_config_list[index]->m_from;
 		quest_type = m_quest_config_list[index]->m_type;
 		contribution = m_quest_config_list[index]->m_contribution;

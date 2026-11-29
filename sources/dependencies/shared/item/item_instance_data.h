@@ -4,11 +4,11 @@
 
 namespace hb::shared::item {
 
-// All dynamic/mutable item fields — the per-instance data layered on top of base config.
-// item_id is NOT included — it's a lookup key that travels separately
-// (CItem::m_id_num, CTile::m_item_id, function parameters, etc.).
-// Field names match CItem::copy_attributes_to / load_attributes_from templates
-// for the 6 attribute fields (custom_made through enchant_bonus).
+/// <summary>All dynamic/mutable item fields — the per-instance data layered on top of base config. item_id is NOT included —
+/// it's a lookup key that travels separately (CItem::m_id_num, CTile::m_item_id, function parameters, etc.).</summary>
+/// <tags>item instance, db row, mutable fields</tags>
+/// <remarks>Field names match CItem::copy_attributes_to / load_attributes_from templates for the 6 attribute fields
+/// (custom_made through enchant_bonus).</remarks>
 struct item_instance_data
 {
 	uint64_t count = 0;
@@ -31,9 +31,9 @@ struct item_instance_data
 	void clear() { *this = {}; }
 	bool has_attributes() const { return custom_made || prefix_type || secondary_type || enchant_bonus; }
 
-	// Populate from any packet type that has matching field names
-	// (e.g. PacketEventGroundItem). Keeps this header dependency-free.
-	// item_id is NOT set — caller reads pkt.item_id separately.
+	/// <summary>Populate from any packet type that has matching field names (e.g. PacketEventGroundItem).</summary>
+	/// <tags>ground item, network packet</tags>
+	/// <remarks>Keeps this header dependency-free. item_id is NOT set — caller reads pkt.item_id separately.</remarks>
 	template<typename Packet>
 	static item_instance_data from_ground_item_packet(const Packet& pkt)
 	{

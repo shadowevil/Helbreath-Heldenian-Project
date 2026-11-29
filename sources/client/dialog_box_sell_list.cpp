@@ -74,7 +74,6 @@ void DialogBox_SellList::draw_item_list(short sX, short sY, short size_x, short 
 			}
 			else
 			{
-				// Single item
 				if (hover)
 				{
 					if (effect.empty() && extra.empty())
@@ -166,7 +165,6 @@ void DialogBox_SellList::draw_buttons(short sX, short sY, short mouse_x, short m
 	else
 		draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 38);
 
-	// Cancel button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
@@ -188,13 +186,11 @@ bool DialogBox_SellList::on_click()
 		{
 			if (player().m_item_list[m_items[i].index] != 0)
 			{
-				// Re-enable the item
 				inventory_manager::get().unlock_item(m_items[i].index);
 				m_items[i].index = -1;
 
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 
-				// Compact the list
 				for (int x = 0; x < game_limits::max_sell_list - 1; x++)
 				{
 					if (m_items[x].index == -1)
@@ -211,7 +207,6 @@ bool DialogBox_SellList::on_click()
 		}
 	}
 
-	// Sell button
 	if ((mouse_x >= sX + 30) && (mouse_x <= sX + 30 + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
@@ -230,7 +225,6 @@ bool DialogBox_SellList::on_click()
 		return true;
 	}
 
-	// Cancel button
 	if ((mouse_x >= sX + 154) && (mouse_x <= sX + 154 + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
@@ -252,7 +246,6 @@ bool DialogBox_SellList::on_item_drop()
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
 	if (player().m_Controller.get_command() < 0) return false;
 
-	// Check if item is already in sell list
 	for (int i = 0; i < game_limits::max_sell_list; i++)
 	{
 		if (m_items[i].index == item_id)
@@ -262,7 +255,6 @@ bool DialogBox_SellList::on_item_drop()
 		}
 	}
 
-	// Can't sell gold
 	if (player().m_item_list[item_id]->m_id_num == hb::shared::item::ItemId::Gold)
 	{
 		auto msg = std::format(NOTIFYMSG_CANNOT_SELL_ITEM3, player().m_item_list[item_id]->m_name);
@@ -270,7 +262,6 @@ bool DialogBox_SellList::on_item_drop()
 		return false;
 	}
 
-	// Can't sell broken items
 	if (player().m_item_list[item_id]->m_instance.cur_durability == 0)
 	{
 		std::string G_cTxt;
@@ -280,7 +271,6 @@ bool DialogBox_SellList::on_item_drop()
 		return false;
 	}
 
-	// Stackable items - open quantity dialog
 	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
 	if (cfg && (cfg->is_stackable()) &&
 		(player().m_item_list[item_id]->m_instance.count > 1))
@@ -298,7 +288,6 @@ bool DialogBox_SellList::on_item_drop()
 	}
 	else
 	{
-		// Add single item to sell list
 		for (int i = 0; i < game_limits::max_sell_list; i++)
 		{
 			if (m_items[i].index == -1)

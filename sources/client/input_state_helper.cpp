@@ -54,12 +54,10 @@ void fill_input_state(cc::input_state& input)
 		return;
 	}
 
-	// Mouse
 	input.mouse_x = hb::shared::input::get_mouse_x();
 	input.mouse_y = hb::shared::input::get_mouse_y();
 	input.mouse_left_down = hb::shared::input::is_mouse_button_down(MouseButton::Left);
 
-	// Navigation keys
 	input.key_tab = hb::shared::input::is_key_down(KeyCode::Tab);
 	input.key_shift = hb::shared::input::is_shift_down();
 	input.key_enter = hb::shared::input::is_key_down(KeyCode::Enter);
@@ -70,7 +68,6 @@ void fill_input_state(cc::input_state& input)
 	input.key_right = hb::shared::input::is_key_down(KeyCode::Right);
 	input.key_space = hb::shared::input::is_key_down(KeyCode::Space);
 
-	// Text input keys
 	input.key_ctrl = hb::shared::input::is_ctrl_down();
 	input.key_home = hb::shared::input::is_key_down(KeyCode::Home);
 	input.key_end = hb::shared::input::is_key_down(KeyCode::End);
@@ -81,7 +78,6 @@ void fill_input_state(cc::input_state& input)
 	input.key_x = hb::shared::input::is_key_down(KeyCode::X);
 	input.key_v = hb::shared::input::is_key_down(KeyCode::V);
 
-	// Typed characters (from engine text input buffer)
 	auto chars = hb::shared::input::take_typed_chars();
 	int count = static_cast<int>(chars.size());
 	if (count > cc::input_state::max_typed_chars)

@@ -25,14 +25,16 @@ namespace
 	constexpr int max_frames = 127;     // the frame index is an int8_t
 	constexpr int max_frame_ms = 10000;
 
-	// The action a clip key names (the shared table's name column), or -1 for an unknown key.
+	/// <summary>The action a clip key names (the shared table's name column), or -1 for an unknown key.</summary>
+	/// <tags>animation clip, action table</tags>
 	int action_id(std::string_view name)
 	{
 		const hb::shared::action::action_def* row = hb::shared::action::find_def_by_name(name);
 		return row != nullptr ? row->id : -1;
 	}
 
-	// parse_actions indexes a kind's clips by action_id(): every action with a clip key must fit TotalAction.
+	/// <summary>Checks at compile time that every action with a clip key fits TotalAction, because parse_actions
+	/// indexes a kind's clips by action_id().</summary>
 	constexpr bool named_actions_fit()
 	{
 		for (const hb::shared::action::action_def& row : hb::shared::action::action_defs)
@@ -65,7 +67,8 @@ namespace
 	// One name per kind, in enum order: a missing name would leave an empty entry at the end.
 	static_assert(!event_names.back().empty(), "event_names lacks a name for a frame_event_kind");
 
-	// The built-in frame events (the old per-frame switches) of player or of NPC owner types.
+	/// <summary>The built-in frame events (the old per-frame switches) of player or of NPC owner types.</summary>
+	/// <tags>frame event, builtin clips</tags>
 	void add_builtin_events(library::clip_table& table, bool players)
 	{
 		for (const legacy_frame_event& entry : legacy_frame_events())
@@ -84,7 +87,9 @@ namespace
 		}
 	}
 
-	// The player clips of the shared action table (what PlayerAnim read), with their built-in frame events.
+	/// <summary>The player clips of the shared action table (what PlayerAnim read), with their built-in frame
+	/// events.</summary>
+	/// <tags>builtin clips, player, action table</tags>
 	void fill_player_clips(library::clip_table& table)
 	{
 		for (const hb::shared::action::action_def& row : hb::shared::action::action_defs)
@@ -101,8 +106,10 @@ namespace
 		add_builtin_events(table, true);
 	}
 
-	// The clips without data, as before HH-0140: players from the shared action table, every other owner type from the
-	// old NPC table (unset cells 0 frames / 0 ms, Move 8 frames), each with the events of the old per-frame switches.
+	/// <summary>The clips without data, as before HH-0140: players from the shared action table, every other
+	/// owner type from the old NPC table (unset cells 0 frames / 0 ms, Move 8 frames), each with the
+	/// events of the old per-frame switches.</summary>
+	/// <tags>builtin clips, npc table, frame event</tags>
 	void fill_builtin_clips(library::clip_table& table)
 	{
 		auto legacy = std::make_unique<legacy_frame_table>();
@@ -129,7 +136,8 @@ namespace
 	};
 	using kind_actions = std::array<kind_action, TotalAction>;
 
-	// One kind's actions; throws json::exception on a wrong type.
+	/// <summary>One kind's actions; throws json::exception on a wrong type.</summary>
+	/// <tags>animations.json, clip parsing</tags>
 	kind_actions parse_actions(const json& actions, const std::string& kind_name)
 	{
 		kind_actions clips{};
@@ -185,8 +193,10 @@ namespace
 		return clips;
 	}
 
-	// One owner type's row from a kind: unlisted actions empty, out-of-range ones and a player clip that could never
-	// finish (more than one frame at 0 ms, which would hold the action lock) the built-in cell.
+	/// <summary>One owner type's row from a kind: unlisted actions empty, out-of-range ones and a player clip
+	/// that could never finish (more than one frame at 0 ms, which would hold the action lock) the
+	/// built-in cell.</summary>
+	/// <tags>animations.json, owner type, action lock</tags>
 	void apply_kind(const kind_actions& clips, int owner_type, const library::clip_table& builtin,
 		library::clip_table& table, const std::string& kind_name, std::array<bool, TotalAction>& warned)
 	{
@@ -216,8 +226,9 @@ namespace
 	}
 
 #ifdef _DEBUG
-	// Every cell of the loaded data against the built-in clips (the tables it replaced). A difference is a tuning, or
-	// a migration error.
+	/// <summary>Every cell of the loaded data against the built-in clips (the tables it replaced). A
+	/// difference is a tuning, or a migration error.</summary>
+	/// <tags>animations.json, legacy table, debug compare</tags>
 	void compare_with_legacy(const library::clip_table& table, const library::clip_table& builtin)
 	{
 		int cells = 0;

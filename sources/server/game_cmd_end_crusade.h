@@ -3,7 +3,9 @@
 #include "game_chat_command.h"
 #include "admin_level.h"
 
-// 2.20 /endcrusadetotalwar: ends a running crusade with no winner (2.20 gate was admin level >= 3)
+/// <summary>The /endcrusadetotalwar command: ends a running crusade with no winner.</summary>
+/// <tags>gm command, war</tags>
+/// <remarks>2.20 command. Its 2.20 gate was admin level >= 3.</remarks>
 class GameCmdEndCrusade : public GameChatCommand
 {
 public:

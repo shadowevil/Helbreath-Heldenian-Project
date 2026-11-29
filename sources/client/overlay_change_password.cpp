@@ -41,7 +41,6 @@ void Overlay_ChangePassword::on_initialize()
         [](const std::string& s) { hb::shared::input::set_clipboard_text(s); }
     );
 
-    // Textbox render helper
     auto textbox_renderer = [](const cc::control& c) {
         auto& field = static_cast<const cc::text_input&>(c);
         hb::client::draw_text_field(field, GameClock::get_time_ms(),
@@ -49,7 +48,6 @@ void Overlay_ChangePassword::on_initialize()
             hb::shared::text::TextStyle::with_shadow(GameColors::InputInvalid));
     };
 
-    // === Textboxes ===
     // Account name is displayed as static text in on_render() — not editable.
     // handle_submit() reads directly from m_game->m_account_name.
 
@@ -78,7 +76,6 @@ void Overlay_ChangePassword::on_initialize()
     });
     tb_confirm->set_render_handler(textbox_renderer);
 
-    // === Buttons ===
     auto* btn_ok = m_controls.add<cc::button>(BTN_OK, cc::rect{dlgX + 44, dlgY + 208, ui_layout::btn_size_x, ui_layout::btn_size_y});
     btn_ok->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
     btn_ok->set_on_click([this](int) {
@@ -86,7 +83,6 @@ void Overlay_ChangePassword::on_initialize()
     });
     btn_ok->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
-        // Only highlight when all fields are valid and passwords match
         auto* tb_old = m_controls.find_as<cc::textbox>(TXT_OLD_PW);
         auto* tb_new = m_controls.find_as<cc::textbox>(TXT_NEW_PW);
         auto* tb_conf = m_controls.find_as<cc::textbox>(TXT_CONFIRM_PW);
@@ -153,10 +149,8 @@ void Overlay_ChangePassword::handle_submit()
     }
     m_error_msg.clear();
 
-    // Store current password for verification
     m_game->m_account_password = tb_old->text();
 
-    // Build ChangePasswordRequest packet
     hb::net::ChangePasswordRequest req{};
     req.header.msg_id = MsgId::RequestChangePassword;
     req.header.msg_type = 0;
@@ -165,11 +159,9 @@ void Overlay_ChangePassword::handle_submit()
     std::snprintf(req.new_password, sizeof(req.new_password), "%s", tb_new->text().c_str());
     std::snprintf(req.new_password_confirm, sizeof(req.new_password_confirm), "%s", tb_conf->text().c_str());
 
-    // Store packet for sending after connection completes
     auto* p = reinterpret_cast<char*>(&req);
     m_game->m_pending_login_packet.assign(p, p + sizeof(req));
 
-    // Create connection
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
     std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "41");
@@ -213,17 +205,14 @@ void Overlay_ChangePassword::on_render()
             kit.inset(hb::client::kit_rect{157, 37 + 24 * i, 107, 20});
     }
 
-    // draw labels
     put_string(dlgX + 53, dlgY + 43, UPDATE_SCREEN_ON_CHANGE_PASSWORD1, GameColors::UILabel);
     put_string(dlgX + 161, dlgY + 43, m_game->m_account_name.c_str(), GameColors::InputValid);
     put_string(dlgX + 53, dlgY + 67, UPDATE_SCREEN_ON_CHANGE_PASSWORD2, GameColors::UILabel);
     put_string(dlgX + 53, dlgY + 91, UPDATE_SCREEN_ON_CHANGE_PASSWORD3, GameColors::UILabel);
     put_string(dlgX + 53, dlgY + 115, UPDATE_SCREEN_ON_CHANGE_PASSWORD4, GameColors::UILabel);
 
-    // Controls (textboxes + buttons)
     m_controls.render();
 
-    // Help text or error message
     if (!m_error_msg.empty())
     {
         hb::shared::text::draw_text_aligned(GameFont::Default, dlgX, dlgY + 146, 334, 15, m_error_msg.c_str(),

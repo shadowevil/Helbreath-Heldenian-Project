@@ -10,7 +10,7 @@ namespace hb::server::action::health
 
 namespace
 {
-	// The HP field of the target, or nullptr when it does not exist.
+	/// <summary>Returns a pointer to the target's HP field, or nullptr when the target does not exist.</summary>
 	int* hp_of(CGame& game, entity_ref target)
 	{
 		switch (target.owner_type)
@@ -40,7 +40,7 @@ namespace
 		}
 	}
 
-	// Causes that take HP away; hit is reported for these when an entity dealt them.
+	/// <summary>True for the causes that take HP away; hit is reported for these when an entity dealt them.</summary>
 	constexpr bool is_damage(hp_cause::type cause)
 	{
 		switch (cause)

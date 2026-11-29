@@ -34,18 +34,15 @@ bool shop_manager::has_items() const
 
 void shop_manager::request_shop_menu(int16_t npc_config_id)
 {
-	// Request shop contents from server using NPC config ID
 	send_request(npc_config_id);
 }
 
 void shop_manager::send_request(int16_t npc_config_id)
 {
-	// clear existing shop items
 	for (int i = 0; i < game_limits::max_menu_items; i++) {
 		m_item_list[i].reset();
 	}
 
-	// Build and send shop request packet
 	char data[sizeof(hb::net::PacketShopRequest)]{};
 
 	auto* req = reinterpret_cast<hb::net::PacketShopRequest*>(data);
@@ -73,15 +70,12 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		itemCount = game_limits::max_menu_items;
 	}
 
-	// clear existing shop items
 	for (int i = 0; i < game_limits::max_menu_items; i++) {
 		m_item_list[i].reset();
 	}
 
-	// get item IDs from packet (they follow the header)
 	const int16_t* itemIds = reinterpret_cast<const int16_t*>(data + sizeof(hb::net::PacketShopResponseHeader));
 
-	// Populate shop list from item configs
 	int shopIndex = 0;
 	int skippedCount = 0;
 	int notFoundCount = 0;
@@ -97,12 +91,10 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 			continue;
 		}
 
-		// Create new item for shop based on config
 		m_item_list[shopIndex] = std::make_unique<CItem>();
 		CItem* item = m_item_list[shopIndex].get();
 		CItem* config = m_game->m_item_config_list[itemId].get();
 
-		// Copy item data from config
 		item->m_id_num = itemId;
 		std::memcpy(item->m_name, config->m_name, sizeof(item->m_name));
 		item->m_item_type = config->m_item_type;
@@ -127,11 +119,9 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 
 	// Only show shop dialog if we have items and there was a pending request
 	if (shopIndex > 0 && m_pending_npc_config_id != 0) {
-		// enable the SaleMenu dialog - this will call enable_dialog_box which sets up the dialog
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0, nullptr);
 		m_pending_npc_config_id = 0;  // clear pending request
 	} else if (m_pending_npc_config_id != 0) {
-		// No items available - show message to user
 		m_game->add_event_list("This shop has no items available.", 10);
 		m_pending_npc_config_id = 0;
 	}

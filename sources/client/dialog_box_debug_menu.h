@@ -39,14 +39,15 @@ public:
 	bool on_disable() override;
 
 private:
-	// Tabs register in build_controls with one call each (menu_tab_kit, shared with the System Menu); a tab's page is
-	// built by a function taking its panel, its rows from m_rows
+	/// <summary>Registers the tabs, one call each (menu_tab_kit, shared with the System Menu); a tab's page is built by a function taking its panel, its rows from m_rows.</summary>
+	/// <tags>debug menu, tabs, controls</tags>
 	void build_controls();
 	void build_animation(cc::panel* page);
 	void sync_animation();
 
 	bool any_list_open() const { return m_rows.any_list_open(); }
-	// The mouse for the controls: away unless this dialog is the one under it (or a press began here)
+	/// <summary>The mouse for the controls: away unless this dialog is the one under it (or a press began here).</summary>
+	/// <tags>debug menu, input, mouse</tags>
 	cc::input_state controls_input();
 
 	cc::control_collection m_controls;

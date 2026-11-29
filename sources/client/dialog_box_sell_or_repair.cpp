@@ -156,7 +156,6 @@ bool DialogBox_SellOrRepair::on_click()
 	{
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
 		if (mouse_in(btn_confirm)) {
-			// Sell
 			if (cfg)
 			{
 				auto pkt = hb::net::make_common_command_str(CommonType::ReqSellItemConfirm, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
@@ -170,7 +169,6 @@ bool DialogBox_SellOrRepair::on_click()
 			return true;
 		}
 		if (mouse_in(btn_cancel)) {
-			// Cancel
 			inventory_manager::get().unlock_item(m_item_index);
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 			return true;
@@ -182,7 +180,6 @@ bool DialogBox_SellOrRepair::on_click()
 	{
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
 		if (mouse_in(btn_confirm)) {
-			// Repair
 			if (cfg)
 			{
 				auto pkt = hb::net::make_common_command_str(CommonType::ReqRepairItemConfirm, m_game->m_player->m_player_x, m_game->m_player->m_player_y);
@@ -194,7 +191,6 @@ bool DialogBox_SellOrRepair::on_click()
 			return true;
 		}
 		if (mouse_in(btn_cancel)) {
-			// Cancel
 			inventory_manager::get().unlock_item(m_item_index);
 			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 			return true;

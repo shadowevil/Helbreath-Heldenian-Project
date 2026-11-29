@@ -101,7 +101,8 @@ namespace hb::client
 		// The entity followed per frame (0 = none); the world screen looks it up only while armed
 		std::uint16_t tracked_id() const { return m_armed ? m_tracked_id : 0; }
 
-		// Start recording into an empty ring; the texture and spin totals are the renderer's at this moment
+		/// <summary>Starts recording into an empty ring; the texture and spin totals are the renderer's at this moment.</summary>
+		/// <tags>frame pacing, agent bridge</tags>
 		void arm(std::size_t capacity, std::uint64_t texture_loads, double texture_ms, double pacing_spin_ms,
 			std::uint16_t tracked_id)
 		{
@@ -119,7 +120,7 @@ namespace hb::client
 			m_armed = true;
 		}
 
-		// Stop recording and drop what is held
+		/// <summary>Stops recording and drops what is held.</summary>
 		void clear()
 		{
 			m_armed = false;
@@ -150,7 +151,7 @@ namespace hb::client
 			}
 		}
 
-		// The world screen's state for the frame being drawn
+		/// <summary>Records the world screen's state for the frame being drawn.</summary>
 		void note_world(std::uint32_t time_sample, int camera_x, int camera_y, float subpixel_x, float subpixel_y,
 			bool moving, float progress, float offset_x, float offset_y)
 		{
@@ -170,7 +171,8 @@ namespace hb::client
 			m_pending.offset_y = offset_y;
 		}
 
-		// The tracked entity's tile and slide as the frame draws them
+		/// <summary>Records the tracked entity's tile and slide as the frame draws them.</summary>
+		/// <tags>remote motion, stop-and-go</tags>
 		void note_tracked(int tile_x, int tile_y, bool moving, float progress, float offset_x, float offset_y,
 			std::int8_t action, std::int8_t anim_frame)
 		{
@@ -222,7 +224,8 @@ namespace hb::client
 			}
 		}
 
-		// Commit the drawn frame; present_ms and the texture totals come from the renderer after its present
+		/// <summary>Commits the drawn frame; present_ms and the texture totals come from the renderer after its present.</summary>
+		/// <tags>frame pacing</tags>
 		void after_present(double present_ms, std::uint64_t texture_loads, double texture_ms, double pacing_spin_ms,
 			std::uint64_t resident_gpu_bytes, std::uint64_t resident_cpu_bytes)
 		{
@@ -267,7 +270,7 @@ namespace hb::client
 			m_pending = {};
 		}
 
-		// The held samples, oldest first
+		/// <summary>The held samples, oldest first.</summary>
 		std::vector<frame_sample> samples() const
 		{
 			std::vector<frame_sample> out;

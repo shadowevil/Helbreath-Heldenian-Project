@@ -133,8 +133,8 @@ class channel
 public:
 	using listener = std::function<void(const event&)>;
 
-	// Refused (false; asserts in Debug) while this channel is dispatching: growing the list would move the listener
-	// that is running.
+	/// <summary>Registers a listener; returns false (and asserts in Debug) while this channel is dispatching.</summary>
+	/// <remarks>Growing the list while dispatching would move the listener that is running.</remarks>
 	bool listen(listener fn)
 	{
 		if (m_dispatch_depth != 0)
@@ -146,7 +146,8 @@ public:
 		return true;
 	}
 
-	// A listener may emit further events, this type included (the depth counts the nesting).
+	/// <summary>Calls every listener, in registration order, with e.</summary>
+	/// <remarks>A listener may emit further events, this type included; the dispatch depth counts the nesting.</remarks>
 	void emit(const event& e) const
 	{
 		const dispatch_scope scope{m_dispatch_depth};
@@ -185,7 +186,8 @@ struct reaction_bus
 // The server's one bus.
 reaction_bus& reactions();
 
-// Registers the built-in listeners (reactions moved off inline code). Runs once; later calls do nothing.
+/// <summary>Registers the built-in listeners (reactions moved off inline code).</summary>
+/// <remarks>Runs once; later calls do nothing. The order is the order the 3.82 code ran them: the damage time is stamped before the cast is interrupted, and calculate_attack_effect's reactions (HH-0135) follow those two.</remarks>
 void install_core_listeners();
 
 } // namespace hb::server::action

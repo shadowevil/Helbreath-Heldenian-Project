@@ -140,11 +140,9 @@ namespace NetworkMessageHandlers {
 
 void CGame::read_settings()
 {
-	// initialize and load settings from JSON file via config_manager
 	config_manager::get().initialize();
 	config_manager::get().load();
 
-	// Copy values to CGame member variables
 	m_magic_short_cut = config_manager::get().get_magic_shortcut();
 	m_recent_short_cut = config_manager::get().get_recent_shortcut();
 	for (int i = 0; i < 5; i++)
@@ -153,7 +151,6 @@ void CGame::read_settings()
 	}
 	m_short_cut[5] = -1; // 6th slot unused
 
-	// Audio settings loaded into audio_manager
 	audio_manager::get().set_master_volume(config_manager::get().get_master_volume());
 	audio_manager::get().set_sound_volume(config_manager::get().get_sound_volume());
 	audio_manager::get().set_music_volume(config_manager::get().get_music_volume());
@@ -168,14 +165,12 @@ void CGame::read_settings()
 
 void CGame::write_settings()
 {
-	// Copy CGame member variables to config_manager
 	config_manager::get().set_magic_shortcut(m_magic_short_cut);
 	for (int i = 0; i < 5; i++)
 	{
 		config_manager::get().set_shortcut(i, m_short_cut[i]);
 	}
 
-	// Audio settings from audio_manager
 	config_manager::get().set_master_volume(audio_manager::get().get_master_volume());
 	config_manager::get().set_sound_volume(audio_manager::get().get_sound_volume());
 	config_manager::get().set_music_volume(audio_manager::get().get_music_volume());
@@ -187,7 +182,6 @@ void CGame::write_settings()
 	config_manager::get().set_ambient_enabled(audio_manager::get().is_ambient_enabled());
 	config_manager::get().set_ui_enabled(audio_manager::get().is_ui_enabled());
 
-	// save to JSON file
 	config_manager::get().save();
 }
 
@@ -223,47 +217,35 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	shop_manager::get().set_game(this);
 	teleport_manager::get().set_game(this);
 	event_list_manager::get().set_game(this);
-	// Camera is initialized via its default constructor (calls reset())
 	m_vdl_x = 0;
 	m_vdl_y = 0;
 	m_comm_object_id = 0;
 	m_last_attack_target_id = 0;
 	m_enter_game_type = 0;
 
-	// initialize Managers (Networking v4) - using make_unique
 	m_effect_manager = std::make_unique<effect_manager>(this);
-	// All pointer arrays (std::array<std::unique_ptr<T>, N>) default to nullptr
-	// Dialog box order initialization
 
 	CursorTarget::reset_selection_click_time();
-
-	// m_pItemForSaleList defaults to nullptr (std::array<std::unique_ptr<T>, N>)
-
-	// Dialog boxes now self-initialize via set_default_rect() in their constructors
-	// Dialogs without classes (GiveItem) are initialized in DialogBoxManager::init_defaults()
 
 	m_time_left_sec_account = 0;
 	m_time_left_sec_ip = 0;
 
-	// initialize char arrays that were previously zero-initialized by HEAP_ZERO_MEMORY
 	std::memset(m_msg, 0, sizeof(m_msg));
-	// m_chat_msg and m_amount_string are std::string (auto-initialized)
 }
 
 CGame::~CGame() = default;
 
-// on_initialize: Pre-realize initialization (config, window params, data loading)
-// Called by application::initialize() BEFORE the OS window exists.
+/// <summary>Pre-realize start-up: loads the config, stages the display model and window parameters, and loads the data that needs no OS window.</summary>
+/// <tags>startup, config, display settings, recipes</tags>
+/// <remarks>Called by application::initialize() before the OS window exists. Returns false when the manufacture recipes cannot load.</remarks>
 bool CGame::on_initialize()
 {
-	// load config (was in wmain.cpp before)
 	config_manager::get().initialize();
 	config_manager::get().load();
 
 	hb::logger::initialize("logs");
 	hb::logger::log("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
 
-	// Configure window params via staged setters (no OS window yet)
 	auto* window = get_window();
 	window->set_title(std::format("Helbreath {}", hb::shared::version::version_string(hb::shared::version::component::client)).c_str());
 
@@ -285,7 +267,6 @@ bool CGame::on_initialize()
 	window->set_native_instance(m_native_instance);
 	window->set_icon_resource_id(m_icon_resource_id);
 
-	// initialize game systems that don't need the OS window
 	m_time = GameClock::get_time_ms();
 
 	audio_manager::get().initialize();
@@ -325,17 +306,16 @@ bool CGame::on_initialize()
 	return true;
 }
 
-// on_start: Post-realize initialization (renderer, resources, display settings)
-// Called by application::run() AFTER the OS window is created.
+/// <summary>Post-realize start-up: sets the window icon, creates the renderer, text renderer and sprite factory, and persists the display settings that took effect.</summary>
+/// <tags>startup, renderer, display settings, anti-aliasing</tags>
+/// <remarks>Called by application::run() after the OS window is created. Returns false when the renderer or the bundled font fails to load.</remarks>
 bool CGame::on_start()
 {
-	// Set window icon from embedded pixel data (cross-platform — on Windows the .rc
-	// resource handles the exe icon, but this sets it for the SFML window on Linux/macOS).
+	// On Windows the .rc resource sets the exe icon; this sets the SFML window's icon, for Linux and macOS.
 	get_window()->set_icon(hb::embedded_icon::width, hb::embedded_icon::height, hb::embedded_icon::pixels);
 
 	FrameTiming::initialize();
 
-	// Create and initialize the renderer
 	if (!hb::shared::render::Renderer::Set(hb::shared::render::RendererType::SFML))
 	{
 		hb::shared::render::Window::show_error("ERROR", "Failed to create renderer!");
@@ -358,7 +338,6 @@ bool CGame::on_start()
 		return false;
 	}
 
-	// initialize sprite factory and register it globally
 	m_sprite_factory.reset(hb::shared::render::CreateSpriteFactory(m_Renderer));
 	hb::shared::sprite::Sprites::set_factory(m_sprite_factory.get());
 
@@ -399,9 +378,9 @@ bool CGame::on_start()
 	return true;
 }
 
-// on_run: Called every main loop iteration by application::run()
-// One logic update and, when a frame is due, one drawn and presented frame; then the engine paces to the frame
-// cap (HH-0239). A frame is always due except under the unfocused background throttle.
+/// <summary>One main-loop iteration: a logic update and, when a frame is due, one drawn and presented frame, then the engine paces to the frame cap.</summary>
+/// <tags>main loop, frame cap, background throttle</tags>
+/// <remarks>Called every iteration by application::run() (HH-0239). A frame is always due except under the unfocused background throttle.</remarks>
 void CGame::on_run()
 {
 	on_update();
@@ -418,6 +397,9 @@ void CGame::on_run()
 	m_Renderer->wait_frame();
 }
 
+/// <summary>Tears the game down: saves the settings, leaves the current screen, closes the network links and releases graphics resources in a safe order.</summary>
+/// <tags>shutdown, teardown, cleanup, renderer</tags>
+/// <remarks>The manager singletons outlive CGame (static storage), so their destructors run too late and they are shut down here. The sprite collections hold SFML textures that reference the RenderWindow and the factory holds a renderer pointer, so both go before the renderer; the renderer goes before Window::destroy() runs in application::run(), as destroying it after the window crashes on close. The remaining members are released by the destructor.</remarks>
 void CGame::on_uninitialize()
 {
 #ifdef DEF_CLAUDE_TESTING
@@ -428,16 +410,11 @@ void CGame::on_uninitialize()
 	change_game_mode(GameMode::Null);
 	m_net.shutdown();   // close both links (their queued sends flushed) and join the network thread
 
-	// Shutdown manager singletons — they outlive CGame (static storage),
-	// so their destructors run too late for orderly cleanup.
 	weather_manager::get().shutdown();
 	ChatManager::get().shutdown();
 	audio_manager::get().shutdown();
 	config_manager::get().shutdown();
 
-	// Release SFML graphics resources before renderer/window destruction.
-	// SpriteCollections hold SFML textures that reference the RenderWindow;
-	// the factory holds a renderer pointer. Both must go before Destroy().
 	m_sprite.clear();
 	m_tile_spr.clear();
 	m_effect_sprites.clear();
@@ -448,26 +425,20 @@ void CGame::on_uninitialize()
 	hb::shared::sprite::Sprites::set_factory(nullptr);
 	m_sprite_factory.reset();
 
-	// Destroy renderer BEFORE Window::destroy() runs in application::run().
-	// The renderer holds SFML resources that reference the RenderWindow —
-	// destroying it after the window is gone causes a crash on close.
 	hb::shared::render::Renderer::Destroy();
 	m_Renderer = nullptr;
-
-	// All remaining members (unique_ptr arrays, sockets, managers, etc.)
-	// are cleaned up by CGame's destructor via RAII.
 }
 
-// on_event: Discrete event handler — window lifecycle events routed by application base class
+/// <summary>Handles the window lifecycle events the application routes to the game: a close request (X or Alt+F4) and focus changes.</summary>
+/// <tags>window, close, logout countdown, focus</tags>
+/// <remarks>In the main game a close request starts the logout countdown instead of quitting at once; from the main menu it quits, and elsewhere it asks the application to quit.</remarks>
 void CGame::on_event(const hb::shared::render::event& e)
 {
 	switch (e.id)
 	{
 	case hb::shared::render::event_id::closed:
-		// Window close requested (user clicked X or Alt+F4)
 		if ((GameModeManager::get_mode() == GameMode::MainGame) && (m_force_disconn == false))
 		{
-			// In main game, start logout countdown instead of closing immediately
 #ifdef _DEBUG
 			if (on_game()->m_logout_count == -1 || on_game()->m_logout_count > 2)
 			{
@@ -507,11 +478,10 @@ void CGame::on_event(const hb::shared::render::event& e)
 	}
 }
 
-// on_key_event: Game-specific key handling hook (called by application alongside IInput routing)
-// Filters out modifier keys and routes to handle_key_down/handle_key_up
-// NOTE: These are named handle_key_down/up (not on_key_down/up) to avoid
-// overriding the virtual application::on_key_down/up from IWindowEventHandler,
-// which routes key events to the IInput edge-detect system.
+/// <summary>Routes a key press or release to handle_key_down or handle_key_up, ignoring modifier keys and Enter.</summary>
+/// <tags>input, keyboard, modifier keys, enter</tags>
+/// <remarks>Named handle_key_down/up (not on_key_down/up) so they do not override the virtual
+/// application::on_key_down/up from IWindowEventHandler, which routes key events to the IInput edge-detect system.</remarks>
 void CGame::on_key_event(KeyCode key, bool pressed)
 {
 	// Skip modifier keys — handled purely through IInput polling
@@ -534,7 +504,8 @@ void CGame::on_key_event(KeyCode key, bool pressed)
 	}
 }
 
-// on_native_message: Platform-specific message handling
+/// <summary>Windows only: keeps the OS cursor hidden, mirrors focus changes into the input system and turns a left double-click into a mouse move and press.</summary>
+/// <tags>windows, cursor, focus, double click</tags>
 bool CGame::on_native_message(uint32_t message, uintptr_t wparam, intptr_t lparam)
 {
 #ifdef _WIN32
@@ -567,7 +538,8 @@ bool CGame::on_native_message(uint32_t message, uintptr_t wparam, intptr_t lpara
 	return false;
 }
 
-// on_text_input: Text/IME input handling
+/// <summary>Handles text and IME input: the active screen gets it first, then every character goes through the engine input system for CControls.</summary>
+/// <tags>input, text, ime, keyboard</tags>
 bool CGame::on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	uint32_t message, uintptr_t wparam, intptr_t lparam)
 {
@@ -581,24 +553,21 @@ bool CGame::on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	if (m_alt_enter_latched && codepoint == '\r')
 		return true;
 
-	// Let the active screen handle screen-specific text input behavior
 	IGameScreen* screen = GameModeManager::get_active_screen();
 	if (screen) screen->on_text_input(codepoint);
 
-	// All chars go through engine input system for CControls consumption
 	hb::shared::input::on_text_char(codepoint);
 	return true;
 }
 
-// draw_cursor: Centralized cursor drawing at end of frame
-// Called at the end of DrawScreen() to ensure cursor is always on top
+/// <summary>Draws the cursor art for the current game mode at the mouse position, last in the frame so it is on top.</summary>
+/// <tags>cursor, mouse, hourglass, cursor art</tags>
+/// <remarks>The high-resolution cursor art is loaded on first use (a failure is logged by the loader). It is the only cursor art: a frame it lacks draws nothing. The item-target frames (9-11) carry their hotspot at the figure's centre in cursors_hq.json, so the grow/shrink animation is symmetric about the mouse point with no special case.</remarks>
 void CGame::draw_cursor()
 {
-	// Check if cursor should be hidden
 	if (m_hide_local_cursor)
 		return;
 
-	// get mouse position
 	int mouse_x = hb::shared::input::get_mouse_x();
 	int mouse_y = hb::shared::input::get_mouse_y();
 
@@ -609,12 +578,10 @@ void CGame::draw_cursor()
 		m_mouse_initialized = true;
 	}
 
-	// Determine cursor type based on game mode from manager (source of truth)
 	cursor_type cursor = cursor_type::arrow;
 
 	switch (GameModeManager::get_mode()) {
 	case GameMode::MainGame:
-		// In-game uses context-sensitive cursor from CursorTarget
 		cursor = CursorTarget::get_cursor_type();
 		break;
 
@@ -631,10 +598,6 @@ void CGame::draw_cursor()
 
 	int frame = static_cast<int>(cursor);
 
-	// High-resolution cursor art, loaded on first use (a failure is logged by the loader). It is the
-	// only cursor art: a frame it lacks draws nothing. The item-target frames (9-11) carry their
-	// hotspot at the figure's centre in cursors_hq.json, so the grow/shrink animation is symmetric
-	// about the mouse point with no special case.
 	if (!m_cursor_art_tried)
 	{
 		m_cursor_art_tried = true;
@@ -646,8 +609,8 @@ void CGame::draw_cursor()
 
 
 
-// on_update: Logic update — runs every iteration, decoupled from frame rate
-// Handles: audio, timers, network, game state transitions
+/// <summary>Logic update, run every iteration and decoupled from the frame rate: audio, timers, network and game state transitions.</summary>
+/// <tags>update, loop, network, timers</tags>
 void CGame::on_update()
 {
 #ifdef DEF_CLAUDE_TESTING
@@ -663,23 +626,19 @@ void CGame::on_update()
 
 	audio_manager::get().update();
 
-	// Process timer and network events (must happen before any update logic)
+	// Timer and network events come before any update logic
 	if (m_game_timer.check_and_reset()) {
 		on_timer();
 	}
 	on_game_socket_event();
 	on_log_socket_event();
 
-	// update game mode transition state (fade in/out progress)
 	GameModeManager::update();
 
-	// update teleport pre-auth fade state machine
 	teleport_manager::get().update();
 
-	// Swap holiday tile variants if month changed
 	update_holiday_tiles();
 
-	// update game screens/overlays
 	update_alt_enter();
 	FrameTiming::begin_profile(ProfileStage::update);
 	GameModeManager::update_screens();
@@ -687,9 +646,11 @@ void CGame::on_update()
 
 }
 
-// Alt+Enter flips windowed <-> the last fullscreen mode (borderless when none). It is the player's own act, so
-// nothing is kept-or-reverted: the result is saved at once. Not while the system menu's keep-or-revert popup
-// asks. The Enter is hidden from the screens until it is released so it opens no chat and submits no form
+/// <summary>Alt+Enter flips windowed to the last fullscreen mode (borderless when none).</summary>
+/// <tags>window, fullscreen, alt enter, display mode</tags>
+/// <remarks>The player's own act, so nothing is kept-or-reverted: the result is saved at once. Not while the system
+/// menu's keep-or-revert popup asks. The Enter is hidden from the screens until it is released so it opens no chat
+/// and submits no form.</remarks>
 void CGame::update_alt_enter()
 {
 	namespace render = hb::shared::render;
@@ -743,6 +704,8 @@ void CGame::update_alt_enter()
 	config_manager::get().set_display_settings(effective);
 }
 
+/// <summary>Swaps the holiday tile variants in or out when the Christmas state changes.</summary>
+/// <tags>holiday, christmas, tiles</tags>
 void CGame::update_holiday_tiles()
 {
 	bool is_xmas = weather_manager::get().is_xmas();
@@ -757,11 +720,11 @@ void CGame::update_holiday_tiles()
 	}
 }
 
-// on_render: render only, every iteration (the engine paces after the present: on_run)
-// Handles: clear backbuffer -> draw -> fade overlay -> cursor -> flip
+/// <summary>Draws one frame: clears the backbuffer, draws the screens, the fade overlays and the cursor, takes any pending screenshot and presents.</summary>
+/// <tags>render, frame, fade, screenshot, present</tags>
+/// <remarks>Render only; the engine paces after the present (on_run). The screenshot reads back the finished frame, so it is taken before the present.</remarks>
 void CGame::on_render()
 {
-	// ============== render Phase ==============
 	FrameTiming::begin_profile(ProfileStage::ClearBuffer);
 	m_Renderer->begin_frame();
 	FrameTiming::end_profile(ProfileStage::ClearBuffer);
@@ -770,7 +733,7 @@ void CGame::on_render()
 	hb::client::frame_trace::get().begin_render();
 #endif
 
-	// render screens/overlays (skipped during Switching phase)
+	// Skipped while a screen switch is in its Switching phase
 	if (GameModeManager::get_transition_state() != TransitionState::Switching)
 	{
 		GameModeManager::render();
@@ -779,26 +742,22 @@ void CGame::on_render()
 	// Everything below is screen space; close a world pass a screen left open
 	m_Renderer->end_world();
 
-	// draw fade overlay if transitioning between game modes (whole window, bars included)
+	// The fade covers the whole window, bars included
 	if (GameModeManager::is_transitioning())
 	{
 		float alpha = GameModeManager::get_fade_alpha();
 		m_Renderer->fill_output(hb::shared::render::Color::Black(static_cast<uint8_t>(alpha * 255.0f)));
 	}
 
-	// draw teleport fade overlay (fading to/from black during teleport transitions)
 	float tp_alpha = teleport_manager::get().get_fade_alpha();
 	if (tp_alpha > 0.0f) {
 		m_Renderer->fill_output(hb::shared::render::Color::Black(static_cast<uint8_t>(tp_alpha * 255.0f)));
 	}
 
-	// Performance monitor overlay — top bar with FPS, latency, frame timing
 	performance_monitor::get().render(m_Renderer, m_latency_ms);
 
-	// Cursor always on top - drawn LAST after everything including fade overlay
 	draw_cursor();
 
-	// Screenshot reads back the finished frame, so it is taken here, before the present
 	if (m_screenshot_pending)
 	{
 		m_screenshot_pending = false;
@@ -812,7 +771,6 @@ void CGame::on_render()
 	}
 #endif
 
-	// Flip to show the drawn content
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::frame_trace::get().before_present();
 #endif
@@ -823,15 +781,13 @@ void CGame::on_render()
 	hb::client::frame_trace::get().after_present(m_Renderer->get_delta_time_ms(),
 		m_Renderer->get_texture_load_count(), m_Renderer->get_texture_load_ms(), m_Renderer->get_pacing_spin_ms(),
 		m_Renderer->get_resident_gpu_bytes(), m_Renderer->get_resident_cpu_bytes());
-	// one presented frame advances the agent input queue by one step
 	if (m_agent_bridge)
 	{
 		m_agent_bridge->frame_presented();
 	}
 #endif
 
-	// reset scroll delta now that dialogs have consumed it this frame
-	// (scroll accumulates across skip frames until a rendered frame processes it)
+	// Scroll accumulates across skipped frames until a rendered frame has let the dialogs consume it
 	hb::client::commit_mouse_wheel();
 }
 
@@ -846,10 +802,11 @@ void CGame::on_log_socket_event()
 	dispatch_link_events(ServerType::Log);
 }
 
-// Dispatches what the network thread has read for one link (HH-0150), in arrival order, within a budget per
-// update: connected runs connection_establish_handler, a packet its message handler, and closed (an error or
-// the server hanging up) loses the connection. Stops once a handler closes or replaces the link, since the
-// events still queued then belong to no live connection.
+/// <summary>Dispatches what the network thread has read for one link, in arrival order, within a budget per update.</summary>
+/// <tags>network, packet, connection, network thread</tags>
+/// <remarks>HH-0150. Connected runs connection_establish_handler, a packet its message handler, and closed (an error
+/// or the server hanging up) loses the connection. Stops once a handler closes or replaces the link, since the events
+/// still queued then belong to no live connection.</remarks>
 void CGame::dispatch_link_events(ServerType server)
 {
 	constexpr int max_packets_per_update = 120;
@@ -925,8 +882,9 @@ bool CGame::check_send_result(int result)
 }
 
 #ifdef DEF_CLAUDE_TESTING
-// net.packet journal event: the message id, type and size only, never a byte of the payload (a login packet
-// carries credentials). Observes only.
+/// <summary>Records a net.packet journal event: the message id, type and size only, never a byte of the payload.</summary>
+/// <tags>journal, network, packet, testing</tags>
+/// <remarks>A login packet carries credentials. Observes only.</remarks>
 void hb::client::journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)
 {
 	hb::client::journal_record(hb::client::journal_channel::net_packet, type, [&](hb::client::journal_fields& fields)
@@ -1001,7 +959,6 @@ bool CGame::cache_process_item_config(char* data, uint32_t msg_size)
 {
 	LocalCacheManager::get().accumulate_packet(ConfigCacheType::Items, data, msg_size);
 
-	// Parse binary item config packet
 	constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
 
@@ -1027,7 +984,6 @@ bool CGame::cache_process_item_config(char* data, uint32_t msg_size)
 			continue;
 		}
 
-		// Delete existing item if present (shouldn't happen, but be safe)
 		if (m_item_config_list[itemId] != 0) {
 			m_item_config_list[itemId].reset();
 		}
@@ -1068,7 +1024,6 @@ bool CGame::cache_process_item_config(char* data, uint32_t msg_size)
 		item->m_display_id = entry.displayId;
 	}
 
-	// Log total count on last packet
 	int totalLoaded = 0;
 	for (int j = 0; j < 5000; j++) {
 		if (m_item_config_list[j] != 0) totalLoaded++;
@@ -1130,7 +1085,6 @@ bool CGame::cache_process_magic_config(char* data, uint32_t msg_size)
 		magic->m_dynamic_radius = entry.dynamicRadius;
 	}
 
-	// Log total count on last packet
 	int totalLoaded = 0;
 	for (int j = 0; j < hb::shared::limits::MaxMagicType; j++) {
 		if (m_magic_cfg_list[j] != 0) totalLoaded++;
@@ -1187,7 +1141,6 @@ bool CGame::cache_process_skill_config(char* data, uint32_t msg_size)
 		skill->m_level = static_cast<int>(m_player->m_skill_mastery[skillId]);
 	}
 
-	// Log total count on last packet
 	int totalLoaded = 0;
 	for (int j = 0; j < hb::shared::limits::MaxSkillType; j++) {
 		if (m_skill_cfg_list[j] != 0) totalLoaded++;
@@ -1228,7 +1181,6 @@ bool CGame::cache_process_npc_config(char* data, uint32_t msg_size)
 		int npcId = entry.npcId;
 		int npcType = entry.npcType;
 
-		// Store by npc_id (primary key)
 		if (npcId >= 0 && npcId < hb::shared::limits::MaxNpcConfigs) {
 			m_npc_config_list[npcId].npcType = static_cast<short>(npcType);
 			m_npc_config_list[npcId].name = entry.name;
@@ -1237,7 +1189,6 @@ bool CGame::cache_process_npc_config(char* data, uint32_t msg_size)
 
 	}
 
-	// Track raw entries received across packets
 	if (pktHeader->packetIndex == 0) m_npc_configs_received = 0;
 	m_npc_configs_received += npcCount;
 
@@ -1313,12 +1264,10 @@ bool CGame::cache_process_balance_config(char* data, uint32_t msg_size)
 	const char* payload = data + sizeof(hb::net::PacketHeader);
 	uint32_t payload_size = msg_size - sizeof(hb::net::PacketHeader);
 
-	// Accumulate for cache (single packet, finalize immediately)
 	LocalCacheManager::get().accumulate_packet(ConfigCacheType::BalanceConfig, data, msg_size);
 	if (!LocalCacheManager::get().is_replaying())
 		LocalCacheManager::get().finalize_and_save(ConfigCacheType::BalanceConfig);
 
-	// Deserialize into formula engine
 	m_formula_engine.clear();
 	if (!m_formula_engine.deserialize(reinterpret_cast<const uint8_t*>(payload), payload_size))
 	{
@@ -1355,8 +1304,6 @@ bool CGame::cache_process_color_palette(char* data, uint32_t msg_size)
 		m_color_palette[id] = hb::shared::render::Color(entries[i].r, entries[i].g, entries[i].b);
 	}
 
-	// Check if all packets received
-	// Use packet index to determine: if this is the last packet, finalize
 	uint16_t lastEntryId = (colorCount > 0) ? entries[colorCount - 1].colorId : 0;
 	size_t entriesProcessed = pktHeader->packetIndex * ((7000 - headerSize) / entrySize) + colorCount;
 
@@ -1385,7 +1332,6 @@ bool CGame::cache_process_attribute_types(char* data, uint32_t msg_size)
 
 	if (entryType == 0)
 	{
-		// Prefix entries
 		constexpr size_t entrySize = sizeof(hb::net::PacketAttributePrefixTypeEntry);
 		if (msg_size < headerSize + entryCount * entrySize) return false;
 
@@ -1398,7 +1344,6 @@ bool CGame::cache_process_attribute_types(char* data, uint32_t msg_size)
 	}
 	else if (entryType == 1)
 	{
-		// Secondary entries
 		constexpr size_t entrySize = sizeof(hb::net::PacketAttributeSecondaryTypeEntry);
 		if (msg_size < headerSize + entryCount * entrySize) return false;
 
@@ -1410,11 +1355,9 @@ bool CGame::cache_process_attribute_types(char* data, uint32_t msg_size)
 		}
 	}
 
-	// Finalize cache after receiving data (both prefix and secondary come as separate packets)
 	if (!LocalCacheManager::get().is_replaying())
 	{
-		// For attribute types we get at most 2 packets (prefix + secondary).
-		// Finalize after the secondary packet (entryType==1) or if only one type was sent.
+		// The prefix and secondary types arrive as separate packets; the cache is finalized after the secondary one
 		if (entryType == 1)
 			LocalCacheManager::get().finalize_and_save(ConfigCacheType::AttributeTypes);
 	}
@@ -1451,8 +1394,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		ReplayCtx ctx{ this };
 		bool need_items = false, need_magic = false, need_skills = false, need_npcs = false;
 
-		// clear config arrays before replay so verification is accurate
-		// (stale entries from previous login would cause false positives)
+		// Entries left from a previous login would make the replay verification report false positives
 		for (auto& item : m_item_config_list) item.reset();
 		for (auto& magic : m_magic_cfg_list) magic.reset();
 		for (auto& skill : m_skill_cfg_list) skill.reset();
@@ -1462,7 +1404,6 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 				[](char* p, uint32_t s, void* c) -> bool {
 					return static_cast<ReplayCtx*>(c)->game->cache_process_item_config(p, s);
 				}, &ctx);
-			// Verify items actually loaded
 			bool has_items = false;
 			if (replay_ok) {
 				for (int i = 1; i < 5000; i++) { if (m_item_config_list[i]) { has_items = true; break; } }
@@ -1948,9 +1889,9 @@ void CGame::add_event_list(const char* txt, char color, bool dup_allow)
 
 namespace
 {
-	// Whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its
-	// flags name. Each caller checks its block with this before applying any of its message, so a short message is
-	// ignored whole (HH-0211).
+	/// <summary>Returns whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its flags name.</summary>
+	/// <tags>map data, packet, bounds, validation</tags>
+	/// <remarks>Each caller checks its block with this before applying any of its message, so a short message is ignored whole (HH-0211).</remarks>
 	bool map_data_fits(const char* data, std::size_t size)
 	{
 		std::size_t used = sizeof(hb::net::PacketMapDataHeader);
@@ -2105,9 +2046,11 @@ void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data,
 	}
 }
 
+/// <summary>Re-signs the pending login request with the server's clock window and reconnects; returns false when it cannot or already did once.</summary>
+/// <tags>login, clock skew, retry, version</tags>
+/// <remarks>One retry per request: a second skew reply means the clocks cannot be reconciled. The server closed the login socket after its reply, so the link is opened again, the way the send sites do.</remarks>
 bool CGame::retry_login_with_server_window(uint32_t server_window)
 {
-	// One retry per request: a second skew reply means the clocks cannot be reconciled.
 	if (m_clock_skew_retried || !m_login_resign) return false;
 	const auto offset = hb::shared::version::learn_window_offset(server_window);
 	if (!offset) return false;
@@ -2116,20 +2059,20 @@ bool CGame::retry_login_with_server_window(uint32_t server_window)
 	m_build_window_offset = *offset;
 	m_login_resign(m_pending_login_packet, m_build_window_offset);
 
-	// The server closed the login socket after its reply, so connect again, the way the send sites do.
 	login_link().open(m_log_server_addr, m_login_port);
 	change_game_mode(GameMode::Connecting);
 	return true;
 }
 
+/// <summary>Handles a login-server reply: a clock-skew reply retries the request once, a refused version ends at the version screen, and anything else goes to the active screen.</summary>
+/// <tags>login, clock skew, version mismatch, response</tags>
+/// <remarks>A clock-skew reply means the server's clock window differs from ours: the client takes the offset and retries the same request once. An undersized reply, an out-of-bounds offset or a second skew reply is a version mismatch. A refused version is the same on every path (login, character select, force-login, in-game reconnect), whatever screen or overlay is active, so it is handled here and not per screen. The login socket is closed after each reply.</remarks>
 void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 {
 	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
 	if (!header) return;
 	uint16_t response = header->msg_type;
 
-	// The server's clock window differs from ours: take the offset and retry the same request once.
-	// An undersized reply, an out-of-bounds offset or a second skew reply is a version mismatch.
 	if (response == LogResMsg::ClockSkew)
 	{
 		const auto* skew = hb::net::PacketCast<hb::net::PacketLogClockSkew>(packet_data, msg_size);
@@ -2143,8 +2086,6 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 	}
 	m_clock_skew_retried = false;
 
-	// A refused version is the same on every path (login, character select, force-login, in-game
-	// reconnect), whatever screen or overlay is active, so it is handled here and not per screen.
 	if (response == LogResMsg::VersionMismatch)
 	{
 		login_link().close();
@@ -2152,7 +2093,6 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 		return;
 	}
 
-	// Route to the active screen — all log responses are handled by screens
 	IGameScreen* screen = GameModeManager::get_active_screen();
 	if (screen && screen->on_net_response(response, packet_data, msg_size)) {
 		login_link().close();
@@ -2163,6 +2103,9 @@ void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
 	login_link().close();
 }
 
+/// <summary>Handles a message from the login server: the balance, colour palette, attribute type and server config messages are applied here, anything else goes to log_response_handler.</summary>
+/// <tags>login, config, balance, palette, attribute types</tags>
+/// <remarks>The four config messages are sent before the login response and must not close the socket.</remarks>
 void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
 {
 #ifdef DEF_CLAUDE_TESTING
@@ -2172,28 +2115,24 @@ void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
 	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 	if (!header) return;
 
-	// Intercept balance config — sent before login response, must not close socket
 	if (header->msg_id == MsgId::BalanceConfigContents)
 	{
 		cache_process_balance_config(data, msg_size);
 		return;
 	}
 
-	// Intercept color palette — sent before login response
 	if (header && header->msg_id == MsgId::ColorPaletteConfigContents)
 	{
 		cache_process_color_palette(data, msg_size);
 		return;
 	}
 
-	// Intercept attribute types — sent before login response
 	if (header && header->msg_id == MsgId::AttributeTypeConfigContents)
 	{
 		cache_process_attribute_types(data, msg_size);
 		return;
 	}
 
-	// Intercept server config — sent before login response
 	if (header && header->msg_id == MsgId::ServerConfigUpdate)
 	{
 		NetworkMessageHandlers::HandleServerConfigUpdate(this, data, msg_size);
@@ -2203,15 +2142,13 @@ void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
 	log_response_handler(data, msg_size);
 }
 
+/// <summary>Switches the game to a mode: picks the screen or overlay for it, with or without a fade-out of the current one.</summary>
+/// <tags>game mode, screen transition, fade, overlay</tags>
+/// <remarks>The change is instant, with no fade-out, when the target is an error or notice state that needs immediate feedback, or when the current mode is a loading or waiting state that needs no fade. The manager's current mode is the source of truth.</remarks>
 void CGame::change_game_mode(GameMode mode)
 {
-	// Determine if this mode change should be instant (no fade-out)
-	// Instant transitions are used for:
-	// - Error states that need immediate feedback
-	// - Transitions FROM loading/waiting states that don't need fade-outs
 	bool instant = false;
 
-	// Check if TARGET mode should be instant (error states)
 	switch (mode)
 	{
 	case GameMode::ConnectionLost:  // Error - show immediately
@@ -2224,8 +2161,6 @@ void CGame::change_game_mode(GameMode mode)
 		break;
 	}
 
-	// Check if CURRENT mode shouldn't have fade-out (loading/waiting states)
-	// Use manager's current mode as source of truth
 	if (!instant)
 	{
 		switch (GameModeManager::get_mode())
@@ -2257,9 +2192,7 @@ void CGame::change_game_mode(GameMode mode)
 		break;
 	}
 
-	// Route to new Screen system or legacy system
 	switch (mode) {
-		// Full screens
 	case GameMode::MainMenu:
 		GameModeManager::set_screen<Screen_MainMenu>();
 		break;
@@ -2282,7 +2215,7 @@ void CGame::change_game_mode(GameMode mode)
 		GameModeManager::set_screen<Screen_Loading>();
 		break;
 
-		// Overlays - displayed on top of current base screen
+		// Overlays draw on top of the current base screen
 	case GameMode::Connecting:
 		GameModeManager::set_overlay<Overlay_Connecting>();
 		break;
@@ -2316,25 +2249,22 @@ void CGame::change_game_mode(GameMode mode)
 		break;
 
 	case GameMode::Null:
-		// Null mode signals application exit
 		GameModeManager::set_current_mode(GameMode::Null);
 		request_quit();
 		break;
 
 	default:
-		// Unhandled modes - log warning (Introduction, Agreement, InputKeyCode are unused)
+		// Introduction, Agreement and InputKeyCode are unused
 		break;
 	}
 }
 
+/// <summary>Unloads sprites idle for five minutes and, past a 512 MB texture budget, the least recently drawn idle ones too; also updates audio.</summary>
+/// <tags>sprites, memory, texture budget, idle release</tags>
+/// <remarks>A released sprite reloads on its next draw: a decode on the game thread, a visible hitch when a monster or spell comes back into view (HH-0141). Only sprites idle for the full period go, so a revisited area or a monster that walked off screen a few minutes ago draws without one. The budget is a soft cap on video memory (textures only; the collision copies are system memory): past it, idle sprites go least recently drawn first, down to the budget, though never one drawn in the last few seconds.</remarks>
 void CGame::release_unused_sprites()
 {
-	// A released sprite reloads on its next draw: a decode on the game thread, a visible hitch when a monster or
-	// spell comes back into view (HH-0141). Only sprites idle this long go, so a revisited area or a monster
-	// that walked off screen a few minutes ago draws without one.
 	constexpr uint32_t idle_release_ms = 5 * 60 * 1000;
-	// A soft cap on the video memory that keeps (textures only; the collision copies are system memory): past it,
-	// idle sprites go least recently drawn first, down to the budget, though never one drawn in the last few seconds
 	constexpr uint64_t gpu_budget_bytes = 512ull * 1024 * 1024;
 	constexpr uint32_t budget_min_idle_ms = 10 * 1000;
 	const uint32_t now = GameClock::get_time_ms();
@@ -2383,10 +2313,12 @@ void CGame::release_unused_sprites()
 			m_Renderer->get_resident_gpu_bytes() / (1024 * 1024));
 	}
 
-	// Stale sound buffer release is now handled by audio_manager::update()
 	audio_manager::get().update();
 }
 
+/// <summary>Marks the tile sprites the loaded map draws so release_unused_sprites never unloads them, and preloads the ones around the start position.</summary>
+/// <tags>sprites, tiles, preload, memory, map entry</tags>
+/// <remarks>The map-data window around the start is drawn in the first frames anyway, so it loads now, behind the map-entry fade, instead of on those frames. The rest loads on first sight and then stays.</remarks>
 void CGame::pin_map_tile_sprites()
 {
 	// Every m_tile_spr index a map cell draws (screen_on_game_draw_objects.cpp: the ground tile, the object,
@@ -2427,8 +2359,6 @@ void CGame::pin_map_tile_sprites()
 		for (int y = 0; y < height; y++)
 			for_each_sprite(m_map_data->m_tile[x][y], pin);
 
-	// The map-data window around the start is drawn in the first frames anyway: load it now, behind the
-	// map-entry fade, instead of on those frames. The rest loads on first sight and then stays.
 	const auto scanned = std::chrono::steady_clock::now();
 	int preloaded = 0;
 	const auto preload = [this, &preloaded](int index)
@@ -2450,6 +2380,8 @@ void CGame::pin_map_tile_sprites()
 		ms(start, scanned), preloaded, ms(scanned, std::chrono::steady_clock::now()));
 }
 
+/// <summary>Handles a chat message: wraps it to the chat width into the chat history, shows it as floating text over its speaker, and posts a line to the event list when the chat history window is closed.</summary>
+/// <tags>chat, floating text, event list, word wrap, whisper</tags>
 void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 {
 	int object_id = 0, location = 0;
@@ -2509,7 +2441,6 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 		int msgLen = static_cast<int>(strlen(message));
 		location = m_Renderer->get_text_length(message, 305);
 
-		// get_text_length returns how many chars fit; if all fit, no wrapping needed
 		if (location >= msgLen)
 		{
 			ChatManager::get().add_message(message, msg_type);
@@ -2517,7 +2448,7 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 		}
 		else if (location > 0)
 		{
-			// Count double-byte characters for proper splitting
+			// An odd count of double-byte bytes means the cut falls inside a character: take one byte more
 			for (int i = 0; i < location; i++) if (message[i] < 0) check_byte++;
 
 			if ((check_byte % 2) == 0)
@@ -2565,32 +2496,30 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 	}
 }
 
-// Equipment sprite indices for character rendering (menu only)
+/// <summary>Sprite indices and colours of the equipment layers of a character drawn in the menu.</summary>
 struct MenuCharEquipment {
 	int body, undies, hair, bodyArmor, armArmor, pants, boots, weapon, shield, mantle, helm;
 	int weaponColor, shieldColor, armorColor, mantleColor, armColor, pantsColor, bootsColor, helmColor;
 	bool skirtDraw;
 };
 
-// Calculate equipment indices for human characters (male/female) in menu
+/// <summary>Fills the sprite indices of a male or female human for the menu: body, undies and hair index m_sprite by the old base ids, the equipment indexes m_equip_sprites through equip_sprite::index.</summary>
+/// <tags>menu, character, equipment, sprite index, skirt</tags>
+/// <remarks>Walking uses pose 3 and standing pose 2. The skirt flag is computed at broadcast time.</remarks>
 static void CalcHumanEquipment(const CEntityRenderState& state, bool female, MenuCharEquipment& eq)
 {
 	const auto& appr = state.m_appearance;
 
-	// Walking uses pose 3, standing uses pose 2
 	bool walking = appr.is_walking;
 	int pose = walking ? 3 : 2;
 
-	// Body index (still from m_sprite)
 	eq.body = 500 + (state.m_owner_type - 1) * 8 * 15 + (pose * 8);
 
-	// Cosmetics — still from m_sprite with old base IDs
 	int UNDIES = female ? UndiesW : UndiesM;
 	int HAIR   = female ? HairW  : HairM;
 	eq.undies = UNDIES + appr.underwear_type * 15 + pose;
 	eq.hair   = HAIR + appr.hair_style * 15 + pose;
 
-	// Equipment — from m_equip_sprites via equip_sprite::index()
 	eq.bodyArmor = (!appr.hide_armor && appr.armor_item_id > 0)  ? equip_sprite::index(female, appr.armor_display_id, pose)   : -1;
 	eq.armArmor  = (appr.arm_item_id > 0)    ? equip_sprite::index(female, appr.arm_display_id, pose)    : -1;
 	eq.pants     = (appr.pants_item_id > 0)   ? equip_sprite::index(female, appr.pants_display_id, pose)  : -1;
@@ -2600,15 +2529,16 @@ static void CalcHumanEquipment(const CEntityRenderState& state, bool female, Men
 	eq.weapon    = (appr.weapon_item_id > 0)  ? equip_sprite::index(female, appr.weapon_display_id, pose) : -1;
 	eq.shield    = (appr.shield_item_id > 0)  ? equip_sprite::index(female, appr.shield_display_id, pose) : -1;
 
-	// Female skirt check — from is_skirt flag computed at broadcast time
 	eq.skirtDraw = female && appr.is_skirt;
 }
 
+/// <summary>Draws the menu's character or mob at (sX, sY): shadow, then body, cosmetics and equipment layers in draw order, then its chat bubble; returns the body sprite's bound rect.</summary>
+/// <tags>menu, character, equipment layers, draw order, mantle, weapon</tags>
+/// <remarks>Equipment draws from m_equip_sprites, cosmetics from m_sprite. The weapon draws first or last by weapon_draw_order, and the mantle in one of three places by mantle_draw_order (behind the body, over the armor, or in front).</remarks>
 hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow)
 {
 	if (m_entity_state.m_dir < 1 || m_entity_state.m_dir > 8) return {};
 
-	// Extract equipment colors from packed appearance color
 	MenuCharEquipment eq = {};
 	eq.weaponColor = m_entity_state.m_appearance.weapon_color;
 	eq.shieldColor = m_entity_state.m_appearance.shield_color;
@@ -2619,7 +2549,6 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 	eq.bootsColor  = m_entity_state.m_appearance.boots_color;
 	eq.helmColor   = m_entity_state.m_appearance.helm_color;
 
-	// Calculate equipment indices based on character type
 	bool mob = false;
 	switch (m_entity_state.m_owner_type) {
 	case 1: case 2: case 3:  // Male
@@ -2636,11 +2565,9 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 		mob = true;
 		break;
 	}
-	// Helper lambdas for drawing with optional color tint
 	int dirFrame = (m_entity_state.m_dir - 1) * 8 + m_entity_state.m_frame;
 	int hairColor = m_entity_state.m_appearance.hair_color;
 
-	// Equipment draws from m_equip_sprites, cosmetics from m_sprite
 	auto drawCosmeticLayer = [&](int idx, int color) {
 		if (idx == -1) return;
 		if (color == 0)
@@ -2670,7 +2597,6 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 			drawEquipLayer(eq.mantle, eq.mantleColor);
 	};
 
-	// Check if mob type should skip shadow
 	auto shouldSkipShadow = [&]() {
 		switch (m_entity_state.m_owner_type) {
 		case hb::shared::owner::Slime: case hb::shared::owner::EnergySphere: case hb::shared::owner::TigerWorm: case hb::shared::owner::Catapult: case hb::shared::owner::CannibalPlant: case hb::shared::owner::IceGolem: case hb::shared::owner::Abaddon: case hb::shared::owner::Gate:
@@ -2680,39 +2606,33 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 		}
 	};
 
-	// draw body shadow
 	if (draw_shadow && !shouldSkipShadow() && config_manager::get().get_detail_level() != 0 && !mob)
 		m_sprite[eq.body + (m_entity_state.m_dir - 1)]->draw(sX, sY, m_entity_state.m_frame, hb::shared::sprite::DrawParams::shadow());
 
-	// draw weapon first if drawing order is 1
 	if (weapon_draw_order[m_entity_state.m_dir] == 1)
 		drawWeapon();
 
-	// draw body
 	if (mob)
 		m_sprite[eq.body + (m_entity_state.m_dir - 1)]->draw(sX, sY, m_entity_state.m_frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 	else
 		m_sprite[eq.body + (m_entity_state.m_dir - 1)]->draw(sX, sY, m_entity_state.m_frame);
 
-	// draw equipment layers (back-to-front order)
 	drawMantle(0);  // Mantle behind body
 	drawCosmeticLayer(eq.undies, 0);  // Undies from m_sprite
 
-	// Hair (cosmetic, from m_sprite, only if no helm)
 	if (eq.hair != -1 && eq.helm == -1)
 	{
 		const auto& hc = m_color_palette[hairColor];
 		m_sprite[eq.hair]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
 	}
 
-	// Boots before pants if wearing skirt
+	// A skirt draws over the boots, so the boots go first; otherwise they go after the pants
 	if (eq.skirtDraw)
 		drawEquipLayer(eq.boots, eq.bootsColor);
 
 	drawEquipLayer(eq.pants, eq.pantsColor);
 	drawEquipLayer(eq.armArmor, eq.armColor);
 
-	// Boots after pants if not wearing skirt
 	if (!eq.skirtDraw)
 		drawEquipLayer(eq.boots, eq.bootsColor);
 
@@ -2722,11 +2642,9 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 	drawEquipLayer(eq.shield, eq.shieldColor);
 	drawMantle(1);  // Mantle in front
 
-	// draw weapon last if drawing order is not 1
 	if (weapon_draw_order[m_entity_state.m_dir] != 1)
 		drawWeapon();
 
-	// Chat message
 	if (m_entity_state.m_chat_index != 0)
 	{
 		if (get_floating_text().is_occupied(m_entity_state.m_chat_index))
@@ -2740,6 +2658,9 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 	return m_sprite[eq.body + (m_entity_state.m_dir - 1)]->GetBoundRect();
 }
 
+/// <summary>Applies the item-list reply: rebuilds the pack and bank lists, the equipped slots, the angelic pendant stats, and the magic and skill mastery.</summary>
+/// <tags>inventory, bank, mastery, angelic pendant, login, item list</tags>
+/// <remarks>The layout is the header, item_count entries, the bank header, bank_item_count entries and the mastery data. A message too short for it, or with more items than the lists hold, is ignored before any of it applies.</remarks>
 void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 {
 	int angel_value = 0;
@@ -2749,8 +2670,6 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 	if (!header) return;
 	total_items = header->item_count;
 
-	// The layout is the header, item_count entries, the bank header, bank_item_count entries and the mastery data. A
-	// message too short for it, or with more items than the lists hold, is ignored before any of it applies.
 	const std::size_t bank_offset = sizeof(hb::net::PacketResponseItemListHeader)
 		+ std::size_t{total_items} * sizeof(hb::net::PacketResponseItemListEntry);
 	if (total_items > hb::shared::limits::MaxItems || msg_size < bank_offset) return;
@@ -2801,7 +2720,7 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 		m_player->m_item_list[i]->m_instance.special_effect_value2 = static_cast<short>(entry.spec_value2); // v1.41
 		m_player->m_item_list[i]->load_attributes_from(entry);
 		m_item_order[i] = i;
-		// Snoopy: Add Angelic Stats
+		// An equipped angelic pendant adds its enchant bonus to its stat
 		if (cfg && (cfg->get_item_type() == hb::shared::item::item_type::equipment)
 			&& (m_is_item_equipped[i] == true)
 			&& (cfg->get_equip_pos() >= EquipPos::LeftFinger))
@@ -2854,7 +2773,6 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 			m_skill_cfg_list[i]->m_level = static_cast<int>(mastery->skill_mastery[i]);
 	}
 
-	// Diagnostic: count what was loaded
 	int nItems = 0, nBank = 0, nMagic = 0, nSkills = 0;
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++) if (m_player->m_item_list[i]) nItems++;
 	for (int i = 0; i < hb::shared::limits::MaxBankItems; i++) if (m_player->m_bank_list[i]) nBank++;
@@ -2960,6 +2878,9 @@ void CGame::request_map_status(const char* map_name, int mode)
 	}
 }
 
+/// <summary>Stores one chunk of the crusade structure list from a map status message; the last chunk clears the entries after it.</summary>
+/// <tags>crusade, map status, structures, guide map</tags>
+/// <remarks>The header's total entries fill the structure list from its index. A message too short for them, or whose run leaves the list, is ignored.</remarks>
 void CGame::add_map_status_info(const char* data, uint32_t msg_size, bool is_last_data)
 {
 	int total;
@@ -2971,8 +2892,6 @@ void CGame::add_map_status_info(const char* data, uint32_t msg_size, bool is_las
 	if (!header) return;
 	index = header->index;
 	total = header->total;
-	// total entries follow the header and fill the structure list from index: a message too short for them, or whose
-	// run leaves the list, is ignored.
 	if (index < 0 || index + total > hb::shared::limits::MaxCrusadeStructures
 		|| msg_size < sizeof(hb::net::PacketNotifyMapStatusHeader) + static_cast<std::size_t>(total) * sizeof(hb::net::PacketNotifyMapStatusEntry)) return;
 	m_status_map_name.assign(header->map_name, strnlen(header->map_name, sizeof(header->map_name)));
@@ -3012,7 +2931,6 @@ namespace
 
 	constexpr int baked_frame_count = 78;
 
-	// Indexed by frame, built at compile time from the frame list
 	constexpr std::array<baked_button, baked_frame_count> baked_buttons = []
 	{
 		struct entry
@@ -3098,10 +3016,11 @@ hb::client::hud_kit& CGame::get_hud_kit()
 	return *m_hud_kit;
 }
 
+/// <summary>Draws a baked text button of the old Button sheet at (sX, sY) in the old frame's own place and size.</summary>
+/// <tags>button, ui, kit, hit test</tags>
+/// <remarks>The frame's offset positions the wide buttons, so the drawn button is exactly the area callers hit-test.</remarks>
 void CGame::draw_text_button(int sX, int sY, int frame, bool is_trans)
 {
-	// The old frame's own place and size (its offset positions the wide buttons), so the drawn button is exactly
-	// the area callers hit-test
 	const hb::client::button_frame::rect r = hb::client::button_frame::rect_of(frame);
 	draw_text_button_in(frame, {sX + r.pivotX, sY + r.pivotY, r.width, r.height}, is_trans);
 }
@@ -3587,6 +3506,8 @@ CItem* CGame::get_item_config(int item_id) const
 	return m_item_config_list[item_id].get();
 }
 
+/// <summary>Returns the atlas sprite and frame that draw an item's display id in the equip, ground or pack atlas; a null sprite when the id is unmapped.</summary>
+/// <tags>item sprites, atlas, equipment, display id</tags>
 item_draw_ref CGame::get_item_draw(int16_t display_id, int atlas_type, bool is_female)
 {
 	if (display_id >= 0)
@@ -3629,7 +3550,6 @@ item_draw_ref CGame::get_item_draw(int16_t display_id, int atlas_type, bool is_f
 		}
 	}
 
-	// No atlas entry — return null sprite
 	hb::logger::warn("get_item_draw: unmapped display_id={} atlas_type={}", display_id, atlas_type);
 	item_draw_ref ref;
 	ref.sprite = hb::shared::sprite::GetNullSprite();
@@ -3637,9 +3557,11 @@ item_draw_ref CGame::get_item_draw(int16_t display_id, int atlas_type, bool is_f
 	return ref;
 }
 
+/// <summary>Returns whether a config type (0 items, 1 magic, 2 skills, 3 npcs, 4 maps) has entries; if not, steps its recovery: replay the local cache, then ask the server, then give up to the connection-lost screen after a timeout.</summary>
+/// <tags>config, cache replay, retry, server request, timeout</tags>
+/// <remarks>Each call advances one retry level and returns false until the entries are present.</remarks>
 bool CGame::ensure_config_loaded(int type)
 {
-	// Fast path: check if a representative config entry exists
 	bool loaded = false;
 	switch (type) {
 	case 0: // Items
@@ -3746,11 +3668,12 @@ void CGame::request_configs_from_server(bool items, bool magic, bool skills, boo
 	send_game_packet_raw(reinterpret_cast<const char*>(&pkt), sizeof(pkt), false);
 }
 
+/// <summary>Marks the configs ready once items, magic, skills, npcs and maps each have an entry, and clears the waiting overlay if the init data is in too.</summary>
+/// <tags>config, login, loading, waiting overlay</tags>
 void CGame::check_configs_ready_and_enter_game()
 {
 	if (m_configs_ready) return;
 
-	// Check if all five config types have at least one entry loaded
 	bool has_items = false, has_magic = false, has_skills = false, has_npcs = false;
 	for (int i = 1; i < 5000; i++) { if (m_item_config_list[i]) { has_items = true; break; } }
 	for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (m_magic_cfg_list[i]) { has_magic = true; break; } }
@@ -3813,13 +3736,17 @@ void CGame::set_ilusion_effect(int owner_h)
 	(void)nameBuf_IE; // Unused
 }
 
+/// <summary>Requests a screenshot, taken by on_render at the next rendered frame.</summary>
+/// <tags>screenshot, capture, F11</tags>
+/// <remarks>The renderer captures the window mid-frame, so the save waits for the next rendered frame.</remarks>
 void CGame::create_screen_shot()
 {
-	// The renderer captures the window mid-frame, so the save waits for the next rendered frame
 	m_screenshot_pending = true;
 }
 
-// save_screen_shot: stamp the time and save the frame; called by on_render before the present
+/// <summary>Saves the finished frame as a PNG in save/ named by date, time and map, with the time drawn on it, and reports the file in the event list.</summary>
+/// <tags>screenshot, time stamp, png, helshot</tags>
+/// <remarks>Called by on_render before the present. The time stamp goes onto the saved image only, never the live frame.</remarks>
 void CGame::save_screen_shot()
 {
 	char longMapName[128] = {};
@@ -3837,7 +3764,6 @@ void CGame::save_screen_shot()
 	std::string timeStr = std::format("{:02d}:{:02d} - {:02d}:{:02d}:{:02d}",
 		tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
 
-	// The timestamp goes onto the saved image only, never the live frame
 	auto stamp_time = [&timeStr]()
 	{
 		hb::shared::text::draw_text_aligned(GameFont::Default, 500, 30, 150, 15, timeStr.c_str(),
@@ -3871,20 +3797,23 @@ void CGame::handle_key_up(KeyCode _key)
 	if (screen) screen->on_key_up(_key);
 }
 
+/// <summary>Passes a key press to the active screen; while an overlay is up, only F11 (screenshot) is allowed.</summary>
+/// <tags>input, keyboard, overlay, screenshot</tags>
 void CGame::handle_key_down(KeyCode _key)
 {
-	// Overlay gate: only screenshot allowed
 	if (GameModeManager::get_active_overlay() != nullptr)
 	{
 		if (_key == KeyCode::F11) create_screen_shot();
 		return;
 	}
-	// Route to active screen
 	auto* screen = GameModeManager::get().get_active_screen();
 	if (screen) screen->on_key_down(_key);
 }
 
 
+/// <summary>Handles the bank retrieve reply: moves the taken item from the bank to the pack, tells the server its pack position, and compacts the bank list.</summary>
+/// <tags>bank, retrieve item, inventory, stackable</tags>
+/// <remarks>A stackable item whose pack slot is already occupied is only removed from the bank. The bank dialog returns to its list mode.</remarks>
 void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 {
 	std::string txt;
@@ -3901,7 +3830,6 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 		item_index = static_cast<char>(pkt->item_index);
 
 		if (m_player->m_bank_list[bank_item_index] != 0) {
-			// v1.42
 			auto itemInfo = item_name_formatter::get().format(m_player->m_bank_list[bank_item_index].get());
 
 			txt = std::format(RETIEVE_ITEM_HANDLER4, itemInfo.name.c_str());//""You took out %s."
@@ -3912,12 +3840,10 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 
 			if (stackable && m_player->m_item_list[item_index] != 0)
 			{
-				// Stackable item with occupied inventory slot: just remove from bank
 				m_player->m_bank_list[bank_item_index].reset();
 			}
 			else
 			{
-				// Non-stackable or empty inventory slot: place item into inventory
 				if (m_player->m_item_list[item_index] != 0) return;
 				short nX = 40;
 				short nY = 30;
@@ -3952,7 +3878,6 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 				m_is_item_equipped[item_index] = false;
 				inventory_manager::get().unlock_item(item_index);
 			}
-			// Compact bank list
 			for (j = 0; j <= hb::shared::limits::MaxBankItems - 2; j++)
 			{
 				if ((m_player->m_bank_list[j + 1] != 0) && (m_player->m_bank_list[j] == 0))
@@ -3965,10 +3890,11 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 	get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 }
 
+/// <summary>Draws the client version text at the visible screen's bottom-left corner.</summary>
+/// <tags>version, hud, screen extent</tags>
+/// <remarks>Anchored to the visible screen, not the logical canvas, so it stays at the left edge whatever the window's resolution or aspect.</remarks>
 void CGame::draw_version()
 {
-	// Anchored to the visible screen's bottom-left corner, not the logical canvas, so it stays at the left edge
-	// whatever the window's resolution or aspect
 	const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
 	const hb::shared::render::screen_extent extent = m_Renderer->get_screen_extent();
 	const int x = static_cast<int>(extent.x) + 12;
@@ -3976,9 +3902,10 @@ void CGame::draw_version()
 	hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
 }
 
+/// <summary>Returns the map's index and writes its display name: the hardcoded name, overridden by the server's map config when it sent one.</summary>
+/// <tags>map name, map index, config cache</tags>
 char CGame::get_official_map_name(const char* map_name, char* name)
 {	// MapIndex
-	// Run the hardcoded chain to get the map_index, then override name from cache if available.
 	char map_index = get_hardcoded_map_index(map_name, name);
 
 	auto it = m_map_display_names.find(map_name);
@@ -4112,7 +4039,6 @@ char CGame::get_hardcoded_map_index(const char* map_name, char* name)
 	{
 		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME66);	// Ice Map
 		return 24;
-		// Snoopy:
 	}
 	else if (strcmp(map_name, "druncncity") == 0) // Snoopy: Apocalypse maps
 	{
@@ -4598,9 +4524,10 @@ void CGame::point_command_handler(int indexX, int indexY, char item_id)
 }
 
 
+/// <summary>Plays the background music for the current location; the Christmas carol while it snows at Christmas.</summary>
+/// <tags>music, bgm, location, christmas</tags>
 void CGame::start_bgm()
 {
-	// Determine track name based on current location
 	const char* trackName = "maintm";
 
 	if ((on_game()->m_is_xmas == true) && (weather_manager::get().is_snowing()))
@@ -4648,13 +4575,12 @@ void CGame::start_bgm()
 		trackName = "abaddon";
 	}
 
-	// Forward to audio_manager
 	audio_manager::get().play_music(trackName);
 }
 
 namespace
 {
-	// The local player's status as the action controller times it.
+	/// <summary>Returns the local player's status as the action controller times it: attack delay, frozen, magic mastered and quick actions.</summary>
 	hb::client::action::timing_status action_timing(const CPlayer& player)
 	{
 		hb::client::action::timing_status status;
@@ -4666,7 +4592,7 @@ namespace
 	}
 
 #ifdef DEF_CLAUDE_TESTING
-	// motion_reply's name for a motion reply code.
+	/// <summary>Returns the journal's name for a motion reply code.</summary>
 	const char* motion_reply_kind(uint16_t response)
 	{
 		switch (response)
@@ -4678,9 +4604,9 @@ namespace
 		}
 	}
 
-	// A matched reject put the local player from its predicted tile on the server's (HH-0134 reconcile): how it was
-	// drawn there (mode; offset_x/y = the drawn position from the server tile's centre, in px; tiles = that distance)
-	// and what the walk does next (then; retries = re-path or wait follow-ups since the last confirm).
+	/// <summary>Journals a reconcile: a matched reject put the local player from its predicted tile on the server's.</summary>
+	/// <tags>journal, reconcile, reject, prediction</tags>
+	/// <remarks>HH-0134. Records how the player was drawn there (mode; offset_x/y = the drawn position from the server tile's centre, in px; tiles = that distance) and what the walk does next (then; retries = re-path or wait follow-ups since the last confirm).</remarks>
 	void journal_reconcile(short predicted_x, short predicted_y, short server_x, short server_y, uint8_t reason,
 		hb::client::action::correction::type mode, float offset_x, float offset_y, hb::client::action::follow_up::type then,
 		uint32_t wait_ms, uint8_t retries)
@@ -4697,7 +4623,7 @@ namespace
 	}
 #endif
 
-	// The 3.82 MoveReject sound of a refused step.
+	/// <summary>Plays the 3.82 MoveReject sound of a refused step, one for male and one for female characters.</summary>
 	void play_bump_sound(short player_type)
 	{
 		switch (player_type)
@@ -4717,10 +4643,11 @@ namespace
 
 }
 
+/// <summary>Handles the server's reply to a motion request: a confirm retires it, a reject puts the player back on the server's tile, and a move confirm applies the new map-data window and the player's hp and stamina.</summary>
+/// <tags>motion, reject, reconcile, move confirm, prediction, stale reply</tags>
+/// <remarks>Every motion reply opens with its request's seq (PacketResponseMotionConfirm is that common prefix); a reply shorter than its struct is ignored. A stale reject is retired without moving the player (HH-0243).</remarks>
 void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 {
-	// Every motion reply opens with its request's seq: PacketResponseMotionConfirm is that common prefix. A reply
-	// shorter than its struct is ignored.
 	const auto* reply = hb::net::PacketCast<hb::net::PacketResponseMotionConfirm>(packet_data, msg_size);
 	if (!reply) return;
 	const uint16_t response = reply->header.msg_type;
@@ -4888,6 +4815,9 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 	}
 }
 
+/// <summary>Turns one frame of mouse input into game actions: dialog-box press, click, double click and drag, item drops, teleport requests, then the left or right world click and the motion command.</summary>
+/// <tags>mouse, click, drag, quick actions, teleport, double click</tags>
+/// <remarks>With quick actions on, clicks are handled while a step command is still in progress: a click on self picks up, a left click moves the destination at once, a right click stops after the step and faces the click, and a right click while stopped turns at once unless the lock is for an action a turn may not cut. Movement and input are blocked while a teleport is in progress, or the player could walk off the teleport tile during the auth wait or fade and make the server-side search_teleport_dest fail.</remarks>
 void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button)
 {
 	uint32_t current_time = GameClock::get_time_ms();
@@ -4912,7 +4842,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 			}
 			else if (result == -1)
 			{
-				// Scroll/slider claimed - set status to prevent re-processing
+				// A scroll or slider claimed the press: Selected stops it being processed again
 				CursorTarget::set_cursor_status(CursorStatus::Selected);
 				return;
 			}
@@ -4937,7 +4867,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 		{
 			CursorTarget::set_cursor_status(CursorStatus::Null);
 			bool double_click_consumed = false;
-			//ZeroEoyPnk - Bye delay...
 			if (((get_dialog_box_manager().is_enabled(DialogBoxId::LevelUpSetting) != true) || (CursorTarget::get_selected_id() != 12))
 				&& ((get_dialog_box_manager().is_enabled(DialogBoxId::ChangeStatsMajestic) != true) || (CursorTarget::get_selected_id() != 42)))
 			{
@@ -4968,7 +4897,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 						on_game->item_drop_external_screen(static_cast<char>(CursorTarget::get_selected_id()), mouse_x, mouse_y);
 				}
 			}
-			// Always clear selection after click-release to prevent stale state
 			CursorTarget::clear_selection();
 			return;
 		}
@@ -4986,7 +4914,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 				{
 				}
 
-				// Query Drop Item Amount
 				if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
 					(CursorTarget::get_selected_id() == 17) && (get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::input))
 				{
@@ -5067,7 +4994,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 		break;
 	}
 
-	// Allow clicks to be responsive even if command not yet available
 	if (m_player->m_Controller.is_command_available() == false)
 	{
 		char cmd = m_player->m_Controller.get_command();
@@ -5075,7 +5001,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 		{
 			if (left_button != 0)
 			{
-				// Click on self while moving = pickup (interrupt movement)
 				if (m_mc_name == m_player->m_player_name)
 				{
 					if ((m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
@@ -5085,13 +5010,11 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 						return;
 					}
 				}
-				// Left click while moving: update destination immediately
 				m_player->m_Controller.set_destination(tile_x, tile_y);
 				m_player->m_Controller.action().reset_retries();
 			}
 			else if (right_button != 0)
 			{
-				// Right click on self while moving = pickup (interrupt movement)
 				if (m_mc_name == m_player->m_player_name)
 				{
 					if ((m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
@@ -5101,17 +5024,14 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 						return;
 					}
 				}
-				// Right click while moving: stop after current step and face click direction
 				m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-				// save pending direction to apply when movement stops
 				direction pending_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, tile_x, tile_y);
 				if (pending_dir != 0) m_player->m_Controller.set_pending_stop_dir(pending_dir);
 			}
 		}
 		else if (config_manager::get().is_quick_actions_enabled() && right_button != 0 && cmd == Type::stop && !on_game()->m_is_get_pointing_mode)
 		{
-			// Right click while stopped (and not casting): process turn immediately, unless the lock is for an
-			// action a turn may not cut (attack, cast, pickup, hit: the shared table's blocking rows)
+			// The shared table's blocking rows (attack, cast, pickup, hit) are the actions a turn may not cut
 			if (!m_player->m_Controller.action().can_turn_while_locked())
 				return;
 			move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, tile_x, tile_y);
@@ -5129,9 +5049,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 	}
 	if (m_player->m_hp <= 0) return;
 
-	// Block all movement and input while a teleport is in progress.
-	// Without this, the player can walk off the teleport tile during the
-	// auth wait or fade, causing the server-side search_teleport_dest to fail.
 	if (teleport_manager::get().is_active())
 		return;
 
@@ -5144,8 +5061,6 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 	if ((m_map_data->is_teleport_loc(m_player->m_player_x, m_player->m_player_y) == true) && (m_player->m_Controller.get_command_count() == 0)
 		&& !teleport_manager::get().is_rejected_tile(m_player->m_player_x, m_player->m_player_y))
 		request_teleport_and_wait_data();
-
-	// indexX, indexY
 
 	if (left_button != 0)
 	{
@@ -5168,7 +5083,8 @@ namespace
 		return hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled();
 	}
 
-	// Sets the command an intent asks for, toward (dest_x, dest_y). intent_kind::none leaves the command as it is.
+	/// <summary>Sets the command an intent asks for, toward (dest_x, dest_y); intent_kind::none leaves the command as it is.</summary>
+	/// <tags>intent, command, attack, move, run</tags>
 	void apply_intent(CGame& game, const act::intent& intent, short dest_x, short dest_y, uint16_t& action_type)
 	{
 		CPlayerController& controller = game.m_player->m_Controller;
@@ -5201,7 +5117,7 @@ namespace
 		}
 	}
 
-	// Walks toward (dest_x, dest_y), running when asked for.
+	/// <summary>Walks toward (dest_x, dest_y), running when asked for.</summary>
 	void walk_to(CGame& game, short dest_x, short dest_y, uint16_t& action_type)
 	{
 		const CPlayer& player = *game.m_player;
@@ -5209,7 +5125,8 @@ namespace
 			dest_x, dest_y, action_type);
 	}
 
-	// Attacks the target under the cursor (m_mcx, m_mcy), or closes in on it as the click kind allows.
+	/// <summary>Attacks the target under the cursor (m_mcx, m_mcy), or closes in on it as the click kind allows.</summary>
+	/// <tags>attack, click, intent, combat</tags>
 	void attack_target(CGame& game, act::click_kind::type kind, short target_type, uint16_t& action_type)
 	{
 		const CPlayer& player = *game.m_player;
@@ -5230,6 +5147,9 @@ namespace
 	}
 }
 
+/// <summary>Handles a left click in the world: ends a spell-targeting click, picks up from the player's own tile, opens an NPC's action menu, or sets an attack or move command; returns true when nothing more runs this frame.</summary>
+/// <tags>click, pointing mode, npc menu, pickup, attack, move</tags>
+/// <remarks>Held-click actions wait 750 ms after a magic cast.</remarks>
 bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type)
 {
 	std::string name;
@@ -5248,7 +5168,6 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 		return true;
 	}
 
-	// Delay after magic cast before allowing held-click actions
 	if (on_game()->m_magic_cast_time > 0 && (current_time - on_game()->m_magic_cast_time) < 750) return true;
 
 	m_map_data->get_owner(m_mcx, m_mcy - 1, name, &object_type, &object_status, &m_comm_object_id); // v1.4
@@ -5424,6 +5343,8 @@ bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short
 	return false;
 }
 
+/// <summary>Handles a right click in the world: with quick actions a right click on self picks up; otherwise it stops, leaves spell-targeting mode and turns, attacks or acts on what is under the cursor.</summary>
+/// <tags>right click, quick actions, pickup, turn, pointing mode</tags>
 bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type)
 {
 	std::string name;
@@ -5432,7 +5353,6 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 	direction move_dir = direction{};
 	char abs_x = 0, abs_y = 0;
 
-	// Right click on self = pickup (Quick Actions feature)
 	if (config_manager::get().is_quick_actions_enabled() &&
 		m_mc_name == m_player->m_player_name &&
 		(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
@@ -5443,7 +5363,6 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 	}
 	else
 	{
-		// Original right click behavior (stop, turn, attack, etc.)
 		m_player->m_Controller.set_command(Type::stop);
 		if (on_game()->m_is_get_pointing_mode == true)
 		{
@@ -5571,10 +5490,11 @@ void CGame::send_step(uint16_t action, direction dir)
 	m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
 }
 
+/// <summary>Runs the player's pending command: checks it may go (alive, no teleport, not too many in flight, polymorph allows it), applies a knockback, then calls the command's action handler.</summary>
+/// <tags>motion, command, knockback, teleport, polymorph, action handler</tags>
+/// <remarks>Nothing moves during an active teleport: the player could walk off the teleport tile or send stale movement to the server.</remarks>
 void CGame::process_motion_commands(uint16_t action_type)
 {
-	// Block all movement during an active teleport to prevent walking off
-	// the teleport tile or sending stale movement to the server.
 	if (teleport_manager::get().is_active()) return;
 
 	if (m_player->m_Controller.get_command() != Type::stop)
@@ -5603,7 +5523,6 @@ void CGame::process_motion_commands(uint16_t action_type)
 				m_player->m_Controller.set_command(Type::DamageMove);
 				m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
 
-				// mim crit fixed by kaozures tocado para ande bien by cloud :P
 				if (m_illusion_mvt == true) {
 					switch (m_player->m_damage_move) {
 					case 1: m_player->m_Controller.move_destination(0, 1); break;
@@ -5646,7 +5565,8 @@ void CGame::process_motion_commands(uint16_t action_type)
 	}
 }
 
-// Move, Run and a knockback (DamageMove): one step toward the destination, or stop there
+/// <summary>Move, Run and a knockback (DamageMove): one step toward the destination, or stop there.</summary>
+/// <tags>action, move, run, step, knockback</tags>
 void CGame::execute_step(uint16_t /*action_type*/)
 {
 	direction move_dir = direction{};
@@ -5661,7 +5581,6 @@ void CGame::execute_step(uint16_t /*action_type*/)
 	if ((m_player->m_player_x == m_player->m_Controller.get_destination_x()) && (m_player->m_player_y == m_player->m_Controller.get_destination_y()))
 	{
 		m_player->m_Controller.set_command(Type::stop);
-		// Apply pending stop direction if set (from right-click while moving)
 		direction pending_dir = m_player->m_Controller.get_pending_stop_dir();
 		if (pending_dir != 0)
 		{
@@ -5697,14 +5616,13 @@ void CGame::execute_step(uint16_t /*action_type*/)
 		}
 
 		move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true);
-		// Snoopy: Illusion Movement
+		// Illusion movement
 		if ((m_illusion_mvt == true) && (m_player->m_Controller.get_command() != Type::DamageMove))
 		{
 			move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true, true);
 		}
 		if (move_dir != 0)
 		{
-			// Cancel logout countdown on movement
 			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 			{
 				on_game()->m_logout_count = -1;
@@ -5724,13 +5642,14 @@ void CGame::execute_step(uint16_t /*action_type*/)
 	}
 }
 
-// Attack: one swing at the destination tile
+/// <summary>Attack: one swing at the destination tile.</summary>
+/// <tags>action, attack, combat, ammo, illusion</tags>
 void CGame::execute_swing(uint16_t action_type)
 {
 	direction move_dir = direction{};
 
 	move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y());
-	// Snoopy: Illusion movement
+	// Illusion movement turns the swing the opposite way
 	if (m_illusion_mvt == true)
 	{
 		move_dir = static_cast<direction>(move_dir + 4);
@@ -5738,7 +5657,6 @@ void CGame::execute_swing(uint16_t action_type)
 	}
 	if (move_dir != 0)
 	{
-		// Cancel logout countdown on attack
 		if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 		{
 			on_game()->m_logout_count = -1;
@@ -5767,7 +5685,8 @@ void CGame::execute_swing(uint16_t action_type)
 	m_player->m_Controller.set_command(Type::stop);
 }
 
-// AttackMove: a dash one tile toward the destination with a swing
+/// <summary>AttackMove: a dash one tile toward the destination with a swing.</summary>
+/// <tags>action, dash, combat, illusion</tags>
 void CGame::execute_dash(uint16_t action_type)
 {
 	direction move_dir = direction{};
@@ -5786,14 +5705,13 @@ void CGame::execute_dash(uint16_t action_type)
 	else
 	{
 		move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true);
-		// Snoopy: Illusion mvt
+		// Illusion movement
 		if (m_illusion_mvt == true)
 		{
 			move_dir = m_player->m_Controller.get_next_move_dir(m_player->m_player_x, m_player->m_player_y, m_player->m_Controller.get_destination_x(), m_player->m_Controller.get_destination_y(), m_map_data.get(), true, true);
 		}
 		if (move_dir != 0)
 		{
-			// Cancel logout countdown on attack-move
 			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 			{
 				on_game()->m_logout_count = -1;
@@ -5830,10 +5748,10 @@ void CGame::execute_dash(uint16_t action_type)
 	m_player->m_Controller.set_command(Type::stop);
 }
 
-// GetItem: pick up what lies under the player
+/// <summary>GetItem: picks up what lies under the player.</summary>
+/// <tags>action, pickup, ground item</tags>
 void CGame::execute_get_item(uint16_t /*action_type*/)
 {
-	// Cancel logout countdown on get item
 	if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 	{
 		on_game()->m_logout_count = -1;
@@ -5849,12 +5767,12 @@ void CGame::execute_get_item(uint16_t /*action_type*/)
 	m_player->m_Controller.set_command(Type::stop);
 }
 
-// Magic: the cast animation of the spell being cast
+/// <summary>Magic: plays the cast animation of the spell being cast.</summary>
+/// <tags>action, magic, spell, targeting mode</tags>
 void CGame::execute_cast(uint16_t /*action_type*/)
 {
 	std::string text;
 
-	// Cancel logout countdown on magic cast
 	if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 	{
 		on_game()->m_logout_count = -1;
@@ -5867,7 +5785,7 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 		m_player->m_playerStatus, m_player->m_player_name,
 		Type::Magic, m_casting_magic_type, 0, 0);
 	m_player->m_Controller.action().begin(Type::Magic, GameClock::get_time_ms(), action_timing(*m_player));
-	// Only enter targeting mode if the cast wasn't interrupted by damage
+	// Targeting mode starts only when the cast was not interrupted by damage
 	if (on_game()->m_point_command_type >= 100 && on_game()->m_point_command_type < 200)
 		on_game()->m_is_get_pointing_mode = true;
 	m_player->m_Controller.set_command(Type::stop);
@@ -5879,13 +5797,14 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 	}
 }
 
+/// <summary>Asks the server to authorise a teleport from the player's tile, stopping movement and clearing the cursor state while it waits.</summary>
+/// <tags>teleport, authorisation, movement lock</tags>
+/// <remarks>Stopping keeps the player from walking off the teleport tile while waiting for the server's approval.</remarks>
 void CGame::request_teleport_and_wait_data()
 {
 	if (teleport_manager::get().is_requested()) return;
 	if (teleport_manager::get().is_active()) return;
 
-	// Stop all movement and clear cursor state so the player doesn't
-	// walk off the teleport tile while waiting for server approval.
 	m_player->m_Controller.set_command(Type::stop);
 	m_player->m_Controller.action().clear_in_flight();
 	CursorTarget::set_cursor_status(CursorStatus::Null);
@@ -5893,6 +5812,9 @@ void CGame::request_teleport_and_wait_data()
 	teleport_manager::get().request_auth(m_player->m_player_x, m_player->m_player_y);
 }
 
+/// <summary>Applies the init-data reply that enters a map: resets the player's and the world's transient state, takes the player, map, weather and light from the packet, loads the map file, and reads the first map-data window.</summary>
+/// <tags>login, map entry, init data, weather, christmas, guide map, teleport</tags>
+/// <remarks>The map data follows the header: a reply whose block does not fit is ignored before any of it applies. The weather status 4 to 6 starts the music, and ambient light 3 with snow turns on the Christmas bulbs. A teleport waiting for data is told the map has loaded while the screen is still black.</remarks>
 void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 {
 	short pivot_x = 0, pivot_y = 0;
@@ -5902,7 +5824,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
 	if (!pkt) return;
-	// The map data follows the header: a reply whose block does not fit is ignored before any of it applies.
 	const char* cursor = packet_data + sizeof(hb::net::PacketResponseInitDataHeader);
 	const std::size_t map_data_size = msg_size - sizeof(hb::net::PacketResponseInitDataHeader);
 	if (!map_data_fits(cursor, map_data_size)) return;
@@ -5947,7 +5868,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	m_player->m_playerAppearance = pkt->appearance;
 	m_player->m_playerStatus = pkt->status;
 
-	//Snoopy MIM fix
 	if (m_player->m_playerStatus.illusion_movement)
 	{
 		m_illusion_mvt = true;
@@ -5957,7 +5877,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 		m_illusion_mvt = false;
 	}
 
-	// GM mode detection
 	m_player->m_is_gm_mode = m_player->m_playerStatus.gm_mode;
 	m_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
 	char mapMsgBuf[32]{};
@@ -6015,7 +5934,7 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 
 	std::memset(map_filename, 0, sizeof(map_filename));
 	std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", "mapdata/");
-	// CLEROTH - MW MAPS
+	// Every defaultmw map shares one map file
 	if (lower_map_name.starts_with("defaultmw"))
 	{
 		std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", "mw/defaultmw");
@@ -6058,7 +5977,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 
 	m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
 	read_map_data(pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor, map_data_size);
-	// ------------------------------------------------------------------------+
 	text = std::format(INITDATA_RESPONSE_HANDLER1, m_map_message);
 	add_event_list(text.c_str(), 10);
 
@@ -6072,7 +5990,6 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 
 	m_is_server_changing = false;
 
-	// Notify TeleportManager that map data has loaded (screen is still black)
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_data)
 		teleport_manager::get().on_map_loaded();
 
@@ -6082,12 +5999,14 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 		GameModeManager::clear_overlay();
 	}
 
-	//v1.41
 	if (m_player->m_playerAppearance.is_walking)
 		m_player->m_is_combat_mode = true;
 	else m_player->m_is_combat_mode = false;
 }
 
+/// <summary>Applies one entity event to the map: appear and leave place or remove the owner, a motion updates it, and the action's own reaction then runs.</summary>
+/// <tags>entity, map owner, npc, motion, combat mode, halo</tags>
+/// <remarks>The local player's own NullAction also refreshes its appearance and status and toggles combat mode, and does not touch the map while the player is stepping.</remarks>
 void CGame::apply_entity_event(entity_event& ev)
 {
 	const auto object_id = ev.object_id;
@@ -6126,7 +6045,6 @@ void CGame::apply_entity_event(entity_event& ev)
 		break;
 	}
 
-	// Motion
 	const auto map_x = ev.map_x;
 	const auto map_y = ev.map_y;
 	const auto location = ev.location;
@@ -6196,6 +6114,8 @@ void CGame::react_to_dying(const entity_event& ev)
 		hb::shared::object_id::ToRealID(ev.object_id), m_map_data.get());
 }
 
+/// <summary>Reacts to a hit: for the local player, locks the controller for the hit reaction and cancels targeting; shows the damage number over the victim.</summary>
+/// <tags>combat, hit, damage, floating text, action lock</tags>
 void CGame::react_to_hit(const entity_event& ev)
 {
 	if (ev.name == m_player->m_player_name)
@@ -6235,15 +6155,15 @@ const CMagic* CGame::magic_config(int index) const
 
 namespace
 {
-	// The Type:: action an entry op stands for on the client (set_owner, the animation tables): the row whose wire_op
-	// it is. appear, leave, count and any unknown op have no row and stand for stop.
+	/// <summary>Returns the Type:: action an entry op stands for on the client (set_owner, the animation tables): the row whose wire_op it is.</summary>
+	/// <remarks>appear, leave, count and any unknown op have no row and stand for stop.</remarks>
 	short action_of(hb::net::entity_op::type op)
 	{
 		const hb::shared::action::action_def* row = hb::shared::action::find_def_by_wire_op(op);
 		return row != nullptr ? static_cast<short>(row->id) : static_cast<short>(Type::stop);
 	}
 
-	// A refused EntityUpdates frame: journaled every time (Debug), logged once per reason per process.
+	/// <summary>Records a refused EntityUpdates frame: journaled every time (Debug), logged once per reason per process.</summary>
 	void on_entity_updates_refused(hb::net::entity_updates_refusal why, uint32_t msg_size)
 	{
 #ifdef DEF_CLAUDE_TESTING
@@ -6261,6 +6181,9 @@ namespace
 	}
 }
 
+/// <summary>Decodes an EntityUpdates frame and applies each entry as an entity event: a body places or creates the whole entity, a bodiless entry updates one the client holds.</summary>
+/// <tags>entity updates, protocol, decode, map owner, test hooks</tags>
+/// <remarks>A refused frame is dropped whole. The test hooks (Debug) can hold a frame back or apply an entry as if its entity were unheld (HH-0247, HH-0248).</remarks>
 void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 {
 	namespace entity_op = hb::net::entity_op;
@@ -6417,6 +6340,8 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 }
 
 #ifdef DEF_CLAUDE_TESTING
+/// <summary>Releases the held EntityUpdates frames that are due, replaying each through the handler.</summary>
+/// <tags>test hooks, entity updates, replay</tags>
 void CGame::entity_test_pump()
 {
 	if (on_game() == nullptr)
@@ -6456,6 +6381,8 @@ void CGame::entity_test_release_all()
 }
 #endif
 
+/// <summary>Builds the crusade result text for a map (aresden or elvine): each side's crusade and industry points and structure casualties, with a victory or defeat message and sound for citizens, then opens the text dialog.</summary>
+/// <tags>crusade, grand magic, war result, aresden, elvine</tags>
 void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)
 {
 	int text_index = 0;
@@ -6681,7 +6608,9 @@ void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, in
 	get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 0, 0, 0);
 }
 
-// num : 1 - F2, 2 - F3
+/// <summary>Uses the item or spell on a function-key shortcut, or with Ctrl held assigns the most recently used one to it.</summary>
+/// <tags>shortcut, function keys, hotkey, magic, inventory</tags>
+/// <param name="num">Shortcut slot: 1 is F2, 2 is F3.</param>
 void CGame::use_shortcut(int num)
 {
 	std::string G_cTxt;
@@ -6748,25 +6677,22 @@ void CGame::use_shortcut(int num)
 	}
 }
 
+/// <summary>Draws the status auras of the entity being drawn (shields, protections, illusion, slates, hero flag) at the start of character drawing.</summary>
+/// <tags>aura, status effects, character drawing, slate, hero flag</tags>
 void CGame::check_active_aura(short sX, short sY, uint32_t time, short owner_type)
-{	// Used at the beginning of character drawing
-	// DefenseShield
+{
 	if (m_entity_state.m_status.defense_shield)
 		m_effect_sprites[80]->draw(sX + 75, sY + 107, m_entity_state.m_effect_frame % 17, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 
-	// Protection From Magic
 	if (m_entity_state.m_status.magic_protection)
 		m_effect_sprites[79]->draw(sX + 101, sY + 135, m_entity_state.m_effect_frame % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
-	// Protection From Arrow
 	if (m_entity_state.m_status.protection_from_arrow)
 		m_effect_sprites[72]->draw(sX, sY + 35, m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
-	// Illusion
 	if (m_entity_state.m_status.illusion)
 		m_effect_sprites[73]->draw(sX + 125, sY + 130 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
-	// Illusion movement
 	if ((m_entity_state.m_status.illusion_movement) != 0)
 		m_effect_sprites[151]->draw(sX + 90, sY + 90 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
@@ -6787,15 +6713,19 @@ void CGame::check_active_aura(short sX, short sY, uint32_t time, short owner_typ
 		m_effect_sprites[87]->draw(sX + 53, sY + 54, m_entity_state.m_effect_frame % 29, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 }
 
+/// <summary>Draws the poison aura of the entity being drawn.</summary>
+/// <tags>aura, poison, status effects</tags>
 void CGame::check_active_aura2(short sX, short sY, uint32_t time, short owner_type)
-{	// Poison
+{
 	if (m_entity_state.m_status.poisoned)
 		m_effect_sprites[81]->draw(sX + 115, sY + 120 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 21, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 }
 
+/// <summary>Returns the hero set the character wears, or 0 when the armor, leggings, helm and arm pieces do not all share one non-zero set id.</summary>
+/// <tags>hero set, armor, set id, heldenian</tags>
+/// <returns>The shared set id, which encodes the set type: 1 warrior, 2 mage.</returns>
 int CGame::has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType)
 {
-	// Look up set_id for each armor slot via item config
 	auto get_set = [this](int16_t item_id) -> int16_t {
 		if (item_id <= 0) return 0;
 		CItem* cfg = get_item_config(item_id);
@@ -6808,8 +6738,7 @@ int CGame::has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short 
 	int16_t hat_set = get_set(appr.helm_item_id);
 	int16_t berk_set = get_set(appr.arm_item_id);
 
-	// All four pieces must have the same non-zero set_id
 	if (armor_set == leg_set && armor_set == hat_set && armor_set == berk_set)
-		return armor_set; // set_id encodes set type: 1=warrior, 2=mage
+		return armor_set;
 	return 0;
 }

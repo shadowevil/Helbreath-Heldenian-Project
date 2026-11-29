@@ -19,7 +19,6 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// Parse player name
 	char player_name[32];
 	std::memset(player_name, 0, sizeof(player_name));
 	const char* p = args;
@@ -30,7 +29,6 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 	}
 	player_name[i] = '\0';
 
-	// Skip whitespace
 	while (*p == ' ' || *p == '\t')
 		p++;
 
@@ -40,12 +38,10 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// Parse item ID
 	int item_id = std::atoi(p);
 	while (*p != '\0' && *p != ' ' && *p != '\t')
 		p++;
 
-	// Skip whitespace
 	while (*p == ' ' || *p == '\t')
 		p++;
 
@@ -55,10 +51,8 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// Parse amount
 	int amount = std::atoi(p);
 
-	// Find player by name
 	int client_h = 0;
 	for(int j = 1; j < MaxClients; j++)
 	{
@@ -76,7 +70,6 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// Validate item ID
 	if (item_id < 0 || item_id >= MaxItemTypes || game->m_item_config_list[item_id] == nullptr)
 	{
 		hb::console::error("Invalid item ID: {}.", item_id);
@@ -117,7 +110,6 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_name, amount);
 	}
 
-	// Success
 	hb::console::success("Gave {}x {} (ID: {}) to {}.", created, item_name, item_id, player_name);
 	hb::logger::log<hb::log_channel::commands>("giveitem: {}x {} (ID: {}) to {}", created, item_name, item_id, player_name);
 }

@@ -142,7 +142,6 @@ Screen_CreateNewCharacter::Screen_CreateNewCharacter(CGame* game)
 
 void Screen_CreateNewCharacter::on_initialize()
 {
-    // Initialize character creation defaults
     m_game->m_new_char.gender = rand() % 2 + 1;
     m_game->m_new_char.skin_col = rand() % 3 + 1;
     m_game->m_new_char.hair_style = rand() % 8;
@@ -165,7 +164,6 @@ void Screen_CreateNewCharacter::on_initialize()
     if (!m_art)
         hb::logger::error("Character create art not loaded: {}", art_path);
 
-    // === CControls setup; every control is placed by update_layout ===
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
     m_controls.set_hover_focus(true);
     m_controls.set_enter_advances_focus(false);
@@ -177,7 +175,6 @@ void Screen_CreateNewCharacter::on_initialize()
 
     const auto click_sound = [this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); };
 
-    // === Name textbox ===
     auto* tb = m_controls.add<cc::textbox>(TXT_NAME, cc::rect{0, 0, 1, 1}, 11);
     tb->set_character_filter(hb::client::character_name_allowed_chars);
     tb->set_validator([](const std::string& s) {
@@ -242,7 +239,6 @@ void Screen_CreateNewCharacter::on_initialize()
         m_controls.add<cc::panel>(ZONE_ROW + row, cc::rect{0, 0, 1, 1});
     }
 
-    // === Action buttons: kit buttons with the old frames' labels ===
     const auto add_action = [this, &click_sound](int id, auto on_click, auto frame_of) {
         auto* btn = m_controls.add<cc::button>(id, cc::rect{0, 0, 1, 1});
         btn->set_click_sound(click_sound);
@@ -268,11 +264,9 @@ void Screen_CreateNewCharacter::on_initialize()
 
     update_layout();
 
-    // Focus order: textbox + action buttons only (row buttons excluded)
     m_controls.set_focus_order({TXT_NAME, BTN_CREATE, BTN_CANCEL, BTN_WARRIOR, BTN_MAGE, BTN_MASTER});
     m_controls.set_focus(TXT_NAME);
 
-    // Discard any pending input from previous screen/overlay
     discard_pending_controls_input(m_controls);
 }
 
@@ -365,11 +359,9 @@ void Screen_CreateNewCharacter::on_update()
 
     uint32_t time = GameClock::get_time_ms();
 
-    // Fill input state and update controls
     cc::input_state input;
     hb::client::fill_input_state(input);
 
-    // Handle overlay suppression transition
     bool suppressed = hb::shared::input::is_suppressed();
     bool discard = suppressed || m_was_suppressed;
     m_was_suppressed = suppressed;
@@ -379,21 +371,17 @@ void Screen_CreateNewCharacter::on_update()
 
     m_controls.update(input, time);
 
-    // Track focus for next frame's double-click detection
     m_prev_focused = m_controls.focused_id();
 
-    // ESC -> character select
     if (m_controls.escape_pressed())
     {
         m_game->change_game_mode(GameMode::SelectCharacter);
         return;
     }
 
-    // Compute validation flag
     auto* tb = m_controls.find_as<cc::textbox>(TXT_NAME);
     m_bNewCharFlag = tb && tb->is_valid() && m_iNewCharPoint == 0;
 
-    // Animation loop
     if ((time - m_dwNewCharMTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -422,7 +410,6 @@ void Screen_CreateNewCharacter::submit_create_character()
 
     m_game->m_new_char.player_name = name.c_str();
 
-    // Build create character packet for deferred send after connection establishes
     hb::net::CreateCharacterRequest req{};
     req.header.msg_id = MsgId::RequestCreateNewCharacter;
     req.header.msg_type = 0;
@@ -503,14 +490,12 @@ void Screen_CreateNewCharacter::on_render()
     uint32_t time = GameClock::get_time_ms();
     using hb::shared::text::Align;
 
-    // === Background (m_fit is from this frame's on_update, or on_initialize on the first frame) ===
     if (m_art)
     {
         m_game->m_Renderer->draw_texture_region(m_art.get(), 0.0f, 0.0f, art_width, art_height,
             m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
     }
 
-    // === Left panel text ===
     const auto line = [&](float x0, float x1, float cy, const char* text, const hb::shared::render::Color& color, Align align) {
         draw_art_text(x0, cy - box_h / 2.0f, x1, cy + box_h / 2.0f, text, color, label_font_size, align);
     };
@@ -535,10 +520,8 @@ void Screen_CreateNewCharacter::on_render()
     line(prompt_x0, prompt_x1, points_left_cy, std::format(_BDRAW_ON_CREATE_NEW_CHARACTER4, m_iNewCharPoint).c_str(),
         GameColors::UIBlack, Align::Center);
 
-    // === Controls (textbox, row buttons, action buttons) ===
     m_controls.render();
 
-    // === Character preview: the body beside the oval, the walking figure in it ===
     switch (nc.gender) {
     case 1: m_game->m_entity_state.m_owner_type = hb::shared::owner::MaleFirst; break;
     case 2: m_game->m_entity_state.m_owner_type = hb::shared::owner::FemaleFirst; break;
@@ -558,7 +541,6 @@ void Screen_CreateNewCharacter::on_render()
         static_cast<short>(px(m_fit.y(body_pivot_y))), m_game->m_entity_state.m_owner_type);
     m_game->draw_object_on_move_for_menu(0, 0, px(m_fit.x(walk_pivot_x)), px(m_fit.y(walk_pivot_y)), false, time, false);
 
-    // === Derived stats ===
     auto& fe = m_game->m_formula_engine;
     int preview_hp = 0, preview_mp = 0, preview_sp = 0;
     if (fe.has_formula("max_hp"))
@@ -586,7 +568,6 @@ void Screen_CreateNewCharacter::on_render()
     m_game->draw_version();
     draw_copyright();
 
-    // === Help text for what the mouse is over ===
     render_help_text();
 
     // Debug: draw control bounds in fuchsia

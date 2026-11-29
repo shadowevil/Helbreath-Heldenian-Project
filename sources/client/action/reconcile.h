@@ -59,15 +59,18 @@ struct reject_plan
 	uint32_t wait_ms = 0; // the lock from now before the next command, turn_floor_ms..max_wait_ms; 0 = the controller's own floor
 };
 
-// The correction for a drawn position offset_x, offset_y pixels from the server tile's centre, the predicted tile
-// being on_server_tile or not.
+/// <summary>The correction for a drawn position offset_x, offset_y pixels from the server tile's centre,
+/// the predicted tile being on_server_tile or not.</summary>
+/// <tags>reject, position correction, glide, snap</tags>
 [[nodiscard]] correction::type correction_for(bool on_server_tile, float offset_x, float offset_y);
 
-// The same distance in tiles (Chebyshev), for the journal.
+/// <summary>The same distance in tiles (Chebyshev), for the journal.</summary>
 [[nodiscard]] float correction_tiles(float offset_x, float offset_y);
 
-// The follow-up for a reject reason (hb::shared::action::motion_reject) and the server's wait_ms, before the retry
-// cap: the caller turns a re-path or wait into a stop once the retries are spent.
+/// <summary>The follow-up for a reject reason (hb::shared::action::motion_reject) and the server's
+/// wait_ms, before the retry cap: the caller turns a re-path or wait into a stop once the retries
+/// are spent.</summary>
+/// <tags>reject, re-path, retry, too fast</tags>
 [[nodiscard]] reject_plan plan_reject(uint8_t reason, uint16_t wait_ms);
 
 [[nodiscard]] std::string_view to_string(correction::type mode);

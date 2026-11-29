@@ -24,14 +24,11 @@ void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, c
 	std::string txt;
 	uint32_t time = m_game->m_cur_time;
 
-	// Stat label
 	put_string(sX + 24, sY + y_offset, (char*)label, hb::client::dialog_text::role::value);
 
-	// Current value
 	txt = std::format("{}", current_stat);
 	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), hb::client::dialog_text::role::label);
 
-	// New value (with pending changes)
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
 	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
@@ -41,7 +38,6 @@ void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, c
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_increase)
 		m_game->get_panel_kit().piece("btn_sq_plus", sX + 195, sY + arrow_y_offset);
 
-	// - arrow highlight
 	if ((mouse_x >= sX + 210) && (mouse_x <= sX + 220) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_decrease)
 		m_game->get_panel_kit().piece("btn_sq_minus", sX + 210, sY + arrow_y_offset);
 }
@@ -59,11 +55,9 @@ void DialogBox_LevelUpSetting::on_draw()
 	draw_tall_frame(tall_frame::stone, sX, sY, 2);   // "Level up Setting"
 	draw_stat_table(sX, sY);
 
-	// Header text
 	put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_LEVELUP_SETTING1);
 	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING2);
 
-	// Points Left
 	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING3, hb::client::dialog_text::role::value);
 	txt = std::format("{}", player().m_lu_point);
 	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(),
@@ -88,7 +82,6 @@ void DialogBox_LevelUpSetting::on_draw()
 	draw_stat_row(sX, sY, 220, DRAW_DIALOGBOX_LEVELUP_SETTING9, player().m_charisma, player().m_lu_char,
 	            mouse_x, mouse_y, 222, ((player().m_charisma + player().m_lu_char) < m_game->m_max_stats), (player().m_lu_char > 0));
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -118,7 +111,6 @@ bool DialogBox_LevelUpSetting::handle_stat_click(short mouse_x, short mouse_y, s
 {
 	bool majestic_open = m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ChangeStatsMajestic);
 
-	// + button
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + y_offset) && (mouse_y <= sY + y_offset + 6) &&
 	    ((current_stat + pending_change) < m_game->m_max_stats) && (player().m_lu_point > 0))
 	{
@@ -162,7 +154,6 @@ bool DialogBox_LevelUpSetting::handle_stat_click(short mouse_x, short mouse_y, s
 		return true;
 	}
 
-	// - button
 	if ((mouse_x >= sX + 210) && (mouse_x <= sX + 220) && (mouse_y >= sY + y_offset) && (mouse_y <= sY + y_offset + 6) &&
 	    (pending_change > 0))
 	{
@@ -213,31 +204,24 @@ bool DialogBox_LevelUpSetting::on_click()
 	short sX = m_x;
 	short sY = m_y;
 
-	// Strength +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 127, player().m_str, player().m_lu_str))
 		return true;
 
-	// Vitality +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 146, player().m_vit, player().m_lu_vit))
 		return true;
 
-	// Dexterity +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 165, player().m_dex, player().m_lu_dex))
 		return true;
 
-	// Intelligence +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 184, player().m_int, player().m_lu_int))
 		return true;
 
-	// Magic +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 203, player().m_mag, player().m_lu_mag))
 		return true;
 
-	// Charisma +/-
 	if (handle_stat_click(mouse_x, mouse_y, sX, sY, 222, player().m_charisma, player().m_lu_char))
 		return true;
 
-	// Close/OK button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
@@ -259,7 +243,6 @@ bool DialogBox_LevelUpSetting::on_click()
 		return true;
 	}
 
-	// Majestic button
 	if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::left_btn_x + ui_layout::btn_size_x) &&
 	    (mouse_y > sY + ui_layout::btn_y) && (mouse_y < sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{

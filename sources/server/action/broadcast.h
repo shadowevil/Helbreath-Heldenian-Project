@@ -22,8 +22,8 @@ struct motion_payload
 	short v3 = 0;
 };
 
-// Sends the action to the clients near the actor, a player or an NPC (send_event_to_near_client_type_a picks them,
-// unchanged).
+/// <summary>Sends the action to the clients near the actor, a player or an NPC; send_event_to_near_client_type_a picks them, unchanged.</summary>
+/// <tags>motion</tags>
 void broadcast_motion(CGame& game, entity_ref actor, int action, const motion_payload& payload);
 
 } // namespace hb::server::action

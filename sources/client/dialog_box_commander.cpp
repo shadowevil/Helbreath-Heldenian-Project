@@ -309,7 +309,6 @@ void DialogBox_Commander::on_draw()
 		break;
 	}
 
-	// draw map structures and positions
 	switch (m_mode) {
 	case mode::main:
 	case mode::set_tp:

@@ -1,7 +1,3 @@
-// fishing_manager.cpp: Implementation of FishingManager.
-// Fish spawning, catch processing, and fishing interactions.
-// Extracted from CGame (Phase B1).
-
 #include "fishing_manager.h"
 #include "game.h"
 #include "skill_manager.h"
@@ -107,7 +103,6 @@ int FishingManager::create_fish(char map_index, short sX, short sY, short type, 
 			m_fish[i] = new class CFish(map_index, sX, sY, type, item, difficulty);
 			if (m_fish[i] == 0) return 0;
 
-			// Dynamic Object . Owner Fish  .
 			switch (item->m_id_num) {
 			case 101:
 			case 102:
@@ -151,7 +146,6 @@ bool FishingManager::delete_fish(int handle, int del_mode)
 
 	time = GameClock::GetTimeMS();
 
-	// DynamicObject .
 	iH = m_fish[handle]->m_dynamic_object_handle;
 
 	if (m_game->m_dynamic_object_manager->m_dynamic_object_list[iH] != 0) {
@@ -196,7 +190,6 @@ int FishingManager::check_fish(int client_h, char map_index, short dX, short dY)
 			if ((m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_map_index == map_index) &&
 				((m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_type == dynamic_object::Fish) || (m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_type == dynamic_object::FishObject)) &&
 				(dist_x <= 2) && (dist_y <= 2)) {
-				// .       Fish  .
 
 				if (m_fish[m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_owner] == 0) return 0;
 				if (m_fish[m_game->m_dynamic_object_manager->m_dynamic_object_list[i]->m_owner]->m_engaging_count >= MaxEngagingFish) return 0;

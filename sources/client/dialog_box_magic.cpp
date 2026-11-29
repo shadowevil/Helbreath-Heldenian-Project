@@ -70,7 +70,6 @@ void DialogBox_Magic::on_draw()
 		kit.piece("magic_circle", magic_circle_at);   // skipped when the kit lacks it
 	}
 
-	// Handle scroll wheel input
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Magic && z != 0)
 	{
 		if (z > 0) m_circle_view--;
@@ -79,7 +78,6 @@ void DialogBox_Magic::on_draw()
 	if (m_circle_view < 0) m_circle_view = 9;
 	if (m_circle_view > 9) m_circle_view = 0;
 
-	// Circle title
 	static constexpr const char* kMagicCircleNames[] = {
 		DRAW_DIALOGBOX_MAGIC1, DRAW_DIALOGBOX_MAGIC2, DRAW_DIALOGBOX_MAGIC3,
 		DRAW_DIALOGBOX_MAGIC4, DRAW_DIALOGBOX_MAGIC5, DRAW_DIALOGBOX_MAGIC6,
@@ -89,7 +87,6 @@ void DialogBox_Magic::on_draw()
 	const char* circle_name = kMagicCircleNames[m_circle_view];
 	put_aligned_string(sX + 3, sX + 256, sY + 50, circle_name, hb::client::dialog_text::role::value);
 
-	// Column headers
 	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
 	hb::shared::text::draw_text(GameFont::Default, sX + 206, sY + 57, "Cost", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
 
@@ -123,7 +120,6 @@ void DialogBox_Magic::on_draw()
 		}
 	}
 
-	// No spells message
 	if (yloc == 0)
 	{
 		put_aligned_string(sX + 3, sX + 256, sY + 100, DRAW_DIALOGBOX_MAGIC11);
@@ -133,10 +129,8 @@ void DialogBox_Magic::on_draw()
 		put_aligned_string(sX + 3, sX + 256, sY + 160, DRAW_DIALOGBOX_MAGIC15);
 	}
 
-	// Circle selector bar
 	m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 30, sY + 250, 19);
 
-	// Circle selector highlight
 	switch (m_circle_view) {
 	case 0: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 30, sY + 250, 20); break;
 	case 1: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 43, sY + 250, 21); break;
@@ -150,7 +144,6 @@ void DialogBox_Magic::on_draw()
 	case 9: m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 222, sY + 250, 29); break;
 	}
 
-	// Calculate magic probability
 	magic_circle = m_circle_view + 1;
 
 	static int _tmp_iMCProb[] = { 0, 300, 250, 200, 150, 100, 80, 70, 60, 50, 40 };
@@ -186,7 +179,6 @@ void DialogBox_Magic::on_draw()
 		}
 	}
 
-	// Weather modifier
 	switch (weather_manager::get().get_weather_status())
 	{
 	case 0: break;
@@ -195,7 +187,6 @@ void DialogBox_Magic::on_draw()
 	case 3: result = result - (result / 5);  break;
 	}
 
-	// Equipment magic bonus
 	for (i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		if (player().m_item_list[i] == 0) continue;
@@ -216,11 +207,9 @@ void DialogBox_Magic::on_draw()
 	if (player().m_sp < 1) result = result * 9 / 10;
 	if (result < 1) result = 1;
 
-	// Display magic probability
 	auto cTxt_str = std::format(DRAW_DIALOGBOX_MAGIC16, result);
 	put_aligned_string(sX, sX + 256, sY + 267, cTxt_str.c_str(), hb::client::dialog_text::role::value);
 
-	// Alchemy button
 	if (mouse_in(btn_alchemy))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + 285, 49, dialogTrans);
 	else

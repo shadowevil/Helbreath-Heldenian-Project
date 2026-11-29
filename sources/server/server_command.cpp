@@ -41,7 +41,6 @@ bool ServerCommandManager::process_command(const char* input)
 	if (input == nullptr)
 		return false;
 
-	// Skip leading whitespace
 	const char* p = input;
 	while (*p == ' ' || *p == '\t')
 		p++;
@@ -49,18 +48,15 @@ bool ServerCommandManager::process_command(const char* input)
 	if (*p == '\0')
 		return false;
 
-	// Extract the command name (first word)
 	const char* cmdStart = p;
 	while (*p != '\0' && *p != ' ' && *p != '\t')
 		p++;
 	size_t cmdLen = p - cmdStart;
 
-	// Skip whitespace after command name to get args
 	while (*p == ' ' || *p == '\t')
 		p++;
 	const char* args = p;
 
-	// Find matching command (case-insensitive)
 	for (const auto& cmd : m_commands)
 	{
 		const char* cmdName = cmd->get_name();

@@ -35,7 +35,6 @@ public:
 	uint32_t m_upgrade_start_time{};
 
 private:
-    // draw helpers for each mode
     void DrawMode1_GizonUpgrade(int sX, int sY);
     void DrawMode2_InProgress(int sX, int sY);
     void DrawMode3_Success(int sX, int sY);
@@ -47,7 +46,6 @@ private:
     void DrawMode9_CannotUpgrade(int sX, int sY);
     void DrawMode10_NoPoints(int sX, int sY);
 
-    // Shared drawing helper
     void draw_item_preview(int sX, int sY, int item_index);
     int calculate_upgrade_cost(int item_index);
 

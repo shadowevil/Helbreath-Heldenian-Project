@@ -1,5 +1,3 @@
-// fishing_manager.cpp: Client-side fishing network message handlers.
-// Extracted from network_messages_fish.cpp (Phase B1).
 
 #include "fishing_manager.h"
 #include "game.h"

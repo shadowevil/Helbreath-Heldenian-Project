@@ -92,8 +92,6 @@ direction CPlayerController::get_next_move_dir(short sX, short sY, short dstX, s
 	return direction{};
 }
 
-// Determines optimal turn direction (left/right bias) for pathfinding.
-// Tries both directions with a 30-step cap to prevent infinite loops on unreachable targets.
 void CPlayerController::calculate_player_turn(short playerX, short playerY, CMapData* map_data)
 {
 	direction dir;

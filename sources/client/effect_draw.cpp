@@ -1,4 +1,4 @@
-// effect_draw.cpp: draw_effects implementation
+// effect_draw.cpp: effect_manager::draw_effects_impl
 
 #include "effect_manager.h"
 #include "game.h"
@@ -8,6 +8,9 @@
 #include "misc.h"
 #include "weather_manager.h"
 
+/// <summary>Draws every live effect with a non-negative frame, choosing the sprite, offset and blend by effect
+/// type; explosions and auras fade with their frame.</summary>
+/// <tags>visual effects, spells, particles, additive blend</tags>
 void effect_manager::draw_effects_impl()
 {
 	int i, dX, dY, dvalue, tX, tY, rX, rY, x2, y2, x3, y3, x4, y4, x5, y5, err;
@@ -103,7 +106,6 @@ void effect_manager::draw_effects_impl()
 				if (temp_frame < 4)
 					(*m_effect_sprites)[11]->draw(dX, dY, temp_frame, hb::shared::sprite::DrawParams::additive_no_color_key());
 				else //(*m_effect_sprites)[11]->draw(dX, dY, temp_frame, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue)); // RGB2
-				//
 					(*m_effect_sprites)[11]->draw(dX, dY, temp_frame, hb::shared::sprite::DrawParams::additive(0.5f));
 				break;
 
@@ -733,7 +735,6 @@ void effect_manager::draw_effects_impl()
 				break;
 
 			case EffectType::MASS_MM_AURA_CASTER: // Snoopy: Moved for new spells: Caster aura for Mass MagicMissile
-				//case 184: // Caster aura for Mass MagicMissile
 				temp_frame = m_effect_list[i]->m_frame;
 				if (temp_frame < 0) break;
 				dX = m_effect_list[i]->m_move_x - m_game->m_Camera.get_x();
@@ -752,14 +753,12 @@ void effect_manager::draw_effects_impl()
 				else (*m_effect_sprites)[61]->draw(dX, dY, m_effect_list[i]->m_frame, hb::shared::sprite::DrawParams::additive_tinted(dvalue, dvalue, dvalue)); // RGB2
 				break;
 
-				//case 192: // Mage Hero set effect
 			case EffectType::MAGE_HERO_SET:
 				dX = (m_effect_list[i]->m_dest_x * 32) - m_game->m_Camera.get_x();
 				dY = (m_effect_list[i]->m_dest_y * 32) - m_game->m_Camera.get_y();
 				(*m_effect_sprites)[87]->draw(dX + 50, dY + 57, m_effect_list[i]->m_frame, hb::shared::sprite::DrawParams::additive_no_color_key());
 				break;
 
-				//case 193: // War Hero set effect
 			case EffectType::WAR_HERO_SET:
 				dX = (m_effect_list[i]->m_dest_x * 32) - m_game->m_Camera.get_x();
 				dY = (m_effect_list[i]->m_dest_y * 32) - m_game->m_Camera.get_y();

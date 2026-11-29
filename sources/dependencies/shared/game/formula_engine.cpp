@@ -170,7 +170,6 @@ private:
 			std::string name = current().text;
 			advance();
 
-			// Function call: identifier '(' args ')'
 			if (current().type == token_type::lparen)
 			{
 				advance(); // consume '('
@@ -194,7 +193,6 @@ private:
 				return node;
 			}
 
-			// Plain variable
 			auto node = std::make_unique<ast_node>();
 			node->type = ast_type::variable;
 			node->name = name;
@@ -338,7 +336,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 
 	case ast_type::variable:
 	{
-		// 1. Check stat_map first
 		auto it = stats.find(node->name);
 		if (it != stats.end())
 			return it->second;
@@ -348,7 +345,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 		if (fit != m_formulas.end() && fit->second.root)
 			return evaluate_node(fit->second.root.get(), stats, depth + 1);
 
-		// 3. Not found — return 0
 		return 0.0;
 	}
 
@@ -373,7 +369,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 	{
 		const auto& name = node->name;
 
-		// Built-in: trunc(x)
 		if (name == "trunc")
 		{
 			if (node->children.size() != 1)
@@ -382,7 +377,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return static_cast<double>(static_cast<int64_t>(val));
 		}
 
-		// Built-in: floor(x)
 		if (name == "floor")
 		{
 			if (node->children.size() != 1)
@@ -390,7 +384,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::floor(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: ceil(x)
 		if (name == "ceil")
 		{
 			if (node->children.size() != 1)
@@ -398,7 +391,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::ceil(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: round(x)
 		if (name == "round")
 		{
 			if (node->children.size() != 1)
@@ -406,7 +398,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::round(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: abs(x)
 		if (name == "abs")
 		{
 			if (node->children.size() != 1)
@@ -414,7 +405,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::abs(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: sqrt(x)
 		if (name == "sqrt")
 		{
 			if (node->children.size() != 1)
@@ -422,7 +412,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::sqrt(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: log(x) — natural logarithm
 		if (name == "log")
 		{
 			if (node->children.size() != 1)
@@ -430,7 +419,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::log(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: log2(x)
 		if (name == "log2")
 		{
 			if (node->children.size() != 1)
@@ -438,7 +426,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::log2(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: log10(x)
 		if (name == "log10")
 		{
 			if (node->children.size() != 1)
@@ -446,7 +433,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::log10(evaluate_node(node->children[0].get(), stats, depth));
 		}
 
-		// Built-in: pow(base, exp)
 		if (name == "pow")
 		{
 			if (node->children.size() != 2)
@@ -456,7 +442,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::pow(base, exp);
 		}
 
-		// Built-in: clamp(value, lo, hi)
 		if (name == "clamp")
 		{
 			if (node->children.size() != 3)
@@ -467,7 +452,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return std::clamp(val, lo, hi);
 		}
 
-		// Built-in: min(a, b)
 		if (name == "min")
 		{
 			if (node->children.size() != 2)
@@ -477,7 +461,6 @@ double formula_engine::evaluate_node(const ast_node* node, const stat_map& stats
 			return (a < b) ? a : b;
 		}
 
-		// Built-in: max(a, b)
 		if (name == "max")
 		{
 			if (node->children.size() != 2)
@@ -583,7 +566,6 @@ validation_result formula_engine::validate() const
 {
 	validation_result vr;
 
-	// 1. Parse check — any formula with null AST root
 	for (const auto& [id, f] : m_formulas)
 	{
 		if (!f.root)
@@ -595,7 +577,6 @@ validation_result formula_engine::validate() const
 		}
 	}
 
-	// 2. Required formulas exist
 	static const std::vector<std::string> required = {
 		"max_hp", "max_mp", "max_sp", "max_load", "level_exp"
 	};
@@ -610,7 +591,6 @@ validation_result formula_engine::validate() const
 		}
 	}
 
-	// 3. Circular reference detection via DFS
 	for (const auto& [id, f] : m_formulas)
 	{
 		std::unordered_set<std::string> visited;
@@ -654,12 +634,10 @@ validation_result formula_engine::validate() const
 		}
 	}
 
-	// 4. Arg count check for built-in functions + unknown variable warnings
 	for (const auto& [id, f] : m_formulas)
 	{
 		if (!f.root) continue;
 
-		// Walk AST checking function arg counts
 		std::vector<const ast_node*> work;
 		work.push_back(f.root.get());
 		while (!work.empty())
@@ -712,7 +690,6 @@ validation_result formula_engine::validate() const
 				work.push_back(child.get());
 		}
 
-		// Check for unknown variables (not a known stat pattern and not a formula cross-ref)
 		for (const auto& var : f.required_vars)
 		{
 			if (m_formulas.count(var)) continue; // valid cross-reference
@@ -722,7 +699,6 @@ validation_result formula_engine::validate() const
 		}
 	}
 
-	// 5. Unknown scaling profiles referenced as functions
 	for (const auto& [id, f] : m_formulas)
 	{
 		if (!f.root) continue;
@@ -737,7 +713,6 @@ validation_result formula_engine::validate() const
 
 			if (n->type == ast_type::func_call)
 			{
-				// Check if it's a known built-in or scaling profile
 				if (n->name != "sum" && n->name != "min" && n->name != "max" && n->name != "trunc" && n->name != "floor" && n->name != "ceil" && n->name != "round" && n->name != "abs" && n->name != "sqrt" && n->name != "log" && n->name != "log2" && n->name != "log10" && n->name != "pow" && n->name != "clamp")
 				{
 					if (!m_scaling_profiles.count(n->name))
@@ -754,7 +729,6 @@ validation_result formula_engine::validate() const
 		}
 	}
 
-	// 6. Dry-run evaluation with sample data
 	if (vr.success)
 	{
 		stat_map sample;
@@ -822,10 +796,8 @@ std::vector<uint8_t> formula_engine::serialize() const
 	std::vector<uint8_t> buf;
 	buf.reserve(4096);
 
-	// Version
 	write_val(buf, static_cast<uint8_t>(2));
 
-	// Formulas
 	write_val(buf, static_cast<uint32_t>(m_formulas.size()));
 	for (const auto& [id, f] : m_formulas)
 	{
@@ -834,7 +806,6 @@ std::vector<uint8_t> formula_engine::serialize() const
 		write_string(buf, f.description);
 	}
 
-	// Scaling profiles
 	write_val(buf, static_cast<uint32_t>(m_scaling_profiles.size()));
 	for (const auto& [id, profile] : m_scaling_profiles)
 	{
@@ -858,12 +829,10 @@ bool formula_engine::deserialize(const uint8_t* data, size_t size)
 	const uint8_t* ptr = data;
 	size_t remaining = size;
 
-	// Version
 	uint8_t version = 0;
 	if (!read_val(ptr, remaining, version)) return false;
 	if (version != 2) return false;
 
-	// Formulas
 	uint32_t formula_count = 0;
 	if (!read_val(ptr, remaining, formula_count)) return false;
 
@@ -878,7 +847,6 @@ bool formula_engine::deserialize(const uint8_t* data, size_t size)
 			return false;
 	}
 
-	// Scaling profiles
 	uint32_t profile_count = 0;
 	if (!read_val(ptr, remaining, profile_count)) return false;
 

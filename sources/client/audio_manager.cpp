@@ -16,7 +16,6 @@ bool audio_manager::initialize()
 	if (m_initialized)
 		return m_sound_available;
 
-	// initialize miniaudio engine
 	ma_engine_config engineConfig = ma_engine_config_init();
 
 	ma_result result = ma_engine_init(&engineConfig, &m_engine);
@@ -27,7 +26,6 @@ bool audio_manager::initialize()
 		return false;
 	}
 
-	// initialize sound effect group for separate volume control
 	result = ma_sound_group_init(&m_engine, 0, NULL, &m_sfx_group);
 	if (result == MA_SUCCESS)
 	{
@@ -35,7 +33,6 @@ bool audio_manager::initialize()
 		ma_sound_group_set_volume(&m_sfx_group, volume_to_float(m_sound_volume));
 	}
 
-	// initialize ambient sound group
 	result = ma_sound_group_init(&m_engine, 0, NULL, &m_ambient_group);
 	if (result == MA_SUCCESS)
 	{
@@ -43,7 +40,6 @@ bool audio_manager::initialize()
 		ma_sound_group_set_volume(&m_ambient_group, volume_to_float(m_ambient_volume));
 	}
 
-	// initialize UI sound group
 	result = ma_sound_group_init(&m_engine, 0, NULL, &m_ui_group);
 	if (result == MA_SUCCESS)
 	{
@@ -51,7 +47,6 @@ bool audio_manager::initialize()
 		ma_sound_group_set_volume(&m_ui_group, volume_to_float(m_ui_volume));
 	}
 
-	// Apply master volume to the engine
 	ma_engine_set_volume(&m_engine, volume_to_float(m_master_volume));
 
 	m_sound_available = true;
@@ -118,21 +113,18 @@ void audio_manager::load_sounds()
 	if (!m_sound_available)
 		return;
 
-	// load Character sounds (C1-C24)
 	for (int i = 1; i < AUDIO_MAX_CHARACTER_SOUNDS; i++)
 	{
 		auto filename = std::format("sounds/character/c{}.wav", i);
 		decode_file(filename.c_str(), m_character_sounds[i]);
 	}
 
-	// load Monster/Magic sounds (M1-M156)
 	for (int i = 1; i < AUDIO_MAX_MONSTER_SOUNDS; i++)
 	{
 		auto filename = std::format("sounds/monster/m{}.wav", i);
 		decode_file(filename.c_str(), m_monster_sounds[i]);
 	}
 
-	// load Effect sounds (E1-E53)
 	for (int i = 1; i < AUDIO_MAX_EFFECT_SOUNDS; i++)
 	{
 		auto filename = std::format("sounds/effects/e{}.wav", i);
@@ -145,13 +137,10 @@ void audio_manager::shutdown()
 	if (!m_initialized)
 		return;
 
-	// stop and unload music
 	stop_music();
 
-	// Unload all sounds
 	unload_sounds();
 
-	// Uninitialize sound groups
 	if (m_sfx_group_initialized)
 	{
 		ma_sound_group_uninit(&m_sfx_group);
@@ -168,7 +157,6 @@ void audio_manager::shutdown()
 		m_ui_group_initialized = false;
 	}
 
-	// Uninitialize engine
 	if (m_sound_available)
 	{
 		ma_engine_uninit(&m_engine);
@@ -180,7 +168,6 @@ void audio_manager::shutdown()
 
 void audio_manager::unload_sounds()
 {
-	// stop and uninit active sounds
 	for (auto& active : m_active_sounds)
 	{
 		if (active.inUse)
@@ -195,19 +182,15 @@ void audio_manager::unload_sounds()
 		}
 	}
 
-	// Free decoded Character sounds
 	for (int i = 0; i < AUDIO_MAX_CHARACTER_SOUNDS; i++)
 		free_decoded_sound(m_character_sounds[i]);
 
-	// Free decoded Monster sounds
 	for (int i = 0; i < AUDIO_MAX_MONSTER_SOUNDS; i++)
 		free_decoded_sound(m_monster_sounds[i]);
 
-	// Free decoded Effect sounds
 	for (int i = 0; i < AUDIO_MAX_EFFECT_SOUNDS; i++)
 		free_decoded_sound(m_effect_sounds[i]);
 
-	// stop music
 	stop_music();
 }
 
@@ -226,7 +209,6 @@ void audio_manager::cleanup_finished_sounds()
 
 float audio_manager::volume_to_float(int volume) const
 {
-	// Convert 0-100 to 0.0-1.0
 	if (volume <= 0) return 0.0f;
 	if (volume >= 100) return 1.0f;
 	return volume / 100.0f;
@@ -265,7 +247,6 @@ ma_sound_group* audio_manager::get_group_for_sound(sound_type type, int index)
 			return &m_ui_group;
 	}
 
-	// Everything else (all C sounds, all M sounds, remaining E sounds) → effects group
 	return &m_sfx_group;
 }
 
@@ -288,19 +269,15 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 	if (!m_sound_available || !is_category_enabled(type, index))
 		return;
 
-	// Clean up finished sounds first
 	cleanup_finished_sounds();
 
-	// get the decoded sound data
 	decoded_sound* decoded = get_decoded_sound(type, index);
 	if (decoded == nullptr)
 		return;
 
-	// Calculate volume based on distance
 	float volume = 1.0f;
 
-	// Distance attenuation — derive max audible range from resolution
-	// Center-to-edge is view_center_tile_x/Y; add a few tiles beyond screen edge
+	// The audible range follows the resolution: view centre-to-edge in tiles (view_center_tile_x/y) plus a few beyond the screen edge
 	if (distance > 0)
 	{
 		const auto& res = hb::shared::render::ResolutionConfig::get();
@@ -311,11 +288,9 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 		volume *= (1.0f - (static_cast<float>(distance) / maxDist));
 	}
 
-	// Don't play if too quiet
 	if (volume < 0.01f)
 		return;
 
-	// Limit concurrent instances of the same sound — stop oldest if at cap
 	int instanceCount = 0;
 	active_sound* oldest = nullptr;
 	for (auto& active : m_active_sounds)
@@ -336,7 +311,6 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 		oldest->inUse = false;
 	}
 
-	// Find a free slot in the active sound pool
 	active_sound* slot = nullptr;
 	for (auto& active : m_active_sounds)
 	{
@@ -347,7 +321,6 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 		}
 	}
 
-	// No free slot - try to reclaim a finished one
 	if (slot == nullptr)
 	{
 		for (auto& active : m_active_sounds)
@@ -363,16 +336,13 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 		}
 	}
 
-	// Still no slot available - skip this sound
 	if (slot == nullptr)
 		return;
 
-	// Create an audio buffer ref pointing to our decoded data
 	ma_result result = ma_audio_buffer_ref_init(decoded->format, decoded->channels, decoded->data, decoded->frameCount, &slot->bufferRef);
 	if (result != MA_SUCCESS)
 		return;
 
-	// Create a sound from the audio buffer ref (bypasses resource manager entirely)
 	ma_sound_group* group = get_group_for_sound(type, index);
 	result = ma_sound_init_from_data_source(&m_engine, &slot->bufferRef, MA_SOUND_FLAG_NO_SPATIALIZATION, group, &slot->sound);
 	if (result != MA_SUCCESS)
@@ -384,10 +354,9 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 	slot->index = index;
 	slot->startOrder = ++m_sound_order;
 
-	// Set volume for this instance
 	ma_sound_set_volume(&slot->sound, volume);
 
-	// Apply panning (-100 to 100 maps to -1.0 to 1.0)
+	// pan -100..100 maps to -1.0..1.0
 	if (pan != 0)
 	{
 		float panValue = pan / 100.0f;
@@ -396,7 +365,6 @@ void audio_manager::play_game_sound(sound_type type, int index, int distance, in
 		ma_sound_set_pan(&slot->sound, panValue);
 	}
 
-	// start playback
 	ma_sound_start(&slot->sound);
 }
 
@@ -405,15 +373,12 @@ void audio_manager::play_sound_loop(sound_type type, int index)
 	if (!m_sound_available || !is_category_enabled(type, index))
 		return;
 
-	// get the decoded sound data
 	decoded_sound* decoded = get_decoded_sound(type, index);
 	if (decoded == nullptr)
 		return;
 
-	// Clean up finished sounds first
 	cleanup_finished_sounds();
 
-	// Find a free slot
 	active_sound* slot = nullptr;
 	for (auto& active : m_active_sounds)
 	{
@@ -427,12 +392,10 @@ void audio_manager::play_sound_loop(sound_type type, int index)
 	if (slot == nullptr)
 		return;
 
-	// Create an audio buffer ref pointing to our decoded data
 	ma_result result = ma_audio_buffer_ref_init(decoded->format, decoded->channels, decoded->data, decoded->frameCount, &slot->bufferRef);
 	if (result != MA_SUCCESS)
 		return;
 
-	// Create a sound from the audio buffer ref
 	ma_sound_group* group = get_group_for_sound(type, index);
 	result = ma_sound_init_from_data_source(&m_engine, &slot->bufferRef, MA_SOUND_FLAG_NO_SPATIALIZATION, group, &slot->sound);
 	if (result != MA_SUCCESS)
@@ -460,7 +423,6 @@ void audio_manager::stop_sound(sound_type type, int index)
 
 void audio_manager::stop_all_sounds()
 {
-	// stop and uninit all active sounds
 	for (auto& active : m_active_sounds)
 	{
 		if (active.inUse)
@@ -484,21 +446,17 @@ void audio_manager::play_music(const char* trackName)
 	if (trackName == nullptr || trackName[0] == '\0')
 		return;
 
-	// Check if already playing this track
 	if (m_bgm_loaded && m_current_music_track == trackName)
 		return;
 
-	// stop existing music
 	stop_music();
 
-	// Don't play if music is disabled
 	if (!m_music_enabled)
 		return;
 
-	// Build full path
 	std::string filename = std::string("music/") + trackName + ".wav";
 
-	// initialize the music sound - stream from disk (music files are large)
+	// Streamed from disk: music files are large
 	ma_uint32 flags = MA_SOUND_FLAG_STREAM;
 	ma_result result = ma_sound_init_from_file(&m_engine, filename.c_str(), flags, NULL, NULL, &m_bgm_sound);
 
@@ -511,11 +469,9 @@ void audio_manager::play_music(const char* trackName)
 	m_bgm_loaded = true;
 	m_current_music_track = trackName;
 
-	// Set volume and looping
 	ma_sound_set_volume(&m_bgm_sound, volume_to_float(m_music_volume));
 	ma_sound_set_looping(&m_bgm_sound, MA_TRUE);
 
-	// start playback
 	ma_sound_start(&m_bgm_sound);
 }
 
@@ -544,7 +500,6 @@ void audio_manager::set_master_volume(int volume)
 	if (volume > 100) volume = 100;
 	m_master_volume = volume;
 
-	// Engine volume scales all output (SFX groups + music)
 	if (m_initialized && m_sound_available)
 	{
 		ma_engine_set_volume(&m_engine, m_master_enabled ? volume_to_float(volume) : 0.0f);
@@ -567,7 +522,6 @@ void audio_manager::set_sound_volume(int volume)
 	if (volume > 100) volume = 100;
 	m_sound_volume = volume;
 
-	// Set sound group volume (affects all sounds in the group)
 	if (m_sfx_group_initialized)
 	{
 		ma_sound_group_set_volume(&m_sfx_group, volume_to_float(volume));
@@ -580,7 +534,6 @@ void audio_manager::set_music_volume(int volume)
 	if (volume > 100) volume = 100;
 	m_music_volume = volume;
 
-	// update currently playing music volume
 	if (m_bgm_loaded)
 	{
 		ma_sound_set_volume(&m_bgm_sound, volume_to_float(volume));
@@ -591,7 +544,6 @@ void audio_manager::set_sound_enabled(bool enabled)
 {
 	m_sound_enabled = enabled;
 
-	// stop all sounds if disabling
 	if (!enabled)
 	{
 		stop_all_sounds();
@@ -603,7 +555,6 @@ void audio_manager::set_music_enabled(bool enabled)
 	bool wasEnabled = m_music_enabled;
 	m_music_enabled = enabled;
 
-	// stop music if disabling
 	if (wasEnabled && !enabled)
 	{
 		stop_music();
@@ -638,10 +589,8 @@ void audio_manager::set_ambient_enabled(bool enabled)
 {
 	m_ambient_enabled = enabled;
 
-	// stop ambient sounds if disabling (stop all and let non-ambient ones replay naturally)
 	if (!enabled)
 	{
-		// Mute the ambient group by setting volume to 0
 		if (m_ambient_group_initialized)
 		{
 			ma_sound_group_set_volume(&m_ambient_group, 0.0f);
@@ -649,7 +598,6 @@ void audio_manager::set_ambient_enabled(bool enabled)
 	}
 	else
 	{
-		// Restore ambient group volume
 		if (m_ambient_group_initialized)
 		{
 			ma_sound_group_set_volume(&m_ambient_group, volume_to_float(m_ambient_volume));
@@ -685,6 +633,5 @@ void audio_manager::set_listener_position(int worldX, int worldY)
 
 void audio_manager::update()
 {
-	// Periodically clean up finished sounds
 	cleanup_finished_sounds();
 }

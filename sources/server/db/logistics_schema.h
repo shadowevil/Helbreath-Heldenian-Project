@@ -12,12 +12,13 @@ namespace schemata::driver
 
 namespace hb::server::db
 {
-	// logistics.db's structure (HH-0148): chat_messages, audit_events and the channel stamp. No seed, nothing
-	// precious: rows are history purged after logistics.retention_days, so a missing file is created empty at boot.
+	/// <summary>The structure of logistics.db: chat_messages, audit_events and the channel stamp.</summary>
+	/// <tags>chat log, audit log</tags>
+	/// <remarks>HH-0148. No seed and nothing precious: rows are history purged after logistics.retention_days, so a missing file is created empty at boot.</remarks>
 	[[nodiscard]] const schemata::Model& logistics_model();
 
-	// Brings logistics.db in line with logistics_model() (additive only), stamps a new file with this build's channel
-	// and refuses one stamped by another. False after logging.
+	/// <summary>Brings logistics.db in line with logistics_model() (additive only), stamps a new file with this build's channel and refuses one stamped by another.</summary>
+	/// <returns>False after logging.</returns>
 	[[nodiscard]] bool ensure_logistics(schemata::driver::Connection& connection);
 
 } // namespace hb::server::db

@@ -22,13 +22,11 @@ void DialogBox_Resurrect::on_draw()
 	put_string(sX + 50, sY + 20, "Someone intend to resurrect you.", hb::client::dialog_text::role::body);
 	put_string(sX + 80, sY + 35, "Will you revive here?", hb::client::dialog_text::role::body);
 
-	// Yes button
 	if (mouse_in(btn_yes))
 		draw_text_button(sX + 30, sY + 55, 19);
 	else
 		draw_text_button(sX + 30, sY + 55, 18);
 
-	// No button
 	if (mouse_in(btn_no))
 		draw_text_button(sX + 170, sY + 55, 3);
 	else
@@ -37,7 +35,6 @@ void DialogBox_Resurrect::on_draw()
 
 bool DialogBox_Resurrect::on_click()
 {
-	// Yes button
 	if (mouse_in(btn_yes))
 	{
 		{
@@ -50,7 +47,6 @@ bool DialogBox_Resurrect::on_click()
 		return true;
 	}
 
-	// No button
 	if (mouse_in(btn_no))
 	{
 		{

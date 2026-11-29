@@ -16,18 +16,14 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_stop(int indexX, int indexY,
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Apply motion offset if entity is still interpolating
 	sX += static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	sY += static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
-	// Single-direction monster override
 	RenderHelpers::apply_direction_override(state);
 
-	// Frame halving for stop animation
 	state.m_frame = state.m_frame / 2;
 
 	// Calculate equipment indices — walking uses pose 1, standing uses pose 0
@@ -36,24 +32,19 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_stop(int indexX, int indexY,
 	EquipmentIndices eq = EquipmentIndices::CalcPlayer(state, bodyPose);
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, state.m_frame);
 
-	// NPC ground lights
 	RenderHelpers::draw_npc_light(m_game, state.m_owner_type, sX, sY);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// draw all equipment layers in correct z-order
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, inv, mantle_draw_order, 8, admin_invis);
 
-		// Crop effects
 		if (state.m_owner_type == hb::shared::owner::Crops)
 		{
 			switch (state.m_frame) {
@@ -63,29 +54,22 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_stop(int indexX, int indexY,
 			}
 		}
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
-		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), sX + 20, sY - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(sX, sY, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
-		// trans mode: only draw name
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// Abaddon effects (always)
 	RenderHelpers::draw_abaddon_effects(m_game, state, sX, sY);
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX, sY);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX, sY, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -98,7 +82,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_move(int indexX, int indexY,
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -108,7 +91,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_move(int indexX, int indexY,
 	EquipmentIndices eq = EquipmentIndices::CalcPlayer(state, bodyPose);
 	eq.calc_colors(state);
 
-	// Motion offset
 	int dx = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	int dy = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 	int fix_x = sX + dx;
@@ -116,24 +98,19 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_move(int indexX, int indexY,
 
 	// Players (types 1-6) never get frame halving in OnMove
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(fix_x, fix_y, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, fix_x, fix_y);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
 
-		// draw all equipment layers in correct z-order
 		RenderHelpers::draw_player_layers(m_game, eq, state, fix_x, fix_y, inv, mantle_draw_order, 8, admin_invis);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
-		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
 	}
@@ -142,17 +119,13 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_move(int indexX, int indexY,
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, fix_x, fix_y, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, fix_x, fix_y);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, fix_x, fix_y, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -165,7 +138,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_run(int indexX, int indexY, 
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -173,17 +145,14 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_run(int indexX, int indexY, 
 	EquipmentIndices eq = EquipmentIndices::CalcPlayer(state, 4);
 	eq.calc_colors(state);
 
-	// Motion offset
 	int dx = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	int dy = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 	int fix_x = sX + dx;
 	int fix_y = sY + dy;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(fix_x, fix_y, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, fix_x, fix_y);
 
 	if (!trans)
@@ -193,10 +162,8 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_run(int indexX, int indexY, 
 		// draw all equipment layers — uses OnRun mantle order
 		RenderHelpers::draw_player_layers(m_game, eq, state, fix_x, fix_y, inv, mantle_draw_order_running, 8, admin_invis);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
-		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
 	}
@@ -205,17 +172,13 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_run(int indexX, int indexY, 
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, fix_x, fix_y, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, fix_x, fix_y);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, fix_x, fix_y, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -228,7 +191,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -254,18 +216,15 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 	}
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// draw all equipment layers
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, inv, mantle_draw_order, 8, admin_invis);
 
 		// Attack-specific: weapon swing trail at frame 3 (melee only, not bows)
@@ -285,7 +244,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 			}
 		}
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnAttack uses (dir-1) angel index, frame % 8
@@ -297,16 +255,12 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// Abaddon effects (always) — players can't be Abaddon, but keep for consistency
 	RenderHelpers::draw_abaddon_effects(m_game, state, sX, sY);
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX, sY);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX, sY, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -319,11 +273,9 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
-	// Frame clamping — same as original
 	switch (state.m_frame) {
 	case 4: case 5: case 6: case 7: case 8: case 9: state.m_frame = 4; break;
 	case 10: state.m_frame = 5; break;
@@ -331,7 +283,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 	case 12: state.m_frame = 7; break;
 	}
 
-	// Same poses as draw_attack — pose 6 melee, pose 7 bow
 	EquipmentIndices eq;
 	if (state.m_appearance.is_walking)
 	{
@@ -350,7 +301,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 	}
 	eq.calc_colors(state);
 
-	// Frame-based motion offset
 	int dx = 0, dy = 0;
 	bool dash_draw = false;
 	int dsx = 0, dsy = 0;
@@ -407,21 +357,17 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 		}
 	}
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX + dx, sY + dy, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX + dx, sY + dy);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX + dx, sY + dy, time, state.m_owner_type);
 
-		// draw all equipment layers
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX + dx, sY + dy, inv, mantle_draw_order, 8, admin_invis);
 
-		// Attack-specific: weapon swing trail at frame 3
 		if (eq.m_weapon_index != -1 && state.m_frame == 3)
 		{
 			int trailFrame = (state.m_dir - 1) * 8 + (state.m_frame - 1);
@@ -429,14 +375,11 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 				hb::shared::sprite::DrawParams::tinted_alpha(126, 192, 242, 0.7f));
 		}
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX + dx, sY + dy);
 
-		// Angel + aura
 		m_screen->draw_angel(8 + (state.m_dir - 1), sX + dx + 20, sY + dy - 20, state.m_frame % 8, time);
 		m_game.check_active_aura2(sX + dx, sY + dy, time, state.m_owner_type);
 
-		// Dash ghost effect
 		if (dash_draw)
 		{
 			int ghostDirFrame = (state.m_dir - 1) * 8 + state.m_frame;
@@ -455,17 +398,13 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 		RenderHelpers::draw_name(*m_screen, state, sX + dx, sY + dy);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX + dx, sY + dy, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX + dx, sY + dy);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX + dx, sY + dy, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -486,7 +425,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_magic(int indexX, int indexY
 			inv = true;
 		else
 		{
-			// update chat position even for invisible enemies
 			if (state.m_chat_index != 0)
 			{
 				if (m_game.get_floating_text().is_occupied(state.m_chat_index))
@@ -507,24 +445,20 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_magic(int indexX, int indexY
 	EquipmentIndices eq = EquipmentIndices::CalcPlayer(state, 8, false, false);
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// Spell casting ground effect
 		m_game.m_effect_sprites[30]->draw(sX, sY + 8, state.m_frame % 16, hb::shared::sprite::DrawParams::additive());
 
 		// draw all equipment layers — equipFrameMul=16 for magic
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, inv, mantle_draw_order, 16, admin_invis);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnMagic uses 32+dir-1, frame%16
@@ -536,10 +470,8 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_magic(int indexX, int indexY
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX, sY, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -552,7 +484,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_get_item(int indexX, int ind
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -560,11 +491,9 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_get_item(int indexX, int ind
 	EquipmentIndices eq = EquipmentIndices::CalcPlayer(state, 9, false, false);
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
@@ -574,7 +503,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_get_item(int indexX, int ind
 		// draw all equipment layers — equipFrameMul=4 for get item
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, inv, mantle_draw_order, 4, admin_invis);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnGetItem uses 40+dir-1, frame%4
@@ -586,10 +514,8 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_get_item(int indexX, int ind
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX, sY, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -602,7 +528,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage(int indexX, int index
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -613,7 +538,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage(int indexX, int index
 
 	if (frame < 4)
 	{
-		// Idle state — walking or standing, with weapon/shield
 		bool walking = state.m_appearance.is_walking;
 		int bodyPose = walking ? 1 : 0;
 		eq = EquipmentIndices::CalcPlayer(state, bodyPose);
@@ -621,7 +545,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage(int indexX, int index
 	}
 	else
 	{
-		// Damage recoil state — pose 10
 		frame -= 4;
 		state.m_frame = frame;
 		eq = EquipmentIndices::CalcPlayer(state, 10);
@@ -629,21 +552,17 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage(int indexX, int index
 	}
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// draw all equipment layers
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, inv, mantle_draw_order, equipFrameMul);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnDamage uses 16+dir-1, frame%4
@@ -655,16 +574,12 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage(int indexX, int index
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// Abaddon effects (always)
 	RenderHelpers::draw_abaddon_effects(m_game, state, sX, sY);
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX, sY);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX, sY, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -677,7 +592,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage_move(int indexX, int 
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -697,7 +611,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage_move(int indexX, int 
 	EquipmentIndices eq = EquipmentIndices::CalcPlayer(state, 10);
 	eq.calc_colors(state);
 
-	// Motion offset
 	int dx = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	int dy = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 	int fix_x = sX + dx;
@@ -705,11 +618,9 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage_move(int indexX, int 
 
 	int frame = state.m_frame;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(fix_x, fix_y, frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, fix_x, fix_y);
 
 	if (!trans)
@@ -719,7 +630,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage_move(int indexX, int 
 		// draw all equipment layers — equipFrameMul=4 for damage move
 		RenderHelpers::draw_player_layers(m_game, eq, state, fix_x, fix_y, inv, mantle_draw_order, 4, admin_invis);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
 		// Angel + aura — OnDamageMove uses 16+dir-1, frame%4
@@ -731,17 +641,13 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage_move(int indexX, int 
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, fix_x, fix_y, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, fix_x, fix_y);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, fix_x, fix_y, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -762,23 +668,19 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dying(int indexX, int indexY
 	EquipmentIndices eq;
 	if (frame < 6)
 	{
-		// Standing idle — bodyPose=0, no weapon/shield
 		eq = EquipmentIndices::CalcPlayer(state, 0, false, false);
 	}
 	else
 	{
-		// Dying animation — bodyPose=11, no weapon/shield
 		frame -= 6;
 		state.m_frame = frame;
 		eq = EquipmentIndices::CalcPlayer(state, 11, false, false);
 	}
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
@@ -786,7 +688,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dying(int indexX, int indexY
 		// draw all equipment layers — equipFrameMul=8
 		RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, false, mantle_draw_order);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnDying uses 24+dir-1, ORIGINAL frame (not adjusted)
@@ -798,10 +699,8 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dying(int indexX, int indexY
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// AFK indicator (local player only)
 	RenderHelpers::draw_afk_effect(m_game, state, sX, sY, time);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -821,7 +720,6 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dead(int indexX, int indexY,
 	{
 		if (state.m_frame == -1)
 		{
-			// Full corpse with equipment — just-died state
 			state.m_frame = 7;
 			RenderHelpers::draw_player_layers(m_game, eq, state, sX, sY, false, mantle_draw_order);
 		}

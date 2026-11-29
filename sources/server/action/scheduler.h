@@ -27,14 +27,17 @@ public:
 
 	explicit scheduler(std::size_t capacity) : m_capacity(capacity) {}
 
-	// Returns the task's id, or 0 when the scheduler already holds capacity tasks (nothing is scheduled).
+	/// <summary>Schedules a task for an owner and kind at the due time and returns its id; returns 0 and schedules nothing when the scheduler already holds capacity tasks.</summary>
+	/// <tags>delay event</tags>
 	task_id schedule(uint32_t due, entity_ref owner, int kind, task_fn fn);
 
-	// Cancel every pending task of owner, or only those of one kind. Return how many were cancelled.
+	/// <summary>Cancels every pending task of the owner, or only those of one kind, and returns how many were cancelled.</summary>
 	std::size_t cancel_owned(entity_ref owner);
 	std::size_t cancel_owned(entity_ref owner, int kind);
 
-	// Runs, in sequence order, every task scheduled before this call whose due < now (strict, uint32 compare).
+	/// <summary>Runs, in sequence order, every task scheduled before this call whose due time is before now (strict, uint32 compare).</summary>
+	/// <tags>delay event</tags>
+	/// <remarks>Tasks may be cancelled or scheduled while one runs, so the walk re-finds its place by id after each task instead of holding an iterator; ids at or above the next id on entry were scheduled during this pass and wait for the next.</remarks>
 	void run_due(uint32_t now);
 
 	void clear() { m_tasks.clear(); }

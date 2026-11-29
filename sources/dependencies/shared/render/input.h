@@ -19,8 +19,9 @@ namespace MouseButton
 
 
 // ============== Abstract Key Codes ==============
-// Engine-agnostic key codes - each engine maps its native keys to these
-// This avoids Windows-specific VK_* codes in game logic
+/// <summary>Engine-agnostic key codes - each engine maps its native keys to these This avoids Windows-specific VK_* codes in
+/// game logic.</summary>
+/// <tags>keyboard, vk codes, engine-agnostic input</tags>
 enum class KeyCode : int
 {
     // Invalid/unknown key
@@ -48,13 +49,11 @@ enum class KeyCode : int
     PageUp = 33,
     PageDown = 34,
 
-    // Arrow keys
     Left = 37,
     Up = 38,
     Right = 39,
     Down = 40,
 
-    // Special keys
     Escape = 27,
     Enter = 13,
     Tab = 9,
@@ -66,7 +65,6 @@ enum class KeyCode : int
     Control = 17,    // VK_CONTROL
     Alt = 18,        // VK_MENU
 
-    // Specific modifiers
     LShift = 160,
     RShift = 161,
     LControl = 162,
@@ -74,11 +72,9 @@ enum class KeyCode : int
     LAlt = 164,
     RAlt = 165,
 
-    // Numpad
     Numpad0 = 96, Numpad1 = 97, Numpad2 = 98, Numpad3 = 99, Numpad4 = 100,
     Numpad5 = 101, Numpad6 = 102, Numpad7 = 103, Numpad8 = 104, Numpad9 = 105,
 
-    // Numpad operators
     NumpadMultiply = 106,  // *
     NumpadAdd = 107,       // +
     NumpadSeparator = 108,
@@ -86,28 +82,25 @@ enum class KeyCode : int
     NumpadDecimal = 110,   // .
     NumpadDivide = 111,    // /
 
-    // Lock keys
     NumLock = 144,
     ScrollLock = 145,
 
-    // Windows keys
     LWin = 91,
     RWin = 92,
 
-    // OEM keys
     Grave = 192,   // ` / ~ (VK_OEM_3)
     Hyphen = 189,  // - / _ (VK_OEM_MINUS)
     Equal = 187,   // = / + (VK_OEM_PLUS)
 };
 
-// Abstract input interface
 class IInput
 {
 public:
     virtual ~IInput() = default;
 
     // ============== Frame Management ==============
-    // Called at start of frame to reset pressed/released states
+    /// <summary>Called at start of frame to reset pressed/released states.</summary>
+    /// <tags>input frame, edge detect, pressed released</tags>
     virtual void begin_frame() = 0;
 
     // ============== Keyboard ==============
@@ -121,14 +114,17 @@ public:
     virtual bool is_mouse_button_released(int button) const = 0;
 
     // ============== Mouse Position ==============
-    // Returns position in logical game coordinates (0-639, 0-479)
+    /// <summary>Returns position in logical game coordinates (0-639, 0-479).</summary>
+    /// <tags>mouse position, logical coordinates</tags>
     virtual int get_mouse_x() const = 0;
     virtual int get_mouse_y() const = 0;
 
     // ============== Mouse Wheel ==============
-    // Returns accumulated delta since last reset
+    /// <summary>Returns accumulated delta since last reset.</summary>
+    /// <tags>mouse wheel, scroll, ui</tags>
     virtual int get_mouse_wheel_delta() const = 0;
-    // Clear accumulated delta (called after a rendered frame consumes it)
+    /// <summary>Clear accumulated delta (called after a rendered frame consumes it).</summary>
+    /// <tags>mouse wheel, scroll consume</tags>
     virtual void reset_mouse_wheel_delta() = 0;
 
     // ============== Modifier Keys ==============
@@ -141,8 +137,9 @@ public:
     virtual void set_window_active(bool active) = 0;
 
     // ============== Input Suppression ==============
-    // When suppressed, all input queries return false/zero (except mouse position)
-    // Used internally by overlay system - developers shouldn't call this directly
+    /// <summary>When suppressed, all input queries return false/zero (except mouse position).</summary>
+    /// <tags>ui focus, input blocking, overlay</tags>
+    /// <remarks>Used internally by overlay system - developers shouldn't call this directly.</remarks>
     virtual void set_suppressed(bool suppressed) = 0;
     virtual bool is_suppressed() const = 0;
 
@@ -151,13 +148,15 @@ public:
     virtual void set_clipboard_text(const std::string& text) = 0;
 
     // ============== Typed Character Buffer ==============
-    // Buffered Unicode codepoints from text input events this frame.
-    // Filled by on_text_char(), consumed by take_typed_chars().
+    /// <summary>Buffered Unicode codepoints from text input events this frame.</summary>
+    /// <tags>text entry, unicode, ime, chat input</tags>
+    /// <remarks>Filled by on_text_char(), consumed by take_typed_chars().</remarks>
     virtual void on_text_char(uint32_t codepoint) = 0;
     virtual std::vector<uint32_t> take_typed_chars() = 0;
 
     // ============== Input Events ==============
-    // Called by window/event handler to feed input
+    /// <summary>Called by window/event handler to feed input.</summary>
+    /// <tags>keyboard, event feed, window handler</tags>
     virtual void on_key_down(KeyCode key) = 0;
     virtual void on_key_up(KeyCode key) = 0;
     virtual void on_mouse_move(int x, int y) = 0;
@@ -168,72 +167,69 @@ public:
 
 // ============== Global Input System ==============
 namespace hb::shared::input {
-    // Lifecycle - called by engine
+    /// <summary>Lifecycle - called by engine.</summary>
+    /// <tags>input lifecycle, engine startup</tags>
     void create();
     void destroy();
 
-    // get the implementation
     IInput* get();
 
     // ============== Static Convenience Functions (Raylib style) ==============
 
-    // Keyboard
     inline bool is_key_down(KeyCode key) { return get()->is_key_down(key); }
     inline bool is_key_pressed(KeyCode key) { return get()->is_key_pressed(key); }
     inline bool is_key_released(KeyCode key) { return get()->is_key_released(key); }
 
-    // Mouse buttons
     inline bool is_mouse_button_down(int btn) { return get()->is_mouse_button_down(btn); }
     inline bool is_mouse_button_pressed(int btn) { return get()->is_mouse_button_pressed(btn); }
     inline bool is_mouse_button_released(int btn) { return get()->is_mouse_button_released(btn); }
 
-    // Mouse position
     inline int get_mouse_x() { return get()->get_mouse_x(); }
     inline int get_mouse_y() { return get()->get_mouse_y(); }
     inline int get_mouse_wheel_delta() { return get()->get_mouse_wheel_delta(); }
     inline void reset_mouse_wheel_delta() { get()->reset_mouse_wheel_delta(); }
 
-    // Modifier keys
     inline bool is_shift_down() { return get()->is_shift_down(); }
     inline bool is_ctrl_down() { return get()->is_ctrl_down(); }
     inline bool is_alt_down() { return get()->is_alt_down(); }
 
-    // hb::shared::render::Window state
     inline bool is_window_active() { return get()->is_window_active(); }
 
-    // Frame management
     inline void begin_frame() { get()->begin_frame(); }
 
-    // Input suppression (used internally by overlay system)
+    /// <summary>Input suppression (used internally by overlay system).</summary>
+    /// <tags>ui focus, input blocking, overlay</tags>
     inline void set_suppressed(bool suppressed) { get()->set_suppressed(suppressed); }
     inline bool is_suppressed() { return get()->is_suppressed(); }
 
-    // Clipboard
     inline std::string get_clipboard_text() { return get()->get_clipboard_text(); }
     inline void set_clipboard_text(const std::string& text) { get()->set_clipboard_text(text); }
 
-    // Typed character buffer
     inline void on_text_char(uint32_t codepoint) { get()->on_text_char(codepoint); }
     inline std::vector<uint32_t> take_typed_chars() { return get()->take_typed_chars(); }
 
     // ============== Hit-Testing Helpers (replaces CMouseInterface) ==============
 
-    // Check if point is inside rectangle (x, y, width, height)
+    /// <summary>Check if point is inside rectangle (x, y, width, height).</summary>
+    /// <tags>hit testing, bounds, geometry</tags>
     inline bool point_in_rect(int px, int py, int x, int y, int w, int h) {
         return px >= x && px < x + w && py >= y && py < y + h;
     }
 
-    // Check if mouse is inside rectangle (x, y, width, height)
+    /// <summary>Check if mouse is inside rectangle (x, y, width, height).</summary>
+    /// <tags>hit testing, hover, mouse</tags>
     inline bool is_mouse_in_rect(int x, int y, int w, int h) {
         return point_in_rect(get_mouse_x(), get_mouse_y(), x, y, w, h);
     }
 
-    // Check if left click occurred inside rectangle this frame (x, y, width, height)
+    /// <summary>Check if left click occurred inside rectangle this frame (x, y, width, height).</summary>
+    /// <tags>hit testing, left click, ui</tags>
     inline bool is_click_in_rect(int x, int y, int w, int h) {
         return is_mouse_button_pressed(hb::shared::input::MouseButton::Left) && is_mouse_in_rect(x, y, w, h);
     }
 
-    // Check if right click occurred inside rectangle this frame (x, y, width, height)
+    /// <summary>Check if right click occurred inside rectangle this frame (x, y, width, height).</summary>
+    /// <tags>hit testing, right click, context</tags>
     inline bool is_right_click_in_rect(int x, int y, int w, int h) {
         return is_mouse_button_pressed(hb::shared::input::MouseButton::Right) && is_mouse_in_rect(x, y, w, h);
     }

@@ -87,7 +87,6 @@ void magic_casting_system::begin_cast(int magic_no)
 		return;
 	}
 
-	// Casting
 	if (m_game->m_player->m_hp <= 0) return;
 	if (m_game->on_game()->m_is_get_pointing_mode == true) return;
 	if (get_mana_cost(magic_no) > m_game->m_player->m_mp) return;

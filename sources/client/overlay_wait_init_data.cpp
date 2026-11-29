@@ -34,7 +34,6 @@ void Overlay_WaitInitData::on_update()
     {
         if (elapsed > 7000)
         {
-            // Close sockets
             m_game->login_link().close();
             m_game->game_link().close();
 

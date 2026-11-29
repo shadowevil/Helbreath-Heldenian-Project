@@ -19,27 +19,27 @@ namespace hb::server::db
 
 	[[nodiscard]] std::filesystem::path migrations_dir(const std::filesystem::path& root, schema_kind kind);
 
-	// The channel stamp (world_model.h environment_table) shared by every ensured database. False after logging when
-	// the file was stamped by another channel; true for a matching stamp or none yet (a new or empty file).
+	/// <summary>Checks the channel stamp shared by every ensured database; true for a matching stamp or none yet, false after logging when another channel stamped the file.</summary>
+	/// <tags>channel, database</tags>
+	/// <remarks>The stamp table is defined in world_model.h (environment_table).</remarks>
 	[[nodiscard]] bool channel_matches(schemata::driver::Connection& connection, schema_kind kind);
 
-	// Run once the stamp table exists: a new file gets this build's channel; a stamped one is left as it is.
+	/// <summary>Gives a new file this build's channel once the stamp table exists; a stamped file is left as it is.</summary>
+	/// <tags>channel, database</tags>
 	void stamp_channel(schemata::driver::Connection& connection);
 
-	// A database with no migrations (gamedata, logistics): refuses another channel's file, brings the file in line
-	// with the model (additive only), stamps a new file and logs the result. Throws on a refused schema change; false
-	// after logging on a channel mismatch.
+	/// <summary>Ensures a database with no migrations (gamedata, logistics): refuses another channel's file, brings it in line with the model (additive only), stamps a new file and logs the result.</summary>
+	/// <tags>database</tags>
+	/// <remarks>Throws on a refused schema change; false after logging on a channel mismatch.</remarks>
 	[[nodiscard]] bool ensure_model(schemata::driver::Connection& connection, schema_kind kind, const schemata::Model& model);
 
-	// Brings world.db in line with world_model() and runs its migrations once each (Schemata's migrate_and_ensure:
-	// tables first, then the seed, then the foreign keys the seed was waiting for). A file stamped by another channel
-	// is refused before anything is written; a new file is stamped with this build's channel. Destructive schema
-	// changes are refused. A missing migrations folder is refused: game content exists only here. False after logging.
+	/// <summary>Brings world.db in line with world_model() and runs its migrations once each; false after logging.</summary>
+	/// <tags>world db, migration</tags>
+	/// <remarks>Uses Schemata's migrate_and_ensure: tables first, then the seed, then the foreign keys the seed was waiting for. A file stamped by another channel is refused before anything is written, destructive schema changes are refused, and a missing migrations folder is refused because game content exists only here.</remarks>
 	[[nodiscard]] bool ensure_world(schemata::driver::Connection& connection, const std::filesystem::path& migrations);
 
-	// The database_set hook: world is ensured from <root>/world/, gamedata from its model (gamedata_schema.h, seeded
-	// from the war files in war_files_dir), logistics from its model (logistics_schema.h), player from its model
-	// (player_schema.h).
+	/// <summary>Returns the database_set hook that ensures each database: world from <root>/world/, gamedata from its model (seeded from the war files), logistics and player from theirs.</summary>
+	/// <tags>database, startup</tags>
 	[[nodiscard]] ensure_schema_hook schema_hook(std::filesystem::path root = std::filesystem::path(migrations_root));
 
 } // namespace hb::server::db

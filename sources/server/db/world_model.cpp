@@ -14,11 +14,11 @@ namespace hb::server::db
 {
 	namespace
 	{
+		/// <summary>Builds the whole world model: the gamedata.db tables first, then the mapinfo.db tables.</summary>
 		schemata::Model build()
 		{
 			schemata::Model model;
 
-			// gamedata.db content
 			{
 				table_builder t("active_maps");
 				t.integer("map_index").key();
@@ -374,7 +374,6 @@ namespace hb::server::db
 				model.add_table(t.take());
 			}
 
-			// mapinfo.db content
 			{
 				table_builder t("map_apocalypse_boss");
 				t.text("map_name").key();

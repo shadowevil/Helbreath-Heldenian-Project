@@ -40,9 +40,9 @@ struct HB_PACKED EntityStatus
 	void clear() { std::memset(this, 0, sizeof(*this)); }
 };
 
-// PlayerStatus: Full status for players. Contains all EntityStatus fields plus player-only fields.
-// Uses composition (not inheritance) to remain standard_layout for packet embedding.
-// CTile and EntityRenderState store PlayerStatus (the superset).
+/// <summary>PlayerStatus: Full status for players.</summary>
+/// <remarks>Contains all EntityStatus fields plus player-only fields. Uses composition (not inheritance) to remain
+/// standard_layout for packet embedding. CTile and EntityRenderState store PlayerStatus (the superset).</remarks>
 struct HB_PACKED PlayerStatus
 {
 	// === EntityStatus fields (must match EntityStatus layout) ===

@@ -11,6 +11,10 @@
 #include "audio_manager.h"
 
 
+/// <summary>Spawns an effect in the first free slot: sets its frame count and frame time by type, positions it from
+/// the source and destination, and plays the matching sound panned by its distance from the camera.</summary>
+/// <tags>visual effects, spells, spawn, sound pan</tags>
+/// <remarks>At detail level low the particle bursts, footprints and red cloud effects are not created.</remarks>
 void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, int dY, char start_frame, int v1)
 {
 	int i;
@@ -944,7 +948,6 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				break;
 
 			case EffectType::MASS_MM_AURA_CASTER: // Snoopy: Moved for new spells: Caster aura for Mass MagicMissile
-				//case 184: // Effect on caster for MassMM
 				m_effect_list[i]->m_max_frame = 29;
 				m_effect_list[i]->m_frame_time = 80;
 				m_effect_list[i]->m_move_x = sX;
@@ -956,13 +959,11 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				m_effect_list[i]->m_frame_time = 80;
 				break;
 
-				//case 192: // Hero set Effect
 			case EffectType::MAGE_HERO_SET: // Hero set Effect
 				m_effect_list[i]->m_max_frame = 30;
 				m_effect_list[i]->m_frame_time = 40;
 				break;
 
-				//case 193: // Hero set Effect
 			case EffectType::WAR_HERO_SET: // Hero set Effect
 				m_effect_list[i]->m_max_frame = 19;
 				m_effect_list[i]->m_frame_time = 18;

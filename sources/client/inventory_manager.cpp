@@ -112,7 +112,6 @@ void inventory_manager::erase_item(int item_id)
 
 	if (item_id == m_game->m_recent_short_cut)
 		m_game->m_recent_short_cut = -1;
-	// ItemOrder
 	for (i = 0; i < hb::shared::limits::MaxItems; i++)
 		if (m_game->m_item_order[i] == item_id)
 			m_game->m_item_order[i] = -1;
@@ -122,7 +121,6 @@ void inventory_manager::erase_item(int item_id)
 			m_game->m_item_order[i - 1] = m_game->m_item_order[i];
 			m_game->m_item_order[i] = -1;
 		}
-	// ItemList
 	m_game->m_player->m_item_list[item_id].reset();
 	m_game->m_is_item_equipped[item_id] = false;
 	unlock_item(item_id);

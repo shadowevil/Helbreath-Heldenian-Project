@@ -49,7 +49,6 @@
 #include "dialog_box_manufacture.h"
 #include "dialog_box_status_overlay.h"
 #ifdef TESTER_ONLY
-// TESTER MENU — includes (tester builds only)
 #include "dialog_box_tester_menu.h"
 #include "dialog_box_item_creator.h"
 #endif // TESTER_ONLY
@@ -117,7 +116,6 @@ void DialogBoxManager::initialize_dialog_boxes()
 	register_dialog_box(std::make_unique<DialogBox_SellOrRepair>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_Manufacture>(&m_game));
 #ifdef TESTER_ONLY
-	// TESTER MENU — dialog registration (tester builds only)
 	register_dialog_box(std::make_unique<DialogBox_TesterMenu>(&m_game));
 	register_dialog_box(std::make_unique<DialogBox_ItemCreator>(&m_game));
 #endif // TESTER_ONLY
@@ -175,7 +173,6 @@ void DialogBoxManager::bring_to_front(int id)
 	            : (layer == z_layer::underlay) ? m_underlay_order
 	            : m_normal_order;
 
-	// Remove if already present
 	for (auto it = order.begin(); it != order.end(); ++it)
 	{
 		if (*it == static_cast<uint8_t>(id))
@@ -184,7 +181,6 @@ void DialogBoxManager::bring_to_front(int id)
 			break;
 		}
 	}
-	// Add to back (topmost in draw order)
 	order.push_back(static_cast<uint8_t>(id));
 }
 
@@ -305,7 +301,6 @@ std::vector<const IDialogBox*> DialogBoxManager::agent_dialogs_top_to_bottom() c
 
 int DialogBoxManager::get_top_id() const
 {
-	// Return topmost normal-layer dialog (topmost layer excluded)
 	for (int i = static_cast<int>(m_normal_order.size()) - 1; i >= 0; i--)
 	{
 		auto it = m_dialogs.find(m_normal_order[i]);
@@ -344,7 +339,6 @@ void DialogBoxManager::update_all()
 
 void DialogBoxManager::draw_all()
 {
-	// Underlay layer: drawn first (underneath everything)
 	for (uint8_t id : m_underlay_order)
 	{
 		auto it = m_dialogs.find(id);
@@ -352,7 +346,6 @@ void DialogBoxManager::draw_all()
 			it->second->on_draw();
 	}
 
-	// Normal layer: drawn bottom to top
 	for (uint8_t id : m_normal_order)
 	{
 		auto it = m_dialogs.find(id);
@@ -360,7 +353,6 @@ void DialogBoxManager::draw_all()
 			it->second->on_draw();
 	}
 
-	// Topmost layer: drawn after all normal dialogs
 	for (uint8_t id : m_topmost_order)
 	{
 		auto it = m_dialogs.find(id);
@@ -573,8 +565,9 @@ void DialogBoxManager::set_enabled(int box_id, bool enabled)
 
 namespace {
 
-// Is the mouse over dlg, in UI units (every dialog draws in them; the HUD panel's rect spans the window's
-// width). inclusive: edges count (mouse down), else strictly inside.
+/// <summary>True when the mouse is over the dialog, in UI units; inclusive counts the edges (mouse down), else strictly inside.</summary>
+/// <tags>dialog manager, mouse, hit test</tags>
+/// <remarks>Every dialog draws in UI units; the HUD panel's rect spans the window's width.</remarks>
 bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
 {
 	if (!dlg->is_hit_testable())
@@ -673,12 +666,10 @@ int DialogBoxManager::handle_mouse_down()
 			// Bring dialog to front (don't re-trigger on_enable which resets dialog state)
 			bring_to_front(id);
 
-			// Set up drag tracking
 			CursorTarget::set_prev_position(mouse_x, mouse_y);
 			short dragDistX = mouse_x - dlg->m_x;
 			short dragDistY = mouse_y - dlg->m_y;
 
-			// Let the dialog handle the press
 			PressResult press_result = handle_press(id);
 
 			if (press_result == PressResult::ScrollClaimed)
@@ -713,7 +704,6 @@ bool DialogBoxManager::handle_right_click(uint32_t time)
 			bool can_close = dlg->m_can_close_on_right_click;
 			int id = static_cast<int>(dlg->get_id());
 
-			// Special mode-dependent cases
 			switch (id)
 			{
 			case DialogBoxId::SellOrRepair:

@@ -1,5 +1,4 @@
 // screen_on_game.h: Main gameplay screen
-//
 // Handles in-game rendering and input processing when player is in the world
 
 #pragma once
@@ -62,10 +61,8 @@ public:
     static void destroy_player();
     static CPlayer* get_player() { return s_player.get(); }
 
-    // Hotkey registration (screen_on_game_hotkeys.cpp)
     void register_hotkeys();
 
-    // Gameplay draw methods (screen_on_game_draw_objects.cpp)
     void draw_objects(short pivot_x, short pivot_y, short div_x, short div_y, short mod_x, short mod_y, short mouse_x, short mouse_y);
     void draw_background(short div_x, short mod_x, short div_y, short mod_y);
     void draw_top_msg();
@@ -76,13 +73,12 @@ public:
     void draw_angel(int sprite, short sX, short sY, char frame, uint32_t time);
     void dk_glare(int weapon_color, int16_t weapon_item_id, int* weapon_glare);
     void abaddon_corpse(int sX, int sY);
-    // The entity in m_entity_state performing the row's action, by the player or NPC renderer; an undrawn row
-    // (NullAction) draws nothing and returns the empty rect.
+    /// <summary>Draws the entity in m_entity_state performing the row's action, by the player or NPC renderer; an undrawn row (NullAction) draws nothing and returns the empty rect.</summary>
+    /// <tags>entity, draw, action row, renderer</tags>
     hb::shared::sprite::BoundRect draw_object_for(const hb::client::action::action_handler& handler, int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
     hb::shared::sprite::BoundRect draw_object_on_dead(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time);
 
 private:
-    // Complex hotkey handlers (screen_on_game_hotkeys.cpp)
     void hotkey_use_health_potion();
     void hotkey_use_mana_potion();
     void hotkey_tab_toggle_combat();
@@ -97,14 +93,14 @@ private:
     void hotkey_whisper_target();
 
     void render_item_tooltip();
-    // Queue one name-plate line: anchor in world-target pixels, line_y in UI units below it
+    /// <summary>Queues one name-plate line: anchor in world-target pixels, line_y in UI units below it.</summary>
+    /// <tags>name plate, text, world overlay</tags>
     void queue_name_line(short screen_x, short screen_y, int line_y, std::string text, const hb::shared::text::TextStyle& style);
-    void draw_tile_grid();           // Simple dark grid lines
-    void draw_patching_grid();       // Debug grid with zone colors
-    void draw_spell_target_overlay(); // Spell AoE targeting overlay (debug only)
+    void draw_tile_grid();
+    void draw_patching_grid();
+    void draw_spell_target_overlay();
 
 public:
-    // --- Gameplay state (moved from CGame) ---
     bool m_is_get_pointing_mode = false;
     bool m_wait_for_new_click = false;
     uint32_t m_magic_cast_time = 0;
@@ -159,7 +155,6 @@ public:
     int m_gizon_item_upgrade_left = 0;
 
 private:
-    // Screen-specific state (previously file-scope static variables)
     short m_sMsX = 0;   // Mouse in UI units: dialogs, tooltips, dragged item
     short m_sMsY = 0;
     short m_world_mouse_x = 0;  // Mouse in world-target units, as read in on_update
@@ -196,7 +191,6 @@ private:
     std::unique_ptr<DialogBoxManager> m_dialog_box_manager;
     std::unique_ptr<NetworkMessageManager> m_network_message_manager;
 
-    // Entity renderers and floating text (gameplay-only)
     CPlayerRenderer m_player_renderer;
     CNpcRenderer m_npc_renderer;
     floating_text_manager m_floating_text;

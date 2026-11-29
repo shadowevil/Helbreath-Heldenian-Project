@@ -4,10 +4,8 @@
 
 class CEntityRenderState;
 
-// Consolidated equipment sprite index calculation.
-// Replaces the 42+ duplicated blocks of equipment index computation
-// across all DrawObject_On* functions. Each function computes a bodyPose
-// (and optionally separate weapon/shield poses) then calls CalcPlayer.
+/// <summary>Computes every equipment sprite index of one drawn entity in one place, instead of repeating the blocks in each DrawObject_On* function.</summary>
+/// <tags>appearance, paper doll, sprite layers</tags>
 struct EquipmentIndices
 {
 	// Sprite indices (-1 = not drawn)
@@ -36,29 +34,27 @@ struct EquipmentIndices
 	// Weapon item ID (for item config lookups — dk_glare, two-hand detection, etc.)
 	int16_t m_weapon_item_id;
 
-	// Glare effects
 	int m_weapon_glare;
 	int m_shield_glare;
 
 	// Female skirt flag (pants type 1 on female character)
 	int m_skirt_draw;
 
-	// Calculate all equipment indices for a player character.
-	// bodyPose: animation pose (0-11) for body, cosmetics, and equipment layers.
-	//   Body: 500 + (ownerType-1)*8*15 + (bodyPose*8) — from m_sprite
-	//   Cosmetics (undies/hair): old base + type*15 + bodyPose — from m_sprite
-	//   Equipment: equip_sprite::index(female, display_id, bodyPose) — from m_equip_sprites
-	// drawWeapon/drawShield: false = set index to -1 (e.g. magic casting)
+	/// <summary>Calculates all equipment indices for a player character.</summary>
+	/// <tags>appearance, animation pose, hide armor</tags>
+	/// <param name="bodyPose">Animation pose 0-11 for the body, cosmetic and equipment layers.</param>
+	/// <param name="drawWeapon">False sets the weapon (or shield) index to -1, for example while casting magic.</param>
+	/// <remarks>Body: 500 + (ownerType-1)*8*15 + bodyPose*8, from m_sprite. Undies and hair: old base + type*15 + bodyPose, from m_sprite. Equipment: equip_sprite::index(female, display_id, bodyPose), from m_equip_sprites.</remarks>
 	static EquipmentIndices CalcPlayer(const CEntityRenderState& state, int bodyPose, bool drawWeapon = true, bool drawShield = true);
 
-	// Calculate body index for NPC/mob. All equipment indices set to -1.
-	// npcPose: animation pose for the mob sprite
-	//   Body: DEF_SPRID_MOB + (ownerType-10)*8*7 + (npcPose*8)
-	// If HasNpcSpecialState(), caller should override body index and frame after calling this.
+	/// <summary>Calculates the body index for an NPC or mob; every equipment index is set to -1.</summary>
+	/// <tags>npc, mob, animation pose</tags>
+	/// <param name="npcPose">Animation pose for the mob sprite.</param>
+	/// <remarks>Body: DEF_SPRID_MOB + (ownerType-10)*8*7 + npcPose*8. If HasNpcSpecialState() the caller overrides the body index and frame afterwards.</remarks>
 	static EquipmentIndices CalcNpc(const CEntityRenderState& state, int npcPose);
 
-	// Fill color fields from entity appearance, respecting detail level.
-	// When detail level is 0, all colors are set to 0 (no tinting).
-	// Also sets glare values (note: glare fields are swapped in original code).
+	/// <summary>Fills the colour and glare fields from the entity's appearance; at detail level 0 every colour is 0 (no tint).</summary>
+	/// <tags>equipment tint, glare, detail level</tags>
+	/// <remarks>The glare fields are swapped in the original code.</remarks>
 	void calc_colors(const CEntityRenderState& state);
 };

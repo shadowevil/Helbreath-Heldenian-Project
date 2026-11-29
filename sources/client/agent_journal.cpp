@@ -203,7 +203,6 @@ namespace hb::client
 
 	void agent_journal::on_log_line(void* context, int entry_level, std::string_view message)
 	{
-		// warning and error only (debug stays in client.log), split by severity across the diagnostic channels
 		journal_channel channel = journal_channel::client_warnings;
 		if (entry_level == hb::logger::level::error)
 		{
@@ -281,7 +280,6 @@ namespace hb::client
 			}
 			if (m_size == capacity)
 			{
-				// drop-oldest on overflow
 				note_evicted(m_ring[m_head]);
 				m_head = (m_head + 1) % capacity;
 				--m_size;

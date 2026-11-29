@@ -62,7 +62,6 @@ namespace hb::client
 		const panel_kit& kit = m_kit;
 		const float* alpha = m_alpha;
 		auto* head = page->add<cc::label>(m_next_id++, cc::rect{m_layout.head_x, m_row_y - 8, m_layout.head_w, 16}, text);
-		// Small heading at the left, a groove rule from its ink to the row's end
 		head->set_render_handler([&kit, alpha](const cc::control& c)
 		{
 			const auto& l = static_cast<const cc::label&>(c);
@@ -197,8 +196,7 @@ namespace hb::client
 		if (m_scrollbar)
 			return;   // already finished
 		const kit_rect& pane = m_geo.pane;
-		// The marks for tabs out of sight: a small ^ above and v below, centred in the strip right of the buttons. Made
-		// after the tab buttons so they draw over them
+		// Made after the tab buttons so the marks draw over them, centred in the strip right of the buttons
 		auto* marks = m_parent->add<cc::panel>(m_next_id++, cc::rect{m_geo.column.x, m_geo.column.y, m_geo.column.w, m_geo.column.h});
 		marks->set_render_handler([this](const cc::control& c)
 		{
@@ -250,7 +248,6 @@ namespace hb::client
 		}
 		m_active = std::clamp(m_active, 0, count() - 1);
 
-		// The tab window follows the active tab; the buttons outside it are hidden
 		const int slots = visible_slots();
 		if (m_active < m_first_tab)
 			m_first_tab = m_active;
@@ -268,7 +265,7 @@ namespace hb::client
 		for (int i = 0; i < count(); i++)
 			show_control(*m_tabs[i].page, i == m_active);
 
-		// Rows move by the scroll; a row not wholly inside the pane is hidden (CControls does not clip)
+		// A row not wholly inside the pane is hidden because CControls does not clip
 		const int clip_top = m_geo.pane.y + 4;
 		const int clip_bottom = m_geo.pane.y + m_geo.pane.h - 4;
 		tab_entry& t = m_tabs[m_active];
@@ -299,7 +296,6 @@ namespace hb::client
 	{
 		if (m_tabs.empty())
 			return;
-		// Over the pane the wheel scrolls a page that does not fit; over the tab column it steps the tabs
 		tab_entry& t = m_tabs[m_active];
 		if (m_pane_area->is_hovered() && max_scroll_of(t) > 0)
 			t.scroll = std::clamp(t.scroll - notches * m_rows.layout().row_h, 0, max_scroll_of(t));

@@ -15,9 +15,7 @@ using namespace hb::shared::direction;
 namespace RenderHelpers
 {
 
-// -----------------------------------------------------------------------
-// Helper: should this mob type skip shadow rendering?
-// -----------------------------------------------------------------------
+/// <summary>Returns true when the mob type draws no shadow.</summary>
 static bool ShouldSkipShadow(short owner_type)
 {
 	switch (owner_type) {
@@ -170,14 +168,11 @@ void draw_body(CGame& game, int body_dir_index, int sX, int sY, int frame,
 		game.m_sprite[body_dir_index]->draw(sX, sY, frame);
 	}
 
-	// Capture body bounding rect
 	auto br = game.m_sprite[body_dir_index]->GetBoundRect();
 	game.m_body_rect = hb::shared::geometry::GameRectangle(br.left, br.top, br.right - br.left, br.bottom - br.top);
 }
 
-// -----------------------------------------------------------------------
-// Internal: draw the non-weapon/shield equipment layers in correct order
-// -----------------------------------------------------------------------
+/// <summary>Draws the non-weapon/shield equipment layers in the correct order.</summary>
 static void DrawEquipmentStack(CGame& game, const EquipmentIndices& eq,
                                const CEntityRenderState& state, int sX, int sY,
                                bool inv, const char* mantleOrder, int equipFrameMul = 8)
@@ -194,7 +189,6 @@ static void DrawEquipmentStack(CGame& game, const EquipmentIndices& eq,
 	if (eq.m_mantle_index != -1 && mantleOrder[dir] == 0)
 		draw_equip_layer(game, equip, eq.m_mantle_index, sX, sY, dirFrame, inv, eq.m_mantle_color);
 
-	// Undies (cosmetic — from m_sprite)
 	draw_equip_layer(game, cosmetic, eq.m_undies_index, sX, sY, dirFrame, inv, 0);
 
 	// Hair (cosmetic — from m_sprite, only if no helm)
@@ -215,27 +209,22 @@ static void DrawEquipmentStack(CGame& game, const EquipmentIndices& eq,
 	if (eq.m_skirt_draw == 1)
 		draw_equip_layer(game, equip, eq.m_boots_index, sX, sY, dirFrame, inv, eq.m_boots_color);
 
-	// Pants
 	draw_equip_layer(game, equip, eq.m_pants_index, sX, sY, dirFrame, inv, eq.m_pants_color);
 
-	// Arm armor
 	draw_equip_layer(game, equip, eq.m_arm_armor_index, sX, sY, dirFrame, inv, eq.m_arm_color);
 
 	// Boots after pants if not wearing skirt
 	if (eq.m_skirt_draw == 0)
 		draw_equip_layer(game, equip, eq.m_boots_index, sX, sY, dirFrame, inv, eq.m_boots_color);
 
-	// Body armor
 	draw_equip_layer(game, equip, eq.m_body_armor_index, sX, sY, dirFrame, inv, eq.m_armor_color);
 
-	// Helm
 	draw_equip_layer(game, equip, eq.m_helm_index, sX, sY, dirFrame, inv, eq.m_helm_color);
 
 	// Mantle over armor (order 2)
 	if (eq.m_mantle_index != -1 && mantleOrder[dir] == 2)
 		draw_equip_layer(game, equip, eq.m_mantle_index, sX, sY, dirFrame, inv, eq.m_mantle_color);
 
-	// Shield + glare (from m_equip_sprites)
 	draw_shield(game, equip, eq, sX, sY, dirFrame, inv);
 
 	// Mantle in front (order 1)
@@ -260,7 +249,6 @@ void draw_player_layers(CGame& game, const EquipmentIndices& eq,
 		draw_weapon(game, game.m_equip_sprites, eq, sX, sY, weaponDirFrame, inv);
 		draw_shadow(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type);
 
-		// Energy sphere light
 		if (state.m_owner_type == hb::shared::owner::EnergySphere)
 			game.m_effect_sprites[0]->draw(sX, sY, 1, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
 
@@ -269,7 +257,6 @@ void draw_player_layers(CGame& game, const EquipmentIndices& eq,
 	}
 	else
 	{
-		// Body before weapon
 		draw_shadow(game, bodyDirIndex, sX, sY, frame, inv, state.m_owner_type);
 
 		if (state.m_owner_type == hb::shared::owner::EnergySphere)

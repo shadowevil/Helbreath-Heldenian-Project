@@ -49,8 +49,7 @@ bool holds_tile(const CClient& viewer, int map_index, int x, int y)
 namespace
 {
 
-// The entry op of an event: an action's wire_op column (the values differ from Type::, Dying is 10 there and state
-// is 10 here), or appear and leave for the EventLog Confirm and Reject.
+/// <summary>The entry op of an event: an action's wire_op column (the values differ from Type::, Dying is 10 there and state is 10 here), or appear and leave for the EventLog Confirm and Reject.</summary>
 std::optional<entity_op::type> op_for(uint16_t msg_type)
 {
 	if (msg_type == shared_net::MsgType::Confirm) return entity_op::appear;
@@ -59,13 +58,13 @@ std::optional<entity_op::type> op_for(uint16_t msg_type)
 	return std::nullopt;
 }
 
-// The owner itself hears about its own idle state, damage, death and entering view.
+/// <summary>The owner itself hears about its own idle state, damage, death and entering view.</summary>
 bool owner_receives(entity_op::type op)
 {
 	return (op == entity_op::state) || (op == entity_op::damage) || (op == entity_op::dying) || (op == entity_op::appear);
 }
 
-// The damage part: the server's damage sentinels leave the wire as flags.
+/// <summary>The damage part: the server's damage sentinels leave the wire as flags.</summary>
 hb::net::EntityDamage make_damage(const entity_event& event)
 {
 	hb::net::EntityDamage damage{};
@@ -85,7 +84,8 @@ hb::net::EntityDamage make_damage(const entity_event& event)
 	return damage;
 }
 
-// The entry every viewer shares, without the body. Attack values are the target tile, sent relative to the owner.
+/// <summary>The entry every viewer shares, without the body.</summary>
+/// <remarks>Attack values are the target tile, sent relative to the owner.</remarks>
 hb::net::entity_entry make_entry(entity_op::type op, entity_kind::type kind, std::uint16_t id, direction dir, short x,
 	short y, const entity_event& event)
 {
@@ -103,7 +103,7 @@ hb::net::entity_entry make_entry(entity_op::type op, entity_kind::type kind, std
 	return entry;
 }
 
-// The player body as every viewer shares it; status carries the raw one and dead is 0 until a viewer's are set.
+/// <summary>The player body as every viewer shares it; status carries the raw one and dead is 0 until a viewer's are set.</summary>
 hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h)
 {
 	const CClient& owner = *game.m_client_list[owner_h];
@@ -116,8 +116,8 @@ hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h)
 	return body;
 }
 
-// The owner's status as this viewer sees it: the pk / citizenship flags and the relationship are per viewer, the
-// poisoned / illusion effects are hidden from the other side, and an admin-invisible owner is flagged invisible + GM.
+/// <summary>The owner's status as this viewer sees it: the pk / citizenship flags and the relationship are per viewer, the poisoned / illusion effects are hidden from the other side, and an admin-invisible owner is flagged invisible + GM.</summary>
+/// <tags>status, pk, illusion, invisible, relationship</tags>
 hb::shared::entity::PlayerStatus player_status_for(CGame& game, int owner_h, int viewer_h)
 {
 	const CClient& owner = *game.m_client_list[owner_h];
@@ -185,8 +185,8 @@ struct subject_view
 	const CClient* player = nullptr;
 };
 
-// The subject, or nothing when its handle is out of range or its slot is empty. Any owner type but Player is an NPC,
-// as publish has always taken it.
+/// <summary>The subject, or nothing when its handle is out of range or its slot is empty.</summary>
+/// <remarks>Any owner type but Player is an NPC, as publish has always taken it.</remarks>
 std::optional<subject_view> view_of(const CGame& game, action::entity_ref subject)
 {
 	if (subject.owner_type == owner_class::Player)
@@ -211,7 +211,7 @@ bool is_self(const subject_view& who, int viewer_h)
 	return (who.player != nullptr) && (who.ref.handle == viewer_h);
 }
 
-// Whether the viewer should hold the subject: in its interest, and not a player hidden from it.
+/// <summary>Whether the viewer should hold the subject: in its interest, and not a player hidden from it.</summary>
 bool visible_to(const subject_view& who, const CClient& viewer, int viewer_h)
 {
 	if (!in_interest(viewer, who.map_index, who.x, who.y)) return false;
@@ -235,7 +235,7 @@ shared_body make_body(CGame& game, const subject_view& who)
 	return body;
 }
 
-// Puts the subject's whole body on the entry as this viewer sees it.
+/// <summary>Puts the subject's whole body on the entry as this viewer sees it.</summary>
 void attach_body(CGame& game, hb::net::entity_entry& entry, const subject_view& who, const shared_body& body, int viewer_h,
 	bool dead)
 {
@@ -254,7 +254,7 @@ void attach_body(CGame& game, hb::net::entity_entry& entry, const subject_view& 
 	}
 }
 
-// Calls visit(viewer_h, viewer) for each client, in the order of the client shortcut list.
+/// <summary>Calls visit(viewer_h, viewer) for each client, in the order of the client shortcut list.</summary>
 template <typename visitor>
 void for_each_client(CGame& game, visitor&& visit)
 {
@@ -266,7 +266,7 @@ void for_each_client(CGame& game, visitor&& visit)
 	}
 }
 
-// Whether a throttled log line may be written now: at most one per 5 s for each last_ms.
+/// <summary>Whether a throttled log line may be written now: at most one per 5 s for each last_ms.</summary>
 bool log_due(uint32_t& last_ms)
 {
 	const uint32_t now = GameClock::GetTimeMS();
@@ -275,7 +275,7 @@ bool log_due(uint32_t& last_ms)
 	return true;
 }
 
-// Logs a failed send of a viewer's batch.
+/// <summary>Logs a failed send of a viewer's batch.</summary>
 void log_send_failure(int viewer_h, int ret)
 {
 	if ((ret != shared_net::socket::Event::QueueFull) && (ret != shared_net::socket::Event::SocketError) &&
@@ -285,14 +285,14 @@ void log_send_failure(int viewer_h, int ret)
 	if (log_due(s_last_warn_ms)) hb::logger::log("entity_stream: client={} ret={}", viewer_h, ret);
 }
 
-// A batch key, as each 3.82 event drew one: it encrypts the batch an entry opens.
+/// <summary>A batch key, as each 3.82 event drew one: it encrypts the batch an entry opens.</summary>
 char next_key()
 {
 	return static_cast<char>((rand() % 255) + 1);
 }
 
-// The one place an entity entry is handed to a viewer: encoded, then appended to the viewer's open batch. Returns
-// false when the entry is not valid on the wire and nothing was appended. (The E6 Debug journal hooks here.)
+/// <summary>The one place an entity entry is handed to a viewer: encoded, then appended to the viewer's open batch.</summary>
+/// <remarks>Returns false when the entry is not valid on the wire and nothing was appended. (The E6 Debug journal hooks here.)</remarks>
 bool append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry, char key)
 {
 	hb::net::entity_entry_bytes bytes;
@@ -316,8 +316,8 @@ bool append_entry(CGame& game, int viewer_h, const hb::net::entity_entry& entry,
 	return true;
 }
 
-// The appear: a stop entry with the whole body. Stop, not the appear op, so the client takes the corpse flag from
-// the body (the appear op places the entity alive).
+/// <summary>The appear: a stop entry with the whole body.</summary>
+/// <remarks>Stop, not the appear op, so the client takes the corpse flag from the body (the appear op places the entity alive).</remarks>
 bool append_appear(CGame& game, int viewer_h, const subject_view& who, const shared_body& body, bool dead, char key)
 {
 	auto entry = make_entry(entity_op::stop, who.kind, who.id, who.dir, who.x, who.y, {});
@@ -325,7 +325,7 @@ bool append_appear(CGame& game, int viewer_h, const subject_view& who, const sha
 	return append_entry(game, viewer_h, entry, key);
 }
 
-// A leave for the id, if the viewer knows it; the bit is cleared.
+/// <summary>A leave for the id, if the viewer knows it; the bit is cleared.</summary>
 void forget(CGame& game, int viewer_h, CClient& viewer, std::uint16_t id, char key)
 {
 	if (!viewer.m_known_entities.test(id)) return;
@@ -346,8 +346,7 @@ enum class standing
 	entered, // visible and not known: the caller sends the body and sets the bit once it is appended
 };
 
-// Admits a subject only to an init-complete viewer (one whose window init data has set up); a leave goes to any
-// knower.
+/// <summary>Admits a subject only to an init-complete viewer (one whose window init data has set up); a leave goes to any knower.</summary>
 standing settle(CGame& game, int viewer_h, CClient& viewer, const subject_view& who, char key)
 {
 	if (is_self(who, viewer_h)) return standing::known;
@@ -362,7 +361,8 @@ standing settle(CGame& game, int viewer_h, CClient& viewer, const subject_view& 
 	return (visible && viewer.m_is_init_complete) ? standing::entered : standing::unknown;
 }
 
-// reconcile for a subject that exists. Returns whether it was known before.
+/// <summary>Reconcile for a subject that exists.</summary>
+/// <remarks>Returns whether it was known before.</remarks>
 bool reconcile_one(CGame& game, int viewer_h, CClient& viewer, const subject_view& who, char key)
 {
 	switch (settle(game, viewer_h, viewer, who, key))
@@ -464,8 +464,8 @@ void publish(CGame& game, action::entity_ref subject, const entity_event& event)
 	publish_entity(game, subject, *op, event, (subject.owner_type == owner_class::Player) && owner_receives(*op));
 }
 
-// One viewer against one subject; reconcile_subject and reconcile_viewer cover today's triggers, so this has no
-// caller yet (kept for single-pair triggers, e.g. spell invisibility if it becomes an interest test, HH-0248 Q1)
+/// <summary>Reconciles one viewer against one subject, whether or not the subject still exists; returns whether the viewer knew it before.</summary>
+/// <remarks>No caller yet: reconcile_subject and reconcile_viewer cover today's triggers. Kept for single-pair triggers, e.g. spell invisibility if it becomes an interest test (HH-0248 Q1).</remarks>
 bool reconcile(CGame& game, int viewer_h, action::entity_ref subject)
 {
 	CClient* viewer = game.m_client_list[viewer_h];
@@ -499,7 +499,6 @@ void reconcile_viewer(CGame& game, int viewer_h)
 	if ((viewer == nullptr) || !viewer->m_is_init_complete) return;
 	const char key = next_key();
 
-	// Every known id first: those now out of interest, hidden or gone leave
 	viewer->m_known_entities.for_each([&](std::uint16_t id)
 	{
 		if (const auto who = view_of(game, ref_of(id)))
@@ -508,7 +507,6 @@ void reconcile_viewer(CGame& game, int viewer_h)
 			forget(game, viewer_h, *viewer, id, key);
 	});
 
-	// Then every owner and dead owner on the tiles of its interest
 	if ((viewer->m_map_index < 0) || (viewer->m_map_index >= hb::server::config::MaxMaps)) return;
 	const CMap* map = game.m_map_list[viewer->m_map_index];
 	if ((map == nullptr) || (map->m_tile == nullptr)) return;

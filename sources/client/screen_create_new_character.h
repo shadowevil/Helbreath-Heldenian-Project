@@ -1,7 +1,5 @@
 // screen_create_new_character.h: Create New Character Screen Class
-//
 // Handles character creation UI including appearance customization and stat allocation.
-//
 // The art is the HD sheet (HH-0122): interface/front_end/character_create.png, a 1920x1080 backdrop cover-fit
 // like the other front-end screens, with the arrow and +/- buttons in a strip beside it. The original layout is
 // mapped onto the HD panels keeping every element's place; tools/front_end/make_create_backdrop.py bakes the
@@ -82,13 +80,11 @@ private:
     void draw_art_text(float x0, float y0, float x1, float y1, const char* text, const hb::shared::render::Color& color,
         int font_size, hb::shared::text::Align align) const;
 
-    // CControls
     cc::control_collection m_controls;
     int m_prev_focused = -1;
     int m_selected_class = -1;
     bool m_was_suppressed = false;
 
-    // Character creation state
     int m_iNewCharPoint;
     uint32_t m_dwNewCharMTime;
     bool m_bNewCharFlag;
@@ -102,13 +98,11 @@ private:
     static constexpr int row_count = 11;
     static constexpr int appearance_rows = 5;
 
-    // Control IDs
     static constexpr int TXT_NAME = 1;
     static constexpr int BTN_ROW_LEFT = 100;    // + row: the row's left strip button
     static constexpr int BTN_ROW_RIGHT = 120;   // + row: the row's right strip button
     static constexpr int ZONE_NAME = 140;       // help-text hover zones (cc::panel, drawn by nothing)
     static constexpr int ZONE_ROW = 141;        // + row
-    // Action buttons
     static constexpr int BTN_CREATE = 30;
     static constexpr int BTN_CANCEL = 31;
     static constexpr int BTN_WARRIOR = 32;

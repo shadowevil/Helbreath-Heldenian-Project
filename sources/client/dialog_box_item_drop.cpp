@@ -30,7 +30,6 @@ void DialogBox_ItemDrop::on_draw()
 	if (m_name[0] == '\0')
 		txt = itemInfo.name.c_str();
 
-	// Item name (green if special, blue otherwise)
 	if (itemInfo.is_special)
 	{
 		put_string(sX + 35, sY + 20, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
@@ -40,10 +39,8 @@ void DialogBox_ItemDrop::on_draw()
 		put_string(sX + 35, sY + 20, txt.c_str(), hb::client::dialog_text::role::body);
 	}
 
-	// "Do you want to drop?" text
 	put_string(sX + 35, sY + 36, DRAW_DIALOGBOX_ITEM_DROP1, hb::client::dialog_text::role::body);
 
-	// toggle option text
 	if (m_game->m_item_drop)
 	{
 		if (mouse_in(link_toggle))
@@ -67,13 +64,11 @@ void DialogBox_ItemDrop::on_draw()
 		}
 	}
 
-	// Yes button
 	if (mouse_in(btn_yes))
 		draw_text_button(sX + 30, sY + 55, 19);
 	else
 		draw_text_button(sX + 30, sY + 55, 18);
 
-	// No button
 	if (mouse_in(btn_no))
 		draw_text_button(sX + 170, sY + 55, 3);
 	else
@@ -84,7 +79,6 @@ bool DialogBox_ItemDrop::on_click()
 {
 	if (player().m_Controller.get_command() < 0) return false;
 
-	// Yes button - drop item
 	if (mouse_in(btn_yes))
 	{
 		m_mode = 3;
@@ -101,14 +95,12 @@ bool DialogBox_ItemDrop::on_click()
 		return true;
 	}
 
-	// No button - cancel
 	if (mouse_in(btn_no))
 	{
 		disable_this_dialog();
 		return true;
 	}
 
-	// toggle "don't show again" option
 	if (mouse_in(link_toggle))
 	{
 		m_game->m_item_drop = !m_game->m_item_drop;

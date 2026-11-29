@@ -3,7 +3,9 @@
 #include "game_chat_command.h"
 #include "admin_level.h"
 
-// 2.20 /begincrusadetotalwar: starts a crusade now (2.20 gate was admin level >= 3, deliberately lowered in 2002)
+/// <summary>The /begincrusadetotalwar command: starts a crusade now, and says so when one is already running or already ran today.</summary>
+/// <tags>gm command, war</tags>
+/// <remarks>2.20 command. Its 2.20 gate was admin level >= 3, deliberately lowered in 2002.</remarks>
 class GameCmdBeginCrusade : public GameChatCommand
 {
 public:

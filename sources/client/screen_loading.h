@@ -1,5 +1,4 @@
 // screen_loading.h: Loading Screen Interface
-//
 // Resource loading screen that progressively loads game assets.
 // Handles all sprite, tile, effect, and sound loading in stages.
 
@@ -24,11 +23,9 @@ public:
     void on_update() override;
     void on_render() override;
 
-    // get loading progress (0-100)
     int get_progress() const { return m_iLoadingStage; }
 
 private:
-    // Loading stages - each stage loads a batch of resources
     void LoadStage_Interface();      // Stage 0: UI sprites, dialog boxes
     void LoadStage_Tiles1();         // Stage 4: Map tiles, structures, trees
     void LoadStage_Tiles2();         // Stage 8: More tiles, objects
@@ -46,7 +43,6 @@ private:
     void LoadStage_EquipmentBatch();  // Stages 56-96: per-item equipment from metadata
     void LoadStage_Effects();        // Stage 100: Effects, sounds, finish
 
-    // Sprite loading helpers
     void make_sprite(const char* FileName, short start, short count, bool alpha_effect);
     void make_tile_spr(const char* FileName, short start, short count, bool alpha_effect);
     void make_effect_spr(const char* FileName, short start, short count, bool alpha_effect);

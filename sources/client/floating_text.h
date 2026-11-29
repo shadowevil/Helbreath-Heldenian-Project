@@ -9,7 +9,6 @@ class floating_text {
 public:
 	enum class Category : uint8_t { Chat, Damage, Notify };
 
-	// Chat constructor
 	floating_text(chat_text_type eType, std::string_view msg, uint32_t time)
 		: m_category(Category::Chat)
 		, m_chat_type(eType)
@@ -22,7 +21,6 @@ public:
 	{
 	}
 
-	// Damage constructor
 	floating_text(damage_text_type eType, std::string_view msg, uint32_t time)
 		: m_category(Category::Damage)
 		, m_chat_type{}
@@ -35,7 +33,6 @@ public:
 	{
 	}
 
-	// Notify constructor
 	floating_text(notify_text_type eType, std::string_view msg, uint32_t time)
 		: m_category(Category::Notify)
 		, m_chat_type{}

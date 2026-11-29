@@ -45,7 +45,6 @@ namespace hb::client
 		};
 	}
 
-	// A rect in game pixels
 	struct hud_rect
 	{
 		int x = 0, y = 0, w = 0, h = 0;
@@ -57,30 +56,32 @@ namespace hb::client
 		hud_kit();
 		~hud_kit();
 
-		// Loads <sprite_dir>/hudkit. False (and empty) on any missing or bad file; the HUD then keeps drawing
-		// the old sprites. The renderer must outlive the kit.
+		/// <summary>Loads &lt;sprite_dir&gt;/hudkit; returns false (and stays empty) on any missing or bad file, and the HUD then keeps drawing the old sprites.</summary>
+		/// <tags>action bar</tags>
+		/// <remarks>The renderer must outlive the kit.</remarks>
 		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir);
 		bool is_loaded() const { return m_data != nullptr; }
 
-		// The background stretched over left..left + width, top..top + height
+		/// <summary>Draws the background stretched over left..left + width, top..top + height.</summary>
 		void bar(float left, float top, float width, float height) const;
-		// The EXP fill over the bar's top trim, stretched with it over left..left + width; value is clamped to
-		// 0..max, and max <= 0 draws an empty gauge (as do the other gauges)
+		/// <summary>Draws the EXP fill over the bar's top trim, stretched with it over left..left + width; value is clamped to 0..max, and max &lt;= 0 draws an empty gauge (as do the other gauges).</summary>
+		/// <tags>exp gauge</tags>
 		void exp(float left, int top, float width, uint64_t value, uint64_t max) const;
 		void message_frame(int x, int top) const;
 		void tube(hud_tube::type which, int x, int top, int value, int max) const;
 		void stamina(int x, int top, int value, int max) const;
-		// Where tube / stamina draw their full fill (the gauge's interior, for centring its value); empty when
-		// the kit is not loaded
+		/// <summary>Where tube and stamina draw their full fill (the gauge's interior, for centring its value); empty when the kit is not loaded.</summary>
 		hud_rect tube_fill_rect(hud_tube::type which, int x, int top) const;
 		hud_rect stamina_fill_rect(int x, int top) const;
 		void hunger(int x, int top, int value, int max) const;
-		// Socket, the orb for the mode (peace has its own hover orb) and the hover ring
+		/// <summary>Draws the socket, the orb for the mode (peace has its own hover orb) and the hover ring.</summary>
+		/// <tags>combat mode orb</tags>
 		void combat(int x, int top, hud_combat::type mode, bool hover) const;
-		// The super-attack orb over the combat orb, additive at 0.7 (drawn while ALT is held)
+		/// <summary>Draws the super-attack orb over the combat orb, additive at 0.7; drawn while ALT is held.</summary>
+		/// <tags>super attack</tags>
 		void super_orb(int x, int top) const;
 		void crusade(int x, int top, bool aresden, bool hover) const;
-		// The six menu buttons in layout order; hovered = the index drawn in its hover state, -1 = none
+		/// <summary>Draws the six menu buttons in layout order; hovered is the index drawn in its hover state, -1 for none.</summary>
 		void menu(int x, int top, int hovered) const;
 
 	private:

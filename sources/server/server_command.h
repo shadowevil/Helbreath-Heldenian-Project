@@ -23,6 +23,8 @@ public:
 
 	void initialize(CGame* game);
 	void register_command(std::unique_ptr<ServerCommand> command);
+	/// <summary>Runs one console line: the first word names the command (matched case-insensitively), the rest is its arguments; returns false for an empty line or an unknown command.</summary>
+	/// <tags>console</tags>
 	bool process_command(const char* input);
 
 private:

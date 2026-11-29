@@ -566,3 +566,4 @@ Server (tester menu): "Add 1m gold" adds as much as the weight limit allows, rep
 Server: the fishing notifies are sent through typed FishingManager senders instead of the generic notify switch; wire bytes unchanged (HH-0287, first family).
 Code: banner blocks, //////-bar file headers and tombstone comments removed from first-party code; kept descriptions are /// <summary> with <tags> (HH-0296, d-080). Comments only.
 Shared: protocol 5 typed request and notify structs and new message ids added beside the protocol 4 ones (HH-0288 package S); nothing existing changed, protocol_version unchanged.
+Code: comments moved to the top of functions as /// <summary> doc comments with topic <tags>; restating and commented-out comments removed; body comments kept only where needed (HH-0297, d-080). Comments only, 450 files.

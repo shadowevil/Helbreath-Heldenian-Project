@@ -21,8 +21,9 @@ constexpr std::string_view guild_name_allowed_chars =
 	R"(abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-!@#$%^&*)";
 constexpr std::string_view digits_only = "0123456789";
 
-// Draws a text_input control: text (masked if hidden), cursor, selection highlight.
-// Uses GameFont::Default and standard input colors.
+/// <summary>Draws a text_input control: its text (masked when hidden), cursor and selection highlight.</summary>
+/// <tags>text input, textbox</tags>
+/// <remarks>Uses GameFont::Default and the standard input colors.</remarks>
 void draw_text_field(const cc::text_input& field, uint32_t time_ms,
                      const hb::shared::text::TextStyle& valid_style,
                      const hb::shared::text::TextStyle& invalid_style);

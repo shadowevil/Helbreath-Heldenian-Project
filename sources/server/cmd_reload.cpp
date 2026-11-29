@@ -62,7 +62,6 @@ void CmdReload::execute(CGame* game, const char* args)
 		return;
 	}
 
-	// Reload server.json + server.local.json if requested
 	if (config)
 	{
 		if (game->reload_server_config())
@@ -71,7 +70,6 @@ void CmdReload::execute(CGame* game, const char* args)
 			hb::console::error("Server config refused; the running config is kept (see the log)");
 	}
 
-	// Reload the formula files (a refused load keeps the current formulas)
 	if (formulas)
 	{
 		if (game->reload_formulas())
@@ -80,11 +78,9 @@ void CmdReload::execute(CGame* game, const char* args)
 			hb::console::error("Formula reload failed");
 	}
 
-	// Send reload notification to clients first (shows top bar message)
 	if (items || magic || skills || npcs || shops || formulas || colors || attribute_types)
 		game->send_config_reload_notification(items, magic, skills, npcs, formulas, colors, attribute_types);
 
-	// Reload configs from database
 	if (items)           game->m_item_manager->reload_item_configs();
 	if (magic)           game->m_magic_manager->reload_magic_configs();
 	if (skills)          game->m_skill_manager->reload_skill_configs();
@@ -93,7 +89,6 @@ void CmdReload::execute(CGame* game, const char* args)
 	if (colors)          game->reload_color_palette();
 	if (attribute_types) game->reload_attribute_types();
 
-	// Stream updated config data to clients
 	if (items || magic || skills || npcs || formulas || colors || attribute_types)
 		game->push_config_reload_to_clients(items, magic, skills, npcs, formulas, colors, attribute_types);
 

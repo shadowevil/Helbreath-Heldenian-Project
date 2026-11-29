@@ -20,6 +20,8 @@ namespace hb::shared::render
 
 namespace hb::client
 {
+	/// <summary>The corner guide map: a window of the map's art centred on the player, in two zoom tiers.</summary>
+	/// <tags>guide map, zoom</tags>
 	class minimap
 	{
 	public:
@@ -30,31 +32,32 @@ namespace hb::client
 		minimap();
 		~minimap();
 
-		// Drops the previous textures, then loads the two levels of map_name (lowercased) from
-		// <sprite_dir>/minimaps/<map>/. A missing folder or any level failing leaves it empty.
+		/// <summary>Drops the previous textures, then loads the two levels of map_name (lowercased) from
+		/// sprite_dir/minimaps/&lt;map&gt;/. A missing folder or any level failing leaves it empty.</summary>
 		void load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name);
 		void unload();
 		bool is_empty() const { return m_levels[0] == nullptr; }
 
-		// 0 = whole map, 1 = mid; clamped
+		/// <summary>Sets the zoom tier (0 = whole map, 1 = mid), clamped to the valid range.</summary>
 		void set_zoom_level(int level);
 		int get_zoom_level() const { return m_zoom_level; }
 
-		// Draw into the square widget at (widget_x, widget_y), widget_size units wide, centred on the player.
-		// alpha is opacity (1 = opaque).
+		/// <summary>Draws into the square widget at (widget_x, widget_y), widget_size units wide, centred on the player.</summary>
+		/// <param name="alpha">Opacity, 1 = opaque.</param>
 		void draw(hb::shared::render::IRenderer& renderer, int widget_x, int widget_y, int widget_size,
 			int map_tiles_x, int map_tiles_y, int player_tile_x, int player_tile_y, float alpha = 1.0f) const;
 
-		// The exact mappings draw() uses (same window, same clamp). Widget units are UI units.
-		// tile_to_widget gives the centre of the tile and false when it is outside the drawn window.
+		/// <summary>Maps a tile to widget (UI) units with the same window and clamp draw() uses.</summary>
+		/// <returns>True with the tile's centre in out_x/out_y, or false when the tile is outside the drawn window.</returns>
 		bool tile_to_widget(int widget_x, int widget_y, int widget_size, int map_tiles_x, int map_tiles_y,
 			int player_tile_x, int player_tile_y, int tile_x, int tile_y, float& out_x, float& out_y) const;
-		// false when the point is outside the drawn map area (the letterbox included)
+		/// <summary>Maps a widget point back to a tile, the inverse of tile_to_widget.</summary>
+		/// <returns>False when the point is outside the drawn map area (the letterbox included).</returns>
 		bool widget_to_tile(int widget_x, int widget_y, int widget_size, int map_tiles_x, int map_tiles_y,
 			int player_tile_x, int player_tile_y, float point_x, float point_y, int& out_tile_x, int& out_tile_y) const;
 
 	private:
-		// The window for one frame, in level pixels (source) and widget units (dest)
+		/// <summary>The window for one frame, in level pixels (source) and widget units (dest).</summary>
 		struct view
 		{
 			bool valid = false;
@@ -70,6 +73,8 @@ namespace hb::client
 			float dest_y = 0.0f;
 		};
 
+		/// <summary>Builds the frame's view: a window centred on the player and clamped to the level, letterboxed in the widget when smaller.</summary>
+		/// <remarks>The one clamp gives the whole map at the coarsest tier and a sliding view whose marker leaves the centre only at the map edges.</remarks>
 		view make_view(int widget_x, int widget_y, int widget_size, int map_tiles_x, int map_tiles_y,
 			int player_tile_x, int player_tile_y) const;
 		int level_index() const;

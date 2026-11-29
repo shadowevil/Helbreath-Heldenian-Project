@@ -1,7 +1,5 @@
 #pragma once
 
-// HH-0207 measurement: a character's outbound traffic over the last 10 s. Debug only, like the socket tally it reads (d-027).
-// Two front ends share one report: the server console command "traffic" and the GM chat command "/traffic".
 #include "claude_testing.h"
 
 #ifdef DEF_CLAUDE_TESTING
@@ -16,15 +14,16 @@
 namespace hb::server
 {
 
-// The report's lines; ok is false when they are an error (usage, or no such character online).
+/// <summary>The lines of a traffic report; ok is false when the lines are an error (usage, or no such character online).</summary>
 struct traffic_report
 {
 	bool ok = false;
 	std::vector<std::string> lines;
 };
 
-// Builds the report for the character named by the first word of args. With a requester, a character hidden from
-// that requester (entity_stream::hidden_from) is reported as not found; the console passes none.
+/// <summary>Builds a report of the outbound traffic of the character named by the first word of args, over the last 10 s.</summary>
+/// <tags>measurement, socket tally, outbound</tags>
+/// <remarks>HH-0207 measurement, Debug only like the socket tally it reads (d-027). The console command "traffic" and the GM chat command "/traffic" share this report. With a requester, a character hidden from that requester (entity_stream::hidden_from) is reported as not found; the console passes none.</remarks>
 traffic_report build_traffic_report(const CGame& game, std::string_view args, std::optional<int> requester_h = std::nullopt);
 
 } // namespace hb::server
@@ -43,7 +42,7 @@ public:
 	void execute(CGame* game, const char* args) override;
 };
 
-// "/traffic <charname>": the same report, sent to the requesting GM as notice lines (for the agent bridge).
+/// <summary>The GM chat command "/traffic charname": sends the same report to the requesting GM as notice lines, for the agent bridge.</summary>
 class GameCmdTraffic : public GameChatCommand
 {
 public:

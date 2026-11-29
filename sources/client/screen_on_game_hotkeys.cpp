@@ -33,7 +33,6 @@ void Screen_OnGame::register_hotkeys()
 
 	HotkeyManager::KeyCombo ctrlOnly{ KeyCode::Unknown, true, false, false };
 
-	// Complex Ctrl combos — delegate to named methods
 	hotkeys.register_hotkey({ KeyCode::A, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]() { hotkey_toggle_force_attack(); });
 	hotkeys.register_hotkey({ KeyCode::D, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
@@ -56,7 +55,6 @@ void Screen_OnGame::register_hotkeys()
 		});
 #endif
 
-	// Trivial Ctrl combos — inlined in lambda
 	hotkeys.register_hotkey({ KeyCode::H, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]()
 		{
@@ -159,7 +157,6 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		break;
 	}
 
-	// Action keys — fire on initial key press for responsive input
 	switch (key) {
 	case KeyCode::NumpadAdd:
 	case KeyCode::Equal:

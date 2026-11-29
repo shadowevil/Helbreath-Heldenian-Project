@@ -13,30 +13,30 @@ public:
     // Core Drawing
     //------------------------------------------------------------------
 
-    // Primary draw method - renderer implements effect handling internally
+    /// <summary>Primary draw method - renderer implements effect handling internally.</summary>
+    /// <tags>sprite drawing, alpha effects, blend</tags>
     virtual void draw(int x, int y, int frame, const DrawParams& params = DrawParams{}) = 0;
 
-    // draw to a specific destination (e.g., background surface)
+    /// <summary>draw to a specific destination (e.g., background surface).</summary>
+    /// <tags>legacy ddraw, background surface</tags>
     virtual void DrawToSurface(void* destSurface, int x, int y, int frame, const DrawParams& params = DrawParams{}) = 0;
 
     //------------------------------------------------------------------
     // Convenience draw Methods (call draw() with appropriate params)
     //------------------------------------------------------------------
 
-    // Opaque drawing with color key
     void DrawFast(int x, int y, int frame) {
         draw(x, y, frame, DrawParams::opaque());
     }
 
-    // Opaque drawing without color key
     void DrawFastNoColorKey(int x, int y, int frame) {
         draw(x, y, frame, DrawParams::no_color_key());
     }
 
-    // Partial width drawing (for progress bars, etc.)
+    /// <summary>Partial width drawing (for progress bars, etc.).</summary>
+    /// <tags>progress bar, partial draw, hp bar</tags>
     virtual void DrawWidth(int x, int y, int frame, int width, bool vertical = false) = 0;
 
-    // Alpha blending at specific levels
     void DrawAlpha(int x, int y, int frame, float alpha) {
         draw(x, y, frame, DrawParams::alpha_blend(alpha));
     }
@@ -53,7 +53,6 @@ public:
         draw(x, y, frame, DrawParams::alpha_blend(AlphaPreset::Alpha25));
     }
 
-    // Alpha blending without color key (NoColorKey variants)
     void DrawAlphaNoColorKey(int x, int y, int frame, float alpha) {
         DrawParams p = DrawParams::alpha_blend(alpha);
         p.m_use_color_key = false;
@@ -78,22 +77,18 @@ public:
         draw(x, y, frame, p);
     }
 
-    // hb::shared::render::Color tinting
     void DrawTinted(int x, int y, int frame, int16_t r, int16_t g, int16_t b) {
         draw(x, y, frame, DrawParams::tint(r, g, b));
     }
 
-    // Alpha + color tinting combined
     void DrawTintedAlpha(int x, int y, int frame, int16_t r, int16_t g, int16_t b, float alpha) {
         draw(x, y, frame, DrawParams::tinted_alpha(r, g, b, alpha));
     }
 
-    // Shadow projection
     void DrawShadow(int x, int y, int frame) {
         draw(x, y, frame, DrawParams::shadow());
     }
 
-    // Fade effect
     void DrawFade(int x, int y, int frame) {
         draw(x, y, frame, DrawParams::fade());
     }
@@ -112,15 +107,16 @@ public:
     virtual SpriteRect GetFrameRect(int frame) const = 0;
     virtual void GetBoundingRect(int x, int y, int frame, int& left, int& top, int& right, int& bottom) = 0;
 
-    // Calculate and store bounds for later retrieval (without drawing)
-    // Used for pre-checking collision before deciding how to draw
+    /// <summary>Calculate and store bounds for later retrieval (without drawing).</summary>
+    /// <tags>picking, sprite bounds, cursor hover</tags>
+    /// <remarks>Used for pre-checking collision before deciding how to draw.</remarks>
     virtual void CalculateBounds(int x, int y, int frame) = 0;
 
-    // get bounds from the last draw() or CalculateBounds() call
-    // Returns true if valid bounds exist (top != -1), false otherwise
+    /// <summary>get bounds from the last draw() or CalculateBounds() call Returns true if valid bounds exist (top != -1),
+    /// false otherwise.</summary>
+    /// <tags>picking, entity hit test, cursor target</tags>
     virtual bool GetLastDrawBounds(int& left, int& top, int& right, int& bottom) const = 0;
 
-    // get bounds as a struct (for easier legacy code compatibility)
     virtual BoundRect GetBoundRect() const = 0;
 
     //------------------------------------------------------------------
@@ -138,10 +134,12 @@ public:
     virtual bool IsLoaded() const = 0;
     virtual void Restore() = 0;  // Restore after device loss (DDraw specific, no-op for modern)
 
-    // Check if sprite is currently in use (e.g., in a critical section during draw)
+    /// <summary>Check if sprite is currently in use (e.g., in a critical section during draw).</summary>
+    /// <tags>sprite lifetime, thread safety</tags>
     virtual bool IsInUse() const = 0;
 
-    // get timestamp of last access (for cache eviction)
+    /// <summary>get timestamp of last access (for cache eviction).</summary>
+    /// <tags>sprite cache, eviction, lru</tags>
     virtual uint32_t GetLastAccessTime() const = 0;
 };
 

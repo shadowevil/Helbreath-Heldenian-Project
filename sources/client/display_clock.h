@@ -35,7 +35,9 @@ namespace hb::client
 	class display_clock
 	{
 	public:
-		// The time to draw this frame's motion at; call once per frame with the renderer's pacing for it
+		/// <summary>Returns the instant to draw this frame's motion at; call once per frame with the renderer's
+		/// pacing for it. The result never goes back, and follows the pacing rules in the file header.</summary>
+		/// <tags>frame pacing, motion, vsync, frame cap</tags>
 		frame_time next(const hb::shared::render::frame_pacing& pacing)
 		{
 			const double period_ms = pacing.period_ms;
@@ -44,7 +46,6 @@ namespace hb::client
 			m_interval = m_started ? m_interval + (now - m_last_render - m_interval) * interval_follow : period_ms;
 			if (!pacing.display_paced)
 			{
-				// Unpaced, the render start: a frame shows as soon as it is drawn, and the update before it is not drawn
 				const double instant = period_ms > 0.0 ? now - pacing.frame_age_ms : now;
 				m_display = m_started ? std::max(instant, previous) : instant;
 			}
@@ -71,7 +72,9 @@ namespace hb::client
 		static constexpr double lock_tolerance = 0.1;   // how far from a whole number of periods still counts as paced
 		static constexpr float max_fraction = 0.99999994f;  // the largest float below 1: the cast must not round up to 1
 
-		// Frames arrive on the present grid: paced, and the smoothed interval is close to a whole number of periods
+		/// <summary>True when frames arrive on the present grid: the display is paced and the smoothed render
+		/// interval is close to a whole number of periods.</summary>
+		/// <tags>frame pacing, vsync, refresh period</tags>
 		bool locked(double period_ms) const
 		{
 			if (period_ms <= 0.0)

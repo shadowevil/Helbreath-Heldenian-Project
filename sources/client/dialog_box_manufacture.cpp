@@ -126,8 +126,9 @@ void DialogBox_Manufacture::on_draw()
 	}
 }
 
-// The manufacture frame: a plain kit frame (the original's hammer is dropped, user ruling) with the
-// "Tinkering" title and the sunken panel at the original sprite's places (HH-0066)
+/// <summary>Draws the manufacture frame: a plain kit frame with the "Tinkering" title and the sunken panel at the original sprite's places.</summary>
+/// <tags>frame, panel kit</tags>
+/// <remarks>The original's hammer is dropped (user ruling); HH-0066.</remarks>
 void DialogBox_Manufacture::draw_frame(short sX, short sY)
 {
 	constexpr hb::client::kit_rect content_panel{17, 31, 236, 332};
@@ -390,7 +391,6 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 
 	if (build_item_manager::get().get_display_list()[m_progress]->m_build_enabled == true)
 	{
-		// draw ingredient slots
 		for (int slot = 0; slot < 6; slot++)
 		{
 			int slotX = (slot % 3) * 45;
@@ -398,7 +398,6 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 			m_game->get_panel_kit().piece("ring_bevel_26", sX + adj_x + 55 + 30 + slotX + 13, sY + adj_y + 55 + slotY + 180);
 		}
 
-		// draw items in slots
 		if (m_slot_1 != -1) {
 			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
 			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
@@ -499,7 +498,6 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 		}
 	}
 
-	// draw ingredient slots
 	for (int slot = 0; slot < 6; slot++)
 	{
 		int slotX = (slot % 3) * 45;
@@ -507,7 +505,6 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 		m_game->get_panel_kit().piece("ring_bevel_26", sX + adj_x + 55 + 30 + slotX + 13, sY + adj_y + 55 + slotY + 180);
 	}
 
-	// draw items in slots
 	if (m_slot_1 != -1) {
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
 		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
@@ -823,7 +820,6 @@ bool DialogBox_Manufacture::on_click()
 		if (build_item_manager::get().get_display_list()[m_progress]->m_build_enabled == true)
 		{
 			if (mouse_in(btn_back_mfg)) {
-				// Back
 				reset_item_slots();
 				m_mode = mode::manufacture_list;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -832,7 +828,6 @@ bool DialogBox_Manufacture::on_click()
 
 			if (mouse_in(btn_manufacture))
 			{
-				// Manufacture
 				if (m_recipe_valid == 1)
 				{
 					m_mode = mode::manufacture_in_progress;
@@ -848,7 +843,6 @@ bool DialogBox_Manufacture::on_click()
 		{
 			if (mouse_in(btn_back_mfg))
 			{
-				// Back
 				reset_item_slots();
 				m_mode = mode::manufacture_list;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -859,7 +853,6 @@ bool DialogBox_Manufacture::on_click()
 
 	case mode::manufacture_done:
 		if (mouse_in(btn_back_mfg)) {
-			// Back
 			reset_item_slots();
 			m_mode = mode::manufacture_list;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -871,7 +864,8 @@ bool DialogBox_Manufacture::on_click()
 	return false;
 }
 
-// Helper: Check if clicking on item in a manufacture slot and handle selection
+/// <summary>Handles a click on an item in a manufacture slot and its selection.</summary>
+/// <tags>slot, click</tags>
 bool DialogBox_Manufacture::check_slot_item_click(int slotIndex, int itemIdx, int drawX, int drawY)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
@@ -888,7 +882,6 @@ bool DialogBox_Manufacture::check_slot_item_click(int slotIndex, int itemIdx, in
 
 	if (mouse_x > bounds.left && mouse_x < bounds.right && mouse_y > bounds.top && mouse_y < bounds.bottom)
 	{
-		// clear the slot
 		switch (slotIndex)
 		{
 		case 1: m_slot_1 = -1; break;
@@ -1024,7 +1017,6 @@ bool DialogBox_Manufacture::on_item_drop()
 	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
 	if (!cfg) return false;
 
-	// Check if other dialogs are blocking
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))
 	{
 		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
@@ -1075,7 +1067,6 @@ bool DialogBox_Manufacture::on_item_drop()
 
 	case mode::manufacture_waiting:
 	{
-		// Check consumable item count
 		if (cfg->is_stackable())
 		{
 			int consume_num = 0;
@@ -1095,7 +1086,6 @@ bool DialogBox_Manufacture::on_item_drop()
 
 	case mode::crafting_waiting:
 	{
-		// Only allow specific item types for crafting
 		if (cfg->get_item_type() != hb::shared::item::item_type::material &&     // Craftwares, bars
 			cfg->get_item_type() != hb::shared::item::item_type::equipment &&     // Necklaces, Rings
 			cfg->get_item_type() != hb::shared::item::item_type::consumable &&    // Consumable stones

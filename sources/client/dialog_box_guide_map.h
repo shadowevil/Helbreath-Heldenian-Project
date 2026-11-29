@@ -14,16 +14,20 @@ public:
 	void on_draw() override;
 	bool on_click() override;
 	bool on_double_click() override;
-	// An empty minimap (a map without art) draws nothing, so the corner is world, not dialog
+	/// <summary>An empty minimap (a map without art) draws nothing, so the corner is world, not dialog.</summary>
+	/// <tags>guide map, minimap, hit test</tags>
 	bool is_hit_testable() const override;
 
-	// Loads the minimap levels for a map; call on every map load
+	/// <summary>Loads the minimap levels for a map; call on every map load.</summary>
+	/// <tags>guide map, minimap, load</tags>
 	void load_map(const std::string& map_name);
-	// Steps the minimap tier (+1 zooms in, -1 out), clamped, and saves it in the config
+	/// <summary>Steps the minimap tier (+1 zooms in, -1 out), clamped, and saves it in the config.</summary>
+	/// <tags>guide map, minimap, zoom</tags>
 	void step_zoom(int steps);
 
 private:
-	// A map with a valid index, art and a known size; everything else draws nothing and passes through
+	/// <summary>True for a map with a valid index, art and a known size; anything else draws nothing and passes through.</summary>
+	/// <tags>guide map, minimap</tags>
 	bool is_active() const;
 	void widget_origin(short& sX, short& sY) const;
 	bool mouse_in_widget(short sX, short sY) const;

@@ -21,11 +21,9 @@ Overlay_LogResMsg::Overlay_LogResMsg(CGame* game)
 
 void Overlay_LogResMsg::on_initialize()
 {
-    // Read parameters from CGame (set before change_game_mode call)
     m_cReturnDest = m_game->m_msg[0];
     m_cMsgCode = m_game->m_msg[1];
 
-    // stop any playing sound
     audio_manager::get().stop_sound(sound_type::effect, 38);
 
     int dlgX, dlgY;
@@ -59,7 +57,6 @@ void Overlay_LogResMsg::handle_dismiss()
     // - Call set_screen<T>() which clears overlays automatically
     // - Call set_overlay<T>() which clears existing overlays automatically
 
-    // Transition based on return destination
     switch (m_cReturnDest)
     {
     case '0':
@@ -79,7 +76,6 @@ void Overlay_LogResMsg::handle_dismiss()
         m_game->change_game_mode(GameMode::MainMenu);
         break;
     case '6':
-        // Context-dependent based on message code
         switch (m_cMsgCode)
         {
         case 'B':
@@ -111,7 +107,8 @@ void Overlay_LogResMsg::on_update()
     }
 }
 
-// The kit title of a message code; empty for the codes that show only body lines
+/// <summary>The kit title of a message code; empty for the codes that show only body lines.</summary>
+/// <tags>login result, message, title</tags>
 static std::string_view message_title(char code)
 {
 	switch (code)
@@ -190,9 +187,7 @@ void Overlay_LogResMsg::on_render()
     int dlgX, dlgY;
     draw_centered_notice_frame(dlgX, dlgY, message_title(m_cMsgCode), 46);
 
-    // render the appropriate message
     render_message(dlgX, dlgY);
 
-    // OK button
     m_controls.render();
 }

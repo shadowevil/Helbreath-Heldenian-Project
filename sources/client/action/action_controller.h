@@ -76,85 +76,112 @@ constexpr uint32_t turn_floor_ms = 100;
 class action_controller
 {
 public:
-	// Idle, nothing in flight: a new map, a restart. The seq counter carries on, so a late reply to a request sent
-	// before the reset never matches a new one.
+	/// <summary>Idle, nothing in flight: a new map, a restart. The seq counter carries on, so a late reply to
+	/// a request sent before the reset never matches a new one.</summary>
+	/// <tags>action lock, map change</tags>
 	void reset();
 
-	// A request was sent (Move, Run, Attack, AttackMove, DamageMove, GetItem, Magic, or stop for a turn): locks until
-	// the action ends. The request itself is recorded by note_sent.
+	/// <summary>A request was sent (Move, Run, Attack, AttackMove, DamageMove, GetItem, Magic, or stop for a
+	/// turn): locks until the action ends. The request itself is recorded by note_sent.</summary>
+	/// <tags>action lock, timing</tags>
 	void begin(int action, uint32_t now, const timing_status& status);
 
-	// Every motion request, from CGame::send_motion only, before it is sent: gives it the next seq (wrapping freely)
-	// and joins the in-flight ring as its newest entry. Returns the seq. A send with in_flight_capacity unanswered
-	// evicts the oldest, whose reply is then stale.
+	/// <summary>Every motion request, from CGame::send_motion only, before it is sent: gives it the next seq
+	/// (wrapping freely) and joins the in-flight ring as its newest entry. Returns the seq.</summary>
+	/// <tags>in-flight, seq, motion request</tags>
+	/// <remarks>A send with in_flight_capacity unanswered evicts the oldest, whose reply is then stale.</remarks>
 	uint16_t note_sent(in_flight_request request);
 
-	// True while a quick turn may be sent although the player is locked: the lock is for a turn or a step.
+	/// <summary>True while a quick turn may be sent although the player is locked: the lock is for a turn or
+	/// a step.</summary>
+	/// <tags>quick turn, action lock</tags>
 	[[nodiscard]] bool can_turn_while_locked() const;
 
-	// A quick turn sent while locked: keeps the lock at least turn_floor_ms from now.
+	/// <summary>A quick turn sent while locked: keeps the lock at least turn_floor_ms from now.</summary>
+	/// <tags>quick turn, action lock</tags>
 	void begin_turn_while_locked(uint32_t now);
 
-	// The spell target click (no motion request): locks at least turn_floor_ms from now, keeping a longer lock.
+	/// <summary>The spell target click (no motion request): locks at least turn_floor_ms from now, keeping a
+	/// longer lock.</summary>
+	/// <tags>spell target, action lock</tags>
 	void begin_point_command(uint32_t now);
 
-	// Is a request with this seq in flight? A reply whose seq is not is stale: it never moves the player.
+	/// <summary>Is a request with this seq in flight? A reply whose seq is not is stale: it never moves the
+	/// player.</summary>
+	/// <tags>in-flight, seq, stale reply</tags>
 	[[nodiscard]] bool is_in_flight(uint16_t seq) const;
 
-	// A reply (confirm or reject) to the request with this seq: retires that entry and every older one (replies come
-	// in send order on one stream, so an older unanswered request was dropped) and returns the request. Empty,
-	// retiring nothing, when the seq is not in flight (stale).
+	/// <summary>A reply (confirm or reject) to the request with this seq: retires that entry and every older
+	/// one (replies come in send order on one stream, so an older unanswered request was dropped)
+	/// and returns the request. Empty, retiring nothing, when the seq is not in flight (stale).</summary>
+	/// <tags>in-flight, seq, reply</tags>
 	std::optional<in_flight_request> retire(uint16_t seq);
 
-	// A confirm: retire(seq), and a matched one starts the reject retry count again. False when stale.
+	/// <summary>A confirm: retire(seq), and a matched one starts the reject retry count again. False when
+	/// stale.</summary>
+	/// <tags>in-flight, confirm, reject retry</tags>
 	bool on_confirm(uint16_t seq);
 
-	// The server refused a request (already retired) and the player was put on its tile: the ring is cleared, the
-	// slide is gone, and a running lock ends turn_floor_ms after the last send (the swing floor still holds). wait_ms
-	// > 0 (the server's wait, too_fast) also locks until at least now + wait_ms, from any state but dead.
+	/// <summary>The server refused a request (already retired) and the player was put on its tile: the ring
+	/// is cleared, the slide is gone, and a running lock ends turn_floor_ms after the last send (the
+	/// swing floor still holds). wait_ms > 0 (the server's wait, too_fast) also locks until at least
+	/// now + wait_ms, from any state but dead.</summary>
+	/// <tags>reject, too fast, action lock</tags>
 	void on_reject(uint32_t now, uint32_t wait_ms);
 
-	// A reject wants to re-path or wait: true, counting it, while fewer than max_reject_retries (reconcile.h) ran in a
-	// row since the last confirm, stop or new command; false once they are spent (the walk stops).
+	/// <summary>A reject wants to re-path or wait: true, counting it, while fewer than max_reject_retries
+	/// (reconcile.h) ran in a row since the last confirm, stop or new command; false once they are
+	/// spent (the walk stops).</summary>
+	/// <tags>reject retry, re-path</tags>
 	bool use_retry();
 
-	// Start the retry count again: a reject ended the walk, or the user gave a new move or attack command.
+	/// <summary>Start the retry count again: a reject ended the walk, or the user gave a new move or attack
+	/// command.</summary>
+	/// <tags>reject retry</tags>
 	void reset_retries() { m_retries = 0; }
 
-	// The local player was hit (Damage or DamageMove): locked until that reaction has played. An interruptible action
-	// (Magic) is cut short; any other keeps its own end if that is later. A swing's or cast's move hold still follows the
-	// reaction. while_walking: the command was Move or Run,
-	// so the client draws no reaction and the step plays on; the lock ends with the step instead.
+	/// <summary>The local player was hit (Damage or DamageMove): locked until that reaction has played. An
+	/// interruptible action (Magic) is cut short; any other keeps its own end if that is later.</summary>
+	/// <tags>hit reaction, action lock</tags>
+	/// <remarks>A swing's or cast's move hold still follows the reaction. while_walking: the command was Move or Run, so
+	/// the client draws no reaction and the step plays on; the lock ends with the step instead.</remarks>
 	void on_damaged(int reaction, uint32_t now, const timing_status& status, bool while_walking);
 
-	// The local player died: locked until reset().
+	/// <summary>The local player died: locked until reset().</summary>
+	/// <tags>death, action lock</tags>
 	void on_killed();
 
-	// Forget the requests in flight: clears the ring (a teleport is requested).
+	/// <summary>Forget the requests in flight: clears the ring (a teleport is requested).</summary>
+	/// <tags>in-flight, teleport</tags>
 	void clear_in_flight();
 
-	// Per frame: forgets requests older than in_flight_max_age_ms, ends a finished action and starts its hold.
+	/// <summary>Per frame: forgets requests older than in_flight_max_age_ms, ends a finished action and
+	/// starts its hold.</summary>
+	/// <tags>action lock, in-flight, timeout</tags>
 	void update(uint32_t now);
 
-	// Age in ms of the oldest request in flight, 0 when none.
+	/// <summary>Age in ms of the oldest request in flight, 0 when none.</summary>
+	/// <tags>in-flight, lag watchdog</tags>
 	[[nodiscard]] uint32_t oldest_age_ms(uint32_t now) const;
 
-	// The lock is the death lock (on_killed).
+	/// <summary>The lock is the death lock (on_killed).</summary>
 	[[nodiscard]] bool is_dead() const { return m_state == controller_state::locked; }
 
 	[[nodiscard]] controller_state::type state() const { return m_state; }
 
-	// Not acting and not dead. Walking may still wait for the hold (can_move).
+	/// <summary>Not acting and not dead. Walking may still wait for the hold (can_move).</summary>
 	[[nodiscard]] bool is_command_available() const;
 
-	// The post-action hold is over.
+	/// <summary>The post-action hold is over.</summary>
 	[[nodiscard]] bool can_move(uint32_t now) const;
 
 	[[nodiscard]] uint8_t in_flight() const { return m_in_flight; }
 
 	[[nodiscard]] uint8_t retries() const { return m_retries; }
 
-	// Client ms the last step's slide ends (0 = none): the drawn slide of the next step chains from it (HH-0141).
+	/// <summary>Client ms the last step's slide ends (0 = none): the drawn slide of the next step chains from
+	/// it (HH-0141).</summary>
+	/// <tags>step slide, quick actions</tags>
 	[[nodiscard]] uint32_t motion_end() const { return m_motion_end; }
 
 private:
@@ -172,13 +199,13 @@ private:
 	uint16_t m_next_seq = 0;   // the seq the next request gets
 	uint8_t m_retries = 0;     // re-path or wait follow-ups since the last confirm
 
-	// The ring position (0 = oldest) of the request with this seq, or -1.
+	/// <summary>The ring position (0 = oldest) of the request with this seq, or -1.</summary>
 	[[nodiscard]] int find(uint16_t seq) const;
-	// Retires the oldest entry.
+	/// <summary>Retires the oldest entry.</summary>
 	void pop_oldest();
-	// When the current lock ends: its own end, never before the swing floor.
+	/// <summary>When the current lock ends: its own end, never before the swing floor.</summary>
 	[[nodiscard]] uint32_t unlock_at() const;
-	// idle, awaiting or hold, from the window and the hold.
+	/// <summary>idle, awaiting or hold, from the window and the hold.</summary>
 	void settle(uint32_t now);
 };
 

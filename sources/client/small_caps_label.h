@@ -45,14 +45,17 @@ namespace hb::client
 			right
 		};
 
-		// ui_scale: window pixels per UI unit at this moment, kept so the textures draw at their baked size
-		// until the next bake
+		/// <summary>Bakes the text into textures for the given style.</summary>
+		/// <tags>login screen, small caps</tags>
+		/// <param name="ui_scale">Window pixels per UI unit at this moment; kept so the textures draw at their baked size until the next bake.</param>
 		void bake(const std::string& text, const style& style, float ui_scale);
 		void release();
 		bool empty() const { return m_pieces.empty(); }
 
-		// The baseline at (x, y) in UI units, the text anchored at x. shadow is the black copy's offset in UI
-		// units (right and down); glow draws the white halo behind. Positions snap to whole window pixels.
+		/// <summary>Draws the baked label with its baseline at (x, y) in UI units, the text anchored at x.</summary>
+		/// <param name="shadow">The black copy's offset in UI units (right and down).</param>
+		/// <param name="glow">Draws the white halo behind.</param>
+		/// <remarks>Positions snap to whole window pixels.</remarks>
 		void draw(hb::shared::render::IRenderer& renderer, float x, float y, anchor where,
 			const hb::shared::render::Color& color, float alpha, float shadow, bool glow) const;
 

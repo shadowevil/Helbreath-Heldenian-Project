@@ -247,7 +247,7 @@ bool NetworkMessageManager::process_message(uint32_t msg_id, char* data, uint32_
 		// Items - Give/Cannot
 		case Notify::CannotGiveItem: NetworkMessageHandlers::HandleCannotGiveItem(m_game, data, msg_size); return true;
 
-		// Items - hb::shared::render::Color/Exchange
+		// Items - Color/Exchange
 		case Notify::ItemColorChange: NetworkMessageHandlers::HandleItemColorChange(m_game, data, msg_size); return true;
 		case Notify::set_exchange_item: NetworkMessageHandlers::HandleSetExchangeItem(m_game, data, msg_size); return true;
 		case Notify::OpenExchangeWindow: NetworkMessageHandlers::HandleOpenExchangeWindow(m_game, data, msg_size); return true;

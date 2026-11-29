@@ -16,46 +16,36 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_stop(int indexX, int indexY, in
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Apply motion offset if entity is still interpolating
 	sX += static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	sY += static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
-	// Single-direction monster override
 	RenderHelpers::apply_direction_override(state);
 
-	// NPC body index calculation
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, 0);
 	eq.calc_colors(state);
 
-	// Special frame from NPC appearance
 	if (state.m_appearance.HasNpcSpecialState())
 	{
 		eq.m_body_index = Mob + (state.m_owner_type - 10) * 8 * 7 + (4 * 8);
 		state.m_frame = state.m_appearance.special_frame - 1;
 	}
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, state.m_frame);
 
-	// NPC ground lights
 	RenderHelpers::draw_npc_light(m_game, state.m_owner_type, sX, sY);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// draw NPC body (shadow + body sprite)
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX, sY, inv);
 
-		// Crop effects
 		if (state.m_owner_type == hb::shared::owner::Crops)
 		{
 			switch (state.m_frame) {
@@ -65,10 +55,8 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_stop(int indexX, int indexY, in
 			}
 		}
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
-		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), sX + 20, sY - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(sX, sY, time, state.m_owner_type);
 	}
@@ -77,20 +65,16 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_stop(int indexX, int indexY, in
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// Abaddon effects (always)
 	RenderHelpers::draw_abaddon_effects(m_game, state, sX, sY);
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX, sY);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
 }
 
-// Helper: returns true if this NPC type should keep full animation frames (no halving).
-// Types NOT in this list get frame /= 2 during move animation.
+/// <summary>Returns true when an NPC type keeps its full animation frames while moving; every other type halves the frame.</summary>
 static bool ShouldKeepFullFrames(short owner_type)
 {
 	switch (owner_type) {
@@ -156,7 +140,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -165,24 +148,19 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, npcPose);
 	eq.calc_colors(state);
 
-	// Motion offset
 	int dx = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	int dy = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 	int fix_x = sX + dx;
 	int fix_y = sY + dy;
 
-	// Frame halving for non-exempt NPC types
 	if (!ShouldKeepFullFrames(state.m_owner_type))
 		state.m_frame = state.m_frame / 2;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(fix_x, fix_y, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, fix_x, fix_y);
 
-	// IceGolem particle effects
 	if (state.m_owner_type == hb::shared::owner::IceGolem)
 	{
 		switch (rand() % 3) {
@@ -196,13 +174,10 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 	{
 		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
 
-		// draw NPC body (shadow + body sprite)
 		RenderHelpers::draw_npc_layers(m_game, eq, state, fix_x, fix_y, inv);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
-		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
 	}
@@ -211,10 +186,8 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, fix_x, fix_y, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
@@ -266,7 +239,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 		}
 	}
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, fix_x, fix_y);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -274,13 +246,11 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 
 hb::shared::sprite::BoundRect CNpcRenderer::draw_run(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
 {
-	// NPCs don't normally run, but the function still handles the NPC default case
 	hb::shared::sprite::BoundRect invalidRect = {0, -1, 0, 0};
 	auto& state = m_game.m_entity_state;
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -289,30 +259,24 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_run(int indexX, int indexY, int
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, 1);
 	eq.calc_colors(state);
 
-	// Motion offset
 	int dx = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	int dy = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 	int fix_x = sX + dx;
 	int fix_y = sY + dy;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(fix_x, fix_y, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, fix_x, fix_y);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
 
-		// draw NPC body
 		RenderHelpers::draw_npc_layers(m_game, eq, state, fix_x, fix_y, inv);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
-		// Angel + aura
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
 	}
@@ -321,14 +285,11 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_run(int indexX, int indexY, int
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, fix_x, fix_y, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, fix_x, fix_y);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -341,11 +302,9 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack(int indexX, int indexY, 
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
-	// NPC attack pose calculation with per-mob-type overrides
 	EquipmentIndices eq;
 	if (state.m_appearance.HasNpcSpecialState())
 	{
@@ -360,21 +319,17 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack(int indexX, int indexY, 
 		eq = EquipmentIndices::CalcNpc(state, 2);
 	eq.calc_colors(state);
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// draw NPC body
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX, sY, inv);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnAttack uses (dir-1) angel index, frame % 8
@@ -386,13 +341,10 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack(int indexX, int indexY, 
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// Abaddon effects (always)
 	RenderHelpers::draw_abaddon_effects(m_game, state, sX, sY);
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX, sY);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -405,11 +357,9 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack_move(int indexX, int ind
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
-	// Frame clamping — same as original
 	switch (state.m_frame) {
 	case 4: case 5: case 6: case 7: case 8: case 9: state.m_frame = 4; break;
 	case 10: state.m_frame = 5; break;
@@ -417,11 +367,9 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack_move(int indexX, int ind
 	case 12: state.m_frame = 7; break;
 	}
 
-	// NPC attack-move uses pose 2
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, 2);
 	eq.calc_colors(state);
 
-	// Frame-based motion offset — same as player
 	int dx = 0, dy = 0;
 	bool dash_draw = false;
 	int dsx = 0, dsy = 0;
@@ -478,28 +426,22 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack_move(int indexX, int ind
 		}
 	}
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX + dx, sY + dy, state.m_frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX + dx, sY + dy);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX + dx, sY + dy, time, state.m_owner_type);
 
-		// draw NPC body
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX + dx, sY + dy, inv);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX + dx, sY + dy);
 
-		// Angel + aura
 		m_screen->draw_angel(8 + (state.m_dir - 1), sX + dx + 20, sY + dy - 20, state.m_frame % 8, time);
 		m_game.check_active_aura2(sX + dx, sY + dy, time, state.m_owner_type);
 
-		// Dash ghost effect
 		if (dash_draw)
 		{
 			m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->draw(sX + dsx, sY + dsy, state.m_frame,
@@ -511,14 +453,11 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack_move(int indexX, int ind
 		RenderHelpers::draw_name(*m_screen, state, sX + dx, sY + dy);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX + dx, sY + dy, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX + dx, sY + dy);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -526,15 +465,11 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack_move(int indexX, int ind
 
 hb::shared::sprite::BoundRect CNpcRenderer::draw_magic(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
 {
-	// NPCs don't have a magic animation in the original code — the original OnMagic
-	// only handles player types 1-6. For NPCs, we just draw them stopped.
 	return draw_stop(indexX, indexY, sX, sY, trans, time);
 }
 
 hb::shared::sprite::BoundRect CNpcRenderer::draw_get_item(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time)
 {
-	// NPCs don't have a get-item animation in the original code — the original OnGetItem
-	// has no body_index set for the NPC default case. Fall back to stop.
 	return draw_stop(indexX, indexY, sX, sY, trans, time);
 }
 
@@ -545,17 +480,14 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage(int indexX, int indexY, 
 	bool inv = false;
 	bool admin_invis = false;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
-	// Two-state NPC damage: complex per-mob overrides
 	char frame = state.m_frame;
 	int npcPose;
 
 	if (frame < 4)
 	{
-		// Idle state — per-mob overrides
 		if (state.m_appearance.HasNpcSpecialState())
 			npcPose = 4; // special frame from NPC appearance
 		else if (state.m_owner_type == hb::shared::owner::Wyvern) npcPose = 0;
@@ -573,7 +505,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage(int indexX, int indexY, 
 	else
 	{
 		frame -= 4;
-		// Damage recoil state — per-mob overrides
 		if (state.m_appearance.HasNpcSpecialState())
 			npcPose = 4;
 		else if (state.m_owner_type == hb::shared::owner::Wyvern) npcPose = 0;
@@ -592,27 +523,22 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage(int indexX, int indexY, 
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, npcPose);
 	eq.calc_colors(state);
 
-	// Apply NPC special frame override
 	if (state.m_appearance.HasNpcSpecialState())
 		frame = state.m_appearance.special_frame - 1;
 
 	state.m_frame = frame;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
 
-		// draw NPC body
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX, sY, inv);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnDamage uses 16+dir-1, frame%4
@@ -624,13 +550,10 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage(int indexX, int indexY, 
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
-	// Abaddon effects (always)
 	RenderHelpers::draw_abaddon_effects(m_game, state, sX, sY);
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, sX, sY);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -650,7 +573,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 		state.m_owner_type == hb::shared::owner::Abaddon)
 		return invalidRect;
 
-	// Invisibility check
 	if (RenderHelpers::check_invisibility(m_game, state, inv, admin_invis))
 		return invalidRect;
 
@@ -666,7 +588,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 	case direction::northwest: state.m_dir = direction::southeast; break;
 	}
 
-	// Per-mob pose overrides
 	int npcPose;
 	if (state.m_owner_type == hb::shared::owner::Wyvern) npcPose = 0;
 	else if (state.m_owner_type == hb::shared::owner::FireWyvern) npcPose = 0;
@@ -678,7 +599,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, npcPose);
 	eq.calc_colors(state);
 
-	// Motion offset
 	int dx = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_x);
 	int dy = static_cast<int>(m_game.m_map_data->m_data[state.m_data_x][state.m_data_y].m_motion.m_current_offset_y);
 	int fix_x = sX + dx;
@@ -686,21 +606,17 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 
 	int frame = state.m_frame;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(fix_x, fix_y, frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, fix_x, fix_y);
 
 	if (!trans)
 	{
 		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
 
-		// draw NPC body
 		RenderHelpers::draw_npc_layers(m_game, eq, state, fix_x, fix_y, inv);
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
 		// Angel + aura — OnDamageMove uses 16+dir-1, frame%4
@@ -712,14 +628,11 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, fix_x, fix_y, indexX, indexY);
 
-	// Store motion offsets
 	state.m_move_offset_x = dx;
 	state.m_move_offset_y = dy;
 
-	// GM mode (always)
 	RenderHelpers::draw_gm_effect(m_game, state, fix_x, fix_y);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -735,7 +648,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 	int originalFrame = state.m_frame;
 	char frame = state.m_frame;
 
-	// NPC dying: two-state with per-mob overrides
 	int npcPose;
 
 	if (frame < 4)
@@ -787,17 +699,14 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 	EquipmentIndices eq = EquipmentIndices::CalcNpc(state, npcPose);
 	eq.calc_colors(state);
 
-	// Apply NPC special frame override
 	if (state.m_appearance.HasNpcSpecialState())
 		frame = state.m_appearance.special_frame - 1;
 
 	state.m_frame = frame;
 
-	// Crusade FOE indicator
 	if (m_screen->m_is_crusade_mode)
 		m_screen->draw_object_foe(sX, sY, frame);
 
-	// Effect auras
 	RenderHelpers::draw_effect_auras(m_game, state, sX, sY);
 
 	if (!trans)
@@ -805,7 +714,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 		// Shadow — includes Wyvern/FireWyvern in skip list for dying
 		RenderHelpers::draw_shadow(m_game, eq.m_body_index + (state.m_dir - 1), sX, sY, frame, false, state.m_owner_type);
 
-		// Abaddon death effects
 		if (state.m_owner_type == hb::shared::owner::Abaddon)
 		{
 			m_game.m_effect_sprites[152]->draw(sX - 80, sY - 15, state.m_effect_frame % 27, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
@@ -849,14 +757,12 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 		}
 		else
 		{
-			// Normal NPC body draw
 			RenderHelpers::draw_body(m_game, eq.m_body_index + (state.m_dir - 1), sX, sY, frame, false, state.m_owner_type, state.m_status.frozen);
 		}
 
 		{ auto br = m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
 		  m_game.m_body_rect = hb::shared::geometry::GameRectangle(br.left, br.top, br.right - br.left, br.bottom - br.top); }
 
-		// Berserk glow
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		// Angel + aura — OnDying uses 24+dir-1, ORIGINAL frame
@@ -868,7 +774,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
 
-	// Chat message (always)
 	RenderHelpers::update_chat(m_game, state, sX, sY, indexX, indexY);
 
 	return m_game.m_sprite[eq.m_body_index + (state.m_dir - 1)]->GetBoundRect();
@@ -882,7 +787,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 	// Wyvern: early return — no corpse
 	if (state.m_owner_type == hb::shared::owner::Wyvern) return invalidRect;
 
-	// Per-mob frame and pose table
 	int frame;
 	int npcPose;
 
@@ -989,7 +893,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 	{
 		if (state.m_frame == -1)
 		{
-			// Full corpse draw — just-died state
 			state.m_frame = frame;
 			RenderHelpers::draw_body(m_game, eq.m_body_index + (state.m_dir - 1), sX, sY, frame, false, state.m_owner_type, state.m_status.frozen);
 		}
@@ -1032,7 +935,6 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dead(int indexX, int indexY, in
 		}
 	}
 
-	// Abaddon corpse effects
 	if (state.m_owner_type == hb::shared::owner::Abaddon)
 	{
 		m_screen->abaddon_corpse(sX, sY);

@@ -23,11 +23,9 @@ void HandleServerShutdown(CGame* game, char* data, uint32_t msg_size)
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyServerShutdown>(data, msg_size);
 	if (!pkt) return;
 
-	// Enable or update the noticement dialog
 	if (!game->get_dialog_box_manager().is_enabled(DialogBoxId::Noticement))
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Noticement, pkt->mode, pkt->seconds, 0);
 
-	// Pass shutdown info to the dialog (seconds + custom message)
 	auto* dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Noticement>(DialogBoxId::Noticement);
 	if (dlg != nullptr)
 	{

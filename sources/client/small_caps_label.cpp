@@ -16,7 +16,7 @@ constexpr int pad_px = 2;   // baked texels around the ink
 
 namespace render = hb::shared::render;
 
-// A UI position snapped to a whole window pixel, so the baked texels land 1:1
+/// <summary>Snaps a UI position to a whole window pixel so the baked texels land 1:1.</summary>
 float snap(float value, float scale)
 {
 	return std::round(value * scale) / scale;

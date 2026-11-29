@@ -45,13 +45,10 @@ void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) c
 	int box_width = max_width + padding_x * 2;
 	int box_height = static_cast<int>(m_lines.size()) * line_height + padding_y * 2;
 
-	// Background
 	renderer->draw_rect_filled(x, y, box_width, box_height, hb::shared::render::Color{0, 0, 0, 180});
 
-	// Border
 	renderer->draw_rect_outline(x, y, box_width, box_height, hb::shared::render::Color{120, 100, 70}, 1);
 
-	// Text lines
 	int text_y = y + padding_y;
 	for (const auto& line : m_lines)
 	{

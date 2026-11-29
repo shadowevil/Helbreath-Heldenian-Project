@@ -1,5 +1,3 @@
-// game.h: interface for the CGame class.
-
 #pragma once
 
 #include "common_types.h"
@@ -58,7 +56,6 @@ extern bool G_bRunning;
 
 namespace hb::server::config
 {
-// Infrastructure limits
 constexpr int MaxMaps                   = 100;
 constexpr int MaxNpcTypes               = 200;
 constexpr int ServerSocketBlockLimit    = 300;
@@ -75,7 +72,6 @@ constexpr int MaxNotifyMsgs             = 300;
 constexpr int MaxSkillPoints            = 700;
 constexpr int MaxRewardGold             = 99999999;
 
-// Timing constants (milliseconds)
 constexpr int ClientTimeout             = 30000;
 constexpr int login_first_message_timeout = 12000;	// a login connection with no complete message this long after accept is dropped (HH-0193)
 constexpr int SpUpTime                  = 10000;
@@ -90,7 +86,6 @@ constexpr int AutoExpTime               = 1000 * 60 * 6;
 constexpr int NightTime                 = 30;
 constexpr int RagProtectionTime         = 7000;
 
-// Game config
 constexpr int MsgQueueSize              = 100000;
 constexpr int TotalLevelUpPoint         = 3;
 constexpr int SsnLimitMultiplyValue     = 2;
@@ -99,7 +94,6 @@ constexpr int CharPointLimit            = 1000;
 
 namespace hb::server::config
 {
-// Attack AI types
 namespace AttackAI
 {
 	enum : int
@@ -110,23 +104,19 @@ namespace AttackAI
 	};
 }
 
-// Resource limits
 constexpr int MaxFishs                  = 200;
 constexpr int MaxMinerals               = 200;
 constexpr int MaxEngagingFish           = 30;
 constexpr int MaxPortionTypes           = 500;
 constexpr int MaxQuestType              = 200;
 
-// Game limits
 constexpr int MaxConstructNum           = 10;
 constexpr int MaxSchedule               = 10;
 constexpr int MaxApocalypse             = 7;
-// Combat constants
 constexpr int MinimumHitRatio           = 15;
 constexpr int MaximumHitRatio           = 99;
 constexpr int SpecialEventTime          = 300000;
 
-// Crusade constants
 constexpr int GmgManaConsumeUnit        = 15;
 constexpr int MaxConstructionPoint      = 30000;
 constexpr int MaxSummonPoints           = 30000;
@@ -152,7 +142,6 @@ struct DropTable
 	int total_weight[3];
 };
 
-// Shop system structures
 struct NpcShopMapping
 {
 	int npc_config_id;               // NPC config ID from npc_configs table
@@ -279,7 +268,6 @@ public:
 
 
 	bool check_character_data(int client_h);
-	//bool _bDecodeNpcItemConfigFileContents(char * data, size_t msg_size);
 	void global_update_configs(char config_type);
 	void local_update_configs(char config_type);
 
@@ -289,7 +277,7 @@ public:
 	void push_config_reload_to_clients(bool items, bool magic, bool skills, bool npcs, bool balance = false, bool colors = false, bool attribute_types = false);
 	void reload_color_palette();
 	void reload_attribute_types();
-	// Takes the config loaded at boot (wmain); init() applies it.
+	/// <summary>Takes the config loaded at boot (wmain); init() applies it.</summary>
 	void adopt_server_config(hb::server::config::loaded_server_config loaded);
 	void apply_server_config(const hb::server::config::server_config& cfg);
 	bool reload_server_config();
@@ -308,24 +296,17 @@ public:
 
 	
 	
-	// Lists
-
-	// Crusade
 
 
-	// Acidx commands
+
 	
 
 
 	void set_force_recall_time(int client_h);
 
 
-	//  bool bReadTeleportConfigFile(char * fn);
-	//	void RequestTeleportD2Handler(int client_h, char * data);
 	
-	// bool bCheckClientInvisibility(short client_h);
 
-	//Hypnotoad functions
 
 	void request_change_play_mode(int client_h);
 	
@@ -395,7 +376,7 @@ public:
 	void toggle_combat_mode_handler(int client_h);
 	void on_start_game_signal();
 	/// <summary>Sums throw rolls of a die numbered 1 to range; 0 when range is 0.</summary>
-	/// <tags>dice, random</tags>
+	/// <tags>random, probability, damage roll</tags>
 	uint32_t dice(uint32_t iThrow, uint32_t range);
 	bool init_npc_attr(class CNpc * npc, int npc_config_id, short sClass, char sa);
 	int find_npc_config_id(short npc_type, char side) const;
@@ -411,9 +392,8 @@ public:
 	void client_common_handler(int client_h, char* data, std::size_t msg_size);
 	bool get_msg_queue(char * pFrom, char * data, size_t* msg_size, int * index, char * key, std::uint64_t* connection_id);
 	void msg_process();
-	// connection_id: the sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180)
+	/// <param name="connection_id">The sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180).</param>
 	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key, std::uint64_t connection_id = 0);
-	//int  calculate_attack_effect(short target_h, char target_type, short attacker_h, char attacker_type, int tdX, int tdY, int attack_mode, bool near_attack = false);
 	bool get_empty_position(short * pX, short * pY, char map_index);
 	direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
 	int  client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash = false);
@@ -422,7 +402,6 @@ public:
 	void npc_process();
 	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
 	int create_new_npc(int npc_config_id, char * name, char * map_name, short sClass, char sa, char move_type, int * offset_x, int * offset_y, char * waypoint_list, hb::shared::geometry::GameRectangle * area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned = false, bool firm_berserk = false, bool is_master = false, bool bypass_mob_limit = false);
-	//bool create_new_npc(char * npc_name, char * name, char * map_name, short sX, short sY);
 	int spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index);
 	bool get_is_string_is_number(char * str);
 	/// <summary>Runs the game logic tick; EventLoop calls it directly every 300ms.</summary>
@@ -440,10 +419,11 @@ public:
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4 = 0);
 	void send_ground_item_event(uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
 	void send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index);
-	// One entity event (a Type:: action, or MsgType::Confirm / Reject for enter and leave view) to the clients near
-	// the owner, as EntityUpdates entries (entity_stream::publish).
+	/// <summary>One entity event (a Type:: action, or MsgType::Confirm / Reject for enter and leave view) to the clients near the owner, as EntityUpdates entries (entity_stream::publish).</summary>
+	/// <tags>entity stream</tags>
 	void send_event_to_near_client_type_a(short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3);
-	// Sends every client's open EntityUpdates batch; once per main-loop pass (wmain), after everything that publishes.
+	/// <summary>Sends every client's open EntityUpdates batch; once per main-loop pass (wmain), after everything that publishes.</summary>
+	/// <tags>entity stream</tags>
 	void flush_entity_batches();
 	void delete_client(int client_h, bool save, bool notify, bool count_logout = true, bool force_close_conn = false);
 	int  compose_init_map_data(short sX, short sY, int client_h, char * data);
@@ -474,16 +454,16 @@ public:
 		std::string_view password);
 	std::vector<pending_game_entry> m_pending_game_entries;
 
-	// Returns 0 (could not run), 1 (moved, MoveConfirm with seq sent), 2 (position desync) or
-	// hb::server::action::move_blocked with blocked_reason set; the action pipeline sends the reject.
+	/// <summary>Returns 0 (could not run), 1 (moved, MoveConfirm with seq sent), 2 (position desync) or hb::server::action::move_blocked with blocked_reason set; the action pipeline sends the reject.</summary>
+	/// <tags>movement, desync, move confirm, action pipeline</tags>
 	int client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
 		hb::shared::action::motion_reject::type& blocked_reason);
 	void client_motion_handler(int client_h, char* data, std::size_t msg_size);
-	// Refuses a client message shorter than the struct its handler reads (HH-0209 to HH-0211): a rate-capped
-	// security line, and a violation on the player's counter, which disconnects at its threshold. Only a forged
-	// client sends one. The client may be deleted here, so the caller returns at once without touching it.
+	/// <summary>Refuses a client message shorter than the struct its handler reads (HH-0209 to HH-0211): a rate-capped security line, and a violation on the player's counter, which disconnects at its threshold.</summary>
+	/// <tags>packet, security</tags>
+	/// <remarks>Only a forged client sends one. The client may be deleted here, so the caller returns at once without touching it.</remarks>
 	void refuse_short_packet(int client_h, const char* data, std::size_t msg_size, std::size_t expected);
-	// The message as T when the whole struct arrived; otherwise refuse_short_packet and nullptr.
+	/// <summary>The message as T when the whole struct arrived; otherwise refuse_short_packet and nullptr.</summary>
 	template <typename T>
 	const T* packet_or_refuse(int client_h, const char* data, std::size_t msg_size)
 	{
@@ -493,12 +473,9 @@ public:
 	}
 	bool init();
 
-	// New 06/05/2004
-	// Upgrades
 
 	
 	
-	//Party Codes
 	void request_create_party_handler(int client_h);
 	void party_operation_result_handler(char *data);
 	void party_operation_result_create(int client_h, char *name, int result, int party_id);
@@ -512,29 +489,22 @@ public:
 	void request_accept_join_party_handler(int client_h, int result);
 	void get_exp(int client_h, uint32_t exp, bool is_attacker_own = false);
 
-	// New 07/05/2004
-	// Guild Codes
-
-	// Item Logs
 
 
-	// PK Logs
 
-	//HBest code
+
 	void force_recall_process();
 	bool is_enemy_zone(int i);
 
 	CGame();
 	virtual ~CGame();
 
-	// Realm configuration (from server.json)
 	char m_realm_name[32];
 	char m_login_listen_ip[16];
 	int  m_login_listen_port;
 	char m_game_listen_ip[16];
 	int  m_game_listen_port;
 
-//private:
 	bool load_player_data_from_db(int client_h);
 	bool register_map(char * name);
 
@@ -569,15 +539,12 @@ public:
 	bool			m_is_drop_table_available;
 	std::map<int, DropTable> m_drop_tables;
 
-	// Shop system - server sends shop contents to client by item IDs
 	bool m_is_shop_data_available;
 	std::map<int, int> m_npc_shop_mappings;        // npc_config_id  shop_id
 	std::map<int, ShopData> m_shop_data;          // shop_id  ShopData
 
-	// Summon Creature thresholds (loaded from world.db)
 	std::vector<summon_threshold_entry> m_summon_thresholds;
 
-	// Character creation items (loaded from world.db)
 	std::vector<creation_item_entry> m_creation_items;
 	CItem   * m_item_config_list[hb::server::config::MaxItemTypes];
 	class CNpc    * m_npc_config_list[hb::server::config::MaxNpcTypes];
@@ -585,7 +552,6 @@ public:
 	class CSkill  * m_skill_config_list[hb::shared::limits::MaxSkillType];
 	std::unordered_map<int, int> m_magic_to_manual_item; // magic_index → item_id
 	void build_magic_manual_index();
-	//class CTeleport * m_pTeleportConfigList[DEF_MAXTELEPORTTYPE];
 
 	std::string m_config_hash[8];
 	void compute_config_hashes();
@@ -633,7 +599,6 @@ public:
 	uint32_t m_weather_time, m_game_time_1, m_game_time_2, m_game_time_3, m_game_time_4, m_game_time_5, m_game_time_6;
 	uint32_t m_equip_validation_time = 0;
 	
-	// Crusade Schedule
 	bool m_is_crusade_war_starter;
 	bool m_is_apocalypse_starter;
 	int m_latest_crusade_date; // yyyymmdd of the last crusade start, -1 before the first (HH-0260)
@@ -681,7 +646,6 @@ public:
 	uint32_t  m_map_sector_info_time;
 	int    m_map_sector_info_update_count;
 
-	// Crusade
 	int	   m_crusade_count;	
 	bool   m_is_crusade_mode;		
 	bool   m_is_apocalypse_mode;
@@ -723,11 +687,9 @@ public:
 	std::unordered_map<std::string, CommandPermission> m_command_permissions;
 	int get_command_required_level(const char* cmdName) const;
 
-	// GM command helpers
 	int find_client_by_name(const char* name) const;
 	bool gm_teleport_to(int client_h, const char* dest_map, short dest_x, short dest_y);
 
-	// Crusade Scheduler
 	struct {
 		int day;
 		int hour;
@@ -762,25 +724,20 @@ public:
 		int index[9];
 	}m_party_info[hb::server::config::MaxClients];
 
-	// 09/26/2004
 	short m_slate_success_rate;
 
-	// 17/05/2004
 	short m_force_recall_time;
 
-	// 22/05/2004 - Drop rate multipliers (1.0 = normal, 1.5 = 150%, 0.5 = 50%)
+	// Drop rate multipliers (1.0 = normal, 1.5 = 150%, 0.5 = 50%)
 	float m_primary_drop_rate;    // Primary item drops (base 10%)
 	float m_gold_drop_rate;       // Gold drops (base 30%)
 	float m_secondary_drop_rate;  // Bonus/secondary drops (base 5%)
 
-	// 25/05/2004
 	int m_final_shutdown_count;
 
-	// New 06/07/2004
 	bool m_enemy_kill_mode;
 	int m_enemy_kill_adjust;
 
-	// Configurable Raid Time 
 	short m_raid_time_monday; 
 	short m_raid_time_tuesday; 
 	short m_raid_time_wednesday; 
@@ -791,7 +748,6 @@ public:
 
 	bool m_manual_time;
 
-	// Apocalypse
 	bool	m_is_apocalypse_mode_legacy;
 	bool	m_is_heldenian_mode;
 	bool	m_is_heldenian_teleport;
@@ -799,10 +755,8 @@ public:
 
 	uint32_t m_apocalypse_guid;
 	
-	// Slate exploit
 	int m_char_point_limit;
 
-	// Limit Checks
 	bool m_allow_100_all_skill;
 	char m_rep_drop_modifier;
 
@@ -815,7 +769,6 @@ public:
 	uint32_t m_oversize_announcement_warned = 0; // size of the login announcement last warned as too big
 	hb::shared::formula_engine m_formula_engine;
 
-	// Timing Settings (milliseconds)
 	int m_client_timeout;           // client-timeout-ms
 	int m_stamina_regen_interval;    // stamina-regen-interval
 	int m_poison_damage_interval;    // poison-damage-interval
@@ -826,7 +779,6 @@ public:
 	int m_autosave_interval;        // autosave-interval
 	int m_lag_protection_interval;   // lag-protection-interval
 
-	// Character/Leveling Settings
 	int m_base_stat_value;           // base-stat-value
 	int m_max_creation_stat_value;   // max-creation-stat-value
 	int m_creation_stat_points;      // creation-stat-points
@@ -835,11 +787,9 @@ public:
 	int m_max_level;                // max-level (renamed from max-player-level)
 	int m_max_stat_value;            // calculated: base + creation + (levelup * max_level) + 16
 
-	// Combat Settings
 	int m_minimum_hit_ratio;         // minimum-hit-ratio
 	int m_maximum_hit_ratio;         // maximum-hit-ratio
 
-	// Gameplay Settings
 	int m_nighttime_duration;       // nighttime-duration
 	int m_grand_magic_mana_consumption; // grand-magic-mana-consumption
 	int m_max_construction_points;   // maximum-construction-points
@@ -872,15 +822,10 @@ public:
 	void request_resurrect_player(int client_h, bool resurrect);
 	void lotery_handler(int client_h);
 	
-	/*void GetAngelMantleHandler(int client_h,int item_id,char * string);
-	void CheckAngelUnequip(int client_h, int angel_id);
-	int angel_equip(int client_h);*/
-
 	void get_angel_handler(int client_h, char* data, size_t msg_size);
 
 	void request_enchant_upgrade_handler(int client, uint32_t type, uint32_t lvl, int enchant_type);
 	int get_required_level_for_upgrade(uint32_t value);
 
-	//50Cent - Repair All
 
 };

@@ -112,6 +112,8 @@ namespace hb::client::button_frame
 	{117, 63, 0, 0},   // 82
 	}};
 
+	/// <summary>Returns the size and pivot of a button sheet frame; a zero rect for an out-of-range frame.</summary>
+	/// <tags>button sheet, frame geometry, hit area</tags>
 	constexpr rect rect_of(int frame)
 	{
 		return (frame >= 0 && static_cast<std::size_t>(frame) < rects.size()) ? rects[static_cast<std::size_t>(frame)] : rect{0, 0, 0, 0};

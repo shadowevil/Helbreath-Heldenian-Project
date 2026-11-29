@@ -191,7 +191,6 @@ enum class TouchEffectType : int16_t
 // Helper Functions
 //------------------------------------------------------------------------
 
-// Equipment slot display name
 constexpr const char* equip_pos_name(EquipPos pos)
 {
     switch (pos)
@@ -213,7 +212,6 @@ constexpr const char* equip_pos_name(EquipPos pos)
     }
 }
 
-// Check if equipment position is a weapon slot
 constexpr bool is_weapon_slot(EquipPos pos)
 {
     return pos == EquipPos::LeftHand ||
@@ -221,7 +219,6 @@ constexpr bool is_weapon_slot(EquipPos pos)
            pos == EquipPos::TwoHand;
 }
 
-// Check if equipment position is an armor slot
 constexpr bool is_armor_slot(EquipPos pos)
 {
     return pos == EquipPos::Head ||
@@ -233,7 +230,6 @@ constexpr bool is_armor_slot(EquipPos pos)
            pos == EquipPos::FullBody;
 }
 
-// Check if equipment position is an accessory slot
 constexpr bool is_accessory_slot(EquipPos pos)
 {
     return pos == EquipPos::Neck ||
@@ -241,7 +237,6 @@ constexpr bool is_accessory_slot(EquipPos pos)
            pos == EquipPos::LeftFinger;
 }
 
-// Check if item effect type is an attack type
 constexpr bool is_attack_effect_type(ItemEffectType type)
 {
     return type == ItemEffectType::Attack ||
@@ -252,7 +247,6 @@ constexpr bool is_attack_effect_type(ItemEffectType type)
            type == ItemEffectType::AttackSpecAbility;
 }
 
-// Check if item effect type is consumable (potion-like)
 constexpr bool is_consumable_effect_type(ItemEffectType type)
 {
     return type == ItemEffectType::HP ||

@@ -83,27 +83,31 @@ constexpr int illusion_movement = 4;
 class action_state
 {
 public:
-	// True while the budget timeline is at most allowance_ms (burst_allowance_ms, or attack_burst_allowance_ms for a
-	// swing) ahead of now. Read only.
+	/// <summary>True while the budget timeline is at most allowance_ms (burst_allowance_ms, or attack_burst_allowance_ms for a swing) ahead of now.</summary>
+	/// <tags>action budget, speed hack</tags>
 	[[nodiscard]] bool within_budget(uint32_t now, uint32_t allowance_ms) const;
 
-	// How far the budget timeline runs ahead of now, 0 when it is behind.
+	/// <summary>How far the budget timeline runs ahead of now, 0 when it is behind.</summary>
 	[[nodiscard]] uint32_t debt_ms(uint32_t now) const;
 
-	// Records an accepted action and charges cost_ms (capped at max_action_cost_ms) to the budget.
+	/// <summary>Records an accepted action and charges cost_ms (capped at max_action_cost_ms) to the budget.</summary>
+	/// <tags>action budget</tags>
+	/// <remarks>Any other action but a turn or a pickup ends the targeting the precast opened. The honest client sends neither a step nor a swing in between, but a click on its own tile picks up before it leaves targeting mode (client/game.cpp process_left_click); the release's tile check still holds. Any motion but a turn also cancels a teleport approval: the honest client stays idle on the tile between RequestTeleportAuth and RequestTeleport, because its input is blocked while the teleport runs.</remarks>
 	void begin(int action, uint32_t now, uint32_t cost_ms);
 
-	// Damage at `at` cut the current action short on the client: forgive the part of its charge after `at`.
-	// Only for an action the shared table marks interruptible (Magic) that started on real time with no carried
-	// debt; a booking that starts in the future (a queued, too-early request) is never forgiven.
+	/// <summary>Forgives the part of the current action's charge after time `at`, because damage cut the action short on the client.</summary>
+	/// <tags>action budget, magic</tags>
+	/// <remarks>Only for an action the shared table marks interruptible (Magic) that started on real time with no carried debt; a booking that starts in the future (a queued, too-early request) is never forgiven.</remarks>
 	void interrupt(uint32_t at);
 
-	// Records one timing refusal. True when the refusals add up to gross abuse (disconnect).
+	/// <summary>Records one timing refusal.</summary>
+	/// <tags>action budget, speed hack</tags>
+	/// <returns>True when the refusals add up to gross abuse (disconnect).</returns>
 	[[nodiscard]] bool record_violation(uint32_t now);
 
-	// The server sent a knockback toward dir: one more DamageMove request may follow within knockback_window_ms.
-	// The client steps toward dir or up to two turns either side of it (its path search), or the opposite way when
-	// it is under illusion movement (reversed: both ways are accepted).
+	/// <summary>Records a knockback the server sent toward dir, so one more DamageMove request may follow within knockback_window_ms.</summary>
+	/// <tags>knockback, illusion</tags>
+	/// <remarks>The client steps toward dir or up to two turns either side of it (its path search), or the opposite way when it is under illusion movement. The client decides the reversal when it plays the knockback, so when reversed both ways stay open, as the effect can end in between.</remarks>
 	void expect_knockback(hb::shared::direction::direction dir, bool reversed, uint32_t now);
 
 	enum class knockback_claim : uint8_t
@@ -113,12 +117,14 @@ public:
 		wrong_dir,     // pending, but dir is not a step the client could take for any of them
 	};
 
-	// Uses up the oldest pending knockback a DamageMove request toward dir fits. Under illusion movement now
-	// (reversed) each knockback's steps also count the opposite way.
+	/// <summary>Uses up the oldest pending knockback a DamageMove request toward dir fits.</summary>
+	/// <tags>knockback</tags>
+	/// <remarks>Under illusion movement now (reversed) each knockback's steps also count the opposite way.</remarks>
 	[[nodiscard]] knockback_claim take_knockback(hb::shared::direction::direction dir, bool reversed, uint32_t now);
 
-	// An accepted Magic motion (the precast) of spell magic_type, on map_index at (x, y): one spell release may follow
-	// it (HH-0270 H2). A later precast replaces it.
+	/// <summary>Records an accepted Magic motion (the precast) of spell magic_type on map_index at (x, y), so one spell release may follow it (HH-0270 H2).</summary>
+	/// <tags>magic, precast</tags>
+	/// <remarks>A later precast replaces it.</remarks>
 	void note_precast(int magic_type, char map_index, short x, short y);
 
 	enum class release_claim : uint8_t
@@ -130,23 +136,23 @@ public:
 		too_early,    // the shared action budget is past its burst allowance (as it would refuse the next motion)
 	};
 
-	// Uses up the pending precast for a release of magic_type made on map_index at (x, y). The release is bounded by
-	// the shared action budget, with the same burst allowance as the next motion, not by a floor of its own: the
-	// honest client sends it only once the cast lock has ended, so it passes for the reason the next motion does, and
-	// a lag stall that delivers precast and release together still fits the allowance. The client's targeting mode
-	// has no time limit, so neither has the precast.
+	/// <summary>Uses up the pending precast for a release of magic_type made on map_index at (x, y).</summary>
+	/// <tags>magic, precast</tags>
+	/// <remarks>The release is bounded by the shared action budget, with the same burst allowance as the next motion, not by a floor of its own: the honest client sends it only once the cast lock has ended, so it passes for the reason the next motion does, and a lag stall that delivers precast and release together still fits the allowance. The client's targeting mode has no time limit, so neither has the precast.</remarks>
 	[[nodiscard]] release_claim take_precast(int magic_type, uint32_t now, char map_index, short x, short y);
 
-	// RequestTeleportAuth approved a tile teleport for the player on map_index at (x, y) (HH-0274). One RequestTeleport
-	// may use it within teleport_approval_window_ms; any accepted motion but a turn (begin) cancels it.
+	/// <summary>Records that RequestTeleportAuth approved a tile teleport for the player on map_index at (x, y) (HH-0274).</summary>
+	/// <tags>teleport, approval</tags>
+	/// <remarks>One RequestTeleport may use it within teleport_approval_window_ms; any accepted motion but a turn (begin) cancels it.</remarks>
 	void note_teleport_approval(uint32_t now, char map_index, short x, short y);
 
-	// Uses up the pending approval for a RequestTeleport made on map_index at (x, y). False when there is none, it has
-	// expired, or the player is elsewhere. The honest client sends RequestTeleport only after TeleportApproved, once
-	// its fade-out ends (client/teleport_manager.cpp), and cannot move while it waits.
+	/// <summary>Uses up the pending approval for a RequestTeleport made on map_index at (x, y).</summary>
+	/// <tags>teleport, approval</tags>
+	/// <returns>False when there is none, it has expired, or the player is elsewhere.</returns>
+	/// <remarks>The honest client sends RequestTeleport only after TeleportApproved, once its fade-out ends (client/teleport_manager.cpp), and cannot move while it waits.</remarks>
 	[[nodiscard]] bool take_teleport_approval(uint32_t now, char map_index, short x, short y);
 
-	// This player's cap on refusal log lines.
+	/// <summary>This player's cap on refusal log lines.</summary>
 	hb::server::refusal_log_limiter& refusal_log() { return m_refusal_log; }
 
 	int current_action() const { return m_current_action; }
@@ -185,9 +191,9 @@ private:
 	pending_teleport m_teleport;
 	hb::server::refusal_log_limiter m_refusal_log;
 
-	// Drops the pending knockbacks whose window has passed.
+	/// <summary>Drops the pending knockbacks whose window has passed.</summary>
 	void expire_knockbacks(uint32_t now);
-	// Removes the pending knockback at index, keeping the rest oldest first.
+	/// <summary>Removes the pending knockback at index, keeping the rest oldest first.</summary>
 	void remove_knockback(std::size_t index);
 };
 

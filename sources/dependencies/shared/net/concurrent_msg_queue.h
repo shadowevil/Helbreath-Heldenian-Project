@@ -75,7 +75,8 @@ private:
 	static constexpr size_t MAX_QUEUE_SIZE = 100000;
 };
 
-// Thread-safe queue for accepted sockets
+/// <summary>Thread-safe queue for accepted sockets.</summary>
+/// <tags>network threads, accepted sockets</tags>
 template<typename T>
 class ConcurrentQueue {
 public:
@@ -111,7 +112,8 @@ private:
 	std::deque<T> m_queue;
 };
 
-// Error event from I/O threads
+/// <summary>Error event from I/O threads.</summary>
+/// <tags>network threads, socket error</tags>
 struct SocketErrorEvent {
 	int socket_index;
 	int error_code;

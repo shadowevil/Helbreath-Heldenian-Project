@@ -81,7 +81,6 @@ void DialogBox_Bank::draw_item_list(short sX, short sY, short size_x)
 		}
 	}
 
-	// Count total items for scrollbar
 	int total_lines = 0;
 	for (int i = 0; i < hb::shared::limits::MaxBankItems; i++)
 		if (player().m_bank_list[i] != 0) total_lines++;
@@ -120,7 +119,6 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 		put_aligned_string(sX + 70, sX + size_x, sY + loc, extra.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
-	// Level limit
 	if (cfg->m_level_requirement != 0) {
 		loc += 15;
 		auto buf = std::format("{}: {}", DRAW_DIALOGBOX_SHOP24, cfg->m_level_requirement);
@@ -140,7 +138,6 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 		put_aligned_string(sX + 70, sX + size_x, sY + loc, strReq.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
-	// draw item sprite
 	char item_color = item->m_instance.item_color;
 	auto bank_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 	if (item_color == 0) {
@@ -264,7 +261,6 @@ bool DialogBox_Bank::on_item_drop()
 		return false;
 	}
 
-	// Check if other dialogs are blocking
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))
 	{
 		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
@@ -288,7 +284,6 @@ bool DialogBox_Bank::on_item_drop()
 		return false;
 	}
 
-	// Stackable items - open quantity dialog
 	CItem* cfg = m_game->get_item_config(player().m_item_list[give.item_index]->m_id_num);
 	if (cfg == nullptr) {
 		return false;
@@ -310,7 +305,6 @@ bool DialogBox_Bank::on_item_drop()
 	}
 	else
 	{
-		// Single item - deposit directly
 		if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1))
 		{
 			add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);

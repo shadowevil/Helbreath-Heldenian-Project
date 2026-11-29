@@ -3,41 +3,45 @@
 #include "display_settings.h"
 #include <cstdint>
 
-// Maximum shortcuts matching game limits
 static const int MAX_SHORTCUTS = 5;
 static const int MAX_MAGIC_SLOT = 100;
 static const int MAX_SHORTCUT_SLOT = 200;
 
+/// <summary>Holds the player's persisted client settings (shortcuts, audio, display, interface options) and reads
+/// and writes them as settings.json. Setters mark the settings dirty and most save at once.</summary>
+/// <tags>settings, settings.json, persistence</tags>
 class config_manager
 {
 public:
 	static config_manager& get();
 
-	// Lifecycle
 	void initialize();
 	void shutdown();
 
-	// File operations - replaces registry-based read_settings/write_settings
 	bool load(const char* filename = "settings.json");
 	bool save(const char* filename = "settings.json");
-	// False when the file existed but could not be parsed: the values are partial, so start-up must not save
-	// (the first later save backs the original up to <file>.bak)
+
+	/// <summary>False when the file existed but could not be parsed: the values are partial, so start-up must
+	/// not save (the first later save backs the original up to &lt;file&gt;.bak).</summary>
+	/// <tags>settings, load failure, settings.json</tags>
 	bool is_loaded() const { return !m_load_failed; }
 
-	// Shortcuts - replaces registry storage
-	// Magic shortcut: -1 = none, 0-99 = valid slot
+	/// <summary>The magic shortcut slot: -1 none, 0-99 a spell slot.</summary>
+	/// <tags>shortcut, magic, hotkey</tags>
 	short get_magic_shortcut() const { return m_magic_shortcut; }
 	void set_magic_shortcut(short slot);
 
-	// Item/Skill shortcuts: -1 = none, 0-199 = valid slot
+	/// <summary>An item or skill shortcut (index 0-4): -1 none, 0-199 a slot; -1 for an index out of range.</summary>
+	/// <tags>shortcut, item, skill, hotkey</tags>
 	short get_shortcut(int index) const;
 	void set_shortcut(int index, short slot);
 
-	// Recent shortcut (runtime only, not persisted)
+	/// <summary>The most recently used shortcut slot; kept at runtime only and never saved.</summary>
 	short get_recent_shortcut() const { return m_recent_shortcut; }
 	void set_recent_shortcut(short slot) { m_recent_shortcut = slot; }
 
-	// Audio settings - adds persistence to existing runtime values
+	/// <summary>Audio volumes (0-100) and on/off switches for master, sound, music, ambient and UI.</summary>
+	/// <tags>audio, volume, mute</tags>
 	int get_master_volume() const { return m_master_volume; }
 	int get_sound_volume() const { return m_sound_volume; }
 	int get_music_volume() const { return m_music_volume; }
@@ -60,14 +64,15 @@ public:
 	void set_ambient_enabled(bool enabled);
 	void set_ui_enabled(bool enabled);
 
-	// The display model (window mode, resolution, refresh rate, vsync, aspect, windowed decoration).
-	// The window applies it (IWindow::apply_display_settings); this only persists it.
+	/// <summary>The display model (window mode, resolution, refresh rate, vsync, aspect, windowed
+	/// decoration). The window applies it (IWindow::apply_display_settings); this only persists it.</summary>
+	/// <tags>display, window mode, resolution, vsync, aspect</tags>
 	const hb::shared::render::display_settings& get_display_settings() const { return m_display; }
 	void set_display_settings(const hb::shared::render::display_settings& settings);
-	// The last fullscreen mode used (borderless when none): where Alt+Enter goes from windowed
+	/// <summary>The last fullscreen mode used (borderless when none): where Alt+Enter goes from windowed.</summary>
+	/// <tags>fullscreen, window mode, alt+enter</tags>
 	hb::shared::render::window_mode::type get_last_fullscreen_mode() const { return m_last_fullscreen_mode; }
 
-	// Display/Detail settings
 	bool is_show_fps_enabled() const { return m_show_fps; }
 	bool is_show_latency_enabled() const { return m_show_latency; }
 	int get_detail_level() const { return m_detail_level; }
@@ -80,43 +85,51 @@ public:
 	void set_dialog_transparency_enabled(bool enabled);
 	void set_running_mode_enabled(bool enabled);
 
-	// Mouse capture
 	bool is_mouse_capture_enabled() const { return m_capture_mouse; }
 	void set_mouse_capture_enabled(bool enabled);
 
-	// Tile grid overlay (simple dark lines)
+	/// <summary>The tile grid overlay: simple dark lines over the map.</summary>
+	/// <tags>tile grid, overlay, debug</tags>
 	bool is_tile_grid_enabled() const { return m_tile_grid; }
 	void set_tile_grid_enabled(bool enabled);
 
-	// Patching grid overlay (debug with zone colors)
+	/// <summary>The patching grid overlay: a debug grid coloured by zone.</summary>
+	/// <tags>patching grid, overlay, debug</tags>
 	bool is_patching_grid_enabled() const { return m_patching_grid; }
 	void set_patching_grid_enabled(bool enabled);
 
-	// Background FPS throttle: reduce rendering when window loses focus
+	/// <summary>Reduces rendering while the window has lost focus.</summary>
+	/// <tags>fps, throttle, background, focus</tags>
 	bool is_background_fps_throttle_enabled() const { return m_background_fps_throttle; }
 	void set_background_fps_throttle_enabled(bool enabled);
 
-	// Anti-aliasing strengths in percent, each one of render::aa_strength_steps (HH-0206); the renderer applies them
-	// (IRenderer::set_anti_aliasing), this only persists them
+	/// <summary>Anti-aliasing strengths in percent, each one of render::aa_strength_steps (HH-0206); the
+	/// renderer applies them (IRenderer::set_anti_aliasing), this only persists them.</summary>
+	/// <tags>anti-aliasing, world, ui, rendering</tags>
 	const hb::shared::render::anti_aliasing& get_anti_aliasing() const { return m_anti_aliasing; }
 	void set_anti_aliasing(const hb::shared::render::anti_aliasing& strengths);
 
-	// Reduced motion - disables camera shake effects
+	/// <summary>Reduced motion: turns off camera shake effects.</summary>
+	/// <tags>accessibility, camera shake, reduced motion</tags>
 	bool is_reduced_motion_enabled() const { return m_reduced_motion; }
 	void set_reduced_motion_enabled(bool enabled);
 
-	// Toggle to Chat - when ON (default), Enter required to start chat; when OFF, any printable key activates chat
+	/// <summary>Toggle to Chat: when on (the default), Enter is required to start chat; when off, any printable key
+	/// activates chat.</summary>
+	/// <tags>chat, input, keyboard</tags>
 	bool is_toggle_to_chat_enabled() const { return m_toggle_to_chat; }
 	void set_toggle_to_chat_enabled(bool enabled);
 
-	// Minimap zoom level (0=overview, 1-3=progressively closer)
+	/// <summary>The minimap zoom tier: 0 whole-map overview, then progressively closer tiers.</summary>
+	/// <tags>minimap, zoom</tags>
 	int get_minimap_zoom_level() const { return m_minimap_zoom_level; }
 	void set_minimap_zoom_level(int level);
 
-	// Quick Actions - always enabled (pickup during movement, 95% unlock, responsive stops)
+	/// <summary>Quick Actions are always on: pickup during movement, 95% action unlock and responsive stops.</summary>
+	/// <tags>quick actions, movement, pickup</tags>
 	bool is_quick_actions_enabled() const { return true; }
 
-	// Dirty flag - indicates unsaved changes
+	/// <summary>True while there are unsaved changes.</summary>
 	bool is_dirty() const { return m_dirty; }
 	void mark_clean() { m_dirty = false; }
 
@@ -129,12 +142,10 @@ private:
 	void set_defaults();
 	int clamp(int value, int min, int max);
 
-	// Shortcuts (matches m_magic_short_cut, m_short_cut[5], m_recent_short_cut)
 	short m_magic_shortcut;
 	short m_shortcuts[MAX_SHORTCUTS];
 	short m_recent_shortcut;
 
-	// Audio (matches m_cSoundVolume, m_cMusicVolume, m_bSoundStat, m_bMusicStat)
 	int m_master_volume;
 	int m_sound_volume;
 	int m_music_volume;
@@ -146,11 +157,9 @@ private:
 	bool m_ambient_enabled;
 	bool m_ui_enabled;
 
-	// Display model
 	hb::shared::render::display_settings m_display;
 	hb::shared::render::window_mode::type m_last_fullscreen_mode = hb::shared::render::window_mode::borderless_fullscreen;
 
-	// Display/Detail
 	bool m_show_fps;
 	bool m_show_latency;
 	int m_detail_level;
@@ -165,7 +174,6 @@ private:
 	bool m_toggle_to_chat;
 	int m_minimap_zoom_level;
 
-	// State
 	bool m_dirty;
 	bool m_initialized;
 	bool m_load_failed = false;      // the file existed but did not parse

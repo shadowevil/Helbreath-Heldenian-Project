@@ -12,7 +12,6 @@ inline bool rect_contains(const rect& r, int px, int py)
 	return px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h;
 }
 
-// Alignment enums
 namespace align {
 
 enum class horizontal { none, left, center, right };
@@ -22,7 +21,6 @@ enum class vertical { none, top, center, bottom };
 
 enum class flow_direction { none, horizontal, vertical };
 
-// Forward declaration
 class control;
 
 // Render handler type — set per-control by the game

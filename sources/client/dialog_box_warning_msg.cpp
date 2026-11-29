@@ -24,7 +24,6 @@ void DialogBox_WarningMsg::on_draw()
 	put_string(sX + 30, sY + 92, DEF_MSG_WARNING4, hb::client::dialog_text::role::warning);
 	put_string(sX + 30, sY + 110, DEF_MSG_WARNING5, hb::client::dialog_text::role::warning);
 
-	// OK button
 	if (mouse_in(btn_ok))
 		draw_text_button(sX + 122, sY + 127, 1);
 	else
@@ -33,7 +32,6 @@ void DialogBox_WarningMsg::on_draw()
 
 bool DialogBox_WarningMsg::on_click()
 {
-	// OK button click
 	if (mouse_in(btn_ok))
 	{
 		disable_this_dialog();

@@ -1,7 +1,4 @@
-// item_sprite_metadata.h: Atlas-based item sprite metadata manager
-//
-// Loads ItemSpriteMetadata.json and provides display_id → frame index lookups
-// for the unified items/item_atlas sprite sheets.
+// Atlas-based item sprite metadata: display_id to frame index lookups for the items/item_atlas sheets, loaded from ItemSpriteMetadata.json.
 
 #pragma once
 
@@ -16,7 +13,6 @@ namespace item_atlas
 	constexpr int pack = 2;
 }
 
-// Equipment type classification for equippable items
 namespace equip_type
 {
 	enum type : int8_t
@@ -66,7 +62,7 @@ public:
 	bool has(int16_t display_id) const;
 	size_t count() const { return m_entries.size(); }
 
-	// Iterate over all equippable entries (for equipment sprite loading)
+	/// <summary>Calls fn for every equippable entry; used when loading equipment sprites.</summary>
 	template<typename Func>
 	void for_each_equippable(Func&& fn) const {
 		for (const auto& [id, entry] : m_entries) {

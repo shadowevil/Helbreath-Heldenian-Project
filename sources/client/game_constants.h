@@ -33,18 +33,15 @@ namespace input_config {
     constexpr int double_click_tolerance = 4;
 }
 
-// CursorStatus enum is defined in cursor_target.h
 
 enum class ServerType : uint8_t {
     Game = 1,
     Log  = 2
 };
 
-// hb::shared::limits::MaxMagicType and hb::shared::limits::MaxSkillType are defined in net_constants.h (shared)
 
-// Pixel height per NPC/entity type for vertical effect offset positioning.
-// Indexed by hb::shared::owner type ID. Used by effect code to place hit
-// particles, auras, and arrows at the correct height on each sprite.
+/// <summary>Pixel height per owner type, indexed by owner type id: where effects place hit particles, auras and arrows vertically on each sprite.</summary>
+/// <tags>effect offset, particles, aura, arrow, npc</tags>
 namespace entity_visual
 {
 	inline constexpr int attacker_height[] = {

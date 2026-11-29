@@ -23,12 +23,18 @@ public:
 	cursor_art();
 	~cursor_art();
 
-	// Loads the sheet and table; logs and returns false on failure (draw() then always returns false)
+	/// <summary>Loads the sheet and frame table; logs and returns false on failure, after which draw() always
+	/// returns false.</summary>
+	/// <tags>high-resolution art, sprite sheet</tags>
 	bool load(hb::shared::render::IRenderer& renderer, const std::string& png_path, const std::string& json_path);
+
+	/// <summary>Frees the sheet and the frame table.</summary>
 	void unload();
 	bool is_loaded() const { return m_texture != nullptr; }
 
-	// Draw frame with its hotspot at (x, y) in logical units; false when the frame has no HQ art
+	/// <summary>Draws a frame with its hotspot at (x, y) in logical units; returns false when the frame has no HQ
+	/// art.</summary>
+	/// <tags>high-resolution art, hotspot</tags>
 	bool draw(hb::shared::render::IRenderer& renderer, int frame, int x, int y) const;
 
 private:

@@ -44,19 +44,15 @@ void DialogBox_NpcActionQuery::DrawMode0_NpcMenu(short sX, short sY)
 	}
 
 	if (m_action_type == 25) {
-		// OFFER
 		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY13, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 	else if (m_action_type == 20) {
-		// WITHDRAW
 		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY17, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 	else if (m_action_type == 19) {
-		// LEARN
 		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY19, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 	else {
-		// TRADE
 		draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY21, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 	}
 
@@ -155,10 +151,8 @@ void DialogBox_NpcActionQuery::DrawMode5_ShopWithSell(short sX, short sY)
 		draw_highlighted_text(sX + 155, sY + 22, DRAW_DIALOGBOX_NPCACTION_QUERY49, mouse_x, mouse_y, sX + 155, sX + 210, sY + 22, sY + 37);
 	}
 
-	// Trade
 	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY21, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
-	// Sell
 	draw_highlighted_text(sX + 28 + 75, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY39, mouse_x, mouse_y, sX + 25 + 79, sX + 80 + 75, sY + 55, sY + 70);
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcTalk) == false) {
@@ -318,7 +312,6 @@ bool DialogBox_NpcActionQuery::on_click()
 	{
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
 		if ((mouse_x > sX + 25) && (mouse_x < sX + 100) && (mouse_y > sY + 55) && (mouse_y < sY + 70)) {
-			// Can't sell gold
 			if (player().m_item_list[m_item_index]->m_id_num == ItemId::Gold)
 			{
 				add_event_list(BITEMDROP_SELLLIST2, 10);
@@ -501,7 +494,6 @@ bool DialogBox_NpcActionQuery::on_click()
 			disable_this_dialog();
 			return true;
 		}
-		// Repair All
 		if ((mouse_x > sX + 155) && (mouse_x < sX + 210) && (mouse_y > sY + 22) && (mouse_y < sY + 37)) {
 			if (m_action_type == 24) {
 				send_game_packet(hb::net::make_common_command(CommonType::ReqRepairAll, player().m_player_x, player().m_player_y));

@@ -49,7 +49,6 @@ void Screen_Splash::on_initialize()
         { "ShadowEvil - Primary Code Contributor", {} }
     }};
 
-    // CControls setup — alignment for credit positioning
     constexpr int line_height = 16;
     m_controls.set_screen_size(LOGICAL_WIDTH(), LOGICAL_HEIGHT());
 
@@ -70,7 +69,6 @@ void Screen_Splash::on_initialize()
 
     for (int i = 0; i < NUM_CONTRIBUTORS; i++)
     {
-        // Credit name label — centered, 36px from bottom
         auto* name_lbl = m_controls.add<cc::label>(LBL_CREDIT_NAME_0 + i,
             cc::rect{0, 0, LOGICAL_WIDTH(), line_height}, m_credits[i].displayLine.c_str());
         name_lbl->set_horizontal_alignment(cc::align::horizontal::center);
@@ -80,7 +78,6 @@ void Screen_Splash::on_initialize()
             credit_renderer(c, GameColors::UIWhite);
         });
 
-        // Credit URL label — centered, 20px from bottom
         if (!m_credits[i].url.empty())
         {
             auto* url_lbl = m_controls.add<cc::label>(LBL_CREDIT_URL_0 + i,
@@ -111,7 +108,6 @@ void Screen_Splash::on_update()
         return;
     }
 
-    // Update credit opacity based on elapsed time
     for (int i = 0; i < NUM_CONTRIBUTORS; i++)
     {
         float alpha = get_contributor_alpha(elapsed, i);
@@ -128,30 +124,24 @@ float Screen_Splash::get_contributor_alpha(uint32_t elapsedMs, int contributorIn
     uint32_t endTime = startTime + TIME_PER_CONTRIBUTOR_MS;
     bool last_contributor = (contributorIndex == NUM_CONTRIBUTORS - 1);
 
-    // Before this contributor's time
     if (elapsedMs < startTime)
         return 0.0f;
 
-    // After this contributor's time (except last one stays visible)
     if (elapsedMs >= endTime && !last_contributor)
         return 0.0f;
 
     uint32_t timeInSlot = elapsedMs - startTime;
 
-    // Fade in during first FADE_DURATION_MS
     if (timeInSlot < FADE_DURATION_MS)
         return static_cast<float>(timeInSlot) / FADE_DURATION_MS;
 
-    // Last contributor doesn't fade out
     if (last_contributor)
         return 1.0f;
 
-    // Fade out during last FADE_DURATION_MS
     uint32_t timeUntilEnd = endTime - elapsedMs;
     if (timeUntilEnd < FADE_DURATION_MS)
         return static_cast<float>(timeUntilEnd) / FADE_DURATION_MS;
 
-    // Fully visible in the middle
     return 1.0f;
 }
 

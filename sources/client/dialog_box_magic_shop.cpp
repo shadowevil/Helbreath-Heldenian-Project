@@ -40,7 +40,6 @@ void DialogBox_MagicShop::on_draw()
 		kit.piece("magic_circle", hb::client::kit_point{55, 61});
 	}
 
-	// Mouse wheel scrolling - read and consume input directly
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::MagicShop)
 	{
 		short wheel_delta = hb::shared::input::get_mouse_wheel_delta();
@@ -60,7 +59,6 @@ void DialogBox_MagicShop::on_draw()
 	if (m_page > 9)
 		m_page = 0;
 
-	// Column headers
 	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 60 - 17, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP11, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Spell Name"
 	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 232 - 20, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Req.Int"
 	hb::shared::text::draw_text(GameFont::Default, sX - 20 + 270, sY - 35 + 90, DRAW_DIALOGBOX_MAGICSHOP13, hb::client::dialog_text::style(hb::client::dialog_text::role::label)); // "Cost"
@@ -111,10 +109,8 @@ void DialogBox_MagicShop::draw_page_indicator(short sX, short sY)
 {
 	uint32_t time = m_game->m_cur_time;
 
-	// draw page number strip
 	m_game->m_sprite[InterfaceMagicNumerals]->draw(sX + 55, sY + 250, 19);
 
-	// Highlight current page
 	short view = m_page;
 	switch (view)
 	{

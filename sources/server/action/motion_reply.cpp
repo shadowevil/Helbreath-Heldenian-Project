@@ -20,7 +20,7 @@ namespace
 	namespace act = hb::shared::action;
 	namespace sock = hb::shared::net::socket;
 
-	// Sends one reply to client_h; a socket failure disconnects it.
+	/// <summary>Sends one reply to client_h; a socket failure disconnects it.</summary>
 	bool send_or_drop(CGame& game, int client_h, char* data, std::size_t size)
 	{
 		switch (game.m_client_list[client_h]->m_socket->send_msg(data, size))
@@ -90,7 +90,6 @@ bool reject_step(CGame& game, int client_h, std::uint16_t seq, act::motion_rejec
 	{
 		return false;
 	}
-	// locobans: the clients near the player, the owner included, redraw it on its tile.
 	game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, act::Type::NullAction, 0, 0, 0);
 	return true;
 }

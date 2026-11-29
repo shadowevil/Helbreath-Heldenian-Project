@@ -17,13 +17,10 @@ namespace {
     FocusedObject s_focusedObject;
     int s_bestHitY = -99999;  // Depth sorting - higher Y = closer
 
-    // Ground item state
     bool s_overGroundItem = false;
 
-    // Cursor state
     cursor_type s_cursorType = cursor_type::arrow;
 
-    // Grab cursor animation
     int64_t s_grabAnimTime = 0;
     bool s_grabAnimOpen = true;
 
@@ -52,24 +49,17 @@ namespace {
     CursorStatus s_cursorStatus = CursorStatus::Null;
 }
 
-//-----------------------------------------------------------------------------
-// Frame Lifecycle
-//-----------------------------------------------------------------------------
-
 void CursorTarget::begin_frame(int mouse_x, int mouse_y)
 {
-    // Cache mouse position in world-target units: every hit test here is against world draws
     s_mouseX = mouse_x;
     s_mouseY = mouse_y;
 
-    // reset focus state
     s_focusedObject = FocusedObject{};
     s_bestHitY = -99999;
 
-    // reset ground item state
     s_overGroundItem = false;
 
-    // reset cursor (will be determined in end_frame)
+    // Decided in end_frame
     s_cursorType = cursor_type::arrow;
 }
 
@@ -78,9 +68,9 @@ void CursorTarget::end_frame(EntityRelationship relationship, int commandType, b
     auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 
-    // Check pointing mode FIRST - spell/item targeting takes priority over ground items
+    // Pointing mode comes first: spell/item targeting takes priority over ground items
     if (get_pointing_mode) {
-        // Spell targeting mode (100-199) - takes priority over everything
+        // Spell targeting (100-199)
         if (commandType >= 100 && commandType < 200) {
             if (commandAvailable) {
                 if (s_focusedObject.m_valid && IsHostile(relationship))
@@ -93,7 +83,7 @@ void CursorTarget::end_frame(EntityRelationship relationship, int commandType, b
             return;
         }
 
-        // Item use mode (0-49) — ping-pong animation: 9 → 10 → 11 → 10 → 9 ...
+        // Item use (0-49), with the ping-pong animation
         if (commandType >= 0 && commandType < 50) {
             if (now - s_itemTargetAnimTime > 200) {
                 s_itemTargetAnimTime = now;
@@ -104,7 +94,7 @@ void CursorTarget::end_frame(EntityRelationship relationship, int commandType, b
         }
     }
 
-    // Entity focus takes priority — mobs/NPCs/players over ground items
+    // Mobs, NPCs and players win over ground items
     if (s_focusedObject.m_valid) {
         if (IsHostile(relationship) || hb::shared::input::is_ctrl_down())
             s_cursorType = cursor_type::attack;
@@ -113,7 +103,6 @@ void CursorTarget::end_frame(EntityRelationship relationship, int commandType, b
         return;
     }
 
-    // Ground item cursor — only when no entity is focused on the tile
     if (s_overGroundItem) {
         if (now - s_grabAnimTime > 200) {
             s_grabAnimTime = now;
@@ -124,32 +113,24 @@ void CursorTarget::end_frame(EntityRelationship relationship, int commandType, b
         return;
     }
 
-    // Default
     s_cursorType = cursor_type::arrow;
 }
 
-//-----------------------------------------------------------------------------
-// Object Testing
-//-----------------------------------------------------------------------------
-
 void CursorTarget::test_object(const hb::shared::sprite::BoundRect& bounds, const TargetObjectInfo& info, int screenY, int maxScreenY)
 {
-    // Skip invalid bounds
     if (bounds.top == -1) return;
 
-    // Skip if mouse is below the valid targeting area (UI region)
+    // Below the targeting area is the UI region
     if (s_mouseY > maxScreenY) return;
 
-    // Hit test - check if mouse is within sprite bounds
-    // Note: Original code used < and > exclusively, not <= and >=
+    // The original used < and > exclusively, not <= and >=
     if (s_mouseX > bounds.left && s_mouseX < bounds.right &&
         s_mouseY > bounds.top && s_mouseY < bounds.bottom) {
 
-        // Y-depth sorting: higher screenY = closer to camera = higher priority
+        // Higher screenY is closer to the camera, so it wins
         if (screenY < s_bestHitY) return;
         s_bestHitY = screenY;
 
-        // Copy info to focused object
         s_focusedObject.m_valid = true;
         s_focusedObject.m_object_id = info.m_object_id;
         s_focusedObject.m_map_x = info.m_map_x;
@@ -167,7 +148,6 @@ void CursorTarget::test_object(const hb::shared::sprite::BoundRect& bounds, cons
         s_focusedObject.m_appearance = info.m_appearance;
         s_focusedObject.m_status = info.m_status;
 
-        // Copy name
         if (info.m_name) {
             s_focusedObject.m_name = info.m_name;
         }
@@ -176,10 +156,8 @@ void CursorTarget::test_object(const hb::shared::sprite::BoundRect& bounds, cons
 
 void CursorTarget::test_ground_item(int screenX, int screenY, int maxScreenY)
 {
-    // Skip if mouse is below the valid targeting area
     if (s_mouseY > maxScreenY) return;
 
-    // Check circular proximity (13px radius)
     if (point_in_circle(s_mouseX, s_mouseY, screenX, screenY, 13)) {
         s_overGroundItem = true;
     }
@@ -187,17 +165,14 @@ void CursorTarget::test_ground_item(int screenX, int screenY, int maxScreenY)
 
 void CursorTarget::test_dynamic_object(const hb::shared::sprite::BoundRect& bounds, short mapX, short mapY, int maxScreenY)
 {
-    // Skip invalid bounds
     if (bounds.top == -1) return;
 
-    // Skip if mouse is below the valid targeting area
     if (s_mouseY > maxScreenY) return;
 
-    // Hit test
     if (s_mouseX > bounds.left && s_mouseX < bounds.right &&
         s_mouseY > bounds.top && s_mouseY < bounds.bottom) {
 
-        // Dynamic objects (minerals) set focus without full object info
+        // Set focus without full object info
         s_focusedObject.m_valid = true;
         s_focusedObject.m_map_x = mapX;
         s_focusedObject.m_map_y = mapY;

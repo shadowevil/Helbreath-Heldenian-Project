@@ -1,7 +1,5 @@
 // screen_select_character.h: Select Character Screen Class
-//
 // Handles character selection, navigation to creation/password screens.
-//
 // The art is the HD sheet (HH-0108): interface/front_end/character_select.png, a 1920x1080 backdrop cover-fit
 // like the other front-end screens, plus the normal and selected slot cards beside it.
 
@@ -69,7 +67,6 @@ private:
     void render_tooltip_text();
     void render_account_info();
 
-    // CControls
     cc::control_collection m_controls;
     int m_last_clicked_slot = -1;
     uint32_t m_last_click_time = 0;
@@ -80,7 +77,6 @@ private:
     // Double-click window for slot activation
     static constexpr uint32_t DOUBLE_CLICK_MS = 400;
 
-    // Animation timer
     uint32_t m_dwSelCharCTime;
 
     // HD art and this frame's cover fit
@@ -90,7 +86,6 @@ private:
     // Top-left of each menu button's face (UI), placed on the HD plank by update_layout
     std::array<cc::point, 5> m_button_face{};
 
-    // Control IDs
     static constexpr int SLOT_1 = 1;
     static constexpr int SLOT_2 = 2;
     static constexpr int SLOT_3 = 3;

@@ -32,19 +32,16 @@ void Overlay_Connecting::on_update()
     {
         if (elapsed > 7000)
         {
-            // Close sockets
             m_game->login_link().close();
             m_game->game_link().close();
 
             m_game->m_is_server_changing = false;
 
-            // clear overlay - base screen (Login, SelectCharacter, etc.) will be revealed
             clear_overlay();
             return;
         }
     }
 
-    // Animation frame updates (for cursor/menu animations)
     if ((time - m_dwAnimTime) > 100)
     {
         m_game->m_menu_frame++;
@@ -69,14 +66,11 @@ void Overlay_Connecting::on_render()
     uint32_t elapsed = time - m_dwStartTime;
 
     int dlgX, dlgY;
-    // countdown heading
     const std::string txt = std::format("Connecting to Server... {:3}Sec", elapsed / 1000);
     draw_centered_notice_frame(dlgX, dlgY, txt, 72);
 
-    // Show appropriate message based on elapsed time
     if (elapsed > 7000)
     {
-        // Show ESC hint after 7 seconds
         put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 100, UPDATE_SCREEN_ON_CONNECTING1);
         put_aligned_string(dlgX + 18, dlgX + 301, dlgY + 115, UPDATE_SCREEN_ON_CONNECTING2);
     }

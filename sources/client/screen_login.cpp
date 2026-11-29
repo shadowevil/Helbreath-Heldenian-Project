@@ -130,7 +130,6 @@ void Screen_Login::on_initialize()
     m_controls.set_enter_advances_focus(true);
     m_controls.set_default_button(BTN_LOGIN);
 
-    // Clipboard provider (via engine abstraction)
     m_controls.set_clipboard_provider(
         [] { return hb::shared::input::get_clipboard_text(); },
         [](const std::string& s) { hb::shared::input::set_clipboard_text(s); }
@@ -147,7 +146,6 @@ void Screen_Login::on_initialize()
             hb::shared::text::TextStyle::with_shadow(GameColors::InputInvalid).with_alpha(m_plate_alpha));
     };
 
-    // === Textboxes ===
     auto* tb_name = m_controls.add<cc::textbox>(TXT_NAME, cc::rect{0, 0, 1, 1}, 11);
     tb_name->set_character_filter(hb::client::username_allowed_chars);
     tb_name->set_validator([](const std::string& s) {
@@ -163,7 +161,6 @@ void Screen_Login::on_initialize()
     });
     tb_password->set_render_handler(textbox_renderer);
 
-    // === Buttons ===
     // The buttons are hit areas over their labels; the labels and glows are drawn in on_render
     auto* btn_login = m_controls.add<cc::button>(BTN_LOGIN, cc::rect{0, 0, 1, 1});
     btn_login->set_on_click([this](int) { submit_login(); });
@@ -266,7 +263,6 @@ void Screen_Login::submit_login()
     m_game->m_account_name = tb_name->text().c_str();
     m_game->m_account_password = tb_pass->text().c_str();
 
-    // Build login packet for deferred send after connection establishes
     hb::net::LoginRequest req{};
     req.header.msg_id = MsgId::request_login;
     req.header.msg_type = 0;
@@ -354,7 +350,6 @@ void Screen_Login::on_render()
 	if (alpha > 0.0f)
 		draw_plate(alpha);
 
-	// Controls (textbox values; the buttons draw nothing of their own)
 	m_controls.render();
 
 	draw_version();
@@ -370,7 +365,6 @@ void Screen_Login::draw_plate(float alpha)
 			m_fit.x(plate_art_x), m_fit.y(plate_art_y), plate_w * m_fit.scale, plate_h * m_fit.scale, alpha);
 	}
 
-	// Kit inset fields at the original textbox rects
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	for (int i = 0; i < 2; i++)
 	{
@@ -396,7 +390,6 @@ void Screen_Login::draw_plate(float alpha)
 			labels[i].where, label_gold, alpha, shadow, glow);
 	}
 
-	// Help text in the default font
 	const auto help_style = hb::shared::text::TextStyle::with_shadow(help_color).with_alpha(alpha);
 	const int x = static_cast<int>(std::lround(m_fit.x(plate_art_x + help_x * panel_scale)));
 	for (std::size_t i = 0; i < help_lines.size(); i++)

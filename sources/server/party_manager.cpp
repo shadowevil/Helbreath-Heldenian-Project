@@ -31,21 +31,18 @@ int PartyManager::create_new_party_id(char* master_name)
 {
 	int party_id;
 
-	// ??? PartyMaster? ????? ?? 
 	for(int i = 1; i < hb::server::party::MaxParty; i++)
 		if ((m_member_name_list[i].m_party_id != 0) && (hb_stricmp(m_member_name_list[i].m_name, master_name) == 0)) return 0;
 
 	party_id = 0;
 	for(int i = 1; i < hb::server::party::MaxParty; i++)
 		if (m_member_num_list[i] == 0) {
-			// Party ID? i, ??? ??
 			party_id = i;
 			m_member_num_list[party_id]++;
 			break;
 		}
 
 	if (party_id == 0) return 0;
-	// ?? ??? ????.
 	for(int i = 1; i < hb::server::party::MaxParty; i++)
 		if (m_member_name_list[i].m_party_id == 0) {
 			m_member_name_list[i].m_party_id = party_id;
@@ -53,7 +50,6 @@ int PartyManager::create_new_party_id(char* master_name)
 			strcpy(m_member_name_list[i].m_name, master_name);
 			m_member_name_list[i].m_index = 1;
 
-			//testcode
 			hb::logger::log("New party(ID:{} Master:{})", party_id, master_name);
 
 			return party_id;
@@ -79,7 +75,6 @@ bool PartyManager::delete_party(int party_id)
 			flag = true;
 		}
 
-	// Notify game server about party deletion
 	std::memset(data, 0, sizeof(data));
 	hb::net::PartyOpResultDelete delResult{};
 	delResult.op_type = 2;
@@ -87,7 +82,6 @@ bool PartyManager::delete_party(int party_id)
 	std::memcpy(data, &delResult, sizeof(delResult));
 	m_game->party_operation_result_handler(data);
 
-	//testcode
 	hb::logger::log("Delete party(ID:{})", party_id);
 
 	return flag;
@@ -99,7 +93,6 @@ bool PartyManager::add_member(int party_id, char* member_name)
 
 	if (m_member_num_list[party_id] >= hb::server::party::MaxPartyMember) return false;
 
-	// ?? ??? ?? ???? ??
 	for(int i = 1; i < hb::server::party::MaxParty; i++)
 		if ((m_member_name_list[i].m_party_id != 0) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0))
 		{
@@ -109,9 +102,8 @@ bool PartyManager::add_member(int party_id, char* member_name)
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 
 			m_member_num_list[party_id]--;
-			if (m_member_num_list[party_id] <= 1) delete_party(party_id); // ???? 1?? ??? ?? ??
+			if (m_member_num_list[party_id] <= 1) delete_party(party_id);
 		}
-	//		return false;
 
 	for(int i = 1; i < hb::server::party::MaxParty; i++)
 		if (m_member_name_list[i].m_party_id == 0) {
@@ -122,7 +114,6 @@ bool PartyManager::add_member(int party_id, char* member_name)
 			strcpy(m_member_name_list[i].m_name, member_name);
 			m_member_num_list[party_id]++;
 
-			//testcode
 			hb::logger::log("Add Member: PartyID:{} Name:{}", party_id, member_name);
 			return true;
 		}
@@ -143,9 +134,8 @@ bool PartyManager::remove_member(int party_id, char* member_name)
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 
 			m_member_num_list[party_id]--;
-			if (m_member_num_list[party_id] <= 1) delete_party(party_id); // ???? 1?? ??? ?? ?? 
+			if (m_member_num_list[party_id] <= 1) delete_party(party_id);
 
-			//testcode
 			hb::logger::log("Remove Member: PartyID:{} Name:{}", party_id, member_name);
 			return true;
 		}
@@ -163,7 +153,6 @@ bool PartyManager::check_party_member(int gsch, int party_id, char* name)
 			return true;
 		}
 
-	// Member not found — notify game server to remove
 	hb::net::PartyOpCreateRequest req{};
 	req.op_type = 3;
 	req.client_h = static_cast<uint16_t>(gsch);
@@ -204,7 +193,6 @@ void PartyManager::game_server_down()
 
 	for(int i = 0; i < hb::server::party::MaxParty; i++)
 		if (m_member_name_list[i].m_index == 1) {
-			//testcode
 			hb::logger::log("Removing party member '{}' (server shutdown)", m_member_name_list[i].m_name);
 
 			m_member_num_list[m_member_name_list[i].m_party_id]--;

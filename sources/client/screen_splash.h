@@ -1,5 +1,4 @@
 // screen_splash.h: Splash Screen Interface
-//
 // Displays a splash screen before loading. Transitions to loading
 // screen after 10 seconds. Shows contributors one at a time with fade effects.
 

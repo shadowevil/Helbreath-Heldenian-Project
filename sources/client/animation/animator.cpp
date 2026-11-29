@@ -124,9 +124,11 @@ bool animator::update(uint32_t now, const play_modifiers& modifiers)
 	return m_frames_advanced > 0;
 }
 
-// Whether the last update crossed the frame. On a looping clip update() drops whole cycles before counting, so a
-// cycle's worth of frames is never reported as crossed: a frame event on a looping clip can be skipped when one update
-// spans more than a cycle. No clip loops today; revisit this (count the dropped cycles) before one does.
+/// <summary>Whether the last update crossed the frame. On a looping clip update() drops whole cycles
+/// before counting, so a cycle's worth of frames is never reported as crossed: a frame event on a
+/// looping clip can be skipped when one update spans more than a cycle.</summary>
+/// <tags>frame event, loop</tags>
+/// <remarks>No clip loops today; revisit this (count the dropped cycles) before one does.</remarks>
 bool animator::crossed(int frame) const
 {
 	if (m_frames_advanced == 0)

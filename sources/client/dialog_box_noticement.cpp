@@ -29,7 +29,6 @@ void DialogBox_Noticement::on_draw()
 	short sY = static_cast<short>((LOGICAL_HEIGHT() - size.y) / 2);
 	short size_x = static_cast<short>(size.x);
 
-	// Update stored position for click handling
 	m_x = sX;
 	m_y = sY;
 	m_size_x = size_x;
@@ -58,7 +57,6 @@ void DialogBox_Noticement::on_draw()
 
 	draw_kit_notice_frame(m_game->get_panel_kit(), sX, sY, title, 38);
 
-	// Custom message or default warning (word-wrapped)
 	int msg_y = sY + 52;
 	int msg_height = m_size_y - 52 - 40; // Leave room for OK button
 
@@ -73,7 +71,6 @@ void DialogBox_Noticement::on_draw()
 			DRAW_DIALOGBOX_NOTICEMSG1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), Align::TopCenter);
 	}
 
-	// OK button
 	if (mouse_in(btn_ok))
 		draw_text_button(sX + 210, sY + 127, 1);
 	else
@@ -82,7 +79,6 @@ void DialogBox_Noticement::on_draw()
 
 bool DialogBox_Noticement::on_click()
 {
-	// OK button
 	if (mouse_in(btn_ok))
 	{
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

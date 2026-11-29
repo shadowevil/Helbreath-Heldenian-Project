@@ -14,7 +14,8 @@ namespace hb::shared::util
 {
 	inline constexpr std::chrono::microseconds spin_window{2000};
 
-	// Returns the time spent spinning (zero when the sleep itself overshot the deadline)
+	/// <summary>Returns the time spent spinning (zero when the sleep itself overshot the deadline).</summary>
+	/// <tags>frame pacing, cpu spin, fps cap</tags>
 	inline std::chrono::steady_clock::duration precise_sleep_until(std::chrono::steady_clock::time_point deadline)
 	{
 		using clock = std::chrono::steady_clock;

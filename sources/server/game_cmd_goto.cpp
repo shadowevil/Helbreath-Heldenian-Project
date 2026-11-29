@@ -5,6 +5,8 @@
 #include <cstdio>
 
 using namespace hb::shared::net;
+/// <summary>Teleports the GM next to the named player: to the live position when the player is online, otherwise to the last-logout position stored in the player database.</summary>
+/// <tags>gm command, teleport, offline player</tags>
 bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 {
 	if (game->m_client_list[client_h] == nullptr)
@@ -16,7 +18,6 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Try online first
 	int target_h = game->find_client_by_name(args);
 	if (target_h != 0 && game->m_client_list[target_h] != nullptr)
 	{
@@ -34,7 +35,6 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	// Offline path: look up last-logout position from DB
 	char account_name[12];
 	std::memset(account_name, 0, sizeof(account_name));
 	if (!resolve_character_to_account(args, account_name, sizeof(account_name)))

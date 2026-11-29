@@ -9,27 +9,20 @@
 #include "log.h"
 #include "agent_journal.h"
 
-// ============== Singleton ==============
-
 GameModeManager& GameModeManager::get()
 {
     static GameModeManager instance;
     return instance;
 }
 
-// ============== Constructor/Destructor ==============
-
 GameModeManager::GameModeManager()
 {
-    // Default initialization - actual setup happens in initialize_impl
 }
 
 GameModeManager::~GameModeManager()
 {
     shutdown_impl();
 }
-
-// ============== Initialization ==============
 
 void GameModeManager::initialize_impl(CGame* game)
 {
@@ -39,11 +32,9 @@ void GameModeManager::initialize_impl(CGame* game)
 
 void GameModeManager::shutdown_impl()
 {
-    // clear overlay first
     clear_overlay_impl();
     m_dying_overlay.reset();
 
-    // Ensure screen is properly uninitialized before destruction
     if (m_pCurrentScreen)
     {
         m_pCurrentScreen->on_uninitialize();
@@ -52,8 +43,6 @@ void GameModeManager::shutdown_impl()
     m_pendingScreenFactory = nullptr;
     m_game = nullptr;
 }
-
-// ============== Overlay Implementation ==============
 
 void GameModeManager::clear_overlay_impl()
 {
@@ -81,8 +70,6 @@ void GameModeManager::agent_note_overlay(bool opened)
 }
 #endif
 
-// ============== Frame update ==============
-
 void GameModeManager::update_impl()
 {
     if (m_transitionState == TransitionState::None)
@@ -96,17 +83,14 @@ void GameModeManager::update_impl()
         m_transitionTime += dt;
         if (m_transitionTime >= m_config.fade_out_duration)
         {
-            // Fade-out complete, enter switching phase
             m_transitionState = TransitionState::Switching;
             m_transitionTime = 0.0f;
         }
         break;
 
     case TransitionState::Switching:
-        // Perform the actual screen switch at full opacity
         apply_screen_change();
 
-        // Begin fade-in
         m_transitionState = TransitionState::FadeIn;
         m_transitionTime = 0.0f;
         break;
@@ -115,7 +99,6 @@ void GameModeManager::update_impl()
         m_transitionTime += dt;
         if (m_transitionTime >= m_config.fade_in_duration)
         {
-            // Transition complete
             m_transitionState = TransitionState::None;
             m_transitionTime = 0.0f;
 #ifdef DEF_CLAUDE_TESTING
@@ -128,37 +111,29 @@ void GameModeManager::update_impl()
         break;
 
     case TransitionState::None:
-        // Should not reach here, but handle it gracefully
         break;
     }
 }
 
-// ============== Screen update/render ==============
-
 void GameModeManager::update_screens_impl()
 {
-    // Skip during switching phase (screen is being replaced)
     if (m_transitionState == TransitionState::Switching)
         return;
 
     bool transitioning = (m_transitionState != TransitionState::None);
 
-    // Suppress input for base screen during transitions or when overlay is active
     if (transitioning || m_pActiveOverlay || m_input_swallowed)
     {
         hb::shared::input::set_suppressed(true);
     }
 
-    // update base screen (input suppressed if transitioning or overlay active)
     if (m_pCurrentScreen)
     {
         m_pCurrentScreen->on_update();
     }
 
-    // Always restore input before overlay update
     hb::shared::input::set_suppressed(false);
 
-    // update overlay (receives input only when not transitioning)
     if (m_pActiveOverlay && !transitioning)
     {
         hb::shared::input::set_suppressed(m_input_swallowed);
@@ -166,20 +141,17 @@ void GameModeManager::update_screens_impl()
         hb::shared::input::set_suppressed(false);
     }
 
-    // Destroy overlay that was cleared during this frame's update.
-    // Safe now — we're no longer inside the overlay's call stack.
+    // Safe now: we are no longer inside the overlay's call stack.
     m_dying_overlay.reset();
 }
 
 void GameModeManager::render_impl()
 {
-    // render base screen
     if (m_pCurrentScreen)
     {
         m_pCurrentScreen->on_render();
     }
 
-    // render overlay on top with shadow box
     if (m_pActiveOverlay)
     {
         if (m_pActiveOverlay->wants_background_dim())
@@ -188,27 +160,22 @@ void GameModeManager::render_impl()
     }
 }
 
-// ============== Fade Alpha ==============
-
 float GameModeManager::get_fade_alpha_impl() const
 {
     switch (m_transitionState)
     {
     case TransitionState::FadeOut:
     {
-        // Fading out: 0.0 -> 1.0 (transparent to black)
         if (m_config.fade_out_duration <= 0.0f) return 1.0f;
         float progress = m_transitionTime / m_config.fade_out_duration;
         return progress > 1.0f ? 1.0f : progress;
     }
 
     case TransitionState::Switching:
-        // At full black during switch
         return 1.0f;
 
     case TransitionState::FadeIn:
     {
-        // Fading in: 1.0 -> 0.0 (black to transparent)
         if (m_config.fade_in_duration <= 0.0f) return 0.0f;
         float alpha = 1.0f - (m_transitionTime / m_config.fade_in_duration);
         return alpha < 0.0f ? 0.0f : alpha;
@@ -220,19 +187,14 @@ float GameModeManager::get_fade_alpha_impl() const
     }
 }
 
-// ============== Type Checking ==============
-
 GameModeManager::ScreenTypeId GameModeManager::get_current_screen_type_impl() const
 {
     if (!m_pCurrentScreen) return nullptr;
     return m_pCurrentScreen->get_type_id();
 }
 
-// ============== Screen Application ==============
-
 void GameModeManager::apply_screen_change()
 {
-    // Uninitialize current screen
     if (m_pCurrentScreen)
     {
         m_previousScreenType = m_pCurrentScreen->get_type_id();
@@ -241,7 +203,6 @@ void GameModeManager::apply_screen_change()
         m_game->m_active_screen = nullptr;
     }
 
-    // Create and initialize new screen from factory
     if (m_pendingScreenFactory)
     {
         m_pCurrentScreen = m_pendingScreenFactory();
@@ -252,7 +213,6 @@ void GameModeManager::apply_screen_change()
             m_game->m_active_screen = m_pCurrentScreen.get();
             m_pCurrentScreen->on_initialize();
 
-            // Auto-register game mode from screen
             GameMode screen_mode = m_pCurrentScreen->get_game_mode();
             if (screen_mode != GameMode::Null)
                 m_currentMode = screen_mode;
@@ -264,7 +224,6 @@ void GameModeManager::apply_screen_change()
             });
 #endif
 
-            // Apply screen's preferred transition timing for fade-in
             m_config.fade_in_duration = m_pCurrentScreen->get_fade_in_duration();
 
             // Re-push the display state in effect (vsync, frame cap) on every screen transition; nothing
@@ -277,9 +236,7 @@ void GameModeManager::apply_screen_change()
         }
     }
 
-    // clear pending screen type now that transition is complete
     m_pendingScreenType = nullptr;
 
-    // reset timing for new screen
     m_modeStartTime = GameClock::get_time_ms();
 }

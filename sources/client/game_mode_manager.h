@@ -1,10 +1,4 @@
-// game_mode_manager.h: Manages game mode transitions with fade effects and screen objects
-//
-// Singleton manager for screen transitions with fade-out to black and fade-in effects
-//
-// Usage:
-//   GameModeManager::initialize(game);  // Call once at startup
-//   GameModeManager::set_screen<Screen_Login>();  // Transition to new screen
+// Singleton that owns the current screen and overlay and runs the fade-out, switch, fade-in transition between screens.
 
 #pragma once
 
@@ -18,7 +12,6 @@
 
 class CGame;
 
-// Transition state for fade animations
 enum class TransitionState : uint8_t {
     None,       // No transition in progress - normal rendering
     FadeOut,    // Fading current screen to black
@@ -35,13 +28,11 @@ public:
     static constexpr float DEFAULT_FADE_DURATION = 0.25f / transition_speed;
     static constexpr float SLOW_FADE_DURATION = 0.5f / transition_speed;
 
-    // Transition configuration
     struct TransitionConfig {
         float fade_out_duration = DEFAULT_FADE_DURATION;
         float fade_in_duration = DEFAULT_FADE_DURATION;
     };
 
-    // Screen type identifier (for type checking without RTTI)
     using ScreenTypeId = const char*;
 
     // ============== Singleton Access ==============
@@ -83,18 +74,20 @@ public:
     }
 
     // ============== Mode Tracking (Static API) ==============
-    // Mode is auto-set from IGameScreen::get_game_mode() during screen transitions.
-    // set_current_mode() is available for special cases (e.g., game.cpp quit path).
 
     static GameMode get_mode() { return get().m_currentMode; }
     static int8_t get_mode_value() { return static_cast<int8_t>(get().m_currentMode); }
+    /// <summary>Overrides the current mode, which screen transitions otherwise set from IGameScreen::get_game_mode().</summary>
+    /// <remarks>For special cases such as the quit path in game.cpp.</remarks>
     static void set_current_mode(GameMode mode) { get().m_currentMode = mode; }
 
     // ============== Frame update (Static API) ==============
 
     static void update() { get().update_impl(); }
     static void update_screens() { get().update_screens_impl(); }
-    // While set, the screens and overlay see no input (Alt+Enter swallows the Enter that goes with it)
+    /// <summary>While set, the screens and overlay see no input.</summary>
+    /// <tags>alt enter, fullscreen toggle, input suppression</tags>
+    /// <remarks>Alt+Enter uses it to swallow the Enter that goes with it.</remarks>
     static void set_input_swallowed(bool swallowed) { get().m_input_swallowed = swallowed; }
     static void render() { get().render_impl(); }
 
@@ -145,7 +138,6 @@ public:
     static CGame* get_game() { return get().m_game; }
 
 private:
-    // Private constructor/destructor for singleton
     GameModeManager();
     ~GameModeManager();
     GameModeManager(const GameModeManager&) = delete;
@@ -156,6 +148,8 @@ private:
     void initialize_impl(CGame* game);
     void shutdown_impl();
     void update_impl();
+    /// <summary>Updates the base screen and the overlay: input is suppressed for the base screen while a transition runs or an overlay is open, and the overlay gets input only outside a transition.</summary>
+    /// <tags>overlay, screen transition, input suppression</tags>
     void update_screens_impl();
     bool m_input_swallowed = false;
     void render_impl();
@@ -166,22 +160,17 @@ private:
     void set_screen_impl(Args&&... args) {
         static_assert(std::is_base_of_v<IGameScreen, T>, "T must derive from IGameScreen");
 
-        // Ignore if already transitioning to the same screen type
         if (m_pendingScreenType == T::screen_type_id)
             return;
 
-        // Notify current screen that it's transitioning out
         if (m_pCurrentScreen)
             m_pCurrentScreen->on_transition_out();
 
-        // clear any active overlay when transitioning to a new screen
         clear_overlay_impl();
 
-        // Track the pending screen type
         m_pendingScreenType = T::screen_type_id;
 
-        // Store a factory that will create the screen during the Switching phase
-        // Use tuple to capture variadic args (C++17 compatible)
+        // The factory runs in the Switching phase; the args are captured in a tuple.
         auto argsTuple = std::make_tuple(std::forward<Args>(args)...);
         m_pendingScreenFactory = [this, argsTuple = std::move(argsTuple)]() mutable {
             return std::apply([this](auto&&... capturedArgs) {
@@ -189,7 +178,6 @@ private:
             }, std::move(argsTuple));
         };
 
-        // Begin fade-out transition
         m_transitionState = TransitionState::FadeOut;
         m_transitionTime = 0.0f;
     }
@@ -198,10 +186,9 @@ private:
     void set_overlay_impl(Args&&... args) {
         static_assert(std::is_base_of_v<IGameScreen, T>, "T must derive from IGameScreen");
 
-        // clear existing overlay first
         clear_overlay_impl();
 
-        // Create overlay immediately (no fade transition for overlays)
+        // Overlays appear at once, with no fade transition.
         m_pActiveOverlay = std::make_unique<T>(m_game, std::forward<Args>(args)...);
         m_pActiveOverlay->on_initialize();
 #ifdef DEF_CLAUDE_TESTING
@@ -211,43 +198,39 @@ private:
 
     void clear_overlay_impl();
 #ifdef DEF_CLAUDE_TESTING
-    // journal ui.window overlay_opened / overlay_closed for the active overlay (observes only)
+    /// <summary>Journals ui.window overlay_opened or overlay_closed for the active overlay; observes only.</summary>
+    /// <tags>agent bridge, journal, overlay</tags>
     void agent_note_overlay(bool opened);
 #endif
 
+    /// <summary>Swaps in the pending screen at full black: uninitializes the old one, builds the new one from the factory, registers its game mode and takes its fade-in timing.</summary>
+    /// <tags>screen transition, fade</tags>
     void apply_screen_change();
 
     // ============== State ==============
 
     CGame* m_game = nullptr;
 
-    // Current screen object (owned) - null for legacy screens
     std::unique_ptr<IGameScreen> m_pCurrentScreen;
 
-    // Overlay screen (owned) - displayed on top of current screen with shadow box
-    // When active, base screen still updates but doesn't receive input
+    // Drawn on top of the current screen with a shadow box; the base screen keeps updating but gets no input.
     std::unique_ptr<IGameScreen> m_pActiveOverlay;
 
     // Holds overlay being destroyed — defers destruction until update_screens_impl() finishes,
     // preventing use-after-free when clear_overlay() is called from within m_controls.update().
     std::unique_ptr<IGameScreen> m_dying_overlay;
 
-    // Factory to create the next screen (set by set_screen<T>)
     std::function<std::unique_ptr<IGameScreen>()> m_pendingScreenFactory;
 
-    // Screen type tracking
     ScreenTypeId m_previousScreenType = nullptr;
     ScreenTypeId m_pendingScreenType = nullptr;  // Type of screen being transitioned to
 
-    // Current mode value (for code that checks what screen is active)
     GameMode m_currentMode = GameMode::Loading;
 
-    // Transition state machine (time-based)
     TransitionState m_transitionState = TransitionState::None;
     TransitionConfig m_config;
     float m_transitionTime = 0.0f;
 
-    // Timing
     uint32_t m_modeStartTime = 0;
 };
 

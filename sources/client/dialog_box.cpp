@@ -150,7 +150,6 @@ namespace
 void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, const char* text,
 	hb::client::dialog_text::role::type role)
 {
-	// Comfortable space between the value's ink and the box's bevel, each side
 	constexpr int text_pad = 3;
 	const stat_box_layout& b = stat_boxes[box];
 	const int text_w = hb::shared::text::measure_text(GameFont::Default, text).width;

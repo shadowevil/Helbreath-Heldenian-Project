@@ -94,7 +94,6 @@ bool cursor_art::draw(hb::shared::render::IRenderer& renderer, int frame, int x,
 	if (!info.valid)
 		return false;
 
-	// The figure's hotspot lands on (x, y); the UI view scales the logical rect to the window
 	renderer.draw_texture_region(m_texture.get(), info.src_x, info.src_y, info.src_w, info.src_h,
 		static_cast<float>(x) - info.hotspot_x * info.scale,
 		static_cast<float>(y) - info.hotspot_y * info.scale,

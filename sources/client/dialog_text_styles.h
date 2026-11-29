@@ -40,7 +40,8 @@ namespace hb::client::dialog_text
 	constexpr hb::shared::render::Color heading_color{148, 24, 16};   // the baked sprite titles' red (kit_layout::title_fill)
 	constexpr hb::shared::render::Color shadow_color{0, 0, 0};
 
-	// The role's text colour
+	/// <summary>Returns the text colour of a dialog text role.</summary>
+	/// <tags>dialog text, text colour, role</tags>
 	constexpr hb::shared::render::Color color(role::type r)
 	{
 		switch (r)
@@ -60,13 +61,15 @@ namespace hb::client::dialog_text
 		return value_color;
 	}
 
-	// The role's style: its colour with the +1,+1 black drop shadow
+	/// <summary>Returns the role's text style: its colour with the +1,+1 black drop shadow.</summary>
+	/// <tags>dialog text, text style, drop shadow</tags>
 	constexpr hb::shared::text::TextStyle style(role::type r)
 	{
 		return hb::shared::text::TextStyle::with_drop_shadow(color(r));
 	}
 
-	// A panel-kit text recipe drawn in the role's colour over the drop shadow (every draw of the recipe recoloured)
+	/// <summary>Draws a panel-kit text recipe recoloured to the role's colour, over the black drop shadow.</summary>
+	/// <tags>dialog text, panel kit, drop shadow</tags>
 	inline void draw(const hb::client::panel_kit& kit, std::string_view recipe, std::string_view text, int x, int y,
 		hb::client::text_anchor::type anchor, role::type r, float alpha = 1.0f)
 	{

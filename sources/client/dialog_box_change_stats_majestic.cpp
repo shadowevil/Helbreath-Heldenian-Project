@@ -12,7 +12,6 @@
 
 using namespace hb::shared::net;
 static constexpr int POINTS_PER_MAJESTIC = 3;
-// m_game->m_base_stat_value is read from m_game->m_base_stat_value at runtime
 
 DialogBox_ChangeStatsMajestic::DialogBox_ChangeStatsMajestic(CGame* game)
 	: IDialogBox(DialogBoxId::ChangeStatsMajestic, game)
@@ -44,11 +43,9 @@ void DialogBox_ChangeStatsMajestic::draw_stat_row(short sX, short sY, int y_offs
 	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
 		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
-	// UP arrow highlight (undo reduction)
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_undo)
 		m_game->get_panel_kit().piece("btn_sq_plus", sX + 195, sY + arrow_y_offset);
 
-	// DOWN arrow highlight (reduce stat)
 	if ((mouse_x >= sX + 210) && (mouse_x <= sX + 220) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_reduce)
 		m_game->get_panel_kit().piece("btn_sq_minus", sX + 210, sY + arrow_y_offset);
 }
@@ -68,7 +65,6 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 	put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_LEVELUP_SETTING14);
 	put_aligned_string(sX, sX + size_x, sY + 65, DRAW_DIALOGBOX_LEVELUP_SETTING15);
 
-	// Majestic Points Remaining (total - pending cost)
 	int pending_cost = GetPendingMajesticCost(m_game);
 	int remaining = m_game->on_game()->m_gizon_item_upgrade_left - pending_cost;
 
@@ -108,12 +104,10 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 		(player().m_lu_char < 0),
 		can_afford && (player().m_charisma + player().m_lu_char - POINTS_PER_MAJESTIC >= m_game->m_base_stat_value));
 
-	// Cancel button (left)
 	if (mouse_in(btn_cancel))
 		draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 17);
 	else draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 16);
 
-	// Confirm button (right) — show as active only when there are pending changes
 	if (pending_cost > 0)
 	{
 		if (mouse_in(btn_confirm))
@@ -172,7 +166,6 @@ bool DialogBox_ChangeStatsMajestic::on_click()
 		}
 	}
 
-	// Confirm button (right) — send all pending reductions to server
 	// Don't close the dialog here; the success/failure handler will close it after applying changes
 	if (mouse_in(btn_confirm))
 	{
@@ -194,7 +187,6 @@ bool DialogBox_ChangeStatsMajestic::on_click()
 		}
 	}
 
-	// Cancel button (left) — discard changes and close
 	if (mouse_in(btn_cancel))
 	{
 		player().m_lu_str = player().m_lu_vit = player().m_lu_dex = 0;

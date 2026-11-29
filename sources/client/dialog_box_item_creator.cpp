@@ -25,16 +25,13 @@ using namespace hb::client::sprite_id;
 using namespace hb::shared::item;
 using render_color = hb::shared::render::Color;
 
-// Layout constants
 namespace layout
 {
-	// Shared
 	constexpr int pad = 12;
 	constexpr int content_x1 = 12;
 	constexpr int content_x2 = 246;
 	constexpr int content_w = content_x2 - content_x1;
 
-	// Search page
 	constexpr int search_bar_y = 30;
 	constexpr int search_bar_h = 20;
 	constexpr int list_y = 56;
@@ -43,10 +40,8 @@ namespace layout
 	constexpr int list_h = list_rows * row_h;
 	constexpr int status_y = list_y + list_h + 2;
 
-	// Configure page — two-column layout
 	constexpr int item_info_y = 38;    // "Dagger (Weapon)" combined line
 
-	// Column boundaries (inset from frame edges)
 	constexpr int col_left_x1 = 22;
 	constexpr int col_left_x2 = 122;
 	constexpr int col_left_w = col_left_x2 - col_left_x1;
@@ -54,19 +49,15 @@ namespace layout
 	constexpr int col_right_x2 = 236;
 	constexpr int col_right_w = col_right_x2 - col_right_x1;
 
-	// Row 1: First Stat / Second Stat type dropdowns
 	constexpr int row1_label_y = 62;
 	constexpr int row1_sel_y = 78;
 
-	// Row 2: Value dropdowns
 	constexpr int row2_label_y = 100;
 	constexpr int row2_sel_y = 116;
 
-	// Row 3: Upgrade / Count dropdowns
 	constexpr int row3_label_y = 138;
 	constexpr int row3_sel_y = 154;
 
-	// Preview + buttons
 	constexpr int preview_label_y = 180;
 	constexpr int preview_text_y = 198;
 	constexpr int btn_y = 234;
@@ -232,10 +223,8 @@ void DialogBox_ItemCreator::receive_search_results(const hb::net::PacketNotifyTe
 void DialogBox_ItemCreator::draw_dropdown_field(int x, int y, int w,
 	const char* text, bool is_open, bool is_hover)
 {
-	// Background box
 	m_game->m_Renderer->draw_rect_filled(x, y, w, dropdown_h, dd_style::bg);
 
-	// Border — color depends on state
 	auto border = is_open ? dd_style::border_open : (is_hover ? dd_style::border_hover : dd_style::border);
 	m_game->m_Renderer->draw_rect_outline(x, y, w, dropdown_h, border);
 
@@ -263,7 +252,6 @@ int DialogBox_ItemCreator::get_open_dropdown_count() const
 
 void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, short mouse_x, short mouse_y, short z)
 {
-	// Text input
 	if (!text_input_manager::get().is_active())
 	{
 		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, 20, m_search_text);
@@ -293,7 +281,6 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		}
 	}
 
-	// Mouse wheel
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ItemCreator && z != 0)
 	{
 		m_scroll_offset -= z / 60;
@@ -301,7 +288,6 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		m_scroll_offset = std::clamp(m_scroll_offset, 0, max_scroll);
 	}
 
-	// Results list
 	for (int i = 0; i < layout::list_rows && (i + m_scroll_offset) < m_result_count; i++)
 	{
 		int idx = i + m_scroll_offset;
@@ -319,7 +305,6 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 			hb::shared::text::Align::TopLeft);
 	}
 
-	// Status line
 	if (m_result_count > 0)
 	{
 		int sy = sY + layout::status_y;
@@ -334,7 +319,6 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		}
 	}
 
-	// Close button (sprite)
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -348,7 +332,6 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 
 void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x, short mouse_x, short mouse_y, short z)
 {
-	// Item name + category (single line)
 	if (m_selected_index >= 0 && m_selected_index < m_result_count)
 	{
 		auto info_str = std::format("{} ({})", m_results[m_selected_index].name, category_name(m_category));
@@ -359,7 +342,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			hb::shared::text::Align::TopCenter);
 	}
 
-	// Absolute column positions
 	int lx = sX + layout::col_left_x1;
 	int rx = sX + layout::col_right_x1;
 
@@ -378,7 +360,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	}
 	else
 	{
-		// --- ROW 1: Prefix type (left) / Effect type (right) ---
 		put_string(lx + 4, sY + layout::row1_label_y, "First Stat", hb::client::dialog_text::role::value);
 		put_string(rx + 4, sY + layout::row1_label_y, "Second Stat", hb::client::dialog_text::role::value);
 
@@ -396,7 +377,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			&& mouse_y >= sY + layout::row1_sel_y && mouse_y < sY + layout::row1_sel_y + dropdown_h);
 		draw_dropdown_field(rx, sY + layout::row1_sel_y, layout::col_right_w, sec_name, sn_open, sn_hover);
 
-		// --- ROW 2: Prefix value (left) / Effect value (right) ---
 		if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 		{
 			put_string(lx + 4, sY + layout::row2_label_y, "Value:", hb::client::dialog_text::role::value);
@@ -419,7 +399,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			draw_dropdown_field(rx, sY + layout::row2_sel_y, layout::col_right_w, val_str.c_str(), sv_open, sv_hover);
 		}
 
-		// --- ROW 3: Upgrade (left) / Count (right) ---
 		put_string(lx + 4, sY + layout::row3_label_y, "Upgrade:", hb::client::dialog_text::role::value);
 		auto enchant_str = std::format("+{}", m_enchant_value);
 		bool enc_open = (m_open_dropdown == dropdown_id::upgrade);
@@ -434,7 +413,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			&& mouse_y >= sY + layout::row3_sel_y && mouse_y < sY + layout::row3_sel_y + dropdown_h);
 		draw_dropdown_field(rx, sY + layout::row3_sel_y, layout::col_right_w, count_str.c_str(), cnt_open, cnt_hover);
 
-		// --- PREVIEW ---
 		auto preview = build_preview_string();
 		if (!preview.empty())
 		{
@@ -451,7 +429,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		}
 	}
 
-	// --- BUTTONS ---
 	int left_btn_x = sX + layout::col_left_x1;
 	int right_btn_x = sX + layout::col_right_x2 - layout::btn_w;
 
@@ -472,7 +449,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		hb::client::dialog_text::style(back_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
 		hb::shared::text::Align::TopCenter);
 
-	// Close button (sprite)
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -482,7 +458,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	// --- DROPDOWN OVERLAY (drawn last, on top of everything) ---
 	if (m_open_dropdown != dropdown_id::none)
 	{
-		// Mouse wheel scrolls the open dropdown list
 		if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::ItemCreator && z != 0)
 		{
 			int total = get_open_dropdown_count();
@@ -494,7 +469,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			}
 		}
 
-		// Determine dropdown anchor position and build option list
 		int dd_x = 0, dd_y = 0, dd_w = 0;
 		int dd_count = 0;
 		int dd_selected = -1;
@@ -553,15 +527,12 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			int vis = std::min(dd_count, static_cast<int>(dropdown_max_vis));
 			int list_h = vis * dropdown_h;
 
-			// Clamp scroll
 			int max_scroll = std::max(0, dd_count - dropdown_max_vis);
 			m_dropdown_scroll = std::clamp(m_dropdown_scroll, 0, max_scroll);
 
-			// List background + border
 			m_game->m_Renderer->draw_rect_filled(dd_x, list_y, dd_w, list_h, dd_style::list_bg);
 			m_game->m_Renderer->draw_rect_outline(dd_x, list_y, dd_w, list_h, dd_style::list_border);
 
-			// Draw each visible option
 			for (int i = 0; i < vis; i++)
 			{
 				int idx = i + m_dropdown_scroll;
@@ -579,7 +550,6 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 				put_string(dd_x + 4, iy + 1, options[idx].c_str(), color);
 			}
 
-			// Scrollbar indicator if list is scrollable
 			if (dd_count > dropdown_max_vis)
 			{
 				int bar_h = std::max(8, list_h * vis / dd_count);
@@ -644,7 +614,6 @@ bool DialogBox_ItemCreator::on_click_search(short sX, short sY, short size_x)
 		}
 	}
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{
@@ -666,7 +635,6 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 	// --- STEP 1: Handle clicks when a dropdown list is open ---
 	if (m_open_dropdown != dropdown_id::none)
 	{
-		// Determine the open dropdown's anchor and option count
 		int dd_x = 0, dd_y = 0, dd_w = 0, dd_count = 0;
 
 		switch (m_open_dropdown)
@@ -702,7 +670,6 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 		int vis = std::min(dd_count, static_cast<int>(dropdown_max_vis));
 		int list_h = vis * dropdown_h;
 
-		// Click on the dropdown field itself → toggle closed
 		if (mouse_x >= dd_x && mouse_x <= dd_x + dd_w
 			&& mouse_y >= dd_y && mouse_y < dd_y + dropdown_h)
 		{
@@ -711,7 +678,6 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 			return true;
 		}
 
-		// Click inside the expanded list → select item
 		if (mouse_x >= dd_x && mouse_x <= dd_x + dd_w
 			&& mouse_y >= list_y && mouse_y < list_y + list_h)
 		{
@@ -768,13 +734,11 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 
 	if (m_category == item_category::none)
 	{
-		// Count dropdown
 		if (try_open_dropdown(dropdown_id::count, rx, sY + layout::row3_sel_y, layout::col_right_w))
 			return true;
 	}
 	else
 	{
-		// Row 1: Prefix type / Effect type
 		if (try_open_dropdown(dropdown_id::prefix_type, lx, sY + layout::row1_sel_y, layout::col_left_w))
 			return true;
 		if (try_open_dropdown(dropdown_id::effect_type, rx, sY + layout::row1_sel_y, layout::col_right_w))
@@ -792,7 +756,6 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 				return true;
 		}
 
-		// Row 3: Upgrade / Count
 		if (try_open_dropdown(dropdown_id::upgrade, lx, sY + layout::row3_sel_y, layout::col_left_w))
 			return true;
 		if (try_open_dropdown(dropdown_id::count, rx, sY + layout::row3_sel_y, layout::col_right_w))
@@ -834,7 +797,6 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 		return true;
 	}
 
-	// Back button
 	int right_btn_x = sX + layout::col_right_x2 - layout::btn_w;
 	if (mouse_x >= right_btn_x && mouse_x <= right_btn_x + layout::btn_w
 		&& mouse_y >= sY + layout::btn_y && mouse_y <= sY + layout::btn_y + 18)
@@ -848,7 +810,6 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 		return true;
 	}
 
-	// Close button
 	if ((mouse_x >= sX + ui_layout::right_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) &&
 		(mouse_y >= sY + ui_layout::btn_y) && (mouse_y <= sY + ui_layout::btn_y + ui_layout::btn_size_y))
 	{

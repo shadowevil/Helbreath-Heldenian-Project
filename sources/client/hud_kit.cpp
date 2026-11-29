@@ -116,6 +116,11 @@ namespace hb::client
 	hud_kit::hud_kit() = default;
 	hud_kit::~hud_kit() = default;
 
+	/// <summary>Loads hud_kit.json and its atlas from the hudkit folder under the sprite directory.
+	/// Returns false, leaving the kit empty, when the file is missing or invalid.</summary>
+	/// <remarks>The HD atlas is always drawn scaled (down at 1x, about 2.4 atlas px per game px), so it is
+	/// loaded with smooth filtering; its parts are padded and edge-extruded for that.</remarks>
+	/// <tags>atlas, hd art, scaling</tags>
 	bool hud_kit::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir)
 	{
 		m_data.reset();
@@ -196,8 +201,6 @@ namespace hb::client
 			data->hunger_cap = gauges.at("hunger").at("cap").get<int>();
 
 			const std::string sheet_path = dir + "/" + sheet_name;
-			// The HD atlas is always drawn scaled (down at 1x, about 2.4 atlas px per game px), so smooth with
-			// mipmaps; its parts are padded and edge-extruded for that
 			data->sheet.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::smooth));
 			if (!data->sheet || data->sheet->get_width() == 0)
 				throw std::runtime_error("cannot load " + sheet_path);

@@ -50,7 +50,6 @@ void Screen_TestPrimitives::on_render()
 	for (int i = 0; i < 7; i++)
 		rowStarts[i] = headerH + rowH * i;
 
-	// draw divider lines between rows
 	for (int i = 1; i < 7; i++)
 	{
 		int divY = rowStarts[i] - 1;
@@ -79,7 +78,8 @@ void Screen_TestPrimitives::render_header()
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(160, 160, 160)));
 }
 
-// Row 1: draw_pixel
+/// <summary>Row 1 of the primitives test scene: draw_pixel.</summary>
+/// <tags>test screen, pixel</tags>
 void Screen_TestPrimitives::render_pixel_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -89,7 +89,6 @@ void Screen_TestPrimitives::render_pixel_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_pixel",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Cross pattern (left third)
 	int s1 = W / 6;
 	int cy = y + rowH / 2;
 	m_game->m_Renderer->draw_pixel(s1, cy - 2, hb::shared::render::Color::White());
@@ -98,7 +97,6 @@ void Screen_TestPrimitives::render_pixel_tests(int y)
 	m_game->m_Renderer->draw_pixel(s1 + 2, cy, hb::shared::render::Color::White());
 	m_game->m_Renderer->draw_pixel(s1, cy + 2, hb::shared::render::Color::White());
 
-	// Section 2: Colored pixels (middle third)
 	int s2 = W / 3;
 	int spacing = W / 20;
 	hb::shared::render::Color pixColors[] = {
@@ -114,7 +112,6 @@ void Screen_TestPrimitives::render_pixel_tests(int y)
 				m_game->m_Renderer->draw_pixel(px + dx, cy + dy, pixColors[i]);
 	}
 
-	// Section 3: Alpha pixels (right third)
 	int s3 = W * 2 / 3;
 	int alphaSpacing = W / 10;
 	hb::shared::text::draw_text(GameFont::Default, s3, y + 2, "Alpha: 255  192  128  64",
@@ -129,7 +126,8 @@ void Screen_TestPrimitives::render_pixel_tests(int y)
 	}
 }
 
-// Row 2: draw_line — Alpha Blend
+/// <summary>Row 2 of the primitives test scene: draw_line with alpha blend.</summary>
+/// <tags>test screen, line, alpha</tags>
 void Screen_TestPrimitives::render_line_alpha_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -140,7 +138,6 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_line (Alpha)",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Fan of 8 lines (left third)
 	int cx = W / 6, cy = y + rowH / 2 + 4;
 	int fanR = contentH / 2;
 	hb::shared::render::Color fanColors[] = {
@@ -155,7 +152,6 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 		m_game->m_Renderer->draw_line(cx, cy, ex, ey, fanColors[i], hb::shared::render::BlendMode::Alpha);
 	}
 
-	// Section 2: Lines with varying alpha (middle third)
 	int lx = W / 3;
 	int lineW = W / 5;
 	hb::shared::text::draw_text(GameFont::Default, lx, y + 2, "Alpha: 255  192  128  64",
@@ -166,7 +162,6 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 	m_game->m_Renderer->draw_line(lx, y + 16 + lineSpacing * 2, lx + lineW, y + 16 + lineSpacing * 2, hb::shared::render::Color(255, 255, 0, 128), hb::shared::render::BlendMode::Alpha);
 	m_game->m_Renderer->draw_line(lx, y + 16 + lineSpacing * 3, lx + lineW, y + 16 + lineSpacing * 3, hb::shared::render::Color(255, 255, 0, 64), hb::shared::render::BlendMode::Alpha);
 
-	// Section 3: Diagonal and vertical lines (right third)
 	int dx = W * 2 / 3;
 	hb::shared::text::draw_text(GameFont::Default, dx, y + 2, "Diagonal / Vertical",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
@@ -176,7 +171,8 @@ void Screen_TestPrimitives::render_line_alpha_tests(int y)
 	m_game->m_Renderer->draw_line(midX + 20, y + 16 + contentH, midX + 20 + contentH, y + 16, hb::shared::render::Color(128, 128, 255), hb::shared::render::BlendMode::Alpha);
 }
 
-// Row 3: draw_line — Additive Blend
+/// <summary>Row 3 of the primitives test scene: draw_line with additive blend.</summary>
+/// <tags>test screen, line, additive</tags>
 void Screen_TestPrimitives::render_line_additive_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -187,7 +183,6 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_line (Additive)",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Fan with additive blending (left third)
 	int cx = W / 6, cy = y + rowH / 2 + 4;
 	int fanR = contentH / 2;
 	hb::shared::render::Color fanColors[] = {
@@ -202,7 +197,6 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 		m_game->m_Renderer->draw_line(cx, cy, ex, ey, fanColors[i], hb::shared::render::BlendMode::Additive);
 	}
 
-	// Section 2: Overlapping lines (middle third)
 	int lx = W / 3;
 	int lineW = W / 5;
 	hb::shared::text::draw_text(GameFont::Default, lx, y + 2, "Overlapping (accumulation)",
@@ -218,7 +212,6 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 			hb::shared::render::Color(120, 80, 80), hb::shared::render::BlendMode::Additive);
 	}
 
-	// Section 3: RGB additive overlap (right third)
 	int rx = W * 2 / 3;
 	int rgbW = W / 5;
 	hb::shared::text::draw_text(GameFont::Default, rx, y + 2, "RGB overlap",
@@ -234,7 +227,8 @@ void Screen_TestPrimitives::render_line_additive_tests(int y)
 	}
 }
 
-// Row 4: draw_rect_filled
+/// <summary>Row 4 of the primitives test scene: draw_rect_filled.</summary>
+/// <tags>test screen, rect</tags>
 void Screen_TestPrimitives::render_rect_filled_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -246,7 +240,6 @@ void Screen_TestPrimitives::render_rect_filled_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_rect_filled",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Alpha blending over colored strip (left third)
 	int s1 = W / 20;
 	int rectW = (W / 3 - s1 - 20) / 4;
 	int stripW = rectW * 4 + 30;
@@ -259,7 +252,6 @@ void Screen_TestPrimitives::render_rect_filled_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, s1, y + rowH - 14, "a=255  a=192  a=128  a=64",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 
-	// Section 2: 4 colored filled rects (middle third)
 	int s2 = W / 3 + 10;
 	int rect_w = (W / 3 - 40) / 4;
 	m_game->m_Renderer->draw_rect_filled(s2, y + 16, rect_w, rectH, hb::shared::render::Color(255, 0, 0));
@@ -267,7 +259,6 @@ void Screen_TestPrimitives::render_rect_filled_tests(int y)
 	m_game->m_Renderer->draw_rect_filled(s2 + (rect_w + 6) * 2, y + 16, rect_w, rectH, hb::shared::render::Color(0, 0, 255));
 	m_game->m_Renderer->draw_rect_filled(s2 + (rect_w + 6) * 3, y + 16, rect_w, rectH, hb::shared::render::Color(255, 255, 0));
 
-	// Section 3: Semi-transparent overlap (right third)
 	int s3 = W * 2 / 3 + 10;
 	int oRectW = W / 8;
 	m_game->m_Renderer->draw_rect_filled(s3, y + 16, oRectW, rectH, hb::shared::render::Color(255, 0, 0));
@@ -276,7 +267,8 @@ void Screen_TestPrimitives::render_rect_filled_tests(int y)
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 }
 
-// Row 5: draw_rect_outline
+/// <summary>Row 5 of the primitives test scene: draw_rect_outline.</summary>
+/// <tags>test screen, rect outline</tags>
 void Screen_TestPrimitives::render_rect_outline_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -288,7 +280,6 @@ void Screen_TestPrimitives::render_rect_outline_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_rect_outline",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Three thicknesses (left quarter)
 	int spacing = W / 12;
 	int rectW = spacing - 10;
 	int x0 = W / 20;
@@ -304,7 +295,6 @@ void Screen_TestPrimitives::render_rect_outline_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, x0 + spacing * 2, y + rowH - 14, "t=3",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 
-	// Section 2: Nested outlines (middle)
 	int nx = W / 3 + W / 8;
 	int nw = W / 6;
 	m_game->m_Renderer->draw_rect_outline(nx, y + 16, nw, rectH, hb::shared::render::Color(255, 100, 100), 1);
@@ -313,7 +303,6 @@ void Screen_TestPrimitives::render_rect_outline_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, nx, y + rowH - 14, "nested",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 
-	// Section 3: Alpha overlap (right third)
 	int ax = W * 2 / 3 + 10;
 	int aRectW = W / 7;
 	m_game->m_Renderer->draw_rect_outline(ax, y + 16, aRectW, rectH, hb::shared::render::Color(255, 255, 0, 255), 2);
@@ -322,7 +311,8 @@ void Screen_TestPrimitives::render_rect_outline_tests(int y)
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 }
 
-// Row 6: draw_rounded_rect_filled
+/// <summary>Row 6 of the primitives test scene: draw_rounded_rect_filled.</summary>
+/// <tags>test screen, rounded rect</tags>
 void Screen_TestPrimitives::render_rounded_rect_filled_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -334,7 +324,6 @@ void Screen_TestPrimitives::render_rounded_rect_filled_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_rounded_rect_filled",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Varying radii (left 2/3)
 	int spacing = W / 7;
 	int rectW = spacing - 16;
 	int x0 = W / 20;
@@ -348,7 +337,6 @@ void Screen_TestPrimitives::render_rounded_rect_filled_tests(int y)
 			hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 	}
 
-	// Section 2: Alpha overlap (right third)
 	int ax = W * 2 / 3 + 10;
 	int oRectW = W / 6;
 	m_game->m_Renderer->draw_rounded_rect_filled(ax, y + 16, oRectW, rectH, 10, hb::shared::render::Color(0, 200, 255));
@@ -357,7 +345,8 @@ void Screen_TestPrimitives::render_rounded_rect_filled_tests(int y)
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 }
 
-// Row 7: draw_rounded_rect_outline
+/// <summary>Row 7 of the primitives test scene: draw_rounded_rect_outline.</summary>
+/// <tags>test screen, rounded rect outline</tags>
 void Screen_TestPrimitives::render_rounded_rect_outline_tests(int y)
 {
 	auto& res = hb::shared::render::ResolutionConfig::get();
@@ -369,7 +358,6 @@ void Screen_TestPrimitives::render_rounded_rect_outline_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, 10, y + 2, "draw_rounded_rect_outline",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(180, 180, 255)));
 
-	// Section 1: Varying radius and thickness (left 2/3)
 	int spacing = W / 6;
 	int rectW = spacing - 16;
 	int x0 = W / 20;
@@ -386,7 +374,6 @@ void Screen_TestPrimitives::render_rounded_rect_outline_tests(int y)
 	hb::shared::text::draw_text(GameFont::Default, x0 + spacing * 2, y + rowH - 14, "r=15 t=3",
 		hb::shared::text::TextStyle::from_color(hb::shared::render::Color(120, 120, 120)));
 
-	// Section 2: RGB color variants (right third)
 	int cx = W * 2 / 3 + 10;
 	int rect_w = W / 8;
 	int cSpacing = rect_w / 2;

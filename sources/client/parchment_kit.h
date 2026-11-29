@@ -28,20 +28,21 @@ namespace hb::client
 		parchment_kit();
 		~parchment_kit();
 
-		// True when the kit has placements for map_name (lowercased); reads nothing but the file system
+		/// <summary>Returns true when the kit has placements for map_name (lowercased); reads nothing but the file system.</summary>
 		static bool has_map(const std::string& sprite_dir, const std::string& map_name);
 
-		// Drops what was loaded, then loads map_name's kit. False (and empty) on any missing or bad file.
+		/// <summary>Drops what was loaded, then loads map_name's kit; false (and empty) on any missing or bad file.</summary>
 		bool load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir, const std::string& map_name);
 		void unload();
 		bool is_loaded() const { return m_ink != nullptr; }
 		const std::string& map_name() const { return m_map_name; }
 
-		// Paper, ink and icons into the square at (x, y), size units wide. alpha is opacity (1 = opaque).
+		/// <summary>Draws paper, ink and icons into the square at (x, y), size units wide; alpha is opacity (1 = opaque).</summary>
+		/// <tags>parchment map, map item</tags>
 		void draw(hb::shared::render::IRenderer& renderer, int x, int y, int size, float alpha = 1.0f) const;
 
-		// Centre of a tile in the square at (x, y), size units wide; kept inside the framed area (a zoomed-in
-		// interior frames only part of its map). False when nothing is loaded.
+		/// <summary>Returns the centre of a tile in the square at (x, y), size units wide, kept inside the framed area; false when nothing is loaded.</summary>
+		/// <remarks>A zoomed-in interior frames only part of its map.</remarks>
 		bool tile_to_square(int x, int y, int size, int tile_x, int tile_y, float& out_x, float& out_y) const;
 
 	private:

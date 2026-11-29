@@ -19,8 +19,8 @@ namespace hb::client
 	{
 		constexpr float tile_centre = 0.5f;
 
-		// The kit folder for a map: the name lowercased, or empty when it holds anything but [a-z0-9_]
-		// (the name comes from the server, so a path separator or ".." never reaches the filesystem)
+		/// <summary>Returns the kit folder name for a map: the name lowercased, or empty when it holds anything but [a-z0-9_].</summary>
+		/// <remarks>The name comes from the server, so a path separator or ".." never reaches the filesystem.</remarks>
 		std::string lowercase(std::string text)
 		{
 			for (char& c : text)
@@ -68,7 +68,6 @@ namespace hb::client
 			return texture;
 		}
 
-		// The whole texture into the square
 		void draw_full(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture* texture, int x, int y, int size, float alpha)
 		{
 			renderer.draw_texture_region(texture, 0.0f, 0.0f,

@@ -55,30 +55,37 @@ public:
 
 	void reset();
 
-	// Asks to play owner_type's action from start_frame; its clock starts on the next update. The owner type and
-	// facing are recorded whatever the rule decides. True when the clip (re)started.
+	/// <summary>Asks to play owner_type's action from start_frame; its clock starts on the next update. The
+	/// owner type and facing are recorded whatever the rule decides.</summary>
+	/// <tags>interrupt rule</tags>
+	/// <returns>True when the clip (re)started.</returns>
 	bool play(short owner_type, int action, hb::shared::direction::direction dir, int8_t start_frame = 0,
 		interrupt::type rule = interrupt::always);
 
-	// stop from frame 0 for the recorded owner type and facing, after a finished action.
+	/// <summary>stop from frame 0 for the recorded owner type and facing, after a finished action.</summary>
 	void play_idle();
 
-	// Advances by the time since the previous update; the first update after play() only starts the clock. True when
-	// it crossed at least one frame or finished. A finished clip is left one past its last frame (3.82).
+	/// <summary>Advances by the time since the previous update; the first update after play() only starts the
+	/// clock. True when it crossed at least one frame or finished.</summary>
+	/// <tags>frame time</tags>
+	/// <remarks>A finished clip is left one past its last frame (3.82).</remarks>
 	bool update(uint32_t now, const play_modifiers& modifiers);
 
 	[[nodiscard]] bool is_finished() const { return m_finished; }
 
-	// The frame time the last update used, after modifiers (can be 0 or negative: the clip does not advance).
+	/// <summary>The frame time the last update used, after modifiers (can be 0 or negative: the clip does not
+	/// advance).</summary>
 	[[nodiscard]] int frame_ms() const { return m_frame_ms; }
 
-	// The frames the last update crossed run from previous_frame() + 1 for frames_advanced() steps, wrapping after the
-	// last frame when the clip loops; the finish step crosses the frame one past the last. Frame events fire on them.
+	/// <summary>The frames the last update crossed run from previous_frame() + 1 for frames_advanced() steps,
+	/// wrapping after the last frame when the clip loops; the finish step crosses the frame one past
+	/// the last. Frame events fire on them.</summary>
+	/// <tags>frame event</tags>
 	[[nodiscard]] int8_t previous_frame() const { return m_previous_frame; }
 	[[nodiscard]] int frames_advanced() const { return m_frames_advanced; }
 	[[nodiscard]] bool crossed(int frame) const;
 
-	// The time the last update added (0 for the update that started the clock).
+	/// <summary>The time the last update added (0 for the update that started the clock).</summary>
 	[[nodiscard]] uint32_t last_elapsed_ms() const { return m_last_elapsed_ms; }
 
 private:

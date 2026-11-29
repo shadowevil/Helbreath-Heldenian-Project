@@ -27,8 +27,8 @@ namespace hb::client
 		std::optional<int> game_port;
 	};
 
-	// "--name=value" -> value; nullopt when the token is not that flag. A bare "--name" (the space form)
-	// gives an empty value, which the callers reject as invalid.
+	/// <summary>Returns the value of a "--name=value" token, or nullopt when the token is not that flag.</summary>
+	/// <remarks>A bare "--name" (the space form) gives an empty value, which the callers reject as invalid.</remarks>
 	inline std::optional<std::string_view> flag_value(std::string_view token, std::string_view name)
 	{
 		if (!token.starts_with(name))
@@ -62,9 +62,9 @@ namespace hb::client
 		return parsed;
 	}
 
-	// Reads the three flags from a whitespace-separated command line and ignores every other token; one pair
-	// of surrounding quotes is stripped first (lpCmdLine keeps them). A bad value is logged as an error and
-	// that flag is dropped; call it after hb::logger::initialize.
+	/// <summary>Reads the --login-host, --login-port and --game-port flags from a whitespace-separated command line and ignores every other token.</summary>
+	/// <tags>launch flags, scratch server</tags>
+	/// <remarks>One pair of surrounding quotes is stripped first (lpCmdLine keeps them). A bad value is logged as an error and that flag is dropped; call it after hb::logger::initialize.</remarks>
 	inline server_address_overrides parse_server_address_flags(std::string_view cmd_line)
 	{
 		constexpr std::string_view whitespace = " \t\r\n";

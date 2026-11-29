@@ -1,5 +1,4 @@
 // overlay_version_not_match.h: Version mismatch error overlay
-//
 // Displays version mismatch error. OK button or ESC/Enter closes the application.
 
 #pragma once

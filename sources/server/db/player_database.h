@@ -17,14 +17,7 @@ namespace schemata::driver
 
 namespace hb::server::db
 {
-	// player.db (paths.databases.player; HH-0146): accounts, characters and the operator tables, on database_set's
-	// player connection. The stores that read and write it (player_store, operator_store) were written
-	// against the sqlite3_* API, so this keeps its semantics over the Schemata connection: result codes instead of
-	// exceptions, 1-based binds, NULL reading as 0 / nullptr, column text valid until the next step. A statement is
-	// owned by the std::unique_ptr prepare() returns. Main thread only, as is everything on database_set's
-	// connections.
-
-	// sqlite3's SQLITE_OK / SQLITE_ERROR / SQLITE_ROW / SQLITE_DONE
+	/// <summary>The result codes of player_stmt and player_db, matching sqlite3's SQLITE_OK, SQLITE_ERROR, SQLITE_ROW and SQLITE_DONE.</summary>
 	inline constexpr int player_ok = 0;
 	inline constexpr int player_error = 1;
 	inline constexpr int player_row = 100;
@@ -32,6 +25,9 @@ namespace hb::server::db
 
 	class player_db;
 
+	/// <summary>One prepared statement on player.db (paths.databases.player), owned by the std::unique_ptr that player_db::prepare() returns.</summary>
+	/// <tags>player db, sqlite, accounts, characters</tags>
+	/// <remarks>HH-0146: accounts, characters and the operator tables, on database_set's player connection. The stores that read and write it (player_store, operator_store) were written against the sqlite3_* API, so this keeps its semantics over the Schemata connection: result codes instead of exceptions, 1-based binds, NULL reading as 0 / nullptr, column text valid until the next step. Main thread only, as is everything on database_set's connections.</remarks>
 	class player_stmt
 	{
 	public:
@@ -41,14 +37,14 @@ namespace hb::server::db
 		player_stmt(const player_stmt&) = delete;
 		player_stmt& operator=(const player_stmt&) = delete;
 
-		// Narrowed to 32 bits as sqlite3_bind_int would be given an int.
+		/// <summary>Narrowed to 32 bits as sqlite3_bind_int would be given an int.</summary>
 		[[nodiscard]] int bind_int(int index, int value);
 		[[nodiscard]] int bind_int64(int index, std::int64_t value);
-		// The text is copied; nullptr binds NULL.
+		/// <summary>The text is copied; nullptr binds NULL.</summary>
 		[[nodiscard]] int bind_text(int index, const char* value);
-		// player_row, player_done, or player_error with the db's last_error() saying why.
+		/// <summary>Returns player_row, player_done, or player_error with the db's last_error() saying why.</summary>
 		[[nodiscard]] int step();
-		// Also clears the bindings (Schemata's reset does); every caller binds every parameter after a reset.
+		/// <summary>Also clears the bindings (Schemata's reset does); every caller binds every parameter after a reset.</summary>
 		void reset();
 		[[nodiscard]] int column_int(int column) const;
 		[[nodiscard]] std::int64_t column_int64(int column) const;
@@ -59,7 +55,7 @@ namespace hb::server::db
 
 		std::unique_ptr<schemata::driver::Statement> m_statement;
 		player_db* m_db;
-		// The row's text, NUL-terminated; cleared by step()
+		// the row's text, NUL-terminated; cleared by step()
 		mutable std::vector<std::optional<std::string>> m_text;
 	};
 
@@ -68,24 +64,23 @@ namespace hb::server::db
 	public:
 		explicit player_db(schemata::driver::Connection& connection) : m_connection(&connection) {}
 
-		// The prepared statement, or nullptr with last_error() saying why.
+		/// <summary>The prepared statement, or nullptr with last_error() saying why.</summary>
 		[[nodiscard]] std::unique_ptr<player_stmt> prepare(const char* sql);
-		// One statement without results. Transaction control (BEGIN, COMMIT, ROLLBACK, END, SAVEPOINT, RELEASE) is
-		// refused: it goes through begin() / commit() / rollback(), so the connection always knows its state. False
-		// after recording the error.
+		/// <summary>One statement without results.</summary>
+		/// <remarks>Transaction control (BEGIN, COMMIT, ROLLBACK, END, SAVEPOINT, RELEASE) is refused: it goes through begin() / commit() / rollback(), so the connection always knows its state. False after recording the error.</remarks>
 		[[nodiscard]] bool exec(std::string_view sql);
-		// The connection's own transaction calls; false after recording the error. A refused commit is already
-		// rolled back (Schemata), and rollback() does nothing when no transaction is open.
+		/// <summary>The connection's own transaction calls; false after recording the error.</summary>
+		/// <remarks>A refused commit is already rolled back (Schemata), and rollback() does nothing when no transaction is open.</remarks>
 		[[nodiscard]] bool begin();
 		[[nodiscard]] bool commit();
 		bool rollback();
 		[[nodiscard]] const char* last_error() const { return m_error.c_str(); }
-		// Rows the last INSERT, UPDATE or DELETE changed, as sqlite3_changes.
+		/// <summary>Rows the last INSERT, UPDATE or DELETE changed, as sqlite3_changes.</summary>
 		[[nodiscard]] int changes() const;
 		void set_error(std::string error) { m_error = std::move(error); }
 
 	private:
-		// Runs one connection call, turning an exception into false and last_error().
+		/// <summary>Runs one connection call, turning an exception into false and last_error().</summary>
 		template <typename Action>
 		bool run(Action&& action);
 
@@ -93,23 +88,22 @@ namespace hb::server::db
 		std::string m_error;
 	};
 
-	// Helpers both stores share: exec and the transaction calls, logging the error on failure, and a column's text
-	// copied into a fixed buffer (NULL as an empty string, truncated to fit).
+	/// <summary>Helpers both stores share: exec and the transaction calls, logging the error on failure, and a column's text copied into a fixed buffer (NULL as an empty string, truncated to fit).</summary>
 	bool player_exec_logged(player_db* db, const char* sql);
 	bool player_begin(player_db* db);
 	bool player_commit(player_db* db);
 	bool player_rollback(player_db* db);
 	void player_copy_text(const player_stmt& stmt, int column, char* dest, std::size_t dest_size);
 
-	// Hands over database_set's player connection once its ensure has passed at boot, with its file
-	// (paths.databases.player) for the log lines, and takes it back (nullptr, "") before database_set closes. Main
-	// thread only.
+	/// <summary>Hands over database_set's player connection once its ensure has passed at boot, with its file (paths.databases.player) for the log lines, and takes it back (nullptr, "") before database_set closes.</summary>
+	/// <tags>player db, startup</tags>
+	/// <remarks>Main thread only.</remarks>
 	void set_player_connection(schemata::driver::Connection* connection, std::string path);
 
-	// That file, or empty while no connection is set.
+	/// <summary>That file, or empty while no connection is set.</summary>
 	[[nodiscard]] const std::string& player_database_file();
 
-	// The player database; nullptr after logging while no connection is set.
+	/// <summary>The player database; nullptr after logging while no connection is set.</summary>
 	[[nodiscard]] player_db* open_player_database();
 
 } // namespace hb::server::db

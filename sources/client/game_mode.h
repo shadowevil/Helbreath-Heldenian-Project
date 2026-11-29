@@ -1,7 +1,4 @@
-// game_mode.h: Game mode enumeration
-//
-// Extracted from game_mode_manager.h so that IGameScreen and derived classes
-// can reference GameMode values without depending on the full GameModeManager.
+// Lets screens reference GameMode without including game_mode_manager.h.
 
 #pragma once
 
