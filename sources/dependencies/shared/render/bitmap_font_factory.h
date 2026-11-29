@@ -1,8 +1,3 @@
-// bitmap_font_factory.h: Factory interface for creating bitmap fonts from sprites
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "bitmap_font.h"

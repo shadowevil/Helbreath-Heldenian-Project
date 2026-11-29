@@ -1,8 +1,5 @@
-﻿// renderer.h: Abstract interface for renderer backends
-//
-// Part of DDrawEngine static library
+﻿// Part of DDrawEngine static library
 // This interface allows swapping renderer implementations (DirectDraw, OpenGL, etc.)
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

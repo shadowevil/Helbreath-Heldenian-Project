@@ -2,7 +2,6 @@
 //
 // Reads an asset's manifest once and allows creating multiple sprites from it
 // without repeated file I/O operations.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

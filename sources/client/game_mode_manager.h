@@ -5,8 +5,6 @@
 // Usage:
 //   GameModeManager::initialize(game);  // Call once at startup
 //   GameModeManager::set_screen<Screen_Login>();  // Transition to new screen
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

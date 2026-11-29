@@ -4,7 +4,6 @@
 // UTF-8; draw_text reads its const char* as ANSI) and drawn as sprites. CGame owns the one instance
 // (get_copyright_notice) and releases it before the renderer goes away; the front-end screens reach it
 // through IGameScreen::draw_copyright().
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -2,8 +2,6 @@
 //
 // Displays password change form with input fields for old/new passwords.
 // Shown over SelectCharacter screen.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

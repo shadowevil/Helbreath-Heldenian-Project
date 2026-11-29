@@ -6,7 +6,6 @@
 // placements.json holds the kit square's size (1200), tile_to_px (origin + (tile + 0.5) * px_per_tile)
 // and the icons already laid out as kit-pixel rects in draw order, so drawing is a straight scale.
 // Draw order: paper, ink, icons; the caller draws the player marker on top.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

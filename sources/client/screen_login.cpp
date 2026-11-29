@@ -1,6 +1,4 @@
 // screen_login.cpp: Login Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_login.h"
 #include "screen_select_character.h"

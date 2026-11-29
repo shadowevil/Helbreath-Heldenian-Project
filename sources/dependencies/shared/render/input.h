@@ -2,7 +2,6 @@
 //
 // Provides static global access to input state with frame-based semantics.
 // Each engine (DDraw, SFML) implements its own input handling.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

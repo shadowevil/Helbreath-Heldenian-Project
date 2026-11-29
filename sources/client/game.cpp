@@ -138,12 +138,6 @@ namespace NetworkMessageHandlers {
 	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
 }
 
-// Drawing order arrays moved to render_helpers.cpp (declared extern in render_helpers.h)
-
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
-
 void CGame::read_settings()
 {
 	// initialize and load settings from JSON file via config_manager
@@ -241,7 +235,6 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	// All pointer arrays (std::array<std::unique_ptr<T>, N>) default to nullptr
 	// Dialog box order initialization
 
-	// Previous cursor status tracking removed
 	CursorTarget::reset_selection_click_time();
 
 	// m_pItemForSaleList defaults to nullptr (std::array<std::unique_ptr<T>, N>)
@@ -502,9 +495,6 @@ void CGame::on_event(const hb::shared::render::event& e)
 	case hb::shared::render::event_id::focus_gained:
 		if (hb::shared::input::get())
 			hb::shared::input::get()->set_window_active(true);
-		// Note: change_display_mode removed — SFML handles OpenGL context
-		// reactivation automatically on FocusGained (see SFMLWindow::process_messages).
-		// The old DirectDraw renderer needed surface restoration here, but SFML does not.
 		break;
 
 	case hb::shared::render::event_id::focus_lost:
@@ -599,8 +589,6 @@ bool CGame::on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	hb::shared::input::on_text_char(codepoint);
 	return true;
 }
-
-// UpdateScreen and DrawScreen removed - all modes now handled by Screen/Overlay system via GameModeManager
 
 // draw_cursor: Centralized cursor drawing at end of frame
 // Called at the end of DrawScreen() to ensure cursor is always on top
@@ -1247,7 +1235,6 @@ bool CGame::cache_process_npc_config(char* data, uint32_t msg_size)
 			m_npc_config_list[npcId].valid = true;
 		}
 
-		// (type-based reverse map removed — use config_id for all name lookups)
 	}
 
 	// Track raw entries received across packets
@@ -1953,10 +1940,6 @@ Screen_OnGame* CGame::on_game()
 {
 	return get_active_screen_as<Screen_OnGame>();
 }
-
-// init_player_characteristics MOVED to network_messages_player.cpp
-
-// enable_dialog_box / disable_dialog_box wrappers REMOVED — callers use get_dialog_box_manager() directly
 
 void CGame::add_event_list(const char* txt, char color, bool dup_allow)
 {
@@ -2757,8 +2740,6 @@ hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, in
 	return m_sprite[eq.body + (m_entity_state.m_dir - 1)]->GetBoundRect();
 }
 
-// draw_background moved to screen_on_game_draw_objects.cpp
-
 void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 {
 	int angel_value = 0;
@@ -2880,13 +2861,6 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 	for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) if (m_player->m_magic_mastery[i] != 0) nMagic++;
 	for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) if (m_player->m_skill_mastery[i] != 0) nSkills++;
 }
-
-// draw_dialog_boxs REMOVED — rendering moved to DialogBoxManager::draw_all()
-// Super attack overlay moved to DialogBox_HudPanel::draw_super_attack_overlay()
-
-// draw_character_body REMOVED — moved to Screen_OnGame::draw_character_body (static)
-
-// get_top_dialog_box_index REMOVED — use get_dialog_box_manager().get_top_id()
 
 
 void CGame::load_text_dlg_contents(int type)
@@ -3189,8 +3163,6 @@ void CGame::meteor_strike_coming(int code)
 	}
 }
 
-// draw_object_foe REMOVED — moved to Screen_OnGame
-
 void CGame::set_top_msg(const char* string, unsigned char last_sec)
 {
 	on_game()->m_top_msg = string;
@@ -3198,8 +3170,6 @@ void CGame::set_top_msg(const char* string, unsigned char last_sec)
 	on_game()->m_top_msg_last_sec = last_sec;
 	on_game()->m_top_msg_time = GameClock::get_time_ms();
 }
-
-// draw_top_msg moved to screen_on_game_draw_objects.cpp
 
 void CGame::cannot_construct(int code)
 {
@@ -3442,8 +3412,6 @@ void CGame::crusade_war_result(int winner_side)
 	get_dialog_box_manager().disable_crusade_dialogs();
 }
 
-
-// _Draw_UpdateScreen_OnCreateNewAccount removed - migrated to Screen_CreateAccount
 
 void CGame::civil_right_admission_handler(char* data, uint32_t msg_size)
 {
@@ -3845,10 +3813,6 @@ void CGame::set_ilusion_effect(int owner_h)
 	(void)nameBuf_IE; // Unused
 }
 
-/*********************************************************************************************************************
-** void CGame::create_screen_shot()										(snoopy)									**
-**  description			:: Fixed Screen Shots																		**
-**********************************************************************************************************************/
 void CGame::create_screen_shot()
 {
 	// The renderer captures the window mid-frame, so the save waits for the next rendered frame
@@ -3920,10 +3884,6 @@ void CGame::handle_key_down(KeyCode _key)
 	if (screen) screen->on_key_down(_key);
 }
 
-// reserve_fightzone_response_handler removed with guild/fightzone system
-
-
-// UpdateScreen_OnLogResMsg removed - replaced by Overlay_LogResMsg
 
 void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 {
@@ -4004,9 +3964,6 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 	}
 	get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 }
-
-// draw_npc_name REMOVED — moved to Screen_OnGame
-// draw_object_name REMOVED — moved to Screen_OnGame
 
 void CGame::draw_version()
 {
@@ -5922,8 +5879,6 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 	}
 }
 
-// _Draw_OnLogin removed - migrated to Screen_Login
-
 void CGame::request_teleport_and_wait_data()
 {
 	if (teleport_manager::get().is_requested()) return;
@@ -6793,11 +6748,6 @@ void CGame::use_shortcut(int num)
 	}
 }
 
-/*********************************************************************************************************************
-**  void check_active_aura(short sX, short sY, uint32_t time, short owner_type)( initially Cleroth fixed by Snoopy )	**
-**  description			: Generates special auras around players													**
-**						: v351 implements this in each drawn function,beter to regroup in single function.			**
-**********************************************************************************************************************/
 void CGame::check_active_aura(short sX, short sY, uint32_t time, short owner_type)
 {	// Used at the beginning of character drawing
 	// DefenseShield
@@ -6837,22 +6787,12 @@ void CGame::check_active_aura(short sX, short sY, uint32_t time, short owner_typ
 		m_effect_sprites[87]->draw(sX + 53, sY + 54, m_entity_state.m_effect_frame % 29, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 }
 
-/*********************************************************************************************************************
-**  void check_active_aura2(short sX, short sY, uint32_t time,  m_entity_state.m_owner_type) ( initially Cleroth fixed by Snoopy )	**
-**  description			: Generates poison aura around players. This one should be use later...						**
-**						: v351 implements this in each drawn function,beter to regroup in single function.			**
-**********************************************************************************************************************/
 void CGame::check_active_aura2(short sX, short sY, uint32_t time, short owner_type)
 {	// Poison
 	if (m_entity_state.m_status.poisoned)
 		m_effect_sprites[81]->draw(sX + 115, sY + 120 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 21, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 }
 
-// draw_angel REMOVED — moved to Screen_OnGame
-/*********************************************************************************************************************
-**  int CGame::has_hero_set( short m_sAppr3, short m_sAppr3, char OwnerType)		( Snoopy )							**
-**  description			:: check weather the object (is character) is using a hero set (1:war, 2:mage)				**
-**********************************************************************************************************************/
 int CGame::has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType)
 {
 	// Look up set_id for each armor slot via item config
@@ -6873,9 +6813,3 @@ int CGame::has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short 
 		return armor_set; // set_id encodes set type: 1=warrior, 2=mage
 	return 0;
 }
-/*********************************************************************************************************************
-**  void 	ResponseHeldenianTeleportList(char *data)									(  Snoopy )					**
-**  description			: Gail's TP																					**
-**********************************************************************************************************************/
-// dk_glare REMOVED — moved to Screen_OnGame
-// abaddon_corpse REMOVED — moved to Screen_OnGame

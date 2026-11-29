@@ -2,7 +2,6 @@
 //
 // Separates animation frames (sprite selection) from movement position (interpolation)
 // Provides smooth per-pixel movement at any framerate
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,8 +1,4 @@
-﻿// skill.h: interface for the CSkill class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 #include <string>
 
 #include <cstring>

@@ -4,7 +4,6 @@
 // it to IWindow::apply_display_settings; each backend implements the spec its own way. The tables, labels
 // and list builders here are the shared half of the spec so every backend offers the same lists.
 // Header-only; shared code, so no logging.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

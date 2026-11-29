@@ -64,6 +64,8 @@ public:
 	void restore_strike_points();
 	bool remove_crusade_structure_info(short sX, short sY);
 	bool add_crusade_structure_info(char type, short sX, short sY, char side);
+	/// <summary>Returns the tile attribute bits selected by bit_mask, or -1 within 20 tiles of the map edge.</summary>
+	/// <tags>tile, attribute, map edge</tags>
 	int get_attribute(int dX, int dY, int bit_mask);
 	void setup_no_attack_area();
 	void clear_temp_sector_info();
@@ -73,6 +75,8 @@ public:
 	void set_temp_move_allowed_flag(int dX, int dY, bool flag);
 	int analyze(char type, int *pX, int *pY, int * v1, int *v2, int * v3);
 	bool get_is_water(short dX, short dY);
+	/// <summary>Reads the dead owner of a tile; owner and owner_class are 0 for a tile off the map.</summary>
+	/// <tags>tile, dead owner, corpse, map</tags>
 	void get_dead_owner(short * owner, char * owner_class, short sX, short sY);
 	bool get_is_move_allowed_tile(short dX, short dY);
 	void set_naming_value_empty(int value);
@@ -88,6 +92,8 @@ public:
 	void clear_dead_owner(short sX, short sY);
 	void clear_owner(int debug_code, short owner_h, char owner_type, short sX, short sY);
 	bool get_moveable(short dX, short dY, short * d_otype = 0, short * top_item = 0);
+	/// <summary>Reads the live owner of a tile; owner and owner_class are 0 for an empty tile, a tile off the map, or a client handle past MaxClients.</summary>
+	/// <tags>tile, owner, map</tags>
 	void get_owner(short * owner, char * owner_class, short sX, short sY);
 	void set_owner(short owner, char owner_class, short sX, short sY);
 	void set_dead_owner(short owner, char owner_class, short sX, short sY);

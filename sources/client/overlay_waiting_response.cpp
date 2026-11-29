@@ -1,6 +1,4 @@
 // overlay_waiting_response.cpp: "Connected. Waiting for response..." progress overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_waiting_response.h"
 #include "game.h"

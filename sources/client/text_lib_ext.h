@@ -2,7 +2,6 @@
 //
 // Includes text_lib.h and adds game-specific overloads.
 // Game code should include this instead of text_lib.h directly.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

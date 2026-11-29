@@ -1,6 +1,4 @@
 // sprite_folder.cpp: Reads extracted sprite folders (see sprite_folder.h)
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "sprite_folder.h"
 #include "json.hpp"

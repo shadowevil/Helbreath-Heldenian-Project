@@ -1,8 +1,4 @@
-﻿// magic.h: interface for the CMagic class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 #include <string>
 
 #include <cstring>

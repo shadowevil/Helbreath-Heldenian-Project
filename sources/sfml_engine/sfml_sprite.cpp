@@ -1,9 +1,4 @@
-﻿// sfml_sprite.cpp: SFML implementation of ISprite interface
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
-#include "sfml_sprite.h"
+﻿#include "sfml_sprite.h"
 #include "sfml_renderer.h"
 #include "sfml_texture.h"
 #include "common_types.h"

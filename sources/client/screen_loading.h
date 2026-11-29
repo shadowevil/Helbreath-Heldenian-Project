@@ -2,8 +2,6 @@
 //
 // Resource loading screen that progressively loads game assets.
 // Handles all sprite, tile, effect, and sound loading in stages.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

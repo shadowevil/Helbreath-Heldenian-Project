@@ -2,8 +2,6 @@
 //
 // Displays various login, account creation, and character operation results.
 // Has an OK button that transitions based on context.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

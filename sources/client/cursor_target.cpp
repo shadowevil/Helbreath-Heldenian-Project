@@ -1,6 +1,4 @@
 // cursor_target.cpp: Cursor targeting and object focus implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "cursor_target.h"
 #include "input.h"

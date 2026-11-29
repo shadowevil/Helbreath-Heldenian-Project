@@ -179,8 +179,6 @@ void DialogBox_HudPanel::draw_status_icons()
 	const int mouse_x = hb::shared::input::get_mouse_x();
 	const int mouse_y = hb::shared::input::get_mouse_y();
 
-	// Level Up / Restart / Tester text moved to DialogBox_StatusOverlay
-
 	const hb::client::hud_kit& kit = m_game->get_hud_kit();
 	const bool combat_hover = is_in_button(BTN_COMBAT_X1(), BTN_COMBAT_X2());
 	// The kit bar is plain: socket and orb in every mode (peace has its own hover orb), ring on hover

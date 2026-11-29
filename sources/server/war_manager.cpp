@@ -968,7 +968,7 @@ void WarManager::map_status_handler(int client_h, int mode, const char* map_name
 
 	switch (mode) {
 	case 1:
-		// Guild teleport locations removed
+		// Waits for the guild rebuild (d-071)
 		break;
 
 	case 3:
@@ -1105,7 +1105,7 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 			case 37:
 			case 38:
 			case 39:
-				// Guild construct location checks removed
+				// Waits for the guild rebuild (d-071)
 				break;
 			case 43:
 			case 44:
@@ -1172,17 +1172,17 @@ void WarManager::request_summon_war_unit_handler(int client_h, int /*dX*/, int /
 
 void WarManager::request_guild_teleport_handler(int client_h)
 {
-	// Guild teleport system removed
+	// Waits for the guild rebuild (d-071)
 }
 
 void WarManager::request_set_guild_teleport_loc_handler(int, int, int, int, const char*)
 {
-	// Guild teleport system removed
+	// Waits for the guild rebuild (d-071)
 }
 
 void WarManager::request_set_guild_construct_loc_handler(int, int, int, int, const char*)
 {
-	// Guild construct loc system removed
+	// Waits for the guild rebuild (d-071)
 }
 
 void WarManager::set_heldenian_mode()

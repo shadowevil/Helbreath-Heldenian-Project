@@ -1,6 +1,4 @@
 // screen_on_game_hotkeys.cpp: Hotkey dispatch and handlers for gameplay screen
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_on_game.h"
 #include "game.h"

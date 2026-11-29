@@ -1,9 +1,5 @@
-// entity_manager.h: interface for the CEntityManager class.
-//
 // Manages all NPC/entity spawning, deletion, and behavior.
 // Extracted from game.cpp to improve maintainability and fix spawn bugs.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 #include "common_types.h"

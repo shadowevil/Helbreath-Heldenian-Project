@@ -12,7 +12,6 @@
 // Gauge rule (user, 2026-11-24, "A, hard cut"): trough, then the fill clipped to value / max with a straight
 // edge, then the trough's caps over the fill's ends. HP, MP, SP and EXP are anchored left and deplete to the
 // left; hunger is anchored at the bottom. Hit-testing, tooltips and values stay with DialogBox_HudPanel.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,6 +1,4 @@
 // parchment_kit.cpp: The Map item's parchment map, composed at runtime from the map kit
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "parchment_kit.h"
 #include "renderer.h"

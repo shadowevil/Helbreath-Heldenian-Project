@@ -4,7 +4,6 @@
 // at the original cursor frame's logical size and hotspot, sampled smoothly from the high-resolution
 // source. A frame without HQ art, or a missing/invalid asset, makes draw() return false and
 // nothing is drawn.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,8 +1,6 @@
 // sfml_window.cpp: Pure SFML window implementing hb::shared::render::IWindow interface
 //
-// Part of SFMLEngine static library
 // Supports two-phase init: allocate → configure via setters → realize()
-//////////////////////////////////////////////////////////////////////
 
 #include "sfml_window.h"
 #include "sfml_input.h"

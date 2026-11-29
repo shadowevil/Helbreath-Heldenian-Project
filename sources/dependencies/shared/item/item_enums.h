@@ -4,8 +4,6 @@
 // Naming decisions:
 //   - Slot 5: Boots (Shoes, Long Boots)
 //   - Slot 13: FullBody (describes slot purpose, not behavior)
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,7 +1,3 @@
-// strategic_point.h: interface for the CStrategicPoint class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "common_types.h"

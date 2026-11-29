@@ -1,6 +1,4 @@
 // overlay_connection_lost.cpp: Connection lost notification overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_connection_lost.h"
 #include "game.h"

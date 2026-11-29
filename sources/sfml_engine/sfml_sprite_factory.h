@@ -1,8 +1,4 @@
-﻿// sfml_sprite_factory.h: SFML implementation of ISpriteFactory interface
-//
-// Part of SFMLEngine static library
-// Creates SFMLSprite instances from extracted sprite folders
-//////////////////////////////////////////////////////////////////////
+﻿// Creates SFMLSprite instances from extracted sprite folders
 
 #pragma once
 

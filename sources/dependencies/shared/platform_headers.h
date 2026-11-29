@@ -8,7 +8,6 @@
 // 5. Provides cross-platform wrappers in hb::platform namespace
 //
 // On non-Windows platforms, provides stub/fallback implementations.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 
@@ -53,10 +52,8 @@
 #include <cwchar>
 #include <vector>
 
-//////////////////////////////////////////////////////////////////////
 // Platform-neutral native type aliases.
 // On Windows these resolve to the real Win32 types (zero casts needed).
-//////////////////////////////////////////////////////////////////////
 
 namespace hb::shared::types {
 
@@ -76,12 +73,10 @@ using NativeInstance = void*;
 
 } // namespace hb::shared::types
 
-//////////////////////////////////////////////////////////////////////
 // hb::platform — Cross-platform wrappers for OS-level operations.
 //
 // Engine implementations (SFMLWindow, etc.) call these instead of
 // Win32 APIs directly. On Linux, stubs return safe defaults.
-//////////////////////////////////////////////////////////////////////
 
 namespace hb::platform
 {

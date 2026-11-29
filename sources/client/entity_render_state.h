@@ -3,7 +3,6 @@
 // This class encapsulates the _tmp_* global variables that were used to hold
 // the current entity's data during the render loop. It provides a clean
 // interface for accessing entity properties during drawing operations.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -199,8 +199,6 @@ void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 	game->add_event_list("You can not recall in this map.", 10);
 }
 
-// HandleFightZoneReserve removed with guild/fightzone system
-
 void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)
 {
 	game->add_event_list(NOTIFY_MSG_HANDLER45, 10);

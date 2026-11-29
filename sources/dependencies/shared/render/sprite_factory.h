@@ -1,9 +1,4 @@
-﻿// sprite_factory.h: Abstract sprite factory interface for renderer abstraction
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include "sprite.h"
 #include "sprite_types.h"

@@ -5,8 +5,6 @@
 // draw_rounded_rect_filled, draw_rounded_rect_outline
 //
 // Press ESC to exit the game.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

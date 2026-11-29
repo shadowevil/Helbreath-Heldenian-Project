@@ -1,8 +1,3 @@
-// sfml_bitmap_font.cpp: SFML implementation of IBitmapFont
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #include "sfml_bitmap_font.h"
 #include "sprite_types.h"
 

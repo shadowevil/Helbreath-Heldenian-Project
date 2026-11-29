@@ -1,7 +1,4 @@
 // sprite_types.h: Shared sprite types for renderer abstraction
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

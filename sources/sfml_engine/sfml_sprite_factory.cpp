@@ -1,9 +1,4 @@
-﻿// sfml_sprite_factory.cpp: SFML implementation of ISpriteFactory interface
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
-#include "sfml_sprite_factory.h"
+﻿#include "sfml_sprite_factory.h"
 #include "sfml_sprite.h"
 #include "sfml_renderer.h"
 #include "sprite_folder.h"

@@ -2,8 +2,6 @@
 //
 // Calculates which tiles are affected by a spell based on server logic.
 // Used by the debug spell targeting overlay.
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "spell_aoe.h"
 #include "magic.h"

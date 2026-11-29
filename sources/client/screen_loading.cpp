@@ -3,8 +3,6 @@
 // Handles progressive loading of all game resources including sprites,
 // tiles, effects, and sounds. Loading is split across multiple frames
 // to allow progress updates.
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_loading.h"
 #include "game.h"

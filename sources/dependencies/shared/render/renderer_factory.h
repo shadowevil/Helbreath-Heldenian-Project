@@ -2,7 +2,6 @@
 //
 // This header provides a way to create renderer/window instances without
 // coupling the client to a specific implementation.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

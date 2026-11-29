@@ -1,6 +1,4 @@
 // panel_kit.cpp: Dialog panels and text buttons composed at runtime from the staged panel kit
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "panel_kit.h"
 #include "renderer.h"

@@ -1,8 +1,3 @@
-// sprite.h: Abstract sprite interface for renderer abstraction
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "sprite_types.h"

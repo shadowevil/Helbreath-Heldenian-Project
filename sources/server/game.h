@@ -133,8 +133,6 @@ constexpr int MaxSummonPoints           = 30000;
 constexpr int MaxWarContribution        = 200000;
 } // namespace hb::server::config
 
-// ItemLog values moved to server_messages.h -> hb::server::net::ItemLogAction
-
 #define NO_MSGSPEEDCHECK
 
 struct DropEntry
@@ -385,6 +383,9 @@ public:
 	void request_civil_right_handler(int client_h, char * data);
 	bool check_limited_user(int client_h);
 	void level_up_settings_handler(int client_h, char * data, size_t msg_size);
+	/// <summary>Levels the character up while its exp covers the next level: +1 level and the level-up stat points; at the maximum level it awards a majestic item-upgrade point instead.</summary>
+	/// <tags>level up, exp, majestic, traveler, civilian</tags>
+	/// <remarks>An unjoined traveler stops at level 19, and a civilian past level 100 is switched to combatant.</remarks>
 	bool check_level_up(int client_h);
 	uint32_t get_level_exp(int level);
 	void quit();
@@ -393,6 +394,8 @@ public:
 	void request_teleport_auth_handler(int client_h, const char * data);
 	void toggle_combat_mode_handler(int client_h);
 	void on_start_game_signal();
+	/// <summary>Sums throw rolls of a die numbered 1 to range; 0 when range is 0.</summary>
+	/// <tags>dice, random</tags>
 	uint32_t dice(uint32_t iThrow, uint32_t range);
 	bool init_npc_attr(class CNpc * npc, int npc_config_id, short sClass, char sa);
 	int find_npc_config_id(short npc_type, char side) const;
@@ -422,9 +425,15 @@ public:
 	//bool create_new_npc(char * npc_name, char * name, char * map_name, short sX, short sY);
 	int spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index);
 	bool get_is_string_is_number(char * str);
+	/// <summary>Runs the game logic tick; EventLoop calls it directly every 300ms.</summary>
+	/// <tags>game loop, tick, event loop</tags>
+	/// <remarks>Socket polling runs in EventLoop (wmain.cpp), not here, so it never blocks on the sockets.</remarks>
 	void game_process();
 	void init_player_data(int client_h, char * data, uint32_t size);
 	void check_client_response_time();
+	/// <summary>Handles the periodic timer events only (check_client_response_time, weather and the like).</summary>
+	/// <tags>timer, periodic events, event loop</tags>
+	/// <remarks>game_process is not run from here; EventLoop calls it every 300ms.</remarks>
 	void on_timer(char type);
 	int compose_move_map_data(short sX, short sY, int client_h, direction dir, char * data);
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);

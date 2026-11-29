@@ -1,6 +1,4 @@
 ﻿// effect_manager.cpp: Visual effects system implementation (Orchestrator)
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "effect_manager.h"
 #include "game_constants.h"

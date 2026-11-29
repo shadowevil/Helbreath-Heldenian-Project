@@ -2,7 +2,6 @@
 //
 // Engine events (0-999) are defined in event.h.
 // Game code defines its own discrete events here.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

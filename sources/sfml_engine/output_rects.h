@@ -7,7 +7,6 @@
 //   Stretch (windowed or fullscreenStretch): the world fills the whole window, scaled per axis; the
 //     UI keeps a uniform scale in the largest centred rect of the logical aspect. When the window
 //     already has the logical aspect the UI uses the world mapping itself, so nothing changes there.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

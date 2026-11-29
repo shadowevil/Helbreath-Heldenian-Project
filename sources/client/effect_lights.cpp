@@ -1,6 +1,4 @@
 // effect_lights.cpp: draw_effect_lights implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "effect_manager.h"
 #include "game.h"

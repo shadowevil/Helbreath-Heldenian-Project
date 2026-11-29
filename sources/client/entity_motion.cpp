@@ -1,6 +1,4 @@
 // entity_motion.cpp: Smooth entity movement interpolation implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "entity_motion.h"
 #include "action_id.h"

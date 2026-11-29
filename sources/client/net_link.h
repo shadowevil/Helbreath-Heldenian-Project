@@ -13,8 +13,6 @@
 //     (shared_ptr), so closing or replacing a link never frees a socket an operation still uses.
 //   - The packet queue is bounded: when it is full the connection stops reading (TCP backpressure)
 //     and resumes once the main thread has drained it; nothing is dropped.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,8 +1,6 @@
 // screen_on_game_network.cpp: Network message dispatch for gameplay screen
 //
 // Routes game server messages to existing handler functions.
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_on_game.h"
 #include "game.h"

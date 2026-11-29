@@ -1,8 +1,4 @@
-﻿// game.h: interface for the CGame class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include "native_types.h"
 #include <cstdio>
@@ -165,7 +161,11 @@ public:
 	bool on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	                   uint32_t message, uintptr_t wparam, intptr_t lparam) override;
 	// CLEROTH - AURAS
+	/// <summary>Draws the buff auras around a player, such as defense shield and protection from magic or arrow.</summary>
+	/// <tags>aura, defense shield, magic protection, protection from arrow</tags>
 	void check_active_aura(short sX, short sY, uint32_t time, short owner_type);
+	/// <summary>Draws the poison aura around a player.</summary>
+	/// <tags>aura, poison</tags>
 	void check_active_aura2(short sX, short sY, uint32_t time, short owner_type);
 
 	// Camera for viewport management
@@ -205,7 +205,6 @@ public:
 	hb::client::hud_kit& get_hud_kit();
 	void add_map_status_info(const char* data, uint32_t msg_size, bool is_last_data);
 	void request_map_status(const char* map_name, int mode);
-	// draw_dialog_boxs REMOVED — use get_dialog_box_manager().draw_all()
 	std::string format_comma_number(uint64_t value);
 
 	void set_ilusion_effect(int owner_h);
@@ -244,10 +243,7 @@ public:
 	void request_teleport_and_wait_data();
 	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
-	// shift_guild_operation_list / put_guild_operation_list REMOVED — use DialogBox_GuildOperation
-	// init_player_characteristics MOVED to network_messages_player.cpp
 	void common_event_handler(char* data, uint32_t msg_size);
-	// get_top_dialog_box_index, enable_dialog_box, disable_dialog_box REMOVED
 	// — use get_dialog_box_manager().get_top_id(), enable_dialog_box(), disable_dialog_box()
 	void init_item_list(char* packet_data, uint32_t msg_size);
 	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
@@ -387,6 +383,8 @@ public:
 
 	void start_bgm();  // Forwards to audio_manager based on current location
 
+	/// <summary>Returns the hero set the character wears: 0 none, 1 warrior, 2 mage.</summary>
+	/// <tags>hero set, hero armor, warrior, mage</tags>
 	int has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType);
 
 	//50Cent - Repair All
@@ -458,8 +456,6 @@ public:
 	uint32_t m_monster_event_time;
 	short m_monster_id;
 	short m_event_x, m_event_y;
-
-	//v2.183 Hunter Mode - Moved to CPlayer
 
 std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	bool m_is_server_changing = false;

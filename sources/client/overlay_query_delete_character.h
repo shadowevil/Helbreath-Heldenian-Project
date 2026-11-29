@@ -2,8 +2,6 @@
 //
 // Asks if player wants to permanently delete a character.
 // Shows the character name and Yes/No buttons.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

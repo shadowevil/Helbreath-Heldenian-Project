@@ -4,8 +4,6 @@
 // the window: the full image in a widescreen window, its centre 4:3 crop in letterbox or a 4:3 window.
 // The buttons keep the original 800x600 menu's places, mapped onto the art's centre 4:3 region, and are
 // re-laid out from the visible extent each frame.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

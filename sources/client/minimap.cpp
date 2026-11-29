@@ -1,6 +1,4 @@
 // minimap.cpp: Two-tier minimap for the corner guide map
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "minimap.h"
 #include "renderer.h"

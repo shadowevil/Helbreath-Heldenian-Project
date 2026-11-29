@@ -17,7 +17,6 @@
 // Staging: steps 1-3 (HH-0060..0062) use only the buttons. kit_dialog, compose, the inner pieces
 // (inset, raised, rules, slot rings, scrollbar, flourishes) and the title / heading / field recipes are
 // deliberately in place for the dialog conversions of steps 4-7 (.claude/design/plans/panel-kit-runtime.md).
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

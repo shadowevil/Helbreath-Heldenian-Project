@@ -1,8 +1,3 @@
-// text_renderer.h: Abstract interface for system font text rendering
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include <cstdint>

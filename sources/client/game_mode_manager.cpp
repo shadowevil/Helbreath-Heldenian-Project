@@ -1,7 +1,3 @@
-// game_mode_manager.cpp: Implementation of game mode transitions with fade effects
-//
-//////////////////////////////////////////////////////////////////////
-
 // game.h must come first to ensure winsock2 is loaded before winsock
 #include "game.h"         // For CGame, m_Renderer, LOGICAL_MAX_X()/Y
 #include "game_mode_manager.h"

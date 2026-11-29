@@ -2,8 +2,6 @@
 //
 // Server uses threadCount=4 for async I/O on multiple threads.
 // Client uses threadCount=0 for manual poll mode (same as today).
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

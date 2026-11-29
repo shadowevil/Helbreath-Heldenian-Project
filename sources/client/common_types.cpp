@@ -1,7 +1,3 @@
-// common_types.cpp: Implementation of common_types.h
-//
-//////////////////////////////////////////////////////////////////////
-
 #include "common_types.h"
 
 // Static member initialization for GameClock

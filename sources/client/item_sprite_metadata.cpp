@@ -1,6 +1,4 @@
 // item_sprite_metadata.cpp: JSON loading for atlas-based item sprite metadata
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "item_sprite_metadata.h"
 #include "json.hpp"

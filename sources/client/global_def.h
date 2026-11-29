@@ -1,23 +1,5 @@
 #pragma once
 
-/****************************************************************
-*		 This client was writen by Diuuude & Snoopy81.			*
-*					Based on Cleroth work.						*
-*																*
-*			V3.51 compatibility by Cleroth						*
-*			V3.51 dialogs by Diuuude							*
-*			Effects, mobs, Apocalypse, Heldenian				*
-*			& finalizing by Snoopy81							*
-*			V3.82 Crafting & Angels by Snoopy81					*
-*****************************************************************/
-
-/****************************************************************
-*	Find here all compilation options							*
-*	I removed useless ones and tryed to add some explanations	*
-*	( Snoopy81 06/2005 )										*
-*****************************************************************/
-
-/*** Put here global data for your server ***/
 #include "version.h"
 
 constexpr const char* NAME_WORLDNAME1 = "WS1";
@@ -66,7 +48,6 @@ inline int LEVELUP_TEXT_X()     { return hb::shared::render::ResolutionConfig::g
 inline int LEVELUP_TEXT_Y()     { return hb::shared::render::ResolutionConfig::get().level_up_text_y(); }
 
 
-/*** Some more compilation options ***/
 #define DEF_COMMA_GOLD			// Allows to show comma nbe as original HB (ie: 1,200,000)
 
 #define DEF_WINDOWED_MODE		// Shows HB in a windowed mode (for debug purpose only, sprite will bug....)

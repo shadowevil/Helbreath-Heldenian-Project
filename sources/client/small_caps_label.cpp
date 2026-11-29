@@ -1,6 +1,4 @@
 // small_caps_label.cpp: A label in simulated small caps, baked once into textures (HH-0089)
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "small_caps_label.h"
 #include "renderer.h"

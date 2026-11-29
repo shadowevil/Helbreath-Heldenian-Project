@@ -6,7 +6,6 @@
 //   - Text input / platform messages → protected virtual hooks
 //
 // CGame derives from this. Entry point creates, attaches window, runs.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

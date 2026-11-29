@@ -5,8 +5,6 @@
 //
 // Note: Display names are now stored directly in the database (name column).
 // The server sends display names directly, so no client-side lookup is needed.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

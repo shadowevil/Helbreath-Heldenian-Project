@@ -1,6 +1,4 @@
 // screen_main_menu.cpp: Main Menu Screen implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_main_menu.h"
 #include "game.h"

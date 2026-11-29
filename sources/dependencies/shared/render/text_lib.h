@@ -3,7 +3,6 @@
 // This is the single entry point for all text rendering in the game.
 // The game should only use hb::shared::text:: functions for text rendering.
 // Engines provide ITextRenderer (TTF) and IBitmapFont implementations.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

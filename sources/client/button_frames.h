@@ -3,7 +3,6 @@
 // Text buttons now draw from the panel kit (CGame::draw_text_button); this table keeps the geometry the sheet's
 // frames had, so every button draws at the same place and size and every hit area is unchanged. A frame is drawn
 // at its caller's (x, y) plus (pivot_x, pivot_y). Generated from the sheet's manifest (HH-0097).
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

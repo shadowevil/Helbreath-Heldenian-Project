@@ -1,7 +1,6 @@
 // primitive_types.h: Shared types for primitive rendering
 //
 // Color and BlendMode used by IRenderer primitive drawing methods.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -6,7 +6,6 @@
 //
 // Input (keyboard, mouse) does NOT flow through events — the application base
 // class routes IWindowEventHandler input callbacks directly into IInput.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

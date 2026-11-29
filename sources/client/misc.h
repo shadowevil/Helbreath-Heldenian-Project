@@ -1,8 +1,4 @@
-﻿// misc.h: Header-only implementation for CMisc utility functions.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include <stdio.h>
 #include <stdlib.h>

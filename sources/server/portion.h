@@ -1,7 +1,3 @@
-// portion.h: interface for the CPortion class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "common_types.h"

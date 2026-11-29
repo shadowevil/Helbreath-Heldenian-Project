@@ -1,8 +1,3 @@
-// bitmap_font.h: Abstract interface for sprite-based bitmap font rendering
-//
-// Part of the shared interface layer between client and renderers
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include <cstdint>

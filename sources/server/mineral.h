@@ -1,7 +1,3 @@
-// mineral.h: interface for the CMineral class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 #include "common_types.h"
 

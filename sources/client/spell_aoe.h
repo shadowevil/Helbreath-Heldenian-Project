@@ -1,6 +1,4 @@
 // spell_aoe.h: Spell area-of-effect tile calculator for targeting overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

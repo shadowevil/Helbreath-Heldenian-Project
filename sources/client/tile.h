@@ -1,8 +1,4 @@
-﻿// tile.h: interface for the CTile class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include "entity_motion.h"
 #include "animation/animator.h"

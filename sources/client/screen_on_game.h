@@ -1,8 +1,6 @@
 // screen_on_game.h: Main gameplay screen
 //
 // Handles in-game rendering and input processing when player is in the world
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

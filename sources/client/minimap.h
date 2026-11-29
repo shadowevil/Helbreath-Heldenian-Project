@@ -5,7 +5,6 @@
 // along the long side (the native size of level 03), centred on the player and clamped to the level,
 // mapped into the widget. So the coarse tier shows the whole map and the mid one about a third.
 // A map without art leaves the minimap empty: nothing is drawn and the caller treats the area as world.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

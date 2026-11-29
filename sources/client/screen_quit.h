@@ -5,8 +5,6 @@
 //
 // The art is the HD exit sheet (HH-0103): interface/front_end/exit_screen.png, a 1920x1080 backdrop cover-fit
 // like the other front-end screens, and exit_panel.png, the empty message panel. The message is drawn in code.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

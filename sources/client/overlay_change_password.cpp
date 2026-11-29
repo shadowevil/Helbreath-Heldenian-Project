@@ -1,6 +1,4 @@
 // overlay_change_password.cpp: Password change overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_change_password.h"
 #include "game.h"

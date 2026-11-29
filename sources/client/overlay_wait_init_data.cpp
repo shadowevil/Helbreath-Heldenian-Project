@@ -1,6 +1,4 @@
 // overlay_wait_init_data.cpp: Waiting for server init data overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_wait_init_data.h"
 #include "game.h"

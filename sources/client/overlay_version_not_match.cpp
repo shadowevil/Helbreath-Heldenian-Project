@@ -1,6 +1,4 @@
 // overlay_version_not_match.cpp: Version mismatch error overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_version_not_match.h"
 #include "game.h"

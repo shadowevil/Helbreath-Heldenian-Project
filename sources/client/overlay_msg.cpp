@@ -1,6 +1,4 @@
 // overlay_msg.cpp: Simple message display overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_msg.h"
 #include "game.h"

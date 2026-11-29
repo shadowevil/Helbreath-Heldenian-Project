@@ -1,6 +1,4 @@
 ﻿// effect_add.cpp: add_effect implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "effect_manager.h"
 #include "game_constants.h"

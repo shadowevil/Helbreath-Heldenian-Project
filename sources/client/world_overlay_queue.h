@@ -4,7 +4,6 @@
 // belong to screen space so their text rasterises at window resolution. They are queued with an
 // anchor in world-target pixels and replayed after end_world(), in queue order, as the world_overlay
 // layer (above the world, below chat input and dialogs).
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,6 +1,4 @@
 // screen_create_new_character.cpp: Create New Character Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_create_new_character.h"
 #include "game.h"

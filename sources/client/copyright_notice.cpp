@@ -1,6 +1,4 @@
 // copyright_notice.cpp: The two copyright lines at the bottom of the front-end screens (HH-0088)
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "copyright_notice.h"
 #include "renderer.h"

@@ -1,8 +1,4 @@
-// renderer_factory.cpp: SFML implementation of renderer factory functions
-//
-// Part of SFMLEngine static library
 // Provides SFML-specific implementations of the factory functions
-//////////////////////////////////////////////////////////////////////
 
 #include "renderer_factory.h"
 #include "sprite_factory.h"

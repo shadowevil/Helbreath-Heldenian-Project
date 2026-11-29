@@ -2,8 +2,6 @@
 //
 // Side-by-side comparison of legacy put_string* methods (left)
 // and new hb::shared::text::draw_text methods (right) for visual validation.
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_test.h"
 #include "game.h"

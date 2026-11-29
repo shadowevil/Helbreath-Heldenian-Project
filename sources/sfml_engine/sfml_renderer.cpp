@@ -1,7 +1,4 @@
 // sfml_renderer.cpp: SFML renderer implementation
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
 
 #include "sfml_renderer.h"
 #include "sfml_window.h"

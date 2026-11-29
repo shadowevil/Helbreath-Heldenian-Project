@@ -1,6 +1,4 @@
 ﻿// sprite_factory.cpp: Static member implementations for Sprites class
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "sprite_factory.h"
 #include <cstdio>

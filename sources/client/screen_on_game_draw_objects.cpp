@@ -1,8 +1,6 @@
 // screen_on_game_draw_objects.cpp: Screen_OnGame partial implementation — draw_objects coordinator + dispatchers
 //
 // Moved from Game.DrawObjects.cpp and game.cpp as part of Phase 5a render pipeline migration.
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_on_game.h"
 #include "game.h"

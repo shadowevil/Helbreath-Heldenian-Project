@@ -2,8 +2,6 @@
 //
 // Extracted from game_mode_manager.h so that IGameScreen and derived classes
 // can reference GameMode values without depending on the full GameModeManager.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

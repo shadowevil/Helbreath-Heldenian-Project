@@ -37,7 +37,6 @@ void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 	memcpy(name, pkt->name, sizeof(pkt->name));
 
 	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name);
-	// m_v3/m_v4 were unused sprite fields — removed
 
 	m_game->add_event_list(NOTIFYMSG_EVENTFISHMODE1, 10);
 }

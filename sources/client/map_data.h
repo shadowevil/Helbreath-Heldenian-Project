@@ -1,8 +1,4 @@
-﻿// map_data.h: interface for the CMapData class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 
 #include <cstdio>
 #include <stdlib.h>

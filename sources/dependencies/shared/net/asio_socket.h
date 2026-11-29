@@ -7,8 +7,6 @@
 // The client does not use it: its sockets live on its own network thread (client/net_link.h).
 // When using async mode, a shared io_context with background threads
 // drives async_read/async_write with per-socket strands.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

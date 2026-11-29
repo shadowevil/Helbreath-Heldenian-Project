@@ -1,6 +1,4 @@
 // screen_quit.cpp: Quit Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_quit.h"
 #include "game.h"

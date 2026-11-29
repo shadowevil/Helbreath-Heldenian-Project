@@ -1,8 +1,5 @@
-// window.h: Abstract interface for window management
-//
 // This interface allows different renderers to create windows appropriate
 // for their backend (DirectDraw, OpenGL, Vulkan, etc.)
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

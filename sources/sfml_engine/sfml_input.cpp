@@ -1,9 +1,5 @@
-// sfml_input.cpp: SFML implementation of IInput
-//
-// Part of SFMLEngine static library
 // Note: SFMLWindow handles coordinate transformation, so mouse coordinates
 // arrive already in logical game coordinates.
-//////////////////////////////////////////////////////////////////////
 
 #include "sfml_input.h"
 #include <SFML/Graphics/RenderWindow.hpp>

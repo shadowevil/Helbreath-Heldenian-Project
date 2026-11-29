@@ -2,7 +2,6 @@
 //
 // This provides the single entry point for all text rendering.
 // It delegates to ITextRenderer (TTF) or IBitmapFont based on Font type.
-//////////////////////////////////////////////////////////////////////
 
 #include "text_lib.h"
 #include "bitmap_font_factory.h"

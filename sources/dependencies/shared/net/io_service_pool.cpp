@@ -1,6 +1,4 @@
 // io_service_pool.cpp: Shared io_context + optional thread pool
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "io_service_pool.h"
 #include <cstdio>

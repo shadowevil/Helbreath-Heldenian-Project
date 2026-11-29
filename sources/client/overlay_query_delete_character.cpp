@@ -1,6 +1,4 @@
 // overlay_query_delete_character.cpp: "Delete Character" confirmation overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_query_delete_character.h"
 #include "game.h"

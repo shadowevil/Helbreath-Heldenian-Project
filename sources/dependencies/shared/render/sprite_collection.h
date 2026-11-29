@@ -1,8 +1,6 @@
 // sprite_collection.h: RAII container for ISprite instances
 //
 // Provides array-like access with automatic memory management.
-// Part of the shared interface layer between client and renderers.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

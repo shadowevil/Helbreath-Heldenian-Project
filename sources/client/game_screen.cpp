@@ -1,8 +1,4 @@
-﻿// game_screen.cpp: Implementation of IGameScreen helper methods
-//
-//////////////////////////////////////////////////////////////////////
-
-#include "game_screen.h"
+﻿#include "game_screen.h"
 #include "bitmap1_text_styles.h"
 #include "dialog_box.h"   // draw_kit_notice_frame, kit_layout
 #include "event_list_manager.h"

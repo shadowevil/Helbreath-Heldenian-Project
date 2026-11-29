@@ -1,7 +1,6 @@
 // application.cpp: Base class implementation
 //
 // Routes IWindowEventHandler callbacks and owns the main loop.
-//////////////////////////////////////////////////////////////////////
 
 #include "application.h"
 #include "renderer_factory.h"

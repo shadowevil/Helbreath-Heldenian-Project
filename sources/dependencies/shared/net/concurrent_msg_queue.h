@@ -3,8 +3,6 @@
 // Replaces the non-thread-safe CMsg* ring buffer (m_pMsgQuene[100000])
 // with a mutex-protected deque. Supports push from I/O threads and
 // pop from the game thread.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

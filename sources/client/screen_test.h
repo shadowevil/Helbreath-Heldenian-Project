@@ -6,8 +6,6 @@
 // Press ESC to exit the game.
 // Press UP/DOWN to scroll through test cases.
 // Press 1-9 to jump to specific test sections.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

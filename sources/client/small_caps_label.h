@@ -4,7 +4,6 @@
 // glow when hovered. The face has no small-cap glyphs, so each word is a full-size first letter plus the rest
 // at a smaller size, all upper case, on one baseline. Pieces are baked with ITextRenderer::bake_run (UTF-8),
 // the glow with bake_glow, at the window's resolution; drawing places them in UI units.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

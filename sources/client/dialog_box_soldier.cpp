@@ -228,7 +228,7 @@ bool DialogBox_Soldier::on_click()
 	case mode::teleport:
 		if (mouse_in(btn_tp_wide))
 		{
-			// Guild teleport removed with guild system
+			// Guild teleport waits for the guild rebuild (d-071)
 			disable_dialog_box(DialogBoxId::CrusadeSoldier);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}

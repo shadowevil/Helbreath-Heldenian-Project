@@ -1,8 +1,6 @@
 // overlay_msg.h: Simple message display overlay
 //
 // Displays m_msg message. Auto-redirects to MainMenu after 1.5 seconds.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -2,8 +2,6 @@
 //
 // Handles smooth camera movement, tracking player position, and viewport calculations.
 // The camera smoothly interpolates towards its target destination with deceleration.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

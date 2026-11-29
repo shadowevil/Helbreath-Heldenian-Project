@@ -211,13 +211,6 @@ void CMap::set_dead_owner(short owner, char owner_class, short sX, short sY)
 	tile->m_dead_owner_class = owner_class;
 }
 
-/*********************************************************************************************************************
-**  void CMap::get_owner(short * owner, char * owner_class, short sX, short sY)										**
-**  description			:: check if the tile contains a player														**
-**  last updated		:: November 17, 2004; 10:48 PM; Hypnotoad													**
-**	return value		:: void																						**
-**  commentary			::	-	added check to see if owner is class 1 or if is greater than max clients 			**
-**********************************************************************************************************************/
 void CMap::get_owner(short* owner, char* owner_class, short sX, short sY)
 {
 	class CTile* tile;
@@ -241,12 +234,6 @@ void CMap::get_owner(short* owner, char* owner_class, short sX, short sY)
 	if (tile->m_owner == 0) *owner_class = 0;
 }
 
-/*********************************************************************************************************************
-**  void CMap::get_dead_owner(short * owner, char * owner_class, short sX, short sY)									**
-**  description			:: check if the tile contains a dead player													**
-**  last updated		:: November 20, 2004; 9:13 PM; Hypnotoad													**
-**	return value		:: void																						**
-**********************************************************************************************************************/
 void CMap::get_dead_owner(short* owner, char* owner_class, short sX, short sY)
 {
 	class CTile* tile;
@@ -720,12 +707,6 @@ void CMap::setup_no_attack_area()
 	}
 }
 
-/*********************************************************************************************************************
-**  int CMap::get_attribute(int dX, int dY, int bit_mask)															**
-**  description			:: check if the tile contains a dead player													**
-**  last updated		:: November 20, 2004; 9:55 PM; Hypnotoad													**
-**	return value		:: int																						**
-**********************************************************************************************************************/
 int CMap::get_attribute(int dX, int dY, int bit_mask)
 {
 	class CTile* tile;

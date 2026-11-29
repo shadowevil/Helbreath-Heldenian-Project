@@ -2,7 +2,6 @@
 //
 // Each asset ("npcs/ogre") is a folder under the sprite root holding manifest.json and the image
 // files it names. <root>/index.json maps every asset name to its folder and is read once per root.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

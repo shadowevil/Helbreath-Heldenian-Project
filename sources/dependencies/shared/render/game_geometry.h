@@ -2,8 +2,6 @@
 //
 // Cross-platform point and rectangle types with optional Windows conversion helpers.
 // Also includes shared geometry algorithms (Bresenham line).
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

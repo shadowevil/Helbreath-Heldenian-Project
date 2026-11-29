@@ -1,6 +1,4 @@
 ﻿// effect_update.cpp: UpdateEffects implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "effect_manager.h"
 #include "game_constants.h"

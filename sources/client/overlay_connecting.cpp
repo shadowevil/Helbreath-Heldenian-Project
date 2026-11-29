@@ -1,6 +1,4 @@
 // overlay_connecting.cpp: "Connecting to Server..." progress overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_connecting.h"
 #include "game.h"

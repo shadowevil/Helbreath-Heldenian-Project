@@ -27,6 +27,10 @@ public:
 	void effect_sp_down_spot(short attacker_h, char attacker_type, short target_h, char target_type, short v1, short v2, short v3);
 
 	// Resistance checks
+	/// <summary>Rolls whether the target resists a magic hit.</summary>
+	/// <tags>magic resistance, hero armor, invincible tablet</tags>
+	/// <returns>True when the target resists.</returns>
+	/// <remarks>The invincible slate always resists; a hit ratio of 10000 or more has 10000 deducted; mage hero armor (bonus 2) adds 50 to the resistance roll.</remarks>
 	bool check_resisting_magic_success(direction attacker_dir, short target_h, char target_type, int hit_ratio);
 	bool check_resisting_ice_success(direction attacker_dir, short target_h, char target_type, int hit_ratio);
 	bool check_resisting_poison_success(short owner_h, char owner_type);

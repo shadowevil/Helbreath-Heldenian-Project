@@ -1,6 +1,4 @@
 // screen_select_character.cpp: Select Character Screen Implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_select_character.h"
 #include "screen_on_game.h"

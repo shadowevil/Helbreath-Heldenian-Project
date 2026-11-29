@@ -1,1 +1,1 @@
-// Guild network message handlers removed -- will be rebuilt with new guild system.
+// Guild network handlers wait for the guild rebuild (d-071)

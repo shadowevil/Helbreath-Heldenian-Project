@@ -1,9 +1,5 @@
-﻿// sfml_sprite.h: SFML implementation of ISprite interface
-//
-// Part of SFMLEngine static library
-// Handles sprite rendering using SFML textures with support for
+﻿// Handles sprite rendering using SFML textures with support for
 // alpha blending, tinting, shadows, and other effects
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

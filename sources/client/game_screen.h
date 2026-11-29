@@ -1,11 +1,7 @@
-﻿// game_screen.h: Interface for game screens with lifecycle management
-//
-// Provides an object-oriented approach to screen management with:
+﻿// Provides an object-oriented approach to screen management with:
 // - Lifecycle methods: on_initialize, on_uninitialize, on_update, on_render
 // - Type identification via SCREEN_TYPE macro
 // - Helper methods that delegate to CGame for common operations
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -1,8 +1,6 @@
 ﻿// sfml_renderer.h: SFML renderer implementing hb::shared::render::IRenderer interface
 //
-// Part of SFMLEngine static library
 // World pass draws into an sf::RenderTexture; screen pass draws straight to the sf::RenderWindow
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

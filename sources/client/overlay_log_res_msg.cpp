@@ -1,6 +1,4 @@
 // overlay_log_res_msg.cpp: Login/Account result message overlay
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "overlay_log_res_msg.h"
 #include "game.h"

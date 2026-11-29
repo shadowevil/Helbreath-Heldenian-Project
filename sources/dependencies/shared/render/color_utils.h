@@ -2,7 +2,6 @@
 //
 // All interfaces use RGB888 format (8 bits per channel, 0-255 range).
 // This utility provides conversions from legacy 565/555 formats.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -4,8 +4,6 @@
 // standard C++ types (uint32_t, uint16_t, uint8_t) for cross-platform compatibility.
 //
 // Windows API types (HWND, HANDLE, HRESULT) are preserved for platform-specific code.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

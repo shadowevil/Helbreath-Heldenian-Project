@@ -1,6 +1,4 @@
 // screen_on_game.cpp: Main gameplay screen implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_on_game.h"
 #include "build_flags.h"
@@ -817,7 +815,6 @@ void Screen_OnGame::on_render()
 
     FrameTiming::end_profile(ProfileStage::DrawMisc);
 
-    // FPS, latency, and profiling display moved to RenderFrame (global, all screens)
 }
 
 void Screen_OnGame::render_item_tooltip()

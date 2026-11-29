@@ -1,8 +1,3 @@
-// sfml_text_renderer.h: SFML implementation of ITextRenderer
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "text_renderer.h"

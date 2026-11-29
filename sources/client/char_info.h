@@ -1,8 +1,4 @@
-﻿// char_info.h: interface for the CCharInfo class.
-//
-//////////////////////////////////////////////////////////////////////
-
-#pragma once
+﻿#pragma once
 #include <string>
 
 #include "appearance.h"

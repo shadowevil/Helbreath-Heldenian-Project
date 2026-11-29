@@ -1,6 +1,4 @@
 // hud_kit.cpp: The HUD action bar drawn from the staged HUD kit (presentation only)
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "hud_kit.h"
 #include "renderer.h"

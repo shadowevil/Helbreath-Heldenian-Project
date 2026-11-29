@@ -1,6 +1,4 @@
 // effect_draw.cpp: draw_effects implementation
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "effect_manager.h"
 #include "game.h"

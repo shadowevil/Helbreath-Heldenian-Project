@@ -1,8 +1,3 @@
-// sfml_texture.cpp: SFML implementation of hb::shared::render::ITexture interface
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #include "sfml_texture.h"
 #include <SFML/Graphics/Image.hpp>
 #include <algorithm>

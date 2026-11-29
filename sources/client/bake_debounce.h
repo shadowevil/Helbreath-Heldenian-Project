@@ -3,7 +3,6 @@
 // Textures baked at the window's UI scale (copyright lines, title glow, login labels) are redone when the scale
 // changes. A drag-resize changes it every frame, so a rebake waits until the scale has held for a few frames;
 // the old textures keep drawing at their baked size until then.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -4443,8 +4443,6 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 
 void CGame::game_process()
 {
-	// MODERNIZED: Socket polling moved to EventLoop (wmain.cpp) for continuous responsiveness
-	// This function now handles only game logic processing
 	npc_process();
 	msg_process();
 	force_recall_process();
@@ -4710,7 +4708,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 	case '^':
 		*cp = 32;
 
-		// Guild chat removed
 		send_mode = 0;
 
 		// v1.4334
@@ -4833,7 +4830,6 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 					break;
 
 				case 1:
-					// Guild chat removed
 					break;
 
 				case 2:
@@ -7904,12 +7900,6 @@ bool CGame::init_npc_attr(class CNpc* npc, int npc_config_id, short sClass, char
 	}
 }
 
-/*********************************************************************************************************************
-**  int CGame::dice(int iThrow, int range)																		**
-**  description			:: produces a random number between the throw and range										**
-**  last updated		:: November 20, 2004; 10:24 PM; Hypnotoad													**
-**	return value		:: int																						**
-**********************************************************************************************************************/
 uint32_t CGame::dice(uint32_t iThrow, uint32_t range)
 {
 	uint32_t ret;
@@ -7944,16 +7934,6 @@ void CGame::toggle_combat_mode_handler(int client_h)
 //  description			:: checks if player is casting magic
 //  last updated		:: October 29, 2004; 6:51 PM; Hypnotoad
 //	return value		:: int
-
-/*********************************************************************************************************************
-**  void CGame::player_magic_handler(int client_h, int dX, int dY, short type, bool item_effect, int v1)			**
-**  description			:: handles all magic related items/spells													**
-**  last updated		:: November 22, 2004; 5:45 PM; Hypnotoad													**
-**	return value		:: void																						**
-**  commentary			::	-	added 3.51 casting detection														**
-**							-	updated it so civilians can only cast certain spells on players and vice versa		**
-**							-	fixed bug causing spell to be cast when mana is below required amount				**
-**********************************************************************************************************************/
 
 void CGame::request_teleport_handler(int client_h, const char* data, const char* map_name, int dX, int dY)
 {
@@ -8541,22 +8521,6 @@ uint32_t CGame::get_level_exp(int level)
 	return hb::shared::calc::level_exp(m_formula_engine, hb::shared::calc::level{(double)level});
 }
 
-/*****************************************************************
-**---------------------------FUNCTION---------------------------**
-**             void Game::CheckLevelUp(int client_h)            **
-**-------------------------DESCRIPTION--------------------------**
-** Level-Up                                                     **
-**  - Level +1                                                  **
-**  - +3 Level Up Points                                        **
-**  - Reset Next Level EXP                                      **
-**  - Civilian Level Limit                                      **
-**      Player mode switches to Combatant                       **
-**      when the limit is reached                               **
-**  - Majestic Points +1                                        **
-**  - Reset Next Level EXP                                      **
-**------------------------CREATION DATE-------------------------**
-**                January 30, 2007; 3:06 PM; Dax                **
-*****************************************************************/
 bool CGame::check_level_up(int client_h)
 {
 
@@ -9663,13 +9627,6 @@ void CGame::weather_processor()
 	} //for Loop
 }
 
-/*********************************************************************************************************************
-**  int CGame::get_weather_magic_bonus_effect(short type, char wheather_status)										**
-**  description			:: checks for a weather bonus when magic is cast											**
-**  last updated		:: November 20, 2004; 10:34 PM; Hypnotoad													**
-**	return value		:: int																						**
-*********************************************************************************************************************/
-
 int CGame::get_map_index(char* map_name)
 {
 	int map_index;
@@ -10630,54 +10587,6 @@ void CGame::request_change_play_mode(int client_h)
 	g_login->local_save_player_data(client_h);
 }
 
-/*********************************************************************************************************************
-**  void CGame::set_invisibility_flag(short owner_h, char owner_type, bool status)									**
-**  description			:: changes the status of the player to show invisibility aura								**
-**  last updated		:: November 20, 2004; 9:30 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void CGame::set_inhibition_casting_flag(short owner_h, char owner_type, bool status)								**
-**  description			:: changes the status of the player to show inhibit casting aura							**
-**  last updated		:: November 20, 2004; 9:33 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_berserk_flag(short owner_h, char owner_type, bool status)									**
-**  description			:: changes the status of the player to show berserk aura									**
-**  last updated		:: November 20, 2004; 9:35 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_ice_flag(short owner_h, char owner_type, bool status)										**
-**  description			:: changes the status of the player to show frozen aura										**
-**  last updated		:: November 20, 2004; 9:35 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_poison_flag(short owner_h, char owner_type, bool status)									**
-**  description			:: changes the status of the player to show poison aura										**
-**  last updated		:: November 20, 2004; 9:36 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_illusion_flag(short owner_h, char owner_type, bool status)									**
-**  description			:: changes the status of the player to show illusion aura									**
-**  last updated		:: November 20, 2004; 9:36 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_hero_flag(short owner_h, char owner_type, bool status)										**
-**  description			:: changes the status of the player to show hero item aura									**
-**  last updated		:: November 20, 2004; 9:37 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
 int CGame::find_admin_by_account(const char* account_name)
 {
 	if (account_name == nullptr) return -1;
@@ -10822,34 +10731,6 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 
 	return true;
 }
-
-/*********************************************************************************************************************
-**  void void CGame::set_defense_shield_flag(short owner_h, char owner_type, bool status)								**
-**  description			:: changes the status of the player to show defense aura									**
-**  last updated		:: November 20, 2004; 9:37 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_magic_protection_flag(short owner_h, char owner_type, bool status)							**
-**  description			:: changes the status of the player to show magic protect aura								**
-**  last updated		:: November 20, 2004; 9:38 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_protection_from_arrow_flag(short owner_h, char owner_type, bool status)						**
-**  description			:: changes the status of the player to show arrow protect aura								**
-**  last updated		:: November 20, 2004; 9:39 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  void void CGame::set_illusion_movement_flag(short owner_h, char owner_type, bool status)							**
-**  description			:: changes the status of the player to show illusion movement aura							**
-**  last updated		:: November 20, 2004; 9:39 PM; Hypnotoad													**
-**	return value		:: void																						**
-*********************************************************************************************************************/
 
 // New 07/05/2004
 // Item Logging
@@ -11086,9 +10967,6 @@ void CGame::on_timer(char type)
 
 	time = GameClock::GetTimeMS();
 
-	// MODERNIZED: game_process moved to EventLoop to prevent blocking socket polling
-	// on_timer now only handles periodic events (check_client_response_time, weather, etc.)
-	// game_process() is called directly in EventLoop every 300ms
 
 	if ((time - m_game_time_2) > 1000) {
 		check_client_response_time();
@@ -12889,15 +12767,6 @@ void CGame::lotery_handler(int client_h)
 
 }*/
 
-/*********************************************************************************************************************
-**  bool CGame::set_angel_flag(short owner_h, char owner_type, int status, temp)		Snoopy			**
-** description	  :: Sets the staus to send or not Angels to every client							**
-*********************************************************************************************************************/
-
-/*********************************************************************************************************************
-**  bool CGame::get_angel_handler(int client_h, char * data, size_t msg_size)										**
-** description	  :: Reversed and coded by Snoopy																	**
-*********************************************************************************************************************/
 void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 {
 	int   angel, item_id;

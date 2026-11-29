@@ -373,7 +373,7 @@ bool DialogBox_Constructor::on_click()
 	case mode::teleport:
 		if (mouse_in(btn_set_tp))
 		{
-			// Guild teleport removed with guild system
+			// Guild teleport waits for the guild rebuild (d-071)
 			disable_dialog_box(DialogBoxId::CrusadeConstructor);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}

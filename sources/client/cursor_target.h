@@ -2,7 +2,6 @@
 //
 // Provides static global access to targeting state with frame-based semantics.
 // Handles mouse hit testing, cursor appearance, and focused object tracking.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

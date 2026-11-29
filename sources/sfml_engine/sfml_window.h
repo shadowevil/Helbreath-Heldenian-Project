@@ -1,12 +1,10 @@
 // sfml_window.h: Pure SFML window implementing hb::shared::render::IWindow interface
 //
-// Part of SFMLEngine static library
 // Supports two-phase initialization:
 //   1. Allocate (constructor) — store default params
 //   2. Configure via setters — write to staged params (no OS window yet)
 //   3. realize() — create the OS window from staged params
 // After realize(), setters modify the live OS window directly.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

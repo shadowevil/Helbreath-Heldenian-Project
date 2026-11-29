@@ -1,6 +1,4 @@
 // creature_icons.cpp: Creature icons from the map kit
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "creature_icons.h"
 #include "renderer.h"

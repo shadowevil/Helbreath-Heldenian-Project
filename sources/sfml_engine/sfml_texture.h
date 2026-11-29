@@ -1,11 +1,7 @@
-// sfml_texture.h: SFML implementation of hb::shared::render::ITexture interface
-//
-// Part of SFMLEngine static library
 // Wraps sf::Texture and sf::RenderTexture for rendering operations
 // Supports two modes:
 //   - Render target mode (default): off-screen rendering via sf::RenderTexture
 //   - Image mode: loaded from file with mipmaps for display-only use
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -2,8 +2,6 @@
 //
 // Displays a splash screen before loading begins.
 // Shows contributors one at a time with fade effects over 12 seconds.
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_splash.h"
 #include "screen_loading.h"

@@ -1,7 +1,3 @@
-// party_manager.cpp: implementation of the PartyManager class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #include "common_types.h"
 #include "party_manager.h"
 #include "packet/shared_packets.h"
@@ -9,10 +5,6 @@
 #include "string_compat.h"
 
 extern char G_cTxt[120];
-
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
 
 PartyManager::PartyManager(class CGame* game)
 {

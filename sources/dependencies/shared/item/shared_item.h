@@ -7,8 +7,6 @@
 //
 // Note: Display names are now stored directly in the database.
 // The server sends display names in m_name, no client-side lookup needed.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

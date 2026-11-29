@@ -28,6 +28,8 @@ public:
 	void reload_magic_configs();
 
 	// Magic casting
+	/// <summary>Handles one cast of a spell or magic item: admission, aim, mana, fail rolls and the spell's effect.</summary>
+	/// <tags>magic, spell, cast, mana</tags>
 	void player_magic_handler(int client_h, int dX, int dY, short type, bool item_effect = false, int v1 = 0, uint16_t targetObjectID = 0);
 	int client_motion_magic_handler(int client_h, short sX, short sY, direction dir);
 

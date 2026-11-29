@@ -1,8 +1,3 @@
-// sfml_input.h: SFML implementation of IInput
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "native_types.h"

@@ -4,8 +4,6 @@
 // Used by the server; the client has its own network thread (client/net_link.h).
 //
 // Supports both polling mode (server login sockets) and async mode (server game sockets).
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "asio_socket.h"
 #include <cstdio>
@@ -21,9 +19,7 @@ namespace sock = socket;
 using asio::ip::tcp;
 
 #ifdef DEF_CLAUDE_TESTING
-//////////////////////////////////////////////////////////////////////
 // traffic_tally - Debug traffic measurement (HH-0207)
-//////////////////////////////////////////////////////////////////////
 
 namespace {
 
@@ -99,10 +95,6 @@ traffic_tally::window traffic_tally::last_window() const
 }
 #endif
 
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
-
 ASIOSocket::ASIOSocket(asio::io_context& ctx, int block_limit)
 	: m_ioContext(ctx)
 	, m_socket(ctx)
@@ -128,10 +120,8 @@ bool ASIOSocket::init_buffer_size(size_t buffer_size)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Poll - non-blocking event check (replaces WSAEventSelect + on_socket_event)
 // Used by the server's polling sockets (login clients) and for connect completion
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::Poll()
 {
@@ -233,9 +223,7 @@ int ASIOSocket::Poll()
 	return result;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Connect - async non-blocking connect
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::connect(const char* addr, int port)
 {
@@ -287,9 +275,7 @@ bool ASIOSocket::connect(const char* addr, int port)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // BlockConnect - blocking connect with hostname resolution
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::block_connect(char* addr, int port)
 {
@@ -334,9 +320,7 @@ bool ASIOSocket::block_connect(char* addr, int port)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Listen - set up listening acceptor
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::listen(char* addr, int port)
 {
@@ -371,9 +355,7 @@ bool ASIOSocket::listen(char* addr, int port)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // Accept - accept pending connection into target socket (polling mode)
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::accept(ASIOSocket* sock)
 {
@@ -413,9 +395,7 @@ bool ASIOSocket::accept(ASIOSocket* sock)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // accept_from_socket - accept a pre-connected socket (async accept path)
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::accept_from_socket(asio::ip::tcp::socket&& peer)
 {
@@ -441,9 +421,7 @@ bool ASIOSocket::accept_from_socket(asio::ip::tcp::socket&& peer)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // on_read - read state machine (header then body) - polling mode
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::on_read()
 {
@@ -516,9 +494,7 @@ int ASIOSocket::on_read()
 	return sock::Event::ReadComplete;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send - send with unsent queue fallback (polling mode)
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send(const char* data, size_t size, bool save_flag)
 {
@@ -560,9 +536,7 @@ int ASIOSocket::send(const char* data, size_t size, bool save_flag)
 	return out_len;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_for_internal_use - send without queueing (for draining unsent queue)
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_for_internal_use(const char* data, size_t size)
 {
@@ -584,9 +558,7 @@ int ASIOSocket::send_for_internal_use(const char* data, size_t size)
 	return out_len;
 }
 
-//////////////////////////////////////////////////////////////////////
 // register_unsent_data - queue data for later sending
-//////////////////////////////////////////////////////////////////////
 
 bool ASIOSocket::register_unsent_data(const char* data, size_t size)
 {
@@ -600,9 +572,7 @@ bool ASIOSocket::register_unsent_data(const char* data, size_t size)
 	return true;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_unsent_data - drain the unsent queue
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_unsent_data()
 {
@@ -629,10 +599,8 @@ int ASIOSocket::send_unsent_data()
 	return sock::Event::UnsentDataSendComplete;
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_msg - send message with protocol header and optional encryption
 // (synchronous polling mode - used by client and polling server path)
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_msg(char* data, size_t size, char key)
 {
@@ -709,10 +677,8 @@ int ASIOSocket::send_payload(char* data, size_t size, char key)
 	else return (ret - 3);
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_msg_async - async send (posts to strand, builds frame per-message)
 // Called from game thread. Errors come via error callback.
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 {
@@ -754,9 +720,7 @@ int ASIOSocket::send_msg_async(char* data, size_t size, char key)
 	return static_cast<int>(size);
 }
 
-//////////////////////////////////////////////////////////////////////
 // do_async_write - drain async write queue (runs on strand)
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::do_async_write()
 {
@@ -810,9 +774,7 @@ void ASIOSocket::do_async_write()
 			}));
 }
 
-//////////////////////////////////////////////////////////////////////
 // send_msg_blocking_mode - blocking send for shutdown phase
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::send_msg_blocking_mode(char* buf, int nbytes)
 {
@@ -832,9 +794,7 @@ int ASIOSocket::send_msg_blocking_mode(char* buf, int nbytes)
 	return (nbytes - nleft);
 }
 
-//////////////////////////////////////////////////////////////////////
 // get_rcv_data_pointer - get received message with decryption (polling mode)
-//////////////////////////////////////////////////////////////////////
 
 char* ASIOSocket::get_rcv_data_pointer(size_t* msg_size, char* key)
 {
@@ -851,9 +811,7 @@ char* ASIOSocket::get_rcv_data_pointer(size_t* msg_size, char* key)
 	return (m_rcvBuffer.data() + 3);
 }
 
-//////////////////////////////////////////////////////////////////////
 // Connection info
-//////////////////////////////////////////////////////////////////////
 
 int ASIOSocket::get_peer_address(char* addr_string)
 {
@@ -872,9 +830,7 @@ NativeSocketHandle ASIOSocket::get_socket()
 	return m_socket.native_handle();
 }
 
-//////////////////////////////////////////////////////////////////////
 // close_connection - graceful shutdown and close
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::close_connection()
 {
@@ -900,9 +856,7 @@ void ASIOSocket::close_connection()
 	m_type = sock::Type::shutdown;
 }
 
-//////////////////////////////////////////////////////////////////////
 // cancel_async - cancel all pending async operations
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::cancel_async()
 {
@@ -917,9 +871,7 @@ void ASIOSocket::cancel_async()
 	}
 }
 
-//////////////////////////////////////////////////////////////////////
 // close_async - end the connection from any thread (see the header)
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::close_async()
 {
@@ -937,9 +889,7 @@ void ASIOSocket::close_async()
 	});
 }
 
-//////////////////////////////////////////////////////////////////////
 // set_callbacks - set async message and error callbacks
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::set_callbacks(MessageCallback onMessage, ErrorCallback onError)
 {
@@ -947,9 +897,7 @@ void ASIOSocket::set_callbacks(MessageCallback onMessage, ErrorCallback onError)
 	m_onError = std::move(onError);
 }
 
-//////////////////////////////////////////////////////////////////////
 // start_async_read - begin async read chain (header -> body -> callback -> repeat)
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::start_async_read()
 {
@@ -1045,9 +993,7 @@ void ASIOSocket::do_async_read_body(size_t bodySize)
 			}));
 }
 
-//////////////////////////////////////////////////////////////////////
 // start_async_accept - begin async accept loop on listen socket
-//////////////////////////////////////////////////////////////////////
 
 void ASIOSocket::start_async_accept(AcceptCallback callback)
 {

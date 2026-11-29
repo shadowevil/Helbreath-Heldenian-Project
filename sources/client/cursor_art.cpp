@@ -1,6 +1,4 @@
 // cursor_art.cpp: High-resolution software cursor art
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "cursor_art.h"
 #include "renderer.h"

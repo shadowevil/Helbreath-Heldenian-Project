@@ -2,8 +2,6 @@
 //
 // Renders labeled rows exercising every hb::shared::render::IRenderer primitive method.
 // Layout adapts to logical resolution (640x480 or 800x600).
-//
-//////////////////////////////////////////////////////////////////////
 
 #include "screen_test_primitives.h"
 #include "game.h"

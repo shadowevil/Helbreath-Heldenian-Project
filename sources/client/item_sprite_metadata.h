@@ -2,8 +2,6 @@
 //
 // Loads ItemSpriteMetadata.json and provides display_id → frame index lookups
 // for the unified items/item_atlas sprite sheets.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

@@ -4,8 +4,6 @@
 //
 // The art is the HD sheet (HH-0108): interface/front_end/character_select.png, a 1920x1080 backdrop cover-fit
 // like the other front-end screens, plus the normal and selected slot cards beside it.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

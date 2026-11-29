@@ -1,7 +1,4 @@
-// texture.h: Abstract interface for texture/surface objects
-//
 // This interface wraps platform-specific texture implementations (SFML, etc.)
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

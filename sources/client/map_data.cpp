@@ -1,7 +1,4 @@
-﻿// map_data.cpp: implementation of the CMapData class.
-//
-//////////////////////////////////////////////////////////////////////
-#include "map_data.h"
+﻿#include "map_data.h"
 #include "floating_text_manager.h"
 #include "owner_type.h"
 #include "object_id_range.h"
@@ -146,10 +143,6 @@ namespace
 		motion.start_move_with_offset(dir, time, ends_at, new_offset_x, new_offset_y);
 	}
 }
-
-//////////////////////////////////////////////////////////////////////
-// Construction/Destruction
-//////////////////////////////////////////////////////////////////////
 
 CMapData::CMapData(class CGame* game)
 {

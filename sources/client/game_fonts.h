@@ -2,7 +2,6 @@
 //
 // Defines the font IDs used by the game. These IDs are passed to TextLib
 // functions. TextLib owns the font objects, game owns the ID definitions.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

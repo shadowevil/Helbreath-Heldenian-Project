@@ -1,8 +1,5 @@
-// null_sprite.h: Null object pattern implementation for ISprite
-//
 // Returns safe no-op behavior when accessing non-existent sprites.
 // Singleton pattern ensures only one instance exists.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

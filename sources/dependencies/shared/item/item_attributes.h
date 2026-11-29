@@ -2,8 +2,6 @@
 //
 // Defines the enum types for item prefix and secondary effect attributes.
 // Values are stored as individual fields on CItem — no bitmask packing.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

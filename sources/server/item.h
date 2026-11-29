@@ -1,9 +1,5 @@
-// item.h: interface for the CItem class.
-//
 // This file now includes the unified shared Item implementation.
 // See dependencies/shared/item/ for the actual definitions.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

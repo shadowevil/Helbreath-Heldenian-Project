@@ -1,8 +1,3 @@
-// sfml_text_renderer.cpp: SFML implementation of ITextRenderer
-//
-// Part of SFMLEngine static library
-//////////////////////////////////////////////////////////////////////
-
 #include "sfml_text_renderer.h"
 #include "sfml_renderer.h"
 #include "sfml_texture.h"

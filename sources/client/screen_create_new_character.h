@@ -6,8 +6,6 @@
 // like the other front-end screens, with the arrow and +/- buttons in a strip beside it. The original layout is
 // mapped onto the HD panels keeping every element's place; tools/front_end/make_create_backdrop.py bakes the
 // value-box recesses from the same numbers.
-//
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

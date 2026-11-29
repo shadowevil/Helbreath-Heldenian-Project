@@ -498,7 +498,7 @@ bool DialogBox_Commander::on_click()
 			if (tX > 494) tX = 494;
 			if (tY > 494) tY = 494;
 			{
-				// Guild teleport location removed with guild system
+				// Guild teleport location waits for the guild rebuild (d-071)
 			}
 			m_mode = mode::main;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -520,7 +520,7 @@ bool DialogBox_Commander::on_click()
 	case mode::use_tp:
 		if (mouse_in(btn_use_tp))
 		{
-			// Guild teleport removed with guild system
+			// Guild teleport waits for the guild rebuild (d-071)
 			disable_dialog_box(DialogBoxId::CrusadeCommander);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		}
@@ -703,7 +703,7 @@ bool DialogBox_Commander::on_click()
 			if (tX > 494) tX = 494;
 			if (tY > 494) tY = 494;
 			{
-				// Guild construct location removed with guild system
+				// Guild construct location waits for the guild rebuild (d-071)
 			}
 			m_mode = mode::main;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

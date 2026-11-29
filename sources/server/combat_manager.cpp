@@ -1407,15 +1407,6 @@ void CombatManager::effect_sp_up_spot(short attacker_h, char attacker_type, shor
 	}
 }
 
-/*********************************************************************************************************************
-**  int bool CombatManager::check_resisting_magic_success(direction attacker_dir, short target_h, char target_type, int hit_ratio) **
-**  description			:: calculates if a player resists magic														**
-**  last updated		:: November 20, 2004; 8:42 PM; Hypnotoad													**
-**	return value		:: bool																						**
-**  commentary			::	-	hero armor for target mages adds 50 magic resistance								**
-**							-	10000 or more it ratio will deduct 10000 hit ratio									**
-**							-	invincible tablet is 100% magic resistance											**
-**********************************************************************************************************************/
 bool CombatManager::check_resisting_magic_success(direction attacker_dir, short target_h, char target_type, int hit_ratio)
 {
 	double tmp1, tmp2, tmp3;
@@ -1703,7 +1694,7 @@ int CombatManager::get_player_relationship_raw(int client_h, int opponent_h)
 			}
 		}
 		else {
-			// Guild system removed - same-faction players are allies (ret=1), different faction are enemies
+			// Without guilds, same-faction players are allies and different factions are enemies
 			if ((memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[opponent_h]->m_location, 10) == 0) &&
 				(memcmp(m_game->m_client_list[client_h]->m_location, "NONE", 4) != 0) &&
 				(memcmp(m_game->m_client_list[opponent_h]->m_location, "NONE", 4) != 0)) {

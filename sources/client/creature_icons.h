@@ -2,7 +2,6 @@
 //
 // Each creature is one rect of the sheet, keyed here by the npc ids it lists (the id the server
 // sends in a spawn event). Used by the guide map's monster-event marker.
-//////////////////////////////////////////////////////////////////////
 
 #pragma once
 

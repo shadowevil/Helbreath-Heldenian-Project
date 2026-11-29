@@ -1,7 +1,3 @@
-// teleport_loc.h: interface for the CTeleportLoc class.
-//
-//////////////////////////////////////////////////////////////////////
-
 #pragma once
 
 #include "common_types.h"
