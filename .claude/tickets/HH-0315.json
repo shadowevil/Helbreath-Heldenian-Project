@@ -1,0 +1,24 @@
+{
+  "id": "HH-0315",
+  "summary": "Ruling: item sell prices are 0 for fish and 340 other items",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-29T23:50:50Z",
+  "updated": "2026-11-29T23:50:50Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0313"
+    ]
+  },
+  "body": "The fishing dialog shows 'Value: 0 Gold' because the server sends sell_price / 2 (fishing_manager.cpp:88, as 2.20) and items 570-577 (the fish) have sell_price 0 in sources/database/gamedata/items.data.sql. The old server data had RedCarp 1200, GreenCarp 1500, GoldCarp 3000, CrucianCarp 200, BlueSeaBream 2000, Salmon 800, RedSeaBream 2000, GrayMullet 500. sell_price 0 also makes an item unsellable (item_manager.cpp:960, 2473, 2636). Across the file 340 of 545 items have sell_price 0 and 346 differ from the old price column; whether that was deliberate is unknown.\n\n**Question for you:** restore the old prices for the fish (and the other fishing drops), restore the old price column for all items, or keep the current prices?\n\n**Done when:** your ruling is applied and the fishing dialog shows the fish value.\n\nSource: HH-0313 research, 2026-11-29.\n"
+}

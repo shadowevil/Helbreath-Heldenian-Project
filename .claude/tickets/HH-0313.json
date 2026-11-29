@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T23:36:53Z",
-  "updated": "2026-11-29T23:36:53Z",
+  "updated": "2026-11-29T23:50:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0287"
     ]
   },
-  "body": "23 of the 27 elvine fish points sit on tile 367, not water tile 19, so no fish ever spawns there; on elvfarm, points 0-3 and 6 are on water but fall inside the map-edge exclusion. Also the fishing dialog showed 'Value: 0 Gold'. Compare the fish point data and the value with 2.20.\n\n**Done when:** fish spawn at the town fish points and the dialog value matches 2.20, checked live.\n\nSource: live round 28, 2026-11-29.\n"
+  "body": "23 of the 27 elvine fish points sit on tile 367, not water tile 19, so no fish ever spawns there; on elvfarm, points 0-3 and 6 are on water but fall inside the map-edge exclusion. Also the fishing dialog showed 'Value: 0 Gold'. Compare the fish point data and the value with 2.20.\n\n**Done when:** fish spawn at the town fish points and the dialog value matches 2.20, checked live.\n\nSource: live round 28, 2026-11-29.\n\n**Research, 2026-11-29:** our spawn check matches 2.20 (get_is_water map.cpp:555-566 vs 2.20 bGetIsWater Map.cpp:581: tile 19 only, same edge band). The data differs: map_fish_points.data.sql came from the old server elvine.txt/elvfarm.TXT, made for 2.20-sized maps (elvine 400x400, elvfarm 180x180); our maps are 300x300 and 250x250. Unspawnable points (no water 3x3 neighbour outside the edge band), measured: elvine 23/27 (tile 367, the city pond), elvfarm 5/15 (edge band), aresden 25/29, arefarm 3/15; bisle and middleland 0. Spawn roll also differs: ours dice(1,10)==5 (fishing_manager.cpp:302) vs 2.20 dice(1,4)==1 (unverified which is 3.82).\n\n**Plan:** move each unspawnable point to the nearest tile-19 water tile outside the edge band (sidecar edit + build_databases.py), checked live by a fish spawning. Fish prices split to HH-0315.\n"
 }
