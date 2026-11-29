@@ -1,7 +1,7 @@
 {
   "id": "HH-0302",
   "summary": "One shared inventory position range; clamp stored positions on load",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T21:00:38Z",
-  "updated": "2026-11-29T21:48:10Z",
+  "updated": "2026-11-29T22:39:54Z",
   "links": {
     "commits": [
       "320ecbe2"
@@ -22,5 +22,5 @@
       "HH-0299"
     ]
   },
-  "body": "The inventory position range x 0..170, y -10..95 is now written in three places: server ItemManager::set_item_pos (HH-0299), client find_free_inventory_spot (network_messages_items.cpp) and literals in DialogBox_Inventory::on_item_drop. If one drifts, honest drops are refused. Also, positions already stored out of range (e.g. the x 30000 from the round 25 forge) are not cleaned on load.\n\n**Done when:** one shared constexpr range in shared/ is used by all three, and the server clamps stored positions into the range on character load.\n\nSource: HH-0299 review, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** 320ecbe2. **Committed, 2026-11-29:** hb::shared::limits::InventoryPos{Min,Max}{X,Y} in net_constants.h, used by set_item_pos, find_free_inventory_spot, HandleItemPosList and on_item_drop; load clamp in server game.cpp around 4004. Review PASS with fix (<algorithm> added). Builds verified Windows + Linux. Live check pending (the x 30000 slot from round 25 should load inside the range).\n"
+  "body": "The inventory position range x 0..170, y -10..95 is now written in three places: server ItemManager::set_item_pos (HH-0299), client find_free_inventory_spot (network_messages_items.cpp) and literals in DialogBox_Inventory::on_item_drop. If one drifts, honest drops are refused. Also, positions already stored out of range (e.g. the x 30000 from the round 25 forge) are not cleaned on load.\n\n**Done when:** one shared constexpr range in shared/ is used by all three, and the server clamps stored positions into the range on character load.\n\nSource: HH-0299 review, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** 320ecbe2. **Committed, 2026-11-29:** hb::shared::limits::InventoryPos{Min,Max}{X,Y} in net_constants.h, used by set_item_pos, find_free_inventory_spot, HandleItemPosList and on_item_drop; load clamp in server game.cpp around 4004. Review PASS with fix (<algorithm> added). Builds verified Windows + Linux. Live check pending (the x 30000 slot from round 25 should load inside the range).\n\n**Live round 27, 2026-11-29: PASS.** Ub7302's gold stored at (30000,-10) loaded inside the bag and saved as (170,-10).\n"
 }

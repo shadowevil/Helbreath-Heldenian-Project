@@ -1,0 +1,24 @@
+{
+  "id": "HH-0305",
+  "summary": "Potion recipes name items that do not exist; brewing consumes ingredients and gives nothing",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T22:39:54Z",
+  "updated": "2026-11-29T22:39:54Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0303"
+    ]
+  },
+  "body": "Brewing with the Alchemy Bowl (Slime Jelly + Ant Leg + Snake Tongue) said 'You successfully mixed a potion!' and consumed all ingredients, but no item was given (server log, DB). The recipe result 'RedPotion' names no item. 14 potion recipe result names match no item: Red/Blue/Green, BigRed/BigBlue/BigGreen, SuperRed/SuperBlue potions, MagicNecklace(MS13), (MS15), MaginDiamond, MaginRuby, MagicEmerald, MagicSapphire. Two rare fish names also miss (SuperPowerGreenPotion, Dagger+2; discarded by the generator). Check the item names in world.db against the recipe sidecars and 2.20/3.82 names.\n\n**Done when:** every recipe result resolves to an item (or the loader refuses an unknown name at startup and logs it), and a Red Potion brews live.\n\nSource: live round 27, 2026-11-29.\n"
+}

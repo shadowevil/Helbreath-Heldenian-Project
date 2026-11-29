@@ -1,7 +1,7 @@
 {
   "id": "HH-0301",
   "summary": "Tester Set level gave 19 when 61 was chosen",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T20:46:55Z",
-  "updated": "2026-11-29T21:48:11Z",
+  "updated": "2026-11-29T22:39:54Z",
   "links": {
     "commits": [
       "014ac84c"
@@ -19,5 +19,5 @@
     "files": [],
     "tickets": []
   },
-  "body": "Tester menu Set level: asked for 61, Ub7302 ended at level 19. Cause not traced (tester-only, d-073).\n\n**Done when:** Set level gives the chosen level, checked live.\n\nSource: live round 25, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** 014ac84c. **Cause, 2026-11-29:** not a bug: TesterAction case 7 clamps a side-0 traveller to 19 so the traveller anti-hack kick (game.cpp ~3756) does not disconnect it; faction travellers are teleported home instead. Fix: a NoticeMsg on the clamp branch. Review PASS. Windows server build verified. Live check pending.\n"
+  "body": "Tester menu Set level: asked for 61, Ub7302 ended at level 19. Cause not traced (tester-only, d-073).\n\n**Done when:** Set level gives the chosen level, checked live.\n\nSource: live round 25, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** 014ac84c. **Cause, 2026-11-29:** not a bug: TesterAction case 7 clamps a side-0 traveller to 19 so the traveller anti-hack kick (game.cpp ~3756) does not disconnect it; faction travellers are teleported home instead. Fix: a NoticeMsg on the clamp branch. Review PASS. Windows server build verified. Live check pending.\n\n**Live round 27, 2026-11-29: PASS.** Notice shown, level stays 19 (audit 1158). Side note: the refused raise still showed 'Level up!!! Level 19!' and an exp line (HH-0307).\n"
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0298",
   "summary": "Stackable items created by the tester or manufacture get count 0",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T20:15:37Z",
-  "updated": "2026-11-29T22:10:08Z",
+  "updated": "2026-11-29T22:39:54Z",
   "links": {
     "commits": [
       "1e43629d",
@@ -23,5 +23,5 @@
       "HH-0288"
     ]
   },
-  "body": "In the tester item creator, creating an item logged \"created 0x item ID 1\" and no item appeared: the client sent count 0. PacketRequestTesterCommand.v3 and the creator's count dropdown look disconnected; cause not confirmed. Tester-only (d-073).\n\n**Done when:** the item creator creates the chosen count, checked live.\n\nSource: live round 1 for HH-0288, 2026-11-29 (tester report).\n\n**Correction, 2026-11-29:** the count is not the cause. The client sends v3 = m_item_count (dialog_box_item_creator.cpp:791) and the server clamps it to 1..10 (server game.cpp, TesterCreateItem). \"created 0x\" is the number actually created: either init_item_attr failed for item ID 1, or add_client_item_list refused (bag full, CannotCarryMoreItem). Next: reproduce with an empty slot and a known item id; check whether item id 1 is valid in the item config.\n\n**Cause, 2026-11-29 (round 26 + research):** item_instance_data::count defaults to 0 (item_instance_data.h:14) since 7786315d removed m_count = 1; HH-0284 restored 1 only for non-stackables in init_item_attr (item_manager.cpp:337-341 and the name overload ~289). Tester create (game.cpp:6069-6100) and manufacture (item_manager.cpp:4199-4266) never set a count, so stackables (Arrow, Super Coal) are stored with count 0. 2.20 sets 1 (Item.cpp:25). Fix: count 0 -> 1 for every item in both init_item_attr overloads. The earlier 'created 0x' line was a weight refusal reported as 'Your bag is full'.\n\n**Committed, 2026-11-28 (pm):** 1e43629d. **Committed, 2026-11-29:** both init_item_attr overloads set count 1 for any new item with count 0. Callers checked (all set amounts after init, or rely on the default). Review PASS. Builds verified Windows + Linux. The load-time repair of rows saved with 0 is in the game.cpp change (with HH-0303/0304). Live check pending.\n\n**Load repair committed, 2026-11-29:** d07ed60c: pack and bank loaders turn a stored count 0 into 1 for every item.\n"
+  "body": "In the tester item creator, creating an item logged \"created 0x item ID 1\" and no item appeared: the client sent count 0. PacketRequestTesterCommand.v3 and the creator's count dropdown look disconnected; cause not confirmed. Tester-only (d-073).\n\n**Done when:** the item creator creates the chosen count, checked live.\n\nSource: live round 1 for HH-0288, 2026-11-29 (tester report).\n\n**Correction, 2026-11-29:** the count is not the cause. The client sends v3 = m_item_count (dialog_box_item_creator.cpp:791) and the server clamps it to 1..10 (server game.cpp, TesterCreateItem). \"created 0x\" is the number actually created: either init_item_attr failed for item ID 1, or add_client_item_list refused (bag full, CannotCarryMoreItem). Next: reproduce with an empty slot and a known item id; check whether item id 1 is valid in the item config.\n\n**Cause, 2026-11-29 (round 26 + research):** item_instance_data::count defaults to 0 (item_instance_data.h:14) since 7786315d removed m_count = 1; HH-0284 restored 1 only for non-stackables in init_item_attr (item_manager.cpp:337-341 and the name overload ~289). Tester create (game.cpp:6069-6100) and manufacture (item_manager.cpp:4199-4266) never set a count, so stackables (Arrow, Super Coal) are stored with count 0. 2.20 sets 1 (Item.cpp:25). Fix: count 0 -> 1 for every item in both init_item_attr overloads. The earlier 'created 0x' line was a weight refusal reported as 'Your bag is full'.\n\n**Committed, 2026-11-28 (pm):** 1e43629d. **Committed, 2026-11-29:** both init_item_attr overloads set count 1 for any new item with count 0. Callers checked (all set amounts after init, or rely on the default). Review PASS. Builds verified Windows + Linux. The load-time repair of rows saved with 0 is in the game.cpp change (with HH-0303/0304). Live check pending.\n\n**Load repair committed, 2026-11-29:** d07ed60c: pack and bank loaders turn a stored count 0 into 1 for every item.\n\n**Live round 27, 2026-11-29: PASS.** Saved count-0 Super Coal and Arrow load as 1; tester Arrows x5 -> +5; manufactured Super Coal count 1 merged to 2 (DB).\n"
 }

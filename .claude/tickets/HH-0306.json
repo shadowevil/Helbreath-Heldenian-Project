@@ -1,0 +1,21 @@
+{
+  "id": "HH-0306",
+  "summary": "Quest remaining count shows 0 until relog after accepting",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T22:39:55Z",
+  "updated": "2026-11-29T22:39:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "After accepting a quest, Character Info -> Quest shows 'Rest Monster : 0'; after a relog it shows the real remaining count (22 / 15). The server sends the count on login and on kills, apparently not on accept.\n\n**Done when:** the remaining count shows right after accepting, checked live.\n\nSource: live round 27, 2026-11-29.\n"
+}

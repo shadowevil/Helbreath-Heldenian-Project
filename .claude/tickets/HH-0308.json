@@ -1,0 +1,21 @@
+{
+  "id": "HH-0308",
+  "summary": "Crafted Crystal Ware durability went from 1 to 0 across a relog",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-29T22:39:55Z",
+  "updated": "2026-11-29T22:39:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Fx5127's crafted Crystal Ware had durability 1 and showed 0 after a relog, with no use in between. Cause unknown (save/load of durability for crafted items, or the crafted item's max durability).\n\n**Done when:** a crafted item keeps its durability across a relog, checked live.\n\nSource: live round 27, 2026-11-29.\n"
+}
