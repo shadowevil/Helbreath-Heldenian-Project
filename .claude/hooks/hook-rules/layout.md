@@ -2,6 +2,7 @@
 
 - `server_guard.py` - the one PreToolUse entry point (S1), for `Bash|PowerShell|mcp__terminal__run_in_terminal|Monitor`; `hooklib/procs.py` lists running processes by image name without spawning anything.
 - `doc_size_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit`; `--self-test` runs every rule's cases plus an end-to-end run (never touches the real log).
+- `comment_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit` (C1, log-only); `replay_c1.py` replays transcripts and scans the tree (`--tree`, `--head`).
 - `hooklib/paths.py` - project root (`CLAUDE_PROJECT_DIR`, else the event `cwd`) and anchored relative-path matching. `hooklib/output.py` - ASCII text, locked log append with a 2 MB cap and one rotation, the PostToolUse context JSON.
 - `RULES.md` - the index of rule docs; each rule's full text is in `hook-rules/<id>-<name>.md` (this file is `hook-rules/layout.md`).
 - `rules/<action>/<id>_<name>.py` - one module per rule: its check, message and `SELF_TEST` cases. `rules/__init__.py` collects them.
