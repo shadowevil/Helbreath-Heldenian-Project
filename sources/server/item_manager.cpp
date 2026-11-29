@@ -280,8 +280,8 @@ bool ItemManager::init_item_attr(CItem* item, const char* item_name)
 				item->m_instance.item_color = m_game->m_item_config_list[i]->m_instance.item_color;
 				item->m_display_id = m_game->m_item_config_list[i]->m_display_id;
 
-				// a non-stackable item is one unit; creators that never set a count would leave 0 (HH-0284)
-				if (!item->is_stackable() && item->m_instance.count == 0)
+				// a new item is one unit, stackable or not, as in 2.20; creators that never set a count would leave 0 (HH-0284, HH-0298)
+				if (item->m_instance.count == 0)
 				{
 					item->m_instance.count = 1;
 				}
@@ -334,8 +334,8 @@ bool ItemManager::init_item_attr(CItem* item, int item_id)
 	item->m_instance.item_color = config->m_instance.item_color;
 	item->m_display_id = config->m_display_id;
 
-	// a non-stackable item is one unit; creators that never set a count would leave 0 (HH-0284)
-	if (!item->is_stackable() && item->m_instance.count == 0)
+	// a new item is one unit, stackable or not, as in 2.20; creators that never set a count would leave 0 (HH-0284, HH-0298)
+	if (item->m_instance.count == 0)
 	{
 		item->m_instance.count = 1;
 	}
