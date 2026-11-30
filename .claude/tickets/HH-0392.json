@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:22:53Z",
-  "updated": "2026-11-30T08:30:13Z",
+  "updated": "2026-11-30T10:00:29Z",
   "links": {
     "commits": [
       "840d49e0"
@@ -22,7 +22,7 @@
       "HH-0391"
     ]
   },
-  "body": "CMapData::set_owner refuses everything while either pivot is -1, which a player at x 18 or y 16 reaches legitimately (the pivot is negative whenever x is below 19 or y below 17). So players and monsters near a map's west or north edge may not appear. Read by the HH-0391 editor; not seen live; the same before HH-0391.\n\n**Done when:** -1 means 'not loaded' only, or the refusal is shown not to happen; built on both platforms, reviewed, seen live at an edge.\n\n**Committed, 2026-11-30 (pm):** 840d49e0. Opus review PASS. The old refusal needed x = 18 or y = 16 exactly, and CMap::get_moveable refuses anything below 20, so it was reachable only through get_empty_position's fallback initial point; a live edge test needs a forced position. Windows client Debug built by the editor; Linux pending; not run live.\n",
+  "body": "CMapData::set_owner refuses everything while either pivot is -1, which a player at x 18 or y 16 reaches legitimately (the pivot is negative whenever x is below 19 or y below 17). So players and monsters near a map's west or north edge may not appear. Read by the HH-0391 editor; not seen live; the same before HH-0391.\n\n**Done when:** -1 means 'not loaded' only, or the refusal is shown not to happen; built on both platforms, reviewed, seen live at an edge.\n\n**Committed, 2026-11-30 (pm):** 840d49e0. Opus review PASS. The old refusal needed x = 18 or y = 16 exactly, and CMap::get_moveable refuses anything below 20, so it was reachable only through get_empty_position's fallback initial point; a live edge test needs a forced position. Windows client Debug built by the editor; Linux pending; not run live.\n\n**Clean build, 2026-11-30 (pm):** HEAD 3b47b49a exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
   "comments": [
     {
       "author": "client",
