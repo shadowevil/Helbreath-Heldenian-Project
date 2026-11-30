@@ -77,7 +77,7 @@ namespace net {
 
 	struct HB_PACKED PacketRequestRetrieveItem : packet_base {
 		PacketHeader header;
-		uint8_t item_slot;
+		uint16_t item_slot;
 	};
 
 	struct HB_PACKED PacketRequestStateChange : packet_base {
@@ -323,7 +323,7 @@ namespace net {
 	static_assert(sizeof(PacketRequestStateChange) == 18, "PacketRequestStateChange wire size changed");
 	static_assert(sizeof(PacketRequestSellItemListEntry) == 5, "PacketRequestSellItemListEntry wire size changed");
 	static_assert(sizeof(PacketRequestSellItemList) == 70, "PacketRequestSellItemList wire size changed");
-	static_assert(sizeof(PacketRequestRetrieveItem) == 7, "PacketRequestRetrieveItem wire size changed");
+	static_assert(sizeof(PacketRequestRetrieveItem) == 8, "PacketRequestRetrieveItem wire size changed");
 
 	// The CommandCommon request wire sizes: the server requires the whole struct for its msg_type.
 	static_assert(sizeof(PacketHeader) == 6, "PacketHeader wire size changed");

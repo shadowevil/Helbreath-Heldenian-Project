@@ -72,8 +72,8 @@
 		"max_summon_points": 30000,
 		// War contribution cap. Range: 0 to 2000000000. [live]
 		"max_war_contribution": 200000,
-		// Bank slots per character (capacity 1000). Range: 1 to 1000. [live]
-		"max_bank_items": 200
+		// Bank slots per character (capacity 2000). Range: 1 to 2000. [live]
+		"max_bank_items": 120
 	},
 	// Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here).
 	"events": {

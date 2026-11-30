@@ -404,7 +404,7 @@ void Screen_OnGame::on_update()
                             }
                                 break;
                             case 1002:
-                                if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1)) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
+                                if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
                                 else {
                                     CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().m_give_item.item_index]->m_id_num);
                                     if (cfg)

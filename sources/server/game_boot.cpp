@@ -81,7 +81,7 @@ void construct_set_defaults(CGame& game)
 	game.m_nighttime_duration = NightTime;
 	game.m_grand_magic_mana_consumption = GmgManaConsumeUnit;
 	game.m_max_summon_points = MaxSummonPoints;
-	game.m_max_bank_items = 200; // Default soft cap
+	game.m_max_bank_items = hb::shared::limits::DefaultBankItems; // Default soft cap
 }
 
 void construct_clear_lists(CGame& game)

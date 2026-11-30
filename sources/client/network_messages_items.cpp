@@ -8,6 +8,7 @@
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include "log.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_bank.h"
 #include "dialog_box_inventory.h"
@@ -930,6 +931,7 @@ namespace NetworkMessageHandlers {
 			game->m_item_equipment_status[i] = -1;
 
 		inventory_manager::get().unlock_all();
+		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 			if (game->m_player->m_item_list[i] != 0)
@@ -1031,6 +1033,8 @@ namespace NetworkMessageHandlers {
 		std::string txt;
 
 		int j;
+		// Any reply ends the wait, also one that cannot be applied
+		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 		if (!header) return;
 		if (header->msg_type != MsgType::Reject)
@@ -1057,7 +1061,12 @@ namespace NetworkMessageHandlers {
 				}
 				else
 				{
-					if (game->m_player->m_item_list[item_index] != 0) return;
+					if (game->m_player->m_item_list[item_index] != 0)
+					{
+						// The server has moved the item; the lists agree again at the next item list (login or map change)
+						hb::logger::warn("Bank retrieve: bag slot {} is occupied here, bank slot {} left as it was", item_index, bank_item_index);
+						return;
+					}
 					short nX = 40;
 					short nY = 30;
 					NetworkMessageHandlers::find_free_inventory_spot(game, game->m_player->m_bank_list[bank_item_index]->m_id_num, nX, nY);
@@ -1091,7 +1100,10 @@ namespace NetworkMessageHandlers {
 					}
 				}
 			}
+			else
+			{
+				hb::logger::warn("Bank retrieve: no item here in bank slot {} (bag slot {})", bank_item_index, item_index);
+			}
 		}
-		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 }

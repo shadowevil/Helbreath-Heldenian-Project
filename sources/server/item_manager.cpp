@@ -1147,6 +1147,12 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	if (is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
 	// The target is found by its id and its server tile before anything moves; a target that is not there gets nothing.
 	if (!hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) return;
+	// A deposit the bank will not take is refused before the item is unequipped, split or leaves the bag
+	if ((owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) // Warehouse Keeper
+		&& !can_bank_item(client_h)) {
+		m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
+		return;
+	}
 
 	std::memset(char_name, 0, sizeof(char_name));
 
@@ -1219,15 +1225,12 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
 
 			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
-				if (set_item_to_bank_item(client_h, item) == false) {
+				if (!set_item_to_bank_item(client_h, item)) {
+					delete item;
+					if (m_game->m_client_list[client_h] == nullptr) return;
+					set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count + amount);
 					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-
-					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
-
-					item_log(ItemLogAction::Drop, client_h, 0, item);
-
-					hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+					return;
 				}
 			}
 			else {
@@ -1298,18 +1301,10 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
 
 			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
-				if (set_item_to_bank_item(client_h, item_index) == false) {
+				if (!set_item_to_bank_item(client_h, item_index)) {
+					if (m_game->m_client_list[client_h] == nullptr) return;
 					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-
-					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
-						m_game->m_client_list[client_h]->m_y,
-						m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-					item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-					hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
-						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
-						m_game->m_client_list[client_h]->m_item_list[item_index]);
+					return;
 				}
 			}
 			else if (m_game->m_npc_list[owner_h]->m_npc_config_id == 56) { // Shop Keeper
@@ -1487,26 +1482,21 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 
 void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::size_t msg_size)
 {
-	char bank_item_index;
+	int bank_item_index;
 	int j, ret, item_weight;
 
 	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
+	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return reject_retrieve(client_h);
 
 	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestRetrieveItem>(client_h, data, msg_size);
-	if (!pkt) return;
-	bank_item_index = static_cast<char>(pkt->item_slot);
+	if (!pkt) return reject_retrieve(client_h);
+	bank_item_index = pkt->item_slot;
 	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
-	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return;
+	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return reject_retrieve(client_h);
 
-	if ((bank_item_index < 0) || (bank_item_index >= hb::shared::limits::MaxBankItems)) return;
+	if (bank_item_index >= hb::shared::limits::MaxBankItems) return reject_retrieve(client_h);
 	if (m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index] == 0) {
-		hb::net::PacketResponseRetrieveItem pkt{};
-		pkt.header.msg_id = MsgId::ResponseRetrieveItem;
-		pkt.header.msg_type = MsgType::Reject;
-		pkt.bank_index = 0;
-		pkt.item_index = 0;
-		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		reject_retrieve(client_h);
 	}
 	else {
 		item_weight = get_item_weight(m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index], static_cast<int>(m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_instance.count));
@@ -1545,7 +1535,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					hb::net::PacketResponseRetrieveItem pkt{};
 					pkt.header.msg_id = MsgId::ResponseRetrieveItem;
 					pkt.header.msg_type = MsgType::Confirm;
-					pkt.bank_index = bank_item_index;
+					pkt.bank_index = static_cast<uint16_t>(bank_item_index);
 					pkt.item_index = static_cast<int8_t>(i);
 
 					hb::server::player_stats::calc_total_weight(*m_game, client_h);
@@ -1588,7 +1578,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					hb::net::PacketResponseRetrieveItem pktConfirm{};
 					pktConfirm.header.msg_id = MsgId::ResponseRetrieveItem;
 					pktConfirm.header.msg_type = MsgType::Confirm;
-					pktConfirm.bank_index = bank_item_index;
+					pktConfirm.bank_index = static_cast<uint16_t>(bank_item_index);
 					pktConfirm.item_index = static_cast<int8_t>(i);
 
 					hb::server::player_stats::calc_total_weight(*m_game, client_h);
@@ -1605,23 +1595,37 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					}
 					return;
 				}
-			hb::net::PacketResponseRetrieveItem pktReject{};
-			pktReject.header.msg_id = MsgId::ResponseRetrieveItem;
-			pktReject.header.msg_type = MsgType::Reject;
-			pktReject.bank_index = 0;
-			pktReject.item_index = 0;
-			ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pktReject), sizeof(pktReject));
+			reject_retrieve(client_h);
 		}
 	}
+}
 
-	switch (ret) {
+void ItemManager::reject_retrieve(int client_h)
+{
+	if (m_game->m_client_list[client_h] == nullptr) return;
+
+	hb::net::PacketResponseRetrieveItem pkt{};
+	pkt.header.msg_id = MsgId::ResponseRetrieveItem;
+	pkt.header.msg_type = MsgType::Reject;
+	switch (m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt))) {
 	case sock::Event::QueueFull:
 	case sock::Event::SocketError:
 	case sock::Event::CriticalError:
 	case sock::Event::SocketClosed:
 		m_game->delete_client(client_h, true, true);
-		return;
+		break;
 	}
+}
+
+bool ItemManager::can_bank_item(int client_h) const
+{
+	const CClient* client = m_game->m_client_list[client_h];
+	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
+	if ((client == nullptr) || !client->m_is_inside_warehouse) return false;
+
+	const auto& bank = client->m_item_in_bank_list;
+	const auto held = std::count_if(std::begin(bank), std::end(bank), [](const CItem* item) { return item != nullptr; });
+	return held < std::min(m_game->m_max_bank_items, hb::shared::limits::MaxBankItems);
 }
 
 bool ItemManager::set_item_to_bank_item(int client_h, short item_index)
@@ -1632,8 +1636,7 @@ bool ItemManager::set_item_to_bank_item(int client_h, short item_index)
 	if (m_game->m_client_list[client_h] == 0) return false;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return false;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return false;
-	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
-	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return false;
+	if (!can_bank_item(client_h)) return false;
 
 	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++)
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[i] == 0) {
@@ -2356,8 +2359,7 @@ bool ItemManager::set_item_to_bank_item(int client_h, CItem* item)
 
 	if (m_game->m_client_list[client_h] == 0) return false;
 	if (item == 0) return false;
-	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
-	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return false;
+	if (!can_bank_item(client_h)) return false;
 
 	for(int i = 0; i < hb::shared::limits::MaxBankItems; i++)
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[i] == 0) {

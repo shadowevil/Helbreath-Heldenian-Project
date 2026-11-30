@@ -23,7 +23,8 @@ namespace hb::shared::limits
 	constexpr int MaxNpcConfigs        = 200;
 	constexpr int PlayerMaxLevel       = 180;
 	constexpr int MaxItems             = 50;
-	constexpr int MaxBankItems         = 1000;
+	constexpr int MaxBankItems         = 2000;
+	constexpr int DefaultBankItems     = 120;   // default of gameplay.max_bank_items: 2.20's DEF_MAXBANKITEMS (d-097)
 	constexpr int MaxBuildItems        = 300;
 	constexpr int MaxPartyMembers      = 9;
 	constexpr int MaxCharactersPerAccount = 4;

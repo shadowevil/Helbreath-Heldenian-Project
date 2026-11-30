@@ -355,7 +355,7 @@ bool DialogBox_NpcActionQuery::on_click()
 			absX = abs(m_target_x - player().m_player_x);
 			absY = abs(m_target_y - player().m_player_y);
 			if ((absX <= 8) && (absY <= 8)) {
-				if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1)) {
+				if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items) {
 					add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
 				}
 				else if (cfg)

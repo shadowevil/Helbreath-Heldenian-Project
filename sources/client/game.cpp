@@ -83,7 +83,7 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 
 	m_max_stats = 0;
 	m_max_level = hb::shared::limits::PlayerMaxLevel;
-	m_max_bank_items = 200; // Default soft cap, server overrides
+	m_max_bank_items = hb::shared::limits::DefaultBankItems; // Default soft cap, server overrides
 	m_loading = 0;
 	m_item_drop_cnt = 0;
 	std::fill(std::begin(m_item_drop_id), std::end(m_item_drop_id), short{ 0 });

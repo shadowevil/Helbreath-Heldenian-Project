@@ -567,7 +567,7 @@ namespace net {
 
 	/// <summary>ItemToBank: an item stored in the bank (is_new 0 = refresh a slot).</summary>
 	/// <tags>item, bank, warehouse</tags>
-	/// <remarks>bank_index is 16-bit: MaxBankItems is 1000.</remarks>
+	/// <remarks>bank_index is 16-bit: MaxBankItems is 2000.</remarks>
 	struct HB_PACKED PacketNotifyItemBanked {
 		PacketHeader header;
 		uint16_t bank_index;

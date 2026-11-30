@@ -231,7 +231,7 @@ bool DialogBox_Bank::on_click()
 			hb::net::PacketRequestRetrieveItem req{};
 			req.header.msg_id = MsgId::RequestRetrieveItem;
 			req.header.msg_type = MsgType::Confirm;
-			req.item_slot = static_cast<uint8_t>(itemIndex);
+			req.item_slot = static_cast<uint16_t>(itemIndex);
 			send_game_packet(req);
 		}
 					m_mode = mode::waiting;
@@ -317,7 +317,7 @@ bool DialogBox_Bank::on_item_drop()
 	}
 	else
 	{
-		if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1))
+		if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items)
 		{
 			add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
 		}

@@ -82,9 +82,16 @@ public:
 	void cancel_exchange_item(int client_h);
 	void clear_exchange_status(int to_h);
 
+	/// <summary>Whether the character may put one more item in the bank: inside a warehouse and below gameplay.max_bank_items.</summary>
+	/// <tags>bank, warehouse, deposit, cap</tags>
+	/// <remarks>A bank already at or over the cap (it was lowered) keeps its items and gives them out; it only takes no more.</remarks>
+	bool can_bank_item(int client_h) const;
 	bool set_item_to_bank_item(int client_h, CItem* item);
 	bool set_item_to_bank_item(int client_h, short item_index);
 	void request_retrieve_item_handler(int client_h, char* data, std::size_t msg_size);
+	/// <summary>Answers a withdrawal with Reject; the client's bank dialog waits for an answer to every request.</summary>
+	/// <tags>bank, retrieve item, reject</tags>
+	void reject_retrieve(int client_h);
 
 	void request_purchase_item_handler(int client_h, int num, int item_id, uint16_t npc_object_id);
 	void request_sell_item_list_handler(int client_h, char* data, std::size_t msg_size);

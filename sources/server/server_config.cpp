@@ -141,7 +141,8 @@ namespace hb::server::config
 			integer_key("gameplay.max_construction_points", 30000, 0, 100000000, {}, live, "Construction point cap."),
 			integer_key("gameplay.max_summon_points", 30000, 0, 100000000, {}, live, "Summon point cap."),
 			integer_key("gameplay.max_war_contribution", 200000, 0, 2000000000, {}, live, "War contribution cap."),
-			integer_key("gameplay.max_bank_items", 200, 1, 1000, {}, live, "Bank slots per character (capacity 1000)."),
+			integer_key("gameplay.max_bank_items", hb::shared::limits::DefaultBankItems, 1, hb::shared::limits::MaxBankItems, {}, live,
+				std::format("Bank slots per character (capacity {}).", hb::shared::limits::MaxBankItems)),
 
 			integer_key("events.raid_schedule.monday", 3, -1, 1440, "minutes", live, "Force-recall time on Monday (-1 = none)."),
 			integer_key("events.raid_schedule.tuesday", 3, -1, 1440, "minutes", live, "Force-recall time on Tuesday (-1 = none)."),

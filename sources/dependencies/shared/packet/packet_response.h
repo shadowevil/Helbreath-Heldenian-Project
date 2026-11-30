@@ -30,7 +30,7 @@ namespace net {
 
 	struct HB_PACKED PacketResponseRetrieveItem {
 		PacketHeader header;
-		int8_t bank_index;
+		uint16_t bank_index;
 		int8_t item_index;
 	};
 
@@ -138,5 +138,10 @@ namespace net {
 
 	static_assert(sizeof(PacketItemListEntry) == 24, "PacketItemListEntry wire size changed");
 	static_assert(sizeof(PacketBankListEntry) == 23, "PacketBankListEntry wire size changed");
+	static_assert(sizeof(PacketResponseRetrieveItem) == 9, "PacketResponseRetrieveItem wire size changed");
+	static_assert(sizeof(PacketResponseItemListHeader) + hb::shared::limits::MaxItems * sizeof(PacketItemListEntry)
+		+ sizeof(PacketResponseBankItemListHeader) + hb::shared::limits::MaxBankItems * sizeof(PacketBankListEntry)
+		+ sizeof(PacketResponseMasteryData) <= hb::shared::limits::MsgBufferSize,
+		"a full bag and bank no longer fit one PlayerItemListContents message");
 }
 }
