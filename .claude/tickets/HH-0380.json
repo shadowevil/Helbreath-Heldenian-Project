@@ -1,0 +1,24 @@
+{
+  "id": "HH-0380",
+  "summary": "Delete and enter-game failures are silent; three game.cpp lines log names raw",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:56:36Z",
+  "updated": "2026-11-30T04:56:36Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0365"
+    ]
+  },
+  "body": "Left over from HH-0365: delete_character and request_enter_game answer a login failure, an unowned character or a wrong world name with nothing; the player sees no reason. Server game.cpp logs stored account and character names raw in three lines (duplicate login and player init, about 1406, 1449, 1463 as of 2026-11-29).\n\n**Done when:** the two requests answer with a reason that tells an unauthenticated peer nothing new, the client shows it, and the three lines are escaped; both platforms build, Opus review, live check.\n\nSource: HH-0365 review, 2026-11-29.\n"
+}
