@@ -18,5 +18,5 @@
 
 - Date: 2026-11-30.
 - Quote: "400 and 401 are the base capes. 427 and 428 are the higher tier capes - however instead of upgrades. We will just charge more Enemy Kill points. I also want them renamed to `<faction>-Hero's Combatant Cape` no +1".
-- Decided: 427 and 428 are bought for more enemy kills than the base capes; no cape upgrade leads to them.
+- Decided: 427 and 428 are bought for more enemy kills than the base capes; no cape upgrade leads to them. Price: "Charge a reasonable amount above the original cape as it's more of a status symbol" (500, chosen by the pm).
 - Recorded in: HH-0512.
