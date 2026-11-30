@@ -223,6 +223,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	}
 	for (const auto& item : items) {
 		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxItems) {
+			hb::logger::warn("Character load: '{}' item slot {} (item {}, count {}) is out of range, dropped at the next save",
+				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
 			continue;
 		}
 		if (game.m_client_list[client_h]->m_item_list[item.slot] != 0) {
@@ -232,6 +234,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 		if (game.m_item_manager->init_item_attr(game.m_client_list[client_h]->m_item_list[item.slot], item.item_id) == false) {
 			delete game.m_client_list[client_h]->m_item_list[item.slot];
 			game.m_client_list[client_h]->m_item_list[item.slot] = 0;
+			hb::logger::warn("Character load: '{}' item slot {} has no item {} (count {}), dropped at the next save",
+				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
 			continue;
 		}
 		// no item holds zero units; repair rows saved with count 0 (HH-0284, HH-0298)
@@ -262,6 +266,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	}
 	for (const auto& item : bankItems) {
 		if (item.slot < 0 || item.slot >= hb::shared::limits::MaxBankItems) {
+			hb::logger::warn("Character load: '{}' bank item slot {} (item {}, count {}) is out of range, dropped at the next save",
+				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
 			continue;
 		}
 		if (game.m_client_list[client_h]->m_item_in_bank_list[item.slot] != 0) {
@@ -271,6 +277,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 		if (game.m_item_manager->init_item_attr(game.m_client_list[client_h]->m_item_in_bank_list[item.slot], item.item_id) == false) {
 			delete game.m_client_list[client_h]->m_item_in_bank_list[item.slot];
 			game.m_client_list[client_h]->m_item_in_bank_list[item.slot] = 0;
+			hb::logger::warn("Character load: '{}' bank item slot {} has no item {} (count {}), dropped at the next save",
+				game.m_client_list[client_h]->m_char_name, item.slot, item.item_id, item.count);
 			continue;
 		}
 		game.m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.count = (item.count == 0) ? 1 : item.count;

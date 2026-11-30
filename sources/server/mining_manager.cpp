@@ -1,4 +1,6 @@
 #include "mining_manager.h"
+#include <cstdlib>
+#include "game/action/attack_reach.h"
 #include "game.h"
 #include "status_effect_manager.h"
 #include "skill_manager.h"
@@ -142,6 +144,12 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 	{
 		auto wc = m_game->m_client_list[client_h]->get_equipped_weapon_class();
 		if (wc != hb::shared::item::weapon_class::axe) return;
+
+		// The furthest an axe swings, whatever this swing's type: the client mines from 2 tiles with a critical, and a
+		// swing that has lost its type on the way (0) is still an honest one.
+		constexpr int mining_reach = hb::shared::action::attack_reach(hb::shared::action::attack_type::axe_critical);
+		if (std::abs(m_game->m_client_list[client_h]->m_x - dX) > mining_reach
+			|| std::abs(m_game->m_client_list[client_h]->m_y - dY) > mining_reach) return;
 
 		if (!m_game->m_client_list[client_h]->m_appearance.is_walking) return;
 

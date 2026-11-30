@@ -32,6 +32,7 @@
 #include "refusal_log.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <format>
 #include <vector>
@@ -1139,14 +1140,19 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	CItem* item = nullptr;
 
 	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 	if (amount <= 0) return;
-	if (is_offered_in_exchange(client_h, item_index)) return; // offered slots are locked (HH-0272, H4)
-	// The target is found by its id and its server tile before anything moves; a target that is not there gets nothing.
-	if (!hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) return;
+	// The refusals an honest client can meet are answered; those above are only met by a forged or stale request.
+	// Not with CannotGiveItem: its text says the item was dropped to the ground.
+	// Offered slots are locked (HH-0272, H4). The target is found by its id and its server tile before anything
+	// moves; a target that is not there gets nothing.
+	if (m_game->m_client_list[client_h]->m_is_on_server_change || is_offered_in_exchange(client_h, item_index)
+		|| !hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) {
+		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
+		return;
+	}
 	// A deposit the bank will not take is refused before the item is unequipped, split or leaves the bag
 	if ((owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) // Warehouse Keeper
 		&& !can_bank_item(client_h)) {
@@ -1162,6 +1168,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		item = new CItem;
 		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name) == false) {
 			delete item;
+			m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
 			return;
 		}
 		else {
@@ -1169,6 +1176,19 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		}
 
 		m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count -= amount;
+
+		// The bank takes the split item before the first message is sent, so no save in between can lose or double it
+		if ((owner_type == hb::shared::owner_class::Npc) && (m_game->m_npc_list[owner_h]->m_npc_config_id == 58)) { // Warehouse Keeper
+			if (!set_item_to_bank_item(client_h, item)) {
+				delete item;
+				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
+				m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
+				return;
+			}
+			set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
+			return;
+		}
 
 		set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
 
@@ -1224,23 +1244,12 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		else {
 			memcpy(char_name, m_game->m_npc_list[owner_h]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
 
-			if (m_game->m_npc_list[owner_h]->m_npc_config_id == 58) { // Warehouse Keeper
-				if (!set_item_to_bank_item(client_h, item)) {
-					delete item;
-					if (m_game->m_client_list[client_h] == nullptr) return;
-					set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count + amount);
-					m_game->send_notify_msg(0, client_h, Notify::CannotItemToBank, 0, 0, 0, 0);
-					return;
-				}
-			}
-			else {
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
-				set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
-				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
-				delete item;
-				hb::server::player_stats::calc_total_weight(*m_game, client_h);
-				return;
-			}
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count += amount;
+			set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
+			m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
+			delete item;
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
+			return;
 		}
 	}
 	else {
@@ -1482,15 +1491,15 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 
 void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::size_t msg_size)
 {
-	int bank_item_index;
 	int j, ret, item_weight;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return reject_retrieve(client_h);
+	if (m_game->m_client_list[client_h]->m_is_on_server_change) return reject_retrieve(client_h);
 
 	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestRetrieveItem>(client_h, data, msg_size);
 	if (!pkt) return reject_retrieve(client_h);
-	bank_item_index = pkt->item_slot;
+	const int bank_item_index = pkt->item_slot;
 	// the bank opens only at a warehouse, as in 2.20 (HH-0279, d-074)
 	if (m_game->m_client_list[client_h]->m_is_inside_warehouse == false) return reject_retrieve(client_h);
 
@@ -1515,8 +1524,9 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 		}
 
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->is_stackable()) {
+			// A stack offered in an exchange keeps its count: the withdrawal joins another stack or takes its own slot
 			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-				if ((m_game->m_client_list[client_h]->m_item_list[i] != 0) &&
+				if ((m_game->m_client_list[client_h]->m_item_list[i] != 0) && !is_offered_in_exchange(client_h, i) &&
 					(m_game->m_client_list[client_h]->m_item_list[i]->get_item_type() == m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->get_item_type()) &&
 					(m_game->m_client_list[client_h]->m_item_list[i]->m_id_num == m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_id_num)) {
 					set_item_count(client_h, i, m_game->m_client_list[client_h]->m_item_list[i]->m_instance.count + m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_instance.count);
@@ -2410,6 +2420,13 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 	if (owner_skill <= result)	return 0;
 
 	if (m_game->m_map_list[map_index]->get_is_water(dX, dY) == false) return 0;
+
+	// Same limit as FishingManager::check_fish (a copy of client_draw_extent in fishing_manager.cpp, keep them equal): a cast further than the client draws catches nothing,
+	// not even the ordinary fish, and trains nothing (HH-0450)
+	const bool fishing = (m_game->m_skill_config_list[skill_num]->m_type == EffectType::get)
+		&& (m_game->m_skill_config_list[skill_num]->m_value_1 == 2);
+	if ((owner_type == hb::shared::owner_class::Player) && fishing
+		&& ((std::abs(lX - dX) > hb::shared::view::RangeX + 2) || (std::abs(lY - dY) > hb::shared::view::CenterY + 2))) return 0;
 
 	if (owner_type == hb::shared::owner_class::Player)
 		m_game->m_skill_manager->calculate_ssn_skill_index(owner_h, skill_num, 1);
@@ -3349,6 +3366,13 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 				}
 
 				m_game->m_client_list[client_h]->m_hit_ratio += m_game->m_client_list[client_h]->m_skill_mastery[m_game->m_client_list[client_h]->m_item_list[item_index]->m_related_skill];
+
+				// Of the prefixes 3.82 gives a bow, only poison is ruled (d-104). The hit itself poisons
+				// (CombatManager::attack_landed_bonuses), and a poison arrow's own level gives way to the prefix.
+				if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type == static_cast<uint8_t>(AttributePrefixType::Poisoning)) {
+					m_game->m_client_list[client_h]->m_special_weapon_effect_type = static_cast<int>(AttributePrefixType::Poisoning);
+					m_game->m_client_list[client_h]->m_special_weapon_effect_value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_value;
+				}
 				break;
 
 			case ItemEffectType::DefenseSpecAbility:
@@ -4141,14 +4165,18 @@ bool ItemManager::check_item_receive_condition(int client_h, CItem* item)
 void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_size)
 {
 	char name[hb::shared::limits::ItemNameLen], element_item_id[6];
-	int    x, z, match, count, player_skill_level, result, total_value, result_value, temp, item_count[hb::shared::limits::MaxItems];
+	int    x, z, match, player_skill_level, result, total_value, result_value, temp, item_count[hb::shared::limits::MaxItems];
 	CItem* item;
-	bool   flag, item_flag[6];
+	bool   flag;
 	double v1, v2, v3;
 	uint32_t  dw_temp;
 	uint16_t   w_temp;
 
 	if (m_game->m_client_list[client_h] == 0) return;
+	// Before the character is in the world item_deplete_handler takes nothing, so the materials would be free;
+	// during a server change the save is skipped, so a craft would leave the product and the saved materials
+	if (!m_game->m_client_list[client_h]->m_is_init_complete) return;
+	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
 	m_game->m_client_list[client_h]->m_skill_msg_recv_count++;
 
 	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestBuildItem>(client_h, data, msg_size);
@@ -4173,8 +4201,8 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 			}
 	}
 
-	for(int i = 0; i < 6; i++) item_flag[i] = false;
-
+	// What the recipe takes from each offered slot, recorded by the match; 0 is a slot that matched nothing
+	std::array<int, 6> charged{};
 
 	player_skill_level = m_game->m_client_list[client_h]->m_skill_mastery[13];
 	result = hb::server::random_util::dice(1, 100);
@@ -4186,8 +4214,12 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 
 	for(int i = 0; i < 6; i++)
 		if (element_item_id[i] != -1) {
-			if ((element_item_id[i] < 0) || (element_item_id[i] >= hb::shared::limits::MaxItems)) return;
-			if (m_game->m_client_list[client_h]->m_item_list[element_item_id[i]] == 0) return;
+			const int slot = element_item_id[i];
+			if ((slot < 0) || (slot >= hb::shared::limits::MaxItems) || (m_game->m_client_list[client_h]->m_item_list[slot] == nullptr)
+				|| m_game->m_client_list[client_h]->m_is_item_equipped[slot] || is_offered_in_exchange(client_h, slot)) {
+				m_game->send_notify_msg(0, client_h, Notify::BuildItemFail, 0, 0, 0, 0);
+				return;
+			}
 		}
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
@@ -4210,12 +4242,10 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 					}
 					else {
 						for (z = 0; z < 6; z++)
-							if ((element_item_id[z] != -1) && (item_flag[z] == false)) {
+							if ((element_item_id[z] != -1) && (charged[z] == 0)) {
 
 								if ((m_game->m_client_list[client_h]->m_item_list[element_item_id[z]]->m_id_num == m_game->m_build_item_list[i]->m_material_item_id[x]) &&
-									(m_game->m_client_list[client_h]->m_item_list[element_item_id[z]]->m_instance.count >=
-										static_cast<uint32_t>(m_game->m_build_item_list[i]->m_material_item_count[x])) &&
-									(item_count[element_item_id[z]] > 0)) {
+									(item_count[element_item_id[z]] >= m_game->m_build_item_list[i]->m_material_item_count[x])) {
 									dw_temp = m_game->m_client_list[client_h]->m_item_list[element_item_id[z]]->m_instance.special_effect_value2;
 									if (dw_temp > m_game->m_client_list[client_h]->m_skill_mastery[13]) {
 										dw_temp = dw_temp - (dw_temp - m_game->m_client_list[client_h]->m_skill_mastery[13]) / 2;
@@ -4224,13 +4254,18 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 									total_value += (dw_temp * m_game->m_build_item_list[i]->m_material_item_value[x]);
 									item_count[element_item_id[z]] -= m_game->m_build_item_list[i]->m_material_item_count[x];
 									match++;
-									item_flag[z] = true;
+									charged[z] = m_game->m_build_item_list[i]->m_material_item_count[x];
 
 									break;
 								}
 							}
 					}
 				}
+
+				// An offered slot the recipe did not use refuses the request: 2.20 and 3.82 charged by position, so a stray
+				// item in front was taken and a material kept (HH-0445)
+				for (z = 0; z < 6; z++)
+					if ((element_item_id[z] != -1) && (charged[z] == 0)) match = 0;
 
 				if (match != 6) {
 					m_game->send_notify_msg(0, client_h, Notify::BuildItemFail, 0, 0, 0, 0);
@@ -4318,15 +4353,9 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 				m_game->send_notify_msg(0, client_h, Notify::BuildItemSuccess, purity, built_item_type, 0, 0);
 
 				for (x = 0; x < 6; x++)
-					if (element_item_id[x] != -1) {
-						if (m_game->m_client_list[client_h]->m_item_list[element_item_id[x]] == 0) {
-							hb::logger::log<log_channel::events>("(?) Char({}) ElementItemID({})", m_game->m_client_list[client_h]->m_char_name, element_item_id[x]);
-						}
-						else {
-							count = static_cast<int>(m_game->m_client_list[client_h]->m_item_list[element_item_id[x]]->m_instance.count) - m_game->m_build_item_list[i]->m_material_item_count[x];
-							if (count < 0) count = 0;
-							set_item_count(client_h, element_item_id[x], count);
-						}
+					if (charged[x] > 0) {
+						const int slot = element_item_id[x];
+						set_item_count(client_h, slot, m_game->m_client_list[client_h]->m_item_list[slot]->m_instance.count - charged[x]);
 					}
 
 				if (m_game->m_build_item_list[i]->m_max_skill > m_game->m_client_list[client_h]->m_skill_mastery[13])
