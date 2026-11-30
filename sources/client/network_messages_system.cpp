@@ -38,7 +38,7 @@ void HandleWeatherChange(CGame* game, char* data, uint32_t msg_size)
 	{
 		weather_manager::get().set_weather(true, weather_status);
 		if (weather_status >= 4 && weather_status <= 6 && audio_manager::get().is_music_enabled())
-			game->start_bgm();
+			hb::client::start_bgm(game);
 	}
 	else weather_manager::get().set_weather(false, 0);
 }

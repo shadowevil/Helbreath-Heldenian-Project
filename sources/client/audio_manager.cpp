@@ -1,5 +1,8 @@
 #include "audio_manager.h"
 #include "resolution_config.h"
+#include "game.h"
+#include "screen_on_game.h"
+#include "weather_manager.h"
 #include <cstdlib>
 #include <format>
 #include <string>
@@ -634,4 +637,61 @@ void audio_manager::set_listener_position(int worldX, int worldY)
 void audio_manager::update()
 {
 	cleanup_finished_sounds();
+}
+
+namespace hb::client
+{
+	/// <summary>Plays the background music for the current location; the Christmas carol while it snows at Christmas.</summary>
+	/// <tags>music, bgm, location, christmas</tags>
+	void start_bgm(CGame* game)
+	{
+		const char* trackName = "maintm";
+
+		if ((game->on_game()->m_is_xmas == true) && (weather_manager::get().is_snowing()))
+		{
+			trackName = "carol";
+		}
+		else if (game->m_cur_location.starts_with("aresden"))
+		{
+			trackName = "aresden";
+		}
+		else if (game->m_cur_location.starts_with("elvine"))
+		{
+			trackName = "elvine";
+		}
+		else if (game->m_cur_location.starts_with("dglv"))
+		{
+			trackName = "dungeon";
+		}
+		else if (game->m_cur_location.starts_with("middled1"))
+		{
+			trackName = "dungeon";
+		}
+		else if (game->m_cur_location.starts_with("middleland"))
+		{
+			trackName = "middleland";
+		}
+		else if (game->m_cur_location.starts_with("druncncity"))
+		{
+			trackName = "druncncity";
+		}
+		else if (game->m_cur_location.starts_with("inferniaA"))
+		{
+			trackName = "middleland";
+		}
+		else if (game->m_cur_location.starts_with("inferniaB"))
+		{
+			trackName = "middleland";
+		}
+		else if (game->m_cur_location.starts_with("maze"))
+		{
+			trackName = "dungeon";
+		}
+		else if (game->m_cur_location.starts_with("abaddon"))
+		{
+			trackName = "abaddon";
+		}
+
+		audio_manager::get().play_music(trackName);
+	}
 }

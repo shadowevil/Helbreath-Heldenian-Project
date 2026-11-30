@@ -1,5 +1,7 @@
 ﻿#include "player.h"
 #include "item/item.h"
+#include "game.h"
+#include "shared_calculations.h"
 
 CPlayer::CPlayer()
 {
@@ -107,4 +109,12 @@ void CPlayer::reset()
     for (auto& item : m_bank_list) item.reset();
 
     m_Controller.reset();
+}
+
+namespace hb::client
+{
+	uint32_t get_level_exp(CGame* game, int level)
+	{
+		return hb::shared::calc::level_exp(game->m_formula_engine, hb::shared::calc::level{(double)level});
+	}
 }

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "map_names.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
@@ -50,16 +51,14 @@ namespace NetworkMessageHandlers {
 	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1;
-		char temp[120], txt[120]{};
+		char txt[120]{};
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLockedMap>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->seconds_left;
-		std::memset(temp, 0, sizeof(temp));
 		memcpy(txt, pkt->map_name, sizeof(pkt->map_name));
 
-		game->get_official_map_name(txt, temp);
 		std::string msgBuf;
-		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, temp);
+		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, hb::client::map_names::get_official_map(game, txt).name);
 		game->set_top_msg(msgBuf.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}

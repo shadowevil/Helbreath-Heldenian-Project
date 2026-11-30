@@ -40,17 +40,17 @@ void ChatManager::shutdown()
 void ChatManager::add_message(std::string_view msg, char type)
 {
 	std::move_backward(m_messages.begin(), m_messages.end() - 1, m_messages.end());
-	m_messages[0] = chat_line{ std::string(msg), type };
+	m_messages[0] = hb::client::chat_line{ std::string(msg), type };
 	m_message_count = std::min(m_message_count + 1, game_limits::max_chat_scroll_msgs);
 }
 
 void ChatManager::clear_messages()
 {
-	m_messages.fill(chat_line{});
+	m_messages.fill(hb::client::chat_line{});
 	m_message_count = 0;
 }
 
-const chat_line* ChatManager::get_message(int index) const
+const hb::client::chat_line* ChatManager::get_message(int index) const
 {
 	if (index < 0 || index >= m_message_count) return nullptr;
 	return &m_messages[index];

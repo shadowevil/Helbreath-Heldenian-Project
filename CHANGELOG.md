@@ -615,3 +615,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - The constructor dialog no longer overruns its map name buffer on long names (HH-0373, stopgap).
 - Client: 18 functions moved out of game.cpp into the chat, cursor, screenshot, skill, menu character, sprite residency and network message files; one forwarding function dropped (HH-0349).
 - Server: shop contents, day/night and weather, and chat handling moved out of game.cpp into their own files (HH-0352).
+- Client: map names are returned as text instead of written into a caller's buffer (HH-0373).
+- Client: level experience, BGM start, dialog texts, item-on-hand and aura checks moved out of game.cpp (HH-0348); chat_line is in hb::client (HH-0368).

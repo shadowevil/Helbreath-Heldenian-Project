@@ -12,6 +12,7 @@
 #include "direction_helpers.h"
 
 class CItem;
+class CGame;
 
 using hb::shared::direction::direction;
 
@@ -82,3 +83,10 @@ public:
 
     std::array<std::unique_ptr<CItem>, hb::shared::limits::MaxBankItems> m_bank_list;
 };
+
+namespace hb::client
+{
+	/// <summary>Returns the experience the player needs to reach the given level.</summary>
+	/// <tags>level, experience, formula</tags>
+	uint32_t get_level_exp(CGame* game, int level);
+}

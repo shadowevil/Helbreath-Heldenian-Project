@@ -1,5 +1,6 @@
 #include "npc_renderer.h"
 #include "game.h"
+#include "aura_renderer.h"
 #include "screen_on_game.h"
 #include "floating_text_manager.h"
 #include "equipment_indices.h"
@@ -42,7 +43,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_stop(int indexX, int indexY, in
 
 	if (!trans)
 	{
-		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, sX, sY, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX, sY, inv);
 
@@ -58,7 +59,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_stop(int indexX, int indexY, in
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX, sY);
 
 		m_screen->draw_angel(40 + (state.m_dir - 1), sX + 20, sY - 20, state.m_frame % 4, time);
-		m_game.check_active_aura2(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
@@ -172,14 +173,14 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_move(int indexX, int indexY, in
 
 	if (!trans)
 	{
-		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, fix_x, fix_y, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, fix_x, fix_y, inv);
 
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
-		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, fix_x, fix_y, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
@@ -271,14 +272,14 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_run(int indexX, int indexY, int
 
 	if (!trans)
 	{
-		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, fix_x, fix_y, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, fix_x, fix_y, inv);
 
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, fix_x, fix_y);
 
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
-		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, fix_x, fix_y, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
@@ -326,7 +327,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack(int indexX, int indexY, 
 
 	if (!trans)
 	{
-		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, sX, sY, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX, sY, inv);
 
@@ -334,7 +335,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack(int indexX, int indexY, 
 
 		// Angel + aura — OnAttack uses (dir-1) angel index, frame % 8
 		m_screen->draw_angel(state.m_dir - 1, sX + 20, sY - 20, state.m_frame % 8, time);
-		m_game.check_active_aura2(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
@@ -433,14 +434,14 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_attack_move(int indexX, int ind
 
 	if (!trans)
 	{
-		m_game.check_active_aura(sX + dx, sY + dy, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, sX + dx, sY + dy, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX + dx, sY + dy, inv);
 
 		RenderHelpers::draw_berserk_glow(m_game, eq, state, sX + dx, sY + dy);
 
 		m_screen->draw_angel(8 + (state.m_dir - 1), sX + dx + 20, sY + dy - 20, state.m_frame % 8, time);
-		m_game.check_active_aura2(sX + dx, sY + dy, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, sX + dx, sY + dy, time, state.m_owner_type);
 
 		if (dash_draw)
 		{
@@ -535,7 +536,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage(int indexX, int indexY, 
 
 	if (!trans)
 	{
-		m_game.check_active_aura(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, sX, sY, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, sX, sY, inv);
 
@@ -543,7 +544,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage(int indexX, int indexY, 
 
 		// Angel + aura — OnDamage uses 16+dir-1, frame%4
 		m_screen->draw_angel(16 + (state.m_dir - 1), sX + 20, sY - 20, frame % 4, time);
-		m_game.check_active_aura2(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
@@ -613,7 +614,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 
 	if (!trans)
 	{
-		m_game.check_active_aura(fix_x, fix_y, time, state.m_owner_type);
+		hb::client::check_active_aura(&m_game, fix_x, fix_y, time, state.m_owner_type);
 
 		RenderHelpers::draw_npc_layers(m_game, eq, state, fix_x, fix_y, inv);
 
@@ -621,7 +622,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_damage_move(int indexX, int ind
 
 		// Angel + aura — OnDamageMove uses 16+dir-1, frame%4
 		m_screen->draw_angel(16 + (state.m_dir - 1), fix_x + 20, fix_y - 20, frame % 4, time);
-		m_game.check_active_aura2(fix_x, fix_y, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, fix_x, fix_y, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{
@@ -767,7 +768,7 @@ hb::shared::sprite::BoundRect CNpcRenderer::draw_dying(int indexX, int indexY, i
 
 		// Angel + aura — OnDying uses 24+dir-1, ORIGINAL frame
 		m_screen->draw_angel(24 + (state.m_dir - 1), sX + 20, sY - 20, originalFrame, time);
-		m_game.check_active_aura2(sX, sY, time, state.m_owner_type);
+		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
 	else if (state.m_name[0] != '\0')
 	{

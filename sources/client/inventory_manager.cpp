@@ -361,3 +361,28 @@ bool inventory_manager::has_item_with_sub_type(hb::shared::item::item_sub_type::
 
 	return false;
 }
+
+bool inventory_manager::is_item_on_hand()
+{
+	int i;
+	for (i = 0; i < hb::shared::limits::MaxItems; i++)
+		if ((m_game->m_player->m_item_list[i] != 0) && (m_game->m_is_item_equipped[i] == true))
+		{
+			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			if (cfg && ((cfg->get_equip_pos() == EquipPos::LeftHand)
+				|| (cfg->get_equip_pos() == EquipPos::TwoHand)))
+				return true;
+		}
+	for (i = 0; i < hb::shared::limits::MaxItems; i++)
+		if ((m_game->m_player->m_item_list[i] != 0) && (m_game->m_is_item_equipped[i] == true))
+		{
+			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			if (cfg && cfg->get_equip_pos() == EquipPos::RightHand)
+			{
+				// Wands don't count as "item on hand" for combat
+				if (cfg->get_weapon_class() == hb::shared::item::weapon_class::wand) return false;
+				else return true;
+			}
+		}
+	return false;
+}

@@ -1,6 +1,7 @@
 #include "dialog_box_npc_talk.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "dialog_text_content.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
@@ -166,7 +167,7 @@ bool DialogBox_NpcTalk::on_enable(int type, int64_t v1, int v2, const char* stri
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);
 	m_scroll_view = 0;
-	m_text_line_count = m_game->load_text_dlg_contents2(static_cast<int>(v1) + 20);
+	m_text_line_count = hb::client::load_text_dlg_contents2(m_game, static_cast<int>(v1) + 20);
 	m_dialog_id = static_cast<int>(v1) + 20;
 	return true;
 }

@@ -6,13 +6,16 @@
 #include <string_view>
 #include "game_constants.h"
 
-/// <summary>One line of the chat scroll history: the text and its chat type (colour).</summary>
-/// <tags>chat, history, message</tags>
-struct chat_line
+namespace hb::client
 {
-	std::string text;
-	char type = 0;
-};
+	/// <summary>One line of the chat scroll history: the text and its chat type (colour).</summary>
+	/// <tags>chat, history, message</tags>
+	struct chat_line
+	{
+		std::string text;
+		char type = 0;
+	};
+}
 
 class CGame;
 
@@ -43,7 +46,7 @@ public:
 
 	void add_message(std::string_view msg, char type);
 	void clear_messages();
-	const chat_line* get_message(int index) const;
+	const hb::client::chat_line* get_message(int index) const;
 
 	void add_whisper_target(std::string_view name);
 	void clear_whispers();
@@ -66,7 +69,7 @@ private:
 	ChatManager& operator=(const ChatManager&) = delete;
 
 	// Message scroll list (index 0 = most recent); slots [0, m_message_count) are set
-	std::array<chat_line, game_limits::max_chat_scroll_msgs> m_messages;
+	std::array<hb::client::chat_line, game_limits::max_chat_scroll_msgs> m_messages;
 	int m_message_count = 0;
 
 	// Whisper target names (index 0 = most recent); slots [0, m_whisper_count) are set

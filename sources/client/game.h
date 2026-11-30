@@ -41,7 +41,7 @@
 #include "sprite_id.h"
 #include "cursor_art.h"
 #include "misc.h"
-#include "common_types.h"
+#include "primitive_types.h"
 #include "effect.h"
 #include "map_data.h"
 #include "action_id.h"
@@ -160,12 +160,6 @@ public:
 	void on_key_event(KeyCode key, bool pressed) override;
 	bool on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	                   uint32_t message, uintptr_t wparam, intptr_t lparam) override;
-	/// <summary>Draws the buff auras around a player, such as defense shield and protection from magic or arrow.</summary>
-	/// <tags>aura, defense shield, magic protection, protection from arrow</tags>
-	void check_active_aura(short sX, short sY, uint32_t time, short owner_type);
-	/// <summary>Draws the poison aura around a player.</summary>
-	/// <tags>aura, poison</tags>
-	void check_active_aura2(short sX, short sY, uint32_t time, short owner_type);
 
 	// Camera for viewport management
 	CCamera m_Camera;
@@ -213,7 +207,6 @@ public:
 	CItem* get_item_config(int item_id) const;
 	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
 	short find_item_id_by_name(const char* item_name);
-	void load_game_msg_text_contents();
 	const char* get_npc_config_name_by_id(short npcConfigId) const;
 	short resolve_npc_type(short npcConfigId) const;
 
@@ -223,14 +216,8 @@ public:
 	bool m_alt_enter_latched = false;   // the chord is held: its Enter stays hidden from the screens
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 
-	char get_official_map_name(const char* map_name, char* name);
-	char get_hardcoded_map_index(const char* map_name, char* name);
-	uint32_t get_level_exp(int level);
 	void draw_version();
-	bool is_item_on_hand();
 	void dynamic_object_handler(char* data, uint32_t msg_size);
-	void load_text_dlg_contents(int type);
-	int  load_text_dlg_contents2(int type);
 	void retrieve_item_handler(char* data, uint32_t msg_size);
 	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
@@ -368,12 +355,6 @@ public:
 	// Platform specifics (passed from main, used in on_initialize)
 	hb::shared::types::NativeInstance m_native_instance;
 	int m_icon_resource_id;
-
-	void start_bgm();  // Forwards to audio_manager based on current location
-
-	/// <summary>Returns the hero set the character wears: 0 none, 1 warrior, 2 mage.</summary>
-	/// <tags>hero set, hero armor, warrior, mage</tags>
-	int has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType);
 
 	short totalItemRepair;
 	int totalPrice;

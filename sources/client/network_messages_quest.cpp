@@ -1,4 +1,5 @@
 #include "game.h"
+#include "map_names.h"
 #include "screen_on_game.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_npc_talk.h"
@@ -90,9 +91,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 				index++;
 			}
 			else {
-				std::memset(temp, 0, sizeof(temp));
-				game->get_official_map_name(target_name, temp);
-				text = std::format(NPC_TALK_HANDLER18, temp);//"Map : %s"
+				text = std::format(NPC_TALK_HANDLER18, hb::client::map_names::get_official_map(game, target_name).name);//"Map : %s"
 				game->on_game()->m_msg_text_list2[index] = text;
 				index++;
 
@@ -119,9 +118,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 				index++;
 			}
 			else {
-				std::memset(temp, 0, sizeof(temp));
-				game->get_official_map_name(target_name, temp);
-				text = std::format(NPC_TALK_HANDLER23, temp);
+				text = std::format(NPC_TALK_HANDLER23, hb::client::map_names::get_official_map(game, target_name).name);
 				game->on_game()->m_msg_text_list2[index] = text;
 				index++;
 
@@ -168,9 +165,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 				index++;
 			}
 			else {
-				std::memset(temp, 0, sizeof(temp));
-				game->get_official_map_name(target_name, temp);
-				text = std::format(NPC_TALK_HANDLER32, temp);//"
+				text = std::format(NPC_TALK_HANDLER32, hb::client::map_names::get_official_map(game, target_name).name);//"
 				game->on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}

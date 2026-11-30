@@ -2,6 +2,7 @@
 #include "dialog_box_commander.h"
 #include "game.h"
 #include "teleport_manager.h"
+#include "map_names.h"
 #include "lan_eng.h"
 #include "global_def.h"
 #include "sprite_id.h"
@@ -42,7 +43,6 @@ void DialogBox_Constructor::on_draw()
 	short sX, sY, size_x, size_y, MapSzX, MapSzY;
 	double v1, v2, v3;
 	int tX, tY;
-	char map_name[21];   // get_official_map_name writes up to 21
 	sX = m_x;
 	sY = m_y;
 	size_x = m_size_x;
@@ -54,9 +54,7 @@ void DialogBox_Constructor::on_draw()
 		if (player().m_construct_loc_x != -1)
 		{
 			std::string locationBuf;
-			std::memset(map_name, 0, sizeof(map_name));
-			m_game->get_official_map_name(m_game->m_construct_map_name.c_str(), map_name);
-			locationBuf = std::format(DRAW_DIALOGBOX_CONSTRUCTOR1, map_name, player().m_construct_loc_x, player().m_construct_loc_y);
+			locationBuf = std::format(DRAW_DIALOGBOX_CONSTRUCTOR1, hb::client::map_names::get_official_map(m_game, m_game->m_construct_map_name).name, player().m_construct_loc_x, player().m_construct_loc_y);
 			put_crusade_status(sX, sY, 40, locationBuf);
 		}
 		else put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR2);

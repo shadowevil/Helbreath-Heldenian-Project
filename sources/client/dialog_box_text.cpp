@@ -1,12 +1,14 @@
 #include "dialog_box_text.h"
 #include "config_manager.h"
 #include "game.h"
+#include "dialog_text_content.h"
 #include "input.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
 #include <algorithm>
+#include <string_view>
 using namespace hb::client::sprite_id;
 
 DialogBox_Text::DialogBox_Text(CGame* game)
@@ -119,7 +121,7 @@ bool DialogBox_Text::on_enable(int type, int64_t v1, int v2, const char* string)
 		m_scroll_view = 0;
 		break;
 	default:
-		m_game->load_text_dlg_contents(type);
+		hb::client::load_text_dlg_contents(m_game, type);
 		m_mode = 0;
 		m_scroll_view = 0;
 		break;

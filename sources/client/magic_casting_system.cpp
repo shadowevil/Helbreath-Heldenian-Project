@@ -1,5 +1,6 @@
 ﻿#include "magic_casting_system.h"
 #include "game.h"
+#include "inventory_manager.h"
 #include "packet_send_helpers.h"
 
 #include "lan_eng.h"
@@ -90,7 +91,7 @@ void magic_casting_system::begin_cast(int magic_no)
 	if (m_game->m_player->m_hp <= 0) return;
 	if (m_game->on_game()->m_is_get_pointing_mode == true) return;
 	if (get_mana_cost(magic_no) > m_game->m_player->m_mp) return;
-	if (m_game->is_item_on_hand() == true)
+	if (inventory_manager::get().is_item_on_hand() == true)
 	{
 		m_game->add_event_list(DLGBOX_CLICK_MAGIC1, 10);
 		return;

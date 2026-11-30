@@ -1,5 +1,6 @@
 ﻿#include "map_data.h"
 #include "floating_text_manager.h"
+#include "aura_renderer.h"
 #include "owner_type.h"
 #include "object_id_range.h"
 #include "direction_helpers.h"
@@ -1760,7 +1761,7 @@ void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::fra
 	case kind::critical_hit:
 		if (tile.m_v3 >= 20)
 		{
-			if (m_game->has_hero_set(tile.m_appearance, tile.m_owner_type) == 1) // warrior hero set
+			if (hb::client::has_hero_set(m_game, tile.m_appearance, tile.m_owner_type) == 1) // warrior hero set
 			{
 				m_game->m_effect_manager->add_effect(EffectType::WAR_HERO_SET, tile_x, tile_y, tile_x, tile_y, 0, 1);
 			}
@@ -1783,7 +1784,7 @@ void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::fra
 		}
 		break;
 	case kind::mage_hero_set:
-		if (m_game->has_hero_set(tile.m_appearance, tile.m_owner_type) == 2)
+		if (hb::client::has_hero_set(m_game, tile.m_appearance, tile.m_owner_type) == 2)
 		{
 			m_game->m_effect_manager->add_effect(EffectType::MAGE_HERO_SET, tile_x, tile_y, tile_x, tile_y, 0, 1);
 		}

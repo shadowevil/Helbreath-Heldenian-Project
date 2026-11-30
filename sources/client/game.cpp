@@ -1,4 +1,5 @@
 #include "game.h"
+#include "dialog_text_content.h"
 #include "button_frames.h"
 #include "game_constants.h"
 #include "object_id_range.h"
@@ -62,6 +63,7 @@
 #include "action/intent_resolver.h"
 #include "action/reconcile.h"
 #include "inventory_manager.h"
+#include "map_names.h"
 #include "screenshot.h"
 #include "sprite_residency.h"
 #include "network_message_manager.h"
@@ -287,7 +289,7 @@ bool CGame::on_initialize()
 	m_menu_dir_cnt = 0;
 	m_menu_frame = 0;
 
-	load_game_msg_text_contents();
+	hb::client::load_game_msg_text_contents(this);
 	m_world_server_name = NAME_WORLDNAME1;
 
 	// The manufacture recipes, loaded once at startup as 3.82's bInit did (_bDecodeBuildItemContents), which also
@@ -2100,90 +2102,6 @@ void CGame::init_item_list(char* packet_data, uint32_t msg_size)
 }
 
 
-void CGame::load_text_dlg_contents(int type)
-{
-	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
-	{
-		on_game()->m_msg_text_list[i].clear();
-	}
-
-	std::string fileName = std::format("contents/contents{}.txt", type);
-
-	std::ifstream file(fileName);
-	if (!file) return;
-
-	std::string line;
-	int index = 0;
-	while (std::getline(file, line) && index < game_limits::max_text_dlg_lines)
-	{
-		if (!line.empty())
-		{
-			on_game()->m_msg_text_list[index] = line;
-			index++;
-		}
-	}
-}
-
-int CGame::load_text_dlg_contents2(int type)
-{
-	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
-	{
-		on_game()->m_msg_text_list2[i].clear();
-	}
-
-	std::string fileName = std::format("contents/contents{}.txt", type);
-
-	std::ifstream file(fileName);
-	if (!file) return -1;
-
-	std::string line;
-	int index = 0;
-	while (std::getline(file, line) && index < game_limits::max_text_dlg_lines)
-	{
-		if (!line.empty())
-		{
-			on_game()->m_msg_text_list2[index] = line;
-			index++;
-		}
-	}
-	return index;
-}
-
-void CGame::load_game_msg_text_contents()
-{
-	for (int i = 0; i < game_limits::max_game_msgs; i++)
-	{
-		m_game_msg_list[i].clear();
-	}
-
-	std::ifstream file("contents/gamemsglist.txt");
-	if (!file) return;
-
-	std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-
-	int index = 0;
-	size_t start = 0;
-	size_t end = 0;
-	while ((end = content.find_first_of(";\n", start)) != std::string::npos && index < game_limits::max_game_msgs)
-	{
-		if (end > start)
-		{
-			std::string token = content.substr(start, end - start);
-			m_game_msg_list[index] = token;
-			index++;
-		}
-		start = end + 1;
-	}
-	if (start < content.size() && index < game_limits::max_game_msgs)
-	{
-		std::string token = content.substr(start);
-		if (!token.empty())
-		{
-			m_game_msg_list[index] = token;
-		}
-	}
-}
-
 /// <summary>Asks the server for the crusade structure map of a map; only mode 3 sends, the wire request has no mode.</summary>
 /// <tags>crusade, map status, structures, request</tags>
 void CGame::request_map_status(const char* map_name, int mode)
@@ -2606,36 +2524,6 @@ void CGame::dynamic_object_handler(char* data, uint32_t msg_size)
 	}
 }
 
-bool CGame::is_item_on_hand() // Snoopy: Fixed to remove ShieldCast
-{
-	int i;
-	for (i = 0; i < hb::shared::limits::MaxItems; i++)
-		if ((m_player->m_item_list[i] != 0) && (m_is_item_equipped[i] == true))
-		{
-			CItem* cfg = get_item_config(m_player->m_item_list[i]->m_id_num);
-			if (cfg && ((cfg->get_equip_pos() == EquipPos::LeftHand)
-				|| (cfg->get_equip_pos() == EquipPos::TwoHand)))
-				return true;
-		}
-	for (i = 0; i < hb::shared::limits::MaxItems; i++)
-		if ((m_player->m_item_list[i] != 0) && (m_is_item_equipped[i] == true))
-		{
-			CItem* cfg = get_item_config(m_player->m_item_list[i]->m_id_num);
-			if (cfg && cfg->get_equip_pos() == EquipPos::RightHand)
-			{
-				// Wands don't count as "item on hand" for combat
-				if (cfg->get_weapon_class() == hb::shared::item::weapon_class::wand) return false;
-				else return true;
-			}
-		}
-	return false;
-}
-
-uint32_t CGame::get_level_exp(int level)
-{
-	return hb::shared::calc::level_exp(m_formula_engine, hb::shared::calc::level{(double)level});
-}
-
 bool CGame::item_drop_history(short item_id)
 {
 	bool flag = false;
@@ -2984,391 +2872,6 @@ void CGame::draw_version()
 	hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
 }
 
-/// <summary>Returns the map's index and writes its display name: the hardcoded name, overridden by the server's map config when it sent one.</summary>
-/// <tags>map name, map index, config cache</tags>
-char CGame::get_official_map_name(const char* map_name, char* name)
-{	// MapIndex
-	char map_index = get_hardcoded_map_index(map_name, name);
-
-	auto it = m_map_display_names.find(map_name);
-	if (it != m_map_display_names.end() && !it->second.empty()) {
-		std::snprintf(name, 21, "%s", it->second.c_str());
-	}
-	return map_index;
-}
-
-char CGame::get_hardcoded_map_index(const char* map_name, char* name)
-{
-	if (strcmp(map_name, "middleland") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME28);	// Middleland
-		return 4;
-	}
-	else if (strcmp(map_name, "huntzone3") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME31);	// Death Valley
-		return 0;
-	}
-	else if (strcmp(map_name, "huntzone1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME29);	// Rocky Highland
-		return 1;
-	}
-	else if (strcmp(map_name, "elvuni") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME57);	// Eldiniel Garden
-		return 2;
-	}
-	else if (strcmp(map_name, "elvine") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME24);	// Elvine City
-		return 3;
-	}
-	else if (strcmp(map_name, "elvfarm") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME2);	// Elvine Farm
-		return 5;
-	}
-	else if (strcmp(map_name, "arefarm") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME1);	// Aresden Farm
-		return 6;
-	}
-	else if (strcmp(map_name, "default") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME3);	// Beginner Zone
-		return 7;
-	}
-	else if (strcmp(map_name, "huntzone4") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME32);	// Silent Wood
-		return 8;
-	}
-	else if (strcmp(map_name, "huntzone2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME30);	// Eternal Field
-		return 9;
-	}
-	else if (strcmp(map_name, "areuni") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME56);	// Aresien Garden
-		return 10;
-	}
-	else if (strcmp(map_name, "aresden") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME22);	// Aresden City
-		return 11;
-	}
-	else if (strcmp(map_name, "dglv2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME25);	// Dungeon L2
-		return 12;
-	}
-	else if (strcmp(map_name, "dglv3") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME26);	// Dungeon L3
-		return 13;
-	}
-	else if (strcmp(map_name, "dglv4") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME53);	// Dungeon L4
-		return 14;
-	}
-	else if (strcmp(map_name, "elvined1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME23);	// Elvine Dungeon
-		return 15;
-	}
-	else if (strcmp(map_name, "aresdend1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME21);	// Aresden Dungeon
-		return 16;
-	}
-	else if (strcmp(map_name, "bisle") == 0) {
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME27);	// Bleeding Island
-		return 17;
-	}
-	else if (strcmp(map_name, "toh1") == 0) {
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME60);	// Tower of Hell 1
-		return 18;
-	}
-	else if (strcmp(map_name, "toh2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME61);	// Tower of Hell 2
-		return 19;
-	}
-	else if (strcmp(map_name, "toh3") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME62);	// Tower of Hell 3
-		return 20;
-	}
-	else if (strcmp(map_name, "middled1x") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME58);	// Middleland Mine
-		return 21;
-	}
-	else if (strcmp(map_name, "middled1n") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME59);	// Middleland Dungeon
-		return 22;
-	}
-	else if (strcmp(map_name, "2ndmiddle") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME65);	// Promiseland
-		return 23;
-	}
-	else if (strcmp(map_name, "icebound") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME66);	// Ice Map
-		return 24;
-	}
-	else if (strcmp(map_name, "druncncity") == 0) // Snoopy: Apocalypse maps
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME70);
-		return 25;
-	}
-	else if (strcmp(map_name, "inferniaA") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME71);
-		return 26;
-	}
-	else if (strcmp(map_name, "inferniaB") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME72);
-		return 27;
-	}
-	else if (strcmp(map_name, "maze") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME73);
-		return 28;
-	}
-	else if (strcmp(map_name, "procella") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME74);
-		return 29;
-	}
-	else if (strcmp(map_name, "abaddon") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME75);
-		return 30;
-	}
-	else if (strcmp(map_name, "BtField") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME76);
-		return 35;
-	}
-	else if (strcmp(map_name, "GodH") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME77);
-		return 36;
-	}
-	else if (strcmp(map_name, "HRampart") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME78);
-		return 37;
-	}
-	else if (strcmp(map_name, "cityhall_1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME35);	// Aresden Cityhall
-		return -1;
-	}
-	else if (strcmp(map_name, "cityhall_2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME36);	// Elvine Cityhall
-		return -1;
-	}
-	else if (strcmp(map_name, "gldhall_1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME37);	// Aresden Guildhall
-		return -1;
-	}
-	else if (strcmp(map_name, "gldhall_2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME38);	// Elvine Guildhall
-		return -1;
-	}
-	else if (strcmp(map_name, "bsmith_1") == 0 || strcmp(map_name, "bsmith_1f") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME33);	// Aresden Blacksmith
-		return -1;
-	}
-	else if (strcmp(map_name, "bsmith_2") == 0 || strcmp(map_name, "bsmith_2f") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME34);	// Elvine Blacksmith
-		return -1;
-	}
-	else if (strcmp(map_name, "gshop_1") == 0 || strcmp(map_name, "gshop_1f") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME39);	// Aresden Shop
-		return -1;
-	}
-	else if (strcmp(map_name, "gshop_2") == 0 || strcmp(map_name, "gshop_2f") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME40);	// Elvine Shop
-		return -1;
-	}
-	else if (strcmp(map_name, "wrhus_1") == 0 || strcmp(map_name, "wrhus_1f") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME43);	// Aresden Warehouse
-		return -1;
-	}
-	else if (strcmp(map_name, "wrhus_2") == 0 || strcmp(map_name, "wrhus_2f") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME44);	// Elvine Warehouse
-		return -1;
-	}
-	else if (strcmp(map_name, "arewrhus") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME45);	// Aresden Warehouse
-		return -1;
-	}
-	else if (strcmp(map_name, "elvwrhus") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME46);	// Elvine Warehouse
-		return -1;
-	}
-	else if (strcmp(map_name, "wzdtwr_1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME41);	// Magic Tower
-		return -1;
-	}
-	else if (strcmp(map_name, "wzdtwr_2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME42);	// Magic Tower
-		return -1;
-	}
-	else if (strcmp(map_name, "cath_1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME47);	// Aresien Church
-		return -1;
-	}
-	else if (strcmp(map_name, "cath_2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME48);	// Eldiniel Church
-		return -1;
-	}
-	else if (strcmp(map_name, "resurr1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME54);	// Revival Zone
-		return -1;
-	}
-	else if (strcmp(map_name, "resurr2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME55);	// Revival Zone
-		return -1;
-	}
-	else if (strcmp(map_name, "arebrk11") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME4);	// Aresden Barrack 1
-		return -1;
-	}
-	else if (strcmp(map_name, "arebrk12") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME5);	// Aresden Barrack 1
-		return -1;
-	}
-	else if (strcmp(map_name, "arebrk21") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME6);	// Aresden Barrack 2
-		return -1;
-	}
-	else if (strcmp(map_name, "arebrk22") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME7);	// Aresden Barrack 2
-		return -1;
-	}
-	else if (strcmp(map_name, "elvbrk11") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME8);	// Elvine Barrack 1
-		return -1;
-	}
-	else if (strcmp(map_name, "elvbrk12") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME9);	// Elvine Barrack 1
-		return -1;
-	}
-	else if (strcmp(map_name, "elvbrk21") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME10);	// Elvine Barrack 2
-		return -1;
-	}
-	else if (strcmp(map_name, "elvbrk22") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME11);	// Elvine Barrack 2
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone1") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME12);	// Arena 1
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME13);	// Arena 2
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone3") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME14);	// Arena 3
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone4") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME15);	// Arena 4
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone5") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME16);	// Arena 5
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone6") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME17);	// Arena 6
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone7") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME18);	// Arena 7
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone8") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME19);	// Arena 8
-		return -1;
-	}
-	else if (strcmp(map_name, "fightzone9") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME20);	// Arena 9
-		return -1;
-	}
-	else if (strcmp(map_name, "arejail") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME63);	// Aresden Jail
-		return -1;
-	}
-	else if (strcmp(map_name, "elvjail") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME64);	// Elvine Jail
-		return -1;
-	}
-	else if (strcmp(map_name, "CmdHall_1") == 0) // Snoopy: Commander Halls
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME79);
-		return -1;
-	}
-	else if (strcmp(map_name, "CmdHall_2") == 0)
-	{
-		std::snprintf(name, 21, "%s", GET_OFFICIAL_MAP_NAME79);
-		return -1;
-	}
-	else
-	{
-		std::snprintf(name, 21, "%s", map_name);
-		return -1;
-	}
-}
-
 void CGame::point_command_handler(int indexX, int indexY, char item_id)
 {
 	if ((on_game()->m_point_command_type >= 100) && (on_game()->m_point_command_type < 200))
@@ -3421,60 +2924,6 @@ void CGame::point_command_handler(int indexX, int indexY, char item_id)
 	}
 }
 
-
-/// <summary>Plays the background music for the current location; the Christmas carol while it snows at Christmas.</summary>
-/// <tags>music, bgm, location, christmas</tags>
-void CGame::start_bgm()
-{
-	const char* trackName = "maintm";
-
-	if ((on_game()->m_is_xmas == true) && (weather_manager::get().is_snowing()))
-	{
-		trackName = "carol";
-	}
-	else if (m_cur_location.starts_with("aresden"))
-	{
-		trackName = "aresden";
-	}
-	else if (m_cur_location.starts_with("elvine"))
-	{
-		trackName = "elvine";
-	}
-	else if (m_cur_location.starts_with("dglv"))
-	{
-		trackName = "dungeon";
-	}
-	else if (m_cur_location.starts_with("middled1"))
-	{
-		trackName = "dungeon";
-	}
-	else if (m_cur_location.starts_with("middleland"))
-	{
-		trackName = "middleland";
-	}
-	else if (m_cur_location.starts_with("druncncity"))
-	{
-		trackName = "druncncity";
-	}
-	else if (m_cur_location.starts_with("inferniaA"))
-	{
-		trackName = "middleland";
-	}
-	else if (m_cur_location.starts_with("inferniaB"))
-	{
-		trackName = "middleland";
-	}
-	else if (m_cur_location.starts_with("maze"))
-	{
-		trackName = "dungeon";
-	}
-	else if (m_cur_location.starts_with("abaddon"))
-	{
-		trackName = "abaddon";
-	}
-
-	audio_manager::get().play_music(trackName);
-}
 
 namespace
 {
@@ -4761,9 +4210,9 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 
 	m_player->m_is_gm_mode = m_player->m_playerStatus.gm_mode;
 	m_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
-	char mapMsgBuf[32]{};
-	m_map_index = get_official_map_name(m_map_name.c_str(), mapMsgBuf);
-	m_map_message = mapMsgBuf;
+	const hb::client::map_names::official_map official_map = hb::client::map_names::get_official_map(this, m_map_name);
+	m_map_index = official_map.index;
+	m_map_message = official_map.name;
 	get_dialog_box_manager().get_dialog_as<DialogBox_GuideMap>(DialogBoxId::GuideMap)->load_map(m_map_name);
 	if (m_map_index < 0)
 	{
@@ -4804,7 +4253,7 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 		{
 			weather_manager::get().set_weather(true, ws);
 			if (ws >= 4 && ws <= 6 && audio_manager::get().is_music_enabled())
-				start_bgm();
+				hb::client::start_bgm(this);
 		}
 		else weather_manager::get().set_weather(false, 0);
 	}
@@ -5545,70 +4994,4 @@ void CGame::use_shortcut(int num)
 		}
 		else if (m_short_cut[num] >= 100) magic_casting_system::get().begin_cast(m_short_cut[num] - 100);
 	}
-}
-
-/// <summary>Draws the status auras of the entity being drawn (shields, protections, illusion, slates, hero flag) at the start of character drawing.</summary>
-/// <tags>aura, status effects, character drawing, slate, hero flag</tags>
-void CGame::check_active_aura(short sX, short sY, uint32_t time, short owner_type)
-{
-	if (m_entity_state.m_status.defense_shield)
-		m_effect_sprites[80]->draw(sX + 75, sY + 107, m_entity_state.m_effect_frame % 17, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-
-	if (m_entity_state.m_status.magic_protection)
-		m_effect_sprites[79]->draw(sX + 101, sY + 135, m_entity_state.m_effect_frame % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	if (m_entity_state.m_status.protection_from_arrow)
-		m_effect_sprites[72]->draw(sX, sY + 35, m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	if (m_entity_state.m_status.illusion)
-		m_effect_sprites[73]->draw(sX + 125, sY + 130 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	if ((m_entity_state.m_status.illusion_movement) != 0)
-		m_effect_sprites[151]->draw(sX + 90, sY + 90 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	// Slate red (HP)
-	if (m_entity_state.m_status.slate_invincible)
-		m_effect_sprites[149]->draw(sX + 90, sY + 120, m_entity_state.m_effect_frame % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	// Slate Blue (Mana)
-	if (m_entity_state.m_status.slate_mana)
-		m_effect_sprites[150]->draw(sX + 1, sY + 26, m_entity_state.m_effect_frame % 15, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	// Slate Green (XP)
-	if (m_entity_state.m_status.slate_exp)
-		m_effect_sprites[148]->draw(sX, sY + 32, m_entity_state.m_effect_frame % 23, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-
-	// Hero Flag (Heldenian)
-	if (m_entity_state.m_status.hero)
-		m_effect_sprites[87]->draw(sX + 53, sY + 54, m_entity_state.m_effect_frame % 29, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-}
-
-/// <summary>Draws the poison aura of the entity being drawn.</summary>
-/// <tags>aura, poison, status effects</tags>
-void CGame::check_active_aura2(short sX, short sY, uint32_t time, short owner_type)
-{
-	if (m_entity_state.m_status.poisoned)
-		m_effect_sprites[81]->draw(sX + 115, sY + 120 - entity_visual::attacker_height[owner_type], m_entity_state.m_effect_frame % 21, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
-}
-
-/// <summary>Returns the hero set the character wears, or 0 when the armor, leggings, helm and arm pieces do not all share one non-zero set id.</summary>
-/// <tags>hero set, armor, set id, heldenian</tags>
-/// <returns>The shared set id, which encodes the set type: 1 warrior, 2 mage.</returns>
-int CGame::has_hero_set(const hb::shared::entity::PlayerAppearance& appr, short OwnerType)
-{
-	auto get_set = [this](int16_t item_id) -> int16_t {
-		if (item_id <= 0) return 0;
-		CItem* cfg = get_item_config(item_id);
-		return cfg ? cfg->m_set_id : 0;
-	};
-
-	int16_t armor_set = get_set(appr.armor_item_id);
-	if (armor_set == 0) return 0;
-	int16_t leg_set = get_set(appr.pants_item_id);
-	int16_t hat_set = get_set(appr.helm_item_id);
-	int16_t berk_set = get_set(appr.arm_item_id);
-
-	if (armor_set == leg_set && armor_set == hat_set && armor_set == berk_set)
-		return armor_set;
-	return 0;
 }

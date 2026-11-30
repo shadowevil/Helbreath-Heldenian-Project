@@ -1,6 +1,7 @@
 ﻿#include "dialog_box_soldier.h"
 #include "game.h"
 #include "teleport_manager.h"
+#include "map_names.h"
 #include "lan_eng.h"
 #include "global_def.h"
 #include "sprite_id.h"
@@ -39,7 +40,6 @@ void DialogBox_Soldier::on_draw()
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short sX, sY, size_x, size_y, MapSzX, MapSzY;
-	char map_name[120];
 	double v1, v2, v3;
 	int tX, tY;
 	sX = m_x;
@@ -54,9 +54,7 @@ void DialogBox_Soldier::on_draw()
 		if (teleport_manager::get().get_loc_x() != -1)
 		{
 			std::string locationBuf;
-			std::memset(map_name, 0, sizeof(map_name));
-			m_game->get_official_map_name(teleport_manager::get().get_map_name(), map_name);
-			locationBuf = std::format(DRAW_DIALOGBOX_SOLDIER1, map_name, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
+			locationBuf = std::format(DRAW_DIALOGBOX_SOLDIER1, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_map_name()).name, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
 			put_crusade_status(sX, sY, 40, locationBuf);
 		}
 		else put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_SOLDIER2);

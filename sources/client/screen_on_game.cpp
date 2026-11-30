@@ -226,7 +226,7 @@ void Screen_OnGame::on_initialize()
     m_dwPrevChatTime = 0;
 
     if (audio_manager::get().is_music_enabled())
-        m_game->start_bgm();
+        hb::client::start_bgm(m_game);
 
     // Connect to the game server. The player and dialog boxes are ready to
     // handle any responses the server sends back.

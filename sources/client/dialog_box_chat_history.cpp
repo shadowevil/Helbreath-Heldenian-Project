@@ -101,7 +101,7 @@ void DialogBox_ChatHistory::draw_chat_messages(short sX, short sY)
 	{
 		int index = i + view;
 		if (index < 0 || index >= game_limits::max_chat_scroll_msgs) continue;
-		const chat_line* chat_msg = ChatManager::get().get_message(index);
+		const hb::client::chat_line* chat_msg = ChatManager::get().get_message(index);
 		if (chat_msg != nullptr)
 		{
 			int y_pos = sY + 127 - i * 13;

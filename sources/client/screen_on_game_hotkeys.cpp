@@ -21,6 +21,7 @@
 #include "ui_edges.h"
 #include <format>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 namespace MouseButton = hb::shared::input::MouseButton;
@@ -607,7 +608,7 @@ void Screen_OnGame::hotkey_toggle_sound_and_music()
 		config_manager::get().set_sound_enabled(true);
 		m_game->add_event_list(NOTIFY_MSG_SOUND_ON, 10);
 	}
-	m_game->start_bgm();
+	hb::client::start_bgm(m_game);
 }
 
 void Screen_OnGame::hotkey_whisper_target()
@@ -629,7 +630,7 @@ void Screen_OnGame::hotkey_whisper_target()
 	{
 		int i = (139 - mouse_y + sY) / 13;
 		int msg_idx = i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position;
-		const chat_line* chat_msg = ChatManager::get().get_message(msg_idx);
+		const hb::client::chat_line* chat_msg = ChatManager::get().get_message(msg_idx);
 		if (chat_msg == nullptr) return;
 		if (chat_msg->text.starts_with(' ')) { i++; chat_msg = ChatManager::get().get_message(i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position); }
 		if (chat_msg == nullptr) return;

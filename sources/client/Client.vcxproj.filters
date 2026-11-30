@@ -321,6 +321,9 @@
     <ClInclude Include="dialog_box_text.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="dialog_text_content.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="dialog_box_warning_msg.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
@@ -413,6 +416,9 @@
     <ClInclude Include="map_data.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="map_names.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="misc.h">
       <Filter>Entities</Filter>
     </ClInclude>
@@ -480,6 +486,9 @@
       <Filter>Entities\Animation</Filter>
     </ClInclude>
     <ClInclude Include="player_renderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="aura_renderer.h">
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClInclude Include="render_helpers.h">
@@ -991,6 +1000,9 @@
     <ClCompile Include="dialog_box_text.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
+    <ClCompile Include="dialog_text_content.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
     <ClCompile Include="dialog_box_warning_msg.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
@@ -1050,6 +1062,9 @@
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="map_data.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="map_names.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="net_link.cpp">
@@ -1194,6 +1209,9 @@
       <Filter>Entities\Animation</Filter>
     </ClCompile>
     <ClCompile Include="player_renderer.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="aura_renderer.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="render_helpers.cpp">

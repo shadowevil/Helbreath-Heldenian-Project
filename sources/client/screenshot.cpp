@@ -1,5 +1,6 @@
 #include "screenshot.h"
 #include "game.h"
+#include "map_names.h"
 #include "game_constants.h"
 #include "game_fonts.h"
 #include "lan_eng.h"
@@ -20,8 +21,7 @@ namespace hb::client
 
 	void save_screen_shot(CGame* game)
 	{
-		char longMapName[128] = {};
-		game->get_official_map_name(game->m_map_name.c_str(), longMapName);
+		const std::string longMapName = hb::client::map_names::get_official_map(game, game->m_map_name).name;
 
 		auto now = std::chrono::system_clock::now();
 		auto time = std::chrono::system_clock::to_time_t(now);

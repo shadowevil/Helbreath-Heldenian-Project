@@ -1,6 +1,7 @@
 #include "dialog_box_hud_panel.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "player.h"
 #include "packet_send_helpers.h"
 
 #include "global_def.h"
@@ -118,7 +119,7 @@ void DialogBox_HudPanel::draw_gauge_bars()
 	// The HUD kit draws each gauge as trough -> fill clipped to the value -> caps; EXP and the message frame go
 	// first, under the rest
 	const hb::client::hud_kit& kit = m_game->get_hud_kit();
-	kit.exp(m_bar_left, m_y, m_bar_width, player().m_exp, m_game->get_level_exp(player().m_level + 1));
+	kit.exp(m_bar_left, m_y, m_bar_width, player().m_exp, hb::client::get_level_exp(m_game, player().m_level + 1));
 	kit.message_frame(m_left_dx, m_y);
 
 	max_point = hb::shared::calc::max_hp(m_game->m_formula_engine,
@@ -195,7 +196,7 @@ void DialogBox_HudPanel::draw_status_icons()
 	std::string infoBuf;
 	if (hb::shared::input::is_ctrl_down())
 	{
-		uint32_t next_exp = m_game->get_level_exp(player().m_level + 1);
+		uint32_t next_exp = hb::client::get_level_exp(m_game, player().m_level + 1);
 		if (next_exp > player().m_exp)
 			infoBuf = std::format("Rest Exp: {}", next_exp - player().m_exp);
 		else

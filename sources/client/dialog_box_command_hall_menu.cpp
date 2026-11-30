@@ -1,6 +1,7 @@
 #include "dialog_box_command_hall_menu.h"
 #include "game.h"
 #include "teleport_manager.h"
+#include "map_names.h"
 #include "lan_eng.h"
 #include "global_def.h"
 #include "sprite_id.h"
@@ -29,7 +30,6 @@ void DialogBox_CommandHallMenu::on_draw()
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short sX, sY, size_x;
-	char txt[120];
 	sX = m_x;
 	sY = m_y;
 	size_x = m_size_x;
@@ -61,9 +61,7 @@ void DialogBox_CommandHallMenu::on_draw()
 			hb::shared::text::draw_text(GameFont::Default, sX + 35, sY + 250, DRAW_DIALOGBOX_CITYHALL_MENU72_1, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 			for (int i = 0; i < teleport_manager::get().get_map_count(); i++)
 			{
-				std::memset(txt, 0, sizeof(txt));
-				m_game->get_official_map_name(teleport_manager::get().get_list()[i].mapname.c_str(), txt);
-				teleportBuf = std::format(DRAW_DIALOGBOX_CITYHALL_MENU77, txt, teleport_manager::get().get_list()[i].cost);
+				teleportBuf = std::format(DRAW_DIALOGBOX_CITYHALL_MENU77, hb::client::map_names::get_official_map(m_game, teleport_manager::get().get_list()[i].mapname).name, teleport_manager::get().get_list()[i].cost);
 				if ((mouse_x >= sX + ui_layout::left_btn_x) && (mouse_x <= sX + ui_layout::right_btn_x + ui_layout::btn_size_x) && (mouse_y >= sY + 130 + i * 15) && (mouse_y <= sY + 144 + i * 15))
 					put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button_hover);
 				else put_aligned_string(sX, sX + size_x, sY + 130 + i * 15, teleportBuf.c_str(), hb::client::dialog_text::role::button);

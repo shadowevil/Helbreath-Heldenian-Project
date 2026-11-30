@@ -193,7 +193,7 @@ bool DialogBox_Inventory::on_click()
 			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY5, 10);
 			return true;
 		}
-		else if (m_game->is_item_on_hand())
+		else if (inventory_manager::get().is_item_on_hand())
 		{
 			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
 			return true;
@@ -322,7 +322,7 @@ bool DialogBox_Inventory::on_double_click()
 
 	if (cfg->get_item_type() == hb::shared::item::item_type::tool && !is_map && cfg->get_item_sub_type() != hb::shared::item::item_sub_type::target && cfg->get_item_sub_type() != hb::shared::item::item_sub_type::crafting)
 	{
-		if (m_game->is_item_on_hand())
+		if (inventory_manager::get().is_item_on_hand())
 		{
 			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
 			return true;
@@ -348,7 +348,7 @@ bool DialogBox_Inventory::on_double_click()
 
 	if (cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 	{
-		if (m_game->is_item_on_hand())
+		if (inventory_manager::get().is_item_on_hand())
 		{
 			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
 			return true;
@@ -374,7 +374,7 @@ bool DialogBox_Inventory::on_double_click()
 
 	if (cfg->get_item_sub_type() == hb::shared::item::item_sub_type::crafting)
 	{
-		if (m_game->is_item_on_hand())
+		if (inventory_manager::get().is_item_on_hand())
 		{
 			add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY4, 10);
 			return true;

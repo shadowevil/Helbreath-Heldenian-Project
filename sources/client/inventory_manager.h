@@ -21,6 +21,10 @@ public:
 	/// <tags>inventory, item sub type, ammo</tags>
 	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
 
+	/// <summary>Returns whether the player holds something in hand that counts for combat: a left-hand or two-hand item, or a right-hand item that is not a wand.</summary>
+	/// <tags>inventory, equipment, hand, combat</tags>
+	bool is_item_on_hand();
+
 	void erase_item(int item_id);
 	bool check_item_operation_enabled(int item_id);
 

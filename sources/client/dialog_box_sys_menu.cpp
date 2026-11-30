@@ -497,7 +497,7 @@ void DialogBox_SysMenu::build_audio(cc::panel* page)
 			audio.set_music_enabled(on);
 			config.set_music_enabled(on);
 			if (on)
-				m_game->start_bgm();
+				hb::client::start_bgm(m_game);
 			else
 				audio.stop_music();
 		},

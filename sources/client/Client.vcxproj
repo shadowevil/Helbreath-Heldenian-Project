@@ -271,6 +271,7 @@
     <ClInclude Include="dialog_box_debug_menu.h" />
     <ClInclude Include="menu_tab_kit.h" />
     <ClInclude Include="dialog_box_text.h" />
+    <ClInclude Include="dialog_text_content.h" />
     <ClInclude Include="dialog_box_magic_shop.h" />
     <ClInclude Include="dialog_box_npc_talk.h" />
     <ClInclude Include="dialog_box_chat_history.h" />
@@ -307,6 +308,7 @@
     <ClInclude Include="lan_eng.h" />
     <ClInclude Include="magic.h" />
     <ClInclude Include="map_data.h" />
+    <ClInclude Include="map_names.h" />
     <ClInclude Include="misc.h" />
     <ClInclude Include="chat_manager.h" />
     <ClInclude Include="item_name_formatter.h" />
@@ -364,6 +366,7 @@
     <ClInclude Include="equipment_indices.h" />
     <ClInclude Include="render_helpers.h" />
     <ClInclude Include="player_renderer.h" />
+    <ClInclude Include="aura_renderer.h" />
     <ClInclude Include="npc_renderer.h" />
     <ClInclude Include="$(HbSourcesDir)dependencies\shared\entity\owner_type.h" />
     <ClInclude Include="$(HbSourcesDir)dependencies\shared\entity\object_id_range.h" />
@@ -494,6 +497,7 @@
     <ClCompile Include="dialog_box_debug_menu.cpp" />
     <ClCompile Include="menu_tab_kit.cpp" />
     <ClCompile Include="dialog_box_text.cpp" />
+    <ClCompile Include="dialog_text_content.cpp" />
     <ClCompile Include="dialog_box_magic_shop.cpp" />
     <ClCompile Include="dialog_box_npc_talk.cpp" />
     <ClCompile Include="dialog_box_chat_history.cpp" />
@@ -524,6 +528,7 @@
     <ClCompile Include="equipment_indices.cpp" />
     <ClCompile Include="render_helpers.cpp" />
     <ClCompile Include="player_renderer.cpp" />
+    <ClCompile Include="aura_renderer.cpp" />
     <ClCompile Include="npc_renderer.cpp" />
     <ClCompile Include="agent_bridge.cpp" />
     <ClCompile Include="agent_journal.cpp" />
@@ -588,6 +593,7 @@
     <ClCompile Include="network_messages_stats.cpp" />
     <ClCompile Include="network_messages_system.cpp" />
     <ClCompile Include="map_data.cpp" />
+    <ClCompile Include="map_names.cpp" />
     <ClCompile Include="wmain.cpp" />
     <ClCompile Include="..\dependencies\shared\render\application.cpp" />
     <ClCompile Include="audio_manager.cpp" />

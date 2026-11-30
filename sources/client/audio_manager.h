@@ -180,3 +180,12 @@ private:
 	int m_listener_x = 0;
 	int m_listener_y = 0;
 };
+
+class CGame;
+
+namespace hb::client
+{
+	/// <summary>Plays the background music for the current location.</summary>
+	/// <tags>music, bgm, location</tags>
+	void start_bgm(CGame* game);
+}

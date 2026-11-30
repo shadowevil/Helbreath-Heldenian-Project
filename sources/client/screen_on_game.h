@@ -21,7 +21,6 @@
 #include <memory>
 #include <string>
 #include <array>
-#include "common_types.h"
 #include "game_constants.h"
 #include "global_def.h"
 #include "net_constants.h"

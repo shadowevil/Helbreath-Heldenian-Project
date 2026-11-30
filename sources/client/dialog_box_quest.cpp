@@ -1,5 +1,6 @@
 ﻿#include "dialog_box_quest.h"
 #include "game.h"
+#include "map_names.h"
 #include "lan_eng.h"
 #include <format>
 #include <string>
@@ -65,9 +66,7 @@ void DialogBox_Quest::on_draw()
 				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 			}
 			else {
-				std::memset(temp, 0, sizeof(temp));
-				m_game->get_official_map_name(m_game->on_game()->m_quest.target_name.c_str(), temp);
-				txt = std::format(DRAW_DIALOGBOX_QUEST32, temp);
+				txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_official_map(m_game, m_game->on_game()->m_quest.target_name).name);
 				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 
 				if (m_game->on_game()->m_quest.x != 0) {
@@ -106,9 +105,7 @@ void DialogBox_Quest::on_draw()
 				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 			}
 			else {
-				std::memset(temp, 0, sizeof(temp));
-				m_game->get_official_map_name(m_game->on_game()->m_quest.target_name.c_str(), temp);
-				txt = std::format(DRAW_DIALOGBOX_QUEST32, temp);
+				txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_official_map(m_game, m_game->on_game()->m_quest.target_name).name);
 				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
 
 				if (m_game->on_game()->m_quest.x != 0) {
