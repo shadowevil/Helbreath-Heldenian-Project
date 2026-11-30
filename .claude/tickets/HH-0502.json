@@ -1,0 +1,24 @@
+{
+  "id": "HH-0502",
+  "summary": "A session mid-server-change is not saved on takeover or disconnect",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:10:17Z",
+  "updated": "2026-11-30T17:10:17Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0439"
+    ]
+  },
+  "body": "M2 of the HH-0439 layer 2 review (by reading, 2026-11-30; reachability unverified): game.cpp:279 saves only when m_is_on_server_change is false; teleport_handler.cpp:190, 243, 300, 333 set it when the destination map is not loaded, with no save there. Anything traded away since the last save comes back on the next load while the receiver keeps it (duplication). One server now holds every map.\n\n**Done when:** the session is saved in that state (or the exception is dropped), compared with 2.20, built on both platforms, reviewed.\n"
+}

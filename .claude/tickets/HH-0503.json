@@ -1,0 +1,24 @@
+{
+  "id": "HH-0503",
+  "summary": "A failed save still lets the new login load the older rows",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:10:18Z",
+  "updated": "2026-11-30T17:10:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0439"
+    ]
+  },
+  "body": "M3 of the HH-0439 layer 2 review (by reading, 2026-11-30): local_save_player_data logs a failure and returns nothing (login_server.cpp:1105-1108); delete_client deletes the session anyway and the new connection loads the older rows: a duplication, always reached on a takeover. Fix: return the result and refuse the new login when the old session's save failed. Lows with it: the duplicate close (login_server.cpp:1366) belongs on the security channel with both addresses; account_password and txt[120] round trips in request_init_player_handler.\n\n**Done when:** a failed save refuses the new login with a log, built on both platforms, reviewed.\n"
+}

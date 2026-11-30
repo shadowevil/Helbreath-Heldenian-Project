@@ -1,0 +1,24 @@
+{
+  "id": "HH-0501",
+  "summary": "Deleting an online character lets its save take over another account's character",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:10:15Z",
+  "updated": "2026-11-30T17:10:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0453"
+    ]
+  },
+  "body": "M1 of the HH-0439 layer 2 review (by reading, 2026-11-30, not reproduced): delete_character (login_server.cpp:681-725) does not check whether the character is in the game. After A deletes the online X, B can create X; A's next save is an upsert on character_name that sets account_name = excluded.account_name (db/player_store.cpp, save_character_snapshot), so B's row becomes A's with A's content. HH-0453 covers the delete; this adds the store: the upsert needs WHERE characters.account_name = excluded.account_name, and zero changes is a failed save.\n\n**Done when:** an online character cannot be deleted (HH-0453) and a save cannot change a row's account, built on both platforms, reviewed, tried live.\n"
+}
