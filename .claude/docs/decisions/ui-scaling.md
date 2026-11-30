@@ -46,5 +46,5 @@
 
 - Date: 2026-11-30.
 - Quote: "Alright whatever we did regular looks good again - so default is regular, semi-bold for a little more emphasis such as labels and bold for a higher emphasis such as category titiles" (on the trial client with regular Tahoma).
-- Decided: UI text is regular; labels are semi-bold (d-107's definition); category titles are real bold. Buttons, the same day: "However the buttons should remain bold". "If bold makes some buttons bleed - then we can drop it down to semi-bold - but bold if it fits, semi-bold as a fallback". The HP/MP/SP numbers stay real bold and the top bar stays thin. Replaces d-108 and d-050's fake bold default.
+- Decided: UI text is regular; labels are semi-bold (d-107's definition); category titles are real bold. Buttons, the same day: "However the buttons should remain bold". "If bold makes some buttons bleed - then we can drop it down to semi-bold - but bold if it fits, semi-bold as a fallback". "If semi-bold doesn't work. revert back to bold and decrease font size, then rinse repeat". The HP/MP/SP numbers stay real bold and the top bar stays thin. Replaces d-108 and d-050's fake bold default.
 - Recorded in: HH-0521.
