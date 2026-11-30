@@ -1,7 +1,7 @@
 {
   "id": "HH-0445",
   "summary": "Manufacture charges the wrong materials",
-  "status": "open",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:43Z",
-  "updated": "2026-11-30T14:23:43Z",
+  "updated": "2026-11-30T15:42:55Z",
   "links": {
     "commits": [],
     "files": [],

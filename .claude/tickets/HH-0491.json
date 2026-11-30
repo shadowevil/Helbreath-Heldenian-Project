@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:32:32Z",
-  "updated": "2026-11-30T15:18:44Z",
+  "updated": "2026-11-30T15:30:59Z",
   "links": {
     "commits": [],
     "files": [],
@@ -31,6 +31,11 @@
       "author": "server",
       "at": "2026-11-30T15:15:22Z",
       "body": "Correction: type 22 (the fencing critical) does not differ. At HEAD it is 4 on the server (combat_manager.cpp, in_swing_reach) and 4 on the client (intent_resolver.cpp, fencing with can_super_attack), and 4 in the 3.82 client (Game.cpp:33189). The only type that differs is 5, the storm blade's normal swing: client 3, server 4."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T15:30:59Z",
+      "body": "d-102 as amended on 2026-11-30 (\"Remove the extra tile\") supersedes the server-only tile and the static_assert in this ticket's Done when: both sides call attack_reach(type) unchanged, for every type, so there is no difference left to assert."
     }
   ]
 }
