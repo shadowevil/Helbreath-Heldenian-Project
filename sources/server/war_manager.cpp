@@ -1289,8 +1289,8 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 			else if (m_game->m_heldenian_mode_type == 2) {
 				if (strcmp(m_game->m_map_list[x]->m_name, "hrampart") == 0) {
 					for(int i = 0; i < smap::MaxHeldenianDoor; i++) {
-						// As 3.82: the first empty row ends the list
-						if (m_game->m_map_list[x]->m_heldenian_gate_door[i].x < 1) break;
+						// An empty row makes no gate (3.82 stops at the first one)
+						if (m_game->m_map_list[x]->m_heldenian_gate_door[i].x < 1) continue;
 						naming_value = m_game->m_map_list[x]->get_empty_naming_value();
 						if (naming_value != -1) {
 							dX = m_game->m_map_list[x]->m_heldenian_gate_door[i].x;

@@ -180,7 +180,8 @@ bool load_player_data_from_db(CGame& game, int client_h)
 	game.m_client_list[client_h]->m_crusade_guid = state.crusade_guid;
 	game.m_client_list[client_h]->m_construction_point = state.construct_point;
 	game.m_client_list[client_h]->m_dead_penalty_time = state.dead_penalty_time;
-	game.m_client_list[client_h]->m_party_id = state.party_id;
+	// A stored party id is never a membership: parties live in memory
+	game.m_client_list[client_h]->m_party_id = 0;
 	game.m_client_list[client_h]->m_gizon_item_upgrade_left = state.gizon_item_upgrade_left;
 	game.m_client_list[client_h]->m_appearance = state.appearance;
 

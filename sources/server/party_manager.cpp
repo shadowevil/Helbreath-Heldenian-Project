@@ -21,13 +21,11 @@ PartyManager::PartyManager(class CGame* game)
 
 	for(int i = 0; i < hb::server::party::MaxMemberEntries; i++) {
 		m_member_name_list[i].m_party_id = 0;
-		m_member_name_list[i].m_index = 0;
 		m_member_name_list[i].server_change_time = 0;
 		std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 	}
 
 	m_game = game;
-	m_check_member_act_time = GameClock::GetTimeMS();
 }
 
 PartyManager::~PartyManager()
@@ -56,7 +54,6 @@ int PartyManager::create_new_party_id(char* master_name)
 			m_member_name_list[i].m_party_id = party_id;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 			strcpy(m_member_name_list[i].m_name, master_name);
-			m_member_name_list[i].m_index = 1;
 
 			hb::logger::log("New party(ID:{} Master:{})", party_id, master_name);
 
@@ -73,7 +70,6 @@ bool PartyManager::drop_member_entry(int party_id, const char* member_name)
 	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0)) {
 			m_member_name_list[i].m_party_id = 0;
-			m_member_name_list[i].m_index = 0;
 			m_member_name_list[i].server_change_time = 0;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 			m_member_num_list[party_id]--;
@@ -83,10 +79,54 @@ bool PartyManager::drop_member_entry(int party_id, const char* member_name)
 	return false;
 }
 
-bool PartyManager::is_in_party(int client_h, int party_id) const
+/// <summary>True when the client is the named player and a confirmed member of the party.</summary>
+bool PartyManager::is_in_party(int client_h, int party_id, const char* name) const
 {
-	if ((client_h < 0) || (client_h >= MaxClients)) return false;
-	return (m_game->m_client_list[client_h] != 0) && (m_game->m_client_list[client_h]->m_party_id == party_id);
+	if ((client_h < 1) || (client_h >= MaxClients) || (m_game->m_client_list[client_h] == 0)) return false;
+	const CClient& client = *m_game->m_client_list[client_h];
+	return (client.m_party_id == party_id) && (client.m_party_status == PartyStatus::Confirm) && (hb_stricmp(client.m_char_name, name) == 0);
+}
+
+/// <summary>Takes the client's slot out of the party table and closes the gap, so the first total_members slots stay filled.</summary>
+void PartyManager::clear_party_slot(int party_id, int client_h)
+{
+	if ((party_id < 1) || (party_id >= hb::server::party::MaxParty)) return;
+
+	auto& party = m_game->m_party_info[party_id];
+	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+		if (party.index[i] == client_h) {
+			party.index[i] = 0;
+			party.total_members--;
+			hb::logger::log("Party {}: member {} out, total={}", party_id, client_h, party.total_members);
+			break;
+		}
+
+	for (int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
+		if ((party.index[i] == 0) && (party.index[i + 1] != 0)) {
+			party.index[i] = party.index[i + 1];
+			party.index[i + 1] = 0;
+		}
+}
+
+/// <summary>Ends the join request waiting on this client's answer: the requester is refused and leaves Processing.</summary>
+/// <remarks>For a client who can no longer answer it. 2.20 leaves the requester waiting until he withdraws.</remarks>
+void PartyManager::release_join_request(int target_h)
+{
+	CClient& target = *m_game->m_client_list[target_h];
+	const int requester_h = target.m_req_join_party_client_h;
+	if ((requester_h > 0) && (requester_h < MaxClients) && (requester_h != target_h) && (m_game->m_client_list[requester_h] != 0)) {
+		CClient& requester = *m_game->m_client_list[requester_h];
+		if ((requester.m_party_status == PartyStatus::Processing) && (requester.m_party_id == 0) && (requester.m_req_join_party_client_h == target_h) &&
+			(hb_stricmp(requester.m_req_join_party_name, target.m_char_name) == 0)) {
+			requester.m_party_status = PartyStatus::Null;
+			requester.m_req_join_party_client_h = 0;
+			std::memset(requester.m_req_join_party_name, 0, sizeof(requester.m_req_join_party_name));
+			m_game->send_notify_msg(0, requester_h, Notify::Party, 7, 0, 0, 0);
+		}
+	}
+
+	target.m_req_join_party_client_h = 0;
+	std::memset(target.m_req_join_party_name, 0, sizeof(target.m_req_join_party_name));
 }
 
 bool PartyManager::delete_party(int party_id)
@@ -100,7 +140,6 @@ bool PartyManager::delete_party(int party_id)
 	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_party_id == party_id) {
 			m_member_name_list[i].m_party_id = 0;
-			m_member_name_list[i].m_index = 0;
 			m_member_name_list[i].server_change_time = 0;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 			flag = true;
@@ -131,9 +170,18 @@ bool PartyManager::add_member(int party_id, char* member_name)
 			// The count that drops is the old party's; the joined party is never the one deleted
 			const int old_party_id = m_member_name_list[i].m_party_id;
 			m_member_name_list[i].m_party_id = 0;
-			m_member_name_list[i].m_index = 0;
 			m_member_name_list[i].server_change_time = 0;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
+
+			for (int member_h = 1; member_h < MaxClients; member_h++)
+				if ((m_game->m_client_list[member_h] != 0) && (hb_stricmp(m_game->m_client_list[member_h]->m_char_name, member_name) == 0)) {
+					CClient& member = *m_game->m_client_list[member_h];
+					clear_party_slot(old_party_id, member_h);
+					if (member.m_party_id == old_party_id) {
+						member.m_party_id = 0;
+						if (member.m_party_status == PartyStatus::Confirm) member.m_party_status = PartyStatus::Null;
+					}
+				}
 
 			m_member_num_list[old_party_id]--;
 			if ((old_party_id != party_id) && (m_member_num_list[old_party_id] <= 1)) delete_party(old_party_id);
@@ -142,7 +190,6 @@ bool PartyManager::add_member(int party_id, char* member_name)
 	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_party_id == 0) {
 			m_member_name_list[i].m_party_id = party_id;
-			m_member_name_list[i].m_index = 1;
 			m_member_name_list[i].server_change_time = 0;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 			strcpy(m_member_name_list[i].m_name, member_name);
@@ -163,7 +210,6 @@ bool PartyManager::remove_member(int party_id, char* member_name)
 		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0)) {
 
 			m_member_name_list[i].m_party_id = 0;
-			m_member_name_list[i].m_index = 0;
 			m_member_name_list[i].server_change_time = 0;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 
@@ -210,8 +256,10 @@ bool PartyManager::get_party_info(int gsch, char* name, int party_id)
 	int total = 0;
 	for (int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id == party_id) && (m_member_name_list[i].m_party_id != 0)) {
+			// No more names than the buffer holds
+			if (cp + hb::shared::limits::CharNameLen > data + sizeof(data)) break;
 			std::memcpy(cp, m_member_name_list[i].m_name, hb::shared::limits::CharNameLen - 1);
-			cp += 11;
+			cp += hb::shared::limits::CharNameLen;
 			total++;
 		}
 
@@ -219,22 +267,6 @@ bool PartyManager::get_party_info(int gsch, char* name, int party_id)
 	party_operation_result_handler(data);
 
 	return true;
-}
-
-void PartyManager::game_server_down()
-{
-	
-
-	for(int i = 0; i < hb::server::party::MaxMemberEntries; i++)
-		if (m_member_name_list[i].m_index == 1) {
-			hb::logger::log("Removing party member '{}' (server shutdown)", m_member_name_list[i].m_name);
-
-			m_member_num_list[m_member_name_list[i].m_party_id]--;
-			m_member_name_list[i].m_party_id = 0;
-			m_member_name_list[i].m_index = 0;
-			m_member_name_list[i].server_change_time = 0;
-			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
-		}
 }
 
 void PartyManager::set_server_change_status(char* name, int party_id)
@@ -245,33 +277,6 @@ void PartyManager::set_server_change_status(char* name, int party_id)
 		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, name) == 0)) {
 			m_member_name_list[i].server_change_time = GameClock::GetTimeMS();
 			return;
-		}
-}
-
-void PartyManager::check_member_activity()
-{
-	uint32_t time = GameClock::GetTimeMS();
-	char data[120];
-
-	if ((time - m_check_member_act_time) > 1000 * 2) {
-		m_check_member_act_time += 1000 * 2;
-		if (time - m_check_member_act_time > 1000 * 2) m_check_member_act_time = time;
-	}
-	else return;
-
-	for (int i = 1; i < hb::server::party::MaxMemberEntries; i++)
-		if ((m_member_name_list[i].server_change_time != 0) && ((time - m_member_name_list[i].server_change_time) > 1000 * 20)) {
-			std::memset(data, 0, sizeof(data));
-			hb::net::PartyOpResultWithStatus dismissOp{};
-			dismissOp.op_type = 6;
-			dismissOp.result = 1;
-			dismissOp.client_h = 0;
-			std::memcpy(dismissOp.name, m_member_name_list[i].m_name, sizeof(dismissOp.name));
-			dismissOp.party_id = static_cast<uint16_t>(m_member_name_list[i].m_party_id);
-			std::memcpy(data, &dismissOp, sizeof(dismissOp));
-			party_operation_result_handler(data);
-
-			remove_member(m_member_name_list[i].m_party_id, m_member_name_list[i].m_name);
 		}
 }
 
@@ -289,6 +294,7 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 		}
 		else {
 			const int iH = m_game->m_client_list[client_h]->m_req_join_party_client_h;
+			release_join_request(client_h);
 			if ((m_game->m_client_list[iH] != 0) && (m_game->m_client_list[iH]->m_req_join_party_client_h == client_h) &&
 				(hb_stricmp(m_game->m_client_list[iH]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name) == 0)) {
 				m_game->m_client_list[iH]->m_req_join_party_client_h = 0;
@@ -296,15 +302,23 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 			}
 
 			m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
-			std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
 		}
 		break;
 
 	case 1:
 		hb::logger::log("Party join request: player={}({}) party={} status={} target={} name={}", m_game->m_client_list[client_h]->m_char_name, client_h, m_game->m_client_list[client_h]->m_party_id, m_game->m_client_list[client_h]->m_party_status, m_game->m_client_list[client_h]->m_req_join_party_client_h, m_game->m_client_list[client_h]->m_req_join_party_name);
 
-		if ((m_game->m_client_list[client_h]->m_party_id != 0) || (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Null)) {
+		// A member keeps his party (2.20, v2.19: the resets below are commented out)
+		if (m_game->m_client_list[client_h]->m_party_id != 0) {
+			// Event 7 replaces his invitation, so whoever waited on him can no longer be answered; his party stays
+			release_join_request(client_h);
+			m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
+			hb::logger::log("Party join rejected (already in a party)");
+			return;
+		}
+
+		// A request still pending: it ends here, and the next one starts clean
+		if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Null) {
 			m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
 			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
 			std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
@@ -316,10 +330,12 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 		for(int i = 1; i < MaxClients; i++)
 			if ((m_game->m_client_list[i] != 0) && (hb_stricmp(m_game->m_client_list[i]->m_char_name, member_name) == 0)) {
 				if (m_game->m_client_list[i]->m_appearance.is_walking) {
+					release_join_request(client_h);
 					m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
 					hb::logger::log("Party join rejected (reason 2)");
 				}
 				else if (m_game->m_client_list[i]->m_side != m_game->m_client_list[client_h]->m_side) {
+					release_join_request(client_h);
 					m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
 					hb::logger::log("Party join rejected (reason 3)");
 				}
@@ -328,11 +344,14 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 					hb::logger::log("Party join rejected (reason 4)");
 					hb::logger::log("Party join rejected: client={} party={} name={}", i, m_game->m_client_list[i]->m_party_id, m_game->m_client_list[i]->m_req_join_party_name);
 
-					m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
-					std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+					release_join_request(client_h);
 					m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
 				}
 				else {
+					// Whoever waited on either of the two can no longer be answered
+					release_join_request(client_h);
+					release_join_request(i);
+
 					m_game->m_client_list[i]->m_req_join_party_client_h = client_h;
 					std::memset(m_game->m_client_list[i]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[i]->m_req_join_party_name));
 					strcpy(m_game->m_client_list[i]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name);
@@ -371,7 +390,7 @@ void PartyManager::request_create_party_handler(int client_h)
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
-	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Null) {
+	if ((m_game->m_client_list[client_h]->m_party_id != 0) || (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Null)) {
 		return;
 	}
 
@@ -510,9 +529,9 @@ void PartyManager::party_operation_result_create(int client_h, char* name, int r
 		if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
 		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
 
-		m_game->m_client_list[client_h]->m_party_id = 0;
-		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
-		m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+		// The requester this party was for is refused; a member never loses his party here
+		m_game->m_client_list[client_h]->m_party_status = (m_game->m_client_list[client_h]->m_party_id != 0) ? PartyStatus::Confirm : PartyStatus::Null;
+		release_join_request(client_h);
 		m_game->send_notify_msg(0, client_h, Notify::Party, 1, 0, 0, 0);
 		break;
 
@@ -601,48 +620,23 @@ void PartyManager::party_operation_result_dismiss(int client_h, char* name, int 
 {
 	
 
-	if ((client_h < 0) || (client_h >= MaxClients)) return;
+	if ((client_h < 1) || (client_h >= MaxClients)) return;
 	if ((party_id < 1) || (party_id >= hb::server::party::MaxParty)) return;
 
 	switch (result) {
 	case 0:
+		// No list entry: a player who was leaving keeps nothing of the party
+		if ((m_game->m_client_list[client_h] != 0) && (m_game->m_client_list[client_h]->m_party_status == PartyStatus::Processing) && (m_game->m_client_list[client_h]->m_party_id == party_id) &&
+			(hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) == 0)) {
+			clear_party_slot(party_id, client_h);
+			m_game->m_client_list[client_h]->m_party_id = 0;
+			m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+			release_join_request(client_h);
+			m_game->send_notify_msg(0, client_h, Notify::Party, 8, 0, 0, 0);
+		}
 		break;
 
 	case 1:
-		if (client_h == 0) {
-			for(int i = 1; i < MaxClients; i++)
-				if ((m_game->m_client_list[i] != 0) && (hb_stricmp(m_game->m_client_list[i]->m_char_name, name) == 0)) {
-					client_h = i;
-					break;
-				}
-
-			for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-				if (m_game->m_party_info[party_id].index[i] == client_h) {
-					m_game->m_party_info[party_id].index[i] = 0;
-					m_game->m_party_info[party_id].total_members--;
-					hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_game->m_party_info[party_id].total_members);
-					break;
-				}
-
-			for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-				if ((m_game->m_party_info[party_id].index[i] == 0) && (m_game->m_party_info[party_id].index[i + 1] != 0)) {
-					m_game->m_party_info[party_id].index[i] = m_game->m_party_info[party_id].index[i + 1];
-					m_game->m_party_info[party_id].index[i + 1] = 0;
-				}
-
-			if (m_game->m_client_list[client_h] != 0) {
-				m_game->m_client_list[client_h]->m_party_id = 0;
-				m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
-				m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
-			}
-
-			for(int i = 1; i < MaxClients; i++)
-				if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
-					m_game->send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
-				}
-			return;
-		}
-
 		if ((m_game->m_client_list[client_h] != 0) && (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing)) return;
 		if ((m_game->m_client_list[client_h] != 0) && (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0)) return;
 
@@ -651,24 +645,12 @@ void PartyManager::party_operation_result_dismiss(int client_h, char* name, int 
 				m_game->send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
 			}
 
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (m_game->m_party_info[party_id].index[i] == client_h) {
-				m_game->m_party_info[party_id].index[i] = 0;
-				m_game->m_party_info[party_id].total_members--;
-				hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_game->m_party_info[party_id].total_members);
-				break;
-			}
-
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-			if ((m_game->m_party_info[party_id].index[i] == 0) && (m_game->m_party_info[party_id].index[i + 1] != 0)) {
-				m_game->m_party_info[party_id].index[i] = m_game->m_party_info[party_id].index[i + 1];
-				m_game->m_party_info[party_id].index[i + 1] = 0;
-			}
+		clear_party_slot(party_id, client_h);
 
 		if (m_game->m_client_list[client_h] != 0) {
 			m_game->m_client_list[client_h]->m_party_id = 0;
 			m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+			release_join_request(client_h);
 		}
 		break;
 	}
@@ -689,7 +671,7 @@ void PartyManager::party_operation_result_delete(int party_id)
 			m_game->send_notify_msg(0, i, Notify::Party, 2, 0, 0, 0);
 			m_game->m_client_list[i]->m_party_id = 0;
 			m_game->m_client_list[i]->m_party_status = PartyStatus::Null;
-			m_game->m_client_list[i]->m_req_join_party_client_h = 0;
+			release_join_request(i);
 			hb::logger::log("Notify delete party: {}", i);
 		}
 }
@@ -716,8 +698,9 @@ void PartyManager::request_delete_party_handler(int client_h)
 		std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
 		partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
 		std::memcpy(data, &partyOp, sizeof(partyOp));
-		party_operation(data);
+		// Before the call: party_operation answers inside it, and the dismissal needs Processing (2.20's answer came later)
 		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
+		party_operation(data);
 	}
 }
 
@@ -833,7 +816,7 @@ void PartyManager::party_operation(char* data)
 
 		party_operation_result_handler(msg_data);
 		// Refused by the client's state: the list keeps no entry
-		if ((party_id != 0) && (is_in_party(gsch, party_id) == false)) drop_member_entry(party_id, name);
+		if ((party_id != 0) && (is_in_party(gsch, party_id, name) == false)) drop_member_entry(party_id, name);
 		break;
 	}
 
@@ -853,7 +836,7 @@ void PartyManager::party_operation(char* data)
 
 		party_operation_result_handler(msg_data);
 		// Refused by the client's state: the list keeps no entry
-		if ((ret != 0) && (is_in_party(gsch, party_id) == false)) drop_member_entry(party_id, name);
+		if ((ret != 0) && (is_in_party(gsch, party_id, name) == false)) drop_member_entry(party_id, name);
 		break;
 	}
 

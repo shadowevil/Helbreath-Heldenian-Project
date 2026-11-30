@@ -315,31 +315,36 @@ void delete_client_leave_fight_map(CGame& game, int client_h)
 	}
 }
 
+/// <summary>Takes the player out of the party table, then tells the party he left.</summary>
+/// <remarks>In 2.20 the gate server's reply came after the client was deleted. Here it comes inside party_operation, so
+/// the slot goes first (the leaver is not told) and the status is Processing (the dismissal runs).</remarks>
+static void send_party_leave(CGame& game, int client_h)
+{
+	const int party_id = game.m_client_list[client_h]->m_party_id;
+	if (party_id == 0) return;
+
+	delete_client_clear_party_slot(game, client_h);
+	game.m_client_list[client_h]->m_party_status = PartyStatus::Processing;
+
+	hb::net::PartyOpPayload partyOp{};
+	partyOp.op_type = 4;
+	partyOp.client_h = static_cast<uint16_t>(client_h);
+	std::memcpy(partyOp.name, game.m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+	partyOp.party_id = static_cast<uint16_t>(party_id);
+	game.m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
+}
+
 void delete_client_party_exit_on_save(CGame& game, int client_h)
 {
 	if (game.m_client_list[client_h]->m_is_init_complete) {
-		if (game.m_client_list[client_h]->m_party_id != 0) {
-			hb::net::PartyOpPayload partyOp{};
-			partyOp.op_type = 4;
-			partyOp.client_h = static_cast<uint16_t>(client_h);
-			std::memcpy(partyOp.name, game.m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-			partyOp.party_id = static_cast<uint16_t>(game.m_client_list[client_h]->m_party_id);
-			game.m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
-		}
+		send_party_leave(game, client_h);
 	}
 }
 
 void delete_client_party_exit_on_detach(CGame& game, int client_h)
 {
 	if (game.m_client_list[client_h]->m_is_on_server_change == false) {
-		if (game.m_client_list[client_h]->m_party_id != 0) {
-			hb::net::PartyOpPayload partyOp{};
-			partyOp.op_type = 4;
-			partyOp.client_h = static_cast<uint16_t>(client_h);
-			std::memcpy(partyOp.name, game.m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-			partyOp.party_id = static_cast<uint16_t>(game.m_client_list[client_h]->m_party_id);
-			game.m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
-		}
+		send_party_leave(game, client_h);
 	}
 	else {
 		if (game.m_client_list[client_h]->m_party_id != 0) {
@@ -355,24 +360,12 @@ void delete_client_party_exit_on_detach(CGame& game, int client_h)
 
 void delete_client_clear_party_slot(CGame& game, int client_h)
 {
-	if (game.m_client_list[client_h]->m_party_id != 0) {
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] == client_h) {
-				game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] = 0;
-				game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members--;
-				game.m_client_list[client_h]->m_party_id = 0;
-				game.m_client_list[client_h]->m_party_status = PartyStatus::Null;
-				game.m_client_list[client_h]->m_req_join_party_client_h = 0;
-				hb::logger::log("Party {}: member {} removed (deleted), total={}", game.m_client_list[client_h]->m_party_id, client_h, game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members);
-				break;
-			}
+	game.m_party_manager->release_join_request(client_h);
 
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-			if ((game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] == 0) && (game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i + 1] != 0)) {
-				game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] = game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i + 1];
-				game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i + 1] = 0;
-			}
-	}
+	const int party_id = game.m_client_list[client_h]->m_party_id;
+	game.m_client_list[client_h]->m_party_id = 0;
+	game.m_client_list[client_h]->m_party_status = PartyStatus::Null;
+	game.m_party_manager->clear_party_slot(party_id, client_h);
 }
 
 } // namespace hb::server::player_session

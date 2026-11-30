@@ -686,3 +686,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Both: melee reach comes from one shared table; the storm blade reaches 3 tiles on both sides (HH-0491).
 - Server: poison needs a landed, allowed hit (HH-0446).
 - Server: fixed-width names in packets carry zeros after their text (HH-0439, second part).
+- Server: party slots stay consistent on join, leave, dismiss and disconnect, a member cannot join a second party, and a waiting requester is freed when the target can no longer answer (HH-0429).

@@ -20,9 +20,7 @@ namespace hb::server::party
 class PartyManager
 {
 public:
-	void check_member_activity();
 	void set_server_change_status(char* name, int party_id);
-	void game_server_down();
 	bool get_party_info(int gsch, char* name, int party_id);
 	bool check_party_member(int gsch, int party_id, char* name);
 	bool remove_member(int party_id, char* member_name);
@@ -30,7 +28,9 @@ public:
 	bool delete_party(int party_id);
 	int create_new_party_id(char* master_name);
 	bool drop_member_entry(int party_id, const char* member_name);
-	bool is_in_party(int client_h, int party_id) const;
+	bool is_in_party(int client_h, int party_id, const char* name) const;
+	void clear_party_slot(int party_id, int client_h);
+	void release_join_request(int target_h);
 	PartyManager(class CGame* game);
 	virtual ~PartyManager();
 
@@ -49,11 +49,10 @@ public:
 	int m_member_num_list[hb::server::party::MaxParty];
 
 	struct {
-		int  m_party_id, m_index;
+		int m_party_id;
 		char m_name[hb::shared::limits::CharNameLen];
 		uint32_t server_change_time;
 	} m_member_name_list[hb::server::party::MaxMemberEntries];
 
 	class CGame* m_game;
-	uint32_t m_check_member_act_time;
 };
