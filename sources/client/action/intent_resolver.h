@@ -10,6 +10,8 @@
 
 #include <cstdint>
 
+class CGame;
+
 namespace hb::client::action
 {
 
@@ -88,5 +90,13 @@ intent resolve_walk(bool wants_run, bool has_stamina, bool is_human);
 /// <summary>A click on a target: attack it in reach, else close in as the click kind allows.</summary>
 /// <tags>attack, click, dash</tags>
 intent resolve_attack(const attack_input& in);
+
+/// <summary>Walks toward (dest_x, dest_y), running when asked for.</summary>
+/// <tags>walk, run, intent, click</tags>
+void walk_to(CGame& game, short dest_x, short dest_y, uint16_t& action_type);
+
+/// <summary>Attacks the target under the cursor (m_mcx, m_mcy), or closes in on it as the click kind allows.</summary>
+/// <tags>attack, click, intent, combat</tags>
+void attack_target(CGame& game, click_kind::type kind, short target_type, uint16_t& action_type);
 
 } // namespace hb::client::action

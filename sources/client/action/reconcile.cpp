@@ -1,6 +1,8 @@
 #include "reconcile.h"
 
 #include "action_controller.h"
+#include "../config_manager.h"
+#include "../player.h"
 #include "game/action/action_result.h"
 
 #include <algorithm>
@@ -71,6 +73,16 @@ std::string_view to_string(follow_up::type then)
 	case follow_up::wait:   return "wait";
 	}
 	return "unknown";
+}
+
+timing_status action_timing(const CPlayer& player)
+{
+	timing_status status;
+	status.attack_delay = player.m_playerStatus.attack_delay;
+	status.frozen = player.m_playerStatus.frozen;
+	status.magic_mastered = player.m_skill_mastery[4] == 100; // skill 4 is magic
+	status.quick_actions = config_manager::get().is_quick_actions_enabled();
+	return status;
 }
 
 } // namespace hb::client::action

@@ -73,7 +73,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::DynamicObject:
-		m_game->dynamic_object_handler(data, msg_size);
+		NetworkMessageHandlers::dynamic_object_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::ResponseChargedTeleport:

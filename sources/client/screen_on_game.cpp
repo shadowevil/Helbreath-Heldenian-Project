@@ -1,6 +1,7 @@
 // screen_on_game.cpp: Main gameplay screen implementation
 
 #include "screen_on_game.h"
+#include "player_controller.h"
 #include "build_flags.h"
 #include "player.h"
 #include "game.h"
@@ -547,7 +548,7 @@ void Screen_OnGame::on_update()
     m_game->m_player->m_Controller.action().update(GameClock::get_time_ms());
     weather_manager::get().update(m_game->m_cur_time);
 
-    m_game->command_processor(m_sMsX, m_sMsY,
+    hb::client::command_processor(m_game, m_sMsX, m_sMsY,
         ((m_sDivX + m_pivot_x) * 32 + m_sModX + pick_mouse_x() - 17) / 32 + 1,
         ((m_sDivY + m_pivot_y) * 32 + m_sModY + pick_mouse_y() - 17) / 32 + 1,
         m_cLB, m_cRB);

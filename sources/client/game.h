@@ -70,6 +70,8 @@
 #include "panel_kit.h"
 #include "copyright_notice.h"
 #include "hud_kit.h"
+#include "config_sync.h"
+#include "login_session.h"
 #ifdef DEF_CLAUDE_TESTING
 namespace hb::client { class agent_bridge; }
 #endif
@@ -217,15 +219,11 @@ public:
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 
 	void draw_version();
-	void dynamic_object_handler(char* data, uint32_t msg_size);
 	void retrieve_item_handler(char* data, uint32_t msg_size);
-	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
 	void init_item_list(char* packet_data, uint32_t msg_size);
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
-	void log_recv_msg_handler(char* data, uint32_t msg_size);
-	void log_response_handler(char * packet_data, uint32_t msg_size);
 	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
 	/// <summary>Handles an EntityUpdates frame: decodes the whole frame, then applies its entries in order; a refused frame applies none.</summary>
@@ -264,8 +262,6 @@ public:
 	/// <tags>magic, spell, config</tags>
 	/// <param name="index">A wire value.</param>
 	const CMagic* magic_config(int index) const;
-	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
-	void init_data_response_handler(char* packet_data, uint32_t msg_size);
 	void motion_response_handler(char* packet_data, std::size_t msg_size);
 	void game_recv_msg_handler(uint32_t msg_size, char * data);
 	// Routes through the active Screen_OnGame
@@ -305,8 +301,6 @@ public:
 	/// <param name="target_object_id">The object under the cursor; 0 means none.</param>
 	void send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id);
 
-	void set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size);
-
 	/// <summary>Queues a request for the login server, sent once the connection is up.</summary>
 	/// <tags>login, network, clock skew, build token</tags>
 	/// <param name="connect_port">The port the request connects to; 0 means the normal login port.</param>
@@ -314,7 +308,7 @@ public:
 	template<typename PacketT>
 	void set_pending_login_packet(const PacketT& pkt, int connect_port = 0)
 	{
-		set_pending_login_packet_impl(pkt, sizeof(PacketT));
+		hb::client::set_pending_login_packet_impl(this, pkt, sizeof(PacketT));
 		m_clock_skew_retried = false;
 		m_login_port = (connect_port != 0) ? connect_port : m_log_server_port;
 		if constexpr (requires { pkt.build_proof; })
@@ -333,15 +327,7 @@ public:
 		}
 	}
 
-	/// <summary>Reconnects and resends the last signed login request with the server's clock window.</summary>
-	/// <tags>login, clock skew, retry, build token</tags>
-	/// <returns>False when it cannot or must not retry: no signed request, already retried once, or offset out of bounds.</returns>
-	bool retry_login_with_server_window(uint32_t server_window);
-
 	bool check_send_result(int result);
-	void command_processor(short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button);
-	bool process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
-	bool process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type);
 	void process_motion_commands(uint16_t action_type);
 	// process_motion_commands' per-command blocks (the client action rows' execute, HH-0265 C6); action_type is the clicked attack type
 	void execute_step(uint16_t action_type);     // Move, Run, DamageMove
@@ -508,9 +494,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	bool cache_process_magic_config(char* data, uint32_t msg_size);
 	bool cache_process_npc_config(char* data, uint32_t msg_size);
 	bool cache_process_map_config(char* data, uint32_t msg_size);
-	bool cache_process_balance_config(char* data, uint32_t msg_size);
-	bool cache_process_color_palette(char* data, uint32_t msg_size);
-	bool cache_process_attribute_types(char* data, uint32_t msg_size);
 
 	std::array<hb::shared::render::Color, 256> m_color_palette{};
 	bool m_color_palette_loaded = false;
@@ -532,15 +515,11 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	bool m_init_data_ready = false;      // RESPONSE_INITDATA received, waiting for configs
 	bool m_configs_ready = false;       // All configs loaded, safe to enter game
 
-	bool ensure_config_loaded(int type);
-	bool try_replay_cache_for_config(int type);
-	void request_configs_from_server(bool items, bool magic, bool skills, bool npcs = false, bool maps = false, bool balance = false, bool color_palette = false, bool attribute_types = false);
-	void check_configs_ready_and_enter_game();
 
-	bool ensure_item_configs_loaded()  { return ensure_config_loaded(0); }
-	bool ensure_magic_configs_loaded() { return ensure_config_loaded(1); }
-	bool ensure_skill_configs_loaded() { return ensure_config_loaded(2); }
-	bool ensure_npc_configs_loaded()   { return ensure_config_loaded(3); }
+	bool ensure_item_configs_loaded()  { return hb::client::ensure_config_loaded(this, 0); }
+	bool ensure_magic_configs_loaded() { return hb::client::ensure_config_loaded(this, 1); }
+	bool ensure_skill_configs_loaded() { return hb::client::ensure_config_loaded(this, 2); }
+	bool ensure_npc_configs_loaded()   { return hb::client::ensure_config_loaded(this, 3); }
 
 	hb::shared::geometry::GameRectangle m_player_rect, m_body_rect;
 

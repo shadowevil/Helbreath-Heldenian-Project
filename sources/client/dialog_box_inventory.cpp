@@ -5,6 +5,7 @@
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
+#include "player_controller.h"
 #include "input.h"
 #include "lan_eng.h"
 #include "game_fonts.h"
@@ -494,7 +495,7 @@ PressResult DialogBox_Inventory::on_press()
 					if (point_cfg != nullptr &&
 						point_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 					{
-						m_game->point_command_handler(0, 0, item_id);
+						hb::client::point_command_handler(m_game, 0, 0, item_id);
 						m_game->on_game()->m_is_get_pointing_mode = false;
 						handled_pointing = true;
 					}

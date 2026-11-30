@@ -14,8 +14,12 @@
 #include <cstdint>
 #include <string_view>
 
+class CPlayer;
+
 namespace hb::client::action
 {
+
+struct timing_status;
 
 // A correction up to this many tiles (Chebyshev, from the drawn position to the server tile) glides; a longer one
 // snaps. 1.5 covers a drawn position partway into a second predicted step.
@@ -75,5 +79,9 @@ struct reject_plan
 
 [[nodiscard]] std::string_view to_string(correction::type mode);
 [[nodiscard]] std::string_view to_string(follow_up::type then);
+
+/// <summary>Returns the local player's status as the action controller times it: attack delay, frozen, magic mastered and quick actions.</summary>
+/// <tags>timing, attack delay, frozen, quick actions</tags>
+[[nodiscard]] timing_status action_timing(const CPlayer& player);
 
 } // namespace hb::client::action

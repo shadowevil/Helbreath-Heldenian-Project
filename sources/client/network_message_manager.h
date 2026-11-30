@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include "item/item_instance_data.h"
 
@@ -75,4 +76,22 @@ namespace NetworkMessageHandlers
 	/// <summary>Handles the noticement reply: saves its text for the text dialog, opens that dialog, and opens the help dialog with a hint to press F1.</summary>
 	/// <tags>noticement, news, help, dialog</tags>
 	void noticement_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Returns whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its flags name.</summary>
+	/// <tags>map data, packet, bounds, validation</tags>
+	/// <remarks>Each caller checks its block with this before applying any of its message, so a short message is ignored whole (HH-0211).</remarks>
+	bool map_data_fits(const char* data, std::size_t size);
+
+	/// <summary>Reads a map data block into the map: each entry's owner, dead owner, ground item and dynamic object, placed from the pivot tile.</summary>
+	/// <tags>map data, packet, owner, ground item, dynamic object</tags>
+	void read_map_data(CGame* game, short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
+
+	/// <summary>Places or removes the dynamic object a server message names.</summary>
+	/// <tags>dynamic object, map, protocol</tags>
+	void dynamic_object_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Applies the init-data reply that enters a map: resets the player's and the world's transient state, takes the player, map, weather and light from the packet, loads the map file, and reads the first map-data window.</summary>
+	/// <tags>login, map entry, init data, weather, christmas, guide map, teleport</tags>
+	/// <remarks>The map data follows the header: a reply whose block does not fit is ignored before any of it applies. The weather status 4 to 6 starts the music, and ambient light 3 with snow turns on the Christmas bulbs. A teleport waiting for data is told the map has loaded while the screen is still black.</remarks>
+	void init_data_response_handler(CGame* game, char* packet_data, uint32_t msg_size);
 }

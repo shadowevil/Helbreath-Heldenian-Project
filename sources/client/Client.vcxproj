@@ -464,6 +464,8 @@
     <ClInclude Include="client_log_channels.h" />
     <ClInclude Include="game_events.h" />
     <ClInclude Include="screenshot.h" />
+    <ClInclude Include="login_session.h" />
+    <ClInclude Include="config_sync.h" />
     <ClInclude Include="client_skills.h" />
     <ClInclude Include="menu_character_draw.h" />
     <ClInclude Include="sprite_residency.h" />
@@ -645,6 +647,8 @@
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="client_log.cpp" />
     <ClCompile Include="screenshot.cpp" />
+    <ClCompile Include="login_session.cpp" />
+    <ClCompile Include="config_sync.cpp" />
     <ClCompile Include="client_skills.cpp" />
     <ClCompile Include="menu_character_draw.cpp" />
     <ClCompile Include="sprite_residency.cpp" />

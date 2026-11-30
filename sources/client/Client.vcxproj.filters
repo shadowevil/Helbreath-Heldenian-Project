@@ -776,6 +776,12 @@
     <ClInclude Include="screenshot.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="login_session.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="config_sync.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="client_skills.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1300,6 +1306,12 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="screenshot.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="login_session.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="config_sync.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="client_skills.cpp">

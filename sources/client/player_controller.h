@@ -5,6 +5,7 @@
 
 using hb::shared::direction::direction;
 
+class CGame;
 class CMapData;
 
 class CPlayerController
@@ -74,3 +75,16 @@ private:
 	// Pending stop direction (applied when movement ends)
 	direction m_pending_stop_dir;
 };
+
+namespace hb::client
+{
+	/// <summary>Sends what a pointing-mode click asks for: the spell cast at the tile, the use of a pack item on it, or with the normal hand a party invite to the player under the cursor.</summary>
+	/// <tags>pointing mode, magic, item use, party invite, click</tags>
+	/// <param name="item_id">The pack slot the item is used on; -1 means none.</param>
+	void point_command_handler(CGame* game, int indexX, int indexY, char item_id = -1);
+
+	/// <summary>Turns one frame of mouse input into game actions: dialog-box press, click, double click and drag, item drops, teleport requests, then the left or right world click and the motion command.</summary>
+	/// <tags>mouse, click, drag, quick actions, teleport, double click</tags>
+	/// <remarks>With quick actions on, clicks are handled while a step command is still in progress: a click on self picks up, a left click moves the destination at once, a right click stops after the step and faces the click, and a right click while stopped turns at once unless the lock is for an action a turn may not cut. Movement and input are blocked while a teleport is in progress, or the player could walk off the teleport tile during the auth wait or fade and make the server-side search_teleport_dest fail.</remarks>
+	void command_processor(CGame* game, short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button);
+}

@@ -139,10 +139,6 @@ using namespace hb::shared::item;
 using namespace hb::client::config;
 using namespace hb::client::sprite_id;
 
-namespace NetworkMessageHandlers {
-	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
-}
-
 void CGame::read_settings()
 {
 	config_manager::get().initialize();
@@ -794,7 +790,7 @@ void CGame::dispatch_link_events(ServerType server)
 			}
 			else
 			{
-				log_recv_msg_handler(data, size);
+				hb::client::log_recv_msg_handler(this, data, size);
 			}
 			processed++;
 			break;
@@ -842,12 +838,6 @@ bool CGame::send_game_packet_raw(const char* data, uint32_t size, bool encrypt)
 	hb::client::journal_note_packet("packet_out", "game", data, size);
 #endif
 	return check_send_result(result);
-}
-
-void CGame::set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size)
-{
-	const char* p = reinterpret_cast<const char*>(&pkt);
-	m_pending_login_packet.assign(p, p + size);
 }
 
 
@@ -1097,117 +1087,6 @@ bool CGame::cache_process_map_config(char* data, uint32_t msg_size)
 	return true;
 }
 
-bool CGame::cache_process_balance_config(char* data, uint32_t msg_size)
-{
-	if (msg_size <= sizeof(hb::net::PacketHeader)) return false;
-
-	const char* payload = data + sizeof(hb::net::PacketHeader);
-	uint32_t payload_size = msg_size - sizeof(hb::net::PacketHeader);
-
-	LocalCacheManager::get().accumulate_packet(ConfigCacheType::BalanceConfig, data, msg_size);
-	if (!LocalCacheManager::get().is_replaying())
-		LocalCacheManager::get().finalize_and_save(ConfigCacheType::BalanceConfig);
-
-	m_formula_engine.clear();
-	if (!m_formula_engine.deserialize(reinterpret_cast<const uint8_t*>(payload), payload_size))
-	{
-		hb::logger::warn<hb::log_channel::network>("Failed to deserialize balance config");
-		return false;
-	}
-
-	hb::logger::log<hb::log_channel::network>("Balance config loaded ({} bytes, {} formulas)",
-		payload_size, m_formula_engine.formula_count());
-
-	return true;
-}
-
-bool CGame::cache_process_color_palette(char* data, uint32_t msg_size)
-{
-	LocalCacheManager::get().accumulate_packet(ConfigCacheType::ColorPalette, data, msg_size);
-
-	constexpr size_t headerSize = sizeof(hb::net::PacketColorPaletteConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketColorPaletteConfigEntry);
-
-	if (msg_size < headerSize) return false;
-
-	const auto* pktHeader = reinterpret_cast<const hb::net::PacketColorPaletteConfigHeader*>(data);
-	uint16_t colorCount = pktHeader->colorCount;
-	uint16_t totalColors = pktHeader->totalColors;
-
-	if (msg_size < headerSize + colorCount * entrySize) return false;
-
-	const auto* entries = reinterpret_cast<const hb::net::PacketColorPaletteConfigEntry*>(data + headerSize);
-
-	for (uint16_t i = 0; i < colorCount; i++)
-	{
-		uint8_t id = entries[i].colorId;
-		m_color_palette[id] = hb::shared::render::Color(entries[i].r, entries[i].g, entries[i].b);
-	}
-
-	uint16_t lastEntryId = (colorCount > 0) ? entries[colorCount - 1].colorId : 0;
-	size_t entriesProcessed = pktHeader->packetIndex * ((7000 - headerSize) / entrySize) + colorCount;
-
-	if (entriesProcessed >= totalColors && !LocalCacheManager::get().is_replaying())
-	{
-		LocalCacheManager::get().finalize_and_save(ConfigCacheType::ColorPalette);
-	}
-
-	m_color_palette_loaded = true;
-	hb::logger::log<hb::log_channel::network>("Color palette loaded ({} entries in packet, {} total)", colorCount, totalColors);
-
-	return true;
-}
-
-bool CGame::cache_process_attribute_types(char* data, uint32_t msg_size)
-{
-	LocalCacheManager::get().accumulate_packet(ConfigCacheType::AttributeTypes, data, msg_size);
-
-	constexpr size_t headerSize = sizeof(hb::net::PacketAttributeTypeConfigHeader);
-
-	if (msg_size < headerSize) return false;
-
-	const auto* pktHeader = reinterpret_cast<const hb::net::PacketAttributeTypeConfigHeader*>(data);
-	uint16_t entryCount = pktHeader->entryCount;
-	uint8_t entryType = pktHeader->entryType;
-
-	if (entryType == 0)
-	{
-		constexpr size_t entrySize = sizeof(hb::net::PacketAttributePrefixTypeEntry);
-		if (msg_size < headerSize + entryCount * entrySize) return false;
-
-		const auto* entries = reinterpret_cast<const hb::net::PacketAttributePrefixTypeEntry*>(data + headerSize);
-		for (uint16_t i = 0; i < entryCount; i++)
-		{
-			if (entries[i].prefix_id < 16)
-				m_prefix_multiplier[entries[i].prefix_id] = entries[i].multiplier;
-		}
-	}
-	else if (entryType == 1)
-	{
-		constexpr size_t entrySize = sizeof(hb::net::PacketAttributeSecondaryTypeEntry);
-		if (msg_size < headerSize + entryCount * entrySize) return false;
-
-		const auto* entries = reinterpret_cast<const hb::net::PacketAttributeSecondaryTypeEntry*>(data + headerSize);
-		for (uint16_t i = 0; i < entryCount; i++)
-		{
-			if (entries[i].secondary_id < 16)
-				m_secondary_multiplier[entries[i].secondary_id] = entries[i].multiplier;
-		}
-	}
-
-	if (!LocalCacheManager::get().is_replaying())
-	{
-		// The prefix and secondary types arrive as separate packets; the cache is finalized after the secondary one
-		if (entryType == 1)
-			LocalCacheManager::get().finalize_and_save(ConfigCacheType::AttributeTypes);
-	}
-
-	m_attribute_types_loaded = true;
-	hb::logger::log<hb::log_channel::network>("Attribute types loaded (type={}, {} entries)", entryType, entryCount);
-
-	return true;
-}
-
 void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 {
 	// A message shorter than its header (an empty body included) is ignored (HH-0210).
@@ -1361,7 +1240,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		if (cachePkt->balanceCacheValid) {
 			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::BalanceConfig,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_balance_config(p, s);
+					return hb::client::cache_process_balance_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 			if (!replay_ok || m_formula_engine.formula_count() == 0) {
 				LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
@@ -1377,7 +1256,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		if (cachePkt->colorPaletteCacheValid) {
 			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::ColorPalette,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_color_palette(p, s);
+					return hb::client::cache_process_color_palette(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 			if (!replay_ok || !m_color_palette_loaded) {
 				LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
@@ -1393,7 +1272,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		if (cachePkt->attributeTypeCacheValid) {
 			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::AttributeTypes,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_attribute_types(p, s);
+					return hb::client::cache_process_attribute_types(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 			if (!replay_ok || !m_attribute_types_loaded) {
 				LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
@@ -1406,7 +1285,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		}
 
 		if (need_items || need_magic || need_skills || need_npcs || need_maps || need_balance || need_color_palette || need_attribute_types) {
-			request_configs_from_server(need_items, need_magic, need_skills, need_npcs, need_maps, need_balance, need_color_palette, need_attribute_types);
+			hb::client::request_configs_from_server(this, need_items, need_magic, need_skills, need_npcs, need_maps, need_balance, need_color_palette, need_attribute_types);
 			m_config_request_time = GameClock::get_time_ms();
 		}
 		else {
@@ -1458,44 +1337,44 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 	case MsgId::ItemConfigContents:
 		cache_process_item_config(data, msg_size);
 		m_config_retry[0] = ConfigRetryLevel::None;
-		check_configs_ready_and_enter_game();
+		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::MagicConfigContents:
 		cache_process_magic_config(data, msg_size);
 		m_config_retry[1] = ConfigRetryLevel::None;
-		check_configs_ready_and_enter_game();
+		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::SkillConfigContents:
 		hb::client::cache_process_skill_config(this, data, msg_size);
 		m_config_retry[2] = ConfigRetryLevel::None;
-		check_configs_ready_and_enter_game();
+		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::NpcConfigContents:
 		cache_process_npc_config(data, msg_size);
 		m_config_retry[3] = ConfigRetryLevel::None;
-		check_configs_ready_and_enter_game();
+		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::MapConfigContents:
 		cache_process_map_config(data, msg_size);
 		m_config_retry[4] = ConfigRetryLevel::None;
-		check_configs_ready_and_enter_game();
+		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::BalanceConfigContents:
-		cache_process_balance_config(data, msg_size);
+		hb::client::cache_process_balance_config(this, data, msg_size);
 		break;
 	case MsgId::ColorPaletteConfigContents:
-		cache_process_color_palette(data, msg_size);
-		check_configs_ready_and_enter_game();
+		hb::client::cache_process_color_palette(this, data, msg_size);
+		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::AttributeTypeConfigContents:
-		cache_process_attribute_types(data, msg_size);
+		hb::client::cache_process_attribute_types(this, data, msg_size);
 		break;
 	case MsgId::ResponseInitPlayer:
 		NetworkMessageHandlers::init_player_response_handler(this, data, msg_size);
 		break;
 
 	case MsgId::ResponseInitData:
-		init_data_response_handler(data, msg_size);
+		NetworkMessageHandlers::init_data_response_handler(this, data, msg_size);
 		break;
 
 	case MsgId::CommandCheckConnection:
@@ -1607,261 +1486,6 @@ Screen_OnGame* CGame::on_game()
 void CGame::add_event_list(const char* txt, char color, bool dup_allow)
 {
 	event_list_manager::get().add_event(txt, color, dup_allow);
-}
-
-namespace
-{
-	/// <summary>Returns whether the map data block read_map_data walks fits in size bytes: the header, then each entry and the parts its flags name.</summary>
-	/// <tags>map data, packet, bounds, validation</tags>
-	/// <remarks>Each caller checks its block with this before applying any of its message, so a short message is ignored whole (HH-0211).</remarks>
-	bool map_data_fits(const char* data, std::size_t size)
-	{
-		std::size_t used = sizeof(hb::net::PacketMapDataHeader);
-		const auto* header = hb::net::PacketCast<hb::net::PacketMapDataHeader>(data, size);
-		if (!header) return false;
-		const auto take = [&](std::size_t bytes) { used += bytes; return used <= size; };
-		const auto take_object = [&]()
-		{
-			const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
-			if (!base) return false;
-			return take(hb::shared::object_id::is_player_id(base->object_id)
-				? sizeof(hb::net::PacketMapDataObjectPlayer) : sizeof(hb::net::PacketMapDataObjectNpc));
-		};
-		for (int i = 0; i < header->total; i++)
-		{
-			const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(data + used, size - used);
-			if (!entry || !take(sizeof(hb::net::PacketMapDataEntryHeader))) return false;
-			const auto flags = entry->flags;
-			if ((flags & 0x01) && !take_object()) return false;
-			if ((flags & 0x02) && !take_object()) return false;
-			if ((flags & 0x04) && !take(sizeof(hb::net::PacketMapDataItem))) return false;
-			if ((flags & 0x08) && !take(sizeof(hb::net::PacketMapDataDynamicObject))) return false;
-		}
-		return true;
-	}
-}
-
-void CGame::read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size)
-{
-	char header_byte = 0;
-	direction move_dir = direction{};
-	std::string name;
-	short total_entries = 0, map_x = 0, map_y = 0, owner_type = 0, dynamic_type = 0;
-	short npc_config_id = -1;
-	hb::shared::entity::PlayerStatus status;
-	hb::shared::entity::PlayerAppearance appearance;
-	uint16_t object_id = 0;
-	uint16_t dynamic_object_id = 0;
-
-	const char* cursor = packet_data;
-	// Each cast below advances cursor only past bytes it has already fit, so cursor never passes size.
-	const auto remaining = [&]() { return size - static_cast<std::size_t>(cursor - packet_data); };
-	m_vdl_x = pivot_x; // Valid Data Loc-X
-	m_vdl_y = pivot_y;
-
-	const auto* mapHeader = hb::net::PacketCast<hb::net::PacketMapDataHeader>(cursor, remaining());
-	if (!mapHeader) return;
-	total_entries = mapHeader->total;
-	cursor += sizeof(hb::net::PacketMapDataHeader);
-	for (int i = 1; i <= total_entries; i++)
-	{
-		const auto* entry = hb::net::PacketCast<hb::net::PacketMapDataEntryHeader>(cursor, remaining());
-		if (!entry) return;
-		map_x = entry->x;
-		map_y = entry->y;
-		header_byte = entry->flags;
-		cursor += sizeof(hb::net::PacketMapDataEntryHeader);
-		if (header_byte & 0x01) // object ID
-		{
-			const auto* objBase = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(cursor, remaining());
-			if (!objBase) return;
-			if (hb::shared::object_id::is_player_id(objBase->object_id))
-			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectPlayer>(cursor, remaining());
-				if (!obj) return;
-				object_id = obj->base.object_id;
-				owner_type = obj->type;
-				move_dir = static_cast<direction>(obj->dir);
-				appearance = obj->appearance;
-				status = obj->status;
-				name.clear();
-				name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
-				cursor += sizeof(hb::net::PacketMapDataObjectPlayer);
-			}
-			else // NPC
-			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectNpc>(cursor, remaining());
-				if (!obj) return;
-				object_id = obj->base.object_id;
-				npc_config_id = obj->config_id;
-				owner_type = resolve_npc_type(npc_config_id);
-				move_dir = static_cast<direction>(obj->dir);
-				appearance.SetFromNpcAppearance(obj->appearance);
-				status.SetFromEntityStatus(obj->status);
-				name.clear();
-				name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
-				cursor += sizeof(hb::net::PacketMapDataObjectNpc);
-			}
-			{
-				m_map_data->set_owner(object_id, pivot_x + map_x, pivot_y + map_y, owner_type, move_dir, appearance, status, name, Type::stop, 0, 0, 0, 0, 0, npc_config_id);
-			}
-		}
-		if (header_byte & 0x02) // object ID
-		{
-			const auto* objBase = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(cursor, remaining());
-			if (!objBase) return;
-			if (hb::shared::object_id::is_player_id(objBase->object_id))
-			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectPlayer>(cursor, remaining());
-				if (!obj) return;
-				object_id = obj->base.object_id;
-				owner_type = obj->type;
-				move_dir = static_cast<direction>(obj->dir);
-				appearance = obj->appearance;
-				status = obj->status;
-				name.clear();
-				name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
-				cursor += sizeof(hb::net::PacketMapDataObjectPlayer);
-			}
-			else // NPC
-			{
-				const auto* obj = hb::net::PacketCast<hb::net::PacketMapDataObjectNpc>(cursor, remaining());
-				if (!obj) return;
-				object_id = obj->base.object_id;
-				npc_config_id = obj->config_id;
-				owner_type = resolve_npc_type(npc_config_id);
-				move_dir = static_cast<direction>(obj->dir);
-				appearance.SetFromNpcAppearance(obj->appearance);
-				status.SetFromEntityStatus(obj->status);
-				name.clear();
-				name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
-				cursor += sizeof(hb::net::PacketMapDataObjectNpc);
-			}
-			{ m_map_data->set_dead_owner(object_id, pivot_x + map_x, pivot_y + map_y, owner_type, move_dir, appearance, status, name, npc_config_id); }
-		}
-		if (header_byte & 0x04)
-		{
-			const auto* item = hb::net::PacketCast<hb::net::PacketMapDataItem>(cursor, remaining());
-			if (!item) return;
-			hb::shared::item::item_instance_data idata;
-			short map_item_id = item->item_id;
-			idata.count = static_cast<uint64_t>(std::max<std::int16_t>(item->count, 0));
-			idata.item_color = static_cast<int8_t>(item->color);
-			idata.custom_made = item->custom_made;
-			idata.prefix_type = item->prefix_type;
-			idata.prefix_value = item->prefix_value;
-			idata.secondary_type = item->secondary_type;
-			idata.secondary_value = item->secondary_value;
-			idata.enchant_bonus = item->enchant_bonus;
-			cursor += sizeof(hb::net::PacketMapDataItem);
-			m_map_data->set_item(pivot_x + map_x, pivot_y + map_y, map_item_id, idata, false);
-		}
-		if (header_byte & 0x08) // Dynamic object
-		{
-			const auto* dyn = hb::net::PacketCast<hb::net::PacketMapDataDynamicObject>(cursor, remaining());
-			if (!dyn) return;
-			dynamic_object_id = dyn->object_id;
-			dynamic_type = dyn->type;
-			cursor += sizeof(hb::net::PacketMapDataDynamicObject);
-			m_map_data->set_dynamic_object(pivot_x + map_x, pivot_y + map_y, dynamic_object_id, dynamic_type, false);
-		}
-	}
-}
-
-/// <summary>Re-signs the pending login request with the server's clock window and reconnects; returns false when it cannot or already did once.</summary>
-/// <tags>login, clock skew, retry, version</tags>
-/// <remarks>One retry per request: a second skew reply means the clocks cannot be reconciled. The server closed the login socket after its reply, so the link is opened again, the way the send sites do.</remarks>
-bool CGame::retry_login_with_server_window(uint32_t server_window)
-{
-	if (m_clock_skew_retried || !m_login_resign) return false;
-	const auto offset = hb::shared::version::learn_window_offset(server_window);
-	if (!offset) return false;
-
-	m_clock_skew_retried = true;
-	m_build_window_offset = *offset;
-	m_login_resign(m_pending_login_packet, m_build_window_offset);
-
-	login_link().open(m_log_server_addr, m_login_port);
-	change_game_mode(GameMode::Connecting);
-	return true;
-}
-
-/// <summary>Handles a login-server reply: a clock-skew reply retries the request once, a refused version ends at the version screen, and anything else goes to the active screen.</summary>
-/// <tags>login, clock skew, version mismatch, response</tags>
-/// <remarks>A clock-skew reply means the server's clock window differs from ours: the client takes the offset and retries the same request once. An undersized reply, an out-of-bounds offset or a second skew reply is a version mismatch. A refused version is the same on every path (login, character select, force-login, in-game reconnect), whatever screen or overlay is active, so it is handled here and not per screen. The login socket is closed after each reply.</remarks>
-void CGame::log_response_handler(char* packet_data, uint32_t msg_size)
-{
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(packet_data, msg_size);
-	if (!header) return;
-	uint16_t response = header->msg_type;
-
-	if (response == LogResMsg::ClockSkew)
-	{
-		const auto* skew = hb::net::PacketCast<hb::net::PacketLogClockSkew>(packet_data, msg_size);
-		if (skew != nullptr && retry_login_with_server_window(skew->server_window))
-		{
-			return;
-		}
-		login_link().close();
-		change_game_mode(GameMode::VersionNotMatch);
-		return;
-	}
-	m_clock_skew_retried = false;
-
-	if (response == LogResMsg::VersionMismatch)
-	{
-		login_link().close();
-		change_game_mode(GameMode::VersionNotMatch);
-		return;
-	}
-
-	IGameScreen* screen = GameModeManager::get_active_screen();
-	if (screen && screen->on_net_response(response, packet_data, msg_size)) {
-		login_link().close();
-		return;
-	}
-
-	hb::logger::warn("Unhandled log response {} — no active screen claimed it", response);
-	login_link().close();
-}
-
-/// <summary>Handles a message from the login server: the balance, colour palette, attribute type and server config messages are applied here, anything else goes to log_response_handler.</summary>
-/// <tags>login, config, balance, palette, attribute types</tags>
-/// <remarks>The four config messages are sent before the login response and must not close the socket.</remarks>
-void CGame::log_recv_msg_handler(char* data, uint32_t msg_size)
-{
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_in", "login", data, msg_size); // id and size only: login replies carry account data
-#endif
-	// A message shorter than its header (an empty body included) is ignored (HH-0210).
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;
-
-	if (header->msg_id == MsgId::BalanceConfigContents)
-	{
-		cache_process_balance_config(data, msg_size);
-		return;
-	}
-
-	if (header && header->msg_id == MsgId::ColorPaletteConfigContents)
-	{
-		cache_process_color_palette(data, msg_size);
-		return;
-	}
-
-	if (header && header->msg_id == MsgId::AttributeTypeConfigContents)
-	{
-		cache_process_attribute_types(data, msg_size);
-		return;
-	}
-
-	if (header && header->msg_id == MsgId::ServerConfigUpdate)
-	{
-		NetworkMessageHandlers::HandleServerConfigUpdate(this, data, msg_size);
-		return;
-	}
-
-	log_response_handler(data, msg_size);
 }
 
 /// <summary>Switches the game to a mode: picks the screen or overlay for it, with or without a fade-out of the current one.</summary>
@@ -2508,22 +2132,6 @@ void CGame::crusade_war_result(int winner_side)
 
 
 
-void CGame::dynamic_object_handler(char* data, uint32_t msg_size)
-{
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketEventDynamicObject>(data, msg_size);
-	if (!pkt) return;
-
-	switch (pkt->header.msg_type) {
-	case MsgType::Confirm:// Dynamic Object
-		m_map_data->set_dynamic_object(pkt->x, pkt->y, pkt->object_id, pkt->type, true);
-		break;
-
-	case MsgType::Reject:// Dynamic object
-		m_map_data->set_dynamic_object(pkt->x, pkt->y, pkt->object_id, 0, true);
-		break;
-	}
-}
-
 bool CGame::item_drop_history(short item_id)
 {
 	bool flag = false;
@@ -2622,138 +2230,6 @@ item_draw_ref CGame::get_item_draw(int16_t display_id, int atlas_type, bool is_f
 	ref.sprite = hb::shared::sprite::GetNullSprite();
 	ref.frame = 0;
 	return ref;
-}
-
-/// <summary>Returns whether a config type (0 items, 1 magic, 2 skills, 3 npcs, 4 maps) has entries; if not, steps its recovery: replay the local cache, then ask the server, then give up to the connection-lost screen after a timeout.</summary>
-/// <tags>config, cache replay, retry, server request, timeout</tags>
-/// <remarks>Each call advances one retry level and returns false until the entries are present.</remarks>
-bool CGame::ensure_config_loaded(int type)
-{
-	bool loaded = false;
-	switch (type) {
-	case 0: // Items
-		for (int i = 1; i < 5000; i++) { if (m_item_config_list[i]) { loaded = true; break; } }
-		break;
-	case 1: // Magic
-		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (m_magic_cfg_list[i]) { loaded = true; break; } }
-		break;
-	case 2: // Skills
-		for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) { if (m_skill_cfg_list[i]) { loaded = true; break; } }
-		break;
-	case 3: // Npcs
-		for (int i = 0; i < hb::shared::limits::MaxNpcConfigs; i++) { if (m_npc_config_list[i].valid) { loaded = true; break; } }
-		break;
-	case 4: // Maps
-		loaded = !m_map_display_names.empty();
-		break;
-	}
-
-	if (loaded) {
-		m_config_retry[type] = ConfigRetryLevel::None;
-		return true;
-	}
-
-	const char* configNames[] = { "ITEMCFG", "MAGICCFG", "SKILLCFG", "NPCCFG", "MAPCFG" };
-
-	switch (m_config_retry[type]) {
-	case ConfigRetryLevel::None:
-		if (try_replay_cache_for_config(type)) {
-			return true;
-		}
-		m_config_retry[type] = ConfigRetryLevel::CacheTried;
-		return false;
-
-	case ConfigRetryLevel::CacheTried:
-		request_configs_from_server(type == 0, type == 1, type == 2, type == 3, type == 4);
-		m_config_retry[type] = ConfigRetryLevel::ServerRequested;
-		m_config_request_time = GameClock::get_time_ms();
-		return false;
-
-	case ConfigRetryLevel::ServerRequested:
-		if (GameClock::get_time_ms() - m_config_request_time > CONFIG_REQUEST_TIMEOUT_MS) {
-			m_config_retry[type] = ConfigRetryLevel::Failed;
-			change_game_mode(GameMode::ConnectionLost);
-		}
-		return false;
-
-	case ConfigRetryLevel::Failed:
-		return false;
-	}
-	return false;
-}
-
-bool CGame::try_replay_cache_for_config(int type)
-{
-	struct ReplayCtx { CGame* game; };
-	ReplayCtx ctx{ this };
-
-	ConfigCacheType cacheType = static_cast<ConfigCacheType>(type);
-
-	switch (type) {
-	case 0:
-		return LocalCacheManager::get().replay_from_cache(cacheType,
-			[](char* p, uint32_t s, void* c) -> bool {
-				return static_cast<ReplayCtx*>(c)->game->cache_process_item_config(p, s);
-			}, &ctx);
-	case 1:
-		return LocalCacheManager::get().replay_from_cache(cacheType,
-			[](char* p, uint32_t s, void* c) -> bool {
-				return static_cast<ReplayCtx*>(c)->game->cache_process_magic_config(p, s);
-			}, &ctx);
-	case 2:
-		return LocalCacheManager::get().replay_from_cache(cacheType,
-			[](char* p, uint32_t s, void* c) -> bool {
-				return hb::client::cache_process_skill_config(static_cast<ReplayCtx*>(c)->game, p, s);
-			}, &ctx);
-	case 3:
-		return LocalCacheManager::get().replay_from_cache(cacheType,
-			[](char* p, uint32_t s, void* c) -> bool {
-				return static_cast<ReplayCtx*>(c)->game->cache_process_npc_config(p, s);
-			}, &ctx);
-	case 4:
-		return LocalCacheManager::get().replay_from_cache(cacheType,
-			[](char* p, uint32_t s, void* c) -> bool {
-				return static_cast<ReplayCtx*>(c)->game->cache_process_map_config(p, s);
-			}, &ctx);
-	}
-	return false;
-}
-
-void CGame::request_configs_from_server(bool items, bool magic, bool skills, bool npcs, bool maps, bool balance, bool color_palette, bool attribute_types)
-{
-	hb::net::PacketRequestConfigData pkt{};
-	pkt.header.msg_id = MsgId::RequestConfigData;
-	pkt.header.msg_type = 0;
-	pkt.requestItems = items ? 1 : 0;
-	pkt.requestMagic = magic ? 1 : 0;
-	pkt.requestSkills = skills ? 1 : 0;
-	pkt.requestNpcs = npcs ? 1 : 0;
-	pkt.requestMaps = maps ? 1 : 0;
-	pkt.requestBalance = balance ? 1 : 0;
-	pkt.requestColorPalette = color_palette ? 1 : 0;
-	pkt.requestAttributeTypes = attribute_types ? 1 : 0;
-	send_game_packet_raw(reinterpret_cast<const char*>(&pkt), sizeof(pkt), false);
-}
-
-/// <summary>Marks the configs ready once items, magic, skills, npcs and maps each have an entry, and clears the waiting overlay if the init data is in too.</summary>
-/// <tags>config, login, loading, waiting overlay</tags>
-void CGame::check_configs_ready_and_enter_game()
-{
-	if (m_configs_ready) return;
-
-	bool has_items = false, has_magic = false, has_skills = false, has_npcs = false;
-	for (int i = 1; i < 5000; i++) { if (m_item_config_list[i]) { has_items = true; break; } }
-	for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (m_magic_cfg_list[i]) { has_magic = true; break; } }
-	for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) { if (m_skill_cfg_list[i]) { has_skills = true; break; } }
-	for (int i = 0; i < hb::shared::limits::MaxNpcConfigs; i++) { if (m_npc_config_list[i].valid) { has_npcs = true; break; } }
-	bool has_maps = !m_map_display_names.empty();
-
-	if (has_items && has_magic && has_skills && has_npcs && has_maps) {
-		m_configs_ready = true;
-		if (m_init_data_ready) {
-			GameModeManager::clear_overlay();
-		}
-	}
 }
 
 short CGame::find_item_id_by_name(const char* item_name)
@@ -2872,71 +2348,9 @@ void CGame::draw_version()
 	hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
 }
 
-void CGame::point_command_handler(int indexX, int indexY, char item_id)
-{
-	if ((on_game()->m_point_command_type >= 100) && (on_game()->m_point_command_type < 200))
-	{
-		// The object under the cursor, for auto-aim (lag compensation): the server snaps the aim to its current tile
-		uint16_t target_object_id = 0;
-		const FocusedObject& focused = CursorTarget::GetFocusedObject();
-		if (focused.m_valid && (focused.m_type == FocusedObjectType::Player || focused.m_type == FocusedObjectType::NPC))
-		{
-			target_object_id = focused.m_object_id;
-		}
-		send_cast_magic(static_cast<int16_t>(indexX), static_cast<int16_t>(indexY),
-			static_cast<int16_t>(on_game()->m_point_command_type - 100), target_object_id);
-	}
-	else if ((on_game()->m_point_command_type >= 0) && (on_game()->m_point_command_type < 50))
-	{
-		{
-			auto pkt = hb::net::make_common_request<hb::net::PacketRequestUseItem>(CommonType::ReqUseItem);
-			pkt.item_index = static_cast<uint8_t>(on_game()->m_point_command_type);
-			pkt.target_x = static_cast<int16_t>(indexX);
-			pkt.target_y = static_cast<int16_t>(indexY);
-			pkt.dest_item_index = item_id;
-			send_game_packet(pkt);
-		}
-
-		CItem* cfg_pt = get_item_config(m_player->m_item_list[on_game()->m_point_command_type]->m_id_num);
-		if (cfg_pt && cfg_pt->get_item_type() == hb::shared::item::item_type::tool)
-			on_game()->m_skill_using_status = true;
-	}
-	else if (on_game()->m_point_command_type == 200) // Normal Hand
-	{
-		if ((m_mc_name.size() == 0) || (m_mc_name == m_player->m_player_name) || (m_mc_name[0] == '_'))
-		{
-			get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::main_menu;
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			add_event_list(POINT_COMMAND_HANDLER1, 10);
-		}
-		else
-		{
-			get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::join_requested;
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			std::snprintf(get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_leader_name, sizeof(DialogBox_Party::m_leader_name), "%s", m_mc_name.c_str());
-			{
-				auto pkt = hb::net::make_common_request<hb::net::PacketRequestPartyInvite>(CommonType::RequestPartyInvite);
-				std::snprintf(pkt.name, sizeof(pkt.name), "%s", m_mc_name.c_str());
-				send_game_packet(pkt);
-			}
-			return;
-		}
-	}
-}
-
 
 namespace
 {
-	/// <summary>Returns the local player's status as the action controller times it: attack delay, frozen, magic mastered and quick actions.</summary>
-	hb::client::action::timing_status action_timing(const CPlayer& player)
-	{
-		hb::client::action::timing_status status;
-		status.attack_delay = player.m_playerStatus.attack_delay;
-		status.frozen = player.m_playerStatus.frozen;
-		status.magic_mastered = player.m_skill_mastery[4] == 100; // skill 4 is magic
-		status.quick_actions = config_manager::get().is_quick_actions_enabled();
-		return status;
-	}
 
 #ifdef DEF_CLAUDE_TESTING
 	/// <summary>Returns the journal's name for a motion reply code.</summary>
@@ -3123,7 +2537,7 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 		if (!pkt) return;
 		// The map data follows the struct: a reply whose block does not fit is ignored whole, before any of it applies.
 		const char* map_data = packet_data + sizeof(hb::net::PacketResponseMotionMoveConfirm);
-		if (!map_data_fits(map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm))) return;
+		if (!NetworkMessageHandlers::map_data_fits(map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm))) return;
 		// Applied even when stale: the server did move the player and sent the view edge for that step, so the map
 		// window must follow it. A MoveConfirm never moves the player's tile itself.
 		const short map_x = pkt->x;
@@ -3155,626 +2569,11 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 			}
 		}
 		m_map_data->shift_map_data(move_dir);
-		read_map_data(map_x, map_y, map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm));
+		NetworkMessageHandlers::read_map_data(this, map_x, map_y, map_data, msg_size - sizeof(hb::net::PacketResponseMotionMoveConfirm));
 		controller.on_confirm(pkt->seq);
 	}
 	break;
 	}
-}
-
-/// <summary>Turns one frame of mouse input into game actions: dialog-box press, click, double click and drag, item drops, teleport requests, then the left or right world click and the motion command.</summary>
-/// <tags>mouse, click, drag, quick actions, teleport, double click</tags>
-/// <remarks>With quick actions on, clicks are handled while a step command is still in progress: a click on self picks up, a left click moves the destination at once, a right click stops after the step and faces the click, and a right click while stopped turns at once unless the lock is for an action a turn may not cut. Movement and input are blocked while a teleport is in progress, or the player could walk off the teleport tile during the auth wait or fade and make the server-side search_teleport_dest fail.</remarks>
-void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short tile_y, char left_button, char right_button)
-{
-	uint32_t current_time = GameClock::get_time_ms();
-	uint16_t action_type = 0;
-	int result = 0;
-	short dialog_x = 0, dialog_y = 0;
-	direction move_dir = direction{};
-
-	if (hb::shared::input::is_alt_down()) // [ALT]
-		m_player->m_super_attack_mode = true;
-	else m_player->m_super_attack_mode = false;
-
-	switch (CursorTarget::GetCursorStatus()) {
-	case CursorStatus::Null:
-		if (left_button != 0)
-		{
-			result = get_dialog_box_manager().handle_mouse_down();
-			if (result == 1)
-			{
-				CursorTarget::set_cursor_status(CursorStatus::Selected);
-				return;
-			}
-			else if (result == -1)
-			{
-				// A scroll or slider claimed the press: Selected stops it being processed again
-				CursorTarget::set_cursor_status(CursorStatus::Selected);
-				return;
-			}
-			else if (result == 0)
-			{
-				CursorTarget::set_cursor_status(CursorStatus::Pressed);
-			}
-		}
-		else if (right_button != 0)
-		{
-			if (get_dialog_box_manager().handle_right_click(current_time)) return;
-		}
-		break;
-	case CursorStatus::Pressed:
-		if (left_button == 0) // Normal Click
-		{
-			CursorTarget::set_cursor_status(CursorStatus::Null);
-		}
-		break;
-	case CursorStatus::Selected:
-		if (left_button == 0)
-		{
-			CursorTarget::set_cursor_status(CursorStatus::Null);
-			bool double_click_consumed = false;
-			if (((get_dialog_box_manager().is_enabled(DialogBoxId::LevelUpSetting) != true) || (CursorTarget::get_selected_id() != 12))
-				&& ((get_dialog_box_manager().is_enabled(DialogBoxId::ChangeStatsMajestic) != true) || (CursorTarget::get_selected_id() != 42)))
-			{
-				if (((current_time - CursorTarget::get_selection_click_time()) < input_config::double_click_time_ms) 	// Double Click
-					&& (abs(mouse_x - CursorTarget::get_selection_click_x()) <= input_config::double_click_tolerance)
-					&& (abs(mouse_y - CursorTarget::get_selection_click_y()) <= input_config::double_click_tolerance))
-				{
-					CursorTarget::reset_selection_click_time(); // reset to prevent triple-click
-					double_click_consumed = get_dialog_box_manager().handle_double_click();
-					if (!double_click_consumed)
-						get_dialog_box_manager().handle_click();
-				}
-				else // Click
-				{
-					get_dialog_box_manager().handle_click();
-				}
-			}
-			else
-			{
-				get_dialog_box_manager().handle_click();
-			}
-			CursorTarget::record_selection_click(mouse_x, mouse_y, current_time);
-			if (!double_click_consumed && CursorTarget::GetSelectedType() == SelectedObjectType::Item)
-			{
-				if (!get_dialog_box_manager().handle_dragging_item_release())
-				{
-					if (auto* on_game = GameModeManager::get_active_screen_as<Screen_OnGame>())
-						on_game->item_drop_external_screen(static_cast<char>(CursorTarget::get_selected_id()), mouse_x, mouse_y);
-				}
-			}
-			CursorTarget::clear_selection();
-			return;
-		}
-		else 			// v2.05 01-11-30
-		{
-			if ((m_map_data->is_teleport_loc(m_player->m_player_x, m_player->m_player_y) == true) && (m_player->m_Controller.get_command_count() == 0)) break;
-
-			if ((abs(CursorTarget::get_prev_x() - mouse_x) > input_config::double_click_tolerance) ||
-				(abs(CursorTarget::get_prev_y() - mouse_y) > input_config::double_click_tolerance))
-			{
-				CursorTarget::set_cursor_status(CursorStatus::Dragging);
-				CursorTarget::set_prev_position(mouse_x, mouse_y);
-				if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
-					(CursorTarget::get_selected_id() == 30))
-				{
-				}
-
-				if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
-					(CursorTarget::get_selected_id() == 17) && (get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::input))
-				{
-					text_input_manager::get().end_input();
-					get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode = DialogBox_ItemDropAmount::mode::selected;
-				}
-				return;
-			}
-			if (is_step(m_player->m_Controller.get_command())) { process_motion_commands(action_type); return; }
-			return;
-		}
-		break;
-	case CursorStatus::Dragging:
-		if (left_button != 0)
-		{
-			if ((m_map_data->is_teleport_loc(m_player->m_player_x, m_player->m_player_y) == true) && (m_player->m_Controller.get_command_count() == 0)) break;
-			if (CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox)
-			{
-				// HudPanel is fixed and cannot be moved
-				if (CursorTarget::get_selected_id() != DialogBoxId::HudPanel)
-				{
-					auto* drag_dlg = get_dialog_box_manager().get_dialog_box(CursorTarget::get_selected_id());
-					if (drag_dlg) {
-						drag_dlg->m_x = mouse_x - CursorTarget::get_drag_dist_x();
-						drag_dlg->m_y = mouse_y - CursorTarget::get_drag_dist_y();
-						get_dialog_box_manager().clamp_position(drag_dlg);
-					}
-				}
-			}
-			CursorTarget::set_prev_position(mouse_x, mouse_y);
-
-			if (is_step(m_player->m_Controller.get_command())) { process_motion_commands(action_type); return; }
-			return;
-		}
-		if (left_button == 0) {
-			CursorTarget::set_cursor_status(CursorStatus::Null);
-			switch (CursorTarget::GetSelectedType()) {
-			case SelectedObjectType::DialogBox:
-				if ((CursorTarget::GetSelectedType() == SelectedObjectType::DialogBox) &&
-					(CursorTarget::get_selected_id() == 17) && (get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode == DialogBox_ItemDropAmount::mode::selected))
-				{	// Query Drop Item Amount
-					dialog_x = get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_x;
-					dialog_y = get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropExternal)->m_y;
-					text_input_manager::get().start_input(dialog_x + 40, dialog_y + 57, AmountStringMaxLen, m_amount_string);
-					get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_mode = DialogBox_ItemDropAmount::mode::input;
-				}
-
-				if (CursorTarget::get_selected_id() == 9)
-				{
-					{
-						// Snap to the nearest corner the guide map docks to (widget_origin): the window's side edges, the
-						// window's top, the HUD's top
-						auto* guide_map = get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap);
-						const hb::client::window_edges edges = hb::client::ui_edges();
-						guide_map->m_x = static_cast<short>((mouse_x < LOGICAL_WIDTH() / 2) ? edges.left : edges.right - guide_map->m_size_x);
-						guide_map->m_y = static_cast<short>((mouse_y < LOGICAL_HEIGHT() / 2) ? edges.top : (LOGICAL_HEIGHT() - ICON_PANEL_HEIGHT()) - guide_map->m_size_y);
-					}
-				}
-
-				CursorTarget::clear_selection();
-				break;
-
-			case SelectedObjectType::Item:
-				if (!get_dialog_box_manager().handle_dragging_item_release())
-				{
-					if (auto* on_game = GameModeManager::get_active_screen_as<Screen_OnGame>())
-						on_game->item_drop_external_screen(static_cast<char>(CursorTarget::get_selected_id()), mouse_x, mouse_y);
-				}
-				CursorTarget::clear_selection();
-				break;
-
-			default:
-				CursorTarget::clear_selection();
-				break;
-			}
-			return;
-		}
-		break;
-	}
-
-	if (m_player->m_Controller.is_command_available() == false)
-	{
-		char cmd = m_player->m_Controller.get_command();
-		if (config_manager::get().is_quick_actions_enabled() && is_step(cmd))
-		{
-			if (left_button != 0)
-			{
-				if (m_mc_name == m_player->m_player_name)
-				{
-					if ((m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-					{
-						m_player->m_Controller.set_command(Type::GetItem);
-						m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-						return;
-					}
-				}
-				m_player->m_Controller.set_destination(tile_x, tile_y);
-				m_player->m_Controller.action().reset_retries();
-			}
-			else if (right_button != 0)
-			{
-				if (m_mc_name == m_player->m_player_name)
-				{
-					if ((m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-					{
-						m_player->m_Controller.set_command(Type::GetItem);
-						m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-						return;
-					}
-				}
-				m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-				direction pending_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, tile_x, tile_y);
-				if (pending_dir != 0) m_player->m_Controller.set_pending_stop_dir(pending_dir);
-			}
-		}
-		else if (config_manager::get().is_quick_actions_enabled() && right_button != 0 && cmd == Type::stop && !on_game()->m_is_get_pointing_mode)
-		{
-			// The shared table's blocking rows (attack, cast, pickup, hit) are the actions a turn may not cut
-			if (!m_player->m_Controller.action().can_turn_while_locked())
-				return;
-			move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, tile_x, tile_y);
-			if (move_dir != 0 && m_player->m_player_dir != move_dir)
-			{
-				m_player->m_player_dir = move_dir;
-				send_motion(Type::stop, move_dir);
-				m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y,
-					m_player->m_player_type, move_dir, m_player->m_playerAppearance,
-					m_player->m_playerStatus, m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
-				m_player->m_Controller.action().begin_turn_while_locked(current_time);
-			}
-		}
-		return;
-	}
-	if (m_player->m_hp <= 0) return;
-
-	if (teleport_manager::get().is_active())
-		return;
-
-	if (m_player->m_damage_move != 0)
-	{
-		m_player->m_Controller.set_command(Type::DamageMove);
-		process_motion_commands(action_type); return;
-	}
-
-	if ((m_map_data->is_teleport_loc(m_player->m_player_x, m_player->m_player_y) == true) && (m_player->m_Controller.get_command_count() == 0)
-		&& !teleport_manager::get().is_rejected_tile(m_player->m_player_x, m_player->m_player_y))
-		teleport_manager::get().request_teleport_and_wait_data();
-
-	if (left_button != 0)
-	{
-		if (process_left_click(mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
-	}
-	else if (right_button != 0)
-	{
-		if (process_right_click(mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
-	}
-
-	process_motion_commands(action_type);
-}
-
-namespace
-{
-	namespace act = hb::client::action;
-
-	bool wants_run()
-	{
-		return hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled();
-	}
-
-	/// <summary>Sets the command an intent asks for, toward (dest_x, dest_y); intent_kind::none leaves the command as it is.</summary>
-	/// <tags>intent, command, attack, move, run</tags>
-	void apply_intent(CGame& game, const act::intent& intent, short dest_x, short dest_y, uint16_t& action_type)
-	{
-		CPlayerController& controller = game.m_player->m_Controller;
-		switch (intent.kind)
-		{
-		case act::intent_kind::attack:
-			controller.set_command(Type::Attack);
-			break;
-		case act::intent_kind::attack_move:
-			controller.set_command(Type::AttackMove);
-			break;
-		case act::intent_kind::move:
-			controller.set_command(Type::Move);
-			break;
-		case act::intent_kind::run:
-			controller.set_command(Type::Run);
-			break;
-		default:
-			return;
-		}
-		if (intent.kind == act::intent_kind::attack || intent.kind == act::intent_kind::attack_move)
-		{
-			action_type = static_cast<uint16_t>(intent.attack_type);
-		}
-		controller.set_destination(dest_x, dest_y);
-		controller.action().reset_retries(); // a new move or attack command
-		if (intent.plan_turn)
-		{
-			controller.calculate_player_turn(game.m_player->m_player_x, game.m_player->m_player_y, game.m_map_data.get());
-		}
-	}
-
-	/// <summary>Walks toward (dest_x, dest_y), running when asked for.</summary>
-	void walk_to(CGame& game, short dest_x, short dest_y, uint16_t& action_type)
-	{
-		const CPlayer& player = *game.m_player;
-		apply_intent(game, act::resolve_walk(wants_run(), player.m_sp > 0, hb::shared::owner::is_player(player.m_player_type)),
-			dest_x, dest_y, action_type);
-	}
-
-	/// <summary>Attacks the target under the cursor (m_mcx, m_mcy), or closes in on it as the click kind allows.</summary>
-	/// <tags>attack, click, intent, combat</tags>
-	void attack_target(CGame& game, act::click_kind::type kind, short target_type, uint16_t& action_type)
-	{
-		const CPlayer& player = *game.m_player;
-		const combat_system& combat = combat_system::get();
-		act::attack_input in;
-		in.kind = kind;
-		in.dist_x = std::abs(player.m_player_x - game.m_mcx);
-		in.dist_y = std::abs(player.m_player_y - game.m_mcy);
-		in.target_type = target_type;
-		in.weapon_skill = combat.get_weapon_skill_type();
-		in.attack_type = combat.get_attack_type();
-		in.can_super_attack = combat.can_super_attack();
-		in.weapon_mastered = player.m_skill_mastery[in.weapon_skill] == 100;
-		in.wants_run = wants_run();
-		in.has_stamina = player.m_sp > 0;
-		in.is_human = hb::shared::owner::is_player(player.m_player_type);
-		apply_intent(game, act::resolve_attack(in), game.m_mcx, game.m_mcy, action_type);
-	}
-}
-
-/// <summary>Handles a left click in the world: ends a spell-targeting click, picks up from the player's own tile, opens an NPC's action menu, or sets an attack or move command; returns true when nothing more runs this frame.</summary>
-/// <tags>click, pointing mode, npc menu, pickup, attack, move</tags>
-/// <remarks>Held-click actions wait 750 ms after a magic cast.</remarks>
-bool CGame::process_left_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type)
-{
-	std::string name;
-	short object_type = 0, dialog_x = 0, dialog_y = 0;
-	hb::shared::entity::PlayerStatus object_status;
-
-	if (on_game()->m_is_get_pointing_mode == true)
-	{
-		if ((m_mcx != 0) || (m_mcy != 0))
-			point_command_handler(m_mcx, m_mcy);
-		else point_command_handler(tile_x, tile_y);
-
-		m_player->m_Controller.action().begin_point_command(GameClock::get_time_ms());
-		on_game()->m_is_get_pointing_mode = false;
-		on_game()->m_magic_cast_time = current_time;  // Track when magic was cast
-		return true;
-	}
-
-	if (on_game()->m_magic_cast_time > 0 && (current_time - on_game()->m_magic_cast_time) < 750) return true;
-
-	m_map_data->get_owner(m_mcx, m_mcy - 1, name, &object_type, &object_status, &m_comm_object_id); // v1.4
-	if (m_mc_name == m_player->m_player_name && (object_type <= 6 || (m_map_data->m_data[m_player->m_player_x - m_map_data->m_pivot_x][m_player->m_player_y - m_map_data->m_pivot_y].m_item_id != 0 && m_item_config_list[m_map_data->m_data[m_player->m_player_x - m_map_data->m_pivot_x][m_player->m_player_y - m_map_data->m_pivot_y].m_item_id] != nullptr)))
-	{
-		if ((m_player->m_player_type >= 1) && (m_player->m_player_type <= 6)/* && (!m_player->m_playerAppearance.is_walking)*/)
-		{
-			m_player->m_Controller.set_command(Type::GetItem);
-			m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-		}
-	}
-	else
-	{
-		if (m_mc_name == m_player->m_player_name) m_mcy -= 1;
-		if ((m_mcx != 0) && (m_mcy != 0)) // m_mcx, m_mcy
-		{
-			if (hb::shared::input::is_ctrl_down() == true)
-			{
-				m_map_data->get_owner(m_mcx, m_mcy, name, &object_type, &object_status, &m_comm_object_id);
-				if (object_status.invisibility) return true;
-				if ((object_type == 15) || (object_type == 20) || (object_type == 24)) return true;
-				attack_target(*this, act::click_kind::ctrl_left, object_type, action_type);
-			}
-			else // CTRL not pressed
-			{
-				short npc_config_id = -1;
-				m_map_data->get_owner(m_mcx, m_mcy, name, &object_type, &object_status, &m_comm_object_id, &npc_config_id);
-				if (object_type >= 10 || ((object_type >= 1) && (object_type <= 6)))
-				{
-					switch (object_type) { 	// CLEROTH - NPC TALK
-					case hb::shared::owner::ShopKeeper: // ShopKeeper-W�
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(5, 11, npc_config_id, 15, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-					}	break;
-
-					case hb::shared::owner::Gandalf: // Gandlf
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 16, 0, 19, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-					}	break;
-
-					case hb::shared::owner::Howard: // Howard
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 14, 0, 20, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-						get_dialog_box_manager().m_give_item.action_type = 20;
-						get_dialog_box_manager().m_give_item.object_id = m_comm_object_id;
-						get_dialog_box_manager().m_give_item.target_x = m_mcx;
-						get_dialog_box_manager().m_give_item.target_y = m_mcy;
-					}	break;
-
-					case hb::shared::owner::Tom: // Tom
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(5, 11, npc_config_id, 24, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-						get_dialog_box_manager().m_give_item.action_type = 24;
-						get_dialog_box_manager().m_give_item.object_id = m_comm_object_id;
-						get_dialog_box_manager().m_give_item.target_x = m_mcx;
-						get_dialog_box_manager().m_give_item.target_y = m_mcy;
-					}	break;
-
-					case hb::shared::owner::William: // William
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 13, 0, 25, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-					}	break;
-
-					case hb::shared::owner::Kennedy: // Kennedy
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(0, 7, 0, 26, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-					}	break;
-
-					case hb::shared::owner::Guard: // Guard
-						if (!IsHostile(object_status.relationship) && (!m_player->m_is_combat_mode))
-						{
-							auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(4, 0, 0, 21, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-							dialog_x = mouse_x - 117;
-							dialog_y = mouse_y - 50;
-							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-							npcDlg->m_x = dialog_x;
-							npcDlg->m_y = dialog_y;
-						}
-						break;
-					case hb::shared::owner::McGaffin: // McGaffin
-					case hb::shared::owner::Perry: // Perry
-					case hb::shared::owner::Devlin: // Devlin
-						if (!m_player->m_is_combat_mode)
-						{
-							auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(4, 0, 0, object_type, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-							dialog_x = mouse_x - 117;
-							dialog_y = mouse_y - 50;
-							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-							npcDlg->m_x = dialog_x;
-							npcDlg->m_y = dialog_y;
-						}
-						break;
-
-					case hb::shared::owner::Unicorn: // Unicorn
-						if (!m_player->m_is_combat_mode)
-						{
-							auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-							npcDlg->enable_with_target(4, 0, 0, 32, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-							dialog_x = mouse_x - 117;
-							dialog_y = mouse_y - 50;
-							hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-							npcDlg->m_x = dialog_x;
-							npcDlg->m_y = dialog_y;
-						}
-						break;
-
-					case hb::shared::owner::Gail: // Snoopy: Gail
-					{
-						auto* npcDlg = get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-						npcDlg->enable_with_target(6, 0, 0, 90, m_comm_object_id, 0, 0, get_npc_config_name_by_id(npc_config_id));
-						dialog_x = mouse_x - 117;
-						dialog_y = mouse_y - 50;
-						hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
-						npcDlg->m_x = dialog_x;
-						npcDlg->m_y = dialog_y;
-					}	break;
-
-					default: // Other mobs
-						if (!IsHostile(object_status.relationship)) break;
-						if ((object_type >= 1) && (object_type <= 6) && (m_player->m_force_attack == false)) break;
-						attack_target(*this, act::click_kind::left, object_type, action_type);
-						break;
-					}
-				}
-				else {
-					walk_to(*this, m_mcx, m_mcy, action_type);
-				}
-			}
-		}
-		else
-		{
-			walk_to(*this, tile_x, tile_y, action_type);
-		}
-	}
-	return false;
-}
-
-/// <summary>Handles a right click in the world: with quick actions a right click on self picks up; otherwise it stops, leaves spell-targeting mode and turns, attacks or acts on what is under the cursor.</summary>
-/// <tags>right click, quick actions, pickup, turn, pointing mode</tags>
-bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, short tile_y, uint32_t current_time, uint16_t& action_type)
-{
-	std::string name;
-	short object_type = 0;
-	hb::shared::entity::PlayerStatus object_status;
-	direction move_dir = direction{};
-	char abs_x = 0, abs_y = 0;
-
-	if (config_manager::get().is_quick_actions_enabled() &&
-		m_mc_name == m_player->m_player_name &&
-		(m_player->m_player_type >= 1) && (m_player->m_player_type <= 6))
-	{
-		m_player->m_Controller.set_command(Type::GetItem);
-		m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-		return false;
-	}
-	else
-	{
-		m_player->m_Controller.set_command(Type::stop);
-		if (on_game()->m_is_get_pointing_mode == true)
-		{
-			on_game()->m_is_get_pointing_mode = false;
-			add_event_list(COMMAND_PROCESSOR1, 10);
-		}
-		if (m_player->m_Controller.is_command_available() == false) return true;
-		if (m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight) return true;
-
-		if ((m_mcx != 0) && (m_mcy != 0))
-		{
-			abs_x = abs(m_player->m_player_x - m_mcx);
-			abs_y = abs(m_player->m_player_y - m_mcy);
-			if (abs_x == 0 && abs_y == 0) return true;
-
-			if (hb::shared::input::is_ctrl_down() == true)
-			{
-				m_map_data->get_owner(m_mcx, m_mcy, name, &object_type, &object_status, &m_comm_object_id);
-				if (object_status.invisibility) return true;
-				if ((object_type == 15) || (object_type == 20) || (object_type == 24)) return true;
-
-				attack_target(*this, act::click_kind::right, object_type, action_type);
-			}
-			else // CTRL not pressed
-			{
-				m_map_data->get_owner(m_mcx, m_mcy, name, &object_type, &object_status, &m_comm_object_id);
-				if (object_type >= 10 || ((object_type >= 1) && (object_type <= 6))) {
-					switch (object_type) {
-					case hb::shared::owner::ShopKeeper:
-					case hb::shared::owner::Gandalf:
-					case hb::shared::owner::Howard:
-					case hb::shared::owner::Tom:
-					case hb::shared::owner::William:
-					case hb::shared::owner::Kennedy: // npcs
-						break;
-
-					default: // All "normal mobs"
-						if (!IsHostile(object_status.relationship)) break;
-						if ((object_type >= 1) && (object_type <= 6) && (m_player->m_force_attack == false)) break;
-						attack_target(*this, act::click_kind::right, object_type, action_type);
-						break;
-					}
-				}
-			}
-		}
-		else
-		{
-			move_dir = CMisc::get_next_move_dir(m_player->m_player_x, m_player->m_player_y, tile_x, tile_y);
-			if (m_player->m_hp <= 0) return true;
-			if (move_dir == 0) return true;
-			if (m_player->m_player_dir == move_dir) return true;
-			hb::client::clear_skill_using_status(this);
-			m_player->m_player_dir = move_dir;
-			send_motion(Type::stop, m_player->m_player_dir);
-
-			m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-				m_player->m_playerAppearance,
-				m_player->m_playerStatus, m_player->m_player_name,
-				m_player->m_Controller.get_command(), 0, 0, 0, 0,
-				10);
-			m_player->m_Controller.action().begin(Type::stop, GameClock::get_time_ms(), action_timing(*m_player));
-			return true;
-		}
-	} // close else block for "not clicking on self"
-	return false;
 }
 
 void CGame::send_motion(uint16_t action, direction dir, const motion_payload& payload)
@@ -3832,7 +2631,7 @@ void CGame::send_step(uint16_t action, direction dir)
 		m_player->m_playerAppearance, // v1.4
 		m_player->m_playerStatus, m_player->m_player_name,
 		static_cast<short>(action), 0, 0, 0);
-	m_player->m_Controller.action().begin(action, GameClock::get_time_ms(), action_timing(*m_player));
+	m_player->m_Controller.action().begin(action, GameClock::get_time_ms(), hb::client::action::action_timing(*m_player));
 	m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
 }
 
@@ -4026,7 +2825,7 @@ void CGame::execute_swing(uint16_t action_type)
 			m_player->m_playerStatus, m_player->m_player_name,
 			Type::Attack,
 			m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
-		m_player->m_Controller.action().begin(Type::Attack, GameClock::get_time_ms(), action_timing(*m_player));
+		m_player->m_Controller.action().begin(Type::Attack, GameClock::get_time_ms(), hb::client::action::action_timing(*m_player));
 	}
 	m_player->m_Controller.set_command(Type::stop);
 }
@@ -4087,7 +2886,7 @@ void CGame::execute_dash(uint16_t action_type)
 				m_player->m_playerAppearance,
 				m_player->m_playerStatus, m_player->m_player_name,
 				m_player->m_Controller.get_command(), m_player->m_Controller.get_destination_x() - m_player->m_player_x, m_player->m_Controller.get_destination_y() - m_player->m_player_y, action_type);
-			m_player->m_Controller.action().begin(Type::AttackMove, GameClock::get_time_ms(), action_timing(*m_player));
+			m_player->m_Controller.action().begin(Type::AttackMove, GameClock::get_time_ms(), hb::client::action::action_timing(*m_player));
 			m_player->m_Controller.set_prev_move(m_player->m_player_x, m_player->m_player_y);
 		}
 	}
@@ -4109,7 +2908,7 @@ void CGame::execute_get_item(uint16_t /*action_type*/)
 		m_player->m_playerAppearance,
 		m_player->m_playerStatus, m_player->m_player_name,
 		Type::GetItem, 0, 0, 0);
-	m_player->m_Controller.action().begin(Type::GetItem, GameClock::get_time_ms(), action_timing(*m_player));
+	m_player->m_Controller.action().begin(Type::GetItem, GameClock::get_time_ms(), hb::client::action::action_timing(*m_player));
 	m_player->m_Controller.set_command(Type::stop);
 }
 
@@ -4130,7 +2929,7 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 		m_player->m_playerAppearance,
 		m_player->m_playerStatus, m_player->m_player_name,
 		Type::Magic, m_casting_magic_type, 0, 0);
-	m_player->m_Controller.action().begin(Type::Magic, GameClock::get_time_ms(), action_timing(*m_player));
+	m_player->m_Controller.action().begin(Type::Magic, GameClock::get_time_ms(), hb::client::action::action_timing(*m_player));
 	// Targeting mode starts only when the cast was not interrupted by damage
 	if (on_game()->m_point_command_type >= 100 && on_game()->m_point_command_type < 200)
 		on_game()->m_is_get_pointing_mode = true;
@@ -4141,198 +2940,6 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 		get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, GameClock::get_time_ms(),
 			m_player->m_player_object_id, m_map_data.get());
 	}
-}
-
-/// <summary>Applies the init-data reply that enters a map: resets the player's and the world's transient state, takes the player, map, weather and light from the packet, loads the map file, and reads the first map-data window.</summary>
-/// <tags>login, map entry, init data, weather, christmas, guide map, teleport</tags>
-/// <remarks>The map data follows the header: a reply whose block does not fit is ignored before any of it applies. The weather status 4 to 6 starts the music, and ambient light 3 with snow turns on the Christmas bulbs. A teleport waiting for data is told the map has loaded while the screen is still black.</remarks>
-void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
-{
-	short pivot_x = 0, pivot_y = 0;
-	std::string text, prev_location;
-
-	char map_filename[32]{};
-
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
-	if (!pkt) return;
-	const char* cursor = packet_data + sizeof(hb::net::PacketResponseInitDataHeader);
-	const std::size_t map_data_size = msg_size - sizeof(hb::net::PacketResponseInitDataHeader);
-	if (!map_data_fits(cursor, map_data_size)) return;
-
-	m_player->m_paralyze = false;
-	m_map_data->init();
-#ifdef DEF_CLAUDE_TESTING
-	m_entity_test = entity_test_hooks{}; // a new map: held frames and armed hooks belong to the old one
-#endif
-
-	m_monster_id = 0;
-	m_monster_event_time = 0;
-
-	get_dialog_box_manager().disable_npc_dialogs();
-
-	m_player->m_Controller.set_command(Type::stop);
-	m_player->clear_pending_knockback();
-	m_player->m_Controller.action().reset();
-	on_game()->m_is_get_pointing_mode = false;
-	on_game()->m_point_command_type = -1;
-	on_game()->m_ilusion_owner_h = 0;
-	on_game()->m_ilusion_owner_type = 0;
-	teleport_manager::get().set_requested(false);
-	m_player->m_is_confusion = false;
-	on_game()->m_skill_using_status = false;
-
-	on_game()->release_item_use();
-
-	m_restart_count = -1;
-	m_restart_count_time = 0;
-
-	if (m_effect_manager) m_effect_manager->clear_all_effects();
-
-	weather_manager::get().reset_particles();
-
-	get_floating_text().clear_all();
-
-	m_player->m_player_object_id = pkt->player_object_id;
-	pivot_x = pkt->pivot_x;
-	pivot_y = pkt->pivot_y;
-	m_player->m_player_type = pkt->player_type;
-	m_player->m_playerAppearance = pkt->appearance;
-	m_player->m_playerStatus = pkt->status;
-
-	if (m_player->m_playerStatus.illusion_movement)
-	{
-		m_illusion_mvt = true;
-	}
-	else
-	{
-		m_illusion_mvt = false;
-	}
-
-	m_player->m_is_gm_mode = m_player->m_playerStatus.gm_mode;
-	m_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
-	const hb::client::map_names::official_map official_map = hb::client::map_names::get_official_map(this, m_map_name);
-	m_map_index = official_map.index;
-	m_map_message = official_map.name;
-	get_dialog_box_manager().get_dialog_as<DialogBox_GuideMap>(DialogBoxId::GuideMap)->load_map(m_map_name);
-	if (m_map_index < 0)
-	{
-		get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_size_x = -1;
-		get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_size_y = -1;
-	}
-	else
-	{
-		get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_size_x = 128;
-		get_dialog_box_manager().get_dialog_box(DialogBoxId::GuideMap)->m_size_y = 128;
-		get_dialog_box_manager().enable_dialog_box(DialogBoxId::GuideMap, 0, 0, 0);
-	}
-
-	prev_location = m_cur_location;
-	m_cur_location.assign(pkt->cur_location, strnlen(pkt->cur_location, sizeof(pkt->cur_location)));
-
-	weather_manager::get().set_ambient_light(static_cast<char>(pkt->sprite_alpha));
-
-	weather_manager::get().set_weather_status(static_cast<char>(pkt->weather_status));
-	switch (weather_manager::get().get_ambient_light()) { // Xmas bulbs
-		// Will be sent by server if DayTime is 3 (and a snowy weather)
-	case 1:	on_game()->m_is_xmas = false; break;
-	case 2: on_game()->m_is_xmas = false; break;
-	case 3: // Snoopy Special night with chrismas bulbs
-		if (weather_manager::get().get_weather_status() > 3) on_game()->m_is_xmas = true;
-		else on_game()->m_is_xmas = false;
-		weather_manager::get().set_xmas(on_game()->m_is_xmas);
-		weather_manager::get().set_ambient_light(2);
-		break;
-	}
-	m_player->m_contribution = pkt->contribution;
-	m_player->m_hp = pkt->hp;
-	m_discount = static_cast<char>(pkt->discount);
-
-	{
-		char ws = weather_manager::get().get_weather_status();
-		if (ws != 0)
-		{
-			weather_manager::get().set_weather(true, ws);
-			if (ws >= 4 && ws <= 6 && audio_manager::get().is_music_enabled())
-				hb::client::start_bgm(this);
-		}
-		else weather_manager::get().set_weather(false, 0);
-	}
-
-	// Lowercase map name for case-sensitive filesystem compatibility
-	std::string lower_map_name = m_map_name;
-	std::transform(lower_map_name.begin(), lower_map_name.end(), lower_map_name.begin(),
-		[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-
-	std::memset(map_filename, 0, sizeof(map_filename));
-	std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", "mapdata/");
-	// Every defaultmw map shares one map file
-	if (lower_map_name.starts_with("defaultmw"))
-	{
-		std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", "mw/defaultmw");
-	}
-	else
-	{
-		std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", lower_map_name.c_str());
-	}
-
-	std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", ".amd");
-	const bool map_opened = m_map_data->open_map_data_file(map_filename);
-
-	m_map_data->m_pivot_x = pivot_x;
-	m_map_data->m_pivot_y = pivot_y;
-	if (map_opened)
-		hb::client::pin_map_tile_sprites(this);
-	else
-		m_map_tile_sprite_pins.clear();  // no map read: nothing of it to keep
-
-	m_player->m_player_x = pivot_x + hb::shared::view::PlayerPivotOffsetX;
-	m_player->m_player_y = pivot_y + hb::shared::view::PlayerPivotOffsetY;
-
-	m_player->m_player_dir = direction::south;
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_record(hb::client::journal_channel::state_map, "map_changed", [&](hb::client::journal_fields& fields)
-	{
-		fields.add("map", m_map_name).add("location", m_cur_location);
-	});
-	hb::client::journal_record(hb::client::journal_channel::state_player, "player_entered", [&](hb::client::journal_fields& fields)
-	{
-		fields.add("name", m_player->m_player_name).add("object_id", m_player->m_player_object_id)
-			.add("x", m_player->m_player_x).add("y", m_player->m_player_y).add("map", m_map_name);
-	});
-#endif
-
-	m_map_data->set_owner(m_player->m_player_object_id, m_player->m_player_x, m_player->m_player_y, m_player->m_player_type, m_player->m_player_dir,
-		m_player->m_playerAppearance, // v1.4
-		m_player->m_playerStatus, m_player->m_player_name,
-		Type::stop, 0, 0, 0);
-
-	m_Camera.snap_to((m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
-	read_map_data(pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor, map_data_size);
-	text = std::format(INITDATA_RESPONSE_HANDLER1, m_map_message);
-	add_event_list(text.c_str(), 10);
-
-	get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_x = 150;
-	get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_y = 130;
-
-	if ((m_cur_location.starts_with("middleland"))
-		|| (m_cur_location.starts_with("dglv2"))
-		|| (m_cur_location.starts_with("middled1n")))
-		get_dialog_box_manager().enable_dialog_box(DialogBoxId::WarningBattleArea, 0, 0, 0);
-
-	m_is_server_changing = false;
-
-	if (teleport_manager::get().get_state() == teleport_state::awaiting_data)
-		teleport_manager::get().on_map_loaded();
-
-	// Screen_OnGame is already active — clear the waiting overlay when all data is ready
-	m_init_data_ready = true;
-	if (m_configs_ready) {
-		GameModeManager::clear_overlay();
-	}
-
-	if (m_player->m_playerAppearance.is_walking)
-		m_player->m_is_combat_mode = true;
-	else m_player->m_is_combat_mode = false;
 }
 
 /// <summary>Applies one entity event to the map: appear and leave place or remove the owner, a motion updates it, and the action's own reaction then runs.</summary>
@@ -4459,7 +3066,7 @@ void CGame::react_to_hit(const entity_event& ev)
 		// Lock the controller until the hit reaction has played (its duration in the shared table); this also
 		// cancels a cast in its animation phase. Without it, quick actions allows immediate movement after being hit.
 		m_player->m_Controller.set_command(Type::stop);
-		m_player->m_Controller.action().on_damaged(ev.event_type, GameClock::get_time_ms(), action_timing(*m_player),
+		m_player->m_Controller.action().on_damaged(ev.event_type, GameClock::get_time_ms(), hb::client::action::action_timing(*m_player),
 			while_walking);
 	}
 	get_floating_text().remove_by_object_id(hb::shared::object_id::ToRealID(ev.object_id));

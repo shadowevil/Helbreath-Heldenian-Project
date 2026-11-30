@@ -1,6 +1,18 @@
 #include "intent_resolver.h"
 
+#include "../combat_system.h"
+#include "../config_manager.h"
+#include "../game.h"
+#include "../player.h"
+#include "../player_controller.h"
+#include "action_id.h"
+#include "input.h"
 #include "owner_type.h"
+
+#include <cstdint>
+#include <cstdlib>
+
+using namespace hb::shared::action;
 
 namespace hb::client::action
 {
@@ -117,6 +129,71 @@ intent resolve_attack(const attack_input& in)
 		return { intent_kind::run, 0, true };
 	}
 	return resolve_walk(in.wants_run, in.has_stamina, in.is_human);
+}
+
+static bool wants_run()
+{
+	return hb::shared::input::is_shift_down() || config_manager::get().is_running_mode_enabled();
+}
+
+/// <summary>Sets the command an intent asks for, toward (dest_x, dest_y); intent_kind::none leaves the command as it is.</summary>
+/// <tags>intent, command, attack, move, run</tags>
+static void apply_intent(CGame& game, const intent& intent, short dest_x, short dest_y, uint16_t& action_type)
+{
+	CPlayerController& controller = game.m_player->m_Controller;
+	switch (intent.kind)
+	{
+	case intent_kind::attack:
+		controller.set_command(Type::Attack);
+		break;
+	case intent_kind::attack_move:
+		controller.set_command(Type::AttackMove);
+		break;
+	case intent_kind::move:
+		controller.set_command(Type::Move);
+		break;
+	case intent_kind::run:
+		controller.set_command(Type::Run);
+		break;
+	default:
+		return;
+	}
+	if (intent.kind == intent_kind::attack || intent.kind == intent_kind::attack_move)
+	{
+		action_type = static_cast<uint16_t>(intent.attack_type);
+	}
+	controller.set_destination(dest_x, dest_y);
+	controller.action().reset_retries(); // a new move or attack command
+	if (intent.plan_turn)
+	{
+		controller.calculate_player_turn(game.m_player->m_player_x, game.m_player->m_player_y, game.m_map_data.get());
+	}
+}
+
+void walk_to(CGame& game, short dest_x, short dest_y, uint16_t& action_type)
+{
+	const CPlayer& player = *game.m_player;
+	apply_intent(game, resolve_walk(wants_run(), player.m_sp > 0, hb::shared::owner::is_player(player.m_player_type)),
+		dest_x, dest_y, action_type);
+}
+
+void attack_target(CGame& game, click_kind::type kind, short target_type, uint16_t& action_type)
+{
+	const CPlayer& player = *game.m_player;
+	const combat_system& combat = combat_system::get();
+	attack_input in;
+	in.kind = kind;
+	in.dist_x = std::abs(player.m_player_x - game.m_mcx);
+	in.dist_y = std::abs(player.m_player_y - game.m_mcy);
+	in.target_type = target_type;
+	in.weapon_skill = combat.get_weapon_skill_type();
+	in.attack_type = combat.get_attack_type();
+	in.can_super_attack = combat.can_super_attack();
+	in.weapon_mastered = player.m_skill_mastery[in.weapon_skill] == 100;
+	in.wants_run = wants_run();
+	in.has_stamina = player.m_sp > 0;
+	in.is_human = hb::shared::owner::is_player(player.m_player_type);
+	apply_intent(game, resolve_attack(in), game.m_mcx, game.m_mcy, action_type);
 }
 
 } // namespace hb::client::action
