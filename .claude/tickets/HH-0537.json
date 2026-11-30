@@ -1,0 +1,24 @@
+{
+  "id": "HH-0537",
+  "summary": "Five copies of the code that ends invisibility",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T21:24:03Z",
+  "updated": "2026-11-30T21:24:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0526"
+    ]
+  },
+  "body": "The same lines are in `combat_manager.cpp`, `mining_manager.cpp`, `magic_manager.cpp` (twice) and `item_manager.cpp` (by reading, HH-0526 review, 2026-11-30).\n\n**Done when:** one `end_invisibility` on the status effect manager, no behaviour change, reviewed.\n\nSource: HH-0526 review, 2026-11-30.\n"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0536",
+  "summary": "Attacks work on Heldenian maps before the war has begun, 3.82 refuses them",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T21:24:02Z",
+  "updated": "2026-11-30T21:24:02Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0526"
+    ]
+  },
+  "body": "3.82 (`g382.cpp`, about 60945): in Heldenian mode, before the war has begun (`m_bHeldenianWarInitiated == FALSE`), no attack works on a Heldenian map. Our line in `combat_manager.cpp` tested for a null map pointer and then read through it, so it could never act (by reading, HH-0526 review, 2026-11-30; HH-0526 removes it). 2.20 not checked.\n\n**Done when:** attacks before the war are refused as in 3.82, players and spells alike where 3.82 does; both platforms, reviewed, seen live.\n\nSource: HH-0526 review, 2026-11-30.\n"
+}

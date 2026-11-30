@@ -1,0 +1,25 @@
+{
+  "id": "HH-0535",
+  "summary": "Other item dialogs unlock the slot right after they send, and their refusals are silent",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3,
+    9
+  ],
+  "author": "client",
+  "created": "2026-11-30T21:15:07Z",
+  "updated": "2026-11-30T21:15:07Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0517"
+    ]
+  },
+  "body": "By reading, while planning HH-0517 (which fixes the same fault on the amount dialog's path and gives the client `lock_for_reply` / `release_reply` and the server `release_client_slot`). 3.82's client has the first fault too.\n\n- These dialogs unlock the slot when they close, right after they send, so the item can be used or moved before the reply: the drop question (`dialog_box_item_drop.cpp`), the NPC menu (`dialog_box_npc_action_query.cpp`: give, exchange, sell quote, repair quote, deposit), the sell list and the sell or repair confirm.\n- The NPC menu's `on_enable` unlocks the slot of its last use, even when the sell list or a trade holds that slot now.\n- Server refusals without a reply: `req_sell_item_handler` (count too low, offered, no such NPC), `req_repair_item_handler` (no such NPC), `exchange_item_handler`, `req_sell_item_confirm_handler`. A lasting lock needs a release on each first.\n- `request_sell_item_list_handler` returns at the first empty or bad entry, so the valid entries after it are dropped without an answer.\n\n**Done when:** each of these sends keeps the slot locked until its reply, every refusal releases it, and a bad sell list entry is skipped instead of ending the list; built on both platforms, reviewed, tried in play.\n\nSource: HH-0517 plan, Coordinator ruling 2026-11-30 (separate ticket).\n"
+}
