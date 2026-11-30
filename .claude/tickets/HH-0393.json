@@ -1,7 +1,7 @@
 {
   "id": "HH-0393",
   "summary": "Client map lookups: short map file read, MoveConfirm direction, agent bridge item id, comment",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:22:54Z",
-  "updated": "2026-11-30T08:22:54Z",
+  "updated": "2026-11-30T08:30:13Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "840d49e0"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0391"
     ]
   },
-  "body": "From the HH-0391 reviews (by reading, older than the change): open_map_data_file parses uninitialised bytes when a file is shorter than its header claims; reconcile.cpp:291 casts the MoveConfirm dir raw, where map blocks are clamped; agent_bridge.cpp:2578 m_item_config_list is indexed unchecked (Debug only; use get_item_config); map_data.h:40 summary misses the size refusal; the palette page size 7000 is a separate literal in client config_sync.cpp and server config_distribution.cpp.\n\n**Done when:** each is fixed; built on both platforms, reviewed.\n"
+  "body": "From the HH-0391 reviews (by reading, older than the change): open_map_data_file parses uninitialised bytes when a file is shorter than its header claims; reconcile.cpp:291 casts the MoveConfirm dir raw, where map blocks are clamped; agent_bridge.cpp:2578 m_item_config_list is indexed unchecked (Debug only; use get_item_config); map_data.h:40 summary misses the size refusal; the palette page size 7000 is a separate literal in client config_sync.cpp and server config_distribution.cpp.\n\n**Done when:** each is fixed; built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 840d49e0. Opus review PASS. The palette constant is split off as its own ticket. Windows client Debug built by the editor; Linux pending; not run live.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T08:28:15Z",
+      "body": "2026-11-30 (editor, checkpoint 45fa6f21, layered over d276fee4):\n- open_map_data_file reads the whole tile block before touching m_tile; a short file returns false with the old sizes kept. Every staged .amd is exactly its header's size (measured).\n- MoveConfirm dir: shift_map_data returns on a dir outside 1..8 (it would have cleared the window without moving the pivot). Not clamped to south as map blocks are: that would shift the window the wrong way. reconcile.cpp needed no edit (the wire byte is uint8, and the cast gives no valid dir for 9..255).\n- agent_bridge.cpp: the item row uses get_item_config.\n- map_data.h: summaries of open_map_data_file and shift_map_data.\nNot done: the 7000 palette page constant (needs sources/server).\nWindows client Debug built with HH-0392, 0 errors, no compiler warnings. Linux unverified, not run in a client."
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0392",
   "summary": "set_owner refuses every object while a map pivot is -1 (map edge)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:22:53Z",
-  "updated": "2026-11-30T08:22:53Z",
+  "updated": "2026-11-30T08:30:13Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "840d49e0"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0391"
     ]
   },
-  "body": "CMapData::set_owner refuses everything while either pivot is -1, which a player at x 18 or y 16 reaches legitimately (the pivot is negative whenever x is below 19 or y below 17). So players and monsters near a map's west or north edge may not appear. Read by the HH-0391 editor; not seen live; the same before HH-0391.\n\n**Done when:** -1 means 'not loaded' only, or the refusal is shown not to happen; built on both platforms, reviewed, seen live at an edge.\n"
+  "body": "CMapData::set_owner refuses everything while either pivot is -1, which a player at x 18 or y 16 reaches legitimately (the pivot is negative whenever x is below 19 or y below 17). So players and monsters near a map's west or north edge may not appear. Read by the HH-0391 editor; not seen live; the same before HH-0391.\n\n**Done when:** -1 means 'not loaded' only, or the refusal is shown not to happen; built on both platforms, reviewed, seen live at an edge.\n\n**Committed, 2026-11-30 (pm):** 840d49e0. Opus review PASS. The old refusal needed x = 18 or y = 16 exactly, and CMap::get_moveable refuses anything below 20, so it was reachable only through get_empty_position's fallback initial point; a live edge test needs a forced position. Windows client Debug built by the editor; Linux pending; not run live.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T08:28:15Z",
+      "body": "2026-11-30 (editor, checkpoint d276fee4). The refusal is real: pivot = player - (19, 17), so it is -1 at x 18 or y 16, and staged maps have walkable tiles there (measured over the .amd files: cath, cityhall, gldhall, gshop, wrhus, wzdtwr, arewrhus, elvwrhus and their variants; fightzone5-8 and godh too).\n- \"Not loaded\" was written as -1 by init() only and read by set_owner only. It is now CMapData::m_loaded: cleared by init(), set by the new set_pivot(), which the init handler calls. 2.20 (bSetOwner, MapData.cpp:900) and 3.82 (1275) hold the same test, so the fault is original.\n- A second use of -1 had to be fixed with it: tile (-1, -1) means \"no tile\" (every leave; Attack, Magic and Damage carry no pos, and Damage is placed by tile). Where both pivots are -1 or less, the window holds cell (-1, -1): a leave placed a nameless owner there instead of removing, and a Damage update moved the struck entity there. This was already so at pivots below -1; removing the refusal would have added pivot -1. set_owner no longer reads (-1, -1) as a tile.\nNot verified: live at an edge; Linux. Windows client Debug built, 0 errors, no compiler warnings.\nLive check: warehouse or cathedral, player at x 18 and at y 16 (others visible), then x <= 18 and y <= 16 (hit a monster or player, and let one leave the view)."
+    }
+  ]
 }

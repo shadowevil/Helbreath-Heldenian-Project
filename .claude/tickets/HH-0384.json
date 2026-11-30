@@ -1,7 +1,7 @@
 {
   "id": "HH-0384",
   "summary": "Dialog text leftovers after HH-0369: scaled-UI margin, dropdown hint, field and Bitmap1 text",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T06:18:28Z",
-  "updated": "2026-11-30T06:18:28Z",
+  "updated": "2026-11-30T08:29:01Z",
   "links": {
     "commits": [],
     "files": [],

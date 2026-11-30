@@ -1,0 +1,24 @@
+{
+  "id": "HH-0394",
+  "summary": "compose_init_map_data reads and writes tiles outside the map for an edge position",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T08:30:13Z",
+  "updated": "2026-11-30T08:30:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0393"
+    ]
+  },
+  "body": "server/map_data_compose.cpp:203 (as of 2026-11-30) uses m_tile + (sX+ix) + (sY+iy) * size_x with ix 0..24, iy 0..18, sX = x-12, sY = y-9 and no bounds test (HH-0392 review, by reading): before the array for y < 9 (or y = 9 with x < 12), past it for y > size_y-10 (or y = size_y-10 with x > size_x-13), and the wrong row for other x near the edge. Not only reads: lines 213-240 write m_owner and m_dead_owner through the pointer and dereference m_item[0]. Callers (init_data.cpp:288, server_command.cpp:240, teleport_handler.cpp:403) run get_empty_position first, so positions are 20..size-21 and safe, except its fallback at map.cpp:804 (an untested initial point). compose_move_map_data:355 has the same expression, kept in range by get_moveable.\n\n**Done when:** both compose loops skip cells outside the map, the initial points of every map are checked against the range, built on both platforms, reviewed.\n"
+}
