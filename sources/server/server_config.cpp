@@ -851,11 +851,6 @@ void send_server_config_update(CGame& game)
 	hb::logger::log("Server config update pushed to {} client(s)", count);
 }
 
-} // namespace hb::server::config
-
-namespace hb::server::config
-{
-
 void apply_server_config(CGame& game, const hb::server::config::server_config& cfg)
 {
 	game.m_primary_drop_rate = cfg.drop_rates.primary;

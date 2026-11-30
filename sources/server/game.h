@@ -306,7 +306,6 @@ public:
 
 	
 	void client_common_handler(int client_h, char* data, std::size_t msg_size);
-	void msg_process();
 	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
 	/// <summary>Runs the game logic tick; EventLoop calls it directly every 300ms.</summary>
 	/// <tags>game loop, tick, event loop</tags>

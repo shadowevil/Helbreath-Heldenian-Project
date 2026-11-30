@@ -1582,7 +1582,7 @@ bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
 				tY = m_game->m_npc_list[attacker_h]->m_y;
 				if ((tX < 0) || (tX >= m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x) ||
 					(tY < 0) || (tY >= m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_y)) return 0;
-				tile =(class CTile*)(m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x);
+				tile = (class CTile*)(m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x);
 				if (tile == 0) return 0;
 				if (tile->m_occupy_status != 0) {
 					if (tile->m_occupy_status < 0) {

@@ -2,6 +2,32 @@
 #include "game.h"
 #include <cstddef>
 #include <cstdint>
+#include "network_msg.h"
+#include "client.h"
+#include "login_server.h"
+#include "item_manager.h"
+#include "war_manager.h"
+#include "magic_manager.h"
+#include "skill_manager.h"
+#include "delay_event_manager.h"
+#include "teleport_handler.h"
+#include "player_session.h"
+#include "player_progression.h"
+#include "init_data.h"
+#include "config_distribution.h"
+#include "connection_monitor.h"
+#include "chat_handler.h"
+#include "shop_handler.h"
+#include "packet_guard.h"
+#include "action/action_pipeline.h"
+#include "time_utils.h"
+#include "refusal_log.h"
+#include "log.h"
+#include "server_log_channels.h"
+#include "net_messages.h"
+#include "packet/shared_packets.h"
+#include <chrono>
+#include <cstring>
 
 namespace hb::server::msg_dispatch
 {
@@ -14,6 +40,281 @@ bool put_msg_queue(CGame& game, char cFrom, char* data, size_t msg_size, int ind
 bool get_msg_queue(CGame& game, char* pFrom, char* data, size_t* msg_size, int* index, char* key, std::uint64_t* connection_id)
 {
 	return game.m_msgQueue.pop(pFrom, data, msg_size, index, key, connection_id);
+}
+
+} // namespace hb::server::msg_dispatch
+
+namespace hb::server::msg_dispatch
+{
+
+using namespace hb::shared::net;
+using namespace hb::server::net;
+using namespace hb::server::msg;
+using namespace hb::server::config;
+using namespace hb::shared::action;
+using namespace hb::shared::direction;
+using namespace hb::shared::item;
+using hb::log_channel;
+
+/// <summary>Caps the pre-init-data refusal warnings a peer can force on the game port.</summary>
+static hb::server::refusal_log_limiter pre_init_data_refusal_log;
+
+/// <summary>Handles one message from a game client: the stale-slot, header, init-data and message-id checks, then its handler.</summary>
+static void process_client_message(CGame& game, int client_h, char* data, size_t msg_size, char key, std::uint64_t connection_id, uint32_t time)
+{
+	// Sent by an earlier connection whose slot a new client now holds (HH-0180): drop it before it touches
+	// the new client, its timeout tracking included
+	if (game.m_client_list[client_h] == nullptr || game.m_client_list[client_h]->m_connection_id != connection_id) return;
+
+	game.m_client_list[client_h]->m_time = time;
+
+	// data is always m_msg_buffer, so only the received size tells a real header from the previous message's
+	// bytes still in the buffer: a message with an empty body arrives with size 0 (HH-0210)
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	if (!header)
+	{
+		game.m_client_list[client_h]->m_last_msg_id = 0;
+		game.m_client_list[client_h]->m_last_msg_size = msg_size;
+		hb::server::packet_guard::refuse_short_packet(game, client_h, data, msg_size, sizeof(hb::net::PacketHeader));
+		return;
+	}
+
+	game.m_client_list[client_h]->m_last_msg_id = header->msg_id;
+	game.m_client_list[client_h]->m_last_msg_time = time;
+	game.m_client_list[client_h]->m_last_msg_size = msg_size;
+
+	// Update AFK activity timer for all messages except keepalive and chat
+	// (chat is handled separately in chat_msg_handler to exclude whispers)
+	if (header->msg_id != MsgId::CommandCheckConnection && header->msg_id != MsgId::RequestServerTime
+		&& header->msg_id != MsgId::CommandChatMsg) {
+		game.m_client_list[client_h]->m_afk_activity_time = time;
+	}
+
+	// Gameplay waits for init data (HH-0281): until request_init_data_handler has run, the crusade and
+	// Heldenian state, construction points and map position are those loaded from the database. The honest
+	// client sends nothing else before ResponseInitData, so a refusal is dropped and logged, capped.
+	if (!game.m_client_list[client_h]->m_is_init_data_sent && !hb::server::login::allowed_before_init_data(header->msg_id))
+	{
+		const hb::server::refusal_log_limiter::verdict logged =
+			pre_init_data_refusal_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+			hb::logger::warn<log_channel::security>("{} further pre-init-data message(s) not logged", logged.suppressed);
+		if (logged.log)
+			hb::logger::warn<log_channel::security>("Message before init data dropped: 0x{:X} IP={} player={}",
+				header->msg_id, game.m_client_list[client_h]->m_ip_address,
+				hb::server::escape_log_text(game.m_client_list[client_h]->m_char_name));
+		return;
+	}
+
+	switch (header->msg_id) {
+
+	case MsgId::RequestAngel: // Angels by Snoopy...
+		game.m_item_manager->get_angel_handler(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestResurrectAnswer:
+	{
+		const auto* req = game.packet_or_refuse<hb::net::PacketRequestAnswer>(client_h, data, msg_size);
+		if (req == nullptr) break;
+		hb::server::player_session::request_resurrect_player(game, client_h, req->accept != 0);
+		break;
+	}
+
+	case MsgId::RequestSellItemList:
+		game.m_item_manager->request_sell_item_list_handler(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestRestart:
+		hb::server::player_session::request_restart_handler(game, client_h);
+		break;
+
+	case MsgId::RequestSetItemPos:
+		game.m_item_manager->set_item_pos(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestRetrieveItem:
+		game.m_item_manager->request_retrieve_item_handler(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestCivilRight:
+		hb::server::player_progression::request_civil_right_handler(game, client_h, data);
+		break;
+
+	case MsgId::RequestTeleport:
+		// A client tile teleport must follow an approved RequestTeleportAuth (its enemy-town, force-recall,
+		// tile and level tests) on the same tile (HH-0274). Server-made teleports call the handler directly.
+		if (!hb::server::teleport_handler::claim_teleport_approval(game.m_client_list[client_h])) break;
+		hb::server::teleport_handler::request_teleport_handler(game, client_h, data);
+		break;
+
+	case MsgId::RequestTeleportAuth:
+		hb::server::teleport_handler::request_teleport_auth_handler(game, client_h, data);
+		break;
+
+	case MsgId::RequestInitPlayer:
+		hb::server::login::request_init_player_handler(game, client_h, data, key, msg_size);
+		break;
+
+	case MsgId::RequestInitData:
+		if (game.m_client_list[client_h] == nullptr) break;
+		if (game.m_client_list[client_h]->m_is_client_connected) {
+			hb::logger::error("Client '{}' connection closed, sniffer suspected", game.m_client_list[client_h]->m_char_name);
+			game.m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
+			g_login->local_save_player_data(client_h);
+			if ((time - game.m_game_time_2) > 3000) { // 3 segs
+				game.m_client_list[client_h]->m_is_client_connected = false;
+				game.delete_client(client_h, true, true, true, true);
+			}
+			break;
+		}
+		else {
+			game.m_client_list[client_h]->m_is_client_connected = true;
+			hb::server::init_data::request_init_data_handler(game, client_h, data, key, msg_size);
+		}
+		break;
+
+	case MsgId::CommandCommon:
+		game.client_common_handler(client_h, data, msg_size);
+		break;
+
+	case MsgId::CommandMotion:
+		hb::server::action::client_motion_handler(game, client_h, data, msg_size);
+		break;
+
+	case MsgId::CommandCheckConnection:
+		// Ping response already sent from I/O thread for accurate latency.
+		// Still run handler for speedhack detection (skip duplicate send).
+		hb::server::connection_monitor::check_connection_handler(game, client_h, data, msg_size, true);
+		break;
+
+	case MsgId::RequestServerTime:
+		// Answered from the I/O thread; nothing left to do here.
+		break;
+
+	case MsgId::CommandChatMsg:
+		hb::server::chat_handler::chat_msg_handler(game, client_h, data, msg_size);
+		break;
+
+	case MsgId::LevelUpSettings:
+		hb::server::player_progression::level_up_settings_handler(game, client_h, data, msg_size);
+		break;
+
+	case MsgId::StateChangePoint:
+		hb::server::player_progression::state_change_handler(game, client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestHeldenianTpList:
+		game.m_war_manager->request_heldenian_teleport(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestTeleportList:
+		// The city hall teleport menu asks for its list (HH-0280).
+		game.m_teleport_list_manager.request_teleport_list_handler(client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestChargedTeleport:
+		game.m_teleport_list_manager.request_charged_teleport_handler(client_h, data, msg_size);
+		break;
+
+	case MSGID_REQUEST_SHOP_CONTENTS:
+		hb::server::shop_handler::request_shop_contents_handler(game, client_h, data, msg_size);
+		break;
+
+	case MsgId::RequestConfigData:
+	{
+		const auto* reqPkt = game.packet_or_refuse<hb::net::PacketRequestConfigData>(client_h, data, msg_size);
+		if (!reqPkt) break;
+		if (time - game.m_client_list[client_h]->m_last_config_request_time < 30000) break;
+		game.m_client_list[client_h]->m_last_config_request_time = time;
+		if (reqPkt->requestItems)   game.m_item_manager->send_client_item_configs(client_h);
+		if (reqPkt->requestMagic)   game.m_magic_manager->send_client_magic_configs(client_h);
+		if (reqPkt->requestSkills)  game.m_skill_manager->send_client_skill_configs(client_h);
+		if (reqPkt->requestNpcs)    hb::server::config_distribution::send_client_npc_configs(game, client_h);
+		if (reqPkt->requestMaps)    hb::server::config_distribution::send_client_map_configs(game, client_h);
+		if (reqPkt->requestBalance) hb::server::config_distribution::send_client_balance_config(game, client_h);
+		if (reqPkt->requestColorPalette) hb::server::config_distribution::send_client_color_palette(game, client_h);
+		if (reqPkt->requestAttributeTypes) hb::server::config_distribution::send_client_attribute_types(game, client_h);
+	}
+	break;
+
+	default:
+		hb::server::packet_guard::log_unknown_message(game, client_h, header->msg_id);
+		break;
+	}
+}
+
+/// <summary>Handles one message from a login connection and closes that connection after it.</summary>
+static void process_login_message(CGame& game, int client_h, char* data, size_t msg_size, std::uint64_t connection_id)
+{
+	// Sent by an earlier login connection whose slot a new one now holds (HH-0190): drop it, and do not
+	// delete the new client below
+	if (client_h < 0 || client_h >= MaxClientLoginSock || game._lclients[client_h] == nullptr ||
+		game._lclients[client_h]->connection_id != connection_id) return;
+
+	// As for a game client: the received size, not the buffer, says whether a header arrived (HH-0210). A
+	// headerless message is not handled, but its connection is closed as every login message's is.
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	if (!header)
+	{
+		g_login->refuse_short_request(client_h, "header", msg_size, sizeof(hb::net::PacketHeader));
+		hb::server::login::delete_login_client(game, client_h);
+		return;
+	}
+
+	switch (header->msg_id) {
+	case MsgId::RequestCreateNewAccount:
+		g_login->create_new_account(client_h, data, msg_size);
+		break;
+	case MsgId::request_login:
+		g_login->request_login(client_h, data, msg_size);
+		break;
+	case MsgId::RequestCreateNewCharacter: //message from client
+		g_login->response_character(client_h, data, msg_size);
+		break;
+	case MsgId::RequestDeleteCharacter:
+		g_login->delete_character(client_h, data, msg_size);
+		break;
+	case MsgId::RequestChangePassword:
+		g_login->change_password(client_h, data, msg_size);
+		break;
+	case MsgId::request_enter_game:
+		g_login->request_enter_game(client_h, data, msg_size);
+		break;
+	default:
+		hb::logger::log("Unknown login message: 0x{:X}, disconnecting client", header->msg_id);
+		break;
+	}
+	hb::server::login::delete_login_client(game, client_h);
+}
+
+void msg_process(CGame& game)
+{
+	char* data, cFrom, key;
+	size_t    msg_size;
+	int      client_h;
+	std::uint64_t connection_id;
+	uint32_t time = GameClock::GetTimeMS();
+
+	std::memset(game.m_msg_buffer, 0, hb::shared::limits::MsgBufferSize + 1);
+	data = (char*)game.m_msg_buffer;
+
+	game.m_cur_msgs = 0;
+	while (hb::server::msg_dispatch::get_msg_queue(game, &cFrom, data, &msg_size, &client_h, &key, &connection_id)) {
+
+		game.m_cur_msgs++;
+		if (game.m_cur_msgs > game.m_max_msgs) game.m_max_msgs = game.m_cur_msgs;
+
+		switch (cFrom) {
+		case Source::Client:
+			process_client_message(game, client_h, data, msg_size, key, connection_id, time);
+			break;
+
+		case Source::LogServer:
+			process_login_message(game, client_h, data, msg_size, connection_id);
+			break;
+		}
+
+	}
 }
 
 } // namespace hb::server::msg_dispatch

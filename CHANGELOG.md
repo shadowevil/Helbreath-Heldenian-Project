@@ -652,3 +652,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: a login refusal during a server change is shown and returns to the main menu (HH-0400).
 - Client: on_timer is a short sequence of named functions in their subsystems (HH-0346).
 - Client: Escape on the connecting and waiting overlays in game returns to the main menu (HH-0401).
+- Server: msg_process moved to msg_dispatch and split into client and login message functions (HH-0356).

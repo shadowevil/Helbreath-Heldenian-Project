@@ -219,11 +219,6 @@ void reprocess_online_player(CGame& game, int client_h);
 
 void send_server_config_update(CGame& game);
 
-} // namespace hb::server::config
-
-namespace hb::server::config
-{
-
 void apply_server_config(CGame& game, const hb::server::config::server_config& cfg);
 
 /// <summary>Takes the config loaded at boot (wmain); init() applies it.</summary>
