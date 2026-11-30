@@ -1,6 +1,6 @@
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 0, 222, 17);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 1, 235, 30);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 2, 236, 58);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 1, 229, 30);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 2, 229, 58);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 3, 231, 78);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 4, 234, 224);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 5, 224, 234);
@@ -8,7 +8,7 @@ INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('are
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 7, 97, 228);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 8, 60, 229);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 9, 33, 236);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 10, 11, 223);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 10, 19, 223);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 11, 18, 190);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 12, 21, 164);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('arefarm', 13, 15, 149);
@@ -58,13 +58,13 @@ INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('bis
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('bisle', 13, 187, 202);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('bisle', 14, 35, 40);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('bisle', 15, 34, 39);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 0, 235, 151);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 1, 236, 175);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 2, 236, 187);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 3, 238, 202);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 0, 227, 153);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 1, 230, 176);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 2, 231, 183);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 3, 229, 202);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 4, 234, 216);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 5, 234, 230);
-INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 6, 220, 237);
+INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 6, 220, 231);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 7, 206, 235);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 8, 13, 114);
 INSERT INTO "map_fish_points" ("map_name", "point_index", "x", "y") VALUES ('elvfarm', 9, 16, 87);

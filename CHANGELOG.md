@@ -585,3 +585,4 @@ Potion recipes make the Health, Mana and Revitalizing potions they name, and the
 The Elvine crusade start text addresses Elvine's soldiers, and non-citizens see the 2.20 neutral crusade text again (HH-0314).
 A crusade text replaces an already open text window; the agent bridge reports reopened and map-change-closed windows (HH-0318, HH-0321).
 Items merged into a stack are freed instead of leaking (HH-0322).
+Bars, coals and wares no longer stack, as in the original, so crafted ones keep their own purity and durability (HH-0317); farm fish points sit on fishing water (HH-0313).
