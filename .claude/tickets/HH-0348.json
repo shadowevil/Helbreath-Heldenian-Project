@@ -1,7 +1,7 @@
 {
   "id": "HH-0348",
   "summary": "d-090 client waves C1-C11: move client game.cpp functions to their subsystems",
-  "status": "in_progress",
+  "status": "open",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -9,16 +9,25 @@
     2,
     3
   ],
-  "author": "pm",
+  "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-11-30T02:55:00Z",
+  "updated": "2026-11-30T03:15:08Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "4d45c70d"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0333"
     ]
   },
-  "body": "HH-0333 waves C1-C11 (client game.cpp, d-090; folded d-091/d-092 work per the table): journal, player stats, camera, teleport, hotkeys, event/combat handlers, audio, text content, inventory, aura.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n"
+  "body": "HH-0333 waves C1-C11 (client game.cpp, d-090; folded d-091/d-092 work per the table): journal, player stats, camera, teleport, hotkeys, event/combat handlers, audio, text content, inventory, aura.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** 4d45c70d: C1, C3, C4, C6, C9 and has_item_with_sub_type of C10. Review PASS (bodies compared independently). Review nits left: possibly unneeded using at network_messages_events.cpp:12, a double blank line in inventory_manager.h, a duplicated doc comment in teleport_manager. Left: C2, C7, C8, is_item_on_hand (wait for HH-0323's dialog files), C5 and C11 (design choice). Not run live.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T03:12:21Z",
+      "body": "2026-11-29 (client editor), uncommitted, Windows and Linux client builds verified:\nMoved (pure moves, proof script compares HEAD body with new body ignoring whitespace and the declared qualifier/member-access changes: all PASS):\n- C1 journal_note_packet -> agent_journal.cpp (in the hb::client namespace).\n- C3 set_camera_shaking_effect -> CCamera (callers effect_add.cpp, effect_update.cpp use m_game->m_Camera).\n- C4 request_teleport_and_wait_data -> teleport_manager.\n- C6 common_event_handler -> NetworkMessageHandlers::common_event_handler(CGame*, ...) in network_messages_events.cpp (declared in network_message_manager.h).\n- C9 set_ilusion_effect -> NetworkMessageHandlers::set_ilusion_effect(CGame*, ...) in network_messages_combat.cpp.\n- C10 (part) has_item_with_sub_type -> inventory_manager.\nNot done:\n- C2 get_level_exp: callers in dialog_box_character.cpp, dialog_box_hud_panel.cpp (another editor's files).\n- C5 handle_key_up/down: they are screen dispatchers, not hotkeys; HotkeyManager already has same-named methods with another job, and handle_key_down calls CGame::create_screen_shot. Needs a design decision.\n- C7 start_bgm: caller dialog_box_sys_menu.cpp.\n- C8 text content (3 fns): callers dialog_box_text.cpp, dialog_box_npc_talk.cpp.\n- C10 is_item_on_hand: caller dialog_box_inventory.cpp.\n- C11 aura (3 fns): the target CPlayerRenderer lives in Screen_OnGame (on_game() can be null), and npc_renderer.cpp and map_data.cpp would call through it; needs a design decision on the home."
+    }
+  ]
 }
