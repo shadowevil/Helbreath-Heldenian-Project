@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:03:15Z",
-  "updated": "2026-11-30T07:03:15Z",
+  "updated": "2026-11-30T07:33:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0351"
     ]
   },
-  "body": "Seen by the HH-0350 and HH-0351 editor and kept as they were (by reading, 2026-11-30):\n\n- process_left_click calls get_owner(m_mcx, m_mcy - 1) before checking that the cursor is on a target.\n- point_command_handler dereferences m_item_list[m_point_command_type] without a null check.\n- cache_process_color_palette has an unused lastEntryId and a hard-coded 7000 page size; ensure_config_loaded has an unused configNames.\n- cache_process_npc_config has an empty if/else after finalize_and_save.\n- draw_new_dialog_box indexes m_sprite with a plain char.\n- (char*) literal casts at two set_top_msg sites (game.cpp:1234 and network_messages_player.cpp).\n\n**Done when:** each is fixed or shown harmless; built on both platforms, reviewed.\n"
+  "body": "Seen by the HH-0350 and HH-0351 editor and kept as they were (by reading, 2026-11-30):\n\n- process_left_click calls get_owner(m_mcx, m_mcy - 1) before checking that the cursor is on a target.\n- point_command_handler dereferences m_item_list[m_point_command_type] without a null check.\n- cache_process_color_palette has an unused lastEntryId and a hard-coded 7000 page size; ensure_config_loaded has an unused configNames.\n- cache_process_npc_config has an empty if/else after finalize_and_save.\n- draw_new_dialog_box indexes m_sprite with a plain char.\n- (char*) literal casts at two set_top_msg sites (game.cpp:1234 and network_messages_player.cpp).\n\n**Done when:** each is fixed or shown harmless; built on both platforms, reviewed.\n\n**Added, 2026-11-30 (HH-0351):** item_drop_history's 20 < m_item_drop_cnt branch sits inside <= 20 and never runs (it would write index -1); the magic and item config caches have empty if/else on finalize_and_save, so a failed save is silent; common_types.h colour comments still name game.cpp.\n"
 }

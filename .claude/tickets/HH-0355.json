@@ -1,7 +1,7 @@
 {
   "id": "HH-0355",
   "summary": "d-090 server waves S23-S31: move server game.cpp functions to their subsystems",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:13Z",
-  "updated": "2026-11-30T06:57:41Z",
+  "updated": "2026-11-30T07:10:49Z",
   "links": {
     "commits": [],
     "files": [],

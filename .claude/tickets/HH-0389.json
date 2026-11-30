@@ -1,0 +1,24 @@
+{
+  "id": "HH-0389",
+  "summary": "Client indexes bank, item and spell lists with unchecked values",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:33:45Z",
+  "updated": "2026-11-30T07:33:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0351"
+    ]
+  },
+  "body": "Read in the HH-0351 review, older than the moves:\n\n- network_messages_items.cpp retrieve_item_handler: bank_item_index and item_index are wire values held in char and index m_bank_list and m_item_list with no bounds check.\n- use_shortcut (magic_casting_system.cpp) indexes m_magic_cfg_list[m_short_cut[num] - 100], and execute_cast (action/action_handlers.cpp) indexes m_magic_cfg_list[m_casting_magic_type]; both dereference without a range or null check.\n\n**Done when:** each index is checked before use; built on both platforms, reviewed.\n"
+}
