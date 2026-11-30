@@ -114,6 +114,7 @@ void Screen_OnGame::on_initialize()
     m_game->m_config_request_time = 0;
     m_game->m_init_data_ready = false;
     m_game->m_configs_ready = false;
+    m_game->m_is_server_changing = false;
 
     CursorTarget::reset_selection_click_time();
 
@@ -233,7 +234,9 @@ void Screen_OnGame::on_initialize()
         hb::client::start_bgm(m_game);
 
     // Connect to the game server. The player and dialog boxes are ready to
-    // handle any responses the server sends back.
+    // handle any responses the server sends back. The link retries a failed connect without end, so Connecting
+    // (whose Escape cancels it) stays up until the link is; connection_establish_handler then replaces it.
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
     hb::client::connect_to_game_server(m_game);
 }
 
