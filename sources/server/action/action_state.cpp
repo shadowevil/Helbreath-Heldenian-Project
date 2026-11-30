@@ -6,19 +6,16 @@
 namespace hb::server::action
 {
 
-namespace
+/// <summary>Returns the signed distance from from to to on the wrapping 32-bit server clock: positive when to is later.</summary>
+constexpr int32_t clock_ahead(uint32_t to, uint32_t from)
 {
-	/// <summary>Returns the signed distance from from to to on the wrapping 32-bit server clock: positive when to is later.</summary>
-	constexpr int32_t clock_ahead(uint32_t to, uint32_t from)
-	{
-		return static_cast<int32_t>(to - from);
-	}
+	return static_cast<int32_t>(to - from);
+}
 
-	/// <summary>Returns a direction mask (bit d-1 is direction d) plus every direction turned half way round.</summary>
-	constexpr uint8_t with_reverse(uint8_t dirs)
-	{
-		return static_cast<uint8_t>(dirs | (dirs << 4) | (dirs >> 4));
-	}
+/// <summary>Returns a direction mask (bit d-1 is direction d) plus every direction turned half way round.</summary>
+constexpr uint8_t with_reverse(uint8_t dirs)
+{
+	return static_cast<uint8_t>(dirs | (dirs << 4) | (dirs >> 4));
 }
 
 uint32_t action_state::debt_ms(uint32_t now) const

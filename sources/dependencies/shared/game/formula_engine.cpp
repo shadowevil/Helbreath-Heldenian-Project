@@ -14,9 +14,6 @@ namespace hb::shared
 // Tokenizer
 // ============================================================================
 
-namespace
-{
-
 enum class token_type { number, identifier, plus, minus, star, slash, lparen, rparen, comma, end };
 
 struct token
@@ -257,8 +254,6 @@ bool read_val(const uint8_t*& ptr, size_t& remaining, T& out)
 	remaining -= sizeof(T);
 	return true;
 }
-
-} // anonymous namespace
 
 // ============================================================================
 // formula_engine implementation

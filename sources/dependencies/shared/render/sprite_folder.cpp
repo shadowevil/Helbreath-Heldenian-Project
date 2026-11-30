@@ -10,8 +10,6 @@
 
 namespace hb::shared::sprite {
 
-namespace {
-
 using json = nlohmann::json;
 
 // Largest accepted sprite art_scale (image pixels per logical pixel)
@@ -260,8 +258,6 @@ private:
 	bool m_have_frames = false;
 	bool m_have_sprites = false;
 };
-
-} // namespace
 
 std::vector<uint8_t> read_file_bytes(const std::string& path)
 {

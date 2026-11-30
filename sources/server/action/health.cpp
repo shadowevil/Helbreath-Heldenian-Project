@@ -8,55 +8,52 @@
 namespace hb::server::action::health
 {
 
-namespace
+/// <summary>Returns a pointer to the target's HP field, or nullptr when the target does not exist.</summary>
+int* hp_of(CGame& game, entity_ref target)
 {
-	/// <summary>Returns a pointer to the target's HP field, or nullptr when the target does not exist.</summary>
-	int* hp_of(CGame& game, entity_ref target)
+	switch (target.owner_type)
 	{
-		switch (target.owner_type)
+	case hb::shared::owner_class::Player:
+		if (target.handle <= 0 || target.handle >= hb::server::config::MaxClients)
 		{
-		case hb::shared::owner_class::Player:
-			if (target.handle <= 0 || target.handle >= hb::server::config::MaxClients)
-			{
-				return nullptr;
-			}
-			if (CClient* client = game.m_client_list[target.handle])
-			{
-				return &client->m_hp;
-			}
-			return nullptr;
-		case hb::shared::owner_class::Npc:
-			if (target.handle <= 0 || target.handle >= hb::server::config::MaxNpcs)
-			{
-				return nullptr;
-			}
-			if (CNpc* npc = game.m_npc_list[target.handle])
-			{
-				return &npc->m_hp;
-			}
-			return nullptr;
-		default:
 			return nullptr;
 		}
+		if (CClient* client = game.m_client_list[target.handle])
+		{
+			return &client->m_hp;
+		}
+		return nullptr;
+	case hb::shared::owner_class::Npc:
+		if (target.handle <= 0 || target.handle >= hb::server::config::MaxNpcs)
+		{
+			return nullptr;
+		}
+		if (CNpc* npc = game.m_npc_list[target.handle])
+		{
+			return &npc->m_hp;
+		}
+		return nullptr;
+	default:
+		return nullptr;
 	}
+}
 
-	/// <summary>True for the causes that take HP away; hit is reported for these when an entity dealt them.</summary>
-	constexpr bool is_damage(hp_cause::type cause)
+/// <summary>True for the causes that take HP away; hit is reported for these when an entity dealt them.</summary>
+constexpr bool is_damage(hp_cause::type cause)
+{
+	switch (cause)
 	{
-		switch (cause)
-		{
-		case hp_cause::attack:
-		case hp_cause::spell:
-		case hp_cause::poison:
-		case hp_cause::field:
-		case hp_cause::spike:
-		case hp_cause::meteor:
-		case hp_cause::item_curse:
-		case hp_cause::weapon_special:
-			return true;
-		default:
-			return false;
-		}
+	case hp_cause::attack:
+	case hp_cause::spell:
+	case hp_cause::poison:
+	case hp_cause::field:
+	case hp_cause::spike:
+	case hp_cause::meteor:
+	case hp_cause::item_curse:
+	case hp_cause::weapon_special:
+		return true;
+	default:
+		return false;
 	}
 }
 

@@ -21,13 +21,17 @@ namespace MouseButton = hb::shared::input::MouseButton;
 namespace render = hb::shared::render;
 namespace window_mode = render::window_mode;
 
-namespace
+namespace hb::shared::render
 {
+    /// <summary>Returns the active renderer as the SFML renderer, or nullptr when none is set.</summary>
+    /// <tags>window, renderer</tags>
     SFMLRenderer* sfml_renderer()
     {
         return static_cast<SFMLRenderer*>(render::Renderer::get());
     }
 }
+
+using hb::shared::render::sfml_renderer;
 
 SFMLWindow::SFMLWindow()
     : m_handle{}

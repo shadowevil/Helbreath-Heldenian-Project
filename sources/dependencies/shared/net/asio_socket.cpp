@@ -21,15 +21,11 @@ using asio::ip::tcp;
 #ifdef DEF_CLAUDE_TESTING
 // traffic_tally - Debug traffic measurement (HH-0207)
 
-namespace {
-
 std::int64_t steady_second()
 {
 	return std::chrono::duration_cast<std::chrono::seconds>(
 		std::chrono::steady_clock::now().time_since_epoch()).count();
 }
-
-} // namespace
 
 traffic_totals& traffic_tally::current_totals()
 {

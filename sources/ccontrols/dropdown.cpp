@@ -4,16 +4,12 @@
 
 namespace cc {
 
-namespace {
-
 constexpr int wheel_notch = 120;
 
 bool edge(bool now, bool before)
 {
 	return now && !before;
 }
-
-} // namespace
 
 dropdown::dropdown(int id, rect local_bounds, std::vector<std::string> options, int selected)
 	: button(id, local_bounds)

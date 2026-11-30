@@ -305,9 +305,6 @@ void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, const char* te
                               sf::Vector2f{x - base_x, y - base_y} + output_shift(dx, dy));
 }
 
-namespace
-{
-
 /// <summary>The glyph coverage of a UTF-8 text as the alpha of an image: the ink box plus pad pixels on every side.</summary>
 /// <tags>glyph, coverage, mask, shadow</tags>
 /// <returns>White glyphs onto transparent black at whole pixels (the union of the glyphs' coverage). False when the
@@ -361,8 +358,6 @@ void filter_plane(std::vector<float>& plane, unsigned int width, unsigned int he
     }
     plane.swap(out);
 }
-
-} // namespace
 
 hb::shared::render::ITexture* SFMLTextRenderer::bake_run(const char* text, const text_run& run,
                                                          const hb::shared::render::Color& color, int pad)
@@ -444,9 +439,6 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(const char* text, cons
     return new SFMLTexture(image, true);
 }
 
-namespace
-{
-
 // The 1:1 masks are point-sampled from the glyphs rasterised at this many times the face's pixel size:
 // odd, so every logical pixel's block has a centre texel, and large, so the auto-hinter SFML forces
 // (FT_LOAD_FORCE_AUTOHINT) moves an edge by well under a logical pixel
@@ -512,8 +504,6 @@ void append_quad(sf::VertexArray& quads, sf::FloatRect dest, sf::FloatRect src, 
     for (const sf::Vertex& v : corners)
         quads.append(v);
 }
-
-} // namespace
 
 int SFMLTextRenderer::load_pixel_face(const char* path, int pixel_size)
 {

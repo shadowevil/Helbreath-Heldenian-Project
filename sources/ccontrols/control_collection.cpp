@@ -7,8 +7,6 @@
 
 namespace cc {
 
-namespace {
-
 /// <summary>Puts the mouse off every control (as the client's suppressed input) with its buttons up.</summary>
 /// <tags>input masking, dropdown, overlay</tags>
 void mask_mouse(input_state& in)
@@ -18,8 +16,6 @@ void mask_mouse(input_state& in)
 	in.mouse_left_down = false;
 	in.mouse_right_down = false;
 }
-
-} // namespace
 
 control_collection::control_collection()
 	: m_root(0, {0, 0, 0, 0})

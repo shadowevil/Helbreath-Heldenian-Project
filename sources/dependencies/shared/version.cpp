@@ -21,98 +21,95 @@
 
 namespace hb::shared::version
 {
-	namespace
-	{
-		// The Build ID rides as (high << 16) | low.
-		constexpr unsigned build_id_half_bits = 16;
-		constexpr std::uint32_t build_id_half_mask = 0xffffu;
-		constexpr unsigned bits_per_byte = 8;
+	// The Build ID rides as (high << 16) | low.
+	constexpr unsigned build_id_half_bits = 16;
+	constexpr std::uint32_t build_id_half_mask = 0xffffu;
+	constexpr unsigned bits_per_byte = 8;
 
-		static_assert(generated::build_id_high <= build_id_half_mask && generated::build_id_low <= build_id_half_mask,
-			"build_id_generated.h holds an out-of-range Build ID half");
-		// TEST and PROD binaries always enforce the build gate (gen_build_id.py also refuses non-Release)
-		static_assert(generated::channel_id == static_cast<int>(channel::dev) || build_gate_enforced,
-			"a TEST or PROD build must be a Release (NDEBUG) build");
+	static_assert(generated::build_id_high <= build_id_half_mask && generated::build_id_low <= build_id_half_mask,
+		"build_id_generated.h holds an out-of-range Build ID half");
+	// TEST and PROD binaries always enforce the build gate (gen_build_id.py also refuses non-Release)
+	static_assert(generated::channel_id == static_cast<int>(channel::dev) || build_gate_enforced,
+		"a TEST or PROD build must be a Release (NDEBUG) build");
 #ifdef NDEBUG
-		static_assert(generated::release_seed != 0, "release_seed_generated.h holds no seed");
-		static_assert(generated::release_seed_channel_id == generated::channel_id,
-			"the release seed belongs to another channel");
+	static_assert(generated::release_seed != 0, "release_seed_generated.h holds no seed");
+	static_assert(generated::release_seed_channel_id == generated::channel_id,
+		"the release seed belongs to another channel");
 #endif
 
-		/// <summary>Every displayed form is fixed for the life of the process, so each is built once.</summary>
-		/// <tags>version display, startup cache</tags>
-		struct version_text
-		{
-			std::string release;
-			std::string full;
-			std::string player_version;
-		};
+	/// <summary>Every displayed form is fixed for the life of the process, so each is built once.</summary>
+	/// <tags>version display, startup cache</tags>
+	struct version_text
+	{
+		std::string release;
+		std::string full;
+		std::string player_version;
+	};
 
-		std::string_view maturity_suffix(maturity value)
+	std::string_view maturity_suffix(maturity value)
+	{
+		switch (value)
 		{
-			switch (value)
-			{
-			case maturity::alpha:
-				return "-alpha";
-			case maturity::beta:
-				return "-beta";
-			case maturity::stable:
-			default:
-				return "";
-			}
+		case maturity::alpha:
+			return "-alpha";
+		case maturity::beta:
+			return "-beta";
+		case maturity::stable:
+		default:
+			return "";
 		}
+	}
 
-		std::string build_id_text()
+	std::string build_id_text()
+	{
+		return std::format("{}+{}", generated::build_id_high, generated::build_id_low);
+	}
+
+	version_text build_text(component which)
+	{
+		const release& assigned = release_of(which);
+
+		version_text value;
+		value.release = std::format("{}.{}.{}{}", assigned.major, assigned.minor, assigned.patch,
+			maturity_suffix(assigned.maturity));
+		// production drops its channel label; dev and test keep theirs so a non-production build can never
+		// be mistaken for one
+		value.full = build_channel() == channel::prod
+			? std::format("{}:{}", value.release, build_id_text())
+			: std::format("{}:{}.{}", value.release, generated::channel_label, build_id_text());
+		value.player_version = std::format("Version {}", value.release);
+		return value;
+	}
+
+	/// <summary>One entry per component, in enum order; only the release half differs between them.</summary>
+	const version_text& text(component which)
+	{
+		static const std::array<version_text, 3> texts{
+			build_text(component::client), build_text(component::server), build_text(component::sql)};
+		return texts[static_cast<std::size_t>(which)];
+	}
+
+	/// <summary>Appends `value` little-endian, `byte_count` bytes of it.</summary>
+	/// <tags>build proof, serialization, little-endian</tags>
+	void append_le(std::vector<std::uint8_t>& out, std::uint64_t value, std::size_t byte_count)
+	{
+		for (std::size_t index = 0; index < byte_count; ++index)
 		{
-			return std::format("{}+{}", generated::build_id_high, generated::build_id_low);
+			out.push_back(static_cast<std::uint8_t>(value >> (index * bits_per_byte)));
 		}
+	}
 
-		version_text build_text(component which)
+	/// <summary>Equal-time compare: the loop never stops early, so a forger learns nothing from how long a refusal took.</summary>
+	/// <tags>build proof, timing attack, constant time, login gate</tags>
+	bool proofs_equal(const build_proof& first, const build_proof& second)
+	{
+		std::uint8_t difference = 0;
+		for (std::size_t index = 0; index < build_proof_bytes; ++index)
 		{
-			const release& assigned = release_of(which);
-
-			version_text value;
-			value.release = std::format("{}.{}.{}{}", assigned.major, assigned.minor, assigned.patch,
-				maturity_suffix(assigned.maturity));
-			// production drops its channel label; dev and test keep theirs so a non-production build can never
-			// be mistaken for one
-			value.full = build_channel() == channel::prod
-				? std::format("{}:{}", value.release, build_id_text())
-				: std::format("{}:{}.{}", value.release, generated::channel_label, build_id_text());
-			value.player_version = std::format("Version {}", value.release);
-			return value;
+			difference |= static_cast<std::uint8_t>(first[index] ^ second[index]);
 		}
-
-		/// <summary>One entry per component, in enum order; only the release half differs between them.</summary>
-		const version_text& text(component which)
-		{
-			static const std::array<version_text, 3> texts{
-				build_text(component::client), build_text(component::server), build_text(component::sql)};
-			return texts[static_cast<std::size_t>(which)];
-		}
-
-		/// <summary>Appends `value` little-endian, `byte_count` bytes of it.</summary>
-		/// <tags>build proof, serialization, little-endian</tags>
-		void append_le(std::vector<std::uint8_t>& out, std::uint64_t value, std::size_t byte_count)
-		{
-			for (std::size_t index = 0; index < byte_count; ++index)
-			{
-				out.push_back(static_cast<std::uint8_t>(value >> (index * bits_per_byte)));
-			}
-		}
-
-		/// <summary>Equal-time compare: the loop never stops early, so a forger learns nothing from how long a refusal took.</summary>
-		/// <tags>build proof, timing attack, constant time, login gate</tags>
-		bool proofs_equal(const build_proof& first, const build_proof& second)
-		{
-			std::uint8_t difference = 0;
-			for (std::size_t index = 0; index < build_proof_bytes; ++index)
-			{
-				difference |= static_cast<std::uint8_t>(first[index] ^ second[index]);
-			}
-			return difference == 0;
-		}
-	} // namespace
+		return difference == 0;
+	}
 
 	channel build_channel()
 	{
