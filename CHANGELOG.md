@@ -700,3 +700,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: a takeover saves the old session first and refuses the new login when that save fails (HH-0503).
 - Server: character settings that overflow or crash are refused at boot, level-ups stop at max_stat_value and every refusal corrects the client (HH-0454).
 - Build: TEST and PROD refuse while TESTER_ONLY is active (HH-0476).
+- Server: the config, init data and skill senders no longer use a client after deleting it (HH-0444).

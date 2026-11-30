@@ -127,6 +127,9 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	if (!color_palette_cache_valid) hb::server::config_distribution::send_client_color_palette(game, client_h);
 	if (!attribute_type_cache_valid) hb::server::config_distribution::send_client_attribute_types(game, client_h);
 
+	// A failed config send disconnects the client and frees its slot; the senders after it then send nothing
+	if (game.m_client_list[client_h] == nullptr) return;
+
 	writer.Reset();
 	auto* char_pkt = writer.Append<hb::net::PacketResponsePlayerCharacterContents>();
 	char_pkt->header.msg_id = MsgId::PlayerCharacterContents;
@@ -456,6 +459,8 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 
 	if ((game.m_is_apocalypse_mode) && (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_apocalypse_map)) {
 		hb::server::teleport_handler::request_teleport_handler(game, client_h, "1   ");
+		// A failed send in the teleport disconnects the client
+		if (game.m_client_list[client_h] == nullptr) return;
 	}
 
 	if (game.m_is_apocalypse_mode) {
@@ -467,11 +472,7 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 
 	hb::server::notice_manager::request_noticement_handler(game, client_h); // send noticement when log in
 
-	// The handler can lose the client on a failed send (send_client_npc_configs deletes it)
-	if (game.m_client_list[client_h] != nullptr)
-	{
-		game.m_client_list[client_h]->m_is_init_data_sent = true;
-	}
+	game.m_client_list[client_h]->m_is_init_data_sent = true;
 }
 
 } // namespace hb::server::init_data

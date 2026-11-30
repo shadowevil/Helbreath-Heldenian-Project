@@ -99,8 +99,6 @@ bool SkillManager::send_client_skill_configs(int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send skill configs: Client({}) Packet({})", client_h, packetIndex);
 			m_game->delete_client(client_h, true, true);
-			delete m_game->m_client_list[client_h];
-			m_game->m_client_list[client_h] = 0;
 			return false;
 		}
 

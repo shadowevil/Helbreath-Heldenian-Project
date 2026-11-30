@@ -97,8 +97,6 @@ bool send_client_npc_configs(CGame& game, int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send NPC configs: Client({}) Packet({})", client_h, packetIndex);
 			game.delete_client(client_h, true, true);
-			delete game.m_client_list[client_h];
-			game.m_client_list[client_h] = 0;
 			return false;
 		}
 
@@ -164,8 +162,6 @@ bool send_client_map_configs(CGame& game, int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send map configs: Client({}) Packet({})", client_h, packetIndex);
 			game.delete_client(client_h, true, true);
-			delete game.m_client_list[client_h];
-			game.m_client_list[client_h] = 0;
 			return false;
 		}
 
@@ -633,8 +629,6 @@ bool send_client_color_palette(CGame& game, int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send color palette: Client({})", client_h);
 			game.delete_client(client_h, true, true);
-			delete game.m_client_list[client_h];
-			game.m_client_list[client_h] = 0;
 			return false;
 		}
 
@@ -790,8 +784,6 @@ bool send_client_attribute_types(CGame& game, int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send attribute prefix types: Client({})", client_h);
 			game.delete_client(client_h, true, true);
-			delete game.m_client_list[client_h];
-			game.m_client_list[client_h] = 0;
 			return false;
 		}
 	}
@@ -826,8 +818,6 @@ bool send_client_attribute_types(CGame& game, int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send attribute secondary types: Client({})", client_h);
 			game.delete_client(client_h, true, true);
-			delete game.m_client_list[client_h];
-			game.m_client_list[client_h] = 0;
 			return false;
 		}
 	}
