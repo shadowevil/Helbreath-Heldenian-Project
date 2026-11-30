@@ -1,6 +1,6 @@
 {
   "id": "HH-0515",
-  "summary": "C:/Program Files/Git/come on an offline player reports success and does nothing",
+  "summary": "The come command on an offline player reports success and does nothing",
   "status": "open",
   "severity": "low",
   "owner_area": "server",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:26:44Z",
-  "updated": "2026-11-30T19:26:44Z",
+  "updated": "2026-11-30T19:27:03Z",
   "links": {
     "commits": [],
     "files": [],
