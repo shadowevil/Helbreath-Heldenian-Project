@@ -1,6 +1,8 @@
 #pragma once
 
 #include "control.h"
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <cstdint>
@@ -70,6 +72,8 @@ protected:
 	std::string m_allowed_chars;
 	int m_max_length;
 	bool m_hidden = false;
+	/// <summary>The text length in bytes at the moment a typed multi-byte character was refused for lack of room (masked box only); typing stays refused while the text is still this long.</summary>
+	std::optional<std::size_t> m_refused_length;
 	int m_cursor_pos = 0;
 	int m_selection_anchor = -1;
 	uint32_t m_last_activity_time = 0;

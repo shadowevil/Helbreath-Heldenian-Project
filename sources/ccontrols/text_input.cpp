@@ -15,7 +15,11 @@ int text_input::max_length() const { return m_max_length; }
 
 void text_input::set_character_filter(std::string_view allowed_chars) { m_allowed_chars = std::string(allowed_chars); }
 
-void text_input::set_hidden(bool hidden) { m_hidden = hidden; }
+void text_input::set_hidden(bool hidden)
+{
+	m_hidden = hidden;
+	m_refused_length.reset();
+}
 bool text_input::is_hidden() const { return m_hidden; }
 
 std::string text_input::display_text() const
@@ -89,9 +93,18 @@ void text_input::handle_char(uint32_t codepoint)
 		encoded += static_cast<char>(0x80 | (codepoint & 0x3F));
 	}
 
+	// A masked box shows one star per byte, so a dropped multi-byte character must not let later ones in
+	if (m_refused_length && *m_refused_length == m_text.size())
+		return;
+	m_refused_length.reset();
+
 	// Check length limit (in bytes, matching legacy behavior)
 	if (m_max_length > 0 && static_cast<int>(m_text.size() + encoded.size()) >= m_max_length)
+	{
+		if (m_hidden && encoded.size() > 1 && !m_text.empty())
+			m_refused_length = m_text.size();
 		return;
+	}
 
 	m_text.insert(m_cursor_pos, encoded);
 	m_cursor_pos += static_cast<int>(encoded.size());
@@ -110,6 +123,7 @@ void text_input::handle_backspace()
 
 	int prev = prev_char_boundary(m_cursor_pos);
 	m_text.erase(prev, m_cursor_pos - prev);
+	m_refused_length.reset();
 	m_cursor_pos = prev;
 	mark_activity();
 }
@@ -127,6 +141,7 @@ void text_input::handle_delete()
 
 	int next = next_char_boundary(m_cursor_pos);
 	m_text.erase(m_cursor_pos, next - m_cursor_pos);
+	m_refused_length.reset();
 	mark_activity();
 }
 
@@ -252,6 +267,7 @@ void text_input::delete_selection()
 	int start = selection_start();
 	int end = selection_end();
 	m_text.erase(start, end - start);
+	m_refused_length.reset();
 	m_cursor_pos = start;
 	clear_selection();
 	mark_activity();
@@ -261,11 +277,13 @@ void text_input::delete_selection()
 
 std::string text_input::copy() const
 {
+	if (m_hidden) return {};
 	return selected_text();
 }
 
 std::string text_input::cut()
 {
+	if (m_hidden) return {};
 	std::string result = selected_text();
 	delete_selection();
 	return result;
@@ -292,6 +310,7 @@ void text_input::paste(const std::string& pasted)
 	if (accepted.empty()) return;
 
 	delete_selection();
+	m_refused_length.reset();
 	m_text.insert(m_cursor_pos, accepted);
 	m_cursor_pos += static_cast<int>(accepted.size());
 	mark_activity();
