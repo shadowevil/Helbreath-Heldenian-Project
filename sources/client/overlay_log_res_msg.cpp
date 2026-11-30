@@ -199,9 +199,9 @@ void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
         break;
 
     case hb::client::login_message::request_refused:
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, request_refused_text.data());
+        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, request_refused_text);
         if (reason_text(m_result.reason).empty())
-            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, request_refused_password_text.data());
+            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, request_refused_password_text);
         break;
     }
 

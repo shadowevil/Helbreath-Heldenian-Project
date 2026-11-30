@@ -9,6 +9,7 @@
 #include "chat_manager.h"
 #include "game_mode_manager.h"
 #include "network_message_manager.h"
+#include "overlay_log_res_msg.h"
 #include "teleport_manager.h"
 #include "shop_manager.h"
 #include "player.h"
@@ -16,6 +17,16 @@
 #include "log.h"
 
 using namespace hb::shared::net;
+
+bool Screen_OnGame::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
+{
+	if (response_type != LogResMsg::PasswordMismatch) return false;
+
+	// HandleServerChange closed the game link, so there is no session left to return to.
+	m_game->m_is_server_changing = false;
+	show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::request_refused, data, msg_size);
+	return true;
+}
 
 bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, uint32_t msg_size)
 {

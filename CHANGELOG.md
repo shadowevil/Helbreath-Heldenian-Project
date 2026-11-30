@@ -649,3 +649,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: message queue and server config functions moved out of game.cpp (HH-0356); no-attack areas, war NPC and flag tiles and the map index are range-tested (HH-0397).
 - Client: mode changes and raw packet sending moved out of CGame; the game message switch only dispatches (HH-0356, HH-0346).
 - Client: a refused delete or enter-game request says the server refused it, instead of always blaming the password (HH-0387).
+- Client: a login refusal during a server change is shown and returns to the main menu (HH-0400).

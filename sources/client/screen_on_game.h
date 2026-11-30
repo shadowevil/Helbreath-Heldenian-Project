@@ -56,6 +56,9 @@ public:
     bool on_key_down(KeyCode key) override;
     bool on_key_up(KeyCode key) override;
     bool on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, uint32_t msg_size) override;
+    /// <summary>Handles a login-server reply in the game: a refused server change shows the login-result overlay, which returns to the main menu.</summary>
+    /// <tags>server change, refusal, login result</tags>
+    bool on_net_response(uint16_t response_type, char* data, uint32_t msg_size) override;
 
     void item_drop_external_screen(char item_id, short mouse_x, short mouse_y);
     DialogBoxManager& get_dialog_box_manager() { return *m_dialog_box_manager; }
