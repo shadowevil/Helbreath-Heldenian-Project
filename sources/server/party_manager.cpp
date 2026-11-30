@@ -162,7 +162,7 @@ bool PartyManager::add_member(int party_id, char* member_name)
 	
 
 	if ((party_id < 1) || (party_id >= hb::server::party::MaxParty)) return false;
-	if (m_member_num_list[party_id] >= hb::server::party::MaxPartyMember) return false;
+	if (m_member_num_list[party_id] >= hb::shared::limits::MaxPartyMembers) return false;
 
 	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id != 0) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0))

@@ -115,7 +115,7 @@ void DialogBox_Party::draw_member_list(short sX, short sY, short size_x)
 	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY32);
 
 	int nth = 0;
-	for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++)
+	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{
 		if (m_name_list[i].name.size() != 0)
 		{
@@ -412,7 +412,7 @@ bool DialogBox_Party::remove_member_name(std::string_view name)
 
 void DialogBox_Party::clear_name_list()
 {
-	for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++)
+	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 		m_name_list[i].name.clear();
 }
 

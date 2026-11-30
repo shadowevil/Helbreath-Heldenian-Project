@@ -26,7 +26,7 @@ namespace hb::shared::limits
 	constexpr int MaxBankItems         = 2000;
 	constexpr int DefaultBankItems     = 120;   // default of gameplay.max_bank_items: 2.20's DEF_MAXBANKITEMS (d-097)
 	constexpr int MaxBuildItems        = 300;
-	constexpr int MaxPartyMembers      = 9;
+	constexpr int MaxPartyMembers      = 8;     // the leader included, as in 2.20 (d-101)
 	constexpr int MaxCharactersPerAccount = 4;
 	constexpr int MaxCrusadeStructures = 300;
 

@@ -693,3 +693,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: account lookups tell a missing row from a database failure, and the login attempt limiter exists (nothing calls it yet) (HH-0372).
 - Server: the Linux shutdown guard keeps an ignored SIGHUP ignored (HH-0443).
 - Client: item colours are unsigned everywhere and a missing colour id no longer creates one; the last palette sites converted (HH-0458).
+- Client and server: a party holds 8 members, leader included, as 2.20 (HH-0489).
+- Client: the party name list is emptied on create, disband, clear and leaving (HH-0504).

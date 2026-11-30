@@ -37,6 +37,7 @@ void HandleParty(CGame* game, char* data, uint32_t msg_size)
 		{
 			game->on_game()->m_party_status = 1;
 			game->on_game()->m_total_party_member = 0;
+			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->clear_name_list();
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::failed;
 			hb::net::PacketRequestHeaderOnly req{};
@@ -51,6 +52,7 @@ void HandleParty(CGame* game, char* data, uint32_t msg_size)
 	case party_event::disbanded:
 		game->on_game()->m_party_status = 0;
 		game->on_game()->m_total_party_member = 0;
+		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->clear_name_list();
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::disbanded;
 		break;
@@ -63,6 +65,7 @@ void HandleParty(CGame* game, char* data, uint32_t msg_size)
 	case party_event::cleared:
 		game->on_game()->m_party_status = 0;
 		game->on_game()->m_total_party_member = 0;
+		game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->clear_name_list();
 		break;
 	}
 }
@@ -110,7 +113,10 @@ void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
 
 		case 1:
 			if (txt == game->m_player->m_player_name) {
+				// 2.20 removes only his own name here, and the rest show again in his next party
 				game->on_game()->m_party_status = 0;
+				game->on_game()->m_total_party_member = 0;
+				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->clear_name_list();
 				game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::withdrawn;
 			}

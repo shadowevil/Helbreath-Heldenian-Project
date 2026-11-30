@@ -543,7 +543,7 @@ public:
 
 	struct  {
 		int total_members;
-		int index[9];
+		int index[hb::shared::limits::MaxPartyMembers];
 	}m_party_info[hb::server::config::MaxClients];
 
 	short m_slate_success_rate;

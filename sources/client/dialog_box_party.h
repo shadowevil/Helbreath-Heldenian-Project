@@ -71,7 +71,7 @@ private:
 	PartyMember m_members[hb::shared::limits::MaxPartyMembers]{};
 
 	struct PartyName { std::string name; };
-	PartyName m_name_list[hb::shared::limits::MaxPartyMembers + 1]{};
+	PartyName m_name_list[hb::shared::limits::MaxPartyMembers]{};
 
 	static constexpr ui_rect btn_left{30, 292, 75, 21};
 	static constexpr ui_rect btn_right{154, 292, 75, 21};

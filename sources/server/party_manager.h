@@ -13,7 +13,6 @@ namespace hb::server::party
 	// Party ids are 1 to MaxParty - 1 and index CGame::m_party_info
 	constexpr int MaxParty = 2000;
 	constexpr int MaxMemberEntries = 5000;
-	constexpr int MaxPartyMember = 100;
 }
 
 
