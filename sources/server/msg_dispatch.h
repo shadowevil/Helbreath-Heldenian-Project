@@ -13,11 +13,6 @@ bool put_msg_queue(CGame& game, char cFrom, char * data, size_t msg_size, int in
 
 bool get_msg_queue(CGame& game, char * pFrom, char * data, size_t* msg_size, int * index, char * key, std::uint64_t* connection_id);
 
-} // namespace hb::server::msg_dispatch
-
-namespace hb::server::msg_dispatch
-{
-
 void msg_process(CGame& game);
 
 } // namespace hb::server::msg_dispatch

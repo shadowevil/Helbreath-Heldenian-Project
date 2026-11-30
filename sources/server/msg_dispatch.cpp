@@ -28,6 +28,7 @@
 #include "packet/shared_packets.h"
 #include <chrono>
 #include <cstring>
+#include "client_common_handler.h"
 
 namespace hb::server::msg_dispatch
 {
@@ -42,22 +43,48 @@ bool get_msg_queue(CGame& game, char* pFrom, char* data, size_t* msg_size, int* 
 	return game.m_msgQueue.pop(pFrom, data, msg_size, index, key, connection_id);
 }
 
-} // namespace hb::server::msg_dispatch
-
-namespace hb::server::msg_dispatch
-{
-
 using namespace hb::shared::net;
 using namespace hb::server::net;
 using namespace hb::server::msg;
-using namespace hb::server::config;
-using namespace hb::shared::action;
-using namespace hb::shared::direction;
-using namespace hb::shared::item;
 using hb::log_channel;
 
 /// <summary>Caps the pre-init-data refusal warnings a peer can force on the game port.</summary>
 static hb::server::refusal_log_limiter pre_init_data_refusal_log;
+
+/// <summary>Handles RequestInitData: a second one on a connected client closes it (sniffer suspected); the first starts the init data.</summary>
+static void handle_request_init_data(CGame& game, int client_h, char* data, size_t msg_size, char key, uint32_t time)
+{
+	if (game.m_client_list[client_h] == nullptr) return;
+	if (game.m_client_list[client_h]->m_is_client_connected) {
+		hb::logger::error("Client '{}' connection closed, sniffer suspected", game.m_client_list[client_h]->m_char_name);
+		game.m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
+		g_login->local_save_player_data(client_h);
+		if ((time - game.m_game_time_2) > 3000) { // 3 segs
+			game.m_client_list[client_h]->m_is_client_connected = false;
+			game.delete_client(client_h, true, true, true, true);
+		}
+		return;
+	}
+	game.m_client_list[client_h]->m_is_client_connected = true;
+	hb::server::init_data::request_init_data_handler(game, client_h, data, key, msg_size);
+}
+
+/// <summary>Handles RequestConfigData: at most one request per 30 s, then sends the config sets the packet asks for.</summary>
+static void handle_request_config_data(CGame& game, int client_h, char* data, size_t msg_size, uint32_t time)
+{
+	const auto* reqPkt = game.packet_or_refuse<hb::net::PacketRequestConfigData>(client_h, data, msg_size);
+	if (!reqPkt) return;
+	if (time - game.m_client_list[client_h]->m_last_config_request_time < 30000) return;
+	game.m_client_list[client_h]->m_last_config_request_time = time;
+	if (reqPkt->requestItems)   game.m_item_manager->send_client_item_configs(client_h);
+	if (reqPkt->requestMagic)   game.m_magic_manager->send_client_magic_configs(client_h);
+	if (reqPkt->requestSkills)  game.m_skill_manager->send_client_skill_configs(client_h);
+	if (reqPkt->requestNpcs)    hb::server::config_distribution::send_client_npc_configs(game, client_h);
+	if (reqPkt->requestMaps)    hb::server::config_distribution::send_client_map_configs(game, client_h);
+	if (reqPkt->requestBalance) hb::server::config_distribution::send_client_balance_config(game, client_h);
+	if (reqPkt->requestColorPalette) hb::server::config_distribution::send_client_color_palette(game, client_h);
+	if (reqPkt->requestAttributeTypes) hb::server::config_distribution::send_client_attribute_types(game, client_h);
+}
 
 /// <summary>Handles one message from a game client: the stale-slot, header, init-data and message-id checks, then its handler.</summary>
 static void process_client_message(CGame& game, int client_h, char* data, size_t msg_size, char key, std::uint64_t connection_id, uint32_t time)
@@ -156,25 +183,11 @@ static void process_client_message(CGame& game, int client_h, char* data, size_t
 		break;
 
 	case MsgId::RequestInitData:
-		if (game.m_client_list[client_h] == nullptr) break;
-		if (game.m_client_list[client_h]->m_is_client_connected) {
-			hb::logger::error("Client '{}' connection closed, sniffer suspected", game.m_client_list[client_h]->m_char_name);
-			game.m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
-			g_login->local_save_player_data(client_h);
-			if ((time - game.m_game_time_2) > 3000) { // 3 segs
-				game.m_client_list[client_h]->m_is_client_connected = false;
-				game.delete_client(client_h, true, true, true, true);
-			}
-			break;
-		}
-		else {
-			game.m_client_list[client_h]->m_is_client_connected = true;
-			hb::server::init_data::request_init_data_handler(game, client_h, data, key, msg_size);
-		}
+		handle_request_init_data(game, client_h, data, msg_size, key, time);
 		break;
 
 	case MsgId::CommandCommon:
-		game.client_common_handler(client_h, data, msg_size);
+		hb::server::client_common_handler::dispatch(game, client_h, data, msg_size);
 		break;
 
 	case MsgId::CommandMotion:
@@ -221,21 +234,8 @@ static void process_client_message(CGame& game, int client_h, char* data, size_t
 		break;
 
 	case MsgId::RequestConfigData:
-	{
-		const auto* reqPkt = game.packet_or_refuse<hb::net::PacketRequestConfigData>(client_h, data, msg_size);
-		if (!reqPkt) break;
-		if (time - game.m_client_list[client_h]->m_last_config_request_time < 30000) break;
-		game.m_client_list[client_h]->m_last_config_request_time = time;
-		if (reqPkt->requestItems)   game.m_item_manager->send_client_item_configs(client_h);
-		if (reqPkt->requestMagic)   game.m_magic_manager->send_client_magic_configs(client_h);
-		if (reqPkt->requestSkills)  game.m_skill_manager->send_client_skill_configs(client_h);
-		if (reqPkt->requestNpcs)    hb::server::config_distribution::send_client_npc_configs(game, client_h);
-		if (reqPkt->requestMaps)    hb::server::config_distribution::send_client_map_configs(game, client_h);
-		if (reqPkt->requestBalance) hb::server::config_distribution::send_client_balance_config(game, client_h);
-		if (reqPkt->requestColorPalette) hb::server::config_distribution::send_client_color_palette(game, client_h);
-		if (reqPkt->requestAttributeTypes) hb::server::config_distribution::send_client_attribute_types(game, client_h);
-	}
-	break;
+		handle_request_config_data(game, client_h, data, msg_size, time);
+		break;
 
 	default:
 		hb::server::packet_guard::log_unknown_message(game, client_h, header->msg_id);
@@ -248,7 +248,7 @@ static void process_login_message(CGame& game, int client_h, char* data, size_t 
 {
 	// Sent by an earlier login connection whose slot a new one now holds (HH-0190): drop it, and do not
 	// delete the new client below
-	if (client_h < 0 || client_h >= MaxClientLoginSock || game._lclients[client_h] == nullptr ||
+	if (client_h < 0 || client_h >= hb::server::config::MaxClientLoginSock || game._lclients[client_h] == nullptr ||
 		game._lclients[client_h]->connection_id != connection_id) return;
 
 	// As for a game client: the received size, not the buffer, says whether a header arrived (HH-0210). A
