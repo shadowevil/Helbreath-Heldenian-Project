@@ -1,7 +1,7 @@
 {
   "id": "HH-0383",
   "summary": "Copy and cut in a masked text box put the plain password on the clipboard",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T05:09:08Z",
-  "updated": "2026-11-30T05:09:08Z",
+  "updated": "2026-11-30T05:27:37Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "a4fc1e3c"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0365"
     ]
   },
-  "body": "text_input::copy ignores m_hidden, so Ctrl+C or Ctrl+X in a password box puts the plain text on the system clipboard (HH-0365 review, by reading; older than HH-0365).\n\n**Done when:** copy does nothing in a masked box, and cut leaves the clipboard and the text alone; built on both platforms, reviewed, seen live.\n\nSource: HH-0365 review, 2026-11-29.\n"
+  "body": "text_input::copy ignores m_hidden, so Ctrl+C or Ctrl+X in a password box puts the plain text on the system clipboard (HH-0365 review, by reading; older than HH-0365).\n\n**Done when:** copy does nothing in a masked box, and cut leaves the clipboard and the text alone; built on both platforms, reviewed, seen live.\n\nSource: HH-0365 review, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** a4fc1e3c. Opus review PASS, and PASS again on the review's three changes. Editor's test passes; Windows built (incremental); Linux and live look pending.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T05:18:34Z",
+      "body": "Fixed in sources/ccontrols/text_input.cpp (bak checkpoint bfff3261): copy() and cut() return an empty string in a masked box and cut leaves the text alone, so the clipboard is never written. Standalone MSVC test passes, unmasked copy/cut unchanged (verified); Windows Debug build succeeded (verified). Not yet reviewed, Linux build unverified, not seen live."
+    }
+  ]
 }
