@@ -1,5 +1,6 @@
 #include "dialog_box_party.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "packet_send_helpers.h"
 
 #include "lan_eng.h"
@@ -73,9 +74,9 @@ void DialogBox_Party::on_draw()
 		}
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::invited: {
@@ -89,14 +90,14 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 175, DRAW_DIALOGBOX_PARTY21);
 
 		if (mouse_in(btn_left))
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
+			hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
 		else
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 18);
+			hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 18);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 3);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 3);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 2);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 2);
 		break;
 	}
 
@@ -107,9 +108,9 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY25);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
 		break;
 
 	case mode::join_requested: {
@@ -122,9 +123,9 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY30);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
 		break;
 	}
 
@@ -141,9 +142,9 @@ void DialogBox_Party::on_draw()
 		}
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 	}
 
@@ -155,9 +156,9 @@ void DialogBox_Party::on_draw()
 	case mode::withdrawn:
 		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY35);
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::party_full:
@@ -166,9 +167,9 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY38);
 		put_aligned_string(sX, sX + size_x, sY + 140, DRAW_DIALOGBOX_PARTY39);
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::failed:
@@ -180,9 +181,9 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY45);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::already_in_party:
@@ -194,9 +195,9 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY51);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::disbanded:
@@ -204,22 +205,22 @@ void DialogBox_Party::on_draw()
 		put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY53);
 		put_aligned_string(sX, sX + size_x, sY + 125, DRAW_DIALOGBOX_PARTY54);
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::confirm_leave:
 		put_wrapped_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY55);
 		if (mouse_in(btn_left))
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
+			hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
 		else
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 18);
+			hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 18);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 3);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 3);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 2);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 2);
 		break;
 	}
 }

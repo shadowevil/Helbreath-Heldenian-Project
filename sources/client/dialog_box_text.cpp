@@ -1,6 +1,7 @@
 #include "dialog_box_text.h"
 #include "config_manager.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "dialog_text_content.h"
 #include "input.h"
 #include "game_fonts.h"
@@ -86,9 +87,9 @@ void DialogBox_Text::on_draw()
 	}
 
 	if (mouse_in(btn_close))
-		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 	else
-		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 }
 
 bool DialogBox_Text::on_click()

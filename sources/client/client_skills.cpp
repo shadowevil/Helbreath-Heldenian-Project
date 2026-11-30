@@ -1,5 +1,6 @@
 #include "client_skills.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "lan_eng.h"
 #include "local_cache_manager.h"
 #include "packet/shared_packets.h"
@@ -73,7 +74,7 @@ namespace hb::client
 	{
 		if (game->on_game()->m_skill_using_status == true)
 		{
-			game->add_event_list(CLEAR_SKILL_USING_STATUS1, 10);//"
+			event_list_manager::get().add_event(CLEAR_SKILL_USING_STATUS1, 10);//"
 			game->get_dialog_box_manager().disable_crafting_dialogs();
 			if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6)/* && (!m_player->m_playerAppearance.is_walking)*/) {
 				game->m_player->m_Controller.set_command(Type::stop);

@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "login_version.h"
+#include "event_list_manager.h"
 #include "floating_text_manager.h"
 #include "game_mode_manager.h"
 #include "audio_manager.h"
@@ -66,7 +67,7 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 	if (!pkt) return;
 	// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
 	const std::string text(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketNotifyNoticeMsg, text)));
-	game->add_event_list(text.c_str(), 10);
+	event_list_manager::get().add_event(text.c_str(), 10);
 }
 
 void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)
@@ -80,7 +81,7 @@ void HandleForceDisconn(CGame* game, char* data, uint32_t msg_size)
 		game->on_game()->m_logout_count = 5;
 		game->on_game()->m_logout_count_time = GameClock::get_time_ms();
 	}
-	game->add_event_list(NOTIFYMSG_FORCE_DISCONN1, 10);
+	event_list_manager::get().add_event(NOTIFYMSG_FORCE_DISCONN1, 10);
 }
 
 void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size)
@@ -88,7 +89,7 @@ void HandleSettingSuccess(CGame* game, char* data, uint32_t msg_size)
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyStatSnapshot>(data, msg_size);
 	if (!pkt) return;
 	apply_stat_snapshot(game, *pkt);
-	game->add_event_list("Your stat has been changed.", 10);
+	event_list_manager::get().add_event("Your stat has been changed.", 10);
 }
 
 void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
@@ -156,7 +157,7 @@ void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 		game->m_player->m_citizen = false;
 		game->m_player->m_hunter = true;
 	}
-	game->add_event_list(DEF_MSG_GAMEMODE_CHANGED, 10);
+	event_list_manager::get().add_event(DEF_MSG_GAMEMODE_CHANGED, 10);
 }
 
 void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
@@ -170,12 +171,12 @@ void HandleForceRecallTime(CGame* game, char* data, uint32_t msg_size)
 		txt = std::format(NOTIFY_MSG_FORCERECALLTIME1, static_cast<int>(v1 / 20));
 	else
 		txt = NOTIFY_MSG_FORCERECALLTIME2;
-	game->add_event_list(txt.c_str(), 10);
+	event_list_manager::get().add_event(txt.c_str(), 10);
 }
 
 void HandleNoRecall(CGame* game, char* data, uint32_t msg_size)
 {
-	game->add_event_list(NOTIFYMSG_NO_RECALL, 10);
+	event_list_manager::get().add_event(NOTIFYMSG_NO_RECALL, 10);
 }
 
 /// <summary>Handles a refused teleport auth: ends the pending teleport and tells the player why.</summary>
@@ -188,14 +189,14 @@ void HandleTeleportRejected(CGame* game, char* data, uint32_t msg_size)
 	if (teleport_manager::get().get_state() == teleport_state::awaiting_auth)
 		teleport_manager::get().on_auth_rejected();
 	if (pkt->reason == teleport_reject_reason::recall_forbidden)
-		game->add_event_list(NOTIFYMSG_NO_RECALL, 10);
+		event_list_manager::get().add_event(NOTIFYMSG_NO_RECALL, 10);
 	else
-		game->add_event_list(NOTIFYMSG_TELEPORT_UNAVAILABLE, 10);
+		event_list_manager::get().add_event(NOTIFYMSG_TELEPORT_UNAVAILABLE, 10);
 }
 
 void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)
 {
-	game->add_event_list(NOTIFY_MSG_HANDLER45, 10);
+	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER45, 10);
 }
 
 void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
@@ -205,12 +206,12 @@ void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
 
 void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size)
 {
-	game->add_event_list(NOTIFY_MSG_HANDLER64, 10);
+	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER64, 10);
 }
 
 void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)
 {
-	game->add_event_list(NOTIFY_MSG_HANDLER62, 10);
+	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER62, 10);
 }
 
 void connection_establish_handler(CGame* game, char where)
@@ -264,7 +265,7 @@ void noticement_handler(CGame* game, char* data, uint32_t msg_size)
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
 		break;
 	}
-	game->add_event_list("Press F1 for news and help.", 10);
+	event_list_manager::get().add_event("Press F1 for news and help.", 10);
 	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Help, 0, 0, 0);
 }
 } // namespace NetworkMessageHandlers

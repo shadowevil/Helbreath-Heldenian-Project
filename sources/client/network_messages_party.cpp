@@ -1,4 +1,5 @@
 #include "game.h"
+#include "event_list_manager.h"
 #include "dialog_box_party.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
@@ -91,7 +92,7 @@ void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
 			else {
 				std::string partyMsgBuf;
 				partyMsgBuf = std::format(NOTIFY_MSG_HANDLER1, txt);
-				game->add_event_list(partyMsgBuf.c_str(), 10);
+				event_list_manager::get().add_event(partyMsgBuf.c_str(), 10);
 			}
 
 			game->on_game()->m_total_party_member++;
@@ -116,7 +117,7 @@ void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
 			else {
 				std::string partyMsgBuf;
 				partyMsgBuf = std::format(NOTIFY_MSG_HANDLER2, txt);
-				game->add_event_list(partyMsgBuf.c_str(), 10);
+				event_list_manager::get().add_event(partyMsgBuf.c_str(), 10);
 			}
 			if (game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->remove_member_name(txt))
 				game->on_game()->m_total_party_member--;

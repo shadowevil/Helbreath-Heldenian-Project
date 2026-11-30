@@ -1,5 +1,7 @@
 #include "dialog_box_skill.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "packet_send_helpers.h"
 
 #include "input.h"
@@ -25,7 +27,7 @@ void DialogBox_Skill::on_draw()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	if (!m_game->ensure_skill_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Skills))) return;
 	short sX, sY;
 	int i, total_lines, pointer_loc;
 	std::string temp2;

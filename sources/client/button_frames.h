@@ -1,6 +1,6 @@
 // button_frames.h: The size and placement offset of each frame of the old Button sheet (game_dialogs sprite 10)
 //
-// Text buttons now draw from the panel kit (CGame::draw_text_button); this table keeps the geometry the sheet's
+// Text buttons now draw from the panel kit (hb::client::draw_text_button); this table keeps the geometry the sheet's
 // frames had, so every button draws at the same place and size and every hit area is unchanged. A frame is drawn
 // at its caller's (x, y) plus (pivot_x, pivot_y). Generated from the sheet's manifest (HH-0097).
 

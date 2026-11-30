@@ -1,4 +1,5 @@
 #include "game.h"
+#include "event_list_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
@@ -14,13 +15,13 @@ namespace NetworkMessageHandlers {
 		v1 = pkt->reason;
 		switch (v1) {
 		case 1:
-			game->add_event_list(DEF_MSG_NOTIFY_ANGEL_FAILED, 10);
+			event_list_manager::get().add_event(DEF_MSG_NOTIFY_ANGEL_FAILED, 10);
 			break;
 		case 2:
-			game->add_event_list(DEF_MSG_NOTIFY_ANGEL_MAJESTIC, 10);
+			event_list_manager::get().add_event(DEF_MSG_NOTIFY_ANGEL_MAJESTIC, 10);
 			break;
 		case 3:
-			game->add_event_list(DEF_MSG_NOTIFY_ANGEL_LOW_LVL, 10);
+			event_list_manager::get().add_event(DEF_MSG_NOTIFY_ANGEL_LOW_LVL, 10);
 			break;
 		}
 	}

@@ -2,18 +2,44 @@
 
 #pragma once
 
+#include "game.h"
+#include "login_version.h"
+
 #include <cstddef>
 #include <cstdint>
-
-class CGame;
-
-namespace hb::net { struct packet_base; }
+#include <vector>
 
 namespace hb::client
 {
 	/// <summary>Keeps a copy of the request to send once the login link is up.</summary>
 	/// <tags>login, network, pending request</tags>
 	void set_pending_login_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t size);
+
+	/// <summary>Queues a request for the login server, sent once the connection is up.</summary>
+	/// <tags>login, network, clock skew, build token</tags>
+	/// <param name="connect_port">The port the request connects to; 0 means the normal login port.</param>
+	/// <remarks>This starts a new request, so it re-arms the one clock-skew retry. A request that carries a build token is remembered so it can be re-signed.</remarks>
+	template<typename PacketT>
+	void set_pending_login_packet(CGame* game, const PacketT& pkt, int connect_port = 0)
+	{
+		set_pending_login_packet_impl(game, pkt, sizeof(PacketT));
+		game->m_clock_skew_retried = false;
+		game->m_login_port = (connect_port != 0) ? connect_port : game->m_log_server_port;
+		if constexpr (requires { pkt.build_proof; })
+		{
+			game->m_login_resign = [pkt](std::vector<char>& out, std::int32_t window_offset)
+			{
+				PacketT signed_copy = pkt;
+				hb::client::fill_login_version(signed_copy, window_offset);
+				const char* bytes = reinterpret_cast<const char*>(&signed_copy);
+				out.assign(bytes, bytes + sizeof(PacketT));
+			};
+		}
+		else
+		{
+			game->m_login_resign = nullptr;
+		}
+	}
 
 	/// <summary>Re-signs the pending login request with the server's clock window and reconnects; returns false when it cannot or already did once.</summary>
 	/// <tags>login, clock skew, retry, version, build token</tags>

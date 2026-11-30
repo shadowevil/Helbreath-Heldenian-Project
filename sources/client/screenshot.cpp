@@ -1,5 +1,6 @@
 #include "screenshot.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "map_names.h"
 #include "game_constants.h"
 #include "game_fonts.h"
@@ -54,10 +55,10 @@ namespace hb::client
 			if (!std::filesystem::exists(fileName))
 			{
 				game->m_Renderer->screenshot(fileName.c_str(), stamp_time);
-				game->add_event_list(std::format(NOTIFYMSG_CREATE_SCREENSHOT1, fileName).c_str(), 10);
+				event_list_manager::get().add_event(std::format(NOTIFYMSG_CREATE_SCREENSHOT1, fileName).c_str(), 10);
 				return;
 			}
 		}
-		game->add_event_list(NOTIFYMSG_CREATE_SCREENSHOT2, 10);
+		event_list_manager::get().add_event(NOTIFYMSG_CREATE_SCREENSHOT2, 10);
 	}
 } // namespace hb::client

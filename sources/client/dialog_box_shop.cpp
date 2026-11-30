@@ -1,5 +1,7 @@
 ﻿#include "dialog_box_shop.h"
 #include "game.h"
+#include "panel_kit.h"
+#include "event_list_manager.h"
 #include "packet_send_helpers.h"
 
 #include "shop_manager.h"
@@ -209,12 +211,12 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
     draw_quantity_selector(sX, sY, mouse_x, mouse_y, z);
 
     if (mouse_in(btn_buy))
-        m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 31);
-    else m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 30);
+        hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 31);
+    else hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 30);
 
     if (mouse_in(btn_cancel))
-        m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
-    else m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
+        hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 17);
+    else hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 16);
 }
 
 void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool& flag_red_shown)
@@ -450,7 +452,7 @@ bool DialogBox_Shop::on_click_item_list(short sX, short sY)
     for (int i = 0; i < 13; i++)
         if ((mouse_x >= sX + 20) && (mouse_x <= sX + 220) && (mouse_y >= sY + i * 18 + 65) && (mouse_y <= sY + i * 18 + 79)) {
             if (inventory_manager::get().get_total_item_count() >= 50) {
-                m_game->add_event_list(DLGBOX_CLICK_SHOP1, 10);//"You cannot buy anything because your bag is full."
+                event_list_manager::get().add_event(DLGBOX_CLICK_SHOP1, 10);//"You cannot buy anything because your bag is full."
                 return true;
             }
 
@@ -516,7 +518,7 @@ bool DialogBox_Shop::on_click_item_details(short sX, short sY)
 
     if (mouse_in(btn_buy)) {
         if ((50 - inventory_manager::get().get_total_item_count()) < m_quantity) {
-            m_game->add_event_list(DLGBOX_CLICK_SHOP1, 10);//"ou cannot buy anything because your bag is full."
+            event_list_manager::get().add_event(DLGBOX_CLICK_SHOP1, 10);//"ou cannot buy anything because your bag is full."
         }
         else {
             CItem* shop_item = shop_manager::get().get_item_list()[m_mode - 1].get();

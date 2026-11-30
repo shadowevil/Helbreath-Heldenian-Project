@@ -3,6 +3,8 @@
 #include "screen_select_character.h"
 #include "screen_on_game.h"
 #include "game.h"
+#include "copyright_notice.h"
+#include "panel_kit.h"
 #include "menu_character_draw.h"
 #include "weather_manager.h"
 #include "game_mode_manager.h"
@@ -301,7 +303,7 @@ void Screen_SelectCharacter::draw_box_lines(float box_x0, float box_y0, float bo
 
 void Screen_SelectCharacter::draw_menu_button(std::size_t index, int frame)
 {
-	m_game->draw_text_button_in(frame, {m_button_face[index].x, m_button_face[index].y, button_face_w, button_face_h});
+	hb::client::draw_text_button_in(m_game, frame, {m_button_face[index].x, m_button_face[index].y, button_face_w, button_face_h});
 }
 
 void Screen_SelectCharacter::on_update()
@@ -501,7 +503,7 @@ void Screen_SelectCharacter::on_render()
     static constexpr const char* footer[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER36};
     draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
 
-    m_game->draw_version();
+    hb::client::draw_version(m_game);
     draw_copyright();
 
     // Debug: draw control bounds in fuchsia

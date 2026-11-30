@@ -3,6 +3,8 @@
 #include "dialog_box_item_drop_amount.h"
 #include "dialog_box_npc_action_query.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
@@ -35,7 +37,7 @@ void DialogBox_Bank::on_draw()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x - 5;

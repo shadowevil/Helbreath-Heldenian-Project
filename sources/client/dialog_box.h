@@ -196,7 +196,7 @@ protected:
 	};
 
 	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
-	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // CGame::draw_text_button
+	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // hb::client::draw_text_button
 	/// <summary>Draws a plain panel-kit frame of w x h at (x, y); transparent applies the dialog transparency
 	/// setting's 0.25 opacity. Clips the rest of on_draw to the frame's inside.</summary>
 	/// <tags>panel kit, dialog frame, transparency, scissor</tags>

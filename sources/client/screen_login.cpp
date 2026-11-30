@@ -4,6 +4,7 @@
 #include "screen_select_character.h"
 #include "overlay_log_res_msg.h"
 #include "game.h"
+#include "login_session.h"
 #include "game_mode_manager.h"
 #include "input.h"
 #include "global_def.h"
@@ -270,7 +271,7 @@ void Screen_Login::submit_login()
     std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
     std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
     hb::client::fill_login_version(req, m_game->m_build_window_offset);
-    m_game->set_pending_login_packet(req);
+    hb::client::set_pending_login_packet(m_game, req);
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 

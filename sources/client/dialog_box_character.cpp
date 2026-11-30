@@ -2,6 +2,8 @@
 #include "config_manager.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "player.h"
 #include "game_fonts.h"
 #include "packet_send_helpers.h"
@@ -294,7 +296,7 @@ void DialogBox_Character::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
 	short sX = m_x;
 	short sY = m_y;
 	char collison = -1;

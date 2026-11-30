@@ -1,5 +1,7 @@
 #include "dialog_box_sell_or_repair.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
@@ -25,7 +27,7 @@ DialogBox_SellOrRepair::DialogBox_SellOrRepair(CGame* game)
 
 void DialogBox_SellOrRepair::on_draw()
 {
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
 	short sX, sY;
 	uint32_t time = m_game->m_cur_time;
 	std::string txt;

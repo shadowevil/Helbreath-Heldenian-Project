@@ -1,10 +1,11 @@
 // intent_resolver.h: one place that turns a click on a target into what the player does (HH-0133, P2 of the
 // action-system overhaul).
 //
-// The reach and approach rules were copied four times in game.cpp (Ctrl + left click, left click on a hostile,
-// Ctrl + right click, right click on a hostile). They are one pure function of the click now; each site's
-// differences are kept and are named by click_kind. Which targets a site may attack (hostility, invisibility, NPC
-// talk) stays with the site.
+// The reach and approach rules of the four click sites (Ctrl + left click, left click on a hostile, Ctrl + right
+// click, right click on a hostile) are pure functions of the click (resolve_walk, resolve_attack); each site's
+// differences are named by click_kind. walk_to and attack_target read the game, resolve the click and set the
+// command. Which targets a site may attack (hostility, invisibility, NPC talk) stays with the site
+// (player_controller.cpp).
 
 #pragma once
 

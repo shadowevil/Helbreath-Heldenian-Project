@@ -1,5 +1,7 @@
 ﻿#include "dialog_box_quest.h"
 #include "game.h"
+#include "panel_kit.h"
+#include "client_npc_config.h"
 #include "map_names.h"
 #include "lan_eng.h"
 #include <format>
@@ -57,7 +59,7 @@ void DialogBox_Quest::on_draw()
 			txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
-			std::snprintf(temp, sizeof(temp), "%s", m_game->get_npc_config_name_by_id(m_game->on_game()->m_quest.target_type));
+			std::snprintf(temp, sizeof(temp), "%s", hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type));
 			txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 
@@ -126,9 +128,9 @@ void DialogBox_Quest::on_draw()
 	}
 
 	if (mouse_in(btn_ok))
-		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 	else
-		m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 }
 
 bool DialogBox_Quest::on_click()

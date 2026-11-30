@@ -1,5 +1,6 @@
 ﻿#include "shop_manager.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "packet/packet_shop.h"
 #include "packet/packet_helpers.h"
 #include "log.h"
@@ -122,7 +123,7 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0, nullptr);
 		m_pending_npc_config_id = 0;  // clear pending request
 	} else if (m_pending_npc_config_id != 0) {
-		m_game->add_event_list("This shop has no items available.", 10);
+		event_list_manager::get().add_event("This shop has no items available.", 10);
 		m_pending_npc_config_id = 0;
 	}
 }

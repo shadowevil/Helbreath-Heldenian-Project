@@ -1,4 +1,5 @@
 #include "game.h"
+#include "event_list_manager.h"
 #include "shared_calculations.h"
 #include "floating_text_manager.h"
 #include "network_message_manager.h"
@@ -38,7 +39,7 @@ namespace NetworkMessageHandlers {
 		if (game->m_player->m_hp > prev_hp)
 		{
 			txt = std::format(NOTIFYMSG_HP_UP, game->m_player->m_hp - prev_hp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
 		}
 		else if (game->m_player->m_hp < prev_hp)
@@ -46,12 +47,12 @@ namespace NetworkMessageHandlers {
 			if ((game->on_game()->m_logout_count > 0) && (game->m_force_disconn == false))
 			{
 				game->on_game()->m_logout_count = -1;
-				game->add_event_list(NOTIFYMSG_HP2, 10);
+				event_list_manager::get().add_event(NOTIFYMSG_HP2, 10);
 			}
 			game->m_damaged_time = GameClock::get_time_ms();
-			if (game->m_player->m_hp < 20) game->add_event_list(NOTIFYMSG_HP3, 10);
+			if (game->m_player->m_hp < 20) event_list_manager::get().add_event(NOTIFYMSG_HP3, 10);
 			txt = std::format(NOTIFYMSG_HP_DOWN, prev_hp - game->m_player->m_hp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 	}
 
@@ -70,13 +71,13 @@ namespace NetworkMessageHandlers {
 		if (game->m_player->m_mp > prev_mp)
 		{
 			txt = std::format(NOTIFYMSG_MP_UP, game->m_player->m_mp - prev_mp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
 		}
 		else
 		{
 			txt = std::format(NOTIFYMSG_MP_DOWN, prev_mp - game->m_player->m_mp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 	}
 
@@ -94,7 +95,7 @@ namespace NetworkMessageHandlers {
 		if (game->m_player->m_sp > prev_sp)
 		{
 			txt = std::format(NOTIFYMSG_SP_UP, game->m_player->m_sp - prev_sp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 21, 0);
 		}
 	}
@@ -112,12 +113,12 @@ namespace NetworkMessageHandlers {
 		if (game->m_player->m_exp > prev_exp)
 		{
 			txt = std::format(EXP_INCREASED, game->m_player->m_exp - prev_exp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 		else if (game->m_player->m_exp < prev_exp)
 		{
 			txt = std::format(EXP_DECREASED, prev_exp - game->m_player->m_exp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 	}
 
@@ -134,7 +135,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_exp = 0;
 
 		txt = std::format(NOTIFYMSG_LEVELUP1, game->m_player->m_level);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 
 		switch (game->m_player->m_player_type) {
 		case 1:

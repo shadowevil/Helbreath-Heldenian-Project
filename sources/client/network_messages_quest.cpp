@@ -1,4 +1,5 @@
 #include "game.h"
+#include "client_npc_config.h"
 #include "map_names.h"
 #include "screen_on_game.h"
 #include "dialog_box_ids.h"
@@ -80,7 +81,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 		question_type = 0;
 		switch (npc_type) {
 		case 1: //Monster Hunt
-			std::snprintf(temp, hb::shared::limits::NpcNameLen, "%s", game->get_npc_config_name_by_id(target_type));
+			std::snprintf(temp, hb::shared::limits::NpcNameLen, "%s", hb::client::get_npc_config_name_by_id(game, target_type));
 			text = std::format(NPC_TALK_HANDLER16, target_count, temp);
 			game->on_game()->m_msg_text_list2[index] = text;
 			index++;

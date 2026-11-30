@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "teleport_manager.h"
+#include "event_list_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
@@ -39,8 +40,8 @@ namespace NetworkMessageHandlers {
 				else if (game->m_player->m_aresden == true) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 801, 0, 0);
 				else if (game->m_player->m_aresden == false) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 802, 0, 0);
 
-				if (game->m_player->m_citizen == false) game->set_top_msg(NOTIFY_MSG_CRUSADESTART_NONE, 10);
-				else if (!game->m_game_msg_list[9].empty()) game->set_top_msg(game->m_game_msg_list[9].c_str(), 10);
+				if (game->m_player->m_citizen == false) hb::client::set_top_msg(game, NOTIFY_MSG_CRUSADESTART_NONE, 10);
+				else if (!game->m_game_msg_list[9].empty()) hb::client::set_top_msg(game, game->m_game_msg_list[9].c_str(), 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
 		}
@@ -50,7 +51,7 @@ namespace NetworkMessageHandlers {
 			{
 				game->on_game()->m_is_crusade_mode = false;
 				game->m_player->m_crusade_duty = 0;
-				if (!game->m_game_msg_list[57].empty()) game->set_top_msg(game->m_game_msg_list[57].c_str(), 8);
+				if (!game->m_game_msg_list[57].empty()) hb::client::set_top_msg(game, game->m_game_msg_list[57].c_str(), 8);
 			}
 			else if (game->m_player->m_crusade_duty != duty)
 			{
@@ -105,7 +106,7 @@ namespace NetworkMessageHandlers {
 	void HandleMeteorStrikeHit(CGame* game, char* data, uint32_t msg_size)
 	{
 		int i;
-		if (!game->m_game_msg_list[17].empty()) game->set_top_msg(game->m_game_msg_list[17].c_str(), 5);
+		if (!game->m_game_msg_list[17].empty()) hb::client::set_top_msg(game, game->m_game_msg_list[17].c_str(), 5);
 		for (i = 0; i < 36; i++)
 			game->m_effect_manager->add_effect(EffectType::METEOR_FLYING, game->m_Camera.get_x() + (rand() % LOGICAL_MAX_X()), game->m_Camera.get_y() + (rand() % LOGICAL_MAX_Y()), 0, 0, -(rand() % 80));
 	}
@@ -134,7 +135,7 @@ namespace NetworkMessageHandlers {
 			if ((v1 > game->m_player->m_construction_point) && (v2 > game->m_player->m_war_contribution)) {
 				if (!game->m_game_msg_list[13].empty() && !game->m_game_msg_list[21].empty()) {
 					txt = std::format("{} +{}, {} +{}", game->m_game_msg_list[13], (v1 - game->m_player->m_construction_point), game->m_game_msg_list[21], (v2 - game->m_player->m_war_contribution));
-					game->set_top_msg(txt.c_str(), 5);
+					hb::client::set_top_msg(game, txt.c_str(), 5);
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
 			}
@@ -143,7 +144,7 @@ namespace NetworkMessageHandlers {
 				if (game->m_player->m_crusade_duty == 3) {
 					if (!game->m_game_msg_list[13].empty()) {
 						txt = std::format("{} +{}", game->m_game_msg_list[13], v1 - game->m_player->m_construction_point);
-						game->set_top_msg(txt.c_str(), 5);
+						hb::client::set_top_msg(game, txt.c_str(), 5);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
 				}
@@ -152,7 +153,7 @@ namespace NetworkMessageHandlers {
 			if ((v1 == game->m_player->m_construction_point) && (v2 > game->m_player->m_war_contribution)) {
 				if (!game->m_game_msg_list[21].empty()) {
 					txt = std::format("{} +{}", game->m_game_msg_list[21], v2 - game->m_player->m_war_contribution);
-					game->set_top_msg(txt.c_str(), 5);
+					hb::client::set_top_msg(game, txt.c_str(), 5);
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
 			}
@@ -161,7 +162,7 @@ namespace NetworkMessageHandlers {
 				if (game->m_player->m_crusade_duty == 3) {
 					if (!game->m_game_msg_list[13].empty()) {
 						txt = std::format("{} -{}", game->m_game_msg_list[13], game->m_player->m_construction_point - v1);
-						game->set_top_msg(txt.c_str(), 5);
+						hb::client::set_top_msg(game, txt.c_str(), 5);
 					}
 					audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 				}
@@ -170,7 +171,7 @@ namespace NetworkMessageHandlers {
 			if (v2 < game->m_player->m_war_contribution) {
 				if (!game->m_game_msg_list[21].empty()) {
 					txt = std::format("{} -{}", game->m_game_msg_list[21], game->m_player->m_war_contribution - v2);
-					game->set_top_msg(txt.c_str(), 5);
+					hb::client::set_top_msg(game, txt.c_str(), 5);
 				}
 				audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
 			}
@@ -182,7 +183,7 @@ namespace NetworkMessageHandlers {
 
 	void HandleNoMoreCrusadeStructure(CGame* game, char* data, uint32_t msg_size)
 	{
-		if (!game->m_game_msg_list[12].empty()) game->set_top_msg(game->m_game_msg_list[12].c_str(), 5);
+		if (!game->m_game_msg_list[12].empty()) hb::client::set_top_msg(game, game->m_game_msg_list[12].c_str(), 5);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
@@ -202,14 +203,14 @@ namespace NetworkMessageHandlers {
 			audio_manager::get().play_game_sound(sound_type::effect, 24, 0);
 			if (strcmp(name, game->m_player->m_player_name.c_str()) == 0)
 			{
-				game->add_event_list(NOTIFY_MSG_HANDLER33, 10);
+				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER33, 10);
 				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
 				game->m_contribution_price = 0;
 			}
 			else {
 				if (game->m_player->m_aresden == true) txt = std::format(NOTIFY_MSG_HANDLER34, name);
 				else if (game->m_player->m_aresden == false) txt = std::format(NOTIFY_MSG_HANDLER34_ELV, name);
-				if (!txt.empty()) game->add_event_list(txt.c_str(), 10);
+				if (!txt.empty()) event_list_manager::get().add_event(txt.c_str(), 10);
 			}
 		}
 		else
@@ -229,7 +230,7 @@ namespace NetworkMessageHandlers {
 					audio_manager::get().play_game_sound(sound_type::character, 22, 0);
 					break;
 				}
-				game->add_event_list(NOTIFY_MSG_HANDLER35, 10);
+				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER35, 10);
 				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
 			}
 			else
@@ -237,12 +238,12 @@ namespace NetworkMessageHandlers {
 				if (v3 == 1)
 				{
 					txt = std::format(NOTIFY_MSG_HANDLER36, name);
-					game->add_event_list(txt.c_str(), 10);
+					event_list_manager::get().add_event(txt.c_str(), 10);
 				}
 				else if (v3 == 2)
 				{
 					txt = std::format(NOTIFY_MSG_HANDLER37, name);
-					game->add_event_list(txt.c_str(), 10);
+					event_list_manager::get().add_event(txt.c_str(), 10);
 				}
 			}
 		}
@@ -257,7 +258,7 @@ namespace NetworkMessageHandlers {
 		v1 = pkt->x;
 		v2 = pkt->y;
 		txt = std::format(NOTIFY_MSG_HANDLER38, v1, v2);
-		game->add_event_list(txt.c_str(), 10);
-		game->add_event_list(NOTIFY_MSG_HANDLER39, 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
+		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER39, 10);
 	}
 }

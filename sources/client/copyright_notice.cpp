@@ -1,10 +1,16 @@
 // copyright_notice.cpp: The two copyright lines at the bottom of the front-end screens (HH-0088)
 
 #include "copyright_notice.h"
+#include "game.h"
+#include "game_fonts.h"
 #include "renderer.h"
 #include "text_renderer.h"
+#include "text_lib.h"
+#include "version.h"
 #include "log.h"
 #include <cstddef>
+#include <format>
+#include <string>
 
 namespace
 {
@@ -82,4 +88,13 @@ void copyright_notice::draw(hb::shared::render::IRenderer& renderer, bool show_c
 	}
 }
 
+
+	void draw_version(CGame* game)
+	{
+		const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
+		const hb::shared::render::screen_extent extent = game->m_Renderer->get_screen_extent();
+		const int x = static_cast<int>(extent.x) + 12;
+		const int y = static_cast<int>(extent.y + extent.height) - 12 - 14;
+		hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
+	}
 } // namespace hb::client

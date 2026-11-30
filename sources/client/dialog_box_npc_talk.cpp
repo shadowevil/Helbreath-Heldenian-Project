@@ -1,6 +1,7 @@
 #include "dialog_box_npc_talk.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "dialog_text_content.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -49,21 +50,21 @@ void DialogBox_NpcTalk::draw_buttons(short sX, short sY)
 	{
 	case mode::ok_only:
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
 		break;
 
 	case mode::accept_decline:
 		if (mouse_in(btn_left))
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 33);
+			hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 33);
 		else
-			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 32);
+			hb::client::draw_text_button(m_game, sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 32);
 
 		if (mouse_in(btn_right))
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 41);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 41);
 		else
-			m_game->draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 40);
+			hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 40);
 		break;
 
 	case mode::next:

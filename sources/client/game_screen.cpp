@@ -3,6 +3,8 @@
 #include "dialog_box.h"   // draw_kit_notice_frame, kit_layout
 #include "event_list_manager.h"
 #include "game.h"
+#include "copyright_notice.h"
+#include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -19,12 +21,12 @@ IGameScreen::IGameScreen(CGame* game)
 void IGameScreen::draw_new_dialog_box(char type, int sX, int sY, int frame,
                                     bool is_no_color_key, bool is_trans)
 {
-    m_game->draw_new_dialog_box(type, sX, sY, frame, is_no_color_key, is_trans);
+    hb::client::draw_new_dialog_box(m_game, type, sX, sY, frame, is_no_color_key, is_trans);
 }
 
 void IGameScreen::draw_text_button(int sX, int sY, int frame, bool is_trans)
 {
-    m_game->draw_text_button(sX, sY, frame, is_trans);
+    hb::client::draw_text_button(m_game, sX, sY, frame, is_trans);
 }
 
 void IGameScreen::get_centered_pos(int width, int height, int& out_x, int& out_y)
@@ -57,7 +59,7 @@ void IGameScreen::put_string_spr_font(int iX, int iY, std::string_view str, uint
 
 void IGameScreen::draw_version()
 {
-    m_game->draw_version();
+    hb::client::draw_version(m_game);
 }
 
 void IGameScreen::draw_copyright(bool show_company)

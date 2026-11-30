@@ -4,6 +4,8 @@
 #include "dialog_box_item_drop_amount.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "packet_send_helpers.h"
 
 #include "inventory_manager.h"
@@ -66,7 +68,7 @@ void DialogBox_Exchange::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;

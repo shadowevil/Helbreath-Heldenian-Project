@@ -1,5 +1,6 @@
 #include "teleport_manager.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "game_mode_manager.h"
 #include "cursor_target.h"
 #include "game/action/action_def.h"
@@ -150,7 +151,7 @@ void teleport_manager::handle_teleport_list(char* data, uint32_t msg_size)
 {
 	int i;
 #ifdef _DEBUG
-	m_game->add_event_list("Teleport ???", 10);
+	event_list_manager::get().add_event("Teleport ???", 10);
 #endif
 	const auto* header = hb::net::PacketCast<hb::net::PacketResponseTeleportListHeader>(data, msg_size);
 	if (!header) return;
@@ -179,30 +180,30 @@ void teleport_manager::handle_charged_teleport(char* data, uint32_t msg_size)
 	reject_reason = pkt->reason;
 
 #ifdef _DEBUG
-	m_game->add_event_list("charged teleport ?", 10);
+	event_list_manager::get().add_event("charged teleport ?", 10);
 #endif
 
 	switch (reject_reason) {
 	case 1:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT1, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT1, 10);
 		break;
 	case 2:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT2, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT2, 10);
 		break;
 	case 3:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT3, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT3, 10);
 		break;
 	case 4:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT4, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT4, 10);
 		break;
 	case 5:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT5, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT5, 10);
 		break;
 	case 6:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT6, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT6, 10);
 		break;
 	default:
-		m_game->add_event_list(RESPONSE_CHARGED_TELEPORT7, 10);
+		event_list_manager::get().add_event(RESPONSE_CHARGED_TELEPORT7, 10);
 	}
 }
 

@@ -2,6 +2,9 @@
 #include "bitmap1_text_styles.h"
 #include "config_manager.h"
 #include "game.h"
+#include "event_list_manager.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "magic_casting_system.h"
 #include "game_fonts.h"
 #include "input.h"
@@ -45,7 +48,7 @@ void DialogBox_Magic::on_draw()
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
-	if (!m_game->ensure_magic_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Magic))) return;
 	short sX, sY;
 	int c_pivot, i, yloc, magic_circle, mana_cost;
 	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
@@ -238,7 +241,7 @@ bool DialogBox_Magic::on_click()
 				int int_req = m_game->m_magic_cfg_list[c_pivot + i]->m_value_2;
 				if (int_req > click_player_int)
 				{
-					m_game->add_event_list(DLGBOX_CLICK_MAGIC3, 10);
+					event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC3, 10);
 					return true;
 				}
 				magic_casting_system::get().begin_cast(c_pivot + i);

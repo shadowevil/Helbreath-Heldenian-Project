@@ -2,6 +2,7 @@
 
 #include "overlay_log_res_msg.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "lan_eng.h"
@@ -41,7 +42,7 @@ void Overlay_LogResMsg::on_initialize()
     btn_ok->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
         int frame = c.is_highlighted() ? 1 : 0;
-        m_game->draw_text_button(sb.x, sb.y, frame);
+        hb::client::draw_text_button(m_game, sb.x, sb.y, frame);
     });
 
     m_controls.set_focus_order({BTN_OK});

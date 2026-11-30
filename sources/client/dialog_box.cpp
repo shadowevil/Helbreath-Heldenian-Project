@@ -3,6 +3,8 @@
 #include "cursor_target.h"
 #include "player.h"
 #include "game.h"
+#include "panel_kit.h"
+#include "event_list_manager.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
@@ -336,12 +338,12 @@ bool IDialogBox::mouse_in(const ui_rect& r) const
 
 void IDialogBox::draw_text_button(int sX, int sY, int frame, bool is_trans)
 {
-	m_game->draw_text_button(sX, sY, frame, is_trans);
+	hb::client::draw_text_button(m_game, sX, sY, frame, is_trans);
 }
 
 void IDialogBox::draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key, bool is_trans)
 {
-	m_game->draw_new_dialog_box(type, sX, sY, frame, is_no_color_key, is_trans);
+	hb::client::draw_new_dialog_box(m_game, type, sX, sY, frame, is_no_color_key, is_trans);
 }
 
 const hb::client::panel_style& kit_frame_style(kit_frame::type style)
@@ -725,7 +727,7 @@ void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view str
 
 void IDialogBox::add_event_list(const char* txt, char color, bool dup_allow)
 {
-	m_game->add_event_list(txt, color, dup_allow);
+	event_list_manager::get().add_event(txt, color, dup_allow);
 }
 
 bool IDialogBox::send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt)

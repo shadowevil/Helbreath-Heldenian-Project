@@ -1,5 +1,7 @@
 #include "dialog_box_repair_all.h"
 #include "game.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "packet_send_helpers.h"
 
 #include "inventory_manager.h"
@@ -18,7 +20,7 @@ DialogBox_RepairAll::DialogBox_RepairAll(CGame* game)
 void DialogBox_RepairAll::on_draw()
 {
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;

@@ -222,7 +222,7 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 				event_list_manager::get().add_event_top(head_msg.c_str(), msg_type);
 			}
 			else {
-				game->add_event_list(head_msg.c_str(), msg_type);
+				event_list_manager::get().add_event(head_msg.c_str(), msg_type);
 			}
 		}
 		return;

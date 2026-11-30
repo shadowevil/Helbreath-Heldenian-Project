@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "build_item_manager.h"
+#include "event_list_manager.h"
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
 #include "network_message_manager.h"
@@ -150,7 +151,7 @@ namespace NetworkMessageHandlers {
 
 		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
 		const std::string txt = std::format(NOTIFYMSG_ITEMPURCHASED, info.name, static_cast<uint32_t>(pkt->cost));
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 
 		if (merge_received_stack(game, pkt->item) >= 0) return;
 		place_received_item(game, pkt->item);
@@ -163,7 +164,7 @@ namespace NetworkMessageHandlers {
 
 		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
 		const std::string txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
 		game->m_map_data->set_item(game->m_player->m_player_x, game->m_player->m_player_y, 0, {}, false);
@@ -185,7 +186,7 @@ namespace NetworkMessageHandlers {
 
 		auto info = item_name_formatter::get().format(pkt->item.item_id, to_instance_data(pkt->item));
 		const std::string txt = std::format(NOTIFYMSG_ITEMOBTAINED2, info.name);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
 		// Each copy takes its own slot (no stack merge).
@@ -220,7 +221,7 @@ namespace NetworkMessageHandlers {
 
 		auto itemInfo = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 		txt = std::format(NOTIFYMSG_ITEM_DURABILITY_END1, itemInfo.name.c_str());
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		game->m_item_equipment_status[game->m_player->m_item_list[item_index]->m_equip_pos] = -1;
 		game->m_is_item_equipped[item_index] = false;
 		game->m_player->m_item_list[item_index]->m_instance.cur_durability = 0;
@@ -241,7 +242,7 @@ namespace NetworkMessageHandlers {
 
 		auto itemInfo2 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 		txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo2.name.c_str());
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		game->m_is_item_equipped[item_index] = false;
 		game->m_item_equipment_status[game->m_player->m_item_list[item_index]->m_equip_pos] = -1;
 
@@ -292,7 +293,7 @@ namespace NetworkMessageHandlers {
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo3.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 
 			if (cfg) game->m_item_equipment_status[cfg->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
@@ -324,7 +325,7 @@ namespace NetworkMessageHandlers {
 				}
 			}
 		}
-		if (!txt.empty()) game->add_event_list(txt.c_str(), 10);
+		if (!txt.empty()) event_list_manager::get().add_event(txt.c_str(), 10);
 
 		if (is_use_item_result == true) game->on_game()->release_item_use();
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
@@ -349,7 +350,7 @@ namespace NetworkMessageHandlers {
 		if (game->m_is_item_equipped[item_index] == true)
 		{
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo4.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			game->m_item_equipment_status[game->m_player->m_item_list[item_index]->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
 		}
@@ -366,7 +367,7 @@ namespace NetworkMessageHandlers {
 				txt = std::format(NOTIFYMSG_DROPITEMFIN_ERASEITEM5, itemInfo4.name.c_str());
 			}
 		}
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
 		build_item_manager::get().update_available_recipes();
 	}
@@ -393,7 +394,7 @@ namespace NetworkMessageHandlers {
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, item_name);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 
 			if (cfg) game->m_item_equipment_status[cfg->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
@@ -410,7 +411,7 @@ namespace NetworkMessageHandlers {
 				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM7, amount, item_name);
 			else txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM8, amount, item_name, name);
 		}
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		inventory_manager::get().erase_item(static_cast<char>(item_index));
 		build_item_manager::get().update_available_recipes();
 	}
@@ -433,7 +434,7 @@ namespace NetworkMessageHandlers {
 
 		txt = std::format(NOTIFYMSG_ITEMREPAIRED1, itemInfo5.name.c_str());
 
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 	}
 
@@ -502,11 +503,11 @@ namespace NetworkMessageHandlers {
 		switch (v2) {
 		case 1:
 			txt = std::format(NOTIFYMSG_CANNOT_REPAIR_ITEM1, itemInfo6.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			break;
 		case 2:
 			txt = std::format(NOTIFYMSG_CANNOT_REPAIR_ITEM2, itemInfo6.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			break;
 		}
 		inventory_manager::get().unlock_item(v1);
@@ -529,23 +530,23 @@ namespace NetworkMessageHandlers {
 		switch (v2) {
 		case 1:
 			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM1, itemInfo7.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			break;
 
 		case 2:
 			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM2, itemInfo7.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			break;
 
 		case 3:
 			txt = std::format(NOTIFYMSG_CANNOT_SELL_ITEM3, itemInfo7.name.c_str());
-			game->add_event_list(txt.c_str(), 10);
-			game->add_event_list(NOTIFYMSG_CANNOT_SELL_ITEM4, 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
+			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM4, 10);
 			break;
 
 		case 4:
-			game->add_event_list(NOTIFYMSG_CANNOT_SELL_ITEM5, 10);
-			game->add_event_list(NOTIFYMSG_CANNOT_SELL_ITEM6, 10);
+			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM5, 10);
+			event_list_manager::get().add_event(NOTIFYMSG_CANNOT_SELL_ITEM6, 10);
 			break;
 		}
 		inventory_manager::get().unlock_item(v1);
@@ -567,7 +568,7 @@ namespace NetworkMessageHandlers {
 		auto itemInfo8 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 		txt = std::format(NOTIFYMSG_CANNOT_GIVE_ITEM2, itemInfo8.name.c_str(), name);
 
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		inventory_manager::get().unlock_item(item_index);
 	}
 
@@ -587,11 +588,11 @@ namespace NetworkMessageHandlers {
 			if (item_color != -1) {
 				game->m_player->m_item_list[item_index]->m_instance.item_color = static_cast<char>(item_color);
 				txt = std::format(NOTIFYMSG_ITEMCOLOR_CHANGE1, itemInfo9.name.c_str());
-				game->add_event_list(txt.c_str(), 10);
+				event_list_manager::get().add_event(txt.c_str(), 10);
 			}
 			else {
 				txt = std::format(NOTIFYMSG_ITEMCOLOR_CHANGE2, itemInfo9.name.c_str());
-				game->add_event_list(txt.c_str(), 10);
+				event_list_manager::get().add_event(txt.c_str(), 10);
 			}
 		}
 	}
@@ -610,7 +611,7 @@ namespace NetworkMessageHandlers {
 		CItem* cfg = game->get_item_config(game->m_player->m_item_list[item_index]->m_id_num);
 		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, cfg ? cfg->m_name : "Unknown");
 
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 
 	void HandleGiveItemFin_CountChanged(CGame* game, char* data, uint32_t msg_size)
@@ -633,7 +634,7 @@ namespace NetworkMessageHandlers {
 		CItem* cfg = game->get_item_config(game->m_player->m_item_list[item_index]->m_id_num);
 		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, cfg ? cfg->m_name : "Unknown", name);
 		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, cfg ? cfg->m_name : "Unknown", name);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 
 	/// <summary>Fills one exchange slot from an offer: the amount, colour, durability, the derived maximum and performance, the item and owner names, and the instance data.</summary>
@@ -745,7 +746,7 @@ namespace NetworkMessageHandlers {
 	void HandleNotEnoughGold(CGame* game, char* data, uint32_t msg_size)
 	{
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
-		game->add_event_list(NOTIFY_MSG_HANDLER67, 10);
+		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER67, 10);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNotEnoughGold>(data, msg_size);
 		if (!pkt) return;
 		if (pkt->item_index >= 0 && pkt->item_index < hb::shared::limits::MaxItems) {
@@ -755,8 +756,8 @@ namespace NetworkMessageHandlers {
 
 	void HandleCannotCarryMoreItem(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(NOTIFY_MSG_HANDLER65, 10);
-		game->add_event_list(NOTIFY_MSG_HANDLER66, 10);
+		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER65, 10);
+		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER66, 10);
 		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
 	}
 
@@ -832,7 +833,7 @@ namespace NetworkMessageHandlers {
 		game->on_game()->m_gizon_item_upgrade_left = pkt->left;
 		switch (pkt->reason) {
 		case 1:
-			game->add_event_list(NOTIFY_MSG_HANDLER_GIZONITEMUPGRADELEFT1, 10);
+			event_list_manager::get().add_event(NOTIFY_MSG_HANDLER_GIZONITEMUPGRADELEFT1, 10);
 			break;
 		}
 	}

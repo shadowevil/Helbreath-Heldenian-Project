@@ -1,4 +1,5 @@
 #include "game.h"
+#include "client_npc_config.h"
 #include "dialog_text_content.h"
 #include "button_frames.h"
 #include "game_constants.h"
@@ -68,6 +69,8 @@
 #include "sprite_residency.h"
 #include "network_message_manager.h"
 #include "client_skills.h"
+#include "config_sync.h"
+#include "login_session.h"
 #include "magic_casting_system.h"
 #include "build_item_manager.h"
 #include "shop_manager.h"
@@ -985,108 +988,6 @@ bool CGame::cache_process_magic_config(char* data, uint32_t msg_size)
 	return true;
 }
 
-bool CGame::cache_process_npc_config(char* data, uint32_t msg_size)
-{
-	LocalCacheManager::get().accumulate_packet(ConfigCacheType::Npcs, data, msg_size);
-
-	constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
-
-	if (msg_size < headerSize) {
-		return false;
-	}
-
-	const auto* pktHeader = reinterpret_cast<const hb::net::PacketNpcConfigHeader*>(data);
-	uint16_t npcCount = pktHeader->npcCount;
-	uint16_t totalNpcs = pktHeader->totalNpcs;
-
-	if (msg_size < headerSize + (npcCount * entrySize)) {
-		return false;
-	}
-
-	const auto* entries = reinterpret_cast<const hb::net::PacketNpcConfigEntry*>(data + headerSize);
-
-	for (uint16_t i = 0; i < npcCount; i++) {
-		const auto& entry = entries[i];
-		int npcId = entry.npcId;
-		int npcType = entry.npcType;
-
-		if (npcId >= 0 && npcId < hb::shared::limits::MaxNpcConfigs) {
-			m_npc_config_list[npcId].npcType = static_cast<short>(npcType);
-			m_npc_config_list[npcId].name = entry.name;
-			m_npc_config_list[npcId].valid = true;
-		}
-
-	}
-
-	if (pktHeader->packetIndex == 0) m_npc_configs_received = 0;
-	m_npc_configs_received += npcCount;
-
-	if (m_npc_configs_received >= totalNpcs && !LocalCacheManager::get().is_replaying()) {
-		if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Npcs)) {
-		}
-		else {
-		}
-	}
-
-	return true;
-}
-
-const char* CGame::get_npc_config_name_by_id(short npcConfigId) const
-{
-	if (npcConfigId >= 0 && npcConfigId < hb::shared::limits::MaxNpcConfigs && m_npc_config_list[npcConfigId].valid) {
-		return m_npc_config_list[npcConfigId].name.c_str();
-	}
-	return "Unknown";
-}
-
-short CGame::resolve_npc_type(short npcConfigId) const
-{
-	if (npcConfigId >= 0 && npcConfigId < hb::shared::limits::MaxNpcConfigs && m_npc_config_list[npcConfigId].valid)
-		return m_npc_config_list[npcConfigId].npcType;
-	return 0;
-}
-
-bool CGame::cache_process_map_config(char* data, uint32_t msg_size)
-{
-	LocalCacheManager::get().accumulate_packet(ConfigCacheType::Maps, data, msg_size);
-
-	constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
-
-	if (msg_size < headerSize) {
-		return false;
-	}
-
-	const auto* pktHeader = reinterpret_cast<const hb::net::PacketMapConfigHeader*>(data);
-	uint16_t mapCount = pktHeader->mapCount;
-	uint16_t totalMaps = pktHeader->totalMaps;
-
-	if (msg_size < headerSize + (mapCount * entrySize)) {
-		return false;
-	}
-
-	const auto* entries = reinterpret_cast<const hb::net::PacketMapConfigEntry*>(data + headerSize);
-
-	for (uint16_t i = 0; i < mapCount; i++) {
-		const auto& entry = entries[i];
-		std::string map_name(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
-		std::string display_name(entry.display_name, strnlen(entry.display_name, sizeof(entry.display_name)));
-		if (!map_name.empty() && !display_name.empty()) {
-			m_map_display_names[map_name] = display_name;
-		}
-	}
-
-	if (pktHeader->packetIndex == 0) m_map_configs_received = 0;
-	m_map_configs_received += mapCount;
-
-	if (m_map_configs_received >= totalMaps && !LocalCacheManager::get().is_replaying()) {
-		LocalCacheManager::get().finalize_and_save(ConfigCacheType::Maps);
-	}
-
-	return true;
-}
-
 void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 {
 	// A message shorter than its header (an empty body included) is ignored (HH-0210).
@@ -1193,7 +1094,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		if (cachePkt->npcCacheValid) {
 			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Npcs,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_npc_config(p, s);
+					return hb::client::cache_process_npc_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 			bool has_npcs = false;
 			if (replay_ok) {
@@ -1219,7 +1120,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		if (cachePkt->mapCacheValid) {
 			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Maps,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_map_config(p, s);
+					return hb::client::map_names::cache_process_map_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 			if (replay_ok && !m_map_display_names.empty()) {
 				m_config_retry[4] = ConfigRetryLevel::None;
@@ -1330,7 +1231,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 			m_attribute_types_loaded = false;
 		}
 
-		set_top_msg((char*)"Administration kicked off a config reload, some lag may occur.", 5);
+		hb::client::set_top_msg(this, (char*)"Administration kicked off a config reload, some lag may occur.", 5);
 	}
 	break;
 
@@ -1350,12 +1251,12 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::NpcConfigContents:
-		cache_process_npc_config(data, msg_size);
+		hb::client::cache_process_npc_config(this, data, msg_size);
 		m_config_retry[3] = ConfigRetryLevel::None;
 		hb::client::check_configs_ready_and_enter_game(this);
 		break;
 	case MsgId::MapConfigContents:
-		cache_process_map_config(data, msg_size);
+		hb::client::map_names::cache_process_map_config(this, data, msg_size);
 		m_config_retry[4] = ConfigRetryLevel::None;
 		hb::client::check_configs_ready_and_enter_game(this);
 		break;
@@ -1481,11 +1382,6 @@ void CGame::on_timer()
 Screen_OnGame* CGame::on_game()
 {
 	return get_active_screen_as<Screen_OnGame>();
-}
-
-void CGame::add_event_list(const char* txt, char color, bool dup_allow)
-{
-	event_list_manager::get().add_event(txt, color, dup_allow);
 }
 
 /// <summary>Switches the game to a mode: picks the screen or overlay for it, with or without a fade-out of the current one.</summary>
@@ -1737,62 +1633,6 @@ void CGame::request_map_status(const char* map_name, int mode)
 	send_game_packet(pkt);
 }
 
-namespace
-{
-	// The text buttons of the old Button sheet, by frame: their label and whether the frame is the hover state.
-	// Size comes from button_frame::rect_of (74x20 small, 176x24 wide).
-	struct baked_button
-	{
-		const char* label = nullptr;   // nullptr = not a text button (cards, plates, boxes)
-		bool hover = false;
-	};
-
-	constexpr int baked_frame_count = 78;
-
-	constexpr std::array<baked_button, baked_frame_count> baked_buttons = []
-	{
-		struct entry
-		{
-			int frame;
-			baked_button button;
-		};
-		constexpr entry list[] = {
-			{0, {"Ok", false}}, {1, {"Ok", true}}, {2, {"No", false}}, {3, {"No", true}},
-			{4, {"Quest", false}}, {5, {"Quest", true}}, {6, {"Continue", false}}, {7, {"Continue", true}},
-			{8, {"Log Out", false}}, {9, {"Log Out", true}}, {10, {"Level Set.", false}}, {11, {"Level Set.", true}},
-			{12, {"I Agree", false}}, {13, {"I Agree", true}}, {14, {"Disagree", false}}, {15, {"Disagree", true}},
-			{16, {"Cancel", false}}, {17, {"Cancel", true}}, {18, {"Yes", false}}, {19, {"Yes", true}},
-			{20, {"Change", false}}, {21, {"Change", true}}, {22, {"Connect", false}}, {23, {"Connect", true}},
-			{24, {"Create", false}}, {25, {"Create", true}}, {26, {"Clear", false}}, {27, {"Clear", true}},
-			{28, {"Reset", false}}, {29, {"Reset", true}}, {30, {"Purchase", false}}, {31, {"Purchase", true}},
-			{32, {"Accept", false}}, {33, {"Accept", true}}, {34, {"Reject", false}}, {35, {"Reject", true}},
-			{36, {"Restart", false}}, {37, {"Restart", true}}, {38, {"Sell", false}}, {39, {"Sell", true}},
-			{40, {"Decline", false}}, {41, {"Decline", true}}, {42, {"Repair", false}}, {43, {"Repair", true}},
-			{44, {"Party", false}}, {45, {"Party", true}}, {46, {"Upgrade", false}}, {47, {"Upgrade", true}},
-			{48, {"Alchemy", false}}, {49, {"Alchemy", true}},
-			{51, {"Start", false}}, {52, {"Create New Character", false}}, {53, {"Delete Character", false}},
-			{54, {"Change Password", false}}, {55, {"Log Out", false}},
-			{56, {"Start", true}}, {57, {"Create New Character", true}}, {58, {"Delete Character", true}},
-			{59, {"Change Password", true}}, {60, {"Log Out", true}},
-			{63, {"Master", false}}, {64, {"Master", true}}, {65, {"Magician", false}}, {66, {"Magician", true}},
-			{67, {"Warrior", false}}, {68, {"Warrior", true}},
-			{70, {"General", false}}, {71, {"General", true}}, {72, {"Graphics", false}}, {73, {"Graphics", true}},
-			{74, {"Audio", false}}, {75, {"System", false}}, {76, {"Audio", true}}, {77, {"System", true}},
-		};
-		std::array<baked_button, baked_frame_count> table{};
-		for (const entry& e : list)
-			table[e.frame] = e.button;
-		return table;
-	}();
-
-	const baked_button* baked_button_of(int frame)
-	{
-		if (frame < 0 || frame >= baked_frame_count || !baked_buttons[frame].label)
-			return nullptr;
-		return &baked_buttons[frame];
-	}
-}
-
 bool CGame::load_ui_kits()
 {
 	const std::string sprite_dir = hb::shared::sprite::Sprites::get_sprite_path();
@@ -1834,63 +1674,22 @@ hb::client::hud_kit& CGame::get_hud_kit()
 	return *m_hud_kit;
 }
 
-/// <summary>Draws a baked text button of the old Button sheet at (sX, sY) in the old frame's own place and size.</summary>
-/// <tags>button, ui, kit, hit test</tags>
-/// <remarks>The frame's offset positions the wide buttons, so the drawn button is exactly the area callers hit-test.</remarks>
-void CGame::draw_text_button(int sX, int sY, int frame, bool is_trans)
-{
-	const hb::client::button_frame::rect r = hb::client::button_frame::rect_of(frame);
-	draw_text_button_in(frame, {sX + r.pivotX, sY + r.pivotY, r.width, r.height}, is_trans);
-}
-
-void CGame::draw_text_button_in(int frame, const hb::client::kit_rect& r, bool is_trans)
-{
-	const baked_button* baked = baked_button_of(frame);
-	if (!baked)
-		return;
-	const hb::client::panel_kit& kit = get_panel_kit();
-	const auto layout = hb::client::button_frame::rect_of(frame).width >= 176 ? hb::client::button_layout::wide
-		: hb::client::button_layout::small;
-	// Dialog transparency draws each kit layer at 0.25, so overlaps compound (accepted, HH-0062 review)
-	kit.button(kit.style_of(layout), baked->label, r, baked->hover, hb::client::dialog_alpha(is_trans));
-}
-
-void CGame::draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key, bool is_trans)
-{
-	if (m_sprite[type] == 0) return;
-	if (is_no_color_key == false)
-	{
-		if (is_trans == true)
-			m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
-		else m_sprite[type]->draw(sX, sY, frame);
-	}
-	else m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::no_color_key());
-}
-
 void CGame::meteor_strike_coming(int code)
 {
 	switch (code) {
 	case 1: //
-		set_top_msg(m_game_msg_list[0].c_str(), 5);
+		hb::client::set_top_msg(this, m_game_msg_list[0].c_str(), 5);
 		break;
 	case 2: //
-		set_top_msg(m_game_msg_list[10].c_str(), 10);
+		hb::client::set_top_msg(this, m_game_msg_list[10].c_str(), 10);
 		break;
 	case 3: //
-		set_top_msg(m_game_msg_list[91].c_str(), 5);
+		hb::client::set_top_msg(this, m_game_msg_list[91].c_str(), 5);
 		break;
 	case 4: //
-		set_top_msg(m_game_msg_list[11].c_str(), 10);
+		hb::client::set_top_msg(this, m_game_msg_list[11].c_str(), 10);
 		break;
 	}
-}
-
-void CGame::set_top_msg(const char* string, unsigned char last_sec)
-{
-	on_game()->m_top_msg = string;
-
-	on_game()->m_top_msg_last_sec = last_sec;
-	on_game()->m_top_msg_time = GameClock::get_time_ms();
 }
 
 void CGame::cannot_construct(int code)
@@ -1898,19 +1697,19 @@ void CGame::cannot_construct(int code)
 	std::string G_cTxt;
 	switch (code) {
 	case 1: //
-		set_top_msg(m_game_msg_list[18].c_str(), 5);
+		hb::client::set_top_msg(this, m_game_msg_list[18].c_str(), 5);
 		break;
 
 	case 2: //
 		G_cTxt = std::format("{} XY({}, {})", m_game_msg_list[19], m_player->m_construct_loc_x, m_player->m_construct_loc_y);
-		set_top_msg(G_cTxt.c_str(), 5);
+		hb::client::set_top_msg(this, G_cTxt.c_str(), 5);
 		break;
 
 	case 3: //
-		set_top_msg(m_game_msg_list[20].c_str(), 5);
+		hb::client::set_top_msg(this, m_game_msg_list[20].c_str(), 5);
 		break;
 	case 4: //
-		set_top_msg(m_game_msg_list[20].c_str(), 5);
+		hb::client::set_top_msg(this, m_game_msg_list[20].c_str(), 5);
 		break;
 
 	}
@@ -2287,7 +2086,7 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 			auto itemInfo = item_name_formatter::get().format(m_player->m_bank_list[bank_item_index].get());
 
 			txt = std::format(RETIEVE_ITEM_HANDLER4, itemInfo.name.c_str());//""You took out %s."
-			add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 
 			CItem* cfg_bank = get_item_config(m_player->m_bank_list[bank_item_index]->m_id_num);
 			bool stackable = cfg_bank && (cfg_bank->is_stackable());
@@ -2334,18 +2133,6 @@ void CGame::retrieve_item_handler(char* data, uint32_t msg_size)
 		}
 	}
 	get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
-}
-
-/// <summary>Draws the client version text at the visible screen's bottom-left corner.</summary>
-/// <tags>version, hud, screen extent</tags>
-/// <remarks>Anchored to the visible screen, not the logical canvas, so it stays at the left edge whatever the window's resolution or aspect.</remarks>
-void CGame::draw_version()
-{
-	const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
-	const hb::shared::render::screen_extent extent = m_Renderer->get_screen_extent();
-	const int x = static_cast<int>(extent.x) + 12;
-	const int y = static_cast<int>(extent.y + extent.height) - 12 - 14;
-	hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
 }
 
 
@@ -2554,18 +2341,18 @@ void CGame::motion_response_handler(char* packet_data, std::size_t msg_size)
 			if (m_player->m_hp < previous_hp)
 			{
 				G_cTxt = std::format(NOTIFYMSG_HP_DOWN, previous_hp - m_player->m_hp);
-				add_event_list(G_cTxt.c_str(), 10);
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				m_damaged_time = GameClock::get_time_ms();
 				if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 				{
 					on_game()->m_logout_count = -1;
-					add_event_list(MOTION_RESPONSE_HANDLER2, 10);
+					event_list_manager::get().add_event(MOTION_RESPONSE_HANDLER2, 10);
 				}
 			}
 			else
 			{
 				G_cTxt = std::format(NOTIFYMSG_HP_UP, m_player->m_hp - previous_hp);
-				add_event_list(G_cTxt.c_str(), 10);
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 		}
 		m_map_data->shift_map_data(move_dir);
@@ -2645,7 +2432,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 	if (m_player->m_Controller.get_command() != Type::stop)
 	{
 		if (m_player->m_hp <= 0) return;
-		if (m_player->m_Controller.get_command_count() == 5) add_event_list(COMMAND_PROCESSOR2, 10, false);
+		if (m_player->m_Controller.get_command_count() == 5) event_list_manager::get().add_event(COMMAND_PROCESSOR2, 10, false);
 		if (m_player->m_Controller.is_command_available() == false) return;
 		if (m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight) return;
 
@@ -2771,7 +2558,7 @@ void CGame::execute_step(uint16_t /*action_type*/)
 			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 			{
 				on_game()->m_logout_count = -1;
-				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+				event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
 			}
 
 			send_step(m_player->m_Controller.get_command(), move_dir);
@@ -2805,7 +2592,7 @@ void CGame::execute_swing(uint16_t action_type)
 		if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 		{
 			on_game()->m_logout_count = -1;
-			add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+			event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
 		}
 
 		if ((action_type == 2) || (action_type == 25))
@@ -2860,7 +2647,7 @@ void CGame::execute_dash(uint16_t action_type)
 			if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 			{
 				on_game()->m_logout_count = -1;
-				add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+				event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
 			}
 
 			m_player->m_player_dir = move_dir;
@@ -2900,7 +2687,7 @@ void CGame::execute_get_item(uint16_t /*action_type*/)
 	if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 	{
 		on_game()->m_logout_count = -1;
-		add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+		event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
 	}
 
 	send_motion(Type::GetItem, m_player->m_player_dir);
@@ -2921,7 +2708,7 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 	if ((on_game()->m_logout_count > 0) && (m_force_disconn == false))
 	{
 		on_game()->m_logout_count = -1;
-		add_event_list(DLGBOX_CLICK_SYSMENU2, 10);
+		event_list_manager::get().add_event(DLGBOX_CLICK_SYSMENU2, 10);
 	}
 
 	send_motion(Type::Magic, m_player->m_player_dir, motion_payload{.magic_type = static_cast<int16_t>(m_casting_magic_type)});
@@ -3002,7 +2789,7 @@ void CGame::apply_entity_event(entity_event& ev)
 		{
 			if (appearance.is_walking)
 			{
-				add_event_list(MOTION_EVENT_HANDLER1, 10);
+				event_list_manager::get().add_event(MOTION_EVENT_HANDLER1, 10);
 				m_player->m_is_combat_mode = true;
 			}
 		}
@@ -3010,7 +2797,7 @@ void CGame::apply_entity_event(entity_event& ev)
 		{
 			if (!appearance.is_walking)
 			{
-				add_event_list(MOTION_EVENT_HANDLER2, 10);
+				event_list_manager::get().add_event(MOTION_EVENT_HANDLER2, 10);
 				m_player->m_is_combat_mode = false;
 			}
 		}
@@ -3080,7 +2867,7 @@ void CGame::react_to_swing(const entity_event& ev)
 	{
 		if (const CMagic* magic = magic_config(ev.value3))
 		{
-			add_event_list(magic->m_name.c_str(), 10);
+			event_list_manager::get().add_event(magic->m_name.c_str(), 10);
 		}
 	}
 }
@@ -3241,7 +3028,7 @@ void CGame::entity_updates_handler(const char* data, uint32_t msg_size)
 			{
 				const auto& body = entry.creature_body;
 				ev.npc_config_id = body.config_id;
-				ev.owner_type = resolve_npc_type(ev.npc_config_id);
+				ev.owner_type = hb::client::resolve_npc_type(this, ev.npc_config_id);
 				ev.name.assign(body.name, strnlen(body.name, sizeof(body.name)));
 				ev.appearance.SetFromNpcAppearance(body.appearance);
 				ev.status.SetFromEntityStatus(body.status);
@@ -3548,11 +3335,11 @@ void CGame::use_shortcut(int num)
 	{
 		if (m_recent_short_cut == -1)
 		{
-			add_event_list(MSG_SHORTCUT1, 10);
+			event_list_manager::get().add_event(MSG_SHORTCUT1, 10);
 			G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
-			add_event_list(G_cTxt.c_str(), 10);
+			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
-			add_event_list(G_cTxt.c_str(), 10);
+			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 		}
 		else
 		{
@@ -3570,7 +3357,7 @@ void CGame::use_shortcut(int num)
 				auto effect2 = itemInfo2.effect_text();
 				auto extra2 = itemInfo2.extra_text();
 				G_cTxt = std::format(MSG_SHORTCUT4, itemInfo2.name.c_str(), effect2.c_str(), extra2.c_str(), index);// (%s %s %s) [F%d]
-				add_event_list(G_cTxt.c_str(), 10);
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 			else if (m_short_cut[num] >= 100)
 			{
@@ -3581,7 +3368,7 @@ void CGame::use_shortcut(int num)
 					return;
 				}
 				G_cTxt = std::format(MSG_SHORTCUT5, m_magic_cfg_list[m_short_cut[num] - 100]->m_name, index);// %s) [F%d])
-				add_event_list(G_cTxt.c_str(), 10);
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			}
 		}
 	}
@@ -3589,11 +3376,11 @@ void CGame::use_shortcut(int num)
 	{
 		if (m_short_cut[num] == -1)
 		{
-			add_event_list(MSG_SHORTCUT1, 10);
+			event_list_manager::get().add_event(MSG_SHORTCUT1, 10);
 			G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
-			add_event_list(G_cTxt.c_str(), 10);
+			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
-			add_event_list(G_cTxt.c_str(), 10);
+			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 		}
 		else if (m_short_cut[num] < 100)
 		{

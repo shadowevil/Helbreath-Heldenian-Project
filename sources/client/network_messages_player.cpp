@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "screen_on_game.h"
+#include "event_list_manager.h"
 #include "chat_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
@@ -30,11 +31,11 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_hunger_status = pkt->hunger;
 
 		h_lv = game->m_player->m_hunger_status;
-		if ((h_lv <= 40) && (h_lv > 30)) game->add_event_list(NOTIFYMSG_HUNGER1, 10);
-		if ((h_lv <= 25) && (h_lv > 20)) game->add_event_list(NOTIFYMSG_HUNGER2, 10);
-		if ((h_lv <= 20) && (h_lv > 15)) game->add_event_list(NOTIFYMSG_HUNGER3, 10);
-		if ((h_lv <= 15) && (h_lv > 10)) game->add_event_list(NOTIFYMSG_HUNGER4, 10);
-		if ((h_lv <= 10) && (h_lv >= 0)) game->add_event_list(NOTIFYMSG_HUNGER5, 10);
+		if ((h_lv <= 40) && (h_lv > 30)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER1, 10);
+		if ((h_lv <= 25) && (h_lv > 20)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER2, 10);
+		if ((h_lv <= 20) && (h_lv > 15)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER3, 10);
+		if ((h_lv <= 15) && (h_lv > 10)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER4, 10);
+		if ((h_lv <= 10) && (h_lv >= 0)) event_list_manager::get().add_event(NOTIFYMSG_HUNGER5, 10);
 	}
 
 	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size)
@@ -46,7 +47,7 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		memcpy(name, pkt->name, sizeof(pkt->name));
 		txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 
 	void HandleWhisperMode(CGame* game, bool active, char* data, uint32_t msg_size)
@@ -63,7 +64,7 @@ namespace NetworkMessageHandlers {
 		}
 		else txt = NOTIFYMSG_WHISPERMODE2;
 
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 
 	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size)
@@ -148,7 +149,7 @@ namespace NetworkMessageHandlers {
 		// During login (no player yet), only store config values
 		if (!game->m_player) return;
 
-		game->set_top_msg((char*)"Server configuration has been updated.", 5);
+		hb::client::set_top_msg(game, (char*)"Server configuration has been updated.", 5);
 
 		// Clamp any pending level-up allocations that would exceed the new max
 		auto& p = *game->m_player;

@@ -1,13 +1,14 @@
 // reconcile.h: what the client does when the server refuses one of the local player's motion requests (HH-0134, P3
 // of the action-system overhaul; plan .claude/design/plans/hh-0134-protocol.md section 6).
 //
-// Two decisions, both pure (CGame applies them in motion_response_handler):
+// Two decisions, both pure (motion_response_handler applies them):
 //   position  - how the drawn player gets from where it is drawn to the server's tile: no change, a glide or a snap,
 //               from the distance between the two.
 //   follow-up - what the walk does next, from the reject reason: stop, re-path from the server tile, or wait the
 //               server's wait_ms and resume. Re-path and wait keep the command and destination; a run of them is capped
 //               (action_controller::use_retry).
-// A stale reject (its seq no longer in flight) never gets here.
+// A stale reject (its seq no longer in flight) never gets here. action_timing, which reads the player and the settings,
+// gives the action controller its timing status.
 
 #pragma once
 

@@ -1,6 +1,8 @@
 // panel_kit.cpp: Dialog panels and text buttons composed at runtime from the staged panel kit
 
 #include "panel_kit.h"
+#include "button_frames.h"
+#include "game.h"
 #include "renderer.h"
 #include "texture.h"
 #include "text_renderer.h"
@@ -12,6 +14,7 @@
 #include "log.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -1273,5 +1276,94 @@ namespace hb::client
 	{
 		const kit_rect r = b.rect(m_kit);
 		b.draw_at(m_kit, {m_origin.x + r.x, m_origin.y + r.y}, hover, m_alpha);
+	}
+}
+
+namespace hb::client::baked_text
+{
+	// The text buttons of the old Button sheet, by frame: their label and whether the frame is the hover state.
+	// Size comes from button_frame::rect_of (74x20 small, 176x24 wide).
+	struct baked_button
+	{
+		const char* label = nullptr;   // nullptr = not a text button (cards, plates, boxes)
+		bool hover = false;
+	};
+
+	constexpr int baked_frame_count = 78;
+
+	constexpr std::array<baked_button, baked_frame_count> baked_buttons = []
+	{
+		struct entry
+		{
+			int frame;
+			baked_button button;
+		};
+		constexpr entry list[] = {
+			{0, {"Ok", false}}, {1, {"Ok", true}}, {2, {"No", false}}, {3, {"No", true}},
+			{4, {"Quest", false}}, {5, {"Quest", true}}, {6, {"Continue", false}}, {7, {"Continue", true}},
+			{8, {"Log Out", false}}, {9, {"Log Out", true}}, {10, {"Level Set.", false}}, {11, {"Level Set.", true}},
+			{12, {"I Agree", false}}, {13, {"I Agree", true}}, {14, {"Disagree", false}}, {15, {"Disagree", true}},
+			{16, {"Cancel", false}}, {17, {"Cancel", true}}, {18, {"Yes", false}}, {19, {"Yes", true}},
+			{20, {"Change", false}}, {21, {"Change", true}}, {22, {"Connect", false}}, {23, {"Connect", true}},
+			{24, {"Create", false}}, {25, {"Create", true}}, {26, {"Clear", false}}, {27, {"Clear", true}},
+			{28, {"Reset", false}}, {29, {"Reset", true}}, {30, {"Purchase", false}}, {31, {"Purchase", true}},
+			{32, {"Accept", false}}, {33, {"Accept", true}}, {34, {"Reject", false}}, {35, {"Reject", true}},
+			{36, {"Restart", false}}, {37, {"Restart", true}}, {38, {"Sell", false}}, {39, {"Sell", true}},
+			{40, {"Decline", false}}, {41, {"Decline", true}}, {42, {"Repair", false}}, {43, {"Repair", true}},
+			{44, {"Party", false}}, {45, {"Party", true}}, {46, {"Upgrade", false}}, {47, {"Upgrade", true}},
+			{48, {"Alchemy", false}}, {49, {"Alchemy", true}},
+			{51, {"Start", false}}, {52, {"Create New Character", false}}, {53, {"Delete Character", false}},
+			{54, {"Change Password", false}}, {55, {"Log Out", false}},
+			{56, {"Start", true}}, {57, {"Create New Character", true}}, {58, {"Delete Character", true}},
+			{59, {"Change Password", true}}, {60, {"Log Out", true}},
+			{63, {"Master", false}}, {64, {"Master", true}}, {65, {"Magician", false}}, {66, {"Magician", true}},
+			{67, {"Warrior", false}}, {68, {"Warrior", true}},
+			{70, {"General", false}}, {71, {"General", true}}, {72, {"Graphics", false}}, {73, {"Graphics", true}},
+			{74, {"Audio", false}}, {75, {"System", false}}, {76, {"Audio", true}}, {77, {"System", true}},
+		};
+		std::array<baked_button, baked_frame_count> table{};
+		for (const entry& e : list)
+			table[e.frame] = e.button;
+		return table;
+	}();
+
+	static const baked_button* baked_button_of(int frame)
+	{
+		if (frame < 0 || frame >= baked_frame_count || !baked_buttons[frame].label)
+			return nullptr;
+		return &baked_buttons[frame];
+	}
+}
+
+namespace hb::client
+{
+	void draw_text_button(CGame* game, int sX, int sY, int frame, bool is_trans)
+	{
+		const hb::client::button_frame::rect r = hb::client::button_frame::rect_of(frame);
+		draw_text_button_in(game, frame, {sX + r.pivotX, sY + r.pivotY, r.width, r.height}, is_trans);
+	}
+
+	void draw_text_button_in(CGame* game, int frame, const hb::client::kit_rect& r, bool is_trans)
+	{
+		const baked_text::baked_button* baked = baked_text::baked_button_of(frame);
+		if (!baked)
+			return;
+		const hb::client::panel_kit& kit = game->get_panel_kit();
+		const auto layout = hb::client::button_frame::rect_of(frame).width >= 176 ? hb::client::button_layout::wide
+			: hb::client::button_layout::small;
+		// Dialog transparency draws each kit layer at 0.25, so overlaps compound (accepted, HH-0062 review)
+		kit.button(kit.style_of(layout), baked->label, r, baked->hover, hb::client::dialog_alpha(is_trans));
+	}
+
+	void draw_new_dialog_box(CGame* game, char type, int sX, int sY, int frame, bool is_no_color_key, bool is_trans)
+	{
+		if (game->m_sprite[type] == 0) return;
+		if (is_no_color_key == false)
+		{
+			if (is_trans == true)
+				game->m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
+			else game->m_sprite[type]->draw(sX, sY, frame);
+		}
+		else game->m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::no_color_key());
 	}
 }

@@ -2,6 +2,8 @@
 
 #include "overlay_query_delete_character.h"
 #include "game.h"
+#include "panel_kit.h"
+#include "login_session.h"
 #include "game_mode_manager.h"
 #include "common_types.h"
 #include "lan_eng.h"
@@ -41,7 +43,7 @@ void Overlay_QueryDeleteCharacter::on_initialize()
         std::snprintf(req.account_name, sizeof(req.account_name), "%s", m_game->m_account_name.c_str());
         std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
         std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
-        m_game->set_pending_login_packet(req);
+        hb::client::set_pending_login_packet(m_game, req);
 
         m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
@@ -50,7 +52,7 @@ void Overlay_QueryDeleteCharacter::on_initialize()
     btn_yes->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
         int frame = c.is_highlighted() ? 19 : 18;
-        m_game->draw_text_button(sb.x, sb.y, frame);
+        hb::client::draw_text_button(m_game, sb.x, sb.y, frame);
     });
 
     auto* btn_no = m_controls.add<cc::button>(BTN_NO, cc::rect{dlgX + 208, dlgY + 119, ui_layout::btn_size_x, ui_layout::btn_size_y});
@@ -61,7 +63,7 @@ void Overlay_QueryDeleteCharacter::on_initialize()
     btn_no->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
         int frame = c.is_highlighted() ? 3 : 2;
-        m_game->draw_text_button(sb.x, sb.y, frame);
+        hb::client::draw_text_button(m_game, sb.x, sb.y, frame);
     });
 
     m_controls.set_focus_order({BTN_YES, BTN_NO});

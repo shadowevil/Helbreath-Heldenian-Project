@@ -5,6 +5,7 @@
 #include "build_flags.h"
 #include "player.h"
 #include "game.h"
+#include "client_npc_config.h"
 #include "event_list_manager.h"
 #include "text_input_manager.h"
 #include "inventory_manager.h"
@@ -306,17 +307,17 @@ void Screen_OnGame::on_update()
             text_input_manager::get().end_input();
 
             if (m_skill_using_status == true) {
-                m_game->add_event_list(UPDATE_SCREEN_ONGAME1, 10);
+                event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME1, 10);
                 return;
             }
 
             if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::NpcActionQuery) == true) && ((m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::give_to_player) || (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery)->m_mode == DialogBox_NpcActionQuery::mode::sell_to_shop))) {
-                m_game->add_event_list(UPDATE_SCREEN_ONGAME1, 10);
+                event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME1, 10);
                 return;
             }
 
             if ((m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropConfirm) == true) || (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::SellOrRepair) == true) || (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Manufacture) == true)) {
-                m_game->add_event_list(UPDATE_SCREEN_ONGAME1, 10);
+                event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME1, 10);
                 return;
             }
 
@@ -337,7 +338,7 @@ void Screen_OnGame::on_update()
                         absY = abs(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_y - m_game->m_player->m_player_y);
 
                         if ((absX == 0) && (absY == 0))
-                            m_game->add_event_list(UPDATE_SCREEN_ONGAME5, 10);
+                            event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME5, 10);
                         else if ((absX <= 8) && (absY <= 8)) {
                             switch (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_target_type) {
                             case 1: case 2: case 3: case 4: case 5: case 6:
@@ -394,11 +395,11 @@ void Screen_OnGame::on_update()
                                 if (sellDlg->add_item(drop_id, amount))
                                     inventory_manager::get().lock_item(drop_id);
                                 else
-                                    m_game->add_event_list(UPDATE_SCREEN_ONGAME6, 10);
+                                    event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME6, 10);
                             }
                                 break;
                             case 1002:
-                                if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1)) m_game->add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
+                                if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1)) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
                                 else {
                                     CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().m_give_item.item_index]->m_id_num);
                                     if (cfg)
@@ -428,10 +429,10 @@ void Screen_OnGame::on_update()
                             }
                             inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
                         }
-                        else m_game->add_event_list(UPDATE_SCREEN_ONGAME7, 10);
+                        else event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME7, 10);
                     }
                     else {
-                        if (amount <= 0) m_game->add_event_list(UPDATE_SCREEN_ONGAME8, 10);
+                        if (amount <= 0) event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME8, 10);
                         else {
                             CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
                             if (cfg)
@@ -445,7 +446,7 @@ void Screen_OnGame::on_update()
                         }
                     }
                 }
-                else m_game->add_event_list(UPDATE_SCREEN_ONGAME9, 10);
+                else event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME9, 10);
             }
             m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::ItemDropExternal);
         }
@@ -483,7 +484,7 @@ void Screen_OnGame::on_update()
                     m_dwPrevChatTime = m_game->m_cur_time;
                     if (!G_cTxt.empty()) {
                         if (!ChatManager::get().is_shout_enabled() && G_cTxt[0] == '!') {
-                            m_game->add_event_list(BCHECK_LOCAL_CHAT_COMMAND9, 10);
+                            event_list_manager::get().add_event(BCHECK_LOCAL_CHAT_COMMAND9, 10);
                         }
                         else {
                             hb::client::send_chat_message(m_game, G_cTxt.c_str());
@@ -508,7 +509,7 @@ void Screen_OnGame::on_update()
             m_logout_count--;
             m_logout_count_time = m_time;
             G_cTxt = std::format(UPDATE_SCREEN_ONGAME13, m_logout_count);
-            m_game->add_event_list(G_cTxt.c_str(), 10);
+            event_list_manager::get().add_event(G_cTxt.c_str(), 10);
         }
     }
     if (m_logout_count == 0) {
@@ -527,7 +528,7 @@ void Screen_OnGame::on_update()
             m_game->m_restart_count--;
             m_game->m_restart_count_time = m_time;
             G_cTxt = std::format(UPDATE_SCREEN_ONGAME14, m_game->m_restart_count);
-            m_game->add_event_list(G_cTxt.c_str(), 10);
+            event_list_manager::get().add_event(G_cTxt.c_str(), 10);
         }
     }
     if (m_game->m_restart_count == 0) {
@@ -1235,7 +1236,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     if (owner_type < 10)
                         std::snprintf(dropDlg->m_target_name, sizeof(dropDlg->m_target_name), "%s", name.c_str());
                     else
-                        std::snprintf(dropDlg->m_target_name, sizeof(dropDlg->m_target_name), "%s", m_game->get_npc_config_name_by_id(npc_config_id));
+                        std::snprintf(dropDlg->m_target_name, sizeof(dropDlg->m_target_name), "%s", hb::client::get_npc_config_name_by_id(m_game, npc_config_id));
                 }
                 else if (dropDlg)
                 {
@@ -1280,7 +1281,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 case hb::shared::owner::Howard: // Howard
                 {
                     auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-                    npcDlg->enable_with_target(3, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, m_game->get_npc_config_name_by_id(npc_config_id));
+                    npcDlg->enable_with_target(3, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, hb::client::get_npc_config_name_by_id(m_game, npc_config_id));
                     dialog_x = mouse_x - 117;
                     dialog_y = mouse_y - 50;
                     hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);
@@ -1292,7 +1293,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 case hb::shared::owner::Tom: // Tom
                 {
                     auto* npcDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_NpcActionQuery>(DialogBoxId::NpcActionQuery);
-                    npcDlg->enable_with_target(2, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, m_game->get_npc_config_name_by_id(npc_config_id));
+                    npcDlg->enable_with_target(2, item_id, owner_type, 1, m_game->m_comm_object_id, m_game->m_mcx, m_game->m_mcy, hb::client::get_npc_config_name_by_id(m_game, npc_config_id));
                     dialog_x = mouse_x - 117;
                     dialog_y = mouse_y - 50;
                     hb::client::ui_edges().place_inside(dialog_x, dialog_y, 235, 100);

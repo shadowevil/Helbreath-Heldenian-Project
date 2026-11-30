@@ -1,5 +1,8 @@
 ﻿#include "magic_casting_system.h"
 #include "game.h"
+#include "event_list_manager.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "inventory_manager.h"
 #include "packet_send_helpers.h"
 
@@ -75,7 +78,7 @@ int magic_casting_system::get_mana_cost(int magic_no)
 void magic_casting_system::begin_cast(int magic_no)
 {
 	if (!m_game) return;
-	if (!m_game->ensure_magic_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Magic))) return;
 	if (magic_no < 0 || magic_no >= 100) return;
 	if ((m_game->m_player->m_magic_mastery[magic_no] == 0) || (m_game->m_magic_cfg_list[magic_no] == 0)) return;
 
@@ -84,7 +87,7 @@ void magic_casting_system::begin_cast(int magic_no)
 	int player_int = m_game->m_player->m_int + m_game->m_player->m_angelic_int;
 	if (int_req > player_int)
 	{
-		m_game->add_event_list(DLGBOX_CLICK_MAGIC3, 10);
+		event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC3, 10);
 		return;
 	}
 
@@ -93,12 +96,12 @@ void magic_casting_system::begin_cast(int magic_no)
 	if (get_mana_cost(magic_no) > m_game->m_player->m_mp) return;
 	if (inventory_manager::get().is_item_on_hand() == true)
 	{
-		m_game->add_event_list(DLGBOX_CLICK_MAGIC1, 10);
+		event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC1, 10);
 		return;
 	}
 	if (m_game->on_game()->m_skill_using_status == true)
 	{
-		m_game->add_event_list(DLGBOX_CLICK_MAGIC2, 10);
+		event_list_manager::get().add_event(DLGBOX_CLICK_MAGIC2, 10);
 		return;
 	}
 	if (!m_game->m_player->m_playerAppearance.is_walking)

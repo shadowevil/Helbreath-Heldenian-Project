@@ -13,6 +13,8 @@
 #include <array>
 #include <memory>
 
+class CGame;
+
 namespace hb::shared::render
 {
 	class IRenderer;
@@ -42,4 +44,9 @@ namespace hb::client
 		float m_scale = 0.0f;   // the UI scale they were baked for; 0 = not yet
 		bake_debounce m_debounce;
 	};
+
+	/// <summary>Draws the client version text at the visible screen's bottom-left corner.</summary>
+	/// <tags>version, hud, screen extent</tags>
+	/// <remarks>Anchored to the visible screen, not the logical canvas, so it stays at the left edge whatever the window's resolution or aspect.</remarks>
+	void draw_version(CGame* game);
 }

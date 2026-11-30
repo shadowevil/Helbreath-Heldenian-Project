@@ -1,4 +1,5 @@
 #include "game.h"
+#include "login_session.h"
 #include "build_flags.h"
 #include "network_message_manager.h"
 #include "teleport_manager.h"
@@ -481,6 +482,6 @@ namespace NetworkMessageHandlers
 		std::snprintf(req.world_name, sizeof(req.world_name), "%s", game->m_world_server_name.c_str());
 		req.force_login = force_login ? 1 : 0;
 		hb::client::fill_login_version(req, game->m_build_window_offset);
-		game->set_pending_login_packet(req, connect_port);
+		hb::client::set_pending_login_packet(game, req, connect_port);
 	}
 }

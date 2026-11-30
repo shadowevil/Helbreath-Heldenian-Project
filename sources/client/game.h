@@ -70,8 +70,6 @@
 #include "panel_kit.h"
 #include "copyright_notice.h"
 #include "hud_kit.h"
-#include "config_sync.h"
-#include "login_session.h"
 #ifdef DEF_CLAUDE_TESTING
 namespace hb::client { class agent_bridge; }
 #endif
@@ -179,19 +177,9 @@ public:
 	void crusade_war_result(int winner_side);
 	void crusade_contribution_result(int war_contribution);
 	void cannot_construct(int code);
-	void set_top_msg(const char* string, unsigned char last_sec);
 	void grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties);
 	void meteor_strike_coming(int code);
 
-	/// <summary>Draws a text button of the old Button sheet from the panel kit; not a sprite draw.</summary>
-	/// <tags>button, panel kit, ui, text button</tags>
-	/// <param name="sX">With sY, where the old frame was drawn.</param>
-	/// <param name="frame">Picks the label, size, placement offset and hover state (button_frames.h).</param>
-	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);
-	/// <summary>Draws the same button into r instead of the frame's own place and size; the label keeps the kit's size.</summary>
-	/// <tags>button, panel kit, ui, text button</tags>
-	void draw_text_button_in(int frame, const hb::client::kit_rect& r, bool is_trans = false);
-	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
 	/// <summary>Loads the panel kit (sprites/panelkit) and the HUD kit (sprites/hudkit).</summary>
 	/// <tags>panel kit, hud kit, ui, loading</tags>
 	/// <returns>False, logged, when either is missing or bad.</returns>
@@ -209,8 +197,6 @@ public:
 	CItem* get_item_config(int item_id) const;
 	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
 	short find_item_id_by_name(const char* item_name);
-	const char* get_npc_config_name_by_id(short npcConfigId) const;
-	short resolve_npc_type(short npcConfigId) const;
 
 	void use_shortcut( int num );
 	void on_update();   // Logic update: audio, timers, network, game state
@@ -218,9 +204,7 @@ public:
 	bool m_alt_enter_latched = false;   // the chord is held: its Enter stays hidden from the screens
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 
-	void draw_version();
 	void retrieve_item_handler(char* data, uint32_t msg_size);
-	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
 	void init_item_list(char* packet_data, uint32_t msg_size);
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
@@ -300,32 +284,6 @@ public:
 	/// <param name="magic_type">The spell id, 0-99.</param>
 	/// <param name="target_object_id">The object under the cursor; 0 means none.</param>
 	void send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id);
-
-	/// <summary>Queues a request for the login server, sent once the connection is up.</summary>
-	/// <tags>login, network, clock skew, build token</tags>
-	/// <param name="connect_port">The port the request connects to; 0 means the normal login port.</param>
-	/// <remarks>This starts a new request, so it re-arms the one clock-skew retry. A request that carries a build token is remembered so it can be re-signed.</remarks>
-	template<typename PacketT>
-	void set_pending_login_packet(const PacketT& pkt, int connect_port = 0)
-	{
-		hb::client::set_pending_login_packet_impl(this, pkt, sizeof(PacketT));
-		m_clock_skew_retried = false;
-		m_login_port = (connect_port != 0) ? connect_port : m_log_server_port;
-		if constexpr (requires { pkt.build_proof; })
-		{
-			m_login_resign = [pkt](std::vector<char>& out, std::int32_t window_offset)
-			{
-				PacketT signed_copy = pkt;
-				hb::client::fill_login_version(signed_copy, window_offset);
-				const char* bytes = reinterpret_cast<const char*>(&signed_copy);
-				out.assign(bytes, bytes + sizeof(PacketT));
-			};
-		}
-		else
-		{
-			m_login_resign = nullptr;
-		}
-	}
 
 	bool check_send_result(int result);
 	void process_motion_commands(uint16_t action_type);
@@ -492,8 +450,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
 	bool cache_process_item_config(char* data, uint32_t msg_size);
 	bool cache_process_magic_config(char* data, uint32_t msg_size);
-	bool cache_process_npc_config(char* data, uint32_t msg_size);
-	bool cache_process_map_config(char* data, uint32_t msg_size);
 
 	std::array<hb::shared::render::Color, 256> m_color_palette{};
 	bool m_color_palette_loaded = false;
@@ -514,12 +470,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 
 	bool m_init_data_ready = false;      // RESPONSE_INITDATA received, waiting for configs
 	bool m_configs_ready = false;       // All configs loaded, safe to enter game
-
-
-	bool ensure_item_configs_loaded()  { return hb::client::ensure_config_loaded(this, 0); }
-	bool ensure_magic_configs_loaded() { return hb::client::ensure_config_loaded(this, 1); }
-	bool ensure_skill_configs_loaded() { return hb::client::ensure_config_loaded(this, 2); }
-	bool ensure_npc_configs_loaded()   { return hb::client::ensure_config_loaded(this, 3); }
 
 	hb::shared::geometry::GameRectangle m_player_rect, m_body_rect;
 

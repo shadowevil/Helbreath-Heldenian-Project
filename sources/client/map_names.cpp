@@ -1,10 +1,14 @@
 #include "map_names.h"
 #include "game.h"
 #include "lan_eng.h"
+#include "local_cache_manager.h"
+#include "packet/shared_packets.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <string>
 #include <string_view>
 
@@ -116,5 +120,45 @@ namespace hb::client::map_names
 			result.name = std::string_view(it->second.c_str()).substr(0, max_name_length);
 		}
 		return result;
+	}
+
+	bool cache_process_map_config(CGame* game, char* data, uint32_t msg_size)
+	{
+		LocalCacheManager::get().accumulate_packet(ConfigCacheType::Maps, data, msg_size);
+
+		constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
+		constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
+
+		if (msg_size < headerSize) {
+			return false;
+		}
+
+		const auto* pktHeader = reinterpret_cast<const hb::net::PacketMapConfigHeader*>(data);
+		uint16_t mapCount = pktHeader->mapCount;
+		uint16_t totalMaps = pktHeader->totalMaps;
+
+		if (msg_size < headerSize + (mapCount * entrySize)) {
+			return false;
+		}
+
+		const auto* entries = reinterpret_cast<const hb::net::PacketMapConfigEntry*>(data + headerSize);
+
+		for (uint16_t i = 0; i < mapCount; i++) {
+			const auto& entry = entries[i];
+			std::string map_name(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
+			std::string display_name(entry.display_name, strnlen(entry.display_name, sizeof(entry.display_name)));
+			if (!map_name.empty() && !display_name.empty()) {
+				game->m_map_display_names[map_name] = display_name;
+			}
+		}
+
+		if (pktHeader->packetIndex == 0) game->m_map_configs_received = 0;
+		game->m_map_configs_received += mapCount;
+
+		if (game->m_map_configs_received >= totalMaps && !LocalCacheManager::get().is_replaying()) {
+			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Maps);
+		}
+
+		return true;
 	}
 }

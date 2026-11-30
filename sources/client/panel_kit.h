@@ -31,6 +31,8 @@
 #include <string_view>
 #include <utility>
 
+class CGame;
+
 namespace hb::shared::render
 {
 	class IRenderer;
@@ -361,4 +363,19 @@ namespace hb::client
 		kit_point m_origin;
 		float m_alpha;
 	};
+
+	/// <summary>Draws a text button of the old Button sheet from the panel kit; not a sprite draw.</summary>
+	/// <tags>button, panel kit, ui, text button</tags>
+	/// <param name="sX">With sY, where the old frame was drawn.</param>
+	/// <param name="frame">Picks the label, size, placement offset and hover state (button_frames.h).</param>
+	/// <remarks>The frame's offset positions the wide buttons, so the drawn button is exactly the area callers hit-test.</remarks>
+	void draw_text_button(CGame* game, int sX, int sY, int frame, bool is_trans = false);
+
+	/// <summary>Draws the same button into r instead of the frame's own place and size; the label keeps the kit's size.</summary>
+	/// <tags>button, panel kit, ui, text button</tags>
+	void draw_text_button_in(CGame* game, int frame, const hb::client::kit_rect& r, bool is_trans = false);
+
+	/// <summary>Draws a frame of a loaded interface sprite at (sX, sY), with its color key or without, or at 0.25 alpha when is_trans; a sprite that is not loaded draws nothing.</summary>
+	/// <tags>dialog art, sprite, transparency</tags>
+	void draw_new_dialog_box(CGame* game, char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
 }

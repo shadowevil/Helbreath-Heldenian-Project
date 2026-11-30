@@ -2,6 +2,9 @@
 
 #include "screen_create_new_character.h"
 #include "game.h"
+#include "copyright_notice.h"
+#include "panel_kit.h"
+#include "login_session.h"
 #include "menu_character_draw.h"
 #include "shared_calculations.h"
 #include "screen_on_game.h"
@@ -252,7 +255,7 @@ void Screen_CreateNewCharacter::on_initialize()
         });
         btn->set_render_handler([this, frame_of](const cc::control& c) {
             const auto sb = c.screen_bounds();
-            m_game->draw_text_button_in(frame_of(c), {sb.x, sb.y, sb.w, sb.h});
+            hb::client::draw_text_button_in(m_game, frame_of(c), {sb.x, sb.y, sb.w, sb.h});
         });
     };
     add_action(BTN_CREATE, [this] { if (m_bNewCharFlag) submit_create_character(); },
@@ -440,7 +443,7 @@ void Screen_CreateNewCharacter::submit_create_character()
     else if (m_selected_class == BTN_MASTER) cls = master;
     req.class_type = cls;
 
-    m_game->set_pending_login_packet(req);
+    hb::client::set_pending_login_packet(m_game, req);
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
     m_game->change_game_mode(GameMode::Connecting);
@@ -566,7 +569,7 @@ void Screen_CreateNewCharacter::on_render()
             Align::Center);
     }
 
-    m_game->draw_version();
+    hb::client::draw_version(m_game);
     draw_copyright();
 
     render_help_text();

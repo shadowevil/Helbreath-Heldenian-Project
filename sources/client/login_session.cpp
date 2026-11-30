@@ -7,6 +7,7 @@
 #include "game_screen.h"
 #include "log.h"
 #include "net_messages.h"
+#include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "version.h"
 
@@ -14,10 +15,6 @@
 #include <cstdint>
 
 using namespace hb::shared::net;
-
-namespace NetworkMessageHandlers {
-	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
-}
 
 namespace hb::client
 {

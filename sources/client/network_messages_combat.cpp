@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "floating_text_manager.h"
+#include "event_list_manager.h"
 #include "build_flags.h"
 #include "network_message_manager.h"
 #include "screenshot.h"
@@ -40,9 +41,9 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		const std::string attacker_name(pkt->attacker_name, strnlen(pkt->attacker_name, sizeof(pkt->attacker_name)));
 		if (!attacker_name.empty())
-			game->add_event_list(std::format(NOTIFYMSG_KILLED2, attacker_name).c_str(), 10);
-		game->add_event_list(NOTIFYMSG_KILLED1, 10);
-		game->add_event_list(NOTIFYMSG_KILLED3, 10);
+			event_list_manager::get().add_event(std::format(NOTIFYMSG_KILLED2, attacker_name).c_str(), 10);
+		event_list_manager::get().add_event(NOTIFYMSG_KILLED1, 10);
+		event_list_manager::get().add_event(NOTIFYMSG_KILLED3, 10);
 	}
 
 	void HandlePKcaptured(CGame* game, char* data, uint32_t msg_size)
@@ -59,13 +60,13 @@ namespace NetworkMessageHandlers {
 		reward_gold = pkt->reward_gold;
 		exp = pkt->exp;
 		txt = std::format(NOTIFYMSG_PK_CAPTURED1, level, name, p_kcount);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		if (exp > static_cast<uint32_t>(game->m_player->m_exp))
 		{
 			txt = std::format(EXP_INCREASED, exp - game->m_player->m_exp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 			txt = std::format(NOTIFYMSG_PK_CAPTURED3, exp - game->m_player->m_exp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 	}
 
@@ -85,11 +86,11 @@ namespace NetworkMessageHandlers {
 		chr = pkt->chr;
 		p_kcount = pkt->pk_count;
 		txt = std::format(NOTIFYMSG_PK_PENALTY1, p_kcount);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 		if (game->m_player->m_exp > exp)
 		{
 			txt = std::format(NOTIFYMSG_PK_PENALTY2, game->m_player->m_exp - exp);
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 		game->m_player->m_exp = exp;
 		game->m_player->m_str = str;
@@ -156,7 +157,7 @@ namespace NetworkMessageHandlers {
 		{
 			std::string warBuf;
 			warBuf = std::format("{} +{}!", game->m_game_msg_list[21], war_contribution - game->m_player->m_war_contribution);
-			game->set_top_msg(warBuf.c_str(), 5);
+			hb::client::set_top_msg(game, warBuf.c_str(), 5);
 		}
 		else if (war_contribution < game->m_player->m_war_contribution)
 		{
@@ -164,19 +165,19 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_war_contribution = war_contribution;
 
 		txt = std::format(NOTIFYMSG_ENEMYKILL_REWARD1, name);
-		game->add_event_list(txt.c_str(), 10);
+		event_list_manager::get().add_event(txt.c_str(), 10);
 
 		if (game->m_player->m_enemy_kill_count != enemy_kill_count)
 		{
 			if (game->m_player->m_enemy_kill_count > enemy_kill_count)
 			{
 				txt = std::format(NOTIFYMSG_ENEMYKILL_REWARD5, game->m_player->m_enemy_kill_count - enemy_kill_count);
-				game->add_event_list(txt.c_str(), 10);
+				event_list_manager::get().add_event(txt.c_str(), 10);
 			}
 			else
 			{
 				txt = std::format(NOTIFYMSG_ENEMYKILL_REWARD6, enemy_kill_count - game->m_player->m_enemy_kill_count);
-				game->add_event_list(txt.c_str(), 10);
+				event_list_manager::get().add_event(txt.c_str(), 10);
 			}
 		}
 
@@ -211,11 +212,11 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		switch (pkt->enabled) {
 		case 1:
-			if (!game->m_player->m_is_safe_attack_mode) game->add_event_list(NOTIFY_MSG_HANDLER50, 10);
+			if (!game->m_player->m_is_safe_attack_mode) event_list_manager::get().add_event(NOTIFY_MSG_HANDLER50, 10);
 			game->m_player->m_is_safe_attack_mode = true;
 			break;
 		case 0:
-			if (game->m_player->m_is_safe_attack_mode) game->add_event_list(NOTIFY_MSG_HANDLER51, 10);
+			if (game->m_player->m_is_safe_attack_mode) event_list_manager::get().add_event(NOTIFY_MSG_HANDLER51, 10);
 			game->m_player->m_is_safe_attack_mode = false;
 			break;
 		}

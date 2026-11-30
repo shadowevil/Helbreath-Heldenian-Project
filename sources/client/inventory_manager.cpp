@@ -1,5 +1,6 @@
 ﻿#include "inventory_manager.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "teleport_manager.h"
 #include "item_name_formatter.h"
 #include "lan_eng.h"
@@ -105,7 +106,7 @@ void inventory_manager::erase_item(int item_id)
 			auto extra = itemInfo.extra_text();
 			if (i < 3) G_cTxt = std::format(ERASE_ITEM, itemInfo.name.c_str(), effect.c_str(), extra.c_str(), i + 1);
 			else G_cTxt = std::format(ERASE_ITEM, itemInfo.name.c_str(), effect.c_str(), extra.c_str(), i + 7);
-			m_game->add_event_list(G_cTxt.c_str(), 10);
+			event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 			m_game->m_short_cut[i] = -1;
 		}
 	}
@@ -138,16 +139,16 @@ bool inventory_manager::check_item_operation_enabled(int item_id)
 	{
 		if ((m_game->m_map_index == 35) || (m_game->m_map_index == 36) || (m_game->m_map_index == 37))
 		{
-			m_game->add_event_list(DEF_MSG_NOTIFY_SLATE_WRONG_MAP, 10);
+			event_list_manager::get().add_event(DEF_MSG_NOTIFY_SLATE_WRONG_MAP, 10);
 			return false;
 		}
-		m_game->add_event_list(DEF_MSG_NOTIFY_SLATE_ALREADYUSING, 10);
+		event_list_manager::get().add_event(DEF_MSG_NOTIFY_SLATE_ALREADYUSING, 10);
 		return false;
 	}
 
 	if (m_game->get_dialog_box_manager().is_blocking_operation_active())
 	{
-		m_game->add_event_list(BCHECK_ITEM_OPERATION_ENABLE1, 10);
+		event_list_manager::get().add_event(BCHECK_ITEM_OPERATION_ENABLE1, 10);
 		return false;
 	}
 
@@ -177,7 +178,7 @@ void inventory_manager::unequip_slot(int equip_pos)
 
 	auto itemInfo2 = item_name_formatter::get().format(m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]].get());
 	G_cTxt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo2.name.c_str());
-	m_game->add_event_list(G_cTxt.c_str(), 10);
+	event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 	m_game->m_is_item_equipped[m_game->m_item_equipment_status[equip_pos]] = false;
 	m_game->m_item_equipment_status[equip_pos] = -1;
 }
@@ -192,12 +193,12 @@ void inventory_manager::equip_item(int item_id)
 	if (!cfg) return;
 	if (cfg->get_equip_pos() == EquipPos::None)
 	{
-		m_game->add_event_list(BITEMDROP_CHARACTER3, 10);
+		event_list_manager::get().add_event(BITEMDROP_CHARACTER3, 10);
 		return;
 	}
 	if (m_game->m_player->m_item_list[item_id]->m_instance.cur_durability == 0)
 	{
-		m_game->add_event_list(BITEMDROP_CHARACTER1, 10);
+		event_list_manager::get().add_event(BITEMDROP_CHARACTER1, 10);
 		return;
 	}
 	int light_pct = m_game->m_player->m_item_list[item_id]->get_light_percent();
@@ -205,17 +206,17 @@ void inventory_manager::equip_item(int item_id)
 	int wups = hb::shared::balance::weight_units_per_stone;
 	if (equip_weight / wups > m_game->m_player->m_str + m_game->m_player->m_angelic_str)
 	{
-		m_game->add_event_list(BITEMDROP_CHARACTER2, 10);
+		event_list_manager::get().add_event(BITEMDROP_CHARACTER2, 10);
 		return;
 	}
 	if (!(m_game->m_player->m_item_list[item_id]->m_instance.custom_made) && (cfg->m_level_requirement > m_game->m_player->m_level))
 	{
-		m_game->add_event_list(BITEMDROP_CHARACTER4, 10);
+		event_list_manager::get().add_event(BITEMDROP_CHARACTER4, 10);
 		return;
 	}
 	if (m_game->on_game()->m_skill_using_status == true)
 	{
-		m_game->add_event_list(BITEMDROP_CHARACTER5, 10);
+		event_list_manager::get().add_event(BITEMDROP_CHARACTER5, 10);
 		return;
 	}
 	if (cfg->m_gender_requirement != 0)
@@ -226,7 +227,7 @@ void inventory_manager::equip_item(int item_id)
 		case 3:
 			if (cfg->m_gender_requirement != 1)
 			{
-				m_game->add_event_list(BITEMDROP_CHARACTER6, 10);
+				event_list_manager::get().add_event(BITEMDROP_CHARACTER6, 10);
 				return;
 			}
 			break;
@@ -235,7 +236,7 @@ void inventory_manager::equip_item(int item_id)
 		case 6:
 			if (cfg->m_gender_requirement != 2)
 			{
-				m_game->add_event_list(BITEMDROP_CHARACTER7, 10);
+				event_list_manager::get().add_event(BITEMDROP_CHARACTER7, 10);
 				return;
 			}
 			break;
@@ -296,7 +297,7 @@ void inventory_manager::equip_item(int item_id)
 
 	auto itemInfo3 = item_name_formatter::get().format(m_game->m_player->m_item_list[item_id].get());
 	G_cTxt = std::format(BITEMDROP_CHARACTER9, itemInfo3.name.c_str());
-	m_game->add_event_list(G_cTxt.c_str(), 10);
+	event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 	{
 		short id = m_game->m_player->m_item_list[item_id]->m_id_num;
 		if (id == hb::shared::item::ItemId::AngelicPendantSTR || id == hb::shared::item::ItemId::AngelicPendantDEX ||
@@ -340,7 +341,7 @@ bool inventory_manager::is_locked(int slot) const
 bool inventory_manager::warn_if_locked(int slot)
 {
 	if (!is_locked(slot)) return false;
-	m_game->add_event_list(NOTIFY_MSG_ITEM_LOCKED, 10);
+	event_list_manager::get().add_event(NOTIFY_MSG_ITEM_LOCKED, 10);
 	return true;
 }
 

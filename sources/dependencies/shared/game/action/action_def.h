@@ -412,7 +412,7 @@ namespace action_def_checks::pins
 	//                    and AttackMove swing, DamageMove slide_then_frames, the default (GetItem, Magic, the rest)
 	//                    frames;
 	//   places_by_tile - map_data set_owner use_abs_pos: stop, Move, Run, DamageMove, Damage, AttackMove, Dying.
-	// is_step (game.cpp mouse handling, apply_entity_event's local-player skip and react_to_hit's while_walking (C5),
+	// is_step (player_controller.cpp mouse handling, apply_entity_event's local-player skip and react_to_hit's while_walking (C5),
 	// map_data start_tile_slide chains) is Move and Run, through the step column.
 	namespace lock = lock_kind;
 	//                                                 moves  intr   lock                     by tile

@@ -4,6 +4,7 @@
 #ifdef DEF_CLAUDE_TESTING
 
 #include "game.h"
+#include "client_npc_config.h"
 #include "game_mode_manager.h"
 #include "screen_on_game.h"
 #include "player.h"
@@ -2559,7 +2560,7 @@ namespace hb::client
 			std::string name = listed_name;
 			if (owner::is_npc(type))
 			{
-				name = active_game.get_npc_config_name_by_id(config_id);
+				name = hb::client::get_npc_config_name_by_id(&active_game, config_id);
 			}
 			json row = {{"object_id", object_id},
 				{"kind", owner::is_player(type) ? "player" : (is_friendly_npc(type) ? "npc" : "creature")},

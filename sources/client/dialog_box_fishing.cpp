@@ -1,6 +1,7 @@
 ﻿#include "dialog_box_fishing.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "event_list_manager.h"
 #include "packet_send_helpers.h"
 
 #include "item_name_formatter.h"
@@ -70,7 +71,7 @@ bool DialogBox_Fishing::on_click()
 		if (mouse_in(btn_try_now))
 		{
 			m_game->send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::ReqGetFishThisTime));
-			m_game->add_event_list(DLGBOX_CLICK_FISH1, 10);
+			event_list_manager::get().add_event(DLGBOX_CLICK_FISH1, 10);
 			disable_dialog_box(DialogBoxId::Fishing);
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;

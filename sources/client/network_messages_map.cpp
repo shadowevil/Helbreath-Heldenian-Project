@@ -1,4 +1,6 @@
 #include "game.h"
+#include "client_npc_config.h"
+#include "event_list_manager.h"
 #include "map_names.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
@@ -79,7 +81,7 @@ namespace NetworkMessageHandlers {
 
 		std::string msgBuf;
 		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, hb::client::map_names::get_official_map(game, txt).name);
-		game->set_top_msg(msgBuf.c_str(), 10);
+		hb::client::set_top_msg(game, msgBuf.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 	}
 
@@ -101,7 +103,7 @@ namespace NetworkMessageHandlers {
 		if (DialogBox_Map::kit_has_map(game->m_map_name))
 			dialogs.enable_dialog_box(DialogBoxId::Map, 0, w1, 0);
 		if (!dialogs.is_enabled(DialogBoxId::Map))
-			game->add_event_list(NOTIFYMSG_SHOW_MAP1, 10);
+			event_list_manager::get().add_event(NOTIFYMSG_SHOW_MAP1, 10);
 	}
 
 	bool map_data_fits(const char* data, std::size_t size)
@@ -183,7 +185,7 @@ namespace NetworkMessageHandlers {
 					if (!obj) return;
 					object_id = obj->base.object_id;
 					npc_config_id = obj->config_id;
-					owner_type = game->resolve_npc_type(npc_config_id);
+					owner_type = hb::client::resolve_npc_type(game, npc_config_id);
 					move_dir = static_cast<direction>(obj->dir);
 					appearance.SetFromNpcAppearance(obj->appearance);
 					status.SetFromEntityStatus(obj->status);
@@ -218,7 +220,7 @@ namespace NetworkMessageHandlers {
 					if (!obj) return;
 					object_id = obj->base.object_id;
 					npc_config_id = obj->config_id;
-					owner_type = game->resolve_npc_type(npc_config_id);
+					owner_type = hb::client::resolve_npc_type(game, npc_config_id);
 					move_dir = static_cast<direction>(obj->dir);
 					appearance.SetFromNpcAppearance(obj->appearance);
 					status.SetFromEntityStatus(obj->status);
@@ -436,7 +438,7 @@ namespace NetworkMessageHandlers {
 		game->m_Camera.snap_to((game->m_player->m_player_x - VIEW_CENTER_TILE_X()) * 32 - 16, (game->m_player->m_player_y - VIEW_CENTER_TILE_Y()) * 32 - 16);
 		read_map_data(game, pivot_x + hb::shared::view::MapDataBufferX, pivot_y + hb::shared::view::MapDataBufferY, cursor, map_data_size);
 		text = std::format(INITDATA_RESPONSE_HANDLER1, game->m_map_message);
-		game->add_event_list(text.c_str(), 10);
+		event_list_manager::get().add_event(text.c_str(), 10);
 
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_x = 150;
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_y = 130;

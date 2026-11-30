@@ -2,6 +2,7 @@
 
 #include "overlay_query_force_login.h"
 #include "game.h"
+#include "panel_kit.h"
 #include "game_mode_manager.h"
 #include "network_message_manager.h"
 #include "common_types.h"
@@ -46,7 +47,7 @@ void Overlay_QueryForceLogin::on_initialize()
     btn_yes->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
         int frame = c.is_highlighted() ? 19 : 18;
-        m_game->draw_text_button(sb.x, sb.y, frame);
+        hb::client::draw_text_button(m_game, sb.x, sb.y, frame);
     });
 
     auto* btn_no = m_controls.add<cc::button>(BTN_NO, cc::rect{dlgX + 208, dlgY + 114, ui_layout::btn_size_x, ui_layout::btn_size_y});
@@ -57,7 +58,7 @@ void Overlay_QueryForceLogin::on_initialize()
     btn_no->set_render_handler([this](const cc::control& c) {
         auto sb = c.screen_bounds();
         int frame = c.is_highlighted() ? 3 : 2;
-        m_game->draw_text_button(sb.x, sb.y, frame);
+        hb::client::draw_text_button(m_game, sb.x, sb.y, frame);
     });
 
     m_controls.set_focus_order({BTN_YES, BTN_NO});

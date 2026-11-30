@@ -1,4 +1,5 @@
 #include "game.h"
+#include "event_list_manager.h"
 #include "item_name_formatter.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
@@ -36,7 +37,7 @@ namespace NetworkMessageHandlers {
 				auto* bank_dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank);
 				if (bank_dlg) bank_dlg->m_scroll_offset = hb::shared::limits::MaxBankItems - 12;
 			}
-			game->add_event_list(txt.c_str(), 10);
+			event_list_manager::get().add_event(txt.c_str(), 10);
 		}
 		else if (pkt->is_new == 0)
 		{
@@ -48,6 +49,6 @@ namespace NetworkMessageHandlers {
 
 	void HandleCannotItemToBank(CGame* game, char* data, uint32_t msg_size)
 	{
-		game->add_event_list(NOTIFY_MSG_HANDLER63, 10);
+		event_list_manager::get().add_event(NOTIFY_MSG_HANDLER63, 10);
 	}
 } // namespace NetworkMessageHandlers

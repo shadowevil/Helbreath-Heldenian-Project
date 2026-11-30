@@ -94,4 +94,8 @@ namespace NetworkMessageHandlers
 	/// <tags>login, map entry, init data, weather, christmas, guide map, teleport</tags>
 	/// <remarks>The map data follows the header: a reply whose block does not fit is ignored before any of it applies. The weather status 4 to 6 starts the music, and ambient light 3 with snow turns on the Christmas bulbs. A teleport waiting for data is told the map has loaded while the screen is still black.</remarks>
 	void init_data_response_handler(CGame* game, char* packet_data, uint32_t msg_size);
+
+	/// <summary>Applies the server's changed settings (the level, stat and bank limits among them) and says so in the top message.</summary>
+	/// <tags>server config, limits, reload</tags>
+	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
 }

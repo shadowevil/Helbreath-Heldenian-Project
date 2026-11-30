@@ -3,6 +3,9 @@
 #include "cursor_target.h"
 #include "dialog_box_npc_action_query.h"
 #include "game.h"
+#include "event_list_manager.h"
+#include "local_cache_manager.h"
+#include "config_sync.h"
 #include "inventory_manager.h"
 #include "build_item_manager.h"
 #include "item_name_formatter.h"
@@ -38,7 +41,7 @@ void DialogBox_Manufacture::on_draw()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	if (!m_game->ensure_item_configs_loaded()) return;
+	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
 	int adj_x = 5;
 	int adj_y = 8;
 	short sX, sY;
@@ -770,7 +773,7 @@ bool DialogBox_Manufacture::on_click()
 			m_progress = 1;
 			m_anim_timer = m_game->m_cur_time;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			m_game->add_event_list(DLGBOX_CLICK_SKILLDLG1, 10);
+			event_list_manager::get().add_event(DLGBOX_CLICK_SKILLDLG1, 10);
 			audio_manager::get().play_game_sound(sound_type::effect, 41, 0);
 			return true;
 		}
@@ -781,7 +784,7 @@ bool DialogBox_Manufacture::on_click()
 		{
 			if (m_slot_1 == -1)
 			{
-				m_game->add_event_list(DLGBOX_CLICK_SKILLDLG2, 10);
+				event_list_manager::get().add_event(DLGBOX_CLICK_SKILLDLG2, 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			}
 			else
@@ -790,7 +793,7 @@ bool DialogBox_Manufacture::on_click()
 				m_anim_timer = m_game->m_cur_time;
 				m_anim_frame = 1;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				m_game->add_event_list(DLGBOX_CLICK_SKILLDLG3, 10);
+				event_list_manager::get().add_event(DLGBOX_CLICK_SKILLDLG3, 10);
 				audio_manager::get().play_game_sound(sound_type::effect, 51, 0);
 			}
 			return true;

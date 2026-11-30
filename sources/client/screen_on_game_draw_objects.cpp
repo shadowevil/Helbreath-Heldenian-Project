@@ -2,6 +2,8 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "panel_kit.h"
+#include "client_npc_config.h"
 #include "action/action_handlers.h"
 #include "weather_manager.h"
 #include "item_name_formatter.h"
@@ -717,8 +719,19 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 
 	if (m_is_crusade_mode)
 	{
-		if (m_game->m_player->m_construct_loc_x != -1) m_game->draw_new_dialog_box(InterfaceNdCrusade, m_game->m_player->m_construct_loc_x * 32 - m_game->m_Camera.get_x(), m_game->m_player->m_construct_loc_y * 32 - m_game->m_Camera.get_y(), 41);
-		if (teleport_manager::get().get_loc_x() != -1) m_game->draw_new_dialog_box(InterfaceNdCrusade, teleport_manager::get().get_loc_x() * 32 - m_game->m_Camera.get_x(), teleport_manager::get().get_loc_y() * 32 - m_game->m_Camera.get_y(), 42);
+		if (m_game->m_player->m_construct_loc_x != -1) hb::client::draw_new_dialog_box(m_game, InterfaceNdCrusade, m_game->m_player->m_construct_loc_x * 32 - m_game->m_Camera.get_x(), m_game->m_player->m_construct_loc_y * 32 - m_game->m_Camera.get_y(), 41);
+		if (teleport_manager::get().get_loc_x() != -1) hb::client::draw_new_dialog_box(m_game, InterfaceNdCrusade, teleport_manager::get().get_loc_x() * 32 - m_game->m_Camera.get_x(), teleport_manager::get().get_loc_y() * 32 - m_game->m_Camera.get_y(), 42);
+	}
+}
+
+namespace hb::client
+{
+	void set_top_msg(CGame* game, const char* string, unsigned char last_sec)
+	{
+		game->on_game()->m_top_msg = string;
+
+		game->on_game()->m_top_msg_last_sec = last_sec;
+		game->on_game()->m_top_msg_time = GameClock::get_time_ms();
 	}
 }
 
@@ -769,7 +782,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 
 	auto npcName = [&]() -> const char* {
 		if (npc_config_id >= 0)
-			return m_game->get_npc_config_name_by_id(npc_config_id);
+			return hb::client::get_npc_config_name_by_id(m_game, npc_config_id);
 		return "Unknown";
 		};
 

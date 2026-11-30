@@ -17,7 +17,6 @@ using namespace hb::shared::net;
 
 namespace NetworkMessageHandlers {
 	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size);
-	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
 }
 
 bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, uint32_t msg_size)

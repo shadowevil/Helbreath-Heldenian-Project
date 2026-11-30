@@ -109,7 +109,7 @@ protected:
     // ============== Helper Methods (delegate to CGame) ==============
     void draw_new_dialog_box(char type, int sX, int sY, int frame,
                           bool is_no_color_key = false, bool is_trans = false);
-    void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // CGame::draw_text_button
+    void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // hb::client::draw_text_button
     /// <summary>The top-left that centres a width x height box within the logical resolution.</summary>
     void get_centered_pos(int width, int height, int& out_x, int& out_y);
     /// <summary>The centred notice box's top-left (kit_layout::notice_size, the old Game4 frame 2's size).</summary>

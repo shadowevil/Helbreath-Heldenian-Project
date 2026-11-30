@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "network_message_manager.h"
+#include "event_list_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include <cstdio>
@@ -12,12 +13,12 @@ namespace NetworkMessageHandlers {
 
 void HandleApocGateStart(CGame* game, char* data, uint32_t msg_size)
 {
-	game->set_top_msg("The portal to the Apocalypse is opened.", 10);
+	hb::client::set_top_msg(game, "The portal to the Apocalypse is opened.", 10);
 }
 
 void HandleApocGateEnd(CGame* game, char* data, uint32_t msg_size)
 {
-	game->set_top_msg("The portal to the Apocalypse is closed.", 10);
+	hb::client::set_top_msg(game, "The portal to the Apocalypse is closed.", 10);
 }
 
 void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size)
@@ -31,7 +32,7 @@ void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size)
 
 void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size)
 {
-	game->add_event_list("You are recalled by force, because the Apocalypse is started.", 10);
+	event_list_manager::get().add_event("You are recalled by force, because the Apocalypse is started.", 10);
 }
 
 void HandleAbaddonKilled(CGame* game, char* data, uint32_t msg_size)
@@ -43,7 +44,7 @@ void HandleAbaddonKilled(CGame* game, char* data, uint32_t msg_size)
 	memcpy(killer, pkt->killer_name, sizeof(pkt->killer_name));
 	
 	txt = std::format("Abaddon is destroyed by {}", killer);
-	game->add_event_list(txt.c_str(), 10);
+	event_list_manager::get().add_event(txt.c_str(), 10);
 }
 
 } // namespace NetworkMessageHandlers

@@ -2,6 +2,8 @@
 #include "client_log_channels.h"
 #include "client_skills.h"
 #include "game.h"
+#include "map_names.h"
+#include "client_npc_config.h"
 #include "game_mode_manager.h"
 #include "game_timer.h"
 #include "local_cache_manager.h"
@@ -207,12 +209,12 @@ namespace hb::client
 		case 3:
 			return LocalCacheManager::get().replay_from_cache(cacheType,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_npc_config(p, s);
+					return hb::client::cache_process_npc_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 		case 4:
 			return LocalCacheManager::get().replay_from_cache(cacheType,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_map_config(p, s);
+					return hb::client::map_names::cache_process_map_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 		}
 		return false;

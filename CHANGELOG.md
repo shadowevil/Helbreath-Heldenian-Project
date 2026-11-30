@@ -627,3 +627,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: dialog text that does not fit ends in "..." and shows whole in a tooltip under the mouse; repair costs, map marker coordinates and the minimap stay inside their areas (HH-0369, HH-0375, HH-0376).
 - Client: click and command handling, config sync, map data handlers and the login session moved out of game.cpp into their own files (HH-0350).
 - Server: login entry, force recall, connection monitor, client motion, config and formula reload, init data and map registration moved out of game.cpp (HH-0354).
+- Client: event list, top message, NPC names and types, map name cache, text buttons and the version line moved out of game.cpp; the config and login forwards on CGame are gone (HH-0351).

@@ -2,6 +2,7 @@
 
 #ifdef DEF_CLAUDE_TESTING
 #include "game.h"
+#include "client_npc_config.h"
 #include "dialog_box_manager.h"
 #include "global_def.h"
 #include "audio_manager.h"
@@ -235,7 +236,7 @@ void DialogBox_DebugMenu::sync_animation()
 				const CTile& cell = m_game->m_map_data->m_data[x][y];
 				if (cell.m_owner_type == 0 || cell.m_object_id == 0 || cell.m_object_id == self)
 					continue;
-				const std::string name = cell.m_npc_config_id >= 0 ? m_game->get_npc_config_name_by_id(cell.m_npc_config_id)
+				const std::string name = cell.m_npc_config_id >= 0 ? hb::client::get_npc_config_name_by_id(m_game, cell.m_npc_config_id)
 					: cell.m_owner_name;
 				found.emplace_back(cell.m_object_id, std::format("{} #{}", name, cell.m_object_id));
 			}
