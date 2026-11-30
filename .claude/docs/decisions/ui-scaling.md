@@ -6,6 +6,7 @@
 
 - d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-105 Panel kit and action bar art: nearest at every scale, UI AA on the seams. Before changing UI sampling.
+- d-107 Two text weights: the fake bold is semi-bold, bold is real bold. Before changing a text weight.
 
 ## d-050 Bold UI Tahoma, smooth scaling for UI and screen
 
@@ -24,3 +25,10 @@
 - Amended the same day, on the comparison page: "It appears that nearest half px over is the best call - and using AA on the UI will improve - so lets go with that and the new kit"; scope, asked: "Kit and action bar"; UI anti-aliasing, asked: "0% = pure nearest".
 - Decided now: panel kit and action bar art is nearest at every scale, up and down; painted menu screens stay smooth. UI Anti-Aliasing softens only the seams of enlarged kit and action bar art, from pure nearest at 0% to a one-pixel blend at 100%; art drawn smaller stays pure nearest.
 - Recorded in: HH-0497, HH-0500.
+
+## d-107 Fake bold is semi-bold, bold is real bold
+
+- Date: 2026-11-30.
+- Quote: "We want fake bold to be semi-bold while bold being real bold" (after the 1.8x look: "how come we aren't using the semi-fake bold as before? Seems all UI text is now using tahoma bold").
+- Decided: the fake bold reads as a semi-bold; text that is bold uses a real bold face. Amends d-050.
+- Recorded in: HH-0521.

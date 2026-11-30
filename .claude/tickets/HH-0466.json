@@ -1,7 +1,7 @@
 {
   "id": "HH-0466",
   "summary": "Spell-invisible players are sent to every client",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:54Z",
-  "updated": "2026-11-30T19:27:43Z",
+  "updated": "2026-11-30T19:37:31Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,17 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A5 (d-067, HH-0248 Q1 answered: not sent). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Design approved by the PM, 2026-11-30:** sent only to the player and to Friendly viewers, as the client draws today; non-Friendly party members and GMs do not see him; admin invisibility decided first; map data writes no empty entry for a hidden player; aim by a hidden object id is ignored. No wire change.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A5 (d-067, HH-0248 Q1 answered: not sent). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Design approved by the PM, 2026-11-30:** sent only to the player and to Friendly viewers, as the client draws today; non-Friendly party members and GMs do not see him; admin invisibility decided first; map data writes no empty entry for a hidden player; aim by a hidden object id is ignored. No wire change.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T19:32:58Z",
+      "body": "Design, approved by the Coordinator 2026-11-30. 2.20 and 3.82 hide on the client only; not sending is d-067 / d-100.\n\n- **Who still sees him:** himself and Friendly players (`combat::are_friendly`: both PK counts 0, same non-zero side), as the client draws today. Party members who are not Friendly and admins do not. Admin invisibility decides alone when it is on. The \"detect\" spell stays an area clear.\n- **Where:** `entity_stream::hidden_from`, which publish, reconcile and map data already ask. `set_invisibility_flag` publishes a state, so cast and reveal send the leave and the appear with no new call.\n- **Map data:** a tile that held only a hidden player wrote an entry with flags 0 (its x, y). No entry now; this covers admin invisibility too.\n- **Named by id:** swing, spell aim and give/exchange ignore a hidden target's id.\n- **Relation changes** reconcile both ways (`reconcile_relations`): PK count up or down, civil right. A play mode change moves neither side nor PK count, so it has no call.\n- **Unchanged:** the block on an unseen player's tile (the reject names nobody), chat, drops, spell effects at tiles, NPC targeting. No wire, client or protocol change.\n- **Death while invisible, read in the client:** the appear as a corpse and then Dying, in one pass. The ordinary death sends a knower the same two steps (its status flags publish a dead state before Dying), and `set_owner` finds the corpse and plays Dying from it. No server change; to be seen live.\n- **Out:** invisible NPCs, their own ticket.\n\nGuards: a3a07d33, and 81b398f9 (`magic_manager.cpp`, a layer over 5496ca70)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T19:37:31Z",
+      "body": "Review PASS (2026-11-30), one change made: a give or exchange aimed at a hidden player is refused as before but writes no security line and spends no refusal of the giver's limiter (an honest race). Layer over a3a07d33, `packet_guard.cpp` only.\n\nCoordinator rulings: chat lines keep their id and name (the id is refused everywhere it is named back); blocked steps, NPC attacks and spell effects stay as they are."
+    }
+  ]
 }

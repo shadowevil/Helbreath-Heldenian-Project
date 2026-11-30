@@ -1,0 +1,24 @@
+{
+  "id": "HH-0520",
+  "summary": "The NPC branch of the detect spell reads a player with an NPC handle",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:42:31Z",
+  "updated": "2026-11-30T19:42:31Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0516"
+    ]
+  },
+  "body": "From the HH-0516 design (by reading, 2026-11-30): entity_manager.cpp:1932, in the NPC branch of the detect spell, reads m_client_list[owner_h]->m_type with an NPC handle: a null pointer or another player's type. 3.82 has the same line (20832). It looks unreachable today: no monster spell choice was found that includes 32 or 34.\n\n**Done when:** it reads the NPC's own type, built on both platforms, reviewed.\n"
+}

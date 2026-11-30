@@ -1,0 +1,24 @@
+{
+  "id": "HH-0518",
+  "summary": "Unknown items: exchange and sell list offer one unit, bank and NPC menu say nothing useful",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:36:52Z",
+  "updated": "2026-11-30T19:36:52Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0461"
+    ]
+  },
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): dialog_box_exchange.cpp and dialog_box_sell_list.cpp still use `cfg &&` before is_stackable, so an unknown stack offers 1 unit. The bank refuses an unknown item without a message, the NPC menu's give shows the 'too far' message and its sell does nothing. An equipped unknown item cannot be released.\n\n**Done when:** each path either works for an unknown item or says why not, built on both platforms, reviewed.\n"
+}

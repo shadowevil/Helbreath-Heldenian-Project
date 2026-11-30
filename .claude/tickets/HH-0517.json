@@ -1,0 +1,24 @@
+{
+  "id": "HH-0517",
+  "summary": "A slot locked by the amount dialog's Enter path is unlocked at once",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:36:52Z",
+  "updated": "2026-11-30T19:36:52Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0461"
+    ]
+  },
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): in screen_on_game.cpp's amount dialog, disable_dialog_box(ItemDropExternal) follows the lock after the switch and its on_disable unlocks m_item_index while the mode is input. Every lock taken there (sell list entry, NPC menu, drop) is undone at once, so a listed or sent stack can be used or moved again.\n\nAlso: the lock after a direct drop is released only by the server's reply, and drop_item_handler returns silently on some refusals (server change, not initialised, offered in an exchange), so the slot can stay locked.\n\n**Done when:** a locked stack stays locked until its reply, its dialog's end or a refusal, and every refusal releases it; built on both platforms, reviewed, tried in play.\n"
+}
