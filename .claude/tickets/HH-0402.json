@@ -1,7 +1,7 @@
 {
   "id": "HH-0402",
   "summary": "Server change is never sent and cannot finish: keep or delete?",
-  "status": "user_review",
+  "status": "open",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:12:12Z",
-  "updated": "2026-11-30T11:13:07Z",
+  "updated": "2026-11-30T12:44:44Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,5 @@
       "HH-0400"
     ]
   },
-  "body": "From HH-0400 (by reading, 2026-11-30): no server code sends Notify::ServerChange (only its send_notify_msg case exists), and the client's Screen_OnGame does not claim an accepted EnterGameRes, so moving a character to another game server cannot run and would not finish if it did.\n\n**Question for the user:** delete the server-change feature (client handler, flag, notify id), or keep it for a later multi-server setup?\n\n**Done when:** the user has ruled and the ruling is carried out; built on both platforms, reviewed.\n\n**Found, 2026-11-30 (HH-0400 review):** it is a 2.20 mechanism. 2.20 (Game.cpp:36369) and 3.82 (36713) both send Notify::ServerChange from ResponseSavePlayerDataReplyHandler, after the save before a move to another game server; ours has no sender. Our teleport code still sets m_is_on_server_change (teleport_handler.cpp:188, 241, 298, 331), so a deletion has to look at those too. If kept, an accepted change (EnterGameRes::Confirm unclaimed in game) and HH-0400's two low points need work first.\n"
+  "body": "From HH-0400 (by reading, 2026-11-30): no server code sends Notify::ServerChange (only its send_notify_msg case exists), and the client's Screen_OnGame does not claim an accepted EnterGameRes, so moving a character to another game server cannot run and would not finish if it did.\n\n**Question for the user:** delete the server-change feature (client handler, flag, notify id), or keep it for a later multi-server setup?\n\n**Done when:** the user has ruled and the ruling is carried out; built on both platforms, reviewed.\n\n**Found, 2026-11-30 (HH-0400 review):** it is a 2.20 mechanism. 2.20 (Game.cpp:36369) and 3.82 (36713) both send Notify::ServerChange from ResponseSavePlayerDataReplyHandler, after the save before a move to another game server; ours has no sender. Our teleport code still sets m_is_on_server_change (teleport_handler.cpp:188, 241, 298, 331), so a deletion has to look at those too. If kept, an accepted change (EnterGameRes::Confirm unclaimed in game) and HH-0400's two low points need work first.\n\n**Ruled, 2026-11-30 (d-096):** \"we can delete it for now and build that functionality later if we so choose\". Delete the feature on both sides.\n"
 }

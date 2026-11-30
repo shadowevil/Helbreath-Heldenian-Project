@@ -12,6 +12,9 @@
 - d-079 W3: one chat id, force-login kept, login reasons, attacker, quest line shown. Before HH-0288.
 - d-093 A new password may use any ASCII character. Before changing password or name rules.
 - d-094 A new password has at least 8 characters, at account creation too. Before changing password rules.
+- d-096 Server change (moving a character to another game server) is deleted. Before multi-server or teleport work.
+- d-097 Bank slots are uint16 on the wire, soft cap 2000. Before changing the bank or its packets.
+- d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
 
@@ -86,3 +89,24 @@
 - Quote: "The rest of those are fine with your recommendation" (the recommendation: account creation also requires at least 8 characters, as 2.20 and the change dialog do).
 - Decided: a new password has at least 8 characters, at account creation and in the change dialog.
 - Recorded in: HH-0365.
+
+## d-096 Server change is deleted
+
+- Date: 2026-11-30.
+- Quote: "we can delete it for now and build that functionality later if we so choose" (answering whether moving a character to another game server, which nothing starts, is deleted or kept).
+- Decided: the server-change feature is deleted on both sides; it may be built again later as new work.
+- Recorded in: HH-0402.
+
+## d-097 Bank slots are uint16 with a soft cap of 2000
+
+- Date: 2026-11-30.
+- Quote: "move the window to a uint16 value then soft cap it at 2k" (answering whether slots up to 255 are fixed now or the slot is widened past 255 with a protocol bump).
+- Decided: the bank slot is a uint16 on the wire, with the protocol bump that needs, and the soft cap is 2000.
+- Recorded in: HH-0390.
+
+## d-098 Login limits per address
+
+- Date: 2026-11-30.
+- Quote: "that's fine to add" (answering the recommended limits: 10 failed logins per address, then one per 30 s; 5 account creations, then one per 10 min).
+- Decided: both limits are added with those values.
+- Recorded in: HH-0372.

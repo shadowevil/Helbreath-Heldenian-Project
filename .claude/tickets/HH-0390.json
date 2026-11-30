@@ -1,7 +1,7 @@
 {
   "id": "HH-0390",
-  "summary": "Bank slots 128 and up cannot be withdrawn",
-  "status": "open",
+  "summary": "Bank slots 128 and up cannot be withdrawn: uint16 slot, soft cap 2000",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T07:44:13Z",
-  "updated": "2026-11-30T07:46:29Z",
+  "updated": "2026-11-30T12:44:45Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,5 @@
       "HH-0389"
     ]
   },
-  "body": "The server stores the requested slot in a char (server/item_manager.cpp:1494, as of 2026-11-30) and returns without a reply when it is negative; PacketResponseRetrieveItem.bank_index is int8_t, while the default cap is 200 and the capacity 1000 (HH-0389 editor, by reading). So an item in slot 128 or higher cannot be taken out. Slots past 255 need a wider request field, so a protocol bump.\n\n**Done when:** every slot up to the cap can be withdrawn; built on both platforms, reviewed, seen live. Whether to widen past 255 (protocol bump) is the user's decision: ask before bumping.\n\n**Added, 2026-11-30 (review):** worse than stated: dialog_box_bank.cpp:235 has set mode::waiting, and on_disable (:360) refuses to close in that mode, so the bank stays stuck after the dropped request. At index 256 and up the client's uint8 cast requests a different slot (only with a cap above 200). Also: retrieve_item_handler's early return for an occupied slot with a non-stackable item leaves the bank in waiting.\n"
+  "body": "The server stores the requested slot in a char (server/item_manager.cpp:1494, as of 2026-11-30) and returns without a reply when it is negative; PacketResponseRetrieveItem.bank_index is int8_t, while the default cap is 200 and the capacity 1000 (HH-0389 editor, by reading). So an item in slot 128 or higher cannot be taken out. Slots past 255 need a wider request field, so a protocol bump.\n\n**Done when:** every slot up to the cap can be withdrawn; built on both platforms, reviewed, seen live. Whether to widen past 255 (protocol bump) is the user's decision: ask before bumping.\n\n**Added, 2026-11-30 (review):** worse than stated: dialog_box_bank.cpp:235 has set mode::waiting, and on_disable (:360) refuses to close in that mode, so the bank stays stuck after the dropped request. At index 256 and up the client's uint8 cast requests a different slot (only with a cap above 200). Also: retrieve_item_handler's early return for an occupied slot with a non-stackable item leaves the bank in waiting.\n\n**Ruled, 2026-11-30 (d-097):** \"move the window to a uint16 value then soft cap it at 2k\". The slot is a uint16 on the wire and the protocol version is bumped for it (the user chose the widening that was put to them with the bump). pm's reading: the soft cap is gameplay.max_bank_items, whose default (200) and maximum (1000) both become 2000, and the capacity MaxBankItems grows to hold it.\n"
 }
