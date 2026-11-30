@@ -1,0 +1,24 @@
+{
+  "id": "HH-0499",
+  "summary": "Map load leftovers: ignored reload failure, misleading log, char* names",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T16:50:36Z",
+  "updated": "2026-11-30T16:50:36Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0439"
+    ]
+  },
+  "body": "From the HH-0439 held-file review (by reading, 2026-11-30): game_timer.cpp:188 (auto-reboot) ignores the result of game.init(), so a refused map or a missing .amd leaves the server running on a partial load; game_boot.cpp:713 logs \"active_maps missing\" for any map load failure; world_loaders.cpp:135 passes name.data(), so an embedded NUL cuts a map name; register_map and CMap::init take char* (undefined on null, unreachable today); map.cpp:1048 keeps the slot of a map whose .amd failed; map.cpp:867 get_map_index copies the name unbounded into a buffer it never reads (no caller can overflow it, traced).\n\n**Done when:** a failed reload stops the loop with a log, the message names the failure, the names are string_view with NUL refused, the unused copy is gone, built on both platforms, reviewed.\n"
+}

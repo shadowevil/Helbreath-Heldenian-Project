@@ -1,0 +1,25 @@
+{
+  "id": "HH-0500",
+  "summary": "Panel kit and action bar: nearest at every scale, with the UI anti-aliasing",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    12
+  ],
+  "author": "pm",
+  "created": "2026-11-30T16:59:14Z",
+  "updated": "2026-11-30T16:59:14Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0497",
+      "HH-0206"
+    ]
+  },
+  "body": "Ruled by the user, 2026-11-30, on the comparison page (d-105, amended): \"It appears that nearest half px over is the best call - and using AA on the UI will improve - so lets go with that and the new kit\"; asked for the scope: \"Kit and action bar\" (painted menu screens stay smooth); asked for the UI anti-aliasing: \"0% = pure nearest\".\n\n- All panel kit and HUD kit art is sampled nearest, upper-left pixel, on whole window pixels, at every UI scale, up and down.\n- UI Anti-Aliasing covers this art where it is enlarged: 0% pure nearest, 100% a one-pixel seam, steps between (Helbreath-SDL's UI law). Art drawn smaller than it is stays pure nearest at every setting.\n- Text, painted screens, the cursor, map and item sprites keep today's filtering.\n\nOpen design points: tiles, 9-slices, stretched rules, gauges clipped to a fraction and flourishes must not gain seams, gaps or uneven repeats at fractional scales (edges between whole pixels, adjoining pieces share an edge).\n\n**Done when:** both kits draw that way at 1x, 1.25x, 1.5x, 1.8x, 2x, 2.4x, 3x and 3.6x with no gap or overlap, the sampling is proved against the reference, UI AA 0/50/100 checked, built on both platforms, reviewed, seen live.\n"
+}

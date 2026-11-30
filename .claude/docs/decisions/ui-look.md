@@ -10,10 +10,8 @@
 - d-046 Unified dialog text styles: light text with the black drop shadow, red headings kept, inset unchanged. Before colouring or styling dialog text.
 - d-047 VSync on by default; the frame cap is the fallback. Before changing display defaults.
 - d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046. Before styling Bitmap1 text.
-- d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
 - d-082 Dialog content is clipped to its content area by scissor rects, or held inside it by hard constraints. Before drawing dialog content.
-- d-105 Panel kit art: nearest when scaled down, smooth when scaled up. Before changing kit sampling.
 
 ## d-034 Text uses the classic drop shadow, rarely an outline
 
@@ -64,15 +62,6 @@
 - Decided: d-046's unified styles apply to the default font face. Text in Black Chancery (Bitmap1, the old sprite font 000) is the exception: it keeps its original 3.82 colouring and highlight, the spell names included.
 - Recorded in: HH-0161.
 
-## d-050 Bold UI Tahoma, smooth scaling for UI and screen
-
-- Date: 2026-11-27.
-- Quotes: "Use bold and raster scaled smooth" (choosing from the HH-0170 render options); "We shouldn't need to be using nearest neighbor scaling anywhere" / "At least UI/screen scale wise".
-- Corrected the same day: "The text should not be scaled at all - we should be adjusting font sizes to fit the same space for all resolutions".
-- Revised the same day: the bold face was "too bold" across the UI; the user picked the Character Info dialog's look ("This font is acceptable"): the regular face with the panel kit's 0.5 px faux bold.
-- Decided: UI text uses the regular Tahoma face (`wine_tahoma.ttf`) with the panel kit's 0.5 px faux bold, the weight the Character Info dialog already had; the bold face is not used for UI text. Text is never scaled as an image: it is rasterised at the window's output resolution with the font size chosen so the text fills the same logical space at every resolution. No UI or screen scaling path uses nearest-neighbour filtering: whatever scales the UI or the whole screen to the window filters smoothly. Measurement method (nearest-neighbour downsampling to compare against 3.82 at native size) is not rendering and is unaffected. Exception: "The top bar can remain the thin tahoma font" - the top status bar (FPS / PING / FRAME) keeps the regular face. "gauge numbers can remain what they are now" - the HP/MP/SP gauge numbers keep the bold face (HH-0128). Baked lettering in art stays as it is ("Leave the art - fix the drawn font text we draw").
-- Recorded in: HH-0170.
-
 ## d-039 No bitmap fonts; every font is a TrueType font
 
 - Date: 2026-11-26.
@@ -94,10 +83,3 @@
 - Decided: dialog content never draws outside its content area: it is drawn under a scissor rect for that area, or kept inside it by hard layout constraints.
 - Enforced by: project hook K1 (`.claude/hooks/clip_guard.py`, log-only), which flags a client edit that sets a clip area without restoring it.
 - Recorded in: HH-0323.
-
-## d-105 Panel kit art scales down by nearest, up by smooth
-
-- Date: 2026-11-30.
-- Quote: "So if we scale down from the art we should use nearest neighbor with half px over. If we scale up then we would use bilinear scaling/smooth scaling" (after the HH-0497 renders of the panel kit pieces).
-- Decided: a panel kit piece drawn smaller than its art is sampled nearest, at the alignment of the render's "half px over" row (the upper-left pixel of each group); drawn larger than its art, it is filtered smooth. An exception to d-050 for the panel kit; the HD art itself is still the only art (d-035).
-- Recorded in: HH-0497.
