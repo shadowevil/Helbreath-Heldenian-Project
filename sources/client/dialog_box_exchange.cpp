@@ -151,7 +151,7 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 			clip_content(sX, sY, {panel_xs[i > 3 ? 1 : 0], panel_y, panel_w, panel_h});
 			item_color = m_slots[i].item_color;
 			CItem* ex_cfg = hb::client::get_item_config(m_game, m_slots[i].item_id);
-			auto ex_draw = hb::client::get_item_draw(m_game, ex_cfg ? ex_cfg->m_display_id : 0, item_atlas::pack, ex_cfg ? ex_cfg->sprite_is_female() : false);
+			auto ex_draw = hb::client::get_item_draw(m_game, ex_cfg, item_atlas::pack);
 			ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame, m_game->m_color_palette.tint(item_color));
 
 			clip_frame(sX, sY, frame_size);

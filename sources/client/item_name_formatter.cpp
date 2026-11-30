@@ -70,7 +70,7 @@ ItemNameInfo item_name_formatter::format(short item_id)
 	CItem* cfg = get_config(item_id);
 	if (!cfg || cfg->m_name[0] == '\0')
 	{
-		result.name = "Unknown Item";
+		result.name = std::format("Item {}", item_id);
 		return result;
 	}
 	result.name = cfg->m_name;
@@ -87,7 +87,7 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 	CItem* cfg = get_config(item_id);
 	if (!cfg || cfg->m_name[0] == '\0')
 	{
-		result.name = "Unknown Item";
+		result.name = std::format("Item {}", item_id);
 		return result;
 	}
 	const std::string_view name = hb::client::read_fixed_text(cfg->m_name);

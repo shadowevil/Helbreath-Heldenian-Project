@@ -72,6 +72,42 @@ hb::client::kit_point DialogBox_Inventory::item_place(const CItem& item, const C
 	return shown_place(item.m_x, item.m_y, draw.sprite->GetFrameRect(draw.frame));
 }
 
+hb::client::kit_rect DialogBox_Inventory::unknown_item_box(const CItem& item) const
+{
+	constexpr int text_height = 15;
+	const int width = hb::shared::text::measure_drawn_width(GameFont::Default, item_name_formatter::get().format(item.m_id_num).name) + 3; // 3 px for the bold and shadow
+	hb::shared::sprite::SpriteRect picture{};
+	picture.width = static_cast<uint16_t>(width);
+	picture.height = text_height;
+	const hb::client::kit_point place = shown_place(item.m_x, item.m_y, picture);
+	return {place.x, place.y, width, text_height};
+}
+
+std::optional<hb::client::kit_point> DialogBox_Inventory::pressed_place(const CItem& item, const CItem* cfg, short mouse_x, short mouse_y) const
+{
+	if (cfg == nullptr)
+	{
+		const hb::client::kit_rect box = unknown_item_box(item);
+		const int x = mouse_x - m_x - box.x;
+		const int y = mouse_y - m_y - box.y;
+		if (x < 0 || x >= box.w || y < 0 || y >= box.h) return std::nullopt;
+		return hb::client::kit_point{box.x, box.y};
+	}
+
+	const auto draw = hb::client::get_item_draw(m_game, cfg, item_atlas::pack);
+	const hb::client::kit_point place = item_place(item, *cfg);
+	const int draw_x = m_x + place.x;
+	const int draw_y = m_y + place.y;
+
+	draw.sprite->CalculateBounds(draw_x, draw_y, draw.frame);
+	const auto bounds = draw.sprite->GetBoundRect();
+	const bool near_picture = mouse_x > bounds.left - item_hit_margin && mouse_x < bounds.right + item_hit_margin &&
+		mouse_y > bounds.top - item_hit_margin && mouse_y < bounds.bottom + item_hit_margin;
+	if (!near_picture || !check_item_collision(draw.sprite, draw_x, draw_y, draw.frame, mouse_x, mouse_y, item_hit_margin))
+		return std::nullopt;
+	return place;
+}
+
 hb::client::kit_point DialogBox_Inventory::shown_place(int stored_x, int stored_y,
 	const hb::shared::sprite::SpriteRect& picture)
 {
@@ -84,10 +120,18 @@ hb::client::kit_point DialogBox_Inventory::shown_place(int stored_x, int stored_
 void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY)
 {
 	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
-	if (cfg == nullptr) return;
-
 	const uint8_t item_color = item->m_instance.item_color;
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
+	// A locked item is translucent: more so when it has no colour
+	const float alpha = !disabled ? 1.0f : (item_color == 0) ? 0.25f : 0.7f;
+
+	if (cfg == nullptr)
+	{
+		const hb::client::kit_rect box = unknown_item_box(*item);
+		hb::shared::text::draw_text(GameFont::Default, baseX + box.x, baseY + box.y,
+			item_name_formatter::get().format(item->m_id_num).name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIDescription).with_alpha(alpha));
+		return;
+	}
 
 	const hb::client::kit_point place = item_place(*item, *cfg);
 	int drawX = baseX + place.x;
@@ -97,8 +141,6 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	int16_t frame = inv_draw.frame;
 	uint32_t time = m_game->m_cur_time;
 
-	// A locked item is translucent: more so when it has no colour
-	const float alpha = !disabled ? 1.0f : (item_color == 0) ? 0.25f : 0.7f;
 	sprite->draw(drawX, drawY, frame, m_game->m_color_palette.tint(item_color, alpha));
 
 	if (cfg->is_stackable())
@@ -455,50 +497,36 @@ PressResult DialogBox_Inventory::on_press()
 		if (item == nullptr) continue;
 
 		CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
-		if (cfg == nullptr) continue;
-
 		if (inventory_manager::get().is_locked(item_id)) continue;
 		if (m_game->m_is_item_equipped[item_id]) continue;
 
-		auto inv_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
-		const hb::client::kit_point place = item_place(*item, *cfg);
-		int itemDrawX = sX + place.x;
-		int itemDrawY = sY + place.y;
+		const std::optional<hb::client::kit_point> place = pressed_place(*item, cfg, mouse_x, mouse_y);
+		if (!place) continue;
 
-		inv_draw.sprite->CalculateBounds(itemDrawX, itemDrawY, inv_draw.frame);
-		auto bounds = inv_draw.sprite->GetBoundRect();
+		inventory_manager::get().set_item_order(0, item_id);
 
-		if (mouse_x > bounds.left - item_hit_margin && mouse_x < bounds.right + item_hit_margin &&
-			mouse_y > bounds.top - item_hit_margin && mouse_y < bounds.bottom + item_hit_margin)
+		bool handled_pointing = false;
+		if (m_game->on_game()->m_is_get_pointing_mode &&
+			m_game->on_game()->m_point_command_type >= 0 &&
+			m_game->on_game()->m_point_command_type < 100 &&
+			player().m_item_list[m_game->on_game()->m_point_command_type] != nullptr &&
+			m_game->on_game()->m_point_command_type != item_id)
 		{
-			if (check_item_collision(inv_draw.sprite, itemDrawX, itemDrawY, inv_draw.frame, mouse_x, mouse_y, item_hit_margin))
+			CItem* point_cfg = hb::client::get_item_config(m_game, player().m_item_list[m_game->on_game()->m_point_command_type]->m_id_num);
+			if (point_cfg != nullptr &&
+				point_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 			{
-				inventory_manager::get().set_item_order(0, item_id);
-
-				bool handled_pointing = false;
-				if (m_game->on_game()->m_is_get_pointing_mode &&
-					m_game->on_game()->m_point_command_type >= 0 &&
-					m_game->on_game()->m_point_command_type < 100 &&
-					player().m_item_list[m_game->on_game()->m_point_command_type] != nullptr &&
-					m_game->on_game()->m_point_command_type != item_id)
-				{
-					CItem* point_cfg = hb::client::get_item_config(m_game, player().m_item_list[m_game->on_game()->m_point_command_type]->m_id_num);
-					if (point_cfg != nullptr &&
-						point_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
-					{
-						hb::client::point_command_handler(m_game, 0, 0, item_id);
-						m_game->on_game()->m_is_get_pointing_mode = false;
-						handled_pointing = true;
-					}
-				}
-				if (!handled_pointing)
-				{
-					CursorTarget::set_selection(SelectedObjectType::Item, item_id,
-						mouse_x - itemDrawX, mouse_y - itemDrawY);
-				}
-				return PressResult::ItemSelected;
+				hb::client::point_command_handler(m_game, 0, 0, item_id);
+				m_game->on_game()->m_is_get_pointing_mode = false;
+				handled_pointing = true;
 			}
 		}
+		if (!handled_pointing)
+		{
+			CursorTarget::set_selection(SelectedObjectType::Item, item_id,
+				mouse_x - sX - place->x, mouse_y - sY - place->y);
+		}
+		return PressResult::ItemSelected;
 	}
 
 	return PressResult::Normal;
@@ -529,14 +557,18 @@ bool DialogBox_Inventory::on_item_drop()
 
 	// Put back where its picture was: the stored position stays, though the picture may be drawn off it
 	const CItem& dropped = *player().m_item_list[selected_id];
+	hb::client::kit_point place;
 	if (const CItem* dropped_cfg = hb::client::get_item_config(m_game, dropped.m_id_num))
+		place = item_place(dropped, *dropped_cfg);
+	else
 	{
-		const hb::client::kit_point place = item_place(dropped, *dropped_cfg);
-		if (dX + ITEM_OFFSET_X == place.x && dY + ITEM_OFFSET_Y == place.y)
-		{
-			dX = dropped.m_x;
-			dY = dropped.m_y;
-		}
+		const hb::client::kit_rect box = unknown_item_box(dropped);
+		place = {box.x, box.y};
+	}
+	if (dX + ITEM_OFFSET_X == place.x && dY + ITEM_OFFSET_Y == place.y)
+	{
+		dX = dropped.m_x;
+		dY = dropped.m_y;
 	}
 
 	dX = static_cast<short>(std::clamp<int>(dX, hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));

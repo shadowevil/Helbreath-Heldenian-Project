@@ -102,8 +102,6 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 
 	CItem* item = player().m_bank_list[item_index].get();
 	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
-	if (cfg == nullptr) return;
-
 	auto itemInfo2 = item_name_formatter::get().format(item);
 
 	if (itemInfo2.is_special)
@@ -130,6 +128,8 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 		loc += 15;
 		put_aligned_string(sX + 70, sX + size_x, sY + loc, extra.c_str(), hb::client::dialog_text::role::disabled);
 	}
+
+	if (cfg == nullptr) return;
 
 	if (cfg->m_level_requirement != 0) {
 		loc += 15;

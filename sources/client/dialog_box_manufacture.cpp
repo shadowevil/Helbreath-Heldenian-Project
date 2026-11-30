@@ -372,7 +372,7 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 	draw_frame(sX, sY);
 	{
 		CItem* recipe_cfg = hb::client::get_item_config(m_game, build_item_manager::get().get_display_list()[m_progress]->m_item_id);
-		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
+		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg, item_atlas::pack);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
@@ -481,7 +481,7 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 	draw_frame(sX, sY);
 	{
 		CItem* recipe_cfg = hb::client::get_item_config(m_game, build_item_manager::get().get_display_list()[m_progress]->m_item_id);
-		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
+		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg, item_atlas::pack);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
@@ -586,7 +586,7 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	draw_frame(sX, sY);
 	{
 		CItem* recipe_cfg = hb::client::get_item_config(m_game, build_item_manager::get().get_display_list()[m_progress]->m_item_id);
-		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
+		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg, item_atlas::pack);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 

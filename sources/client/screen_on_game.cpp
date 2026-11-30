@@ -346,6 +346,7 @@ void Screen_OnGame::on_update()
                         if ((absX == 0) && (absY == 0))
                             event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME5, 10);
                         else if ((absX <= 8) && (absY <= 8)) {
+                            bool taken = true; // a request was sent or a dialog opened
                             switch (m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_target_type) {
                             case 1: case 2: case 3: case 4: case 5: case 6:
                             {
@@ -398,56 +399,47 @@ void Screen_OnGame::on_update()
                             {
                                 auto* sellDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_SellList>(DialogBoxId::SellList);
                                 int drop_id = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_drop_target_id;
-                                if (sellDlg->add_item(drop_id, amount))
+                                taken = sellDlg->add_item(drop_id, amount);
+                                if (taken)
                                     inventory_manager::get().lock_item(drop_id);
                                 else
                                     event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME6, 10);
                             }
                                 break;
                             case 1002:
-                                if (inventory_manager::get().get_bank_item_count() >= m_game->m_max_bank_items) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
+                                taken = inventory_manager::get().get_bank_item_count() < m_game->m_max_bank_items;
+                                if (!taken) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
                                 else {
-                                    CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().m_give_item.item_index]->m_id_num);
-                                    if (cfg)
-                                    {
-                                    	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
-                                    	pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().m_give_item.item_index);
-                                    	pkt.amount = amount;
-                                    	pkt.target_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
-                                    	m_game->send_game_packet(pkt);
-                                    }
+                                    auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+                                    pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().m_give_item.item_index);
+                                    pkt.amount = amount;
+                                    pkt.target_object_id = static_cast<uint16_t>(m_game->get_dialog_box_manager().m_give_item.object_id);
+                                    m_game->send_game_packet(pkt);
                                 }
                                 break;
                             default:
                             {
-                                CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
-                                if (cfg)
-                                {
-                                	auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
-                                	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
-                                	pkt.item_index = static_cast<uint8_t>(dropDlg->m_item_index);
-                                	pkt.amount = amount;
-                                	pkt.target_object_id = static_cast<uint16_t>(dropDlg->m_drop_target_id);
-                                	m_game->send_game_packet(pkt);
-                                }
+                                auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
+                                auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+                                pkt.item_index = static_cast<uint8_t>(dropDlg->m_item_index);
+                                pkt.amount = amount;
+                                pkt.target_object_id = static_cast<uint16_t>(dropDlg->m_drop_target_id);
+                                m_game->send_game_packet(pkt);
                             }
                                 break;
                             }
-                            inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
+                            if (taken)
+                                inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
                         }
                         else event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME7, 10);
                     }
                     else {
                         if (amount <= 0) event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME8, 10);
                         else {
-                            CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
-                            if (cfg)
-                            {
-                            	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
-                            	pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
-                            	pkt.amount = amount;
-                            	m_game->send_game_packet(pkt);
-                            }
+                            auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
+                            pkt.item_index = static_cast<uint8_t>(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
+                            pkt.amount = amount;
+                            m_game->send_game_packet(pkt);
                             inventory_manager::get().lock_item(m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index);
                         }
                     }
@@ -805,7 +797,13 @@ void Screen_OnGame::render_item_tooltip()
     CItem* item = m_game->m_player->m_item_list[target_id].get();
     if (!item) return;
     CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
-    if (!cfg) return;
+    if (!cfg)
+    {
+        item_tooltip unknown_item;
+        unknown_item.add_line(item_name_formatter::get().format(item->m_id_num).name, GameColors::UIWhite);
+        unknown_item.draw(m_sMsX, m_sMsY + 25, m_game->m_Renderer);
+        return;
+    }
 
     const uint8_t item_color = item->m_instance.item_color;
     auto tooltip_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
@@ -1216,8 +1214,8 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
         }
         else
         {
-            CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
-            if (cfg && (cfg->is_stackable())
+            const CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
+            if ((!cfg || cfg->is_stackable())
                 && (m_game->m_player->m_item_list[item_id]->m_instance.count > 1))
             {
                 {
@@ -1267,15 +1265,13 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 }	break;
 
                 case hb::shared::owner::Kennedy:
-                    if (cfg)
-                        {
-                        	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
-                        	pkt.item_index = static_cast<uint8_t>(item_id);
-                        	pkt.amount = 1;
-                        	pkt.target_object_id = static_cast<uint16_t>(m_game->m_comm_object_id);
-                        	m_game->send_game_packet(pkt);
-                        }
-                    break;
+                {
+                    auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
+                    pkt.item_index = static_cast<uint8_t>(item_id);
+                    pkt.amount = 1;
+                    pkt.target_object_id = static_cast<uint16_t>(m_game->m_comm_object_id);
+                    m_game->send_game_packet(pkt);
+                }	break;
 
                 case hb::shared::owner::Howard: // Howard
                 {
@@ -1301,7 +1297,6 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 }	break;
 
                 default:
-                    if (cfg)
                     {
                         if (hb::client::item_drop_history(m_game, m_game->m_player->m_item_list[item_id]->m_id_num))
                         {
@@ -1328,8 +1323,8 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
     }
     else
     {
-        CItem* cfg2 = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
-        if (cfg2 && (cfg2->is_stackable())
+        const CItem* cfg2 = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
+        if ((!cfg2 || cfg2->is_stackable())
             && (m_game->m_player->m_item_list[item_id]->m_instance.count > 1))
         {
             {
@@ -1358,13 +1353,10 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
             }
             else
             {
-                if (cfg2)
-                {
-                	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
-                	pkt.item_index = static_cast<uint8_t>(item_id);
-                	pkt.amount = 1;
-                	m_game->send_game_packet(pkt);
-                }
+                auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
+                pkt.item_index = static_cast<uint8_t>(item_id);
+                pkt.amount = 1;
+                m_game->send_game_packet(pkt);
             }
         }
         inventory_manager::get().lock_item(item_id);

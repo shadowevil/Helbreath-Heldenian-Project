@@ -2,6 +2,8 @@
 #include "dialog_box.h"
 #include "sprite_types.h"
 
+#include <optional>
+
 class CItem;
 
 class DialogBox_Inventory : public IDialogBox
@@ -39,6 +41,12 @@ private:
 	/// <summary>Returns an item's shown_place. Drawing and hit-testing both use it; the stored position stays.</summary>
 	/// <tags>inventory, item position, hit test, frame bounds</tags>
 	hb::client::kit_point item_place(const CItem& item, const CItem& cfg) const;
+	/// <summary>The box an item without a config takes in the bag, its "Item" and id text at its stored place: what is drawn and what a press hits.</summary>
+	/// <tags>inventory, missing item, hit test</tags>
+	hb::client::kit_rect unknown_item_box(const CItem& item) const;
+	/// <summary>Returns an item's place in the bag when the mouse is on its picture, or on its box when it has no config; nothing otherwise.</summary>
+	/// <tags>inventory, missing item, hit test</tags>
+	std::optional<hb::client::kit_point> pressed_place(const CItem& item, const CItem* cfg, short mouse_x, short mouse_y) const;
 	/// <summary>Draws one inventory item with its colour and state (selected, equipped, count).</summary>
 	/// <tags>item, draw</tags>
 	void draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY);

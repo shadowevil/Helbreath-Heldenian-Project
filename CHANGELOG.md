@@ -709,3 +709,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: panel kit and action bar art is drawn nearest at every scale, UI anti-aliasing blends the seams of enlarged art; project files list kit_art and the headers color_palette, attack_reach and cast_range (HH-0500).
 - Client: the NPC action dialog no longer reads an emptied slot (HH-0496).
 - Client: an item's maximum durability is worked out as the server does (HH-0460).
+- Client: an item the client does not know is listed as "Item <id>" with a blank picture instead of another item's picture (HH-0461).

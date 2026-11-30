@@ -151,6 +151,13 @@ namespace hb::client
 		return ref;
 	}
 
+	item_draw_ref get_item_draw(CGame* game, const CItem* config, int atlas_type)
+	{
+		if (config == nullptr)
+			return { hb::shared::sprite::GetNullSprite(), 0 };
+		return get_item_draw(game, config->m_display_id, atlas_type, config->sprite_is_female());
+	}
+
 	short find_item_id_by_name(CGame* game, std::string_view item_name)
 	{
 		item_name = item_name.substr(0, hb::shared::limits::ItemNameLen - 1);

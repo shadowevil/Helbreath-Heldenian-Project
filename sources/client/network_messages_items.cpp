@@ -405,7 +405,7 @@ namespace NetworkMessageHandlers {
 		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
 		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
-		const std::string_view item_name = cfg ? hb::client::read_fixed_text(cfg->m_name) : "Unknown";
+		const std::string item_name = item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name;
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, item_name);
@@ -621,8 +621,7 @@ namespace NetworkMessageHandlers {
 		if (!game->m_player->m_item_list[item_index]) return;
 		const auto amount = static_cast<int>(pkt->amount);
 
-		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
-		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, cfg ? cfg->m_name : "Unknown");
+		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name);
 
 		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
@@ -643,9 +642,8 @@ namespace NetworkMessageHandlers {
 
 		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
-		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
-		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, cfg ? cfg->m_name : "Unknown", name);
-		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, cfg ? cfg->m_name : "Unknown", name);
+		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name, name);
+		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, item_name_formatter::get().format(game->m_player->m_item_list[item_index]->m_id_num).name, name);
 		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 

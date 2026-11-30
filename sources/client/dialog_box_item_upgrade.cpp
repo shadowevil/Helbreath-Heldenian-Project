@@ -95,9 +95,7 @@ void DialogBox_ItemUpgrade::draw_item_preview(int sX, int sY, int item_index)
 {
     const uint8_t item_color = player().m_item_list[item_index]->m_instance.item_color;
     CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
-    if (!cfg) return;
-
-    auto upg_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+    auto upg_draw = hb::client::get_item_draw(m_game, cfg, item_atlas::pack);
     upg_draw.sprite->draw(sX + 134, sY + 182, upg_draw.frame, m_game->m_color_palette.tint(item_color));
 
     auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_index].get());

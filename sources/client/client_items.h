@@ -30,6 +30,10 @@ namespace hb::client
 	/// <tags>item sprites, atlas, equipment, display id</tags>
 	item_draw_ref get_item_draw(CGame* game, int16_t display_id, int atlas_type, bool is_female);
 
+	/// <summary>Returns what draws an item config; the null sprite when there is no config.</summary>
+	/// <tags>item sprites, missing item</tags>
+	item_draw_ref get_item_draw(CGame* game, const CItem* config, int atlas_type);
+
 	/// <summary>Returns the id of the first item config with this name, or 0 when there is none.</summary>
 	/// <tags>item, config, name</tags>
 	short find_item_id_by_name(CGame* game, std::string_view item_name);

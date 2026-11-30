@@ -6,6 +6,7 @@
 #include "packet_send_helpers.h"
 
 #include "inventory_manager.h"
+#include "item_name_formatter.h"
 #include "input.h"
 #include <format>
 #include <string>
@@ -37,10 +38,9 @@ void DialogBox_RepairAll::on_draw()
 			int idx = m_game->m_repair_all[i + m_scroll_offset].index;
 			auto* item = player().m_item_list[idx].get();
 			if (!item) continue;
-			CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 			txt = std::format(" - Cost: {}", m_game->m_repair_all[i + m_scroll_offset].price);
 
-			put_string_keep_tail(sX + 30, sY + 45 + i * 15, cfg ? cfg->m_name : "Unknown", txt, hb::client::dialog_text::role::value);
+			put_string_keep_tail(sX + 30, sY + 45 + i * 15, item_name_formatter::get().format(item->m_id_num).name, txt, hb::client::dialog_text::role::value);
 		}
 	}
 

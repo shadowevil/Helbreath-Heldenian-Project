@@ -5,7 +5,6 @@
 #include "event_list_manager.h"
 #include "packet_send_helpers.h"
 
-#include "item_name_formatter.h"
 #include "item_sprite_metadata.h"
 #include "game_fonts.h"
 #include "global_def.h"
@@ -34,19 +33,17 @@ void DialogBox_Fishing::on_draw()
 
 	draw_kit_background(kit_frame::gold_box, sX, sY, 270, 104);   // the Game1 frame 2 box's size
 
-	auto itemInfo = item_name_formatter::get().format(hb::client::find_item_id_by_name(m_game, m_fish_name));
-
 	switch (m_mode)
 	{
 	case 0:
 		{
 			int fish_cfg_id = hb::client::find_item_id_by_name(m_game, m_fish_name);
 			CItem* fish_cfg = hb::client::get_item_config(m_game, fish_cfg_id);
-			auto fish_draw = hb::client::get_item_draw(m_game, fish_cfg ? fish_cfg->m_display_id : 0, item_atlas::pack, fish_cfg ? fish_cfg->sprite_is_female() : false);
+			auto fish_draw = hb::client::get_item_draw(m_game, fish_cfg, item_atlas::pack);
 			fish_draw.sprite->draw(sX + 18 + 35, sY + 18 + 17, fish_draw.frame);
 		}
 
-		txt = itemInfo.name.c_str();
+		txt = m_fish_name;
 		put_string(sX + 98, sY + 14, txt.c_str(), hb::client::dialog_text::role::value);
 
 		txt = std::format(DRAW_DIALOGBOX_FISHING1, m_fish_count);
