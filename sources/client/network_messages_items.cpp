@@ -598,7 +598,7 @@ namespace NetworkMessageHandlers {
 		if (game->m_player->m_item_list[item_index] != 0) {
 			auto itemInfo9 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 			if (item_color != -1) {
-				game->m_player->m_item_list[item_index]->m_instance.item_color = static_cast<char>(item_color);
+				game->m_player->m_item_list[item_index]->m_instance.item_color = static_cast<uint8_t>(item_color);
 				txt = std::format(NOTIFYMSG_ITEMCOLOR_CHANGE1, itemInfo9.name.c_str());
 				event_list_manager::get().add_event(txt.c_str(), 10);
 			}
@@ -657,7 +657,7 @@ namespace NetworkMessageHandlers {
 		slot.v1 = 0; // occupied marker (was sprite)
 		slot.v2 = 0; // unused (was sprite_frame)
 		slot.v3 = offer.amount;
-		slot.v4 = static_cast<char>(offer.item.item_color);
+		slot.item_color = offer.item.item_color;
 		slot.v5 = static_cast<int>(offer.item.cur_durability);
 		slot.v6 = cfg ? static_cast<int>(cfg->m_durability) : 0;
 		slot.v7 = static_cast<int>(offer.item.special_effect_value2) + 100;
@@ -713,7 +713,7 @@ namespace NetworkMessageHandlers {
 			exDlg->m_slots[j].v1 = -1;
 			exDlg->m_slots[j].v2 = -1;
 			exDlg->m_slots[j].v3 = -1;
-			exDlg->m_slots[j].v4 = -1;
+			exDlg->m_slots[j].item_color = 0;
 			exDlg->m_slots[j].v5 = -1;
 			exDlg->m_slots[j].v6 = -1;
 			exDlg->m_slots[j].v7 = -1;

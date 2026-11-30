@@ -149,7 +149,7 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 
 		if (m_slots[i].v1 != -1) {
 			clip_content(sX, sY, {panel_xs[i > 3 ? 1 : 0], panel_y, panel_w, panel_h});
-			item_color = static_cast<uint8_t>(m_slots[i].v4);
+			item_color = m_slots[i].item_color;
 			CItem* ex_cfg = hb::client::get_item_config(m_game, m_slots[i].item_id);
 			auto ex_draw = hb::client::get_item_draw(m_game, ex_cfg ? ex_cfg->m_display_id : 0, item_atlas::pack, ex_cfg ? ex_cfg->sprite_is_female() : false);
 			ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame, m_game->m_color_palette.tint(item_color));
@@ -317,7 +317,7 @@ bool DialogBox_Exchange::on_enable(int type, int64_t v1, int v2, std::string_vie
 		m_slots[i].v1 = -1;
 		m_slots[i].v2 = -1;
 		m_slots[i].v3 = -1;
-		m_slots[i].v4 = -1;
+		m_slots[i].item_color = 0;
 		m_slots[i].v5 = -1;
 		m_slots[i].v6 = -1;
 		m_slots[i].v7 = -1;
@@ -342,7 +342,7 @@ bool DialogBox_Exchange::on_disable()
 		m_slots[i].v1 = -1;
 		m_slots[i].v2 = -1;
 		m_slots[i].v3 = -1;
-		m_slots[i].v4 = -1;
+		m_slots[i].item_color = 0;
 		m_slots[i].v5 = -1;
 		m_slots[i].v6 = -1;
 		m_slots[i].v7 = -1;
@@ -360,7 +360,7 @@ void DialogBox_Exchange::reset_slots()
 		m_slots[i].v1 = -1;
 		m_slots[i].v2 = -1;
 		m_slots[i].v3 = -1;
-		m_slots[i].v4 = -1;
+		m_slots[i].item_color = 0;
 		m_slots[i].v5 = -1;
 		m_slots[i].v6 = -1;
 		m_slots[i].v7 = -1;

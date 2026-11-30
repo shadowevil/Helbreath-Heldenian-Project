@@ -13,6 +13,8 @@ namespace hb::client
 	class color_palette
 	{
 	public:
+		/// <summary>Gives an id its colour. An id once set stays present; nothing clears one (HH-0457).</summary>
+		/// <tags>color palette, config, reload</tags>
 		void set(uint8_t id, const hb::shared::render::Color& color)
 		{
 			m_colors[id] = color;
@@ -33,13 +35,6 @@ namespace hb::client
 			if (const auto color = find(id))
 				return hb::shared::sprite::DrawParams::tinted_alpha(color->r, color->g, color->b, alpha);
 			return hb::shared::sprite::DrawParams::alpha_blend(alpha);
-		}
-
-		/// <summary>Returns the colour of an id, or white, which tints nothing. For the sites that do not use tint or find yet (HH-0458).</summary>
-		/// <tags>color palette, missing color</tags>
-		hb::shared::render::Color operator[](uint8_t id) const
-		{
-			return find(id).value_or(hb::shared::render::Color::White());
 		}
 
 	private:

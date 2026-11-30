@@ -692,3 +692,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: item, bank and fishing fixes: poison prefix and manufacture rules, every bank refusal answered, dropped rows logged, mining limited to 2 tiles and fishing to the visible screen (HH-0445, HH-0450, HH-0494, HH-0495).
 - Server: account lookups tell a missing row from a database failure, and the login attempt limiter exists (nothing calls it yet) (HH-0372).
 - Server: the Linux shutdown guard keeps an ignored SIGHUP ignored (HH-0443).
+- Client: item colours are unsigned everywhere and a missing colour id no longer creates one; the last palette sites converted (HH-0458).

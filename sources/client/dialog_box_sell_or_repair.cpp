@@ -52,7 +52,7 @@ void DialogBox_SellOrRepair::on_draw()
 
 		item_id = m_item_index;
 
-		item_color = static_cast<uint8_t>(player().m_item_list[item_id]->m_instance.item_color);
+		item_color = player().m_item_list[item_id]->m_instance.item_color;
 		{
 			CItem* sell_cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 			auto sell_draw = hb::client::get_item_draw(m_game, sell_cfg ? sell_cfg->m_display_id : 0, item_atlas::pack, sell_cfg ? sell_cfg->sprite_is_female() : false);
@@ -82,7 +82,7 @@ void DialogBox_SellOrRepair::on_draw()
 	{
 		draw_tall_frame(tall_frame::rivet, sX, sY, 10);   // "Repair Item"
 		item_id = m_item_index;
-		item_color = static_cast<uint8_t>(player().m_item_list[item_id]->m_instance.item_color);
+		item_color = player().m_item_list[item_id]->m_instance.item_color;
 		{
 			CItem* rep_cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 			auto rep_draw = hb::client::get_item_draw(m_game, rep_cfg ? rep_cfg->m_display_id : 0, item_atlas::pack, rep_cfg ? rep_cfg->sprite_is_female() : false);

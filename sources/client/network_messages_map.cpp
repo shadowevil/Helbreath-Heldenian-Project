@@ -248,7 +248,7 @@ namespace NetworkMessageHandlers {
 				hb::shared::item::item_instance_data idata;
 				short map_item_id = item->item_id;
 				idata.count = static_cast<uint64_t>(std::max<std::int16_t>(item->count, 0));
-				idata.item_color = static_cast<int8_t>(item->color);
+				idata.item_color = item->color;
 				idata.custom_made = item->custom_made;
 				idata.prefix_type = item->prefix_type;
 				idata.prefix_value = item->prefix_value;

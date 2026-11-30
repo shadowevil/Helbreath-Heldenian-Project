@@ -150,15 +150,8 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 		put_aligned_string(sX + 70, sX + size_x, sY + loc, strReq.c_str(), hb::client::dialog_text::role::disabled);
 	}
 
-	char item_color = item->m_instance.item_color;
 	auto bank_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
-	if (item_color == 0) {
-		bank_draw.sprite->draw(sX + 60, sY + 68, bank_draw.frame);
-	}
-	else {
-		const auto& tint = m_game->m_color_palette[item_color];
-		bank_draw.sprite->draw(sX + 60, sY + 68, bank_draw.frame, hb::shared::sprite::DrawParams::tint(tint.r, tint.g, tint.b));
-	}
+	bank_draw.sprite->draw(sX + 60, sY + 68, bank_draw.frame, m_game->m_color_palette.tint(item->m_instance.item_color));
 }
 
 void DialogBox_Bank::draw_scrollbar(short sX, short sY, int total_lines)

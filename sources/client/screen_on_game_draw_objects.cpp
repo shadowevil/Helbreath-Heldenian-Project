@@ -173,7 +173,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_status = m_game->m_map_data->m_data[dX][dY].m_deadStatus;
 					m_game->m_entity_state.set_name(m_game->m_map_data->m_data[dX][dY].m_dead_owner_name);
 					item_id = m_game->m_map_data->m_data[dX][dY].m_item_id;
-					item_color = static_cast<uint8_t>(m_game->m_map_data->m_data[dX][dY].m_item.item_color);
+					item_color = m_game->m_map_data->m_data[dX][dY].m_item.item_color;
 					dynamic_object = m_game->m_map_data->m_data[dX][dY].m_dynamic_object_type;
 					dynamic_object_frame = static_cast<short>(m_game->m_map_data->m_data[dX][dY].m_dynamic_object_frame);
 					dynamic_object_data1 = m_game->m_map_data->m_data[dX][dY].m_dynamic_object_data_1;
@@ -661,7 +661,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 		auto itemInfo = item_name_formatter::get().format(item_selected_id, item_selected);
 
 		bool has_prefix = item_selected.prefix_type != 0;
-		const auto dye = m_game->m_color_palette.find(static_cast<uint8_t>(item_selected.item_color));
+		const auto dye = m_game->m_color_palette.find(item_selected.item_color);
 		if (has_prefix && dye)
 		{
 			m_ground_item_tooltip.add_line(itemInfo.name, {dye->r, dye->g, dye->b, 255});

@@ -86,7 +86,7 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr) return;
 
-	const uint8_t item_color = static_cast<uint8_t>(item->m_instance.item_color);
+	const uint8_t item_color = item->m_instance.item_color;
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
 
 	const hb::client::kit_point place = item_place(*item, *cfg);

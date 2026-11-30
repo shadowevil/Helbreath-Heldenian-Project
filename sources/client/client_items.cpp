@@ -81,7 +81,7 @@ namespace hb::client
 			item->m_is_dyeable = entry.isDyeable;
 			item->m_armor_class = entry.armorClass;
 			item->m_set_id = entry.setId;
-			item->m_instance.item_color = entry.itemColor;
+			item->m_instance.item_color = static_cast<uint8_t>(entry.itemColor);
 			item->m_display_id = entry.displayId;
 		}
 

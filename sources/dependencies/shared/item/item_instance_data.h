@@ -20,7 +20,7 @@ struct item_instance_data
 	int16_t special_effect_value2 = 0;
 	int16_t special_effect_value3 = 0;
 	uint16_t cur_durability = 0;
-	int8_t item_color = 0;
+	std::uint8_t item_color = 0;
 	uint8_t custom_made = 0;
 	uint8_t prefix_type = 0;
 	uint8_t prefix_value = 0;
@@ -39,7 +39,7 @@ struct item_instance_data
 	{
 		item_instance_data d;
 		d.count = static_cast<uint64_t>(std::max<int16_t>(pkt.count, 0));
-		d.item_color = static_cast<int8_t>(pkt.item_color);
+		d.item_color = static_cast<std::uint8_t>(pkt.item_color);
 		d.touch_effect_type = pkt.touch_effect_type;
 		d.touch_effect_value1 = pkt.touch_effect_value1;
 		d.touch_effect_value2 = pkt.touch_effect_value2;

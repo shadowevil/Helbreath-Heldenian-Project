@@ -438,7 +438,7 @@ namespace NetworkMessageHandlers
 	{
 		item.m_instance.count = instance.count;
 		item.m_instance.cur_durability = instance.cur_durability;
-		item.m_instance.item_color = static_cast<int8_t>(instance.item_color);
+		item.m_instance.item_color = instance.item_color;
 		item.m_instance.special_effect_value1 = instance.special_effect_value1;
 		item.m_instance.special_effect_value2 = instance.special_effect_value2;
 		item.load_attributes_from(instance);
@@ -449,7 +449,7 @@ namespace NetworkMessageHandlers
 		hb::shared::item::item_instance_data data;
 		data.count = instance.count;
 		data.cur_durability = instance.cur_durability;
-		data.item_color = static_cast<int8_t>(instance.item_color);
+		data.item_color = instance.item_color;
 		data.special_effect_value1 = instance.special_effect_value1;
 		data.special_effect_value2 = instance.special_effect_value2;
 		data.custom_made = instance.custom_made;

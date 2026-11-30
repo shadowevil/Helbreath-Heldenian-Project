@@ -93,7 +93,7 @@ int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
 
 void DialogBox_ItemUpgrade::draw_item_preview(int sX, int sY, int item_index)
 {
-    const uint8_t item_color = static_cast<uint8_t>(player().m_item_list[item_index]->m_instance.item_color);
+    const uint8_t item_color = player().m_item_list[item_index]->m_instance.item_color;
     CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
     if (!cfg) return;
 
@@ -169,7 +169,7 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
     if (item_index != -1)
     {
         draw_item_slot(m_game->get_panel_kit(), sX, sY);
-        const uint8_t item_color = static_cast<uint8_t>(player().m_item_list[item_index]->m_instance.item_color);
+        const uint8_t item_color = player().m_item_list[item_index]->m_instance.item_color;
         CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
 
         if (cfg)

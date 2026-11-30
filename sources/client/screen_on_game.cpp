@@ -806,17 +806,13 @@ void Screen_OnGame::render_item_tooltip()
     CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
     if (!cfg) return;
 
-    char item_color = item->m_instance.item_color;
+    const uint8_t item_color = item->m_instance.item_color;
     auto tooltip_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
     hb::shared::sprite::ISprite* sprite = tooltip_draw.sprite;
     int16_t frame = tooltip_draw.frame;
     bool is_equippable = cfg->is_armor() || cfg->is_weapon() || cfg->is_accessory();
 
-    if (item_color != 0) {
-        const auto& drag_tint = m_game->m_color_palette[item_color];
-        sprite->draw(m_sMsX - CursorTarget::get_drag_dist_x(), m_sMsY - CursorTarget::get_drag_dist_y(), frame, hb::shared::sprite::DrawParams::tint(drag_tint.r, drag_tint.g, drag_tint.b));
-    }
-    else sprite->draw(m_sMsX - CursorTarget::get_drag_dist_x(), m_sMsY - CursorTarget::get_drag_dist_y(), frame);
+    sprite->draw(m_sMsX - CursorTarget::get_drag_dist_x(), m_sMsY - CursorTarget::get_drag_dist_y(), frame, m_game->m_color_palette.tint(item_color));
 
     auto itemInfo = item_name_formatter::get().format(item);
 
@@ -824,10 +820,10 @@ void Screen_OnGame::render_item_tooltip()
 
     // 1. Name — dye-colored for prefixed items, special color, or white
     bool has_prefix = item->m_instance.prefix_type != static_cast<uint8_t>(hb::shared::item::AttributePrefixType::None);
-    if (has_prefix && item_color != 0)
+    const auto dye = m_game->m_color_palette.find(item_color);
+    if (has_prefix && dye)
     {
-        const auto& dye = m_game->m_color_palette[item_color];
-        tooltip.add_line(itemInfo.name, {dye.r, dye.g, dye.b, 255});
+        tooltip.add_line(itemInfo.name, {dye->r, dye->g, dye->b, 255});
     }
     else if (itemInfo.is_special)
         tooltip.add_line(itemInfo.name, GameColors::UIItemName_Special);
