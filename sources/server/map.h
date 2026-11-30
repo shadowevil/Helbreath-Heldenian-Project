@@ -290,3 +290,10 @@ int  get_map_location_side(char * map_name);
 bool is_enemy_zone(CGame& game, int i);
 
 } // namespace hb::server::map
+
+namespace hb::server::map
+{
+
+bool register_map(CGame& game, char * name);
+
+} // namespace hb::server::map

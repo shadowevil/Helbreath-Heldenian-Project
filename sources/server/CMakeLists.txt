@@ -93,6 +93,9 @@ set(SERVER_SOURCES
     mining_manager.cpp
     notify_sender.cpp
     config_reload.cpp
+    init_data.cpp
+    connection_monitor.cpp
+    force_recall.cpp
     player_session.cpp
     notice_manager.cpp
     special_event.cpp

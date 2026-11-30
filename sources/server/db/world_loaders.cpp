@@ -20,6 +20,7 @@
 #include "log.h"
 #include "text_copy.h"
 #include "../string_compat.h"
+#include "../map.h"
 using namespace hb::server::config;
 
 bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int maxItems)
@@ -131,7 +132,7 @@ bool load_active_maps(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 		std::string name(stmt->column_string(0));
-		if (!game->register_map(name.data()))
+		if (!hb::server::map::register_map(*game, name.data()))
 		{
 			hb::logger::error("Map load failed: {}", name);
 			stmt.reset();

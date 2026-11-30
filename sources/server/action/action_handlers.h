@@ -58,3 +58,10 @@ struct action_handler
 [[nodiscard]] const action_handler* find_handler(int action);
 
 } // namespace hb::server::action
+
+namespace hb::server::action
+{
+
+int  client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, short dX, short dY, short type, hb::shared::direction::direction dir, uint16_t target_object_id, bool is_dash = false);
+
+} // namespace hb::server::action

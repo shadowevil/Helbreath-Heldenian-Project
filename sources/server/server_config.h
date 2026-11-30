@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+class CGame;
+
 // Server configuration (HH-0145): a tracked, commented template `server.json` and an untracked `server.local.json`
 // whose keys lie over it. The key table in server_config.cpp gives every key's type, default, range, unit and reload
 // class; a fault in either file refuses the whole load.
@@ -203,3 +205,18 @@ namespace hb::server::config
 	/// <remarks>Touches no database or socket and does not log: the --write-config-template flag uses it so a check can diff the result against staged/server/server.json (HH-0156).</remarks>
 	[[nodiscard]] bool write_config_template(const std::filesystem::path& file, std::string& error);
 }
+
+namespace hb::server::config
+{
+
+void enforce_max_level(CGame& game, int new_max);
+
+void enforce_max_stat_value(CGame& game, int new_max);
+
+void enforce_base_stat_value(CGame& game);
+
+void reprocess_online_player(CGame& game, int client_h);
+
+void send_server_config_update(CGame& game);
+
+} // namespace hb::server::config

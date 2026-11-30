@@ -1,5 +1,6 @@
 #pragma once
 
+#include "appearance.h"
 #include "direction_helpers.h"
 #include "packet/packet_map.h"
 

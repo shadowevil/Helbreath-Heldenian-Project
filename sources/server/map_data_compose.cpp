@@ -6,6 +6,7 @@
 #include "entity_manager.h"
 #include "combat_manager.h"
 #include "entity_stream.h"
+#include "object_id_range.h"
 #include "packet/shared_packets.h"
 #include <cstring>
 

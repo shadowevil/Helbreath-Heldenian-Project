@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <utility>
 // The server folder is not on the Visual Studio include path: its headers are reached relative to this file.
 #include "../game.h"
 #include "../client.h"
@@ -11,6 +13,20 @@
 #include "action_state.h"
 #include "game/action/action_def.h"
 #include "magic_types.h"
+#include "action_pipeline.h"
+#include "../map.h"
+#include "net_messages.h"
+#include "../common_types.h"
+#include "../skill_manager.h"
+#include "../status_effect_manager.h"
+#include "../dynamic_object_manager.h"
+#include "../mining_manager.h"
+#include "../entity_manager.h"
+#include "../war_manager.h"
+#include "../loot_manager.h"
+#include "log.h"
+#include "object_id_range.h"
+#include "../time_utils.h"
 
 namespace hb::server::action
 {
@@ -44,30 +60,30 @@ bool claim_knockback(CClient& client, const motion_request& request, uint32_t no
 
 int resolve_stop(CGame& game, int client_h, motion_request& request, motion_reject::type&)
 {
-	return game.client_motion_stop_handler(client_h, request.x, request.y, request.dir);
+	return hb::server::action::client_motion_stop_handler(game, client_h, request.x, request.y, request.dir);
 }
 
 int resolve_run(CGame& game, int client_h, motion_request& request, motion_reject::type& blocked_reason)
 {
-	return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 1, blocked_reason);
+	return hb::server::action::client_motion_move_handler(game, client_h, request.seq, request.x, request.y, request.dir, 1, blocked_reason);
 }
 
 int resolve_walk(CGame& game, int client_h, motion_request& request, motion_reject::type& blocked_reason)
 {
-	return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 2, blocked_reason);
+	return hb::server::action::client_motion_move_handler(game, client_h, request.seq, request.x, request.y, request.dir, 2, blocked_reason);
 }
 
 /// <summary>Resolves a DamageMove or AttackMove, the moves the budget does not price.</summary>
 /// <tags>motion, attack move, knockback</tags>
 int resolve_unpriced_move(CGame& game, int client_h, motion_request& request, motion_reject::type& blocked_reason)
 {
-	return game.client_motion_move_handler(client_h, request.seq, request.x, request.y, request.dir, 0, blocked_reason);
+	return hb::server::action::client_motion_move_handler(game, client_h, request.seq, request.x, request.y, request.dir, 0, blocked_reason);
 }
 
 int resolve_attack(CGame& game, int client_h, motion_request& request, motion_reject::type&)
 {
 	game.m_combat_manager->check_attack_type(client_h, &request.type);
-	return game.client_motion_attack_handler(client_h, request.x, request.y, request.dx, request.dy, request.type,
+	return hb::server::action::client_motion_attack_handler(game, client_h, request.x, request.y, request.dx, request.dy, request.type,
 		request.dir, request.target_id);
 }
 
@@ -113,7 +129,7 @@ void land_dash_swing(CGame& game, int client_h, const motion_request& request)
 	const CClient* client = game.m_client_list[client_h];
 	if (client != nullptr)
 	{
-		game.client_motion_attack_handler(client_h, client->m_x, client->m_y, request.dx, request.dy, plain_swing,
+		hb::server::action::client_motion_attack_handler(game, client_h, client->m_x, client->m_y, request.dx, request.dy, plain_swing,
 			request.dir, request.target_id, true);
 	}
 }
@@ -277,6 +293,230 @@ static_assert(row_is(Type::Magic,      nullptr,         resolve_magic,         p
 const action_handler* find_handler(int action)
 {
 	return find_in_table(action);
+}
+
+} // namespace hb::server::action
+
+namespace hb::server::action
+{
+
+using namespace hb::shared::net;
+using namespace hb::server::net;
+using namespace hb::server::config;
+using namespace hb::shared::action;
+using namespace hb::shared::direction;
+using namespace hb::shared::item;
+namespace sock = hb::shared::net::socket;
+namespace dynamic_object = hb::shared::dynamic_object;
+
+int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash)
+{
+	uint32_t time, exp;
+	int     tdX = 0, tdY = 0;
+	short   owner;
+	char    owner_type;
+	bool    near_attack = false, var_AC = false;
+	short item_index;
+	int tX, tY, err, st_x, st_y;
+
+	if (game.m_client_list[client_h] == 0) return 0;
+	if ((dir <= 0) || (dir > 8))       return 0;
+	if (game.m_client_list[client_h]->m_is_init_complete == false) return 0;
+	if (game.m_client_list[client_h]->m_is_killed) return 0;
+
+	time = GameClock::GetTimeMS();
+	game.m_client_list[client_h]->m_last_action_time = time;
+	// The swing rate is gated by the action pipeline's server-clock budget (action/action_pipeline.cpp).
+
+	if ((target_object_id != 0) && (type != 2)) {
+		if (target_object_id < MaxClients) {
+			if (game.m_client_list[target_object_id] != 0) {
+				tdX = game.m_client_list[target_object_id]->m_x;
+				tdY = game.m_client_list[target_object_id]->m_y;
+			}
+		}
+		else if (hb::shared::object_id::IsNpcID(target_object_id) && (hb::shared::object_id::ToNpcIndex(target_object_id) < MaxNpcs)) {
+			if (game.m_npc_list[hb::shared::object_id::ToNpcIndex(target_object_id)] != 0) {
+				tdX = game.m_npc_list[hb::shared::object_id::ToNpcIndex(target_object_id)]->m_x;
+				tdY = game.m_npc_list[hb::shared::object_id::ToNpcIndex(target_object_id)]->m_y;
+			}
+		}
+
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
+		if ((owner_type == hb::shared::owner_class::Npc) && (owner == hb::shared::object_id::ToNpcIndex(target_object_id))
+			&& (game.m_npc_list[owner] != 0)) {
+			tdX = game.m_npc_list[owner]->m_x;
+			dX = tdX;
+			tdY = game.m_npc_list[owner]->m_y;
+			dY = tdY;
+			near_attack = false;
+			var_AC = true;
+		}
+		if (var_AC != true) {
+			if ((tdX == dX) && (tdY == dY)) {
+				near_attack = false;
+			}
+			else if ((abs(tdX - dX) <= 1) && (abs(tdY - dY) <= 1)) {
+				dX = tdX;
+				dY = tdY;
+				near_attack = true;
+			}
+		}
+	}
+
+	if ((dX < 0) || (dX >= game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_size_x) ||
+		(dY < 0) || (dY >= game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_size_y)) return 0;
+
+	if ((sX != game.m_client_list[client_h]->m_x) || (sY != game.m_client_list[client_h]->m_y)) return 2;
+
+	if (game.m_map_list[game.m_client_list[client_h]->m_map_index] != 0) {
+		st_x = game.m_client_list[client_h]->m_x / 20;
+		st_y = game.m_client_list[client_h]->m_y / 20;
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].player_activity++;
+
+		switch (game.m_client_list[client_h]->m_side) {
+		case 0: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].neutral_activity++; break;
+		case 1: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].aresden_activity++; break;
+		case 2: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].elvine_activity++;  break;
+		}
+	}
+
+	// A melee swing (not a bow, not a critical) not aimed at a targeted NPC fails on a two-hand slot that names no item,
+	// as before HH-0270.
+	if ((type != 2) && (type < 20) && (var_AC == false)) {
+		item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
+		if ((item_index != -1) && (game.m_client_list[client_h]->m_item_list[item_index] == 0)) return 0;
+	}
+	// Facing the NPC the target id named on the aimed tile.
+	if (var_AC)
+	{
+		const auto facing = CMisc::get_next_move_dir(sX, sY, dX, dY);
+		if (facing != 0) dir = facing;
+	}
+
+	// Every swing is range-checked against the tile it lands on, a targeted NPC's included (HH-0270 C2: that case used
+	// to call check_fly_space_available, which tested the attacker's own tile and so never refused). Out of reach the
+	// swing still plays but does no damage (type 0), as in 2.20. Not logged: a target that stepped away trips it in
+	// honest play.
+	game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
+	if ((type != 0) && !game.m_combat_manager->in_swing_reach(client_h, type, dX, dY, owner, owner_type)) type = 0;
+
+	game.m_skill_manager->clear_skill_using_status(client_h);
+	game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(0, client_h, hb::shared::owner_class::Player, sX, sY);
+	game.m_map_list[game.m_client_list[client_h]->m_map_index]->set_owner(client_h, hb::shared::owner_class::Player, sX, sY);
+
+	game.m_client_list[client_h]->m_dir = dir;
+
+	exp = 0;
+	game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
+
+	if (owner != 0) {
+		if ((type != 0) && ((time - game.m_client_list[client_h]->m_recent_attack_time) > 100)) {
+			if ((game.m_client_list[client_h]->m_is_processing_allowed == false) && (game.m_client_list[client_h]->m_is_inside_warehouse == false)
+				&& (game.m_client_list[client_h]->m_is_inside_wizard_tower == false) && (game.m_client_list[client_h]->m_is_inside_own_town == false)) {
+
+				uint32_t type1 = 0, type2, value1, value2;
+				if (game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)] != -1) {
+					item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
+				}
+				else if (game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)] != -1) {
+					item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
+				}
+				else item_index = -1;
+
+				if (item_index != -1 && game.m_client_list[client_h]->m_item_list[item_index] != 0) {
+					if (game.m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type != static_cast<uint8_t>(hb::shared::item::AttributePrefixType::None)) {
+						type1 = static_cast<int>(game.m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type);
+						value1 = game.m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_value;
+						type2 = static_cast<int>(game.m_client_list[client_h]->m_item_list[item_index]->m_instance.secondary_type);
+						value2 = game.m_client_list[client_h]->m_item_list[item_index]->m_instance.secondary_value;
+					}
+
+					if (type1 == 2) {
+						switch (owner_type) {
+						case hb::shared::owner_class::Player:
+							if (!game.m_client_list[owner]->m_is_poisoned && !game.m_combat_manager->check_resisting_poison_success(owner, owner_type))
+							{
+								game.m_client_list[owner]->m_is_poisoned = true;
+								game.m_client_list[owner]->m_poison_level = value1 * game.m_prefix_multiplier[2];
+								game.m_client_list[owner]->m_poison_time = time;
+								game.m_status_effect_manager->set_poison_flag(owner, owner_type, true);
+								game.send_notify_msg(0, owner, Notify::MagicEffectOn, hb::shared::magic::Poison, game.m_client_list[owner]->m_poison_level, 0, 0);
+							}
+							break;
+						case hb::shared::owner_class::Npc:
+							break;
+						}
+					}
+				}
+
+				item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
+				if (item_index != -1 && game.m_client_list[client_h]->m_item_list[item_index] != 0) {
+					if (game.m_client_list[client_h]->m_item_list[item_index]->m_id_num == 874) { // Directional bow
+						// As 3.82 (iClientMotion_Attack_Handler): the walk covers steps 1 to 11 along the aim line and, on a
+						// critical shot (type 20 and up), the four tiles beside each step (x +- 1, y +- 1). Those tiles are hit
+						// without using an arrow; the aim tile is hit once after the walk and uses the one arrow of the shot,
+						// normal or critical, at any distance. Unlike 3.82, each tile is hit once per shot: GetPoint2 repeats
+						// the overshoot tile past the aim point, and side tiles of neighbouring steps overlap the line. The
+						// shooter's own tile is never hit.
+						constexpr int walk_steps = 11;
+						std::array<std::pair<int, int>, walk_steps * 5> walked{};
+						std::size_t walked_count = 0;
+						const auto walk = [&](int x, int y)
+						{
+							if (((x == dX) && (y == dY)) || ((x == sX) && (y == sY))) return;
+							const auto end = walked.begin() + walked_count;
+							if (std::find(walked.begin(), end, std::pair{x, y}) == end) walked[walked_count++] = {x, y};
+						};
+						for (int i = 1; i <= walk_steps; i++) {
+							err = 0;
+							CMisc::GetPoint2(sX, sY, dX, dY, &tX, &tY, &err, i);
+							walk(tX, tY);
+							if (type >= 20) {
+								walk(tX + 1, tY);
+								walk(tX - 1, tY);
+								walk(tX, tY + 1);
+								walk(tX, tY - 1);
+							}
+						}
+						for (std::size_t i = 0; i < walked_count; i++) {
+							const auto [x, y] = walked[i];
+							game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, x, y);
+							exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, x, y, type, near_attack, is_dash, true);
+						}
+						game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
+						exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
+					}
+					else if (game.m_client_list[client_h]->m_item_list[item_index]->m_id_num == 873) { // Firebow
+						if (game.m_client_list[client_h]->m_appearance.is_walking) {
+							if (game.m_heldenian_initiated != 1) {
+								game.m_dynamic_object_manager->add_dynamic_object_list(client_h, hb::shared::owner_class::PlayerIndirect, dynamic_object::Fire3, game.m_client_list[client_h]->m_map_index, dX, dY, (game.dice(1, 7) + 3) * 1000, 8);
+							}
+							exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
+						}
+					}
+					else {
+						exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
+					}
+				}
+				else {
+					exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
+				}
+			}
+			else {
+				exp += game.m_combat_manager->calculate_attack_effect(owner, owner_type, client_h, hb::shared::owner_class::Player, dX, dY, type, near_attack, is_dash, false);
+			}
+			if (game.m_client_list[client_h] == 0) return 0;
+			game.m_client_list[client_h]->m_recent_attack_time = time;
+		}
+	}
+	else game.m_mining_manager->check_mining_action(client_h, dX, dY);
+
+	if (exp != 0) {
+		game.get_exp(client_h, exp, true);
+	}
+
+	return 1; // the action pipeline sends the MotionConfirm (none for AttackMove's swing)
 }
 
 } // namespace hb::server::action

@@ -217,6 +217,9 @@
     <ClInclude Include="world_clock.h" />
     <ClInclude Include="chat_handler.h" />
     <ClInclude Include="config_reload.h" />
+    <ClInclude Include="init_data.h" />
+    <ClInclude Include="connection_monitor.h" />
+    <ClInclude Include="force_recall.h" />
     <ClInclude Include="player_session.h" />
     <ClInclude Include="notice_manager.h" />
     <ClInclude Include="special_event.h" />
@@ -406,6 +409,9 @@
     <ClCompile Include="world_clock.cpp" />
     <ClCompile Include="chat_handler.cpp" />
     <ClCompile Include="config_reload.cpp" />
+    <ClCompile Include="init_data.cpp" />
+    <ClCompile Include="connection_monitor.cpp" />
+    <ClCompile Include="force_recall.cpp" />
     <ClCompile Include="player_session.cpp" />
     <ClCompile Include="notice_manager.cpp" />
     <ClCompile Include="special_event.cpp" />

@@ -5,6 +5,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "action/health.h"
+#include "string_compat.h"
 #include <cstring>
 
 using namespace hb::shared::net;

@@ -12,6 +12,15 @@
 #include <fstream>
 #include <iterator>
 #include <utility>
+#include "game.h"
+#include "client.h"
+#include "item_manager.h"
+#include "login_server.h"
+#include "action/health.h"
+#include "db/player_store.h"
+#include "net_messages.h"
+#include "packet/shared_packets.h"
+#include "common_types.h"
 
 namespace hb::server::config
 {
@@ -602,3 +611,241 @@ namespace hb::server::config
 		return settings::write_text_atomic(file, table().commented_template(template_header()), error);
 	}
 }
+
+namespace hb::server::config
+{
+
+using namespace hb::shared::net;
+using namespace hb::server::net;
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
+
+void enforce_max_level(CGame& game, int new_max)
+{
+	int base = game.m_base_stat_value;
+	int gain = game.m_levelup_stat_gain;
+	int base_total = game.m_base_stat_total;
+	int online_count = 0;
+
+	for (int i = 1; i < hb::server::config::MaxClients; i++)
+	{
+		if (game.m_client_list[i] == nullptr) continue;
+		if (!game.m_client_list[i]->m_is_init_complete) continue;
+		if (game.m_client_list[i]->m_level <= new_max) continue;
+
+		game.m_client_list[i]->m_level = new_max;
+		game.m_client_list[i]->m_str = base;
+		game.m_client_list[i]->m_int = base;
+		game.m_client_list[i]->m_vit = base;
+		game.m_client_list[i]->m_dex = base;
+		game.m_client_list[i]->m_mag = base;
+		game.m_client_list[i]->m_charisma = base;
+		game.m_client_list[i]->m_levelup_pool = (new_max - 1) * gain - (base * 6 - base_total);
+
+		reprocess_online_player(game, i);
+		g_login->local_save_player_data(i);
+		online_count++;
+	}
+
+	if (online_count > 0)
+		hb::logger::log("enforce_max_level: clamped {} online character(s) to level {}", online_count, new_max);
+
+	int offline_count = 0;
+	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
+	{
+		const char* sql =
+			"UPDATE characters SET "
+			"level = ?1, str = ?2, intl = ?2, vit = ?2, dex = ?2, mag = ?2, chr = ?2, "
+			"lu_pool = (?1 - 1) * ?3 - (?2 * 6 - ?4) "
+			"WHERE level > ?1";
+
+		auto stmt = db->prepare(sql);
+		if (stmt)
+		{
+			const bool bound = stmt->bind_int(1, new_max) == hb::server::db::player_ok
+				&& stmt->bind_int(2, base) == hb::server::db::player_ok
+				&& stmt->bind_int(3, gain) == hb::server::db::player_ok
+				&& stmt->bind_int(4, base_total) == hb::server::db::player_ok;
+			if (bound && stmt->step() == hb::server::db::player_done)
+				offline_count = db->changes();
+			stmt.reset();
+		}
+	}
+
+	if (offline_count > 0)
+		hb::logger::log("enforce_max_level: clamped {} offline character(s) to level {}", offline_count, new_max);
+}
+
+void enforce_max_stat_value(CGame& game, int new_max)
+{
+	int online_count = 0;
+
+	for (int i = 1; i < hb::server::config::MaxClients; i++)
+	{
+		if (game.m_client_list[i] == nullptr) continue;
+		if (!game.m_client_list[i]->m_is_init_complete) continue;
+
+		bool clamped = false;
+		int* stats[] = {
+			&game.m_client_list[i]->m_str, &game.m_client_list[i]->m_int,
+			&game.m_client_list[i]->m_vit, &game.m_client_list[i]->m_dex,
+			&game.m_client_list[i]->m_mag, &game.m_client_list[i]->m_charisma
+		};
+
+		for (auto* stat : stats)
+		{
+			if (*stat > new_max)
+			{
+				game.m_client_list[i]->m_levelup_pool += (*stat - new_max);
+				*stat = new_max;
+				clamped = true;
+			}
+		}
+
+		if (clamped)
+		{
+			reprocess_online_player(game, i);
+			g_login->local_save_player_data(i);
+			online_count++;
+		}
+	}
+
+	if (online_count > 0)
+		hb::logger::log("enforce_max_stat_value: clamped {} online character(s) to max stat {}", online_count, new_max);
+
+	int offline_count = 0;
+	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
+	{
+		const char* sql =
+			"UPDATE characters SET "
+			"lu_pool = lu_pool "
+			"+ CASE WHEN str > ?1 THEN str - ?1 ELSE 0 END "
+			"+ CASE WHEN intl > ?1 THEN intl - ?1 ELSE 0 END "
+			"+ CASE WHEN vit > ?1 THEN vit - ?1 ELSE 0 END "
+			"+ CASE WHEN dex > ?1 THEN dex - ?1 ELSE 0 END "
+			"+ CASE WHEN mag > ?1 THEN mag - ?1 ELSE 0 END "
+			"+ CASE WHEN chr > ?1 THEN chr - ?1 ELSE 0 END, "
+			"str = MIN(str, ?1), intl = MIN(intl, ?1), vit = MIN(vit, ?1), "
+			"dex = MIN(dex, ?1), mag = MIN(mag, ?1), chr = MIN(chr, ?1) "
+			"WHERE str > ?1 OR intl > ?1 OR vit > ?1 OR dex > ?1 OR mag > ?1 OR chr > ?1";
+
+		auto stmt = db->prepare(sql);
+		if (stmt)
+		{
+			if (stmt->bind_int(1, new_max) == hb::server::db::player_ok && stmt->step() == hb::server::db::player_done)
+				offline_count = db->changes();
+			stmt.reset();
+		}
+	}
+
+	if (offline_count > 0)
+		hb::logger::log("enforce_max_stat_value: clamped {} offline character(s) to max stat {}", offline_count, new_max);
+}
+
+void enforce_base_stat_value(CGame& game)
+{
+	int base = game.m_base_stat_value;
+	int gain = game.m_levelup_stat_gain;
+	int base_total = game.m_base_stat_total;
+	int online_count = 0;
+
+	for (int i = 1; i < hb::server::config::MaxClients; i++)
+	{
+		if (game.m_client_list[i] == nullptr) continue;
+		if (!game.m_client_list[i]->m_is_init_complete) continue;
+
+		game.m_client_list[i]->m_str = base;
+		game.m_client_list[i]->m_int = base;
+		game.m_client_list[i]->m_vit = base;
+		game.m_client_list[i]->m_dex = base;
+		game.m_client_list[i]->m_mag = base;
+		game.m_client_list[i]->m_charisma = base;
+		game.m_client_list[i]->m_levelup_pool = (game.m_client_list[i]->m_level - 1) * gain - (base * 6 - base_total);
+		if (game.m_client_list[i]->m_levelup_pool < 0) game.m_client_list[i]->m_levelup_pool = 0;
+
+		reprocess_online_player(game, i);
+		g_login->local_save_player_data(i);
+		online_count++;
+	}
+
+	if (online_count > 0)
+		hb::logger::log("enforce_base_stat_value: reset {} online character(s) to base stat {}", online_count, base);
+
+	int offline_count = 0;
+	if (hb::server::db::player_db* db = hb::server::db::open_player_database())
+	{
+		const char* sql =
+			"UPDATE characters SET "
+			"str = ?1, intl = ?1, vit = ?1, dex = ?1, mag = ?1, chr = ?1, "
+			"lu_pool = MAX(0, (level - 1) * ?2 - (?1 * 6 - ?3))";
+
+		auto stmt = db->prepare(sql);
+		if (stmt)
+		{
+			const bool bound = stmt->bind_int(1, base) == hb::server::db::player_ok
+				&& stmt->bind_int(2, gain) == hb::server::db::player_ok
+				&& stmt->bind_int(3, base_total) == hb::server::db::player_ok;
+			if (bound && stmt->step() == hb::server::db::player_done)
+				offline_count = db->changes();
+			stmt.reset();
+		}
+	}
+
+	if (offline_count > 0)
+		hb::logger::log("enforce_base_stat_value: reset {} offline character(s) to base stat {}", offline_count, base);
+}
+
+void reprocess_online_player(CGame& game, int client_h)
+{
+	auto* p = game.m_client_list[client_h];
+	if (p == nullptr) return;
+
+	game.m_item_manager->calc_total_item_effect(client_h, -1, false);
+
+	game.m_item_manager->validate_equipped_items(client_h);
+
+	int stats = p->m_str + p->m_dex + p->m_vit + p->m_int + p->m_mag + p->m_charisma;
+	p->m_levelup_pool = (p->m_level - 1) * game.m_levelup_stat_gain - (stats - game.m_base_stat_total);
+	if (p->m_levelup_pool < 0) p->m_levelup_pool = 0;
+
+	int max_hp = game.get_max_hp(client_h);
+	int max_mp = game.get_max_mp(client_h);
+	int max_sp = game.get_max_sp(client_h);
+	health::limit_to(game, health::player(client_h), max_hp);
+	if (p->m_mp > max_mp) p->m_mp = max_mp;
+	if (p->m_sp > max_sp) p->m_sp = max_sp;
+
+	game.send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
+
+	game.send_notify_msg(0, client_h, Notify::ForceStatRefresh, 0, 0, 0, 0);
+	game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
+
+	game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
+		"Server config updated. Your character has been adjusted.");
+}
+
+void send_server_config_update(CGame& game)
+{
+	hb::net::PacketServerConfigUpdate pkt{};
+	pkt.header.msg_id = MsgId::ServerConfigUpdate;
+	pkt.header.msg_type = MsgType::Confirm;
+	pkt.max_stats = static_cast<int16_t>(game.m_max_stat_value);
+	pkt.max_level = static_cast<int32_t>(game.m_max_level);
+	pkt.max_bank_items = static_cast<int16_t>(game.m_max_bank_items);
+	pkt.base_stat_value = static_cast<int16_t>(game.m_base_stat_value);
+	pkt.max_creation_stat_value = static_cast<int16_t>(game.m_max_creation_stat_value);
+	pkt.creation_stat_points = static_cast<int16_t>(game.m_creation_stat_points);
+
+	int count = 0;
+	for (int i = 1; i < MaxClients; i++)
+	{
+		if (game.m_client_list[i] == nullptr) continue;
+		if (!game.m_client_list[i]->m_is_init_complete) continue;
+		game.m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		count++;
+	}
+
+	hb::logger::log("Server config update pushed to {} client(s)", count);
+}
+
+} // namespace hb::server::config

@@ -8,6 +8,7 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include "config_reload.h"
+#include "formula_files.h"
 
 void CmdReload::execute(CGame* game, const char* args)
 {
@@ -73,7 +74,7 @@ void CmdReload::execute(CGame* game, const char* args)
 
 	if (formulas)
 	{
-		if (game->reload_formulas())
+		if (hb::server::reload_formulas(*game))
 			hb::console::success("Formulas reloaded");
 		else
 			hb::console::error("Formula reload failed");

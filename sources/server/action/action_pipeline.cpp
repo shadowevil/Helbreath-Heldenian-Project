@@ -18,6 +18,22 @@
 #include "game/action/action_result.h"
 #include "game/action/action_timing.h"
 #include "log.h"
+#include "../client.h"
+#include "../map.h"
+#include "../login_server.h"
+#include "../item_manager.h"
+#include "../magic_manager.h"
+#include "../war_manager.h"
+#include "../status_effect_manager.h"
+#include "../dynamic_object_manager.h"
+#include "net_messages.h"
+#include "../common_types.h"
+#include "packet/shared_packets.h"
+#include "../skill_manager.h"
+#include "../mining_manager.h"
+#include "../quest_manager.h"
+#include "../map_data_compose.h"
+#include "../entity_stream.h"
 
 using hb::log_channel;
 
@@ -304,6 +320,255 @@ void npc_knockback(CGame& game, int npc_h, hb::shared::direction::direction dir)
 	reactions().on_moved.emit({game, actor, Type::DamageMove, step.map_index, step.from_x, step.from_y, step.map_index,
 		step.to_x, step.to_y});
 	broadcast_motion(game, actor, Type::Move, {});
+}
+
+} // namespace hb::server::action
+
+namespace hb::server::action
+{
+
+using namespace hb::shared::net;
+using namespace hb::server::net;
+using namespace hb::server::config;
+using namespace hb::shared::action;
+using namespace hb::shared::direction;
+using namespace hb::shared::item;
+namespace sock = hb::shared::net::socket;
+namespace dynamic_object = hb::shared::dynamic_object;
+
+void client_motion_handler(CGame& game, int client_h, char* data, std::size_t msg_size)
+{
+	if (game.m_client_list[client_h] == 0) return;
+	if (game.m_client_list[client_h]->m_is_init_complete == false) return;
+	if (game.m_client_list[client_h]->m_is_killed)
+	{
+		// A dead player's request still gets its reply, so the client's in-flight count drains (HH-0243). The reason
+		// is the existing `invalid` (the server could not run it); the client treats it as a stop.
+		const auto* dead_base = hb::net::PacketCast<hb::net::PacketCommandMotionBase>(data, msg_size);
+		if (dead_base)
+		{
+			hb::server::action::motion_reply::reject(game, client_h, dead_base->seq,
+				hb::shared::action::motion_reject::invalid, 0, false);
+		}
+		return;
+	}
+
+	// Every cast below takes the received size, so a short request is refused rather than read past its end (into the
+	// previous message's bytes left in the buffer). A refused request gets no reply: a short base has no seq to echo.
+	const auto* base = game.packet_or_refuse<hb::net::PacketCommandMotionBase>(client_h, data, msg_size);
+	if (!base) return;
+
+	hb::server::action::motion_request request{};
+	request.action = base->header.msg_type;
+	request.seq = base->seq;
+	request.x = base->x;
+	request.y = base->y;
+	request.dir = static_cast<direction>(base->dir);
+	// base->time_ms (the client's clock) is not read: timing is gated on the server clock (HH-0202).
+
+	// The extra fields by the action's request_shape (action_def.h); an id with no row sends only the base.
+	namespace request_shape = hb::shared::action::request_shape_kind;
+	const hb::shared::action::action_def* def = hb::shared::action::find_def(request.action);
+	switch (def != nullptr ? def->request_shape : request_shape::plain)
+	{
+	case request_shape::attack:
+	{
+		const auto* pkt = game.packet_or_refuse<hb::net::PacketCommandMotionAttack>(client_h, data, msg_size);
+		if (!pkt) return;
+		request.dx = pkt->target_x;
+		request.dy = pkt->target_y;
+		request.type = pkt->attack_type;
+		request.target_id = pkt->target_id;
+		break;
+	}
+	case request_shape::magic:
+	{
+		const auto* pkt = game.packet_or_refuse<hb::net::PacketCommandMotionMagic>(client_h, data, msg_size);
+		if (!pkt) return;
+		request.magic_type = pkt->magic_type;
+		break;
+	}
+	case request_shape::plain:
+		break;
+	}
+
+	hb::server::action::handle_motion(game, client_h, request);
+}
+
+int client_motion_move_handler(CGame& game, int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
+	motion_reject::type& blocked_reason)
+{
+	char moveMapData[3000];
+	class CTile* tile;
+	uint32_t time;
+	short dX, dY, d_otype, top_item;
+	int   ret, size, damage;
+	bool  ret_ok;
+	hb::net::PacketWriter writer;
+
+	if (game.m_client_list[client_h] == 0) return 0;
+	if ((dir <= 0) || (dir > 8))       return 0;
+	if (game.m_client_list[client_h]->m_is_killed) return 0;
+	if (game.m_client_list[client_h]->m_is_init_complete == false) return 0;
+
+	if ((sX != game.m_client_list[client_h]->m_x) || (sY != game.m_client_list[client_h]->m_y)) return 2;
+
+	time = GameClock::GetTimeMS();
+
+	int st_x, st_y;
+	if (game.m_map_list[game.m_client_list[client_h]->m_map_index] != 0) {
+		st_x = game.m_client_list[client_h]->m_x / 20;
+		st_y = game.m_client_list[client_h]->m_y / 20;
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].player_activity++;
+
+		switch (game.m_client_list[client_h]->m_side) {
+		case 0: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].neutral_activity++; break;
+		case 1: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].aresden_activity++; break;
+		case 2: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].elvine_activity++;  break;
+		}
+	}
+
+	game.m_skill_manager->clear_skill_using_status(client_h);
+
+	dX = game.m_client_list[client_h]->m_x;
+	dY = game.m_client_list[client_h]->m_y;
+	hb::shared::direction::ApplyOffset(dir, dX, dY);
+
+	top_item = 0;
+	ret_ok = game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_moveable(dX, dY, &d_otype, &top_item);
+
+	if (game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0)
+		ret_ok = false;
+
+	if (ret_ok) {
+		if (game.m_client_list[client_h]->m_quest != 0) game.m_quest_manager->check_is_quest_completed(client_h);
+
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(1, client_h, hb::shared::owner_class::Player, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
+
+		game.m_client_list[client_h]->m_x = dX;
+		game.m_client_list[client_h]->m_y = dY;
+		game.m_client_list[client_h]->m_dir = dir;
+
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->set_owner((short)client_h,
+			hb::shared::owner_class::Player,
+			dX, dY);
+
+		if (d_otype == dynamic_object::Spike) {
+			if ((game.m_client_list[client_h]->m_is_neutral) && (!game.m_client_list[client_h]->m_appearance.is_walking)) {
+
+			}
+			else {
+				damage = game.dice(2, 4);
+
+				health::apply_delta(game, health::player(client_h), -damage, {}, hp_cause::spike);
+			}
+		}
+
+		// Every step floors HP at 0, spike or not; the pipeline runs the killed handler after the move.
+		health::floor_at(game, health::player(client_h), 0);
+
+		writer.Reset();
+		auto* pkt = writer.Append<hb::net::PacketResponseMotionMoveConfirm>();
+		pkt->header.msg_id = MsgId::ResponseMotion;
+		pkt->header.msg_type = Confirm::MoveConfirm;
+		pkt->seq = seq;
+		pkt->x = static_cast<std::int16_t>(dX - hb::shared::view::CenterX);
+		pkt->y = static_cast<std::int16_t>(dY - hb::shared::view::CenterY);
+		pkt->dir = static_cast<std::uint8_t>(dir);
+		pkt->stamina_cost = 0;
+		if (move_type == 1) {
+			if (game.m_client_list[client_h]->m_sp > 0) {
+				if (game.m_client_list[client_h]->m_time_left_firm_stamina == 0) {
+					game.m_client_list[client_h]->m_sp--;
+					pkt->stamina_cost = 1;
+					game.send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
+				}
+			}
+		}
+
+		tile = (class CTile*)(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_tile + dX + dY * game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_size_x);
+		pkt->occupy_status = static_cast<std::uint8_t>(tile->m_occupy_status);
+		pkt->hp = game.m_client_list[client_h]->m_hp;
+
+		size = hb::server::map_data_compose::compose_move_map_data(game, (short)(dX - hb::shared::view::CenterX), (short)(dY - hb::shared::view::CenterY), client_h, dir, moveMapData);
+		writer.AppendBytes(moveMapData, static_cast<std::size_t>(size));
+
+		ret = game.m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+		switch (ret) {
+		case sock::Event::QueueFull:
+		case sock::Event::SocketError:
+		case sock::Event::CriticalError:
+		case sock::Event::SocketClosed:
+			game.delete_client(client_h, true, true);
+			return 0;
+		}
+
+		// After the confirm, never before: the client shifts its window on it, and an entry sent earlier for the new
+		// edge would land outside the old core and be wiped by the shift (HH-0248)
+		hb::server::entity_stream::reconcile_viewer(game, client_h);
+	}
+	else {
+		// The pipeline sends the reject and the NullAction broadcast, and charges the attempt. Hold Object first:
+		// the player cannot step anywhere, whoever stands on the tile.
+		if (game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0)
+		{
+			blocked_reason = motion_reject::held;
+		}
+		else if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_is_move_allowed_tile(dX, dY))
+		{
+			blocked_reason = motion_reject::blocked_entity;
+		}
+		else
+		{
+			blocked_reason = motion_reject::blocked_terrain;
+		}
+		return hb::server::action::move_blocked;
+	}
+
+	return 1;
+}
+
+int client_motion_stop_handler(CGame& game, int client_h, short sX, short sY, direction dir)
+{
+	short   owner_h;
+	char    owner_type;
+
+	if (game.m_client_list[client_h] == 0) return 0;
+	if ((dir <= 0) || (dir > 8))       return 0;
+	if (game.m_client_list[client_h]->m_is_killed) return 0;
+	if (game.m_client_list[client_h]->m_is_init_complete == false) return 0;
+
+	if ((sX != game.m_client_list[client_h]->m_x) || (sY != game.m_client_list[client_h]->m_y)) return 2;
+
+	if (game.m_client_list[client_h]->m_skill_using_status[19]) {
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner_h, &owner_type, sX, sY);
+		if (owner_h != 0) {
+			game.delete_client(client_h, true, true);
+			return 0;
+		}
+	}
+
+	game.m_skill_manager->clear_skill_using_status(client_h);
+
+	int st_x, st_y;
+	if (game.m_map_list[game.m_client_list[client_h]->m_map_index] != 0) {
+		st_x = game.m_client_list[client_h]->m_x / 20;
+		st_y = game.m_client_list[client_h]->m_y / 20;
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].player_activity++;
+
+		switch (game.m_client_list[client_h]->m_side) {
+		case 0: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].neutral_activity++; break;
+		case 1: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].aresden_activity++; break;
+		case 2: game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].elvine_activity++;  break;
+		}
+	}
+
+	game.m_client_list[client_h]->m_dir = dir;
+
+	game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(0, client_h, hb::shared::owner_class::Player, sX, sY);
+	game.m_map_list[game.m_client_list[client_h]->m_map_index]->set_owner(client_h, hb::shared::owner_class::Player, sX, sY);
+
+	return 1; // the action pipeline sends the MotionConfirm
 }
 
 } // namespace hb::server::action

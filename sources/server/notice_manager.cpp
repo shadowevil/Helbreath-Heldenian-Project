@@ -3,6 +3,8 @@
 #include "client.h"
 #include "log.h"
 #include "packet/shared_packets.h"
+#include "time_utils.h"
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iterator>

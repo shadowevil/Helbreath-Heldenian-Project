@@ -4,6 +4,7 @@
 #include "game.h"
 #include <cstdlib>
 #include <cstring>
+#include "log.h"
 using namespace hb::server::map;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
@@ -1005,6 +1006,55 @@ bool is_enemy_zone(CGame& game, int i) {
 			return true;
 		}
 	}
+	return false;
+}
+
+} // namespace hb::server::map
+
+namespace hb::server::map
+{
+
+bool register_map(CGame& game, char* name)
+{
+	
+	char tmp_name[11];
+
+	std::memset(tmp_name, 0, sizeof(tmp_name));
+	strcpy(tmp_name, name);
+	for(int i = 0; i < MaxMaps; i++)
+		if ((game.m_map_list[i] != 0) && (memcmp(game.m_map_list[i]->m_name, tmp_name, 10) == 0)) {
+			hb::logger::error("Map already installed: {}", tmp_name);
+			return false;
+		}
+
+	for(int i = 0; i < MaxMaps; i++)
+		if (game.m_map_list[i] == 0) {
+			game.m_map_list[i] = new class CMap(&game);
+			if (game.m_map_list[i]->init(name) == false) {
+				hb::logger::error("Map data load failed: {}", name);
+				return false;
+			};
+
+			if ((game.m_middleland_map_index == -1) && (strcmp("middleland", name) == 0))
+				game.m_middleland_map_index = i;
+
+			if ((game.m_aresden_map_index == -1) && (strcmp("aresden", name) == 0))
+				game.m_aresden_map_index = i;
+
+			if ((game.m_elvine_map_index == -1) && (strcmp("elvine", name) == 0))
+				game.m_elvine_map_index = i;
+
+			if ((game.m_bt_field_map_index == -1) && (strcmp("btfield", name) == 0))
+				game.m_bt_field_map_index = i;
+
+			if ((game.m_godh_map_index == -1) && (strcmp("godh", name) == 0))
+				game.m_godh_map_index = i;
+
+			game.m_total_maps++;
+			return true;
+		}
+
+	hb::logger::error("Map cannot be added (no space): {}", name);
 	return false;
 }
 

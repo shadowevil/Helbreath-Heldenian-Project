@@ -13,6 +13,11 @@
 #include <string>
 #include <system_error>
 #include <vector>
+#include "game.h"
+#include "client.h"
+#include "action/health.h"
+#include "db/world_content.h"
+#include "db/world_loaders.h"
 
 namespace hb::server
 {
@@ -167,5 +172,62 @@ namespace hb::server
 		}
 		return true;
 	}
+
+} // namespace hb::server
+
+namespace hb::server
+{
+
+namespace health = hb::server::action::health;
+namespace hp_cause = hb::server::action::hp_cause;
+
+bool reload_formulas(CGame& game)
+{
+	// Load into temporary engine, validate before swapping: any fault keeps every current formula
+	hb::shared::formula_engine temp_engine;
+	bool ok = hb::server::load_formula_files(std::filesystem::path(hb::server::formulas_folder), temp_engine);
+
+	// scaling_profiles is world content (HH-0144)
+	if (ok)
+	{
+		hb::server::db::content_source content_db = hb::server::db::open_world_content();
+		ok = content_db && load_scaling_profiles(content_db, temp_engine);
+	}
+
+	if (!ok)
+	{
+		hb::logger::error("Formula reload failed (load error) - keeping current formulas");
+		return false;
+	}
+
+	auto vr = temp_engine.validate();
+	if (!vr.success)
+	{
+		hb::logger::error("Formula reload failed (validation error) - keeping current formulas");
+		return false;
+	}
+
+	game.m_formula_engine = std::move(temp_engine);
+	game.compute_balance_hash();
+
+	// Clamp all online players' resources to new maximums so stale values
+	// don't trigger the hack detection in check_character_data()
+	for (int i = 1; i < hb::server::config::MaxClients; i++)
+	{
+		if (game.m_client_list[i] == nullptr) continue;
+		if (!game.m_client_list[i]->m_is_init_complete) continue;
+
+		int max_hp = game.get_max_hp(i);
+		int max_mp = game.get_max_mp(i);
+		int max_sp = game.get_max_sp(i);
+
+		health::limit_to(game, health::player(i), max_hp);
+		if (game.m_client_list[i]->m_mp > max_mp) game.m_client_list[i]->m_mp = max_mp;
+		if (game.m_client_list[i]->m_sp > max_sp) game.m_client_list[i]->m_sp = max_sp;
+	}
+
+	hb::logger::log("Formulas reloaded from {}/ (balance hash updated)", hb::server::formulas_folder);
+	return true;
+}
 
 } // namespace hb::server

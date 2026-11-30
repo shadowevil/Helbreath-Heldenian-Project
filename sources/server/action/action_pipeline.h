@@ -29,6 +29,8 @@
 
 #include <cstdint>
 #include "direction_helpers.h"
+#include <cstddef>
+#include "game/action/action_result.h"
 
 class CGame;
 
@@ -116,5 +118,18 @@ void npc_attack(CGame& game, int npc_h, const npc_attack_request& request);
 /// <tags>npc, knockback</tags>
 /// <remarks>The caller has checked the tile is free and keeps its own dice picks. npc_h must exist.</remarks>
 void npc_knockback(CGame& game, int npc_h, hb::shared::direction::direction dir);
+
+} // namespace hb::server::action
+
+namespace hb::server::action
+{
+
+void client_motion_handler(CGame& game, int client_h, char* data, std::size_t msg_size);
+
+/// <summary>Returns 0 (could not run), 1 (moved, MoveConfirm with seq sent), 2 (position desync) or hb::server::action::move_blocked with blocked_reason set; the action pipeline sends the reject.</summary>
+/// <tags>movement, desync, move confirm, action pipeline</tags>
+int client_motion_move_handler(CGame& game, int client_h, uint16_t seq, short sX, short sY, hb::shared::direction::direction dir, char move_type, hb::shared::action::motion_reject::type& blocked_reason);
+
+int  client_motion_stop_handler(CGame& game, int client_h, short sX, short sY, hb::shared::direction::direction dir);
 
 } // namespace hb::server::action

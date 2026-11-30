@@ -8,6 +8,15 @@
 #include <cctype>
 #include "string_compat.h"
 #include "time_utils.h"
+#include "client.h"
+#include "operator_store.h"
+#include "network_msg.h"
+#include "net_messages.h"
+#include "util/hmac.h"
+#include <array>
+#include <cstdint>
+#include <random>
+#include <span>
 using namespace std;
 
 #include "shared_calculations.h"
@@ -34,6 +43,7 @@ using namespace hb::shared::item;
 using namespace hb::server::config;
 namespace sock = hb::shared::net::socket;
 extern char	G_cData50000[50000];
+extern hb::shared::net::ConcurrentQueue<hb::shared::net::SocketErrorEvent> G_errorQueue;
 extern class CGame* G_pGame;
 
 namespace hb::server::login
@@ -1056,7 +1066,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	// The record admits this account, character, source IP and password once, within CGame::game_entry_ttl_ms.
 	if (G_pGame->_lclients[h] && !source_ip.empty())
 	{
-		G_pGame->admit_game_entry(acc, name, source_ip, pass);
+		hb::server::login::admit_game_entry(*G_pGame, acc, name, source_ip, pass);
 	}
 }
 
@@ -1083,3 +1093,494 @@ void LoginServer::local_save_player_data(int h)
 		}
 	}
 }
+
+namespace hb::server::login
+{
+
+namespace sock = hb::shared::net::socket;
+using namespace hb::server::msg;
+
+bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer)
+{
+	if (game.m_is_game_started == false) return false;
+
+	for(int i = 0; i < MaxClientLoginSock; i++)
+	{
+		auto& p = game._lclients[i];
+		if (!p)
+		{
+			p = new LoginClient(G_pIOPool->get_context());
+			p->connection_id = ++game.m_last_connection_id;
+			p->accept_time = GameClock::GetTimeMS();
+			p->sock->accept_from_socket(std::move(peer));
+			std::memset(p->ip, 0, sizeof(p->ip));
+			p->sock->get_peer_address(p->ip);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
+{
+	int totalip = 0, a;
+	char i_pto_ban[21];
+	bool close_conn = false;
+
+	if (game.m_is_game_started == false) return false;
+
+	for(int i = 1; i < MaxClients; i++)
+		if (game.m_client_list[i] == 0) {
+
+			game.m_client_list[i] = new class CClient(G_pIOPool->get_context());
+			game.add_client_short_cut(i);
+			game.m_client_list[i]->m_sp_time = game.m_client_list[i]->m_mp_time =
+				game.m_client_list[i]->m_hp_time = game.m_client_list[i]->m_auto_save_time =
+				game.m_client_list[i]->m_time = game.m_client_list[i]->m_hunger_time = game.m_client_list[i]->m_exp_stock_time =
+				game.m_client_list[i]->m_recent_attack_time = game.m_client_list[i]->m_auto_exp_time = game.m_client_list[i]->m_speed_hack_check_time =
+				game.m_client_list[i]->m_afk_activity_time = GameClock::GetTimeMS();
+
+			game.m_client_list[i]->m_socket->accept_from_socket(std::move(peer));
+
+			std::memset(game.m_client_list[i]->m_ip_address, 0, sizeof(game.m_client_list[i]->m_ip_address));
+			game.m_client_list[i]->m_socket->get_peer_address(game.m_client_list[i]->m_ip_address);
+
+			a = i;
+
+			for(int v = 0; v < MaxBanned; v++)
+			{
+				if (strcmp(game.m_banned_list[v].banned_ip_address, game.m_client_list[i]->m_ip_address) == 0)
+				{
+					close_conn = true;
+					break;
+				}
+			}
+
+			if (!close_conn) {
+				for(int j = 0; j < MaxClients; j++) {
+					if (game.m_client_list[j] != 0) {
+						if (strcmp(game.m_client_list[j]->m_ip_address, game.m_client_list[i]->m_ip_address) == 0) totalip++;
+					}
+				}
+				if (totalip > 9) {
+					std::memset(i_pto_ban, 0, sizeof(i_pto_ban));
+					strcpy(i_pto_ban, game.m_client_list[i]->m_ip_address);
+					hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
+					// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
+					add_banned_ip(hb::server::db::open_player_database(), i_pto_ban);
+
+					// the first free slot of the live list
+					for(int x = 0; x < MaxBanned; x++)
+						if (strlen(game.m_banned_list[x].banned_ip_address) == 0)
+						{
+							strcpy(game.m_banned_list[x].banned_ip_address, i_pto_ban);
+							break;
+						}
+
+					close_conn = true;
+				}
+			}
+
+			if (close_conn) {
+				delete game.m_client_list[a];
+				game.m_client_list[a] = 0;
+				game.remove_client_short_cut(a);
+				return false;
+			}
+
+			hb::logger::log("Client {}: connected from {}", i, game.m_client_list[i]->m_ip_address);
+
+			game.m_total_clients++;
+
+			if (game.m_total_clients > game.m_max_clients) {
+				game.m_max_clients = game.m_total_clients;
+			}
+
+			game.m_client_list[i]->m_socket->set_socket_index(i);
+			{
+				const std::uint64_t connection_id = ++game.m_last_connection_id;
+				game.m_client_list[i]->m_connection_id = connection_id;
+				// The callbacks run on an I/O thread and may outlive this client: they hold no owning reference
+				std::weak_ptr<hb::shared::net::ASIOSocket> weak_sock = game.m_client_list[i]->m_socket;
+				game.m_client_list[i]->m_socket->set_callbacks(
+					[&game, weak_sock, connection_id](int idx, const char* data, size_t size, char key) {
+						const auto sock = weak_sock.lock();
+						if (!sock)
+						{
+							return;
+						}
+						// Fast-track ping: respond immediately from I/O thread for accurate latency
+						if (size >= sizeof(hb::net::PacketCommandCheckConnection)) {
+							const auto* hdr = reinterpret_cast<const hb::net::PacketHeader*>(data);
+							if (hdr->msg_id == MsgId::CommandCheckConnection) {
+								const auto* ping = reinterpret_cast<const hb::net::PacketCommandCheckConnection*>(data);
+								hb::net::PacketCommandCheckConnection resp{};
+								resp.header.msg_id = MsgId::CommandCheckConnection;
+								resp.header.msg_type = MsgType::Confirm;
+								resp.time_ms = ping->time_ms;
+								// Runs on the socket's I/O thread: send_msg_async, never send_msg, which touches the game-thread batch
+								sock->send_msg_async(reinterpret_cast<char*>(&resp), sizeof(resp));
+								// Still queue it so msg_process updates m_time and timeout tracking
+							}
+						}
+						// Server time sync: stamp the wall clock here, on the I/O thread, so the reply is as fresh as the ping
+						if (size >= sizeof(hb::net::PacketRequestServerTime))
+						{
+							const auto* hdr = reinterpret_cast<const hb::net::PacketHeader*>(data);
+							if (hdr->msg_id == MsgId::RequestServerTime)
+							{
+								const auto* req = reinterpret_cast<const hb::net::PacketRequestServerTime*>(data);
+								hb::net::PacketResponseServerTime resp{};
+								resp.header.msg_id = MsgId::ResponseServerTime;
+								resp.header.msg_type = MsgType::Confirm;
+								resp.token = req->token;
+								resp.server_unix_ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+									std::chrono::system_clock::now().time_since_epoch()).count());
+								// Runs on the socket's I/O thread: send_msg_async, never send_msg, which touches the game-thread batch
+								sock->send_msg_async(reinterpret_cast<char*>(&resp), sizeof(resp));
+							}
+						}
+						game.put_msg_queue(Source::Client, (char*)data, size, idx, key, connection_id);
+					},
+					[connection_id](int idx, int err) {
+						G_errorQueue.push(hb::shared::net::SocketErrorEvent{idx, err, connection_id});
+					}
+				);
+			}
+			game.m_client_list[i]->m_socket->start_async_read();
+
+			return true;
+		}
+
+	return false;
+}
+
+/// <summary>Caps the init-player refusal warnings a peer can force on the game port.</summary>
+static hb::server::refusal_log_limiter init_player_refusal_log;
+
+// The messages a game connection may send before init data has been sent (HH-0281): the login sequence itself,
+// the keepalive and clock requests the client sends in every mode, and the config re-request. Every other
+// message waits for the session state request_init_data_handler sets.
+bool allowed_before_init_data(std::uint32_t msg_id)
+{
+	switch (msg_id)
+	{
+	case MsgId::RequestInitPlayer:
+	case MsgId::RequestInitData:
+	case MsgId::CommandCheckConnection:
+	case MsgId::RequestServerTime:
+	case MsgId::RequestConfigData:
+		return true;
+	default:
+		return false;
+	}
+}
+
+void request_init_player_handler(CGame& game, int client_h, char* data, char key, std::size_t msg_size)
+{
+	
+	char char_name[hb::shared::limits::CharNameLen], account_name[hb::shared::limits::AccountNameLen], account_password[hb::shared::limits::AccountPassLen], txt[120];
+
+	if (game.m_client_list[client_h] == 0) return;
+	if (game.m_client_list[client_h]->m_is_init_complete) return;
+
+	std::memset(char_name, 0, sizeof(char_name));
+	std::memset(account_name, 0, sizeof(account_name));
+	std::memset(account_password, 0, sizeof(account_password));
+
+	std::memset(game.m_client_list[client_h]->m_char_name, 0, sizeof(game.m_client_list[client_h]->m_char_name));
+	std::memset(game.m_client_list[client_h]->m_account_name, 0, sizeof(game.m_client_list[client_h]->m_account_name));
+	std::memset(game.m_client_list[client_h]->m_account_password, 0, sizeof(game.m_client_list[client_h]->m_account_password));
+
+	const auto* req = game.packet_or_refuse<hb::net::PacketRequestPlayerBind>(client_h, data, msg_size);
+	if (!req) return;
+
+	memcpy(char_name, req->player, hb::shared::limits::CharNameLen - 1);
+
+	std::memset(txt, 0, sizeof(txt)); // v1.4
+	memcpy(txt, char_name, hb::shared::limits::CharNameLen - 1);
+	std::memset(char_name, 0, sizeof(char_name));
+	memcpy(char_name, txt, hb::shared::limits::CharNameLen - 1);
+
+	if (strlen(txt) == 0) hb::logger::warn("request_init_player_handler: empty character name after copy");
+
+	memcpy(account_name, req->account, hb::shared::limits::AccountNameLen - 1);
+
+	std::memset(txt, 0, sizeof(txt)); // v1.4
+	memcpy(txt, account_name, hb::shared::limits::AccountNameLen - 1);
+	std::memset(account_name, 0, sizeof(account_name));
+	memcpy(account_name, txt, hb::shared::limits::AccountNameLen - 1);
+
+	// Lowercase account name to match how it was stored during account creation
+	for (int ci = 0; ci < 10 && account_name[ci] != '\0'; ci++)
+		account_name[ci] = static_cast<char>(::tolower(static_cast<unsigned char>(account_name[ci])));
+
+	memcpy(account_password, req->password, hb::shared::limits::AccountPassLen - 1);
+
+	std::memset(txt, 0, sizeof(txt)); // v1.4
+	memcpy(txt, account_password, hb::shared::limits::AccountPassLen - 1);
+	std::memset(account_password, 0, sizeof(account_password));
+	memcpy(account_password, txt, hb::shared::limits::AccountPassLen - 1);
+
+	// The game port admits only a connection that request_enter_game let through the version gate and the
+	// password check, from the same address with the same password, before any duplicate-session handling can
+	// act on what it claims.
+	if (!consume_game_entry(game, account_name, char_name, game.m_client_list[client_h]->m_ip_address, account_password)) {
+		const hb::server::refusal_log_limiter::verdict logged = init_player_refusal_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+			hb::logger::warn<log_channel::security>("{} further init-player refusal(s) not logged", logged.suppressed);
+		if (logged.log)
+			hb::logger::warn<log_channel::security>("Init player refused: no matching enter-game record for account '{}' char '{}' from {}",
+				hb::server::escape_log_text(account_name), hb::server::escape_log_text(char_name),
+				game.m_client_list[client_h]->m_ip_address);
+		game.delete_client(client_h, false, false, false);
+		return;
+	}
+
+	for(int i = 1; i < MaxClients; i++)
+		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
+			if (memcmp(game.m_client_list[i]->m_account_password, account_password, 10) == 0) {
+				hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, game.m_client_list[i]->m_char_name, game.m_client_list[i]->m_account_name, game.m_client_list[i]->m_ip_address);
+				game.delete_client(i, true, true, false);
+			}
+			else {
+				memcpy(game.m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
+				memcpy(game.m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
+				memcpy(game.m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
+
+				game.delete_client(client_h, false, false, false);
+				return;
+			}
+		}
+
+	for(int i = 1; i < MaxClients; i++)
+		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1) == 0)) {
+			if (memcmp(game.m_client_list[i]->m_account_password, account_password, 10) == 0) {
+				hb::logger::log("<{}> Duplicate player! Deleted with data save : CharName({}) IP({})", i, game.m_client_list[i]->m_char_name, game.m_client_list[i]->m_ip_address);
+				game.delete_client(i, true, true, false);
+			}
+			else {
+				memcpy(game.m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
+				memcpy(game.m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
+				memcpy(game.m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
+
+				game.delete_client(client_h, false, false);
+				return;
+			}
+		}
+
+	memcpy(game.m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
+	memcpy(game.m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
+	memcpy(game.m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
+
+	game.m_client_list[client_h]->m_admin_index = -1;
+	game.m_client_list[client_h]->m_admin_level = 0;
+	game.m_client_list[client_h]->m_is_gm_mode = false;
+	int admin_idx = game.find_admin_by_account(account_name);
+	if (admin_idx != -1 && hb_stricmp(game.m_admin_list[admin_idx].m_char_name, char_name) == 0)
+	{
+		if (strcmp(game.m_admin_list[admin_idx].approved_ip, "0.0.0.0") == 0)
+		{
+			strncpy(game.m_admin_list[admin_idx].approved_ip, game.m_client_list[client_h]->m_ip_address, 20);
+			game.m_admin_list[admin_idx].approved_ip[20] = '\0';
+			hb::logger::log("Admin IP auto-set: account={} ip={}", account_name, game.m_client_list[client_h]->m_ip_address);
+
+			save_admin_config(hb::server::db::open_player_database(), &game);
+
+			game.m_client_list[client_h]->m_admin_index = admin_idx;
+			game.m_client_list[client_h]->m_admin_level = game.m_admin_list[admin_idx].m_admin_level;
+		}
+		else if (strcmp(game.m_admin_list[admin_idx].approved_ip, game.m_client_list[client_h]->m_ip_address) == 0)
+		{
+			game.m_client_list[client_h]->m_admin_index = admin_idx;
+			game.m_client_list[client_h]->m_admin_level = game.m_admin_list[admin_idx].m_admin_level;
+		}
+		else
+		{
+			hb::logger::error("Admin IP mismatch for account {} (expected {}, got {})", account_name, game.m_admin_list[admin_idx].approved_ip, game.m_client_list[client_h]->m_ip_address);
+			game.delete_client(client_h, false, false, false);
+			return;
+		}
+	}
+
+	game.init_player_data(client_h, 0, 0);
+}
+
+static std::string lowercase_copy(std::string_view text)
+{
+	std::string lowered(text);
+	for (char& letter : lowered)
+		letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+	return lowered;
+}
+
+// The per-process random key the game-entry records hash passwords with, so a record never holds a
+// password and its hash is worthless outside this process.
+static const std::array<std::uint8_t, hb::shared::util::sha256_digest_bytes>& game_entry_hash_key()
+{
+	static const auto key = [] {
+		std::random_device source;
+		std::array<std::uint8_t, hb::shared::util::sha256_digest_bytes> bytes{};
+		for (auto& byte : bytes)
+			byte = static_cast<std::uint8_t>(source());
+		return bytes;
+	}();
+	return key;
+}
+
+static hb::shared::util::sha256_digest hash_entry_password(std::string_view password)
+{
+	return hb::shared::util::hmac_sha256(game_entry_hash_key(),
+		std::span(reinterpret_cast<const std::uint8_t*>(password.data()), password.size()));
+}
+
+// Equal-time compare: the loop never stops early, so timing tells a guesser nothing.
+static bool digests_equal(const hb::shared::util::sha256_digest& first, const hb::shared::util::sha256_digest& second)
+{
+	std::uint8_t difference = 0;
+	for (std::size_t index = 0; index < first.size(); ++index)
+		difference |= static_cast<std::uint8_t>(first[index] ^ second[index]);
+	return difference == 0;
+}
+
+static bool entry_expired(const CGame::pending_game_entry& entry, uint32_t now)
+{
+	return now - entry.admitted_ms >= CGame::game_entry_ttl_ms;
+}
+
+void admit_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip,
+	std::string_view password)
+{
+	const uint32_t now = GameClock::GetTimeMS();
+	std::string lowered_account = lowercase_copy(account);
+	// drop expired records and this account's older one: the newest enter-game is the one the client follows
+	std::erase_if(game.m_pending_game_entries, [&](const CGame::pending_game_entry& entry) {
+		return entry_expired(entry, now) || entry.account == lowered_account;
+	});
+	// records are appended in time order, so the front is the oldest
+	if (game.m_pending_game_entries.size() >= CGame::max_pending_game_entries) {
+		const std::size_t excess = game.m_pending_game_entries.size() - CGame::max_pending_game_entries + 1;
+		game.m_pending_game_entries.erase(game.m_pending_game_entries.begin(),
+			game.m_pending_game_entries.begin() + static_cast<std::ptrdiff_t>(excess));
+	}
+	game.m_pending_game_entries.push_back({.account = std::move(lowered_account),
+		.character = lowercase_copy(character),
+		.ip = std::string(ip),
+		.password_hash = hash_entry_password(password),
+		.admitted_ms = now});
+}
+
+bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip,
+	std::string_view password)
+{
+	const uint32_t now = GameClock::GetTimeMS();
+	std::erase_if(game.m_pending_game_entries, [&](const CGame::pending_game_entry& entry) { return entry_expired(entry, now); });
+
+	const std::string lowered_account = lowercase_copy(account);
+	const std::string lowered_character = lowercase_copy(character);
+	const hb::shared::util::sha256_digest password_hash = hash_entry_password(password);
+	// a record is removed only on a full match, so a wrong guess cannot burn the player's record
+	const auto match = std::find_if(game.m_pending_game_entries.begin(), game.m_pending_game_entries.end(),
+		[&](const CGame::pending_game_entry& entry) {
+			const bool password_matches = digests_equal(entry.password_hash, password_hash);
+			return entry.account == lowered_account && entry.character == lowered_character && entry.ip == ip
+				&& password_matches;
+		});
+	if (match == game.m_pending_game_entries.end())
+		return false;
+	game.m_pending_game_entries.erase(match);
+	return true;
+}
+
+/// <summary>Polls one login connection's socket for its message on the game thread and handles it.</summary>
+/// <tags>login, connection</tags>
+void on_login_client_socket_event(CGame& game, int login_client_h)
+{
+	int ret;
+
+	if (login_client_h < 0 || login_client_h >= MaxClientLoginSock) return;
+
+	auto p = game._lclients[login_client_h];
+	if (p == 0) return;
+
+	ret = p->sock->Poll();
+
+	switch (ret) {
+	case sock::Event::UnsentDataSendComplete:
+		break;
+	case sock::Event::ConnectionEstablish:
+		break;
+
+	case sock::Event::ReadComplete:
+		on_client_login_read(game, login_client_h);
+		break;
+
+	case sock::Event::Block:
+		break;
+
+	case sock::Event::ConfirmCodeNotMatch:
+		hb::logger::log("Client {}: login confirm code mismatch", login_client_h);
+		delete_login_client(game, login_client_h);
+		break;
+	case sock::Event::MsgSizeTooLarge:
+	case sock::Event::SocketError:
+	case sock::Event::SocketClosed:
+		delete_login_client(game, login_client_h);
+		break;
+	}
+}
+
+void on_client_login_read(CGame& game, int h)
+{
+	char* data, key;
+	size_t  msg_size;
+
+	if (game._lclients[h] == 0) return;
+
+	data = game._lclients[h]->sock->get_rcv_data_pointer(&msg_size, &key);
+
+	if (game.put_msg_queue(Source::LogServer, data, msg_size, h, key, game._lclients[h]->connection_id) == false) {
+		hb::logger::error("Critical error in message queue");
+	}
+}
+
+void delete_login_client(CGame& game, int h)
+{
+	if (!game._lclients[h])
+		return;
+
+	// Safe at once: a login socket is polled on this thread only and never starts async I/O, so no handler holds
+	// it (HH-0191)
+	delete game._lclients[h];
+	game._lclients[h] = nullptr;
+}
+
+void request_check_account_password_handler(CGame& game, char* data, size_t msg_size)
+{
+	int level;
+	char account_name[11], account_password[hb::shared::limits::AccountPassLen];
+
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
+	if (!header) return;
+
+	const auto& payload = *reinterpret_cast<const hb::net::TestLogPayload*>(data + sizeof(hb::net::PacketHeader));
+
+	std::memset(account_name, 0, sizeof(account_name));
+	std::memset(account_password, 0, sizeof(account_password));
+
+	std::memcpy(account_name, payload.account_name, hb::shared::limits::AccountNameLen - 1);
+	std::memcpy(account_password, payload.account_password, hb::shared::limits::AccountPassLen - 1);
+	level = payload.level;
+
+	for(int i = 0; i < MaxClients; i++)
+		if ((game.m_client_list[i] != 0) && (hb_stricmp(game.m_client_list[i]->m_account_name, account_name) == 0)) {
+			if ((strcmp(game.m_client_list[i]->m_account_password, account_password) != 0) || (game.m_client_list[i]->m_level != level)) {
+				hb::logger::log("Account '{}' level {}: password or level mismatch, disconnecting", account_name, level);
+				game.delete_client(i, false, true);
+				return;
+			}
+		}
+}
+
+} // namespace hb::server::login

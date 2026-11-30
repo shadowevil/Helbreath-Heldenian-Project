@@ -75,12 +75,12 @@ void DrainAcceptQueues()
 
 	asio::ip::tcp::socket peer(G_pIOPool->get_context());
 	while (G_gameAcceptQueue.pop(peer)) {
-		G_pGame->accept_from_async(std::move(peer));
+		hb::server::login::accept_from_async(*G_pGame, std::move(peer));
 	}
 
 	asio::ip::tcp::socket loginPeer(G_pIOPool->get_context());
 	while (G_loginAcceptQueue.pop(loginPeer)) {
-		G_pGame->accept_login_from_async(std::move(loginPeer));
+		hb::server::login::accept_login_from_async(*G_pGame, std::move(loginPeer));
 	}
 }
 
@@ -101,7 +101,7 @@ void DrainErrorQueue()
 		else if (evt.socket_index < 0) {
 			int loginH = -(evt.socket_index + 1);
 			if (loginH >= 0 && loginH < MaxClientLoginSock) {
-				G_pGame->delete_login_client(loginH);
+				hb::server::login::delete_login_client(*G_pGame, loginH);
 			}
 		}
 	}
@@ -113,7 +113,7 @@ void PollLoginClients()
 
 	for (int i = 0; i < MaxClientLoginSock; i++) {
 		if (G_pGame->_lclients[i] != nullptr && G_pGame->_lclients[i]->sock != nullptr) {
-			G_pGame->on_login_client_socket_event(i);
+			hb::server::login::on_login_client_socket_event(*G_pGame, i);
 		}
 	}
 }

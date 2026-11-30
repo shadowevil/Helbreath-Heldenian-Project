@@ -4,6 +4,8 @@
 #include "item_manager.h"
 #include "log.h"
 #include "server_log_channels.h"
+#include "action_id.h"
+#include "time_utils.h"
 #include <cstring>
 
 using namespace hb::shared::net;

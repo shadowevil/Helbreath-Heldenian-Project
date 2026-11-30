@@ -9,6 +9,7 @@ using namespace std;
 
 #include "game.h"
 #include "db/player_store.h"
+#include <cstdint>
 
 enum class LogIn
 {
@@ -48,3 +49,28 @@ public:
 };
 
 extern LoginServer* g_login;
+
+namespace hb::server::login
+{
+
+bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer);
+
+bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer);
+
+bool allowed_before_init_data(std::uint32_t msg_id);
+
+void request_init_player_handler(CGame& game, int client_h, char* data, char key, std::size_t msg_size);
+
+void admit_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password);
+
+[[nodiscard]] bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password);
+
+void on_login_client_socket_event(CGame& game, int login_client_h);  // MODERNIZED: Polls login client socket instead of handling window messages
+
+void on_client_login_read(CGame& game, int h);
+
+void delete_login_client(CGame& game, int h);
+
+void request_check_account_password_handler(CGame& game, char * data, size_t msg_size);
+
+} // namespace hb::server::login

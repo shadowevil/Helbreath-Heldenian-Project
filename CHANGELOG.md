@@ -626,3 +626,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Items: the Dark Knight Full-Helms use the Full-Helm picture instead of the hauberk's, and item 706 is named Dark Knight Hauberk (M) (HH-0374).
 - Client: dialog text that does not fit ends in "..." and shows whole in a tooltip under the mouse; repair costs, map marker coordinates and the minimap stay inside their areas (HH-0369, HH-0375, HH-0376).
 - Client: click and command handling, config sync, map data handlers and the login session moved out of game.cpp into their own files (HH-0350).
+- Server: login entry, force recall, connection monitor, client motion, config and formula reload, init data and map registration moved out of game.cpp (HH-0354).

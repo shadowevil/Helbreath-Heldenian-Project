@@ -264,8 +264,6 @@ public:
 
 	LoginClient* _lclients[hb::server::config::MaxClientLoginSock];
 
-	bool accept_from_async(asio::ip::tcp::socket&& peer);
-	bool accept_login_from_async(asio::ip::tcp::socket&& peer);
 
 
 
@@ -276,13 +274,7 @@ public:
 	void adopt_server_config(hb::server::config::loaded_server_config loaded);
 	void apply_server_config(const hb::server::config::server_config& cfg);
 	bool reload_server_config();
-	void send_server_config_update();
-	bool reload_formulas();
 
-	void enforce_max_level(int new_max);
-	void enforce_max_stat_value(int new_max);
-	void enforce_base_stat_value();
-	void reprocess_online_player(int client_h);
 
 
 	
@@ -297,7 +289,6 @@ public:
 	
 
 
-	void set_force_recall_time(int client_h);
 
 
 	
@@ -312,9 +303,7 @@ public:
 	bool add_client_short_cut(int client_h);
 
 	
-	void check_connection_handler(int client_h, char* data, std::size_t msg_size, bool already_responded = false);
 
-	void request_check_account_password_handler(char * data, size_t msg_size);
 
 	int  get_max_hp(int client_h);
 	int  get_max_mp(int client_h);
@@ -355,7 +344,6 @@ public:
 	void send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char * string, uint32_t v4 = 0, uint32_t v5 = 0, uint32_t v6 = 0, uint32_t v7 = 0, uint32_t v8 = 0, uint32_t v9 = 0, const char * string2 = 0);
 
 	void broadcast_server_message(const char* message);
-	int  client_motion_stop_handler(int client_h, short sX, short sY, direction dir);
 
 	
 	void client_common_handler(int client_h, char* data, std::size_t msg_size);
@@ -364,7 +352,6 @@ public:
 	/// <param name="connection_id">The sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180).</param>
 	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key, std::uint64_t connection_id = 0);
 	direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
-	int  client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash = false);
 	void npc_process();
 	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
 	int create_new_npc(int npc_config_id, char * name, char * map_name, short sClass, char sa, char move_type, int * offset_x, int * offset_y, char * waypoint_list, hb::shared::geometry::GameRectangle * area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned = false, bool firm_berserk = false, bool is_master = false, bool bypass_mob_limit = false);
@@ -375,7 +362,6 @@ public:
 	/// <remarks>Socket polling runs in EventLoop (wmain.cpp), not here, so it never blocks on the sockets.</remarks>
 	void game_process();
 	void init_player_data(int client_h, char * data, uint32_t size);
-	void check_client_response_time();
 	/// <summary>Handles the periodic timer events only (check_client_response_time, weather and the like).</summary>
 	/// <tags>timer, periodic events, event loop</tags>
 	/// <remarks>game_process is not run from here; EventLoop calls it every 300ms.</remarks>
@@ -395,8 +381,6 @@ public:
 	/// <tags>entity stream</tags>
 	void flush_entity_batches();
 	void delete_client(int client_h, bool save, bool notify, bool count_logout = true, bool force_close_conn = false);
-	void request_init_data_handler(int client_h, char * data, char key, size_t msg_size = 0);
-	void request_init_player_handler(int client_h, char* data, char key, std::size_t msg_size);
 
 	// Login-to-game handoff. request_enter_game (behind the version gate, after the password verified and
 	// the Confirm went out) records each admitted entry; request_init_player_handler admits a game-port
@@ -414,17 +398,8 @@ public:
 	static constexpr uint32_t game_entry_ttl_ms = 60000;
 	// Hard cap; past it the oldest record is dropped.
 	static constexpr std::size_t max_pending_game_entries = static_cast<std::size_t>(hb::server::config::MaxClients) * 2;
-	void admit_game_entry(std::string_view account, std::string_view character, std::string_view ip,
-		std::string_view password);
-	[[nodiscard]] bool consume_game_entry(std::string_view account, std::string_view character, std::string_view ip,
-		std::string_view password);
 	std::vector<pending_game_entry> m_pending_game_entries;
 
-	/// <summary>Returns 0 (could not run), 1 (moved, MoveConfirm with seq sent), 2 (position desync) or hb::server::action::move_blocked with blocked_reason set; the action pipeline sends the reject.</summary>
-	/// <tags>movement, desync, move confirm, action pipeline</tags>
-	int client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
-		hb::shared::action::motion_reject::type& blocked_reason);
-	void client_motion_handler(int client_h, char* data, std::size_t msg_size);
 	/// <summary>The message as T when the whole struct arrived; otherwise refuse_short_packet and nullptr.</summary>
 	template <typename T>
 	const T* packet_or_refuse(int client_h, const char* data, std::size_t msg_size)
@@ -444,7 +419,6 @@ public:
 
 
 
-	void force_recall_process();
 
 	CGame();
 	virtual ~CGame();
@@ -456,7 +430,6 @@ public:
 	int  m_game_listen_port;
 
 	bool load_player_data_from_db(int client_h);
-	bool register_map(char * name);
 
 	class CClient * m_client_list[hb::server::config::MaxClients];
 	class CNpc   ** m_npc_list;  // Pointer to EntityManager's entity array (for backward compatibility)
@@ -525,9 +498,6 @@ public:
 
 	class PartyManager* m_party_manager;
 
-	void on_client_login_read(int h);
-	void on_login_client_socket_event(int login_client_h);  // MODERNIZED: Polls login client socket instead of handling window messages
-	void delete_login_client(int h);
 
 	char            m_msg_buffer[hb::shared::limits::MsgBufferSize+1];
 
@@ -762,7 +732,6 @@ private:
 
 public:
 
-	void check_force_recall_time(int client_h);
 
 	void show_version(int client_h);
 	void show_client_msg(int client_h, char* pMsg);
