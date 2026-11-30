@@ -605,3 +605,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: the 13 party handlers moved from CGame to PartyManager, item_instance_of to ItemManager; a dead duplicate NormalizeItemName removed (HH-0352).
 - The login server never reads past a name or password field; a field with no terminator is refused instead of being cut to 10 characters (HH-0364).
 - Character creation refuses an empty or invalid name before touching the database, and says so (HH-0359).
+- Dialog content is clipped to its content area in the framework; long fixed texts wrap instead of spilling or losing letters, and the Text and NPC talk dialogs wrap and scroll by rows (HH-0323, phase 1).
+- Two command hall texts are shorter ("... will be given out.", "Maximum summon points : 12000."), the crusade Help link sits 10 px further left, and NPC talk shows 15 rows (HH-0323).
+- With dialog transparency on, the Text dialog no longer prints colour marker characters (HH-0323).

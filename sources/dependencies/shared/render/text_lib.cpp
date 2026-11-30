@@ -563,6 +563,18 @@ TextMetrics measure_text(int fontId, const char* text)
 	return {0, 0};
 }
 
+TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& style)
+{
+	if (text.empty())
+		return {0, 0};
+	// The measuring backends take NUL-terminated text: a view need not be
+	const std::string terminated(text);
+	if (style.fontSize == 0 || get_pixel_font(fontId) || IsBitmapFont(fontId))
+		return measure_text(fontId, terminated.c_str());
+	ITextRenderer* renderer = GetTextRenderer();
+	return renderer ? renderer->measure_text(terminated.c_str(), style.fontSize) : TextMetrics{0, 0};
+}
+
 void draw_pixel_text_centred(int fontId, int x, int top, int height, const char* text, const TextStyle& style)
 {
 	const pixel_run* run = get_pixel_font(fontId);

@@ -11,6 +11,7 @@
 #include "bitmap_font_factory.h"
 #include "primitive_types.h"
 #include <algorithm>
+#include <string_view>
 
 namespace hb::shared::text {
 
@@ -174,6 +175,13 @@ void draw_text_wrapped(int fontId, int x, int y, int width, int height, const ch
 // ============== Text Measurement ==============
 
 TextMetrics measure_text(int fontId, const char* text);
+
+/// <summary>Measures text as a draw with style lays it out: a TTF font at the style's fontSize (0 = the font's own).</summary>
+/// <tags>text measurement, font size, text fit</tags>
+/// <remarks>The width is the regular weight's, truncated: the text renderer always draws a faux-bold copy (whatever
+/// style.bold says) and measures neither it nor the shadow. Pixel and bitmap fonts have one size, so for those this is
+/// measure_text(fontId, text).</remarks>
+TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& style);
 
 /// <summary>A pixel font's text at x, centred vertically on its glyphs' ink (not its line box) in the band top..top + height,
 /// logical px; nothing for any other font.</summary>

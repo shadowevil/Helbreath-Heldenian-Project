@@ -6,8 +6,8 @@
 #include "text_lib_ext.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include <algorithm>
 using namespace hb::client::sprite_id;
-// game_limits::max_text_dlg_lines is in game_constants.h (via game.h)
 
 DialogBox_Text::DialogBox_Text(CGame* game)
 	: IDialogBox(DialogBoxId::Text, game)
@@ -15,15 +15,20 @@ DialogBox_Text::DialogBox_Text(CGame* game)
 	set_default_rect(20 , 65 , 258, 339);
 }
 
-int DialogBox_Text::get_total_lines() const
+void DialogBox_Text::draw_row(int x1, int x2, int y, std::string_view row)
 {
-	int total_lines = 0;
-	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
+	using namespace hb::client::dialog_text;
+
+	// The first character may be a colour marker: '_' value, ';' body
+	role::type row_role = role::label;
+	if (row.starts_with('_') || row.starts_with(';'))
 	{
-		if (!m_game->on_game()->m_msg_text_list[i].empty())
-			total_lines++;
+		row_role = row.front() == '_' ? role::value : role::body;
+		row.remove_prefix(1);
 	}
-	return total_lines;
+	if (config_manager::get().is_dialog_transparency_enabled())
+		row_role = role::value;
+	put_aligned_string(x1, x2, y, row, row_role);
 }
 
 void DialogBox_Text::on_draw()
@@ -37,7 +42,11 @@ void DialogBox_Text::on_draw()
 
 	draw_tall_frame(tall_frame::stone, sX, sY, -1, tall_panel::scrollbar);
 
-	int total_lines = get_total_lines();
+	const int text_x1 = sX + 24;
+	const int text_x2 = sX + 236;
+	const auto [left, right] = visible_span(text_x1, text_x2);
+	m_rows.update(m_game->on_game()->m_msg_text_list, right - left, "_;");
+	const int total_lines = m_rows.count();
 
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Text && z != 0)
 	{
@@ -45,41 +54,13 @@ void DialogBox_Text::on_draw()
 
 	}
 
-	if (m_scroll_view < 0)
-		m_scroll_view = 0;
-	if (total_lines > 17 && m_scroll_view > total_lines - 17)
-		m_scroll_view = total_lines - 17;
+	m_scroll_view = static_cast<short>(std::clamp<int>(m_scroll_view, 0, (std::max)(0, total_lines - 17)));
 
 	if (total_lines > 17)
 		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_view) / static_cast<float>(total_lines - 17));
 
-	short view = m_scroll_view;
 	for (int i = 0; i < 17; i++)
-	{
-		if ((i + view) < game_limits::max_text_dlg_lines && !m_game->on_game()->m_msg_text_list[i + view].empty())
-		{
-			const std::string& line = m_game->on_game()->m_msg_text_list[i + view];
-			if (config_manager::get().is_dialog_transparency_enabled() == false)
-			{
-				switch (line.front())
-				{
-				case '_':
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str() + 1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-					break;
-				case ';':
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str() + 1, hb::client::dialog_text::style(hb::client::dialog_text::role::body), hb::shared::text::Align::TopCenter);
-					break;
-				default:
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
-					break;
-				}
-			}
-			else
-			{
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-			}
-		}
-	}
+		draw_row(text_x1, text_x2, sY + 50 + i * 13, m_rows.row(i + m_scroll_view));
 
 	if (lb != 0 && total_lines > 17)
 	{

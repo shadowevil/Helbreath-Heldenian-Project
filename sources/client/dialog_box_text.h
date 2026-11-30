@@ -2,6 +2,8 @@
 
 #include "dialog_box.h"
 
+#include <string_view>
+
 class DialogBox_Text : public IDialogBox
 {
 public:
@@ -18,7 +20,9 @@ public:
 	short m_scroll_view{};
 
 private:
-	int get_total_lines() const;
+	void draw_row(int x1, int x2, int y, std::string_view row);
+
+	wrapped_lines m_rows;   // m_msg_text_list as drawn
 
 	static constexpr ui_rect btn_close{155, 293, 73, 19};
 	static constexpr ui_rect area_scroll{240, 40, 21, 281};

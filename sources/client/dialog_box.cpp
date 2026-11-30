@@ -5,14 +5,159 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "input.h"
+#include "renderer.h"
+#include "log.h"
 #include <algorithm>
+#include <cstddef>
 #include <iterator>
+#include <span>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
+
+using hb::shared::geometry::GameRectangle;
+
+namespace hb::client::dialog_frame
+{
+	/// <summary>Returns the overlap of two clip rects (empty when they do not meet). The renderer's unbounded_clip
+	/// leaves the other rect as it is.</summary>
+	/// <tags>scissor, clip rect</tags>
+	GameRectangle intersect_clip(const GameRectangle& a, const GameRectangle& b)
+	{
+		const int left = (std::max)(a.Left(), b.Left());
+		const int top = (std::max)(a.Top(), b.Top());
+		const int right = (std::min)(a.Right(), b.Right());
+		const int bottom = (std::min)(a.Bottom(), b.Bottom());
+		return GameRectangle(left, top, (std::max)(0, right - left), (std::max)(0, bottom - top));
+	}
+
+	/// <summary>Sets the renderer's clip to a GameRectangle.</summary>
+	/// <tags>scissor, clip rect</tags>
+	void apply_clip(hb::shared::render::IRenderer& renderer, const GameRectangle& clip)
+	{
+		renderer.set_clip_area(clip.x, clip.y, clip.width, clip.height);
+	}
+
+	/// <summary>Returns true when two clip rects are the same rect.</summary>
+	/// <tags>scissor, clip rect</tags>
+	bool same_clip(const GameRectangle& a, const GameRectangle& b)
+	{
+		return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+	}
+
+	/// <summary>Returns the ink width of text as a draw in style lays it out, in the dialogs' default font.</summary>
+	/// <tags>dialog text, text measurement</tags>
+	int text_width(std::string_view text, const hb::shared::text::TextStyle& style)
+	{
+		return hb::shared::text::measure_text(GameFont::Default, text, style).width;
+	}
+
+	/// <summary>How far a line's ink can reach right of its measured width (about 2.5 px, rounded up): the faux-bold
+	/// copy, the +1 drop shadow, the measured width's truncation and the draw's rounding.</summary>
+	/// <tags>dialog text, text measurement, faux bold, drop shadow</tags>
+	constexpr int ink_overhang = 3;
+
+	/// <summary>Returns text word-wrapped into rows of at most width px: greedy, broken at spaces only (those at a break
+	/// are dropped, all others kept). A single word wider than width is a row of its own.</summary>
+	/// <tags>dialog text, word wrap</tags>
+	std::vector<std::string> wrap_text(std::string_view text, int width, const hb::shared::text::TextStyle& style)
+	{
+		std::vector<std::string> rows;
+		std::string_view rest = text;
+		while (rest.find_first_not_of(' ') != std::string_view::npos && text_width(rest, style) > width)
+		{
+			// The row's own indent is not a break
+			const std::size_t first_word = rest.find_first_not_of(' ');
+			std::size_t cut = rest.find(' ', first_word);
+			if (cut == std::string_view::npos)
+				break;
+			for (std::size_t next = rest.find_first_not_of(' ', cut); next != std::string_view::npos;
+				next = rest.find_first_not_of(' ', cut))
+			{
+				const std::size_t end = (std::min)(rest.find(' ', next), rest.size());
+				if (text_width(rest.substr(0, end), style) > width)
+					break;
+				cut = end;
+			}
+			rows.emplace_back(rest.substr(0, cut));
+			rest.remove_prefix((std::min)(rest.find_first_not_of(' ', cut), rest.size()));
+		}
+		if (!rest.empty() || rows.empty())
+			rows.emplace_back(rest);
+		return rows;
+	}
+
+	/// <summary>Sets a clip back when it goes out of scope.</summary>
+	/// <tags>scissor, clip rect</tags>
+	class clip_restore
+	{
+	public:
+		clip_restore(hb::shared::render::IRenderer& renderer, const GameRectangle& clip) : m_renderer(renderer), m_clip(clip) {}
+		~clip_restore() { apply_clip(m_renderer, m_clip); }
+		clip_restore(const clip_restore&) = delete;
+		clip_restore& operator=(const clip_restore&) = delete;
+
+	private:
+		hb::shared::render::IRenderer& m_renderer;
+		GameRectangle m_clip;
+	};
+}
+
+using namespace hb::client::dialog_frame;
 
 IDialogBox::IDialogBox(DialogBoxId::Type id, CGame* game)
 	: m_game(game)
 	, m_id(id)
 {
+}
+
+void IDialogBox::draw_scoped()
+{
+	hb::shared::render::IRenderer& renderer = *m_game->m_Renderer;
+	m_frame_clip = renderer.get_clip_area();
+	m_expected_clip = m_frame_clip;
+	const clip_restore restore(renderer, m_frame_clip);
+	on_draw();
+#ifdef _DEBUG
+	if (!m_clip_leak_logged && !same_clip(renderer.get_clip_area(), m_expected_clip))
+	{
+		m_clip_leak_logged = true;
+		hb::logger::warn("dialog {}: on_draw left a clip the dialog framework did not set (d-082)",
+			static_cast<int>(m_id));
+	}
+#endif
+}
+
+void IDialogBox::set_framework_clip(const GameRectangle& clip)
+{
+	m_expected_clip = clip;
+	apply_clip(*m_game->m_Renderer, clip);
+}
+
+void IDialogBox::clip_content(int x, int y, const hb::client::kit_rect& r)
+{
+	set_framework_clip(intersect_clip(m_frame_clip, GameRectangle(x + r.x, y + r.y, r.w, r.h)));
+}
+
+std::pair<int, int> IDialogBox::visible_span(int x1, int x2) const
+{
+	const GameRectangle clip = m_game->m_Renderer->get_clip_area();
+	return {(std::max)(x1, clip.Left()), (std::min)(x2, clip.Right() - ink_overhang)};
+}
+
+IDialogBox::frame_layer::frame_layer(IDialogBox& dialog)
+	: m_dialog(dialog)
+	, m_content(dialog.m_game->m_Renderer->get_clip_area())
+	, m_expected(dialog.m_expected_clip)
+{
+	m_dialog.set_framework_clip(m_dialog.m_frame_clip);
+}
+
+IDialogBox::frame_layer::~frame_layer()
+{
+	apply_clip(*m_dialog.m_game->m_Renderer, m_content);
+	m_dialog.m_expected_clip = m_expected;
 }
 
 bool IDialogBox::mouse_in(const ui_rect& r) const
@@ -56,7 +201,7 @@ void IDialogBox::draw_kit_background(kit_frame::type style, int x, int y, int w,
 	m_game->get_panel_kit().compose(x, y, w, h, kit_frame_style(style), hb::client::dialog_alpha(transparent));
 }
 
-namespace
+namespace hb::client::dialog_frame
 {
 	// The tall dialogs' kit titles, keyed by the frame number of the old Text sprite strip they replace
 	struct tall_title
@@ -99,7 +244,15 @@ void IDialogBox::draw_tall_frame(tall_frame::type style, int x, int y, int title
 	// A title_frame missing from tall_titles draws no kit title: add new callers' titles to the table
 	if (const tall_title* title = find_title(title_frame))
 		dialog.title(title->text, title->y, kit_layout::title_fill, "divider_wave", 14);
-	dialog.inset(panel == tall_panel::scrollbar ? kit_layout::tall_scroll_panel : kit_layout::tall_panel);
+	const hb::client::kit_rect& content = panel == tall_panel::scrollbar ? kit_layout::tall_scroll_panel : kit_layout::tall_panel;
+	dialog.inset(content);
+	clip_content(x, y, content);
+}
+
+void IDialogBox::draw_notice_frame(int x, int y, std::string_view title, int title_y)
+{
+	draw_kit_notice_frame(m_game->get_panel_kit(), x, y, title, title_y);
+	clip_content(x, y, kit_layout::notice_panel);
 }
 
 void IDialogBox::draw_crusade_frame(int title_frame, int x, int y, bool transparent)
@@ -127,7 +280,7 @@ void IDialogBox::draw_stat_table(int x, int y)
 	}
 }
 
-namespace
+namespace hb::client::dialog_frame
 {
 	// A stat-table value box, dialog-relative: the old frame 4's box (measured, HH-0094), where its value text
 	// starts, and how far a long value may widen it
@@ -178,6 +331,8 @@ void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, c
 void IDialogBox::draw_tall_scrollbar(int x, int y, float pos)
 {
 	const hb::client::kit_rect& t = kit_layout::tall_track;
+	// The track sits beside the panel, outside the content area: a frame part
+	const frame_layer frame(*this);
 	m_game->get_panel_kit().scrollbar({x + t.x, y + t.y, t.w, t.h}, std::clamp(pos, 0.0f, 1.0f));
 }
 
@@ -186,10 +341,98 @@ void IDialogBox::put_string(int iX, int iY, const char* string, const hb::shared
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, hb::shared::text::TextStyle::from_color(color));
 }
 
-void IDialogBox::put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::render::Color& color)
+void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, const hb::shared::text::TextStyle& style)
 {
-	hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string,
-	                         hb::shared::text::TextStyle::from_color(color), hb::shared::text::Align::TopCenter);
+	if (string.empty())
+		return;
+	// The text library draws NUL-terminated text: a view need not be
+	const std::string text(string);
+	const int text_w = text_width(text, style);
+	const GameRectangle clip = m_game->m_Renderer->get_clip_area();
+	// Centred in the caller's box (its 3.82 place) while the clip shows the whole line there, past the box too (a
+	// dialog without a content clip always draws here); doubled, so the centring's half pixel is exact
+	const bool fits_in_place = x1 + x2 - text_w >= 2 * clip.Left() && x1 + x2 + text_w <= 2 * (clip.Right() - ink_overhang);
+	const auto [left, right] = visible_span(x1, x2);
+	if (!fits_in_place && right <= left)
+		return;
+	const int box_w = right - left;
+	if (fits_in_place || text_w <= box_w)
+	{
+		const int centre_x = fits_in_place ? x1 : left;
+		const int centre_w = fits_in_place ? x2 - x1 : box_w;
+		hb::shared::text::draw_text_aligned(GameFont::Default, centre_x, iY, centre_w, 15, text.c_str(), style,
+			hb::shared::text::Align::TopCenter);
+		return;
+	}
+	// Wider than its box: from the box's left edge, cut at its right, so the start stays readable
+	hb::shared::render::IRenderer& renderer = *m_game->m_Renderer;
+	const GameRectangle prev = renderer.get_clip_area();
+	const clip_restore restore(renderer, prev);
+	apply_clip(renderer, GameRectangle(left, prev.y, box_w, prev.height));
+	hb::shared::text::draw_text_aligned(GameFont::Default, left, iY, box_w, 15, text.c_str(), style,
+		hb::shared::text::Align::TopLeft);
+}
+
+int IDialogBox::put_wrapped_string(int x1, int x2, int iY, std::string_view string,
+	hb::client::dialog_text::role::type role, int line_step)
+{
+	const auto [left, right] = visible_span(x1, x2);
+	if (string.find_first_not_of(' ') == std::string_view::npos)
+		return iY;
+	const hb::shared::text::TextStyle style = hb::client::dialog_text::style(role);
+	// A word wider than the box sits alone on its row, and draw_aligned cuts it
+	for (const std::string& row : wrap_text(string, right - left, style))
+	{
+		draw_aligned(x1, x2, iY, row, style);
+		iY += line_step;
+	}
+	return iY;
+}
+
+int IDialogBox::put_left_wrapped_string(int iX, int iY, std::string_view string,
+	hb::client::dialog_text::role::type role, int line_step)
+{
+	if (string.find_first_not_of(' ') == std::string_view::npos)
+		return iY;
+	const int right = m_game->m_Renderer->get_clip_area().Right() - ink_overhang;
+	for (const std::string& row : wrap_text(string, right - iX, hb::client::dialog_text::style(role)))
+	{
+		put_string(iX, iY, row.c_str(), role);
+		iY += line_step;
+	}
+	return iY;
+}
+
+void IDialogBox::wrapped_lines::update(std::span<const std::string> lines, int width, std::string_view markers)
+{
+	while (!lines.empty() && lines.back().empty())
+		lines = lines.first(lines.size() - 1);
+	if (width == m_width && std::ranges::equal(lines, m_lines))
+		return;
+	m_lines.assign(lines.begin(), lines.end());
+	m_width = width;
+	m_rows.clear();
+	// Every role measures alike: a role sets only the colour
+	const hb::shared::text::TextStyle style = hb::client::dialog_text::style(hb::client::dialog_text::role::label);
+	for (const std::string& line : m_lines)
+	{
+		const bool marked = !line.empty() && markers.find(line.front()) != std::string_view::npos;
+		const std::string_view marker = std::string_view(line).substr(0, marked ? 1 : 0);
+		for (const std::string& row : wrap_text(std::string_view(line).substr(marker.size()), width, style))
+			m_rows.push_back(std::string(marker) + row);
+	}
+}
+
+std::string_view IDialogBox::wrapped_lines::row(int index) const
+{
+	if (index < 0 || index >= count())
+		return {};
+	return m_rows[static_cast<std::size_t>(index)];
+}
+
+void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view string, const hb::shared::render::Color& color)
+{
+	draw_aligned(x1, x2, iY, string, hb::shared::text::TextStyle::from_color(color));
 }
 
 void IDialogBox::put_string(int iX, int iY, const char* string, hb::client::dialog_text::role::type role)
@@ -197,10 +440,9 @@ void IDialogBox::put_string(int iX, int iY, const char* string, hb::client::dial
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, hb::client::dialog_text::style(role));
 }
 
-void IDialogBox::put_aligned_string(int x1, int x2, int iY, const char* string, hb::client::dialog_text::role::type role)
+void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view string, hb::client::dialog_text::role::type role)
 {
-	hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string,
-	                         hb::client::dialog_text::style(role), hb::shared::text::Align::TopCenter);
+	draw_aligned(x1, x2, iY, string, hb::client::dialog_text::style(role));
 }
 
 void IDialogBox::put_string(int iX, int iY, const char* string, const hb::shared::text::TextStyle& style)
@@ -208,9 +450,9 @@ void IDialogBox::put_string(int iX, int iY, const char* string, const hb::shared
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, style);
 }
 
-void IDialogBox::put_aligned_string(int x1, int x2, int iY, const char* string, const hb::shared::text::TextStyle& style)
+void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view string, const hb::shared::text::TextStyle& style)
 {
-	hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string, style, hb::shared::text::Align::TopCenter);
+	draw_aligned(x1, x2, iY, string, style);
 }
 
 void IDialogBox::add_event_list(const char* txt, char color, bool dup_allow)

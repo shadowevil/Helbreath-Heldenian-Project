@@ -45,7 +45,7 @@ void DialogBox_Bank::on_draw()
 	switch (m_mode) {
 	case mode::waiting:
 		put_string(sX + 30 + 15, sY + 70, DRAW_DIALOGBOX_BANK1, hb::client::dialog_text::role::value);
-		put_string(sX + 30 + 15, sY + 85, DRAW_DIALOGBOX_BANK2, hb::client::dialog_text::role::value);
+		put_left_wrapped_string(sX + 30 + 15, sY + 85, DRAW_DIALOGBOX_BANK2, hb::client::dialog_text::role::value);
 		break;
 
 	case mode::list:

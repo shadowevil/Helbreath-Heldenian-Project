@@ -339,25 +339,15 @@ void DialogBoxManager::update_all()
 
 void DialogBoxManager::draw_all()
 {
-	for (uint8_t id : m_underlay_order)
+	// IDialogBox::draw_scoped scopes each dialog's clip (d-082): its content area while it draws, the previous clip after
+	for (const auto* order : {&m_underlay_order, &m_normal_order, &m_topmost_order})
 	{
-		auto it = m_dialogs.find(id);
-		if (it != m_dialogs.end() && it->second->is_enabled())
-			it->second->on_draw();
-	}
-
-	for (uint8_t id : m_normal_order)
-	{
-		auto it = m_dialogs.find(id);
-		if (it != m_dialogs.end() && it->second->is_enabled())
-			it->second->on_draw();
-	}
-
-	for (uint8_t id : m_topmost_order)
-	{
-		auto it = m_dialogs.find(id);
-		if (it != m_dialogs.end() && it->second->is_enabled())
-			it->second->on_draw();
+		for (uint8_t id : *order)
+		{
+			auto it = m_dialogs.find(id);
+			if (it != m_dialogs.end() && it->second->is_enabled())
+				it->second->draw_scoped();
+		}
 	}
 }
 

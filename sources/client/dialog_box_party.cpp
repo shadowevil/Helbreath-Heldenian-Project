@@ -210,7 +210,7 @@ void DialogBox_Party::on_draw()
 		break;
 
 	case mode::confirm_leave:
-		put_aligned_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY55);
+		put_wrapped_string(sX, sX + size_x, sY + 95, DRAW_DIALOGBOX_PARTY55);
 		if (mouse_in(btn_left))
 			m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 19);
 		else

@@ -12,6 +12,7 @@
 
 using namespace hb::shared::net;
 using namespace hb::client::sprite_id;
+
 DialogBox_CrusadeJob::DialogBox_CrusadeJob(CGame* game)
 	: IDialogBox(DialogBoxId::CrusadeJob, game)
 {
@@ -20,48 +21,59 @@ DialogBox_CrusadeJob::DialogBox_CrusadeJob(CGame* game)
 
 void DialogBox_CrusadeJob::draw_mode_select_job(short sX, short sY)
 {
-	put_aligned_string(sX + 24, sX + 246, sY + 45 + 20, DRAWDIALOGBOX_CRUSADEJOB1);
-	put_aligned_string(sX + 24, sX + 246, sY + 60 + 20, DRAWDIALOGBOX_CRUSADEJOB2);
-	put_aligned_string(sX + 24, sX + 246, sY + 75 + 20, DRAWDIALOGBOX_CRUSADEJOB3);
-	put_aligned_string(sX + 24, sX + 246, sY + 90 + 20, DRAWDIALOGBOX_CRUSADEJOB4);
+	const int x1 = sX + text_x1;
+	const int x2 = sX + text_x2;
+	// Each line keeps its own break and wraps only when wider than the box (the first is), the rest following it.
+	// JOB1 is the widest (41 chars); with it on two rows JOB4 ends at y 140, above the Soldier link at 150
+	int y = put_wrapped_string(x1, x2, sY + 45 + 20, DRAWDIALOGBOX_CRUSADEJOB1);
+	y = put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB2);
+	y = put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB3);
+	put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB4);
 
 	if (player().m_citizen)
 	{
 		if (mouse_in(link_job_1))
-			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button_hover);
+			put_aligned_string(x1, x2, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button_hover);
 		else
-			put_aligned_string(sX + 24, sX + 246, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button);
+			put_aligned_string(x1, x2, sY + 150, DRAWDIALOGBOX_CRUSADEJOB7, hb::client::dialog_text::role::button);
 	}
 
-	put_aligned_string(sX + 24, sX + 246, sY + 290 - 40, DRAWDIALOGBOX_CRUSADEJOB10);
-	put_aligned_string(sX + 24, sX + 246, sY + 305 - 40, DRAWDIALOGBOX_CRUSADEJOB17);
+	// Two rows clear the Help button at y 296 even if the first wraps (the last row then ends at 295)
+	y = put_wrapped_string(x1, x2, sY + 290 - 40, DRAWDIALOGBOX_CRUSADEJOB10);
+	put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB17);
 
 	if (mouse_in(btn_help))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + help_x, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
 	else
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + 50 + 160, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + help_x, sY + 296, "Help", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 }
 
 void DialogBox_CrusadeJob::draw_mode_confirm(short sX, short sY)
 {
-	put_aligned_string(sX + 24, sX + 246, sY + 90 + 20, DRAWDIALOGBOX_CRUSADEJOB18);
+	const int x1 = sX + text_x1;
+	const int x2 = sX + text_x2;
+	// One flow from y 110 (unwrapped: 110, 125, 145, the link at 160, 175, 190, as the original): a line wider than
+	// the box wraps and moves everything below it, the link's hit rect included
+	int y = put_wrapped_string(x1, x2, sY + 90 + 20, DRAWDIALOGBOX_CRUSADEJOB18);
 
 	switch (player().m_crusade_duty)
 	{
-	case 1: put_aligned_string(sX + 24, sX + 246, sY + 125, DRAWDIALOGBOX_CRUSADEJOB19); break;
-	case 2: put_aligned_string(sX + 24, sX + 246, sY + 125, DRAWDIALOGBOX_CRUSADEJOB20); break;
-	case 3: put_aligned_string(sX + 24, sX + 246, sY + 125, DRAWDIALOGBOX_CRUSADEJOB21); break;
+	case 1: y = put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB19); break;
+	case 2: y = put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB20); break;
+	case 3: y = put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB21); break;
+	default: y += 15; break;
 	}
 
-	put_aligned_string(sX + 24, sX + 246, sY + 145, DRAWDIALOGBOX_CRUSADEJOB22);
+	y = put_wrapped_string(x1, x2, y + 5, DRAWDIALOGBOX_CRUSADEJOB22);
 
-	if (mouse_in(link_details))
-		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button_hover);
+	m_details_y = y - sY;
+	if (mouse_in(link_details()))
+		put_aligned_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button_hover);
 	else
-		put_aligned_string(sX + 24, sX + 246, sY + 160, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button);
+		put_aligned_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB23, hb::client::dialog_text::role::button);
 
-	put_aligned_string(sX + 24, sX + 246, sY + 175, DRAWDIALOGBOX_CRUSADEJOB25);
-	put_aligned_string(sX + 24, sX + 246, sY + 190, DRAWDIALOGBOX_CRUSADEJOB26);
+	y = put_wrapped_string(x1, x2, y + 15, DRAWDIALOGBOX_CRUSADEJOB25);
+	put_wrapped_string(x1, x2, y, DRAWDIALOGBOX_CRUSADEJOB26);
 
 	if (mouse_in(btn_ok))
 		draw_text_button(sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
@@ -121,7 +133,7 @@ bool DialogBox_CrusadeJob::on_click()
 		break;
 
 	case mode::confirm:
-		if (mouse_in(link_details))
+		if (mouse_in(link_details()))
 		{
 			switch (player().m_crusade_duty)
 			{

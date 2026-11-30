@@ -130,7 +130,7 @@ SFMLRenderer::SFMLRenderer()
     , m_lastPresentedFrameTime(std::chrono::steady_clock::now())
     , m_ambient_light_level(1)
 {
-    m_world_clip = logical_area();
+    m_world_clip = hb::shared::render::unbounded_clip;
     m_screen_clip = m_world_clip;
 }
 
@@ -210,7 +210,7 @@ bool SFMLRenderer::CreateRenderTextures()
 
     m_width = RENDER_LOGICAL_WIDTH();
     m_height = RENDER_LOGICAL_HEIGHT();
-    m_world_clip = logical_area();
+    m_world_clip = hb::shared::render::unbounded_clip;
     m_screen_clip = m_world_clip;
 
     // Create the world render texture at logical size; begin_world grows it for a larger world rect
@@ -665,7 +665,7 @@ void SFMLRenderer::begin_frame()
 
     update_output_rects();
 
-    m_world_clip = logical_area();
+    m_world_clip = hb::shared::render::unbounded_clip;
     m_screen_clip = m_world_clip;
     m_world_rect_view_depth = 0;
 
@@ -807,19 +807,18 @@ void SFMLRenderer::apply_target_view()
             {area.size.x / target_size.x, area.size.y / target_size.y}));
     }
 
-    // Clip (logical units, clamped to the viewed region) -> target pixels, rounded outward. A clip
-    // edge exactly on the logical area's edge opens to the viewed region's edge (the same edge unless
-    // widened); any other edge, inside or outside the logical area, is only clamped into the view.
+    // Clip (logical units, clamped to the viewed region) -> target pixels, rounded outward. Every edge is
+    // only clamped into the view: the unbounded clip (begin_frame's) opens to the viewed region's edges.
     const hb::shared::geometry::GameRectangle& clip = active_clip();
     const sf::FloatRect& shown = mapping.view;
     const float shown_right = shown.position.x + shown.size.x;
     const float shown_bottom = shown.position.y + shown.size.y;
     float scale_x = area.size.x / shown.size.x;
     float scale_y = area.size.y / shown.size.y;
-    float clip_left = (clip.Left() == 0) ? shown.position.x : (std::max)(static_cast<float>(clip.Left()), shown.position.x);
-    float clip_top = (clip.Top() == 0) ? shown.position.y : (std::max)(static_cast<float>(clip.Top()), shown.position.y);
-    float clip_right = (clip.Right() == m_width) ? shown_right : (std::min)(static_cast<float>(clip.Right()), shown_right);
-    float clip_bottom = (clip.Bottom() == m_height) ? shown_bottom : (std::min)(static_cast<float>(clip.Bottom()), shown_bottom);
+    float clip_left = std::clamp(static_cast<float>(clip.Left()), shown.position.x, shown_right);
+    float clip_top = std::clamp(static_cast<float>(clip.Top()), shown.position.y, shown_bottom);
+    float clip_right = std::clamp(static_cast<float>(clip.Right()), clip_left, shown_right);
+    float clip_bottom = std::clamp(static_cast<float>(clip.Bottom()), clip_top, shown_bottom);
     float left = std::floor(area.position.x + (clip_left - shown.position.x) * scale_x);
     float top = std::floor(area.position.y + (clip_top - shown.position.y) * scale_y);
     float right = std::ceil(area.position.x + (clip_right - shown.position.x) * scale_x);
@@ -828,6 +827,12 @@ void SFMLRenderer::apply_target_view()
     top = std::clamp(top, 0.0f, target_size.y);
     right = std::clamp(right, left, target_size.x);
     bottom = std::clamp(bottom, top, target_size.y);
+    // An empty clip shows nothing: rounding outward would leave a 1 px sliver
+    if (clip_right <= clip_left || clip_bottom <= clip_top)
+    {
+        right = left;
+        bottom = top;
+    }
 
     // Scissor is a factor of the whole target; keep position + size within [0, 1]
     float sx = left / target_size.x;
@@ -903,7 +908,7 @@ void SFMLRenderer::begin_world()
 
     m_in_world = true;
     m_target = &m_world_target;
-    m_world_clip = logical_area();
+    m_world_clip = hb::shared::render::unbounded_clip;
     m_world_draw_offset = {0.0f, 0.0f};
     apply_target_view();
 

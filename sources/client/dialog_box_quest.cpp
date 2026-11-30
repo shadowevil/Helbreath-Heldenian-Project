@@ -33,10 +33,12 @@ void DialogBox_Quest::on_draw()
 			break;
 
 		case 1: // Hunt
+			// Two rows from 40, ending above the "Rest Monster" row at 70. QUEST2 is exactly as wide as the panel shows
+			// (222 px), so its narrower box makes it wrap: one row would leave no slack at a fractional UI scale
 			if (m_game->on_game()->m_quest.is_quest_completed == false)
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST2, hb::client::dialog_text::role::label);
+				put_wrapped_string(sX + 24, sX + size_x - 24, sY + 40, DRAW_DIALOGBOX_QUEST2, hb::client::dialog_text::role::label);
 			else
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST3, hb::client::dialog_text::role::label);
+				put_wrapped_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_QUEST3, hb::client::dialog_text::role::label);
 
 			txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);

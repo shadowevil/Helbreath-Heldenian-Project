@@ -135,7 +135,7 @@ void DialogBox_CommandHallMenu::on_draw()
 		char pointsBuf[64];
 		snprintf(pointsBuf, sizeof(pointsBuf), "Summon points : %d", player().m_construction_point);
 		put_aligned_string(sX, sX + size_x, sY + 250, pointsBuf, hb::client::dialog_text::role::value);
-		put_aligned_string(sX, sX + size_x, sY + 280, "Maximum summon points : 12000 points.", hb::client::dialog_text::role::label);
+		put_aligned_string(sX, sX + size_x, sY + 280, "Maximum summon points : 12000.", hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + 300, "Maximum hiring number : 5 ", hb::client::dialog_text::role::label);
 		break;
 
@@ -150,26 +150,26 @@ void DialogBox_CommandHallMenu::on_draw()
 
 	case mode::tutelary_angel:
 		put_aligned_string(sX, sX + size_x, sY + 45, "5 majestic points will be deducted", hb::client::dialog_text::role::button);
-		put_aligned_string(sX, sX + size_x, sY + 80, "upon receiving the Pendant of Tutelary Angel.", hb::client::dialog_text::role::button);
-		put_aligned_string(sX, sX + size_x, sY + 105, "Would you like to receive the Tutelary Angel?", hb::client::dialog_text::role::button);
+		put_wrapped_string(sX, sX + size_x, sY + 80, "upon receiving the Pendant of Tutelary Angel.", hb::client::dialog_text::role::button);
+		put_wrapped_string(sX, sX + size_x, sY + 105, "Would you like to receive the Tutelary Angel?", hb::client::dialog_text::role::button);
 		auto angelBuf = std::format(DRAW_DIALOGBOX_ITEMUPGRADE11, m_game->on_game()->m_gizon_item_upgrade_left);
 		put_aligned_string(sX, sX + size_x, sY + 140, angelBuf.c_str(), hb::client::dialog_text::role::value);
 
 		if (mouse_in(link_angel_str) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be handed out.", hb::client::dialog_text::role::button_hover);
-		else put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be handed out.", hb::client::dialog_text::role::button);
+			put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be given out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 175, "Tutelary Angel (STR) will be given out.", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_angel_dex) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be handed out.", hb::client::dialog_text::role::button_hover);
-		else put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be handed out.", hb::client::dialog_text::role::button);
+			put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be given out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 200, "Tutelary Angel (DEX) will be given out.", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_angel_int) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be handed out.", hb::client::dialog_text::role::button_hover);
-		else put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be handed out.", hb::client::dialog_text::role::button);
+			put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be given out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 225, "Tutelary Angel (INT) will be given out.", hb::client::dialog_text::role::button);
 
 		if (mouse_in(link_angel_mag) && (m_game->on_game()->m_gizon_item_upgrade_left > 4))
-			put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be handed out.", hb::client::dialog_text::role::button_hover);
-		else put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be handed out.", hb::client::dialog_text::role::button);
+			put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be given out.", hb::client::dialog_text::role::button_hover);
+		else put_aligned_string(sX, sX + size_x, sY + 250, "Tutelary Angel (MAG) will be given out.", hb::client::dialog_text::role::button);
 		break;
 	}
 }

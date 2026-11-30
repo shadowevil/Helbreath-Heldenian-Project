@@ -245,8 +245,6 @@ private:
     /// <summary>Apply the current target's view and clip (as a view scissor, rounded outward to whole pixels).</summary>
     /// <tags>scissor, clip, render target</tags>
     void apply_target_view();
-    /// <summary>The full logical area (0, 0, m_width, m_height): every target's default clip.</summary>
-    hb::shared::geometry::GameRectangle logical_area() const { return hb::shared::geometry::GameRectangle(0, 0, m_width, m_height); }
     hb::shared::geometry::GameRectangle& active_clip();
     const hb::shared::geometry::GameRectangle& active_clip() const;
 

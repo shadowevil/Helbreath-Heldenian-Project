@@ -20,6 +20,12 @@ namespace hb::shared::render {
 
 class ITexture;
 
+/// <summary>The clip that bounds nothing (IRenderer::set_clip_area): a rect far past any view, so intersecting with it
+/// leaves the other rect as it is and the renderer cuts it to what the view shows.</summary>
+/// <tags>clip rect, scissor, unbounded</tags>
+/// <remarks>2^24 is exact in float, so the scissor maths never rounds it.</remarks>
+inline constexpr hb::shared::geometry::GameRectangle unbounded_clip{-(1 << 24), -(1 << 24), 1 << 25, 1 << 25};
+
 /// <summary>A sub-pixel shift in logical units (IRenderer::set_world_draw_offset, the composite's offset).</summary>
 /// <tags>sub-pixel camera, smooth scrolling, world shift</tags>
 struct world_offset
@@ -226,9 +232,10 @@ public:
     // ============== Blitting ==============
 
     // ============== Clip Area ==============
-    /// <summary>Per target, in logical units.</summary>
+    /// <summary>Per target, in logical units. Pass unbounded_clip to bound nothing.</summary>
     /// <tags>clip rect, scissor, render target</tags>
-    /// <remarks>Each target's clip resets to its full logical area at begin_frame.</remarks>
+    /// <remarks>Each target's clip resets to unbounded_clip at begin_frame. Any clip is cut to what the view shows
+    /// (the widened UI view in widescreen, the world view with its margin), so no clip edge is special.</remarks>
     virtual void set_clip_area(int x, int y, int w, int h) = 0;
     virtual hb::shared::geometry::GameRectangle get_clip_area() const = 0;
 

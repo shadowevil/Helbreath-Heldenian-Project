@@ -237,7 +237,7 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 
     if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
         auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, strWarn.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+        put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
 }
@@ -253,7 +253,7 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
     int wups = hb::shared::balance::weight_units_per_stone;
     if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
         auto strWarn = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, strWarn.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+        put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
 }
@@ -333,14 +333,15 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         break;
     }
 
+    // One warning at a time, two rows at y 258 and 273, clear of the buttons at 292
     int wups = hb::shared::balance::weight_units_per_stone;
     if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
         auto strWarn2 = std::format(DRAW_DIALOGBOX_SHOP11, (shop_manager::get().get_item_list()[item_index]->m_weight / wups));
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 288, (sX + 240) - (sX + 25), 15, strWarn2.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+        put_wrapped_string(sX + 25, sX + 240, sY + 258, strWarn2, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
     else if (flag_stat_low == true) {
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP21, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+        put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP21, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
     else if ((strstr(shop_manager::get().get_item_list()[item_index]->m_name, "(M)") != 0)
@@ -368,7 +369,7 @@ void DialogBox_Shop::draw_level_requirement(short sX, short sY, int item_index, 
             auto lvlReq = std::format(DRAW_DIALOGBOX_SHOP25, shop_manager::get().get_item_list()[item_index]->m_level_requirement);
             hb::shared::text::draw_text(GameFont::Default, sX + 140, sY + 190, lvlReq.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning));
             if (flag_red_shown == false) {
-                hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP26, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+                put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP26, hb::client::dialog_text::role::warning);
                 flag_red_shown = true;
             }
         }

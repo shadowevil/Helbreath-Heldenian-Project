@@ -27,12 +27,16 @@ public:
 	int m_dialog_id{};
 
 private:
-	int get_total_lines() const;
 	void draw_buttons(short sX, short sY);
 	void draw_text_content(short sX, short sY);
 	void draw_scroll_bar(short sX, short sY, int total_lines);
 	void handle_scroll_bar_drag(short sX, short sY, short mouse_x, short mouse_y, int total_lines, char lb);
 
+	wrapped_lines m_rows;   // m_msg_text_list2 as drawn
+
+	// The rows above the buttons: the 16th (y 282) would reach into them (y 292). In next mode the 15th (y 267..282)
+	// shares its height with "Next" (x 190, y 270)
+	static constexpr int visible_rows = 15;
 	static constexpr ui_rect btn_left{30, 292, 75, 21};
 	static constexpr ui_rect btn_right{154, 292, 75, 21};
 	static constexpr ui_rect link_next{190, 296, 89, 21};

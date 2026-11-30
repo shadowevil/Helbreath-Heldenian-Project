@@ -8,6 +8,7 @@
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include <algorithm>
 
 
 
@@ -17,17 +18,6 @@ DialogBox_NpcTalk::DialogBox_NpcTalk(CGame* game)
 	: IDialogBox(DialogBoxId::NpcTalk, game)
 {
 	set_default_rect(497 , 57 , 258, 339);
-}
-
-int DialogBox_NpcTalk::get_total_lines() const
-{
-	int total_lines = 0;
-	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
-	{
-		if (!m_game->on_game()->m_msg_text_list2[i].empty())
-			total_lines++;
-	}
-	return total_lines;
 }
 
 void DialogBox_NpcTalk::on_draw()
@@ -40,10 +30,14 @@ void DialogBox_NpcTalk::on_draw()
 
 	draw_tall_frame(tall_frame::rivet, sX, sY, -1, tall_panel::scrollbar);
 
+	const auto [left, right] = visible_span(sX, sX + m_size_x);
+	m_rows.update(m_game->on_game()->m_msg_text_list2, right - left);
+	const int total_lines = m_rows.count();
+	m_scroll_view = static_cast<short>(std::clamp<int>(m_scroll_view, 0, (std::max)(0, total_lines - visible_rows)));
+
 	draw_buttons(sX, sY);
 	draw_text_content(sX, sY);
 
-	int total_lines = get_total_lines();
 	draw_scroll_bar(sX, sY, total_lines);
 	handle_scroll_bar_drag(sX, sY, mouse_x, mouse_y, total_lines, lb);
 }
@@ -82,41 +76,30 @@ void DialogBox_NpcTalk::draw_buttons(short sX, short sY)
 
 void DialogBox_NpcTalk::draw_text_content(short sX, short sY)
 {
-	short view = m_scroll_view;
-	short size_x = m_size_x;
-
-	for (int i = 0; i < 17; i++)
-	{
-		if ((i < game_limits::max_text_dlg_lines) && (!m_game->on_game()->m_msg_text_list2[i + view].empty()))
-		{
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 57 + i * 15, sX + size_x - sX, 15,
-				m_game->on_game()->m_msg_text_list2[i + view].c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
-		}
-	}
+	for (int i = 0; i < visible_rows; i++)
+		put_aligned_string(sX, sX + m_size_x, sY + 57 + i * 15, m_rows.row(i + m_scroll_view), hb::client::dialog_text::role::label);
 }
 
 void DialogBox_NpcTalk::draw_scroll_bar(short sX, short sY, int total_lines)
 {
-	if (total_lines > 17)
-		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_view) / static_cast<float>(total_lines - 17));
+	if (total_lines > visible_rows)
+		draw_tall_scrollbar(sX, sY, static_cast<float>(m_scroll_view) / static_cast<float>(total_lines - visible_rows));
 }
 
 void DialogBox_NpcTalk::handle_scroll_bar_drag(short sX, short sY, short mouse_x, short mouse_y, int total_lines, char lb)
 {
-	if (lb != 0 && total_lines > 17)
+	if (lb != 0 && total_lines > visible_rows)
 	{
 		if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::NpcTalk)
 		{
 			if (mouse_in(area_scroll))
 			{
 				double d1 = static_cast<double>(mouse_y - (sY + 40));
-				double d2 = static_cast<double>(total_lines - 17);
+				double d2 = static_cast<double>(total_lines - visible_rows);
 				double d3 = (d1 * d2) / 274.0;
 				int pointer_loc = static_cast<int>(d3);
 
-				if (pointer_loc > total_lines)
-					pointer_loc = total_lines;
-				m_scroll_view = pointer_loc;
+				m_scroll_view = static_cast<short>(std::clamp(pointer_loc, 0, total_lines - visible_rows));
 			}
 		}
 	}

@@ -55,7 +55,7 @@ void DialogBox_Noticement::on_draw()
 		title = std::format("Server shutting down in {} second{}!", m_seconds_remaining, m_seconds_remaining != 1 ? "s" : "");
 	}
 
-	draw_kit_notice_frame(m_game->get_panel_kit(), sX, sY, title, 38);
+	draw_notice_frame(sX, sY, title, 38);
 
 	int msg_y = sY + 52;
 	int msg_height = m_size_y - 52 - 40; // Leave room for OK button
