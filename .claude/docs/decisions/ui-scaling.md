@@ -54,5 +54,5 @@
 
 - Date: 2026-11-30.
 - Quote: "We want to try and live with the 2 button sizes we have. Large and regular".
-- Decided: buttons use the two existing sizes; a label that does not fit follows d-109's fallback, the button is not resized.
+- Decided: buttons use the two existing sizes; a label that does not fit follows d-109's fallback, the button is not resized. Exception: the Select Character buttons keep the size they have on their painted screen (373x50 at 1920x1080), labels in real bold serif: "The size today is perfect using Bold".
 - Recorded in: HH-0522.
