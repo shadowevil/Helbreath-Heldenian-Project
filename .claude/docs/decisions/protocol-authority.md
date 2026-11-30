@@ -11,6 +11,7 @@
 - d-077/d-078 Teleport list: 2.20 and 3.82 entries; sql_release moves. Before HH-0280 work.
 - d-079 W3: one chat id, force-login kept, login reasons, attacker, quest line shown. Before HH-0288.
 - d-093 A new password may use any ASCII character. Before changing password or name rules.
+- d-094 A new password has at least 8 characters, at account creation too. Before changing password rules.
 
 ## d-073 The tester menu stays, behind one compile-time flag
 
@@ -77,4 +78,11 @@
 - Date: 2026-11-29.
 - Quote: "HH-0365 - Any ASCII character" (answering whether new passwords are letters and digits only or any printable character).
 - Decided: a new password may contain any ASCII character.
+- Recorded in: HH-0365.
+
+## d-094 A new password has at least 8 characters
+
+- Date: 2026-11-29.
+- Quote: "The rest of those are fine with your recommendation" (the recommendation: account creation also requires at least 8 characters, as 2.20 and the change dialog do).
+- Decided: a new password has at least 8 characters, at account creation and in the change dialog.
 - Recorded in: HH-0365.

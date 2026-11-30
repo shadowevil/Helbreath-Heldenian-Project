@@ -14,6 +14,7 @@
 - d-090 CGame and game.cpp are not a catch-all: each function lives in the header and source of its subsystem. Before adding a function to CGame or game.cpp.
 - d-091 Long functions and large switches are split into small named functions; case bodies hold no inline logic. Before writing or growing a long function or switch.
 - d-092 No unnamed (anonymous) namespaces; helpers live in their subsystem's named namespace and files. Before writing a file-local helper.
+- d-095 Former unnamed namespaces become real subsystem namespaces, not `inline namespace <file>_detail`. Before naming a helper's namespace.
 
 ## d-009 Files and folders are snake_case
 
@@ -93,4 +94,11 @@
 - Date: 2026-11-29.
 - Quote: "namespaces with no namespace should be banned from use. line 1873 in game.cpp - there doesn't seem to be a reason for this to be there" (client game.cpp:1873 wraps `map_data_fits`, a map-data bounds check, in `namespace { }`).
 - Decided: no `namespace { ... }` in first-party code. A helper goes in the named namespace of the subsystem it serves (`hb::<client|server|shared>::<subsystem>`) and in that subsystem's files (d-090), declared in its header when more than one file uses it. Measured 2026-11-29: 105 unnamed namespaces in 80 first-party files.
+- Recorded in: HH-0347.
+
+## d-095 Former unnamed namespaces become real subsystem namespaces
+
+- Date: 2026-11-29.
+- Quote: "The rest of those are fine with your recommendation" (the recommendation: real subsystem namespaces instead of accepting `inline namespace <file>_detail`).
+- Decided: a helper from an unnamed namespace goes into its subsystem's real namespace; `inline namespace <file>_detail` is not used.
 - Recorded in: HH-0347.

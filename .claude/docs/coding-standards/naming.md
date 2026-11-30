@@ -191,7 +191,7 @@ Scopes:
 - `hb::client::` -- Client-only code
 - `hb::server::` -- Server-only code
 
-**No unnamed namespaces** (d-092): never write `namespace { ... }` in first-party code. A helper goes in the named namespace of the subsystem it serves (`hb::<client|server|shared>::<subsystem>`) and in that subsystem's files (d-090, `structure.md`), declared in its header when more than one file uses it.
+**No unnamed namespaces** (d-092): never write `namespace { ... }` in first-party code. A helper goes in the named namespace of the subsystem it serves (`hb::<client|server|shared>::<subsystem>`) and in that subsystem's files (d-090, `structure.md`), declared in its header when more than one file uses it. An `inline namespace <file>_detail` is no substitute (d-095).
 
 ### Files
 

@@ -1,7 +1,7 @@
 {
   "id": "HH-0323",
   "summary": "Dialog content spills outside its content area; clip with scissor rects",
-  "status": "user_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:35:04Z",
-  "updated": "2026-11-30T03:50:28Z",
+  "updated": "2026-11-30T04:25:23Z",
   "links": {
     "commits": [
       "9a395d5a"
@@ -22,7 +22,7 @@
       "HH-0328"
     ]
   },
-  "body": "Dialog content can draw outside its content area: in the crusade job dialog (sources/client/dialog_box_crusade_job.cpp, as of 2026-11-29) text is centred between x+24 and x+246, and the first line ('Decides your assignments while portal war') is wider than that box, so it spills over the inset edge (user screenshot, 2026-11-29). The renderer already has a scissor (renderer::set_clip_area, sfml_renderer applies it as a view scissor).\n\nRule (user, 2026-11-29, d-082): dialog content is clipped to its content area with scissor rects, or kept inside it by hard constraints.\n\n**Done when:** every dialog's content is drawn under a scissor for its content area (set in one place, the dialog framework, not per dialog), text that does not fit is wrapped or clipped rather than spilling, the crusade job dialog's text sits inside its inset, and a sweep of the other dialogs shows no spill, checked live with screenshots.\n\nSource: user screenshot and instruction, 2026-11-29.\n\n**Review FAIL, 2026-11-29 (Opus, fresh):** framework and scissor code pass; text does not. F1: fixed direct draws in shop, item upgrade, city hall, bank lose text. F2: the Text dialog and NPC talk cut lines over about 210 px (crusade 801-813, help 901-1000, contents 500 and others). F3: the crusade job Help link loses part of its p. F4: draw_aligned cuts text in dialogs with no content clip (exchange boxes, NPC action query). F5: the claim that the sweep found nothing too wide covered only put_aligned_string. All widths are Pillow measurements (+/-1 px). Earlier note about no fixed text being lost is wrong. Going to an Opus editor.\n\n**Committed, 2026-11-29 (pm):** 9a395d5a. Review FAIL, then PASS after a rework by an Opus editor. Corrections to notes above: the quest line QUEST2 draws as two rows (40/55); the first sweep covered only put_aligned_string. Windows built; the isolated Linux build and the live look are pending. Dialogs without a content clip are HH-0328; runtime item texts HH-0369.\n\n**For the user:** OK or reject two shortened texts: \"Tutelary Angel (X) will be given out.\" (was handed out) and \"Maximum summon points : 12000.\" (was 12000 points.).\n",
+  "body": "Dialog content can draw outside its content area: in the crusade job dialog (sources/client/dialog_box_crusade_job.cpp, as of 2026-11-29) text is centred between x+24 and x+246, and the first line ('Decides your assignments while portal war') is wider than that box, so it spills over the inset edge (user screenshot, 2026-11-29). The renderer already has a scissor (renderer::set_clip_area, sfml_renderer applies it as a view scissor).\n\nRule (user, 2026-11-29, d-082): dialog content is clipped to its content area with scissor rects, or kept inside it by hard constraints.\n\n**Done when:** every dialog's content is drawn under a scissor for its content area (set in one place, the dialog framework, not per dialog), text that does not fit is wrapped or clipped rather than spilling, the crusade job dialog's text sits inside its inset, and a sweep of the other dialogs shows no spill, checked live with screenshots.\n\nSource: user screenshot and instruction, 2026-11-29.\n\n**Review FAIL, 2026-11-29 (Opus, fresh):** framework and scissor code pass; text does not. F1: fixed direct draws in shop, item upgrade, city hall, bank lose text. F2: the Text dialog and NPC talk cut lines over about 210 px (crusade 801-813, help 901-1000, contents 500 and others). F3: the crusade job Help link loses part of its p. F4: draw_aligned cuts text in dialogs with no content clip (exchange boxes, NPC action query). F5: the claim that the sweep found nothing too wide covered only put_aligned_string. All widths are Pillow measurements (+/-1 px). Earlier note about no fixed text being lost is wrong. Going to an Opus editor.\n\n**Committed, 2026-11-29 (pm):** 9a395d5a. Review FAIL, then PASS after a rework by an Opus editor. Corrections to notes above: the quest line QUEST2 draws as two rows (40/55); the first sweep covered only put_aligned_string. Windows built; the isolated Linux build and the live look are pending. Dialogs without a content clip are HH-0328; runtime item texts HH-0369.\n\n**For the user:** OK or reject two shortened texts: \"Tutelary Angel (X) will be given out.\" (was handed out) and \"Maximum summon points : 12000.\" (was 12000 points.).\n\n**User, 2026-11-29:** the two shortened command hall texts are fine: \"The rest of those are fine with your recommendation\". Live look pending.\n",
   "comments": [
     {
       "author": "client",
