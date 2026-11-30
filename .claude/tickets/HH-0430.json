@@ -1,7 +1,7 @@
 {
   "id": "HH-0430",
-  "summary": "Crusade dialogs never match the teleport map: its name is never set",
-  "status": "open",
+  "summary": "Guild teleport location and its map are never set (crusade dialogs)",
+  "status": "blocked",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:53:17Z",
-  "updated": "2026-11-30T12:53:17Z",
+  "updated": "2026-11-30T12:56:28Z",
   "links": {
     "commits": [],
     "files": [],
@@ -21,5 +21,5 @@
       "HH-0381"
     ]
   },
-  "body": "From the HH-0413 review (verified by reading, 2026-11-30; older than it): teleport_manager.h:46,77 m_map_name is never assigned, so get_map_name() is always empty and the crusade dialogs (soldier:210, commander:460, constructor:289) never match it. Whether a server message should set it, and whether HH-0381 (blocked on the guild rebuild) covers the constructor dialog, is to be found out.\n\n**Done when:** the name is set where 2.20/3.82 set it, or the dead test is removed with the reason; built on both platforms, reviewed, seen live in a crusade.\n"
+  "body": "From the HH-0413 review (verified by reading, 2026-11-30; older than it): teleport_manager.h:46,77 m_map_name is never assigned, so get_map_name() is always empty and the crusade dialogs (soldier:210, commander:460, constructor:289) never match it. Whether a server message should set it, and whether HH-0381 (blocked on the guild rebuild) covers the constructor dialog, is to be found out.\n\n**Done when:** the name is set where 2.20/3.82 set it, or the dead test is removed with the reason; built on both platforms, reviewed, seen live in a crusade.\n\n**Found, 2026-11-30 (client editor, by reading):** not only the name. The teleport x/y are never set either, so every branch stops earlier at get_loc_x() == -1 and the name is never compared; the Soldier dialog always says no location is set. All of it came in one notify (TCLOC 0x0BA0, 2.20 Game.cpp:17741, 3.82 g382.cpp:15233) that our server never sent; the packet and its client handler were removed by 00b63588 (HH-0283), and the server's guild handlers are stubs under d-071. The rebuild should restore it (read_fixed_text; teleport_manager::reset() must clear the name too); a new notify needs a protocol decision. **Blocked** on the guild rebuild, with HH-0381.\n"
 }
