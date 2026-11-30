@@ -1,4 +1,6 @@
 #include "war_manager.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 #include "game.h"
 #include "notify_sender.h"
 #include "owner_type.h"
@@ -930,8 +932,7 @@ void WarManager::send_map_status(int client_h)
 	auto& hdr = *reinterpret_cast<hb::net::PacketNotifyCrusadeMapPage*>(data);
 	hdr.header.msg_id = MsgId::Notify;
 	hdr.header.msg_type = Notify::MapStatusNext;
-	std::memcpy(hdr.map_name, m_game->m_client_list[client_h]->m_sending_map_name,
-		std::min(sizeof(hdr.map_name), sizeof(m_game->m_client_list[client_h]->m_sending_map_name)));
+	hb::server::db::copy_text(hdr.map_name, hb::server::wire_text(m_game->m_client_list[client_h]->m_sending_map_name));
 	hdr.first_index = static_cast<int16_t>(m_game->m_client_list[client_h]->m_crusade_info_send_point);
 
 	if (m_game->m_client_list[client_h]->m_crusade_info_send_point == 0)
@@ -1539,7 +1540,7 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 	// One list entry follows (3.82 wrote 4, which the client's length check refuses); none when no destination was found.
 	resp.count = (loc != 0) ? 1 : 0;
 	resp.location = loc;
-	std::memcpy(resp.map_name, map_name, sizeof(resp.map_name));
+	hb::server::db::copy_text(resp.map_name, hb::server::wire_text(map_name));
 	resp.x = tX;
 	resp.y = tY;
 	resp.why_return = why_return;

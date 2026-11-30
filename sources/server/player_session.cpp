@@ -1,4 +1,5 @@
 #include "player_session.h"
+#include "db/text_copy.h"
 #include "game.h"
 #include "client.h"
 #include "map.h"
@@ -80,8 +81,7 @@ void request_restart_handler(CGame& game, int client_h)
 			if ((strcmp(game.m_client_list[client_h]->m_location, "aresden") == 0) || (strcmp(game.m_client_list[client_h]->m_location, "arehunter") == 0)) {
 				if (game.m_is_crusade_mode) {
 					if (game.m_client_list[client_h]->m_dead_penalty_time > 0) {
-						std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
-						strcpy(game.m_client_list[client_h]->m_locked_map_name, "aresden");
+						hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "aresden");
 						game.m_client_list[client_h]->m_locked_map_time = 60 * 5;
 						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10; // v2.04
 					}
@@ -92,7 +92,7 @@ void request_restart_handler(CGame& game, int client_h)
 				}
 				if (strcmp(tmp_map, "elvine") == 0) {
 					memcpy(game.m_client_list[client_h]->m_map_name, "elvjail", 7);
-					strcpy(game.m_client_list[client_h]->m_locked_map_name, "elvjail");
+					hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "elvjail");
 					game.m_client_list[client_h]->m_locked_map_time = 60 * 3;
 				}
 				else if (game.m_client_list[client_h]->m_level > 80)
@@ -102,8 +102,7 @@ void request_restart_handler(CGame& game, int client_h)
 			else {
 				if (game.m_is_crusade_mode) {
 					if (game.m_client_list[client_h]->m_dead_penalty_time > 0) {
-						std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
-						strcpy(game.m_client_list[client_h]->m_locked_map_name, "elvine");
+						hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "elvine");
 						game.m_client_list[client_h]->m_locked_map_time = 60 * 5;
 						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10; // v2.04
 					}
@@ -114,7 +113,7 @@ void request_restart_handler(CGame& game, int client_h)
 				}
 				if (strcmp(tmp_map, "aresden") == 0) {
 					memcpy(game.m_client_list[client_h]->m_map_name, "arejail", 7);
-					strcpy(game.m_client_list[client_h]->m_locked_map_name, "arejail");
+					hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "arejail");
 					game.m_client_list[client_h]->m_locked_map_time = 60 * 3;
 
 				}
@@ -238,8 +237,7 @@ void delete_client_relocate(CGame& game, int client_h, bool force_close_conn)
 			if (memcmp(game.m_client_list[client_h]->m_location, "are", 3) == 0) {
 				if (game.m_is_crusade_mode) {
 					if (game.m_client_list[client_h]->m_dead_penalty_time > 0) {
-						std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
-						strcpy(game.m_client_list[client_h]->m_locked_map_name, "aresden");
+						hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "aresden");
 						game.m_client_list[client_h]->m_locked_map_time = 60 * 5;
 						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
 					}
@@ -249,7 +247,7 @@ void delete_client_relocate(CGame& game, int client_h, bool force_close_conn)
 				}
 
 				if (strcmp(tmp_map, "elvine") == 0) {
-					strcpy(game.m_client_list[client_h]->m_locked_map_name, "elvjail");
+					hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "elvjail");
 					game.m_client_list[client_h]->m_locked_map_time = 60 * 3;
 					memcpy(game.m_client_list[client_h]->m_map_name, "elvjail", 7);
 				}
@@ -260,8 +258,7 @@ void delete_client_relocate(CGame& game, int client_h, bool force_close_conn)
 			else {
 				if (game.m_is_crusade_mode) {
 					if (game.m_client_list[client_h]->m_dead_penalty_time > 0) {
-						std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
-						strcpy(game.m_client_list[client_h]->m_locked_map_name, "elvine");
+						hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "elvine");
 						game.m_client_list[client_h]->m_locked_map_time = 60 * 5;
 						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
 					}
@@ -270,7 +267,7 @@ void delete_client_relocate(CGame& game, int client_h, bool force_close_conn)
 					}
 				}
 				if (strcmp(tmp_map, "aresden") == 0) {
-					strcpy(game.m_client_list[client_h]->m_locked_map_name, "arejail");
+					hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "arejail");
 					game.m_client_list[client_h]->m_locked_map_time = 60 * 3;
 					memcpy(game.m_client_list[client_h]->m_map_name, "arejail", 7);
 
@@ -287,8 +284,7 @@ void delete_client_relocate(CGame& game, int client_h, bool force_close_conn)
 		game.m_client_list[client_h]->m_x = -1;
 		game.m_client_list[client_h]->m_y = -1;
 
-		std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
-		strcpy(game.m_client_list[client_h]->m_locked_map_name, "bisle");
+		hb::server::db::copy_text(game.m_client_list[client_h]->m_locked_map_name, "bisle");
 		game.m_client_list[client_h]->m_locked_map_time = 10 * 60;
 	}
 }

@@ -63,7 +63,6 @@ public:
 
 	char m_char_name[hb::shared::limits::CharNameLen];
 	char m_account_name[hb::shared::limits::AccountNameLen];
-	char m_account_password[hb::shared::limits::AccountPassLen];
 
 	bool  m_is_init_complete;
 	// Set when request_init_data_handler has finished: the session state it sets (crusade and Heldenian ids,

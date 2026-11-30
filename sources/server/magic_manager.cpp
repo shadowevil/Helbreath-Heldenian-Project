@@ -1,4 +1,5 @@
 #include "magic_manager.h"
+#include "wire_text.h"
 #include "game.h"
 #include <algorithm>
 #include <format>
@@ -2775,7 +2776,7 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 				pkt.header.msg_id = MsgId::Notify;
 				pkt.header.msg_type = Notify::MagicStudySuccess;
 				pkt.magic_id = static_cast<uint8_t>(ret);
-				memcpy(pkt.magic_name, magic_name, sizeof(pkt.magic_name));
+				hb::server::wire_text(magic_name).copy(pkt.magic_name, sizeof(pkt.magic_name)); // a 30-character name fills the field, with no terminator
 				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 			}
 
@@ -2796,7 +2797,7 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 				pkt.header.msg_type = Notify::MagicStudyFail;
 				pkt.result = 1;
 				pkt.magic_id = static_cast<uint8_t>(ret);
-				memcpy(pkt.magic_name, magic_name, sizeof(pkt.magic_name));
+				hb::server::wire_text(magic_name).copy(pkt.magic_name, sizeof(pkt.magic_name)); // a 30-character name fills the field, with no terminator
 				pkt.cost = static_cast<int32_t>(cost);
 				pkt.req_int = static_cast<int32_t>(req_int);
 				ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));

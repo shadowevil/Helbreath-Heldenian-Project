@@ -15,7 +15,7 @@ namespace hb::server::db
 		if (dest.empty())
 			return;
 		const std::string_view clipped = text.substr(0, text.find('\0'));
-		const std::size_t count = std::min(clipped.size(), dest.size() - 1);
+		const std::size_t count = (std::min)(clipped.size(), dest.size() - 1);
 		std::copy_n(clipped.data(), count, dest.begin());
 		std::fill(dest.begin() + count, dest.end(), '\0');
 	}

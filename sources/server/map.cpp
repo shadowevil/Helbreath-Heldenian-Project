@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cstring>
 #include "log.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 #include "random_util.h"
 using namespace hb::server::map;
 using namespace hb::server::config;
@@ -387,9 +389,12 @@ bool CMap::is_valid_loc(short sX, short sY)
 
 bool CMap::init(char* name)
 {
-	
-	std::memset(m_name, 0, sizeof(m_name));
-	strcpy(m_name, name);
+	if (!hb::server::fits_field(name, sizeof(m_name)))
+	{
+		hb::logger::error("Map refused: the name '{}' is longer than {} bytes", name, sizeof(m_name) - 1);
+		return false;
+	}
+	hb::server::db::copy_text(m_name, name);
 
 	std::memset(m_location_name, 0, sizeof(m_location_name));
 	std::memset(m_display_name, 0, sizeof(m_display_name));
@@ -1023,11 +1028,15 @@ namespace hb::server::map
 
 bool register_map(CGame& game, char* name)
 {
-	
-	char tmp_name[11];
+	char tmp_name[hb::shared::limits::MapNameLen];
 
-	std::memset(tmp_name, 0, sizeof(tmp_name));
-	strcpy(tmp_name, name);
+	// Refused, never cut: a cut name could match another map. The caller stops the boot, as for any map that fails to load.
+	if (!hb::server::fits_field(name, sizeof(tmp_name)))
+	{
+		hb::logger::error("Map refused: the name '{}' is longer than {} bytes", name, sizeof(tmp_name) - 1);
+		return false;
+	}
+	hb::server::db::copy_text(tmp_name, name);
 	for(int i = 0; i < MaxMaps; i++)
 		if ((game.m_map_list[i] != 0) && (memcmp(game.m_map_list[i]->m_name, tmp_name, 10) == 0)) {
 			hb::logger::error("Map already installed: {}", tmp_name);

@@ -14,6 +14,8 @@
 #include <cstring>
 #include <cstdio>
 #include "string_compat.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 #include "client.h"
 #include "map.h"
 #include "map_data_compose.h"
@@ -220,8 +222,8 @@ static int send_teleport_init_data(CGame& game, int client_h)
 	init_header->player_type = game.m_client_list[client_h]->m_type;
 	init_header->appearance = hb::server::map_data_compose::build_broadcast_appearance(game, client_h);
 	init_header->status = game.m_client_list[client_h]->m_status;
-	std::memcpy(init_header->map_name, game.m_client_list[client_h]->m_map_name, sizeof(init_header->map_name));
-	std::memcpy(init_header->cur_location, game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, sizeof(init_header->cur_location));
+	hb::server::db::copy_text(init_header->map_name, hb::server::wire_text(game.m_client_list[client_h]->m_map_name));
+	hb::server::db::copy_text(init_header->cur_location, hb::server::wire_text(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name));
 
 	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
 		init_header->sprite_alpha = 1;

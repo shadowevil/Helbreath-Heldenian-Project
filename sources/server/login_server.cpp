@@ -788,6 +788,7 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	}
 
 	if (update_account_password(db, acc, newHash, newSalt)) {
+		hb::server::login::drop_game_entries(*G_pGame, acc);
 		send_login_result(LogResMsg::PasswordChangeSuccess, login_fail_reason::none, h);
 	}
 	else {
@@ -1310,7 +1311,6 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 
 	std::memset(game.m_client_list[client_h]->m_char_name, 0, sizeof(game.m_client_list[client_h]->m_char_name));
 	std::memset(game.m_client_list[client_h]->m_account_name, 0, sizeof(game.m_client_list[client_h]->m_account_name));
-	std::memset(game.m_client_list[client_h]->m_account_password, 0, sizeof(game.m_client_list[client_h]->m_account_password));
 
 	const auto* req = game.packet_or_refuse<hb::net::PacketRequestPlayerBind>(client_h, data, msg_size);
 	if (!req) return;
@@ -1357,41 +1357,30 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 		return;
 	}
 
+	// The entry record proved the account's password, so this connection takes over from any session of the account:
+	// the sessions are told apart by account only, and none keeps the password (HH-0439).
 	for(int i = 1; i < MaxClients; i++)
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
-			if (memcmp(game.m_client_list[i]->m_account_password, account_password, 10) == 0) {
-				hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, hb::server::escape_log_text(game.m_client_list[i]->m_char_name), hb::server::escape_log_text(game.m_client_list[i]->m_account_name), game.m_client_list[i]->m_ip_address);
-				game.delete_client(i, true, true, false);
-			}
-			else {
-				memcpy(game.m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
-				memcpy(game.m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
-				memcpy(game.m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
-
-				game.delete_client(client_h, false, false, false);
-				return;
-			}
+			hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, hb::server::escape_log_text(game.m_client_list[i]->m_char_name), hb::server::escape_log_text(game.m_client_list[i]->m_account_name), game.m_client_list[i]->m_ip_address);
+			game.delete_client(i, true, true, false);
 		}
 
+	// The account's own sessions are gone, so a name still in use is another account's: that session is left alone.
 	for(int i = 1; i < MaxClients; i++)
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1) == 0)) {
-			if (memcmp(game.m_client_list[i]->m_account_password, account_password, 10) == 0) {
-				hb::logger::log("<{}> Duplicate player! Deleted with data save : CharName({}) IP({})", i, hb::server::escape_log_text(game.m_client_list[i]->m_char_name), game.m_client_list[i]->m_ip_address);
-				game.delete_client(i, true, true, false);
-			}
-			else {
-				memcpy(game.m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
-				memcpy(game.m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
-				memcpy(game.m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
-
-				game.delete_client(client_h, false, false);
-				return;
-			}
+			const hb::server::refusal_log_limiter::verdict logged = init_player_refusal_log.note(std::chrono::steady_clock::now());
+			if (logged.suppressed > 0)
+				hb::logger::warn<log_channel::security>("{} further init-player refusal(s) not logged", logged.suppressed);
+			if (logged.log)
+				hb::logger::warn<log_channel::security>("Init player refused: char '{}' of account '{}' from {} is in the game under account '{}'",
+					hb::server::escape_log_text(char_name), hb::server::escape_log_text(account_name),
+					game.m_client_list[client_h]->m_ip_address, hb::server::escape_log_text(game.m_client_list[i]->m_account_name));
+			game.delete_client(client_h, false, false);
+			return;
 		}
 
 	memcpy(game.m_client_list[client_h]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1);
 	memcpy(game.m_client_list[client_h]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1);
-	memcpy(game.m_client_list[client_h]->m_account_password, account_password, hb::shared::limits::AccountPassLen - 1);
 
 	game.m_client_list[client_h]->m_admin_index = -1;
 	game.m_client_list[client_h]->m_admin_level = 0;
@@ -1488,6 +1477,12 @@ void admit_game_entry(CGame& game, std::string_view account, std::string_view ch
 		.ip = std::string(ip),
 		.password_hash = hash_entry_password(password),
 		.admitted_ms = now});
+}
+
+void drop_game_entries(CGame& game, std::string_view account)
+{
+	const std::string lowered_account = lowercase_copy(account);
+	std::erase_if(game.m_pending_game_entries, [&](const CGame::pending_game_entry& entry) { return entry.account == lowered_account; });
 }
 
 bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip,

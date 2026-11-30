@@ -19,7 +19,6 @@ void CClient::init_socket_and_names(asio::io_context& ctx)
 
 	std::memset(m_char_name, 0, sizeof(m_char_name));
 	std::memset(m_account_name, 0, sizeof(m_account_name));
-	std::memset(m_account_password, 0, sizeof(m_account_password));
 
 	std::memset(m_location, 0, sizeof(m_location));
 	strcpy(m_location, "NONE");
