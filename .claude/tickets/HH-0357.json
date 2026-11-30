@@ -1,0 +1,24 @@
+{
+  "id": "HH-0357",
+  "summary": "Server game.cpp: delete 320 lines of commented-out code and two never-defined declarations",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:57:13Z",
+  "updated": "2026-11-30T01:57:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0333"
+    ]
+  },
+  "body": "Server game.cpp holds about 320 lines of commented-out code in 8 blocks (HH-0333 inventory, measured 2026-11-29), and server game.h declares request_enchant_upgrade_handler and get_required_level_for_upgrade, which are never defined. Dead code is removed, not moved (d-075 spirit, d-080 no tombstones).\n\n**Done when:** the commented-out blocks and the two undefined declarations are gone, the server builds on both platforms, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29 (.claude/design/plans/hh-0333-game-catchall.md).\n"
+}

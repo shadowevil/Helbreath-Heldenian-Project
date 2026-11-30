@@ -1,0 +1,24 @@
+{
+  "id": "HH-0356",
+  "summary": "d-090 borderline game.cpp functions: move to the plan's default homes",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:57:13Z",
+  "updated": "2026-11-30T01:57:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0333"
+    ]
+  },
+  "body": "The HH-0333 inventory lists functions whose home is borderline, with a recommended default each (client: game_recv_msg_handler, change_game_mode, the net send/connect functions, read/write_settings, update_alt_enter, load_ui_kits, format_comma_number; server: send_notify_msg 1137 lines, client_common_handler 701, init 501, msg_process 258, delete_client 198, apply/reload/adopt_server_config, get/put_msg_queue, get_is_string_is_number). PM decision 2026-11-29: adopt the recommended defaults in the plan (CGame keeps only the thin coordinators: init split into per-subsystem init calls, delete_client a thin coordinator, load_ui_kits stays); the two misc.h helpers go to new number_format and string_util files since misc.h is itself a catch-all.\n\nTable: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md, section \"Needs ruling\".\n\n**Done when:** each listed function is in its default home (or stays as a thin coordinator), both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n"
+}
