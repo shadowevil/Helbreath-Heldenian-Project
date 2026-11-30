@@ -1,0 +1,24 @@
+{
+  "id": "HH-0509",
+  "summary": "Heldenian flags are always refused during the war",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T18:28:53Z",
+  "updated": "2026-11-30T18:28:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0449"
+    ]
+  },
+  "body": "From HH-0449 (by reading, 2026-11-30): m_heldenian_type is never set after boot; the live value is m_heldenian_mode_type. Once Heldenian has started, set_occupy_flag therefore refuses every flag during the war and its two type branches never run. 3.82 also requires the war started and unfinished, and on godh an attacking guild master in the winning zone.\n\n**Done when:** the flag rules are compared with 2.20 and 3.82, the right value is read, built on both platforms, reviewed, tried live.\n"
+}
