@@ -1,0 +1,21 @@
+{
+  "id": "HH-0497",
+  "summary": "Panel kit: new HD small buttons, ring, leather and button faces, scaled at runtime",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    3,
+    12
+  ],
+  "author": "user",
+  "created": "2026-11-30T16:07:32Z",
+  "updated": "2026-11-30T16:07:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Asked by the user, 2026-11-30, with working/classic_ui/hd/button_panel.png and panel_building.png: \"UI updates - some buttons and UI elements will need to be scaled properly during runtime\". Compared with the staged kit (measured):\n\n- panel_building: corners, wood, stone, bevels and flourishes are pixel-identical. The small buttons are redrawn at about 2x: btn_box_* 15x15 -> 29x29, btn_round_* and btn_sq_* 12x12 -> 23x24 or 24x24, ring 26x26 -> 51x51 at (566,313). Leather is the same texture, lighter (mean 110,90,64 -> 125,103,79; correlation 0.998).\n- arrow_up_small and arrow_down_small (8x7, white; skill dialog) have no counterpart on the new sheet.\n- button_panel: every piece moved 215 px left; frame and caps identical, both faces changed (max 32 and 40 per channel).\n- build_panel_kit.py --check fails: its rects point at the old positions.\n\nPM reading: a redrawn piece keeps its game-pixel size and the HD art is drawn at every UI scale, filtered smooth (d-035, d-036, d-050), as the HUD kit does with its game-pixel sizes (HH-0100). Positions, hit areas and layout stay.\n\n**Done when:** the kit is rebuilt from the new sheets, every piece draws at its old game-pixel size at each UI scale with no cut or bleeding edge, build_panel_kit.py --check exits 0, compose.py agrees, both platforms build, reviewed, seen live at 1x and at scaled sizes.\n"
+}
