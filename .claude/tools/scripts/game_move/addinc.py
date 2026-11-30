@@ -15,13 +15,16 @@ if len(args) < 3:
     sys.exit(__doc__)
 wave, rel = args[0], args[1]
 incs = args[2:]
+if not re.fullmatch(r"[A-Za-z0-9_]+", wave):
+    sys.exit("refused: WAVE must match [A-Za-z0-9_]+: " + wave)
 
-if os.path.isabs(rel) or ".." in rel.replace("\\", "/").split("/") or not rel.endswith((".cpp", ".h")):
+if os.path.isabs(rel) or ".." in rel.replace("\\", "/").split("/") or not rel.lower().endswith((".cpp", ".h")):
     sys.exit("refused: path must be relative to sources/server, no '..', .cpp or .h: " + rel)
 rel = rel.replace("\\", "/")
-if rel in OFF_LIMITS:
-    sys.exit("refused: off-limits file " + rel)
 p = SRV + rel
+real_p = os.path.normcase(os.path.realpath(p))
+if real_p in {os.path.normcase(os.path.realpath(SRV + o)) for o in OFF_LIMITS}:
+    sys.exit("refused: off-limits file " + rel)
 if os.path.commonpath([os.path.realpath(p), os.path.realpath(SRV)]) != os.path.realpath(SRV):
     sys.exit("refused: path leaves sources/server: " + rel)
 if not os.path.isfile(p):

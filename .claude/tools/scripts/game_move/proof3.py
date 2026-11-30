@@ -11,6 +11,7 @@ waves = sys.argv[1:]
 data, methods = parse_members()
 members = data | methods
 
+CONST_DROP_OK = {"get_command_required_level", "find_client_by_name"}  # const members that became free functions taking const CGame&
 KNOWN_EDITS = {}
 if os.path.exists(SCR + "/known_edits.json"):
     KNOWN_EDITS = json.load(open(SCR + "/known_edits.json"))
@@ -101,7 +102,13 @@ for name, rname, g in entries:
     old = "\n".join(hlines[hs:he + 1])
     if not mem:
         ol_ = old.split("\n")
-        ol_[hd - hs] = re.sub(r"\)\s+const\s*$", ")", ol_[hd - hs])
+        stripped_ = re.sub(r"\)\s+const\s*$", ")", ol_[hd - hs])
+        if stripped_ != ol_[hd - hs]:
+            if rname in CONST_DROP_OK:
+                print("   NOTE %s: const dropped (allow-listed)" % rname)
+            else:
+                fail("%s: const dropped from the signature" % rname)
+        ol_[hd - hs] = stripped_
         old = "\n".join(ol_)
     for o_, n_ in KNOWN_EDITS.get(name, []):
         assert o_ in old, (name, o_)
