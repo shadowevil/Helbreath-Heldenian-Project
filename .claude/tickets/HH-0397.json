@@ -1,7 +1,7 @@
 {
   "id": "HH-0397",
   "summary": "Server tile walks without a range test: no-attack areas, war NPC and flag positions, map index",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T09:51:17Z",
-  "updated": "2026-11-30T09:51:17Z",
+  "updated": "2026-11-30T10:43:22Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0394"
     ]
   },
-  "body": "By reading, from the HH-0394 review (as of 2026-11-30): tile access without a range test at map.cpp:682 (setup_no_attack_area; no seed rectangle leaves its map), war_manager.cpp:1583 (NPC position) and war_manager.cpp:1666 (flag +-2). calc_player_num (map.cpp:841) tests map_index > MaxMaps where it needs >=. Not seen live.\n\n**Done when:** each site tests its range, the index test is >=, other server tile walks are swept, built on both platforms, reviewed.\n"
+  "body": "By reading, from the HH-0394 review (as of 2026-11-30): tile access without a range test at map.cpp:682 (setup_no_attack_area; no seed rectangle leaves its map), war_manager.cpp:1583 (NPC position) and war_manager.cpp:1666 (flag +-2). calc_player_num (map.cpp:841) tests map_index > MaxMaps where it needs >=. Not seen live.\n\n**Done when:** each site tests its range, the index test is >=, other server tile walks are swept, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** with HH-0356 server set 1. Opus review PASS by reading. Sweep (reviewer, every m_tile use): all tested, clamped or after an accepted move; war_manager.cpp:1652 forms a pointer it never reads. The NPC and flag sites are not reachable live today. Index faults of the same class are filed apart.\n"
 }
