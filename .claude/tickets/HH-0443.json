@@ -11,15 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:21:07Z",
-  "updated": "2026-11-30T18:08:07Z",
+  "updated": "2026-11-30T18:24:03Z",
   "links": {
     "commits": [
-      "cb5a7775"
+      "cb5a7775",
+      "5b533491"
     ],
     "files": [],
     "tickets": []
   },
-  "body": "Measured 2026-11-30 on the deployed build (commit 3b304917, dirty): Ctrl-C was sent to the server's terminal and it kept running; closing the terminal ended it with no shutdown line in server.log and the four database WALs still on disk. Nobody was online; a backup copy of all four databases passed integrity and foreign key checks, so nothing was lost.\n\nLikely causes (by reading, not proven): server_console.cpp:69 sets only ENABLE_WINDOW_INPUT, so without ENABLE_PROCESSED_INPUT Ctrl-C is a key event, not a signal; wmain.cpp:61 console_ctrl_handler returns at once on CTRL_CLOSE_EVENT, and Windows ends the process when it returns, so the main loop never reaches its cleanup. With players online that loses everything since the last save.\n\n**Done when:** Ctrl-C and closing the window both save every player and close the databases (the close handler waits for the main loop, within the time Windows allows), SIGINT and SIGTERM on Linux too, built on both platforms, reviewed, seen live with a player online.\n\n**Scope, 2026-11-30 (pm):** with the HH-0424 review's lows in wmain, server_console, cmd_*, server_command and client.h.\n\n**Committed, 2026-11-30 (pm):** cb5a7775. Re-review PASS. Windows Debug and Release and Linux (snapshot) exit 0 by the editor; clean build and the live check (Ctrl-C, window close, SIGTERM, SIGHUP, nohup, with a player online) pending. Lows left: the guard's comment claims exceptions (an uncaught one skips guard and save, as before); shutdown_finished_guard is in the global namespace; limit 2 also covers the auto-reboot reload; the tiny SIGHUP window at startup.\n\n**Review of the lows, 2026-11-30: PASS** (wmain.cpp, guard 730b4e4d); Linux snapshot exit 0; commit with the joint build.\n",
+  "body": "Measured 2026-11-30 on the deployed build (commit 3b304917, dirty): Ctrl-C was sent to the server's terminal and it kept running; closing the terminal ended it with no shutdown line in server.log and the four database WALs still on disk. Nobody was online; a backup copy of all four databases passed integrity and foreign key checks, so nothing was lost.\n\nLikely causes (by reading, not proven): server_console.cpp:69 sets only ENABLE_WINDOW_INPUT, so without ENABLE_PROCESSED_INPUT Ctrl-C is a key event, not a signal; wmain.cpp:61 console_ctrl_handler returns at once on CTRL_CLOSE_EVENT, and Windows ends the process when it returns, so the main loop never reaches its cleanup. With players online that loses everything since the last save.\n\n**Done when:** Ctrl-C and closing the window both save every player and close the databases (the close handler waits for the main loop, within the time Windows allows), SIGINT and SIGTERM on Linux too, built on both platforms, reviewed, seen live with a player online.\n\n**Scope, 2026-11-30 (pm):** with the HH-0424 review's lows in wmain, server_console, cmd_*, server_command and client.h.\n\n**Committed, 2026-11-30 (pm):** cb5a7775. Re-review PASS. Windows Debug and Release and Linux (snapshot) exit 0 by the editor; clean build and the live check (Ctrl-C, window close, SIGTERM, SIGHUP, nohup, with a player online) pending. Lows left: the guard's comment claims exceptions (an uncaught one skips guard and save, as before); shutdown_finished_guard is in the global namespace; limit 2 also covers the auto-reboot reload; the tiny SIGHUP window at startup.\n\n**Review of the lows, 2026-11-30: PASS** (wmain.cpp, guard 730b4e4d); Linux snapshot exit 0; commit with the joint build.\n\n**Committed, 2026-11-30 (pm):** 5b533491. The lows. Review PASS, joint Linux server exit 0; live shutdown checks pending.\n",
   "comments": [
     {
       "author": "server",
