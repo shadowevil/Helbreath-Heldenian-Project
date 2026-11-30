@@ -669,3 +669,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: game.cpp's boot, timers and session code moved out and split into named functions (HH-0424).
 - Client: NPC arrows start at the shooter's height, as in 2.20 (HH-0436).
 - Client: the triple energy bolt's sound measures its own distance (HH-0437); the aura renderer shares the bounded height lookup (HH-0438).
+- Server: Heldenian gates use their own NPC slot, and empty gate rows spawn nothing (HH-0426).
+- Server: party ids stay inside the party table, and joining another party no longer deletes it (HH-0427).
+- Server: a dynamic object lookup off the map answers nothing, and an off-map add is refused (HH-0428).

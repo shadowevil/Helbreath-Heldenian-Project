@@ -529,6 +529,10 @@ bool CMap::get_dynamic_object(short sX, short sY, short* type, uint32_t* registe
 {
 	class CTile* tile;
 
+	*type = 0;
+	*register_time = 0;
+	if (index != 0) *index = 0;
+
 	if ((sX < 0) || (sX >= m_size_x) || (sY < 0) || (sY >= m_size_y)) return false;
 
 	tile = (class CTile*)(m_tile + sX + sY * m_size_x);

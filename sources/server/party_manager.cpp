@@ -8,12 +8,18 @@ using namespace hb::shared::net;
 using namespace hb::server::net;
 using namespace hb::server::config;
 
+// party_manager.h is read before game.h defines MaxClients, so the two are compared here
+static_assert(hb::server::party::MaxParty == MaxClients, "m_party_info has one slot per party id");
+
 PartyManager::PartyManager(class CGame* game)
 {
 	
 
 	for(int i = 0; i < hb::server::party::MaxParty; i++) {
 		m_member_num_list[i] = 0;
+	}
+
+	for(int i = 0; i < hb::server::party::MaxMemberEntries; i++) {
 		m_member_name_list[i].m_party_id = 0;
 		m_member_name_list[i].m_index = 0;
 		m_member_name_list[i].server_change_time = 0;
@@ -33,7 +39,7 @@ int PartyManager::create_new_party_id(char* master_name)
 {
 	int party_id;
 
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id != 0) && (hb_stricmp(m_member_name_list[i].m_name, master_name) == 0)) return 0;
 
 	party_id = 0;
@@ -45,7 +51,7 @@ int PartyManager::create_new_party_id(char* master_name)
 		}
 
 	if (party_id == 0) return 0;
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_party_id == 0) {
 			m_member_name_list[i].m_party_id = party_id;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
@@ -57,7 +63,30 @@ int PartyManager::create_new_party_id(char* master_name)
 			return party_id;
 		}
 
+	m_member_num_list[party_id]--;
 	return 0;
+}
+
+/// <summary>Removes the member's list entry and its count, without deleting a party left with one member.</summary>
+bool PartyManager::drop_member_entry(int party_id, const char* member_name)
+{
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
+		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0)) {
+			m_member_name_list[i].m_party_id = 0;
+			m_member_name_list[i].m_index = 0;
+			m_member_name_list[i].server_change_time = 0;
+			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
+			m_member_num_list[party_id]--;
+			return true;
+		}
+
+	return false;
+}
+
+bool PartyManager::is_in_party(int client_h, int party_id) const
+{
+	if ((client_h < 0) || (client_h >= MaxClients)) return false;
+	return (m_game->m_client_list[client_h] != 0) && (m_game->m_client_list[client_h]->m_party_id == party_id);
 }
 
 bool PartyManager::delete_party(int party_id)
@@ -68,7 +97,7 @@ bool PartyManager::delete_party(int party_id)
 	flag = false;
 	m_member_num_list[party_id] = 0;
 
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_party_id == party_id) {
 			m_member_name_list[i].m_party_id = 0;
 			m_member_name_list[i].m_index = 0;
@@ -93,21 +122,24 @@ bool PartyManager::add_member(int party_id, char* member_name)
 {
 	
 
+	if ((party_id < 1) || (party_id >= hb::server::party::MaxParty)) return false;
 	if (m_member_num_list[party_id] >= hb::server::party::MaxPartyMember) return false;
 
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id != 0) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0))
 		{
+			// The count that drops is the old party's; the joined party is never the one deleted
+			const int old_party_id = m_member_name_list[i].m_party_id;
 			m_member_name_list[i].m_party_id = 0;
 			m_member_name_list[i].m_index = 0;
 			m_member_name_list[i].server_change_time = 0;
 			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
 
-			m_member_num_list[party_id]--;
-			if (m_member_num_list[party_id] <= 1) delete_party(party_id);
+			m_member_num_list[old_party_id]--;
+			if ((old_party_id != party_id) && (m_member_num_list[old_party_id] <= 1)) delete_party(old_party_id);
 		}
 
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_party_id == 0) {
 			m_member_name_list[i].m_party_id = party_id;
 			m_member_name_list[i].m_index = 1;
@@ -127,7 +159,7 @@ bool PartyManager::remove_member(int party_id, char* member_name)
 {
 	
 
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, member_name) == 0)) {
 
 			m_member_name_list[i].m_party_id = 0;
@@ -149,7 +181,7 @@ bool PartyManager::check_party_member(int gsch, int party_id, char* name)
 {
 	char data[120]{};
 
-	for (int i = 1; i < hb::server::party::MaxParty; i++)
+	for (int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, name) == 0)) {
 			m_member_name_list[i].server_change_time = 0;
 			return true;
@@ -176,7 +208,7 @@ bool PartyManager::get_party_info(int gsch, char* name, int party_id)
 
 	char* cp = data + sizeof(hb::net::PartyOpResultInfoHeader);
 	int total = 0;
-	for (int i = 1; i < hb::server::party::MaxParty; i++)
+	for (int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id == party_id) && (m_member_name_list[i].m_party_id != 0)) {
 			std::memcpy(cp, m_member_name_list[i].m_name, hb::shared::limits::CharNameLen - 1);
 			cp += 11;
@@ -193,7 +225,7 @@ void PartyManager::game_server_down()
 {
 	
 
-	for(int i = 0; i < hb::server::party::MaxParty; i++)
+	for(int i = 0; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_index == 1) {
 			hb::logger::log("Removing party member '{}' (server shutdown)", m_member_name_list[i].m_name);
 
@@ -209,7 +241,7 @@ void PartyManager::set_server_change_status(char* name, int party_id)
 {
 	
 
-	for(int i = 1; i < hb::server::party::MaxParty; i++)
+	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].m_party_id == party_id) && (hb_stricmp(m_member_name_list[i].m_name, name) == 0)) {
 			m_member_name_list[i].server_change_time = GameClock::GetTimeMS();
 			return;
@@ -227,7 +259,7 @@ void PartyManager::check_member_activity()
 	}
 	else return;
 
-	for (int i = 1; i < hb::server::party::MaxParty; i++)
+	for (int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if ((m_member_name_list[i].server_change_time != 0) && ((time - m_member_name_list[i].server_change_time) > 1000 * 20)) {
 			std::memset(data, 0, sizeof(data));
 			hb::net::PartyOpResultWithStatus dismissOp{};
@@ -569,6 +601,9 @@ void PartyManager::party_operation_result_dismiss(int client_h, char* name, int 
 {
 	
 
+	if ((client_h < 0) || (client_h >= MaxClients)) return;
+	if ((party_id < 1) || (party_id >= hb::server::party::MaxParty)) return;
+
 	switch (result) {
 	case 0:
 		break;
@@ -797,6 +832,8 @@ void PartyManager::party_operation(char* data)
 		std::memcpy(msg_data, &result, sizeof(result));
 
 		party_operation_result_handler(msg_data);
+		// Refused by the client's state: the list keeps no entry
+		if ((party_id != 0) && (is_in_party(gsch, party_id) == false)) drop_member_entry(party_id, name);
 		break;
 	}
 
@@ -815,6 +852,8 @@ void PartyManager::party_operation(char* data)
 		std::memcpy(msg_data, &result, sizeof(result));
 
 		party_operation_result_handler(msg_data);
+		// Refused by the client's state: the list keeps no entry
+		if ((ret != 0) && (is_in_party(gsch, party_id) == false)) drop_member_entry(party_id, name);
 		break;
 	}
 

@@ -8,7 +8,13 @@
 #include <memory.h>
 #include "game.h"
 
-namespace hb::server::party { constexpr int MaxParty = 5000; constexpr int MaxPartyMember = 100; }
+namespace hb::server::party
+{
+	// Party ids are 1 to MaxParty - 1 and index CGame::m_party_info
+	constexpr int MaxParty = 2000;
+	constexpr int MaxMemberEntries = 5000;
+	constexpr int MaxPartyMember = 100;
+}
 
 
 class PartyManager
@@ -23,6 +29,8 @@ public:
 	bool add_member(int party_id, char* member_name);
 	bool delete_party(int party_id);
 	int create_new_party_id(char* master_name);
+	bool drop_member_entry(int party_id, const char* member_name);
+	bool is_in_party(int client_h, int party_id) const;
 	PartyManager(class CGame* game);
 	virtual ~PartyManager();
 
@@ -44,7 +52,7 @@ public:
 		int  m_party_id, m_index;
 		char m_name[hb::shared::limits::CharNameLen];
 		uint32_t server_change_time;
-	} m_member_name_list[hb::server::party::MaxParty];
+	} m_member_name_list[hb::server::party::MaxMemberEntries];
 
 	class CGame* m_game;
 	uint32_t m_check_member_act_time;

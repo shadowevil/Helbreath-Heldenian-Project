@@ -813,7 +813,7 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 				damage = 0;
 			}
 
-			// 2.20 and 3.82: a strike does not hurt an admin
+			// A strike does not hurt a player in GM mode (2.20 and 3.82 spare admins)
 			if (m_game->m_client_list[i]->m_is_gm_mode) {
 				damage = 0;
 			}
@@ -1289,6 +1289,8 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 			else if (m_game->m_heldenian_mode_type == 2) {
 				if (strcmp(m_game->m_map_list[x]->m_name, "hrampart") == 0) {
 					for(int i = 0; i < smap::MaxHeldenianDoor; i++) {
+						// As 3.82: the first empty row ends the list
+						if (m_game->m_map_list[x]->m_heldenian_gate_door[i].x < 1) break;
 						naming_value = m_game->m_map_list[x]->get_empty_naming_value();
 						if (naming_value != -1) {
 							dX = m_game->m_map_list[x]->m_heldenian_gate_door[i].x;
@@ -1311,9 +1313,10 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
 							else {
-								if ((ret > 0) && (ret < MaxNpcs) && (m_game->m_npc_list[ret] != 0)) {
-									m_game->m_npc_list[ret]->m_build_count = 0;
-									m_game->m_npc_list[ret]->m_dir = m_game->m_map_list[x]->m_heldenian_gate_door[i].dir;
+								m_game->m_map_list[x]->get_owner(&owner_h, &owner_type, dX, dY);
+								if ((owner_h > 0) && (owner_h < MaxNpcs) && (m_game->m_npc_list[owner_h] != 0)) {
+									m_game->m_npc_list[owner_h]->m_build_count = 0;
+									m_game->m_npc_list[owner_h]->m_dir = m_game->m_map_list[x]->m_heldenian_gate_door[i].dir;
 								}
 							}
 						}

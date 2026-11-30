@@ -39,7 +39,7 @@ int DynamicObjectManager::add_dynamic_object_list(short owner, char owner_type, 
 	short pre_type;
 	uint32_t time, register_time;
 
-	m_game->m_map_list[map_index]->get_dynamic_object(sX, sY, &pre_type, &register_time);
+	if (m_game->m_map_list[map_index]->get_dynamic_object(sX, sY, &pre_type, &register_time) == false) return 0;
 	if (pre_type != 0) return 0;
 
 	switch (type) {
