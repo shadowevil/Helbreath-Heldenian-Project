@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:01:31Z",
-  "updated": "2026-11-30T12:01:31Z",
+  "updated": "2026-11-30T12:02:14Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0398"
     ]
   },
-  "body": "From HH-0398's sweep (by reading, 2026-11-30): m_total_strike_points (map.cpp:148) is only ever set to 0, so every crusade meteor strike stops at war_manager.cpp:612. What 2.20 loads the strike points from, and whether the data exists in the seed, is not known.\n\n**Done when:** strike points are loaded as in 2.20 (or the absence is shown to be as intended), built on both platforms, reviewed, a strike seen live.\n"
+  "body": "From HH-0398's sweep (by reading, 2026-11-30): m_total_strike_points (map.cpp:148) is only ever set to 0, so every crusade meteor strike stops at war_manager.cpp:612. What 2.20 loads the strike points from, and whether the data exists in the seed, is not known.\n\n**Done when:** strike points are loaded as in 2.20 (or the absence is shown to be as intended), built on both platforms, reviewed, a strike seen live.\n\n**Confirmed by reading, 2026-11-30 (HH-0398 review):** map.cpp:148 is the only write; map_loaders.cpp:525-563 fills the points without counting; 2.20 Game.cpp:26821 counts each. The count alone is not enough: the seed is 0-based (0001_seed_world_content.sql:4271-4278, indices 0-3 on aresden and elvine) while the loops run 1..total (war_manager.cpp:620, 752, 782), so point 0 (the city hall) would never be hit and empty slot 4 scanned; and link_strike_point_map_index (war_manager.cpp:843-858) is gated on the count, so the count must be set before it runs or :671 indexes m_map_list[-1].\n"
 }
