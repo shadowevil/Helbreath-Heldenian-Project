@@ -1,0 +1,24 @@
+{
+  "id": "HH-0371",
+  "summary": "Player who changes to a password with . * @ ^ or _ cannot log in again",
+  "status": "in_progress",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T03:36:37Z",
+  "updated": "2026-11-30T03:36:37Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0365"
+    ]
+  },
+  "body": "The change-password dialog accepts * . @ ^ _ in a new password and the server change_password stores it unchecked, but request_login (and response_character, for account and password) run IsValidName on the password and return with no reply, so the player can no longer log in. Read from code by the HH-0365 research, 2026-11-29; not reproduced.\n\n**Done when:** login and character creation check account and password only for non-empty and fitting the field (a wrong one gets the normal reply), no password accepted by change_password is refused at login, both platforms build, Opus review, and a live check: change the password of an hhtest account to one with a dot, log out, log in.\n\nSource: HH-0365 research, 2026-11-29.\n"
+}
