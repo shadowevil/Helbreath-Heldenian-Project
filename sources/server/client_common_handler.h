@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include "common_types.h"
 
 class CGame;
@@ -13,8 +14,9 @@ namespace hb::server::client_common_handler
 /// <tags>packet, security, spell, precast</tags>
 bool claim_spell_release(CClient* client, short magic_type);
 
-/// <summary>Dispatches a CommandCommon request by its msg_type to the handler of that sub-type.</summary>
-/// <tags>packet, command common</tags>
+/// <summary>Dispatches a CommandCommon request by its msg_type: each sub-type that carries data is read whole as its own protocol 5 struct.</summary>
+/// <tags>packet, command common, protocol</tags>
+/// <remarks>The envelope is the bare PacketHeader, so the player's tile and direction are the server's own. A struct shorter than its sub-type's is refused (refuse_short_packet, which may delete the client). The case returns at once on a refusal.</remarks>
 void dispatch(CGame& game, int client_h, char* data, std::size_t msg_size);
 
 } // namespace hb::server::client_common_handler

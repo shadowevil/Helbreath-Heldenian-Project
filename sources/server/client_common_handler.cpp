@@ -10,7 +10,6 @@
 #include "time_utils.h"
 #include "build_flags.h"
 #include "game.h"
-#include "common_types.h"
 #include "wire_text.h"
 #include "crafting_manager.h"
 #include "quest_manager.h"
@@ -31,6 +30,7 @@
 #include "packet/shared_packets.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -330,7 +330,7 @@ static void tester_teleport_to_map(CGame& game, int client_h, const char* string
 
 	if (!hb::server::admin::gm_teleport_to(game, client_h, string, -1, -1))
 	{
-		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed — map not found.");
+		game.send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Teleport failed - map not found.");
 	}
 	else
 	{
@@ -552,9 +552,6 @@ static void tester_create_item(CGame& game, int client_h, char* data, std::size_
 
 #endif // TESTER_ONLY
 
-/// <summary>Dispatches a CommandCommon request by its msg_type: each sub-type that carries data is read whole as its own protocol 5 struct.</summary>
-/// <tags>packet, command common, protocol</tags>
-/// <remarks>The envelope is the bare PacketHeader, so the player's tile and direction are the server's own. A struct shorter than its sub-type's is refused (refuse_short_packet, which may delete the client). The case returns at once on a refusal.</remarks>
 void dispatch(CGame& game, int client_h, char* data, std::size_t msg_size)
 {
 	if (game.m_client_list[client_h] == 0) return;

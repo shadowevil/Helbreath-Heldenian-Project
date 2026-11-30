@@ -5,6 +5,11 @@
 #include "item.h"
 #include "item_manager.h"
 #include "packet/shared_packets.h"
+#include "time_utils.h"
+#include <algorithm>
+#include <limits>
+#include <cstddef>
+#include <cstdint>
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -96,6 +101,1158 @@ void send_crusade_contribution(CGame& game, int to_h, int contribution)
 	pkt.header.msg_type = Notify::CrusadeContribution;
 	pkt.contribution = static_cast<int32_t>(contribution);
 	game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+}
+
+using namespace hb::shared::action;
+using namespace hb::shared::direction;
+using namespace hb::shared::item;
+
+int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
+{
+	int ret = 0;
+
+	switch (msg_type) {
+	case Notify::LevelUpPoints:
+	{
+		hb::net::PacketNotifyLevelUpPoints pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.lu_point = static_cast<uint16_t>(game.m_client_list[to_h]->m_levelup_pool);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::SpellInterrupted:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+	case Notify::EnemyKills:
+	{
+		hb::net::PacketNotifyEnemyKills pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.count = static_cast<int32_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::Contribution:
+	{
+		hb::net::PacketNotifySimpleInt pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.value = static_cast<int32_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::SpecialAbilityStatus:
+	{
+		hb::net::PacketNotifySpecialAbilityStatus pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.status_type = static_cast<int16_t>(v1);
+		pkt.ability_type = static_cast<int16_t>(v2);
+		pkt.seconds_left = static_cast<int16_t>(v3);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::DamageMove:
+	{
+		// Every knockback goes through here: it lets the client claim one DamageMove step.
+		game.m_client_list[to_h]->m_action_state.expect_knockback(static_cast<direction>(v1),
+			game.m_client_list[to_h]->m_magic_effect_status[hb::shared::magic::Confuse] == hb::server::action::illusion_movement,
+			GameClock::GetTimeMS());
+		hb::net::PacketNotifyDamageMove pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.dir = static_cast<uint8_t>(v1);
+		pkt.amount = static_cast<int32_t>(v2);
+		pkt.weapon = static_cast<uint8_t>(v3);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::DownSkillIndexSet:
+	{
+		hb::net::PacketNotifyDownSkillIndexSet pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.skill_index = static_cast<uint16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::SuperAttackLeft:
+	{
+		hb::net::PacketNotifySuperAttackLeft pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.left = static_cast<int16_t>(game.m_client_list[to_h]->m_super_attack_left);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::SafeAttackMode:
+	{
+		hb::net::PacketNotifySafeAttackMode pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.enabled = game.m_client_list[to_h]->m_is_safe_attack_mode ? 1 : 0;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::RewardGold:
+	{
+		hb::net::PacketNotifyRewardGold pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.gold = static_cast<uint32_t>(game.m_client_list[to_h]->m_reward_gold);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::Hunger:
+	{
+		hb::net::PacketNotifyHunger pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.hunger = static_cast<uint8_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::SkillUsingEnd:
+	{
+		hb::net::PacketNotifySkillUsingEnd pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.result = static_cast<uint16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::MagicEffectOff:
+	case Notify::MagicEffectOn:
+	{
+		hb::net::PacketNotifyMagicEffect pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.magic_type = static_cast<uint16_t>(v1);
+		pkt.effect = static_cast<uint32_t>(v2);
+		pkt.owner = static_cast<uint32_t>(v3);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::Skill:
+	{
+		hb::net::PacketNotifySkill pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.skill_index = static_cast<uint16_t>(v1);
+		pkt.skill_value = static_cast<uint16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::EnemyKillReward:
+	{
+		hb::net::PacketNotifyEnemyKillReward pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
+		pkt.kill_count = static_cast<uint32_t>(game.m_client_list[to_h]->m_enemy_kill_count);
+		memcpy(pkt.killer_name, game.m_client_list[v1]->m_char_name, sizeof(pkt.killer_name));
+		pkt.war_contribution = static_cast<int16_t>(game.m_client_list[to_h]->m_war_contribution);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::PkCaptured:
+	{
+		hb::net::PacketNotifyPKcaptured pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.pk_count = static_cast<uint16_t>(v1);
+		pkt.victim_pk_count = static_cast<uint16_t>(v2);
+		if (string != 0) {
+			memcpy(pkt.victim_name, string, sizeof(pkt.victim_name));
+		}
+		pkt.reward_gold = static_cast<uint32_t>(game.m_client_list[to_h]->m_reward_gold);
+		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::PkPenalty:
+	{
+		hb::net::PacketNotifyPKpenalty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
+		pkt.str = static_cast<uint32_t>(game.m_client_list[to_h]->m_str);
+		pkt.vit = static_cast<uint32_t>(game.m_client_list[to_h]->m_vit);
+		pkt.dex = static_cast<uint32_t>(game.m_client_list[to_h]->m_dex);
+		pkt.intel = static_cast<uint32_t>(game.m_client_list[to_h]->m_int);
+		pkt.mag = static_cast<uint32_t>(game.m_client_list[to_h]->m_mag);
+		pkt.chr = static_cast<uint32_t>(game.m_client_list[to_h]->m_charisma);
+		pkt.pk_count = static_cast<uint32_t>(game.m_client_list[to_h]->m_player_kill_count);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::TravelerLimitedLevel:
+	{
+		hb::net::PacketNotifySimpleInt pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.value = static_cast<int32_t>(game.m_client_list[to_h]->m_exp);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::Killed:
+	{
+		hb::net::PacketNotifyKilled pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		if (string != 0) {
+			memcpy(pkt.attacker_name, string, sizeof(pkt.attacker_name));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::Exp:
+	{
+		hb::net::PacketNotifyExp pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
+		pkt.rating = static_cast<int32_t>(game.m_client_list[to_h]->m_rating);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::Hp:
+	{
+		hb::net::PacketNotifyHP pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.hp = static_cast<uint32_t>(game.m_client_list[to_h]->m_hp);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::Mp:
+	{
+		hb::net::PacketNotifyMP pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.mp = static_cast<uint32_t>(game.m_client_list[to_h]->m_mp);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::Sp:
+	{
+		hb::net::PacketNotifySP pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.sp = static_cast<uint32_t>(game.m_client_list[to_h]->m_sp);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::StateChangeFailed:
+	case Notify::SettingFailed:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ForceMasteryRefresh:
+	{
+		hb::net::PacketNotifyMasterySnapshot pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+
+		for(int i = 0; i < hb::shared::limits::MaxMagicType; i++) {
+			pkt.magic_mastery[i] = static_cast<uint8_t>(game.m_client_list[to_h]->m_magic_mastery[i]);
+		}
+
+		for(int i = 0; i < hb::shared::limits::MaxSkillType; i++) {
+			pkt.skill_mastery[i] = static_cast<uint8_t>(game.m_client_list[to_h]->m_skill_mastery[i]);
+		}
+
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	// The server's stats, level-up points and majestic points: the client applies no pending change of its own.
+	case Notify::StateChangeSuccess:
+	case Notify::ForceStatRefresh:
+	case Notify::SettingSuccess:
+	case Notify::LevelUp:
+	{
+		hb::net::PacketNotifyStatSnapshot pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.level = game.m_client_list[to_h]->m_level;
+		pkt.str = game.m_client_list[to_h]->m_str;
+		pkt.vit = game.m_client_list[to_h]->m_vit;
+		pkt.dex = game.m_client_list[to_h]->m_dex;
+		pkt.intel = game.m_client_list[to_h]->m_int;
+		pkt.mag = game.m_client_list[to_h]->m_mag;
+		pkt.chr = game.m_client_list[to_h]->m_charisma;
+		pkt.attack_delay = game.m_client_list[to_h]->m_status.attack_delay;
+		pkt.levelup_points = static_cast<uint16_t>(std::max(game.m_client_list[to_h]->m_levelup_pool, 0));
+		pkt.majestic_points = static_cast<int32_t>(game.m_client_list[to_h]->m_gizon_item_upgrade_left);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	}
+
+	return ret;
+}
+
+int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
+{
+	int ret = 0;
+
+	switch (msg_type) {
+	case Notify::CurDurability:
+	{
+		hb::net::PacketNotifyCurDurability pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<int32_t>(v1);
+		pkt.cur_durability = static_cast<int32_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+	case Notify::SlateStatus:
+	{
+		hb::net::PacketNotifySimpleShort pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.value = static_cast<int16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::SlateCreateFail:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::SlateCreateSuccess:
+	{
+		hb::net::PacketNotifySimpleInt pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.value = static_cast<int32_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	// Upgrade Notify Msg's
+	case Notify::ItemUpgradeFail:
+	{
+		hb::net::PacketNotifyItemUpgradeFail pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<int16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	// v1 the majestic points left, v2 the reason (1: a point was just earned; the client shows "Item upgrade is
+	// possible."). Matches the client's HandleGizonItemUpgradeLeft (network_messages_items.cpp); before HH-0277 it
+	// was sent in the ItemAttributeChange layout, which put zeros where the reason is read.
+	case Notify::GizonItemUpgradeLeft:
+	{
+		hb::net::PacketNotifyGizonItemUpgradeLeft pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.left = static_cast<int16_t>(v1);
+		pkt.reason = static_cast<int32_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::BuildItemSuccess:
+	case Notify::BuildItemFail:
+	{
+		hb::net::PacketNotifyBuildItemResult pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		if (v1 >= 0) {
+			pkt.item_id = static_cast<int16_t>(v1);
+		}
+		else {
+			pkt.item_id = static_cast<int16_t>(v1 + 10000);
+		}
+		pkt.item_count = static_cast<int16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ItemColorChange:
+	{
+		hb::net::PacketNotifyItemColorChange pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<int16_t>(v1);
+		pkt.item_color = static_cast<int16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::NoMoreCrusadeStructure:
+	case Notify::ExchangeItemComplete:
+	case Notify::cancel_exchange_item:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+
+	case Notify::ItemPosList:
+	{
+		hb::net::PacketNotifyItemPosList pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		for(int i = 0; i < hb::shared::limits::MaxItems; i++) {
+			pkt.positions[i * 2] = static_cast<int16_t>(game.m_client_list[to_h]->m_item_pos_list[i].x);
+			pkt.positions[i * 2 + 1] = static_cast<int16_t>(game.m_client_list[to_h]->m_item_pos_list[i].y);
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::CraftingFail:		//reversed by Snoopy: 0x0BF1:
+	{
+		hb::net::PacketNotifyCraftingFail pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<int32_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::CraftingSuccess:		//reversed by Snoopy: 0x0BF0
+	case Notify::PortionSuccess:
+	case Notify::LowPortionSkill:
+	case Notify::PortionFail:
+	case Notify::NoMatchingPortion:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ItemSold:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::ItemRepaired:
+	{
+		hb::net::PacketNotifyItemRepaired pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_id = static_cast<uint32_t>(v1);
+		pkt.life = static_cast<uint32_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::RepairItemPrice:
+	case Notify::SellItemPrice:
+	{
+		// v1 the slot, v2 its durability, v3 the price, v4 the amount (sell only); the item name is not sent.
+		if (msg_type == Notify::RepairItemPrice) {
+			hb::net::PacketNotifyRepairQuote pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			pkt.item_index = static_cast<uint8_t>(v1);
+			pkt.cur_durability = static_cast<uint16_t>(v2);
+			pkt.price = static_cast<uint32_t>(v3);
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+		else {
+			hb::net::PacketNotifySellQuote pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			pkt.item_index = static_cast<uint8_t>(v1);
+			pkt.cur_durability = static_cast<uint16_t>(v2);
+			pkt.price = static_cast<uint32_t>(v3);
+			pkt.amount = static_cast<uint32_t>(v4);
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+		break;
+	}
+
+	case Notify::CannotRepairItem:
+	case Notify::CannotSellItem:
+	{
+		hb::net::PacketNotifyItemRefused pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.reason = static_cast<uint16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::CannotItemToBank:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::set_item_count:
+	{
+		hb::net::PacketNotifySetItemCount pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.count = v2;
+		pkt.notify = static_cast<uint8_t>(v3);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ItemDepletedEraseItem:
+	{
+		hb::net::PacketNotifyItemDepletedEraseItem pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.use_result = static_cast<uint16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::DropItemFinCountChanged:
+	{
+		hb::net::PacketNotifyDropItemFinCountChanged pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.amount = static_cast<int32_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::DropItemFinEraseItem:
+	{
+		hb::net::PacketNotifyDropItemFinEraseItem pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.amount = static_cast<int32_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::CannotGiveItem:
+	case Notify::GiveItemFinCountChanged:
+		if (msg_type == Notify::GiveItemFinCountChanged) {
+			hb::net::PacketNotifyGiveItemFinCountChanged pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			pkt.item_index = static_cast<uint16_t>(v1);
+			pkt.amount = static_cast<int32_t>(v2);
+			if (string != 0) {
+				memcpy(pkt.name, string, sizeof(pkt.name));
+			}
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+		else {
+			hb::net::PacketNotifyGiveRefused pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			pkt.item_index = static_cast<uint16_t>(v1);
+			if (string != 0) {
+				memcpy(pkt.name, string, sizeof(pkt.name));
+			}
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+		break;
+
+	case Notify::GiveItemFinEraseItem:
+	{
+		hb::net::PacketNotifyGiveItemFinEraseItem pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v1);
+		pkt.amount = static_cast<int32_t>(v2);
+		if (string != 0) {
+			memcpy(pkt.name, string, sizeof(pkt.name));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::RepairAllPrices:
+	{
+		hb::net::PacketNotifyRepairAllPricesHeader header{};
+		header.header.msg_id = MsgId::Notify;
+		header.header.msg_type = msg_type;
+		int total = game.m_client_list[to_h]->total_item_repair;
+		if (total < 0) total = 0;
+		header.total = static_cast<int16_t>(total);
+
+		hb::net::PacketWriter writer;
+		writer.Reserve(sizeof(hb::net::PacketNotifyRepairAllPricesHeader) +
+			(total * sizeof(hb::net::PacketNotifyRepairAllPricesEntry)));
+		writer.AppendBytes(&header, sizeof(header));
+
+		for(int i = 0; i < total; i++) {
+			hb::net::PacketNotifyRepairAllPricesEntry entry{};
+			entry.index = static_cast<uint8_t>(game.m_client_list[to_h]->m_repair_all[i].index);
+			entry.price = static_cast<int16_t>(game.m_client_list[to_h]->m_repair_all[i].price);
+			writer.AppendBytes(&entry, sizeof(entry));
+		}
+
+		ret = game.m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+	}
+	break;
+
+	// v1 the equip position (no longer sent), v2 the slot.
+	case Notify::ItemReleased:
+	case Notify::ItemDurabilityEnd:
+	{
+		hb::net::PacketNotifyItemSlot pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.item_index = static_cast<uint16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	// The angel refusal: client network_messages_angels.cpp HandleAngelFailed (1 failed, 2 too few majestic points,
+	// 3 level too low).
+	case Notify::AngelFailed:
+	{
+		hb::net::PacketNotifyAngelFailed pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<int32_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	}
+
+	return ret;
+}
+
+int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
+{
+	int ret = 0;
+
+	switch (msg_type) {
+	case Notify::HeldenianCount:
+	{
+		hb::net::PacketNotifyHeldenianCount pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.aresden_tower_left = static_cast<int16_t>(v1);
+		pkt.elvine_tower_left = static_cast<int16_t>(v2);
+		pkt.aresden_flags = static_cast<int16_t>(v3);
+		pkt.elvine_flags = static_cast<int16_t>(v4);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::NoMoreAgriculture:
+	case Notify::AgricultureSkillLimit:
+	case Notify::AgricultureNoArea:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::SpawnEvent:
+	{
+		hb::net::PacketNotifySpawnEvent pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.monster_id = static_cast<uint8_t>(v3);
+		pkt.x = static_cast<int16_t>(v1);
+		pkt.y = static_cast<int16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::ApocGateOpen:
+	{
+		hb::net::PacketNotifyApocGateOpen pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.gate_x = static_cast<int32_t>(v1);
+		pkt.gate_y = static_cast<int32_t>(v2);
+		if (string != 0) {
+			memcpy(pkt.map_name, string, sizeof(pkt.map_name));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::AbaddonKilled:
+	{
+		hb::net::PacketNotifyAbaddonKilled pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		memcpy(pkt.killer_name, game.m_client_list[from_h]->m_char_name, sizeof(pkt.killer_name));
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::ApocForceRecallPlayers:
+	case Notify::ApocGateStartMsg:
+	case Notify::ApocGateEndMsg:
+	case Notify::NoRecall:
+	case Notify::TeleportApproved:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	// v1 the teleport_reject_reason: the teleport auth was refused.
+	case Notify::TeleportRejected:
+	{
+		hb::net::PacketNotifyTeleportRejected pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<uint8_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::ForceRecallTime:
+	{
+		hb::net::PacketNotifyForceRecallTime pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.seconds_left = static_cast<uint16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::Unknown0BE8:
+	case Notify::HeldenianTeleport:
+	case Notify::HeldenianEnd:
+	case Notify::ResurrectPlayer:
+	case Notify::SlateExp:
+	case Notify::SlateMana:
+	case Notify::SlateInvincible:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ChangePlayMode:
+	{
+		hb::net::PacketNotifyChangePlayMode pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		if (string != 0) {
+			memcpy(pkt.location, string, sizeof(pkt.location));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::LockedMap:
+	{
+		hb::net::PacketNotifyLockedMap pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.seconds_left = static_cast<int16_t>(v1);
+		if (string != 0) {
+			memcpy(pkt.map_name, string, sizeof(pkt.map_name));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::cannot_construct:
+	{
+		hb::net::PacketNotifyCannotConstruct pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.reason = static_cast<int16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+	case Notify::meteor_strike_coming:
+	{
+		hb::net::PacketNotifyMeteorStrikeComing pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.phase = static_cast<int16_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+	case Notify::MeteorStrikeHit:
+	case Notify::SpecialAbilityEnabled:
+	case Notify::ForceDisconn:
+	case Notify::QuestCompleted:
+	case Notify::QuestAborted:
+		if (msg_type == Notify::ForceDisconn) {
+			hb::net::PacketNotifyForceDisconn pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			pkt.seconds = static_cast<uint16_t>(v1);
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+		else {
+			// every sender passed 0, so the value is gone
+			hb::net::PacketNotifyEmpty pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+		break;
+
+	case Notify::EnergySphereCreated:
+	{
+		hb::net::PacketNotifyEnergySphereCreated pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.x = static_cast<int16_t>(v1);
+		pkt.y = static_cast<int16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+	case Notify::NotFlagSpot:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ConstructionPoint:
+	{
+		hb::net::PacketNotifyConstructionPoint pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.construction_point = static_cast<int16_t>(v1);
+		pkt.war_contribution = static_cast<int16_t>(v2);
+		pkt.notify_type = static_cast<int16_t>(v3);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::HeldenianStart:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::ServerShutdown:
+	{
+		hb::net::PacketNotifyServerShutdown pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.mode = static_cast<uint8_t>(v1);
+		pkt.seconds = static_cast<uint16_t>(v2);
+		if (string != nullptr)
+		{
+			std::strncpy(pkt.message, string, sizeof(pkt.message) - 1);
+			pkt.message[sizeof(pkt.message) - 1] = '\0';
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::WhetherChange:
+	{
+		hb::net::PacketNotifyWhetherChange pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.status = static_cast<uint8_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::EnergySphereGoalIn:
+	{
+		// v4 the carrier's resulting contribution, which the client sets
+		hb::net::PacketNotifyEnergySphereGoal pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.result = static_cast<int16_t>(v1);
+		pkt.side = static_cast<int16_t>(v2);
+		pkt.goal = static_cast<int16_t>(v3);
+		if (string != 0) {
+			memcpy(pkt.name, string, sizeof(pkt.name));
+		}
+		pkt.contribution = static_cast<int32_t>(v4);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::TimeChange:
+	{
+		hb::net::PacketNotifyTimeChange pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.sprite_alpha = static_cast<uint8_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::ToBeRecalled:
+	{
+		hb::net::PacketNotifyEmpty pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ShowMap:
+	{
+		hb::net::PacketNotifyShowMap pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.map_id = static_cast<uint16_t>(v1);
+		pkt.map_type = static_cast<uint16_t>(v2);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::ServerChange:
+	{
+		hb::net::PacketNotifyServerChange pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		memcpy(pkt.map_name, game.m_client_list[to_h]->m_map_name, sizeof(pkt.map_name));
+		memcpy(pkt.log_server_addr, game.m_login_listen_ip, sizeof(pkt.log_server_addr));
+		pkt.log_server_port = game.m_login_listen_port;
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	}
+
+	return ret;
+}
+
+int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
+{
+	int ret = 0;
+
+	switch (msg_type) {
+	case Notify::QuestCounter:
+	{
+		hb::net::PacketNotifyQuestCounter pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.current_count = static_cast<int32_t>(v1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	// Party: v1 the party_event, v2 its result. A member joining or leaving goes as PartyMember with the name, the
+	// member list (event 5, v3 names of CharNameLen bytes in string) as PartyMembers, the rest as Party.
+	case Notify::Party:
+		switch (v1) {
+		case party_event::member_joined:
+		case party_event::member_left:
+		{
+			hb::net::PacketNotifyPartyMember pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = Notify::PartyMember;
+			pkt.event = static_cast<uint8_t>(v1);
+			pkt.result = static_cast<uint8_t>(v2);
+			if (string != 0) {
+				std::memcpy(pkt.name, string, strnlen(string, sizeof(pkt.name) - 1));
+			}
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+			break;
+		}
+		case 5:
+		{
+			constexpr std::size_t name_size = hb::shared::limits::CharNameLen;
+			const uint8_t count = static_cast<uint8_t>(std::min<uint32_t>(v3, std::numeric_limits<uint8_t>::max()));
+			hb::net::PacketWriter writer;
+			writer.Reserve(sizeof(hb::net::PacketNotifyPartyMembers) + (count * name_size));
+
+			hb::net::PacketNotifyPartyMembers head{};
+			head.header.msg_id = MsgId::Notify;
+			head.header.msg_type = Notify::PartyMembers;
+			head.count = (string != 0) ? count : 0;
+			writer.AppendBytes(&head, sizeof(head));
+			if (head.count > 0) {
+				writer.AppendBytes(string, head.count * name_size);
+			}
+
+			ret = game.m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+			break;
+		}
+		default:
+		{
+			hb::net::PacketNotifyPartyResult pkt{};
+			pkt.header.msg_id = MsgId::Notify;
+			pkt.header.msg_type = msg_type;
+			pkt.event = static_cast<uint8_t>(v1);
+			pkt.result = static_cast<uint8_t>(v2);
+			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+			break;
+		}
+		}
+		break;
+
+	case Notify::QuestContents:
+	{
+		hb::net::PacketNotifyQuestContents pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.who = static_cast<int16_t>(v1);
+		pkt.quest_type = static_cast<int16_t>(v2);
+		pkt.contribution = static_cast<int16_t>(v3);
+		pkt.target_config_id = static_cast<int16_t>(v4);
+		pkt.target_count = static_cast<int16_t>(v5);
+		pkt.x = static_cast<int16_t>(v6);
+		pkt.y = static_cast<int16_t>(v7);
+		pkt.range = static_cast<int16_t>(v8);
+		pkt.is_completed = static_cast<int16_t>(v9);
+		if (string2 != 0) {
+			memcpy(pkt.target_name, string2, sizeof(pkt.target_name));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		break;
+	}
+
+	case Notify::NpcTalk:
+	{
+		hb::net::PacketNotifyNpcTalk pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		pkt.type = static_cast<int16_t>(v1);
+		pkt.response = static_cast<int16_t>(v2);
+		pkt.amount = static_cast<int16_t>(v3);
+		pkt.contribution = static_cast<int16_t>(v4);
+		pkt.target_config_id = static_cast<int16_t>(v5);
+		pkt.target_count = static_cast<int16_t>(v6);
+		pkt.x = static_cast<int16_t>(v7);
+		pkt.y = static_cast<int16_t>(v8);
+		pkt.range = static_cast<int16_t>(v9);
+		if (string != 0) {
+			memcpy(pkt.reward_name, string, sizeof(pkt.reward_name));
+		}
+		if (string2 != 0) {
+			memcpy(pkt.target_name, string2, sizeof(pkt.target_name));
+		}
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	case Notify::QueryJoinParty:
+	{
+		hb::net::PacketWriter writer;
+		writer.Reserve(sizeof(hb::net::PacketHeader) + 11);
+
+		auto* pkt = writer.Append<hb::net::PacketHeader>();
+		pkt->msg_id = MsgId::Notify;
+		pkt->msg_type = msg_type;
+
+		std::size_t name_len = 0;
+		if (string != 0) {
+			name_len = std::strlen(string);
+			if (name_len > 10) {
+				name_len = 10;
+			}
+			writer.AppendBytes(string, name_len);
+		}
+		writer.AppendBytes("", 1);
+		ret = game.m_client_list[to_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+		break;
+	}
+
+	case Notify::NoticeMsg:
+	{
+		char buf[sizeof(hb::net::PacketHeader) + 256]{};
+		auto* pkt = reinterpret_cast<hb::net::PacketNotifyNoticeMsg*>(buf);
+		pkt->header.msg_id = MsgId::Notify;
+		pkt->header.msg_type = msg_type;
+		std::size_t msg_len = 0;
+		if (string != 0) {
+			msg_len = std::strlen(string);
+			if (msg_len > 255) msg_len = 255;
+			memcpy(pkt->text, string, msg_len);
+		}
+		pkt->text[msg_len] = '\0';
+		ret = game.m_client_list[to_h]->m_socket->send_msg(buf,
+			static_cast<int>(sizeof(hb::net::PacketHeader) + msg_len + 1));
+		break;
+	}
+
+	case Notify::WhisperModeOn:
+	case Notify::WhisperModeOff:
+	case Notify::PlayerNotOnGame:
+	{
+		hb::net::PacketNotifyPlayerNotOnGame pkt{};
+		pkt.header.msg_id = MsgId::Notify;
+		pkt.header.msg_type = msg_type;
+		if (string != 0) {
+			memcpy(pkt.name, string, sizeof(pkt.name));
+		}
+		std::memset(pkt.filler, ' ', sizeof(pkt.filler));
+		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+	}
+	break;
+
+	}
+
+	return ret;
 }
 
 } // namespace hb::server::notify_sender

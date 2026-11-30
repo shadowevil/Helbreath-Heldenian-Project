@@ -34,4 +34,20 @@ void send_crusade_result(CGame& game, int to_h, int winner_side);
 /// <tags>crusade, contribution, notify</tags>
 void send_crusade_contribution(CGame& game, int to_h, int contribution);
 
+/// <summary>Sends the player-state notifies (hit points, stats, experience, skills, kills, modes) of send_notify_msg: one packet by msg_type, returning the socket result.</summary>
+/// <tags>notify, packet</tags>
+int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2);
+
+/// <summary>Sends the item, trade, crafting and slate notifies of send_notify_msg: one packet by msg_type, returning the socket result.</summary>
+/// <tags>notify, packet</tags>
+int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2);
+
+/// <summary>Sends the world, war, event and map notifies of send_notify_msg: one packet by msg_type, returning the socket result.</summary>
+/// <tags>notify, packet</tags>
+int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2);
+
+/// <summary>Sends the party, quest, chat and NPC-talk notifies of send_notify_msg: one packet by msg_type, returning the socket result.</summary>
+/// <tags>notify, packet</tags>
+int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2);
+
 } // namespace hb::server::notify_sender
