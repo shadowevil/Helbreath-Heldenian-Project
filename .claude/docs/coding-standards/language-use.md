@@ -220,6 +220,7 @@ The PascalCase struct name is **only** for packed protocol structures. All other
 ## Strings (d-089)
 
 - Own text in `std::string`; pass it as `std::string_view` (or `const std::string&` where a NUL-terminated string is needed by an API).
-- No `strcpy`, `strncpy`, `strcat`, `sprintf`, `snprintf`, `strtok`, `strlen`, `strcmp` or `memcpy`/`memset` on text: use `std::string` members, `std::format`, `std::string_view::find`/`substr`, `std::from_chars`/`std::to_chars`.
+- No `strcpy`, `strncpy`, `strcat`, `sprintf`, `snprintf` / `std::snprintf`, `strtok`, `strlen`, `strcmp` or `memcpy` on text: use `std::string` members, `std::format`, `std::string_view::find`/`substr`, `std::from_chars`/`std::to_chars`.
+- No `memset`, `ZeroMemory`, `SecureZeroMemory` or `bzero` on anything: initialise with `{}` or default member initialisers, reset with `x = {}` or `std::fill`, clear strings with `.clear()`.
 - No shared scratch buffers or generic message holders (`m_msg`, `m_temp`, a global `char buf[...]`): build the text where it is used.
 - Exception: fixed `char` arrays in packed wire structs (d-081) and on-disk records. Convert at the boundary: `std::string(field, strnlen(field, sizeof(field)))` in, a bounded copy out.

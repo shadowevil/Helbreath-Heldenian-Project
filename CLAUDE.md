@@ -50,7 +50,7 @@ Client and server build and run on Windows and Linux. **All new code (client, se
 - **Use `string_compat.h`** (`strtok_s` -> `strtok_r`, `_stricmp` -> `strcasecmp`).
 - **Headers include what they use** (GCC is stricter: `<cstddef>` for `size_t`).
 - **Case-sensitive filenames:** `#include` matches the file on disk; `staged/shared/mapdata/` must be lowercase.
-- **Text is `std::string`/`std::string_view`, never raw `char*`/`char[]`; no C string functions; no shared message buffers like `m_msg`** (d-089; wire structs excepted).
+- **Text is `std::string`/`std::string_view`, never raw `char*`/`char[]`; no C string functions (`std::snprintf` included); no `memset`/`ZeroMemory`; no shared message buffers like `m_msg`** (d-089; wire structs excepted).
 
 ## Versioning
 

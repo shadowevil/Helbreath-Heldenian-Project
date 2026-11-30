@@ -10,7 +10,7 @@
 - d-021 Phase R naming choices: acronyms, interface `I`, deferred data, kept names. Before renaming a file or type.
 - d-080 No banner or tombstone comments; descriptions as `/// <summary>` XML doc comments. Before writing or cleaning comments.
 - d-081 Wire structs: PascalCase struct names, snake_case fields (not Hungarian). Before adding a packet struct.
-- d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers. Before writing or touching any text handling.
+- d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers; no snprintf, memset or ZeroMemory. Before writing or touching any text handling.
 
 ## d-009 Files and folders are snake_case
 
@@ -65,4 +65,5 @@
 - Date: 2026-11-29.
 - Quote: "all raw char values should move to string views or strings. Any C style string manipulation should move to modern string manipulation. We also want to avoid global string values such as m_msg and any other globally used generic message holder" (said while the CMsg classes were being removed, HH-0329).
 - Decided: text is held as `std::string` (owning) or `std::string_view` (non-owning), not `char*` or `char[]`. C string manipulation (`strcpy`, `strcat`, `sprintf`, `strtok`, `strlen`, `memcpy`/`memset` on text and the like) moves to `std::string` operations, `std::format` and `std::string_view`. No member or global acts as a shared scratch or generic message holder (`m_msg` and the like): text is built where it is used and passed as a value or view. Exception: fixed-size `char` fields inside packed wire structs (d-081) and on-disk records stay as they are; code copies them into and out of strings at the boundary.
+- Refined the same day: "Also std::snprintf - and no memsets or ZeroMemory type functions". `std::snprintf` is a C string function too (use `std::format`), and no `memset`, `ZeroMemory`, `SecureZeroMemory`, `bzero` or similar is used for any object, text or not: initialise with `{}` / default member initialisers, reset with `= {}` or `.fill()`/`std::fill`, and clear strings with `.clear()`.
 - Recorded in: HH-0329, HH-0332.
