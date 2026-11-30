@@ -4,7 +4,6 @@
 #include "log.h"
 #include "string_compat.h"
 
-extern char G_cTxt[120];
 
 PartyManager::PartyManager(class CGame* game)
 {

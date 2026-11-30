@@ -22,7 +22,6 @@ using namespace hb::shared::direction;
 namespace sock = hb::shared::net::socket;
 using namespace hb::server::skill;
 
-extern char G_cTxt[512];
 extern char G_cData50000[50000];
 
 static char _tmp_cCorpseX[] = { 0,  1, 1, 1, 0, -1, -1, -1, 0, 0, 0, 0 };
@@ -400,17 +399,6 @@ void SkillManager::use_skill_handler(int client_h, int v1)
 	if ((v1 < 0) || (v1 >= hb::shared::limits::MaxSkillType)) return;
 	if (m_game->m_skill_config_list[v1] == 0) return;
 	if (m_game->m_client_list[client_h]->m_skill_using_status[v1]) return;
-
-	/*
-	if (v1 != 19) {
-		m_game->m_client_list[client_h]->m_abuse_count++;
-		if ((m_game->m_client_list[client_h]->m_abuse_count % 30) == 0) {
-			std::snprintf(G_cTxt, sizeof(G_cTxt), "(!) ÇØÅ· ¿ëÀÇÀÚ(%s) Skill(%d) Tries(%d)",m_game->m_client_list[client_h]->m_char_name,
-																	   v1, m_game->m_client_list[client_h]->m_abuse_count);
-			PutLogFileList(G_cTxt);
-		}
-	}
-	*/
 
 	player_skill_level = m_game->m_client_list[client_h]->m_skill_mastery[v1];
 	result = m_game->dice(1, 100);

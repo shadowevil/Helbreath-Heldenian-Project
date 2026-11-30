@@ -16,7 +16,6 @@ using namespace hb::server::config;
 using namespace hb::shared::item;
 namespace sock = hb::shared::net::socket;
 
-extern char G_cTxt[512];
 
 void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 {

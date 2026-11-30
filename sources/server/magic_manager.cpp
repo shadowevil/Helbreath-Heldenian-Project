@@ -37,7 +37,6 @@ namespace hp_cause = hb::server::action::hp_cause;
 using namespace hb::server::npc;
 using namespace hb::server::skill;
 
-extern char G_cTxt[512];
 extern char G_cData50000[50000];
 
 static int _tmp_iMCProb[] = { 0, 300, 250, 200, 150, 100, 80, 70, 60, 50, 40 };

@@ -30,7 +30,6 @@ namespace saction = hb::server::action; // the NPC front door: npc_move, npc_att
 
 using namespace hb::shared::item;
 
-extern char G_cTxt[512];
 extern char _tmp_cTmpDirX[9];
 extern char _tmp_cTmpDirY[9];
 extern int ITEMSPREAD_FIEXD_COORD[25][2];
@@ -1014,7 +1013,6 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
         if (type == 87 || type == 89) {
             if (entity->m_side == 1) {
                 m_game->m_heldenian_aresden_left_tower--;
-                std::snprintf(G_cTxt, sizeof(G_cTxt), "Aresden Tower Broken, Left TOWER %d", m_game->m_heldenian_aresden_left_tower);
             }
             else if (entity->m_side == 2) {
                 m_game->m_heldenian_elvine_left_tower--;
@@ -3533,7 +3531,6 @@ void CEntityManager::process_random_spawns(int map_index)
 									case 6: result = 60; break;
 								}
 							}
-							sprintf(G_cTxt, "(!) Mob-Event Map(%s)[%d (%d,%d)]", m_map_list[i]->m_name, result, pX, pY);
 						}
 						break;
 

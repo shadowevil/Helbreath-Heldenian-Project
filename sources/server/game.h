@@ -854,8 +854,5 @@ public:
 	
 	void get_angel_handler(int client_h, char* data, size_t msg_size);
 
-	void request_enchant_upgrade_handler(int client, uint32_t type, uint32_t lvl, int enchant_type);
-	int get_required_level_for_upgrade(uint32_t value);
-
 
 };

@@ -31,7 +31,6 @@ using namespace hb::shared::item;
 using namespace hb::server::config;
 namespace sock = hb::shared::net::socket;
 extern char	G_cData50000[50000];
-extern char G_cTxt[512];
 extern class CGame* G_pGame;
 
 static void LowercaseInPlace(char* buf, size_t len)

@@ -594,3 +594,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - The Santa Costumes and the Crafting Vessel are sold only in December; the months are a live server.json setting, shops.seasonal_stock (HH-0325).
 - Server notice messages are held as strings; the old CMsg class is gone (HH-0330).
 - The client CMsg chat and message class is gone; chat and the Text dialog hold their lines as strings (HH-0331).
+- Server game.cpp: 486 lines of commented-out code and two never-defined declarations removed (HH-0357).
+- The server's shared G_cTxt text buffer is gone; the resurrection-hack warning logs its own message (HH-0338).

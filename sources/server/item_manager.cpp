@@ -52,7 +52,6 @@ namespace hp_cause = hb::server::action::hp_cause;
 using namespace hb::server::npc;
 using namespace hb::server::skill;
 
-extern char G_cTxt[512];
 extern char G_cData50000[50000];
 
 static std::string format_item_info(CItem* item)

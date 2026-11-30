@@ -7,7 +7,6 @@ using namespace hb::shared::item;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
 
-extern char G_cTxt[512];
 
 
 CClient::CClient(asio::io_context& ctx)

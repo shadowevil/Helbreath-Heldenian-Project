@@ -91,7 +91,6 @@ using namespace hb::shared::item;
 
 class CDebugWindow* DbgWnd;
 
-extern char G_cTxt[512];
 extern char	G_cData50000[50000];
 
 
@@ -1306,57 +1305,6 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 	if ((sX != m_client_list[client_h]->m_x) || (sY != m_client_list[client_h]->m_y)) return 2;
 
 	time = GameClock::GetTimeMS();
-	/*m_client_list[client_h]->m_last_action_time = time;
-	if (move_type == 2) {
-		if (m_client_list[client_h]->m_recent_walk_time > time) {
-			m_client_list[client_h]->m_recent_walk_time = time;
-			if (m_client_list[client_h]->m_v1 < 1) {
-				if (m_client_list[client_h]->m_recent_walk_time < time) {
-					m_client_list[client_h]->m_v1++;
-				}
-				else {
-					is_blocked = true;
-					m_client_list[client_h]->m_v1 = 0;
-				}
-			}
-		m_client_list[client_h]->m_recent_walk_time = time;
-		}
-		if (is_blocked == false) m_client_list[client_h]->m_move_msg_recv_count++;
-		if (m_client_list[client_h]->m_move_msg_recv_count >= 3) {
-			if (m_client_list[client_h]->m_move_last_action_time != 0) {
-				if ((time - m_client_list[client_h]->m_move_last_action_time) < (590)) {
-					is_blocked = true;
-				}
-			}
-			m_client_list[client_h]->m_move_last_action_time = time;
-			m_client_list[client_h]->m_move_msg_recv_count = 0;
-		}
-	}
-	else if (move_type == 1) {
-		if (m_client_list[client_h]->m_recent_run_time > time) {
-			m_client_list[client_h]->m_recent_run_time = time;
-			if (m_client_list[client_h]->m_v1 < 1) {
-				if (m_client_list[client_h]->m_recent_run_time < time) {
-					m_client_list[client_h]->m_v1++;
-				}
-				else {
-					is_blocked = true;
-					m_client_list[client_h]->m_v1 = 0;
-				}
-			}
-		m_client_list[client_h]->m_recent_run_time = time;
-		}
-		if (is_blocked == false) m_client_list[client_h]->m_run_msg_recv_count++;
-		if (m_client_list[client_h]->m_run_msg_recv_count >= 3) {
-			if (m_client_list[client_h]->m_run_last_action_time != 0) {
-				if ((time - m_client_list[client_h]->m_run_last_action_time) < (290)) {
-					is_blocked = true;
-				}
-			}
-			m_client_list[client_h]->m_run_last_action_time	= time;
-			m_client_list[client_h]->m_run_msg_recv_count = 0;
-		}
-	}*/
 
 	int st_x, st_y;
 	if (m_map_list[m_client_list[client_h]->m_map_index] != 0) {
@@ -1561,8 +1509,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	for(int i = 1; i < MaxClients; i++)
 		if ((m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
 			if (memcmp(m_client_list[i]->m_account_password, account_password, 10) == 0) {
-				sprintf(G_cTxt, "<%d> Duplicate account player! Deleted with data save : CharName(%s) AccntName(%s) IP(%s)", i, m_client_list[i]->m_char_name, m_client_list[i]->m_account_name, m_client_list[i]->m_ip_address);
-				hb::logger::log("{}", G_cTxt);
+				hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, m_client_list[i]->m_char_name, m_client_list[i]->m_account_name, m_client_list[i]->m_ip_address);
 				delete_client(i, true, true, false);
 			}
 			else {
@@ -1578,8 +1525,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 	for(int i = 1; i < MaxClients; i++)
 		if ((m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(m_client_list[i]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1) == 0)) {
 			if (memcmp(m_client_list[i]->m_account_password, account_password, 10) == 0) {
-				sprintf(G_cTxt, "<%d> Duplicate player! Deleted with data save : CharName(%s) IP(%s)", i, m_client_list[i]->m_char_name, m_client_list[i]->m_ip_address);
-				hb::logger::log("{}", G_cTxt);
+				hb::logger::log("<{}> Duplicate player! Deleted with data save : CharName({}) IP({})", i, m_client_list[i]->m_char_name, m_client_list[i]->m_ip_address);
 				delete_client(i, true, true, false);
 			}
 			else {
@@ -1866,8 +1812,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 
 	for(int i = 0; i < total_item_a; i++) {
 		if (m_client_list[client_h]->m_item_list[i] == 0) {
-			sprintf(G_cTxt, "request_init_data_handler error: Client(%s) Item(%d)", m_client_list[client_h]->m_char_name, i);
-			hb::logger::log<log_channel::events>("{}", G_cTxt);
+			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Item({})", m_client_list[client_h]->m_char_name, i);
 
 			delete_client(client_h, false, true);
 			return;
@@ -1887,8 +1832,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 
 	for(int i = 0; i < total_item_b; i++) {
 		if (m_client_list[client_h]->m_item_in_bank_list[i] == 0) {
-			sprintf(G_cTxt, "request_init_data_handler error: Client(%s) Bank-Item(%d)", m_client_list[client_h]->m_char_name, i);
-			hb::logger::log<log_channel::events>("{}", G_cTxt);
+			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Bank-Item({})", m_client_list[client_h]->m_char_name, i);
 
 			delete_client(client_h, false, true);
 			return;
@@ -2053,11 +1997,6 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		}
 	}
 
-	/*if ((m_client_list[client_h]->m_time_left_force_recall > 0) &&
-		(m_client_list[client_h]->m_is_war_location )) {
-		send_notify_msg(0, client_h, Notify::ForceRecallTime, m_client_list[client_h]->m_time_left_force_recall, 0, 0, 0);
-	}*/
-
 	send_notify_msg(0, client_h, Notify::SafeAttackMode, 0, 0, 0, 0);
 	send_notify_msg(0, client_h, Notify::DownSkillIndexSet, m_client_list[client_h]->m_down_skill_index, 0, 0, 0);
 
@@ -2125,8 +2064,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	}
 
 	if (memcmp(m_client_list[client_h]->m_map_name, "fightzone", 9) == 0) {
-		sprintf(G_cTxt, "Char(%s)-Enter(%s)", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
-		hb::logger::log<log_channel::log_events>("{}", G_cTxt);
+		hb::logger::log<log_channel::log_events>("Char({})-Enter({})", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
 	}
 
 	if (m_is_heldenian_mode) send_notify_msg(0, client_h, Notify::HeldenianTeleport, 0, 0, 0, 0, 0);
@@ -3026,14 +2964,6 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 
 			tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * m_map_list[m_client_list[client_h]->m_map_index]->m_size_x);
 
-			//If player not same side and is invied (Beholder Hack)
-			/*if ((m_client_list[tile->m_owner] != 0) && (tile->m_owner != client_h))
-				if ((m_client_list[tile->m_owner]->m_side != 0) &&
-					(m_client_list[tile->m_owner]->m_side != m_client_list[client_h]->m_side) &&
-					(m_client_list[tile->m_owner]->m_status.invisibility)) {
-					continue;
-				}*/
-
 			if ((tile->m_owner != 0) || (tile->m_dead_owner != 0) ||
 				(tile->m_item[0] != 0) || (tile->m_dynamic_object_type != 0)) {
 				tile_exists++;
@@ -3046,7 +2976,6 @@ int CGame::compose_init_map_data(short sX, short sY, int client_h, char* data)
 								ucHeader = ucHeader | 0x01;
 						}
 						else {
-							std::snprintf(G_cTxt, sizeof(G_cTxt), "empty player handle: %d", tile->m_owner);
 							tile->m_owner = 0;
 						}
 					}
@@ -3397,15 +3326,6 @@ int CGame::compose_move_map_data(short sX, short sY, int client_h, direction dir
 
 		tile = (class CTile*)(m_map_list[m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * m_map_list[m_client_list[client_h]->m_map_index]->m_size_x);
 
-		//If player not same side and is invied (Beholder Hack)
-		// there is another person on the tiles, and the owner is not the player
-		/*if ((m_client_list[tile->m_owner] != 0) && (tile->m_owner != client_h))
-			if ((m_client_list[tile->m_owner]->m_side != 0) &&
-				(m_client_list[tile->m_owner]->m_side != m_client_list[client_h]->m_side) &&
-				(m_client_list[tile->m_owner]->m_status.invisibility)) {
-				continue;
-			}*/
-
 		if ((tile->m_owner != 0) || (tile->m_dead_owner != 0) ||
 			(tile->m_item[0] != 0) || (tile->m_dynamic_object_type != 0)) {
 
@@ -3553,19 +3473,6 @@ void CGame::check_client_response_time()
 	uint32_t time;
 	short item_index;
 	static uint32_t s_dwLastIdleLog = 0;
-
-	   /*
-	   SysTime = hb::time::local_time::now();
-	   switch (SysTime.day_of_week) {
-	   case 1:	war_period = 30; break;
-	   case 2:	war_period = 30; break;
-	   case 3:	war_period = 60; break;
-	   case 4:	war_period = 60*2;  break;
-	   case 5:	war_period = 60*5;  break;
-	   case 6:	war_period = 60*10; break;
-	   case 0:	war_period = 60*20; break;
-	   }
-	   */
 
 	time = GameClock::GetTimeMS();
 
@@ -3767,27 +3674,6 @@ void CGame::check_client_response_time()
 				{
 					request_teleport_handler(i, "1   ");
 				}
-
-				/*
-				if (m_client_list[i] == 0) break;
-				if (((memcmp(m_client_list[i]->m_location, "aresden",7) == 0) || (memcmp(m_client_list[i]->m_location, "elvine",6) == 0)) ) {
-					mapside = get_map_location_side(m_map_list[m_client_list[i]->m_map_index]->m_name);
-					if (mapside > 3) mapside2 = mapside - 2;
-					else mapside2 = mapside;
-
-					if ((m_client_list[i]->m_side != mapside2) && (mapside != 0)) {
-						if ((mapside <= 2)) {
-							if (m_client_list[i]->m_side != 0) {
-								m_client_list[i]->m_war_begin_time = GameClock::GetTimeMS();
-								m_client_list[i]->m_is_war_location = true;
-								m_client_list[i]->m_time_left_force_recall = 1;
-
-								request_teleport_handler(i, "1   ");
-								send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-							}
-						}
-					}
-				}*/
 
 				if (m_client_list[i] == 0) break;
 				if (((memcmp(m_client_list[i]->m_location, "arehunter", 9) == 0) || (memcmp(m_client_list[i]->m_location, "elvhunter", 9) == 0)) &&
@@ -5343,16 +5229,6 @@ void CGame::msg_process()
 			break;
 
 			default:
-				if (m_client_list[client_h] != 0)  // Snoopy: Anti-crash check !
-				{
-					std::snprintf(G_cTxt, sizeof(G_cTxt), "Unknown message received: (0x%.8X) PC(%s) - (Delayed). \tIP(%s)"
-						, header->msg_id
-						, m_client_list[client_h]->m_char_name
-						, m_client_list[client_h]->m_ip_address);
-				}
-				else
-				{
-				}
 				hb::logger::warn<log_channel::security>("Unknown message: 0x{:X} (no player)", header->msg_id);
 				hb::logger::warn<log_channel::security>("{}", m_msg_buffer);
 				break;
@@ -10742,7 +10618,6 @@ void CGame::show_version(int client_h)
 void CGame::request_resurrect_player(int client_h, bool resurrect)
 {
 	short sX, sY;
-	char buff[100];
 
 	if (m_client_list[client_h] == 0) return;
 
@@ -10757,8 +10632,7 @@ void CGame::request_resurrect_player(int client_h, bool resurrect)
 	if (m_client_list[client_h]->m_is_being_resurrected == false) {
 		try
 		{
-			std::snprintf(buff, sizeof(buff), "(!!!) Player(%s) Tried To Use Resurrection Hack", m_client_list[client_h]->m_char_name);
-			hb::logger::warn<log_channel::security>("{}", G_cTxt);
+			hb::logger::warn<log_channel::security>("(!!!) Player({}) Tried To Use Resurrection Hack", m_client_list[client_h]->m_char_name);
 			delete_client(client_h, true, true, true, true);
 		}
 		catch (...)
@@ -11167,20 +11041,6 @@ void CGame::show_client_msg(int client_h, char* pMsg)
 	m_client_list[client_h]->m_socket->send_msg(temp, msg_size + 1 + sizeof(hb::net::PacketChatRelayHeader));
 }
 
-/*
-at the end of client connection have a true switch
-at the start of client move handler check if the switch is true
-if it is not true add 1 warning, if the warning reaches 3
-delete client and log him, if the true switch
-*/
-
-/*void CGame::OpenApocalypseGate(int client_h)
-{
-	if (m_client_list[client_h] == 0) return;
-
-	send_notify_msg(0, client_h, Notify::ApocGateOpen, 95, 31, 0, m_client_list[client_h]->m_map_name);
-}*/
-
 void CGame::global_update_configs(char config_type)
 {
 	local_update_configs(config_type);
@@ -11303,26 +11163,6 @@ void CGame::reload_color_palette()
 	load_color_palette(configDb, m_color_palette);
 	compute_color_palette_hash();
 }
-
-/*void CGame::ApocalypseStarter()
-{
- hb::time::local_time SysTime{};
- 
-
-	if (m_is_apocalypse_mode ) return;
-	if (m_is_apocalypse_starter == false) return;
-
-	SysTime = hb::time::local_time::now();
-
-	for(int i = 0; i < MaxApocalypse; i++)
-	if	((m_apocalypse_schedule_start[i].day == SysTime.day_of_week) &&
-		(m_apocalypse_schedule_start[i].hour == SysTime.hour) &&
-		(m_apocalypse_schedule_start[i].minute == SysTime.minute)) {
-			PutLogList("(!) Automated apocalypse is initiated!");
-			GlobalStartApocalypseMode();
-			return;
-	}
-}*/
 
 // Party Code
 void CGame::request_create_party_handler(int client_h)
@@ -11869,220 +11709,6 @@ void CGame::party_operation(char* data)
 	}
 }
 
-/*void CGame::CalculateEnduranceDecrement(short target_h, short attacker_h, char target_type, int armor_type)
-{
- short item_index;
- int down_value = 1, hammer_chance = 100;
-
-	if (m_client_list[target_h] == 0) return;
-
-	if ((target_type == hb::shared::owner_class::Player) && (m_client_list[attacker_h] != 0 )) {
-		if ((target_type == hb::shared::owner_class::Player) && (m_client_list[target_h]->m_side != m_client_list[attacker_h]->m_side)) {
-			switch (m_client_list[attacker_h]->m_using_weapon_skill) {
-				case 14:
-					if (m_client_list[attacker_h]->get_equipped_weapon_class() == hb::shared::item::weapon_class::hammer) {
-						item_index = m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-						if ((item_index != -1) && (m_client_list[attacker_h]->m_item_list[item_index] != 0)) {
-							if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 761) { // BattleHammer
-								down_value = 30;
-								break;
-							}
-							if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 762) { // GiantBattleHammer
-								down_value = 35;
-								break;
-							}
-							if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 843) { // BarbarianHammer
-								down_value = 30;
-								break;
-							}
-							if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 745) { // BarbarianHammer
-								down_value = 30;
-								break;
-							}
-						}
-					}
-					else {
-						down_value = 20; break;
-					}
-				case 10: down_value = 3; break;
-				default: down_value = 1; break;
-				}
-
-				if (m_client_list[target_h]->m_is_special_ability_enabled ) {
-					switch (m_client_list[target_h]->m_special_ability_type)
-						case 52: down_value = 0; hammer_chance = 0;
-				}
-			}
-		}
-
-		if ((m_client_list[target_h]->m_side != 0) && (m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability > 0)) {
-				m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability -= down_value;
-		}
-
-		if ((m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability <= 0) || (m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability > 64000)) {
-			m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability = 0;
-			send_notify_msg(0, target_h, Notify::ItemDurabilityEnd, m_client_list[target_h]->m_item_list[armor_type]->m_equip_pos, armor_type, 0, 0);
-			m_item_manager->release_item_handler(target_h, armor_type, true);
-			return;
-		}
-
-	/*try
-	{
-		if (m_client_list[attacker_h] != 0) {
-			if (target_type == hb::shared::owner_class::Player) {
-				item_index = m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-				if ((item_index != -1) && (m_client_list[attacker_h]->m_item_list[item_index] != 0)) {
-					if ((m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 617) || (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 618) || (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 619) || (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 873) || (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 874) || (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 75) || (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 76)) {
-						m_client_list[attacker_h]->m_using_weapon_skill = 6;
-						return;
-					}
-				}
-			}
-		}*/
-
-		/*if (m_client_list[attacker_h] != 0) {
-		if (target_type == hb::shared::owner_class::Player) {
-		if ((m_client_list[attacker_h]->m_using_weapon_skill == 14) && (hammer_chance == 100)) {
-			if (m_client_list[target_h]->m_item_list[armor_type]->m_durability < 2000) {
-				hammer_chance = dice(6, (m_client_list[target_h]->m_item_list[armor_type]->m_durability - m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability));
-			}
-			else {
-				hammer_chance = dice(4, (m_client_list[target_h]->m_item_list[armor_type]->m_durability - m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability));
-			}
-
-			if (m_client_list[attacker_h]->get_equipped_weapon_class() == hb::shared::item::weapon_class::hammer) {
-				item_index = m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-				if ((item_index != -1) && (m_client_list[attacker_h]->m_item_list[item_index] != 0)) {
-					if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 761) { // BattleHammer
-						hammer_chance = hammer_chance/2;
-					}
-					if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 762) { // GiantBattleHammer
-						hammer_chance = ((hammer_chance*10)/9);
-					}
-					if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 843) { // GiantBattleHammer
-						hammer_chance = ((hammer_chance*10)/9);
-					}
-					if (m_client_list[attacker_h]->m_item_list[item_index]->m_id_num == 745) { // GiantBattleHammer
-						hammer_chance = ((hammer_chance*10)/9);
-					}
-				}
-			}
-			if ((m_client_list[target_h]->m_item_list[armor_type]->m_id_num == 622) || (m_client_list[target_h]->m_item_list[armor_type]->m_id_num == 621)) {
-				hammer_chance = 0;
-			}
-			if (m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability < hammer_chance) {
-				std::snprintf(G_cTxt, sizeof(G_cTxt), "(hammer_chance (%d), target armor endurance (%d)!", hammer_chance, m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability);
-				PutLogList(G_cTxt);
-				m_item_manager->release_item_handler(target_h, armor_type, true);
-				send_notify_msg(0, target_h, Notify::ItemReleased, m_client_list[target_h]->m_item_list[armor_type]->m_equip_pos, armor_type, 0, 0);
-				return;
-			}
-		}
-		}
-		}
-	{
-
-	}
-}*/
-
-
-
-
-
-
-
-/*
-void CGame::StormBringer(int client_h, short dX, short dY)
-{
-	char owner_type;
-	short owner, appr2, attacker_weapon;
-	int  damage, temp, v1, v2, v3;
-
-
-	if (m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)] != -1) {
-		m_map_list[m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
-
-		temp = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
-		appr2 = (short)((m_client_list[client_h]->m_appearance.is_walking) >> 12);
-
-		if (m_client_list[client_h]->m_item_list[temp]->m_id_num == hb::shared::item::ItemId::StormBringer){
-
-			switch (owner_type) {
-			case hb::shared::owner_class::Player:
-				if (appr2 != 0) {
-					v1 = m_client_list[client_h]->m_attack_dice_throw_l;
-					v2 = m_client_list[client_h]->m_attack_dice_range_l;
-					v3 = m_client_list[client_h]->m_attack_bonus_l;
-
-					if (m_client_list[client_h]->m_magic_effect_status[ hb::shared::magic::Berserk ] != 0){
-						damage = dice(v1*2,v2*2)+v3;
-					}
-					else{
-						damage = dice(v1,v2)+v3;
-					}
-
-					// This kill bypasses client_killed_handler (3.82), so it emits no killed event.
-					health::apply_delta(*this, health::player(owner), -damage, health::player(client_h), hp_cause::weapon_special);
-					if (m_client_list[owner]->m_hp <= 0){
-						attacker_weapon = 1;
-						health::set(*this, health::player(owner), 0, hp_cause::death);
-
-						m_client_list[owner]->m_is_killed = true;
-						m_client_list[owner]->m_last_damage = damage;
-						send_notify_msg(0, owner, Notify::Hp, 0, 0, 0, 0);
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Player, Type::Dying, damage, attacker_weapon, 0);
-						m_map_list[m_client_list[owner]->m_map_index]->clear_owner(14, owner, hb::shared::owner_class::Player, m_client_list[owner]->m_x, m_client_list[owner]->m_y);
-						m_map_list[m_client_list[owner]->m_map_index]->set_dead_owner(owner, hb::shared::owner_class::Player, m_client_list[owner]->m_x, m_client_list[owner]->m_y);
-					}
-					else{
-						send_notify_msg(0, owner, Notify::Hp, 0, 0, 0, 0);
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
-					}
-				}
-				break;
-
-			case hb::shared::owner_class::Npc:
-				if (appr2 != 0) {
-					if (m_npc_list[owner]->m_size == 0){
-						v1 = m_client_list[client_h]->m_attack_dice_throw_sm;
-						v2 = m_client_list[client_h]->m_attack_dice_range_sm;
-						v3 = m_client_list[client_h]->m_attack_bonus_sm;
-					}
-					else if (m_npc_list[owner]->m_size == 1){
-						v1 = m_client_list[client_h]->m_attack_dice_throw_l;
-						v2 = m_client_list[client_h]->m_attack_dice_range_l;
-						v3 = m_client_list[client_h]->m_attack_bonus_l;
-					}
-
-					if (m_client_list[client_h]->m_magic_effect_status[ hb::shared::magic::Berserk ] != 0){
-						damage = dice(v1*2,v2*2)+v3;
-					}
-					else{
-						damage = dice(v1,v2)+v3;
-					}
-
-					health::apply_delta(*this, health::npc(owner), -damage, health::player(client_h), hp_cause::weapon_special);
-					if (m_npc_list[owner]->m_hp <= 0){
-						attacker_weapon = 1;
-						health::set(*this, health::npc(owner), 0, hp_cause::death);
-
-						m_npc_list[owner]->m_behavior_turn_count = 0;
-						m_npc_list[owner]->m_behavior = Behavior::Dead;
-						m_npc_list[owner]->m_dead_time = GameClock::GetTimeMS();
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Npc, Type::Dying, damage, attacker_weapon, 0);
-						m_map_list[m_npc_list[owner]->m_map_index]->clear_owner(10, owner, hb::shared::owner_class::Npc, m_npc_list[owner]->m_x, m_npc_list[owner]->m_y);
-						m_map_list[m_npc_list[owner]->m_map_index]->set_dead_owner(owner, hb::shared::owner_class::Npc, m_npc_list[owner]->m_x, m_npc_list[owner]->m_y);
-					}
-					else{
-						send_event_to_near_client_type_a(owner, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
-					}
-				}
-				break;
-			}
-		}
-	}
-}*/
-
 bool CGame::check_character_data(int client_h)
 {
 	
@@ -12305,137 +11931,6 @@ void CGame::lotery_handler(int client_h)
 	}
 
 }
-
-/*void CGame::GetAngelMantleHandler(int client_h,int item_id,char * string)
-{
- int   i, num, ret, erase_req;
- char  * cp, data[256], item_name[hb::shared::limits::ItemNameLen];
- CItem * item;
- uint32_t * dwp;
- short * sp;
- uint16_t  * wp;
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_gizon_item_upgrade_left < 5) return;
-	if (m_client_list[client_h]->m_side == 0) return;
-	if (m_item_manager->get_item_space_left(client_h) == 0) {
-		m_item_manager->send_item_notify_msg(client_h,	Notify::CannotCarryMoreItem, 0, 0);
-		return;
-	}
-
-	if (m_item_config_list[item_id] == 0)  return;
-
-	switch(item_id) {
-	case 908: //AngelicPendant(STR)
-	case 909: //AngelicPendant(DEX)
-		case 910: //AngelicPendant(INT)
-		case 911: //AngelicPendant(MAG)
-		if(m_client_list[client_h]->m_gizon_item_upgrade_left<5) return;
-		m_client_list[client_h]->m_gizon_item_upgrade_left -= 5;
-		break;
-
-  default:
-	 return;
-	 break;
-  }
-
-  std::memset(item_name, 0, sizeof(item_name));
-  memcpy(item_name,m_item_config_list[item_id]->m_name, hb::shared::limits::ItemNameLen - 1);
-
-  num = 1;
-  for(int i = 1; i <= num; i++)
-  {
-	 item = new CItem;
-	 if (m_item_manager->init_item_attr(item, item_name) == false)
-	 {
-		delete item;
-	 }
-	 else {
-
-		if (m_item_manager->add_client_item_list(client_h, item, &erase_req) ) {
-		   if (m_client_list[client_h]->m_cur_weight_load < 0) m_client_list[client_h]->m_cur_weight_load = 0;
-
-		   std::snprintf(G_cTxt, sizeof(G_cTxt), "(*) get Angel : Char(%s) Player-Majestic-Points(%d) Angel Obtained(%s)", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_gizon_item_upgrade_left, item_name);
-		   PutLogFileList(G_cTxt);
-
-		   item->set_touch_effect_type(TouchEffectType::UniqueOwner);
-		   item->m_instance.touch_effect_value1 = m_client_list[client_h]->m_char_id_num1;
-		   item->m_instance.touch_effect_value2 = m_client_list[client_h]->m_char_id_num2;
-		   item->m_instance.touch_effect_value3 = m_client_list[client_h]->m_char_id_num3;
-
-		   ret = m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
-
-		   if (erase_req == 1) delete item;
-
-		   calc_total_weight(client_h);
-
-		   switch (ret) {
-		   case sock::Event::QueueFull:
-		   case sock::Event::SocketError:
-		   case sock::Event::CriticalError:
-		   case sock::Event::SocketClosed:
-			  delete_client(client_h, true, true);
-			  return;
-		   }
-
-		   send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
-		}
-		else
-		{
-		   delete item;
-
-		   calc_total_weight(client_h);
-
-	   ret = m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
-
-		   switch (ret) {
-		   case sock::Event::QueueFull:
-		   case sock::Event::SocketError:
-		   case sock::Event::CriticalError:
-		   case sock::Event::SocketClosed:
-
-			  delete_client(client_h, true, true);
-			  return;
-		   }
-		}
-	 }
-   }
-}*/
-
-/*int CGame::angel_equip(int client_h)
-{
- int temp;
- CItem * angel_temp;
-	temp = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::LeftFinger)];
-	angel_temp = m_client_list[client_h]->m_item_list[temp];
-	if ((temp != -1) && (angel_temp != 0)) {
-		if(angel_temp->m_id_num >= 908){ //AngelicPendant(STR)
-				if(angel_temp->m_id_num >= 909){ //AngelicPendant(DEX)
-				if(angel_temp->m_id_num >= 910){ //AngelicPendant(INT)
-				if(angel_temp->m_id_num >= 911){ //AngelicPendant(MAG)
-
-				return angel_temp->m_id_num;
-			} else {
-				return 0;
-				}
-				}
-				}
-		}
-	}
-}*/
-
-/*void CGame::CheckAngelUnequip(int client_h,int angel_id)
-{
- int temp;
- CItem * angel_temp;
-
-	temp = m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::LeftFinger)];
-	angel_temp = m_client_list[client_h]->m_item_list[temp];
-	if ((temp != -1) && (angel_temp->m_id_num != angel_id)) {
-		angel_temp->m_id_num = angel_id;
-	}
-
-}*/
 
 void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 {

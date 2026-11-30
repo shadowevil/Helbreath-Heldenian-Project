@@ -46,7 +46,6 @@ namespace sdelay = hb::server::delay_event;
 using namespace hb::server::npc;
 using namespace hb::server::skill;
 
-extern char G_cTxt[512];
 extern char G_cData50000[50000];
 
 namespace
@@ -846,8 +845,6 @@ void WarManager::link_strike_point_map_index()
 					for (x = 0; x < MaxMaps; x++)
 						if ((m_game->m_map_list[x] != 0) && (strcmp(m_game->m_map_list[x]->m_name, m_game->m_map_list[i]->m_strike_point[z].related_map_name) == 0)) {
 							m_game->m_map_list[i]->m_strike_point[z].map_index = x;
-							hb::logger::log("{}", G_cTxt);
-
 							break;
 						}
 				}

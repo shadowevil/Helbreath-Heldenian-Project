@@ -34,7 +34,6 @@ using namespace hb::server::config;
 using hb::log_channel;
 
 
-char            G_cTxt[512];
 char            G_cData50000[50000];
 
 class hb::shared::net::ASIOSocket* G_pListenSock = nullptr;

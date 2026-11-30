@@ -10,7 +10,6 @@
 #include "time_utils.h"
 #include <cstdlib>
 
-extern char G_cTxt[512];
 
 using hb::log_channel;
 
