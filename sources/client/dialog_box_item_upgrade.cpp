@@ -93,20 +93,12 @@ int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
 
 void DialogBox_ItemUpgrade::draw_item_preview(int sX, int sY, int item_index)
 {
-    char item_color = player().m_item_list[item_index]->m_instance.item_color;
+    const uint8_t item_color = static_cast<uint8_t>(player().m_item_list[item_index]->m_instance.item_color);
     CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
     if (!cfg) return;
 
     auto upg_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
-    if (item_color == 0)
-    {
-        upg_draw.sprite->draw(sX + 134, sY + 182, upg_draw.frame);
-    }
-    else
-    {
-        const auto& upg_tint = m_game->m_color_palette[item_color];
-        upg_draw.sprite->draw(sX + 134, sY + 182, upg_draw.frame, hb::shared::sprite::DrawParams::tint(upg_tint.r, upg_tint.g, upg_tint.b));
-    }
+    upg_draw.sprite->draw(sX + 134, sY + 182, upg_draw.frame, m_game->m_color_palette.tint(item_color));
 
     auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_index].get());
     put_aligned_string_up(sX + 24, sX + 248, sY + 230 + 20, itemInfo.name, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
@@ -177,21 +169,13 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
     if (item_index != -1)
     {
         draw_item_slot(m_game->get_panel_kit(), sX, sY);
-        char item_color = player().m_item_list[item_index]->m_instance.item_color;
+        const uint8_t item_color = static_cast<uint8_t>(player().m_item_list[item_index]->m_instance.item_color);
         CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
 
         if (cfg)
         {
             auto upg2_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
-            if (item_color == 0)
-            {
-                upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame);
-            }
-            else
-            {
-                const auto& upg2_tint = m_game->m_color_palette[item_color];
-                upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame, hb::shared::sprite::DrawParams::tint(upg2_tint.r, upg2_tint.g, upg2_tint.b));
-            }
+            upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame, m_game->m_color_palette.tint(item_color));
 
             if ((rand() % 5) == 0)
                 upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));

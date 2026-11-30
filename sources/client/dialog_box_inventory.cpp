@@ -86,7 +86,7 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr) return;
 
-	char item_color = item->m_instance.item_color;
+	const uint8_t item_color = static_cast<uint8_t>(item->m_instance.item_color);
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
 
 	const hb::client::kit_point place = item_place(*item, *cfg);
@@ -97,27 +97,9 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	int16_t frame = inv_draw.frame;
 	uint32_t time = m_game->m_cur_time;
 
-	// Unified color palette — index already encodes correct color for weapons and armor
-	const auto* colors = m_game->m_color_palette.data();
-
-	if (item_color == 0)
-	{
-		if (disabled)
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
-		else
-			sprite->draw(drawX, drawY, frame);
-	}
-	else
-	{
-		int r = colors[item_color].r;
-		int g = colors[item_color].g;
-		int b = colors[item_color].b;
-
-		if (disabled)
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tinted_alpha(r, g, b, 0.7f));
-		else
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tint(r, g, b));
-	}
+	// A locked item is translucent: more so when it has no colour
+	const float alpha = !disabled ? 1.0f : (item_color == 0) ? 0.25f : 0.7f;
+	sprite->draw(drawX, drawY, frame, m_game->m_color_palette.tint(item_color, alpha));
 
 	if (cfg->is_stackable())
 	{

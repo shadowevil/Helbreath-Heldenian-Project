@@ -139,31 +139,17 @@ void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos
 	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr) return;
 
-	char item_color = item->m_instance.item_color;
+	const uint8_t item_color = static_cast<uint8_t>(item->m_instance.item_color);
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
-
-	// Unified color palette — index already encodes correct color for weapons and armor
-	const auto* palette = m_game->m_color_palette.data();
 
 	bool is_female = (spriteOffset == 40);
 	auto equip_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::equip, is_female);
 	auto sprite = equip_draw.sprite;
 	int16_t frame = equip_draw.frame;
 
-	if (!disabled)
-	{
-		if (item_color == 0)
-			sprite->draw(drawX, drawY, frame);
-		else
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tint(palette[item_color].r, palette[item_color].g, palette[item_color].b));
-	}
-	else
-	{
-		if (item_color == 0)
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
-		else
-			sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::tinted_alpha(palette[item_color].r, palette[item_color].g, palette[item_color].b, 0.7f));
-	}
+	// A locked item is translucent: more so when it has no colour
+	const float alpha = !disabled ? 1.0f : (item_color == 0) ? 0.25f : 0.7f;
+	sprite->draw(drawX, drawY, frame, m_game->m_color_palette.tint(item_color, alpha));
 
 	if (highlight)
 		sprite->draw(drawX, drawY, frame, hb::shared::sprite::DrawParams::additive(0.35f));
@@ -419,8 +405,7 @@ void DialogBox_Character::draw_male_character(short sX, short sY, short mouse_x,
 
 	if (equip_poi_status[to_int(EquipPos::Head)] == -1)
 	{
-		const auto& hc = m_game->m_color_palette[player().m_playerAppearance.hair_color];
-		m_game->m_sprite[ItemEquipPivotPoint + 18]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
+		m_game->m_sprite[ItemEquipPivotPoint + 18]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, m_game->m_color_palette.tint(player().m_playerAppearance.hair_color));
 	}
 
 	m_game->m_sprite[ItemEquipPivotPoint + 19]->draw(sX + 171, sY + 290, player().m_playerAppearance.underwear_type);
@@ -447,8 +432,7 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 	// Hair (if no helmet) - female hair is at +18+40 = +58
 	if (equip_poi_status[to_int(EquipPos::Head)] == -1)
 	{
-		const auto& hc = m_game->m_color_palette[player().m_playerAppearance.hair_color];
-		m_game->m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
+		m_game->m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX + 171, sY + 290, player().m_playerAppearance.hair_style, m_game->m_color_palette.tint(player().m_playerAppearance.hair_color));
 	}
 
 	// Underwear - female underwear is at +19+40 = +59

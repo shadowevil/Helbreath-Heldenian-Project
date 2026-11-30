@@ -77,30 +77,21 @@ namespace hb::client
 			break;
 		}
 		int dirFrame = (game->m_entity_state.m_dir - 1) * 8 + game->m_entity_state.m_frame;
-		int hairColor = game->m_entity_state.m_appearance.hair_color;
+		const uint8_t hairColor = game->m_entity_state.m_appearance.hair_color;
 
 		auto drawCosmeticLayer = [&](int idx, int color) {
 			if (idx == -1) return;
-			if (color == 0)
-				game->m_sprite[idx]->draw(sX, sY, dirFrame);
-			else
-				game->m_sprite[idx]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(game->m_color_palette[color].r, game->m_color_palette[color].g, game->m_color_palette[color].b));
+			game->m_sprite[idx]->draw(sX, sY, dirFrame, game->m_color_palette.tint(static_cast<uint8_t>(color)));
 		};
 
 		auto drawEquipLayer = [&](int idx, int color) {
 			if (idx == -1) return;
-			if (color == 0)
-				game->m_equip_sprites[idx]->draw(sX, sY, dirFrame);
-			else
-				game->m_equip_sprites[idx]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(game->m_color_palette[color].r, game->m_color_palette[color].g, game->m_color_palette[color].b));
+			game->m_equip_sprites[idx]->draw(sX, sY, dirFrame, game->m_color_palette.tint(static_cast<uint8_t>(color)));
 		};
 
 		auto drawWeapon = [&]() {
 			if (eq.weapon == -1) return;
-			if (eq.weaponColor == 0)
-				game->m_equip_sprites[eq.weapon]->draw(sX, sY, dirFrame);
-			else
-				game->m_equip_sprites[eq.weapon]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(game->m_color_palette[eq.weaponColor].r, game->m_color_palette[eq.weaponColor].g, game->m_color_palette[eq.weaponColor].b));
+			game->m_equip_sprites[eq.weapon]->draw(sX, sY, dirFrame, game->m_color_palette.tint(static_cast<uint8_t>(eq.weaponColor)));
 		};
 
 		auto drawMantle = [&](int order) {
@@ -133,8 +124,7 @@ namespace hb::client
 
 		if (eq.hair != -1 && eq.helm == -1)
 		{
-			const auto& hc = game->m_color_palette[hairColor];
-			game->m_sprite[eq.hair]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
+			game->m_sprite[eq.hair]->draw(sX, sY, dirFrame, game->m_color_palette.tint(hairColor));
 		}
 
 		// A skirt draws over the boots, so the boots go first; otherwise they go after the pants

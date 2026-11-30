@@ -49,6 +49,7 @@
 #include "net_messages.h"
 #include "server_clock.h"
 #include "char_info.h"
+#include "color_palette.h"
 #include "item/item.h"
 #include "magic.h"
 #include "skill.h"
@@ -336,7 +337,7 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
 
-	std::array<hb::shared::render::Color, 256> m_color_palette{};
+	hb::client::color_palette m_color_palette;
 	bool m_color_palette_loaded = false;
 
 	uint8_t m_prefix_multiplier[16]{};

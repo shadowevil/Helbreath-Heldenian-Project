@@ -66,7 +66,7 @@ namespace hb::client
 		for (uint16_t i = 0; i < colorCount; i++)
 		{
 			uint8_t id = entries[i].colorId;
-			game->m_color_palette[id] = hb::shared::render::Color(entries[i].r, entries[i].g, entries[i].b);
+			game->m_color_palette.set(id, hb::shared::render::Color(entries[i].r, entries[i].g, entries[i].b));
 		}
 
 		// The server fills each packet but the last to its config page (hb::shared::limits::ConfigPageSize)

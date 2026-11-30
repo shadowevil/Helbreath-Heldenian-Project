@@ -680,3 +680,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: the crusade map dialogs share one base, the city hall dialog its repeated drawing (HH-0410).
 - Server: notification texts stop at their terminator, so memory after a name is no longer sent (HH-0439, first part).
 - Server: the config caches are sent only to a client that has logged in (HH-0440).
+- Client: item and hair colours the palette does not hold are drawn untinted instead of reading past it (HH-0458, first part).

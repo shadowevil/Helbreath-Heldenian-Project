@@ -140,7 +140,7 @@ void DialogBox_Exchange::on_draw()
 void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mouse_y, int start_index, int end_index)
 {
 	uint32_t time = m_game->m_cur_time;
-	char item_color;
+	uint8_t item_color;
 	short xadd;
 
 	for (int i = start_index; i < end_index; i++) {
@@ -149,16 +149,10 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 
 		if (m_slots[i].v1 != -1) {
 			clip_content(sX, sY, {panel_xs[i > 3 ? 1 : 0], panel_y, panel_w, panel_h});
-			item_color = m_slots[i].v4;
+			item_color = static_cast<uint8_t>(m_slots[i].v4);
 			CItem* ex_cfg = hb::client::get_item_config(m_game, m_slots[i].item_id);
 			auto ex_draw = hb::client::get_item_draw(m_game, ex_cfg ? ex_cfg->m_display_id : 0, item_atlas::pack, ex_cfg ? ex_cfg->sprite_is_female() : false);
-			if (item_color == 0) {
-				ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame);
-			}
-			else {
-				const auto& ex_tint = m_game->m_color_palette[item_color];
-				ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame, hb::shared::sprite::DrawParams::tint(ex_tint.r, ex_tint.g, ex_tint.b));
-			}
+			ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame, m_game->m_color_palette.tint(item_color));
 
 			clip_frame(sX, sY, frame_size);
 			draw_item_info(sX, sY, m_size_x, mouse_x, mouse_y, i, xadd);

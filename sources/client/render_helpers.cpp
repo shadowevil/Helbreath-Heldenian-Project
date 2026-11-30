@@ -43,15 +43,9 @@ void draw_equip_layer(CGame& game, hb::shared::sprite::SpriteCollection& sprites
 	{
 		sprites[spriteIndex]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
 	}
-	else if (colorIndex == 0)
-	{
-		sprites[spriteIndex]->draw(sX, sY, frame);
-	}
 	else
 	{
-		auto c = game.m_color_palette[colorIndex];
-		sprites[spriteIndex]->draw(sX, sY, frame,
-			hb::shared::sprite::DrawParams::tint(c.r, c.g, c.b));
+		sprites[spriteIndex]->draw(sX, sY, frame, game.m_color_palette.tint(static_cast<uint8_t>(colorIndex)));
 	}
 }
 
@@ -66,15 +60,9 @@ void draw_weapon(CGame& game, hb::shared::sprite::SpriteCollection& sprites,
 	{
 		sprites[eq.m_weapon_index]->draw(sX, sY, weaponFrame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
 	}
-	else if (eq.m_weapon_color == 0)
-	{
-		sprites[eq.m_weapon_index]->draw(sX, sY, weaponFrame);
-	}
 	else
 	{
-		auto c = game.m_color_palette[eq.m_weapon_color];
-		sprites[eq.m_weapon_index]->draw(sX, sY, weaponFrame,
-			hb::shared::sprite::DrawParams::tint(c.r, c.g, c.b));
+		sprites[eq.m_weapon_index]->draw(sX, sY, weaponFrame, game.m_color_palette.tint(static_cast<uint8_t>(eq.m_weapon_color)));
 	}
 
 	// DK set glare — single-pass shader rendering matching DDraw PutTransSpriteRGB.
@@ -105,15 +93,9 @@ void draw_shield(CGame& game, hb::shared::sprite::SpriteCollection& sprites,
 	{
 		sprites[eq.m_shield_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
 	}
-	else if (eq.m_shield_color == 0)
-	{
-		sprites[eq.m_shield_index]->draw(sX, sY, frame);
-	}
 	else
 	{
-		auto c = game.m_color_palette[eq.m_shield_color];
-		sprites[eq.m_shield_index]->draw(sX, sY, frame,
-			hb::shared::sprite::DrawParams::tint(c.r, c.g, c.b));
+		sprites[eq.m_shield_index]->draw(sX, sY, frame, game.m_color_palette.tint(static_cast<uint8_t>(eq.m_shield_color)));
 	}
 
 	// Shield glare — single-pass shader matching DDraw PutTransSpriteRGB
@@ -200,8 +182,7 @@ static void DrawEquipmentStack(CGame& game, const EquipmentIndices& eq,
 		}
 		else
 		{
-			const auto& hc = game.m_color_palette[state.m_appearance.hair_color];
-			cosmetic[eq.m_hair_index]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
+			cosmetic[eq.m_hair_index]->draw(sX, sY, dirFrame, game.m_color_palette.tint(state.m_appearance.hair_color));
 		}
 	}
 

@@ -81,7 +81,7 @@ hb::shared::sprite::BoundRect Screen_OnGame::draw_object_on_dead(int indexX, int
 void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, short div_y, short mod_x, short mod_y, short mouse_x, short mouse_y)
 {
 	int ix, iy, indexX, indexY, dX, dY, dvalue;
-	char item_color;
+	uint8_t item_color;
 	bool is_player_drawed = false;
 	bool ret = false;
 	short obj_spr, obj_spr_frame, dynamic_object, dynamic_object_frame;
@@ -173,7 +173,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_status = m_game->m_map_data->m_data[dX][dY].m_deadStatus;
 					m_game->m_entity_state.set_name(m_game->m_map_data->m_data[dX][dY].m_dead_owner_name);
 					item_id = m_game->m_map_data->m_data[dX][dY].m_item_id;
-					item_color = m_game->m_map_data->m_data[dX][dY].m_item.item_color;
+					item_color = static_cast<uint8_t>(m_game->m_map_data->m_data[dX][dY].m_item.item_color);
 					dynamic_object = m_game->m_map_data->m_data[dX][dY].m_dynamic_object_type;
 					dynamic_object_frame = static_cast<short>(m_game->m_map_data->m_data[dX][dY].m_dynamic_object_frame);
 					dynamic_object_data1 = m_game->m_map_data->m_data[dX][dY].m_dynamic_object_data_1;
@@ -192,19 +192,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					int cx = ix + (TILE_SIZE - rect.width) / 2 - (TILE_SIZE / 2);
 					int cy = iy + (TILE_SIZE - rect.height) / 2 - (TILE_SIZE / 2);
 
-					if (item_color == 0)
-					{
-						hb::shared::sprite::DrawParams params;
-						params.m_ignore_pivot = true;
-						ground_draw.sprite->draw(cx, cy, ground_draw.frame, params);
-					}
-					else
-					{
-						const auto& tint = m_game->m_color_palette[static_cast<uint8_t>(item_color)];
-						auto params = hb::shared::sprite::DrawParams::tint(tint.r, tint.g, tint.b);
-						params.m_ignore_pivot = true;
-						ground_draw.sprite->draw(cx, cy, ground_draw.frame, params);
-					}
+					auto params = m_game->m_color_palette.tint(item_color);
+					params.m_ignore_pivot = true;
+					ground_draw.sprite->draw(cx, cy, ground_draw.frame, params);
 
 					if (hb::shared::input::is_shift_down() && mouse_x >= ix - 16 && mouse_y >= iy - 16 && mouse_x <= ix + 16 && mouse_y <= iy + 16) {
 						item_selected_id = m_game->m_map_data->m_data[dX][dY].m_item_id;
@@ -671,10 +661,10 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 		auto itemInfo = item_name_formatter::get().format(item_selected_id, item_selected);
 
 		bool has_prefix = item_selected.prefix_type != 0;
-		if (has_prefix && item_selected.item_color != 0)
+		const auto dye = m_game->m_color_palette.find(static_cast<uint8_t>(item_selected.item_color));
+		if (has_prefix && dye)
 		{
-			const auto& dye = m_game->m_color_palette[static_cast<uint8_t>(item_selected.item_color)];
-			m_ground_item_tooltip.add_line(itemInfo.name, {dye.r, dye.g, dye.b, 255});
+			m_ground_item_tooltip.add_line(itemInfo.name, {dye->r, dye->g, dye->b, 255});
 		}
 		else if (itemInfo.is_special)
 			m_ground_item_tooltip.add_line(itemInfo.name, GameColors::UIItemName_Special);
@@ -757,16 +747,14 @@ void Screen_OnGame::draw_character_body(CGame& game, short sX, short sY, short t
 	if (type <= 3)
 	{
 		game.m_sprite[ItemEquipPivotPoint + 0]->draw(sX, sY, type - 1);
-		const auto& hcM = game.m_color_palette[game.m_entity_state.m_appearance.hair_color];
-		game.m_sprite[ItemEquipPivotPoint + 18]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, hb::shared::sprite::DrawParams::tint(hcM.r, hcM.g, hcM.b));
+		game.m_sprite[ItemEquipPivotPoint + 18]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, game.m_color_palette.tint(game.m_entity_state.m_appearance.hair_color));
 
 		game.m_sprite[ItemEquipPivotPoint + 19]->draw(sX, sY, game.m_entity_state.m_appearance.underwear_type);
 	}
 	else
 	{
 		game.m_sprite[ItemEquipPivotPoint + 40]->draw(sX, sY, type - 4);
-		const auto& hcF = game.m_color_palette[game.m_entity_state.m_appearance.hair_color];
-		game.m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, hb::shared::sprite::DrawParams::tint(hcF.r, hcF.g, hcF.b));
+		game.m_sprite[ItemEquipPivotPoint + 18 + 40]->draw(sX, sY, game.m_entity_state.m_appearance.hair_style, game.m_color_palette.tint(game.m_entity_state.m_appearance.hair_color));
 		game.m_sprite[ItemEquipPivotPoint + 19 + 40]->draw(sX, sY, game.m_entity_state.m_appearance.underwear_type);
 	}
 }
