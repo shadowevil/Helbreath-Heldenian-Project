@@ -35,27 +35,6 @@ namespace sock = hb::shared::net::socket;
 extern char	G_cData50000[50000];
 extern class CGame* G_pGame;
 
-/// <summary>An account name from a wire field, lowercased as accounts are stored.</summary>
-/// <tags>login, account name, wire field</tags>
-template <std::size_t N>
-static std::string account_name_text(const char (&field)[N])
-{
-	std::string name(hb::server::wire_text(field));
-	for (char& letter : name)
-	{
-		letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
-	}
-	return name;
-}
-
-/// <summary>Whether text leaves room for the terminator in a field of this size.</summary>
-/// <tags>login, wire field, length</tags>
-/// <remarks>False for a wire field sent with no NUL. Such text is refused, never cut to fit: cut, it could match another account, character or password.</remarks>
-static bool fits_field(std::string_view text, std::size_t field_size)
-{
-	return text.size() < field_size;
-}
-
 namespace
 {
 	namespace version = hb::shared::version;
@@ -214,17 +193,15 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	const std::string name = account_name_text(req->account_name);
+	const std::string name = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
-	const std::string world_name(hb::server::wire_text(req->world_name));
+	const std::string_view world_name = hb::server::wire_text(req->world_name);
 
 	if (world_name != WORLDNAMELS)
 		return;
 
-	if (!IsValidName(name) || !IsValidName(password) || !IsValidName(world_name))
-		return;
-
-	hb::logger::log("Account Request Login: {}", name);
+	// No alphabet check: AccountLogIn refuses empty and full-width text, and any other password change_password stored must log in
+	hb::logger::log("Account Request Login: {}", hb::server::escape_log_text(name));
 
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(name, password, chars);
@@ -283,10 +260,10 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 		return LogIn::NoPass;
 
 	// No stored account name or password is this long, so neither can match
-	if (!fits_field(acc, hb::shared::limits::AccountNameLen))
+	if (!hb::server::fits_field(acc, hb::shared::limits::AccountNameLen))
 		return LogIn::NoAcc;
 
-	if (!fits_field(pass, hb::shared::limits::AccountPassLen))
+	if (!hb::server::fits_field(pass, hb::shared::limits::AccountPassLen))
 		return LogIn::NoPass;
 
 	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
@@ -388,7 +365,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	}
 
 	const std::string name(hb::server::wire_text(req->character_name));
-	const std::string acc = account_name_text(req->account_name);
+	const std::string acc = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
 	const std::string_view world_name = hb::server::wire_text(req->world_name);
 	gender = static_cast<char>(req->gender);
@@ -430,8 +407,8 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 
 	hb::logger::log("Request create new Character: {}", name);
 
-	// Before any database call. IsValidName accepts an empty name, which its other callers rely on
-	if (name.empty() || !fits_field(name, hb::shared::limits::CharNameLen) || !IsValidName(name))
+	// Before any database call. IsValidName accepts an empty name
+	if (name.empty() || !hb::server::fits_field(name, hb::shared::limits::CharNameLen) || !IsValidName(name))
 	{
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_name, h);
 		return;
@@ -443,9 +420,6 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 		return;
 
 	if (chars.size() >= hb::shared::limits::MaxCharactersPerAccount)
-		return;
-
-	if (!IsValidName(acc) || !IsValidName(password))
 		return;
 
 	if (character_name_exists_globally(name)) {
@@ -466,7 +440,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	if (!hb::shared::character_class::is_valid_player_class(player_class))
 	{
 		hb::logger::warn<hb::log_channel::security>(
-			"Invalid class_type {} from account '{}'", player_class, acc);
+			"Invalid class_type {} from account '{}'", player_class, hb::server::escape_log_text(acc));
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_class, h);
 		return;
 	}
@@ -711,7 +685,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	}
 
 	const std::string name(hb::server::wire_text(req->character_name));
-	const std::string acc = account_name_text(req->account_name);
+	const std::string acc = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
 
 	hb::logger::log("Request delete Character: {}", name);
@@ -723,7 +697,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 
 	// Only a character of this account: player.db holds every account's characters in one table.
 	// The comparison reads CharNameLen - 1 characters, so a longer name must not reach it.
-	const bool owned = fits_field(name, hb::shared::limits::CharNameLen)
+	const bool owned = hb::server::fits_field(name, hb::shared::limits::CharNameLen)
 		&& std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry)
 		{ return hb_strnicmp(entry.character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0; });
 	if (!owned) {
@@ -767,7 +741,7 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	const std::string acc = account_name_text(req->account_name);
+	const std::string acc = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
 	const std::string new_pw(hb::server::wire_text(req->new_password));
 	const std::string new_pw_conf(hb::server::wire_text(req->new_password_confirm));
@@ -786,8 +760,8 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	// Full width with no NUL: no client sends it and no login would accept it
-	if (!fits_field(new_pw, hb::shared::limits::AccountPassLen))
+	// Empty, or full width with no NUL: no client sends it and no login would accept it
+	if (new_pw.empty() || !hb::server::fits_field(new_pw, hb::shared::limits::AccountPassLen))
 	{
 		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::none, h);
 		return;
@@ -827,16 +801,16 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	const std::string name = account_name_text(req->account_name);
+	const std::string name = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
 	const std::string_view email_addr = hb::server::wire_text(req->email);
 
 	if (name.empty() || password.empty() || email_addr.empty())
 		return;
 
-	if (!fits_field(name, hb::shared::limits::AccountNameLen)
-		|| !fits_field(password, hb::shared::limits::AccountPassLen)
-		|| !fits_field(email_addr, hb::shared::limits::AccountEmailLen))
+	if (!hb::server::fits_field(name, hb::shared::limits::AccountNameLen)
+		|| !hb::server::fits_field(password, hb::shared::limits::AccountPassLen)
+		|| !hb::server::fits_field(email_addr, hb::shared::limits::AccountEmailLen))
 		return;
 
 	hb::logger::log("Request create new Account: {}", name);
@@ -1021,7 +995,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 
 	// The map and level come from the character's saved state when the game connection loads it, not from here.
 	const std::string name(hb::server::wire_text(req->character_name));
-	const std::string acc = account_name_text(req->account_name);
+	const std::string acc = hb::server::account_name_text(req->account_name);
 	const std::string pass(hb::server::wire_text(req->password));
 	const std::string_view ws_name = hb::server::wire_text(req->world_name);
 	const bool force_login = (req->force_login != 0);
@@ -1042,7 +1016,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	// Only a character of this account may be entered; `chars` is the account's own list, loaded after the
 	// password verified. Refused like the other enter-game failures above: no reply, the connection closes.
 	// The size check also refuses a full-width name with no NUL, which request_init_player_handler would read one short.
-	const bool owns_character = fits_field(name, hb::shared::limits::CharNameLen) && std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry) {
+	const bool owns_character = hb::server::fits_field(name, hb::shared::limits::CharNameLen) && std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry) {
 		const std::string_view owned = hb::server::wire_text(entry.character_name);
 		return owned.size() == name.size()
 			&& hb_strnicmp(owned.data(), name.data(), owned.size()) == 0;

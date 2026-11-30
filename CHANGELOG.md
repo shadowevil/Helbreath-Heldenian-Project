@@ -608,3 +608,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Dialog content is clipped to its content area in the framework; long fixed texts wrap instead of spilling or losing letters, and the Text and NPC talk dialogs wrap and scroll by rows (HH-0323, phase 1).
 - Two command hall texts are shorter ("... will be given out.", "Maximum summon points : 12000."), the crusade Help link sits 10 px further left, and NPC talk shows 15 rows (HH-0323).
 - With dialog transparency on, the Text dialog no longer prints colour marker characters (HH-0323).
+- A password changed to one with punctuation such as . or _ works at the next login; the server refuses an empty new password (HH-0371).
