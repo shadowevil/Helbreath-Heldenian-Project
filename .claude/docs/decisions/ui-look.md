@@ -91,4 +91,5 @@
 - Date: 2026-11-29.
 - Quote: "We have to make sure we are using scissor rects to ensure clipping outside the content area doesn't happen or the dialog for content that should remain - or very hard constraints" (with a screenshot of the crusade job dialog, its text spilling over the inset edge).
 - Decided: dialog content never draws outside its content area: it is drawn under a scissor rect for that area, or kept inside it by hard layout constraints.
+- Enforced by: project hook K1 (`.claude/hooks/clip_guard.py`, log-only), which flags a client edit that sets a clip area without restoring it.
 - Recorded in: HH-0323.

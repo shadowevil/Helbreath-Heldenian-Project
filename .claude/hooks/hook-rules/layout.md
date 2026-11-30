@@ -9,3 +9,4 @@
 - `replay_d1.py` - read-only replay over the project's transcripts. `doc_size_exempt.txt` - D1's documented exceptions.
 - Hits go to `.claude/hooks/log/doc_size_hits.jsonl` (gitignored). Everything is stdlib only, fails open and prints ASCII; nothing blocks.
 
+- `clip_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit` (K1, log-only); `replay_k1.py` replays transcripts and scans the tree (`--tree`); `hooklib/cpp_text.py` blanks comments and strings for rule modules.
