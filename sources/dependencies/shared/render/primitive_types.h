@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace hb::shared::render {
 
@@ -35,6 +36,15 @@ enum class texture_filter : uint8_t
 {
 	smooth,
 	nearest
+};
+
+/// <summary>An image in memory: rgba holds width * height * 4 bytes, row by row (straight alpha).</summary>
+/// <tags>image loading, pixels, baked texture</tags>
+struct image_pixels
+{
+	int width = 0;
+	int height = 0;
+	std::vector<uint8_t> rgba;
 };
 
 /// <summary>Colour and blend of an IRenderer::draw_texture_region call.</summary>

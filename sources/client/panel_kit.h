@@ -205,7 +205,7 @@ namespace hb::client
 		/// <summary>Draws the scrollbar's parts on their own: a groove of any size (a slider track) and the thumb centred on (cx, cy).</summary>
 		void groove(const kit_rect& r, float alpha = 1.0f) const;
 		void thumb(int cx, int cy, float alpha = 1.0f) const;
-		/// <summary>Draws a named frame (a decor piece) at its natural size, top-left at (x, y); false if the kit lacks it.</summary>
+		/// <summary>Draws a named frame (a decor piece) at its game-pixel size, top-left at (x, y); false if the kit lacks it.</summary>
 		/// <param name="tint">Multiplies the piece (a white mask takes its colour); none = as drawn in the atlas.</param>
 		bool piece(std::string_view name, int x, int y, float alpha = 1.0f,
 			const hb::shared::render::Color* tint = nullptr) const;

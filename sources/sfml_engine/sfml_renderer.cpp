@@ -15,11 +15,15 @@
 #include <SFML/Graphics/View.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <initializer_list>
+#include <string>
 #include <thread>
+#include <vector>
 
 // Fragment shader: adds a flat color offset to each pixel before output.
 // Matches DDraw PutTransSpriteRGB: dest += clamp(src + (r, g, b))
@@ -1582,6 +1586,35 @@ hb::shared::render::ITexture* SFMLRenderer::create_texture_from_file(const char*
     }
 }
 
+hb::shared::render::image_pixels SFMLRenderer::load_image_pixels(const std::string& path)
+{
+    sf::Image image;
+    if (!image.loadFromFile(path))
+        return {};
+    const sf::Vector2u size = image.getSize();
+    const std::uint8_t* const data = image.getPixelsPtr();
+    return {static_cast<int>(size.x), static_cast<int>(size.y),
+            std::vector<std::uint8_t>(data, data + static_cast<std::size_t>(size.x) * size.y * 4)};
+}
+
+hb::shared::render::ITexture* SFMLRenderer::create_texture_from_pixels(const hb::shared::render::image_pixels& pixels)
+{
+    if (pixels.width <= 0 || pixels.height <= 0
+        || pixels.rgba.size() != static_cast<std::size_t>(pixels.width) * static_cast<std::size_t>(pixels.height) * 4)
+        return nullptr;
+    // sf::Texture(image) throws on GPU upload failure; honour the nullptr-on-failure contract
+    try
+    {
+        const sf::Image image({static_cast<unsigned int>(pixels.width), static_cast<unsigned int>(pixels.height)},
+                              pixels.rgba.data());
+        return new SFMLTexture(image, false);
+    }
+    catch (const std::exception&)
+    {
+        return nullptr;
+    }
+}
+
 void SFMLRenderer::destroy_texture(hb::shared::render::ITexture* texture)
 {
     delete texture;
@@ -1635,6 +1668,27 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
     sf::RenderStates states(tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
     states.texture = &display;
     m_target->draw(quad, states);
+}
+
+void SFMLRenderer::draw_texture_pixels(hb::shared::render::ITexture* texture, const hb::shared::geometry::GameRectangle& src,
+                                       float dst_x, float dst_y, float alpha, const hb::shared::render::draw_tint& tint)
+{
+    const sf::View& view = m_target->getView();
+    const sf::IntRect viewport = m_target->getViewport(view);
+    if (viewport.size.x <= 0 || viewport.size.y <= 0)
+        return;
+    // The viewport is in whole target pixels, so a whole offset from its corner is a whole pixel
+    const sf::Vector2f units_per_pixel(view.getSize().x / static_cast<float>(viewport.size.x),
+                                       view.getSize().y / static_cast<float>(viewport.size.y));
+    const sf::Vector2f corner = view.getCenter() - view.getSize() / 2.0f;
+    // A shade over half, so float noise never splits ties: every piece on a half pixel goes the same way
+    const float half = 0.5f + 1.0f / 64.0f;
+    const float x = corner.x + std::floor((dst_x - corner.x) / units_per_pixel.x + half) * units_per_pixel.x;
+    const float y = corner.y + std::floor((dst_y - corner.y) / units_per_pixel.y + half) * units_per_pixel.y;
+    const float w = static_cast<float>(src.width);
+    const float h = static_cast<float>(src.height);
+    draw_texture_region(texture, static_cast<float>(src.x), static_cast<float>(src.y), w, h,
+                        x, y, w * units_per_pixel.x, h * units_per_pixel.y, alpha, tint);
 }
 
 void SFMLRenderer::set_clip_area(int x, int y, int w, int h)

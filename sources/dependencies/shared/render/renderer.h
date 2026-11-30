@@ -9,6 +9,7 @@
 #include "display_settings.h"   // anti_aliasing (IRenderer::set_anti_aliasing)
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <string_view>
 
 #include "render_constants.h"
@@ -216,6 +217,12 @@ public:
     /// <tags>ui art, image loading, mipmaps</tags>
     virtual ITexture* create_texture_from_file(const char* path,
                                                texture_filter filter = texture_filter::smooth) = 0;
+    /// <summary>The pixels of an image file, unchanged (no bleed, no resize); width 0 when it cannot be read.</summary>
+    /// <tags>image loading, pixels</tags>
+    virtual image_pixels load_image_pixels(const std::string& path) = 0;
+    /// <summary>A nearest, unmipmapped display texture of these pixels; nullptr on failure.</summary>
+    /// <tags>baked texture, nearest</tags>
+    virtual ITexture* create_texture_from_pixels(const image_pixels& pixels) = 0;
     virtual void destroy_texture(ITexture* texture) = 0;
     /// <summary>Draw part of a texture from create_texture_from_file on the current target, sampled with the texture's own
     /// filtering. src_* in texture pixels, dst_* in logical units. alpha is opacity (1 = opaque), the same meaning as
@@ -229,6 +236,13 @@ public:
     virtual void draw_texture_region(ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                                      float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                                      const draw_tint& tint) = 0;
+
+    /// <summary>Draw a texture's texels 1:1 onto whole window pixels, the region's corner on the pixel nearest (dst_x, dst_y).</summary>
+    /// <tags>pixel snapping, baked texture, crisp rendering</tags>
+    /// <remarks>src in texels, dst in logical units. It snaps in the target's real viewport, so no edge ever falls on a
+    /// pixel centre and the texels drawn never depend on the position.</remarks>
+    virtual void draw_texture_pixels(ITexture* texture, const hb::shared::geometry::GameRectangle& src,
+                                     float dst_x, float dst_y, float alpha, const draw_tint& tint) = 0;
 
     // ============== Blitting ==============
 

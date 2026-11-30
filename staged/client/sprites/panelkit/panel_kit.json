@@ -1,15 +1,15 @@
 {
  "kit": "panel_kit",
- "version": 1,
+ "version": 2,
  "ticket": "HH-0054",
  "inputs": {
   "panel_building": {
    "path": "working/classic_ui/hd/panel_building.png",
-   "sha256": "baf04e68f4bce36231b2e1682a8101dfa34059c2210cbb00a031e73edb560ac6"
+   "sha256": "bf56be610f2cd4ae590fd3bd0455b333f024d7cc72746ddea79deda1e423214d"
   },
   "button_panel": {
    "path": "working/classic_ui/hd/button_panel.png",
-   "sha256": "69280c9a37ab872a32760c64bb6d965691280c3bda5e89d1dd2066a70bbcd5c5"
+   "sha256": "ab3c279f5a5303b38c146d235ea9e78b50f90b59af9551797928eaac51f767d7"
   }
  },
  "compose_order": [
@@ -26,6 +26,10 @@
    "y": 260,
    "w": 40,
    "h": 40,
+   "size": [
+    40,
+    40
+   ],
    "group": "corner_stone",
    "use": "stone/bronze L corner, top-left (classic big dialogs)",
    "source": "panel_building 2,2 40x40"
@@ -36,6 +40,10 @@
    "y": 260,
    "w": 40,
    "h": 40,
+   "size": [
+    40,
+    40
+   ],
    "group": "corner_stone",
    "use": "stone/bronze L corner, top-right",
    "source": "panel_building 57,2 40x40"
@@ -46,6 +54,10 @@
    "y": 260,
    "w": 40,
    "h": 40,
+   "size": [
+    40,
+    40
+   ],
    "group": "corner_stone",
    "use": "stone/bronze L corner, bottom-left",
    "source": "panel_building 2,56 40x40"
@@ -56,6 +68,10 @@
    "y": 260,
    "w": 40,
    "h": 40,
+   "size": [
+    40,
+    40
+   ],
    "group": "corner_stone",
    "use": "stone/bronze L corner, bottom-right",
    "source": "panel_building 57,56 40x40"
@@ -66,6 +82,10 @@
    "y": 518,
    "w": 40,
    "h": 37,
+   "size": [
+    40,
+    37
+   ],
    "group": "corner_rivet",
    "use": "gold arm with steel rivet ball, top-left",
    "source": "panel_building 112,2 40x37"
@@ -76,6 +96,10 @@
    "y": 518,
    "w": 40,
    "h": 37,
+   "size": [
+    40,
+    37
+   ],
    "group": "corner_rivet",
    "use": "gold arm with steel rivet ball, top-right",
    "source": "panel_building 167,2 40x37"
@@ -86,6 +110,10 @@
    "y": 260,
    "w": 40,
    "h": 37,
+   "size": [
+    40,
+    37
+   ],
    "group": "corner_rivet",
    "use": "gold arm with steel rivet ball, bottom-left",
    "source": "panel_building 112,56 40x37"
@@ -96,6 +124,10 @@
    "y": 260,
    "w": 40,
    "h": 37,
+   "size": [
+    40,
+    37
+   ],
    "group": "corner_rivet",
    "use": "gold arm with steel rivet ball, bottom-right",
    "source": "panel_building 167,56 40x37"
@@ -106,6 +138,10 @@
    "y": 518,
    "w": 46,
    "h": 36,
+   "size": [
+    46,
+    36
+   ],
    "group": "corner_gold",
    "use": "rounded gold corner with pin, top-left (small gold boxes)",
    "source": "panel_building 222,2 46x36"
@@ -116,6 +152,10 @@
    "y": 518,
    "w": 38,
    "h": 37,
+   "size": [
+    38,
+    37
+   ],
    "group": "corner_gold",
    "use": "rounded gold corner with pin, top-right",
    "source": "panel_building 300,2 38x37"
@@ -126,6 +166,10 @@
    "y": 518,
    "w": 46,
    "h": 36,
+   "size": [
+    46,
+    36
+   ],
    "group": "corner_gold",
    "use": "rounded gold corner with pin, bottom-left",
    "source": "panel_building 222,57 46x36"
@@ -136,6 +180,10 @@
    "y": 518,
    "w": 38,
    "h": 37,
+   "size": [
+    38,
+    37
+   ],
    "group": "corner_gold",
    "use": "rounded gold corner with pin, bottom-right",
    "source": "panel_building 300,56 38x37"
@@ -146,6 +194,10 @@
    "y": 518,
    "w": 32,
    "h": 32,
+   "size": [
+    32,
+    32
+   ],
    "group": "bevel",
    "use": "inset bevel outline 32x32, raw sheet alpha (<= 59); use bevel_box_g3",
    "source": "panel_building 346,2 32x32"
@@ -156,116 +208,164 @@
    "y": 518,
    "w": 32,
    "h": 32,
+   "size": [
+    32,
+    32
+   ],
    "group": "bevel",
    "use": "sunken bevelled circle 32x32, raw sheet alpha; use ring_bevel_26",
    "source": "panel_building 441,45 32x32"
   },
   "divider_wave": {
    "image": "panel_kit.png",
-   "x": 454,
+   "x": 426,
    "y": 518,
    "w": 57,
    "h": 25,
+   "size": [
+    57,
+    25
+   ],
    "group": "flourish",
    "use": "wave flourish, black mask (System Menu / History titles)",
    "source": "panel_building 386,2 57x25"
   },
   "divider_knot": {
    "image": "panel_kit.png",
-   "x": 814,
+   "x": 752,
    "y": 518,
    "w": 48,
    "h": 14,
+   "size": [
+    48,
+    14
+   ],
    "group": "flourish",
    "use": "knotted flourish, black mask (Name & Status heading)",
    "source": "panel_building 446,8 48x14"
   },
   "divider_eye": {
    "image": "panel_kit.png",
-   "x": 674,
+   "x": 646,
    "y": 518,
    "w": 51,
    "h": 17,
+   "size": [
+    51,
+    17
+   ],
    "group": "flourish",
    "use": "eye scroll flourish, black mask (Commander / Soldier menus)",
    "source": "panel_building 506,2 51x17"
   },
   "wood_light_top": {
    "image": "panel_kit.png",
-   "x": 253,
-   "y": 557,
+   "x": 921,
+   "y": 518,
    "w": 21,
    "h": 9,
+   "size": [
+    21,
+    9
+   ],
    "group": "wood_light",
    "use": "light grooved wood bar, top edge, raw 9 px",
    "source": "panel_building 355,42 21x9"
   },
   "wood_light_bottom": {
    "image": "panel_kit.png",
-   "x": 230,
-   "y": 557,
+   "x": 898,
+   "y": 518,
    "w": 21,
    "h": 9,
+   "size": [
+    21,
+    9
+   ],
    "group": "wood_light",
    "use": "light grooved wood bar, bottom edge, raw 9 px",
    "source": "panel_building 355,72 21x9"
   },
   "wood_light_left": {
    "image": "panel_kit.png",
-   "x": 632,
+   "x": 604,
    "y": 518,
    "w": 9,
    "h": 21,
+   "size": [
+    9,
+    21
+   ],
    "group": "wood_light",
    "use": "light grooved wood bar, left edge, raw 9 px",
    "source": "panel_building 346,51 9x21"
   },
   "wood_light_right": {
    "image": "panel_kit.png",
-   "x": 643,
+   "x": 615,
    "y": 518,
    "w": 9,
    "h": 21,
+   "size": [
+    9,
+    21
+   ],
    "group": "wood_light",
    "use": "light grooved wood bar, right edge, raw 9 px",
    "source": "panel_building 376,51 9x21"
   },
   "wood_dark_top": {
    "image": "panel_kit.png",
-   "x": 207,
-   "y": 557,
+   "x": 875,
+   "y": 518,
    "w": 21,
    "h": 11,
+   "size": [
+    21,
+    11
+   ],
    "group": "wood_dark",
    "use": "dark rough wood bar, top edge, raw",
    "source": "panel_building 398,40 21x11"
   },
   "wood_dark_bottom": {
    "image": "panel_kit.png",
-   "x": 184,
-   "y": 557,
+   "x": 852,
+   "y": 518,
    "w": 21,
    "h": 11,
+   "size": [
+    21,
+    11
+   ],
    "group": "wood_dark",
    "use": "dark rough wood bar, bottom edge, raw",
    "source": "panel_building 398,72 21x11"
   },
   "wood_dark_left": {
    "image": "panel_kit.png",
-   "x": 654,
+   "x": 626,
    "y": 518,
    "w": 8,
    "h": 21,
+   "size": [
+    8,
+    21
+   ],
    "group": "wood_dark",
    "use": "dark rough wood bar, left edge, raw",
    "source": "panel_building 390,51 8x21"
   },
   "wood_dark_right": {
    "image": "panel_kit.png",
-   "x": 664,
+   "x": 636,
    "y": 518,
    "w": 8,
    "h": 21,
+   "size": [
+    8,
+    21
+   ],
    "group": "wood_dark",
    "use": "dark rough wood bar, right edge, raw",
    "source": "panel_building 419,51 8x21"
@@ -276,6 +376,10 @@
    "y": 2,
    "w": 256,
    "h": 256,
+   "size": [
+    256,
+    256
+   ],
    "group": "background",
    "use": "grey stone-cloth tile 256x256, raw",
    "source": "panel_building 2,110 256x256"
@@ -286,339 +390,475 @@
    "y": 2,
    "w": 256,
    "h": 256,
+   "size": [
+    256,
+    256
+   ],
    "group": "background",
    "use": "brown leather tile 256x256, raw",
    "source": "panel_building 268,110 256x256"
   },
   "btn_box_a": {
    "image": "panel_kit.png",
-   "x": 780,
-   "y": 518,
-   "w": 15,
-   "h": 15,
+   "x": 68,
+   "y": 572,
+   "w": 30,
+   "h": 30,
+   "size": [
+    15,
+    15
+   ],
    "group": "small_button",
    "use": "framed orange arrow box (scrollbar thumb)",
-   "source": "panel_building 573,2 15x15"
+   "source": "panel_building 561,2 29x29"
   },
   "btn_box_b": {
    "image": "panel_kit.png",
-   "x": 797,
-   "y": 518,
-   "w": 15,
-   "h": 15,
+   "x": 108,
+   "y": 572,
+   "w": 30,
+   "h": 30,
+   "size": [
+    15,
+    15
+   ],
    "group": "small_button",
    "use": "framed orange down-arrow box",
-   "source": "panel_building 590,2 15x15"
+   "source": "panel_building 594,2 29x29"
   },
   "btn_round_plus": {
    "image": "panel_kit.png",
-   "x": 970,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 276,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "outline circle plus",
-   "source": "panel_building 575,20 12x12"
+   "source": "panel_building 564,38 23x24"
   },
   "btn_round_minus": {
    "image": "panel_kit.png",
-   "x": 942,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 212,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "outline circle minus",
-   "source": "panel_building 591,20 12x12"
+   "source": "panel_building 596,38 24x24"
   },
   "btn_round_plus_lit": {
    "image": "panel_kit.png",
-   "x": 984,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 308,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "circle with lit plus glyph",
-   "source": "panel_building 575,36 12x12"
+   "source": "panel_building 564,70 23x24"
   },
   "btn_round_minus_lit": {
    "image": "panel_kit.png",
-   "x": 956,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 244,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "circle with lit minus glyph",
-   "source": "panel_building 591,36 12x12"
+   "source": "panel_building 596,70 24x24"
   },
   "btn_sq_up": {
    "image": "panel_kit.png",
-   "x": 156,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 724,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, light up arrow",
-   "source": "panel_building 575,52 12x12"
+   "source": "panel_building 564,101 23x24"
   },
   "btn_sq_down": {
    "image": "panel_kit.png",
-   "x": 16,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 404,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, light down arrow",
-   "source": "panel_building 591,52 12x12"
+   "source": "panel_building 596,101 24x24"
   },
   "btn_sq_up_dark": {
    "image": "panel_kit.png",
-   "x": 170,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 756,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, dark up arrow",
-   "source": "panel_building 575,68 12x12"
+   "source": "panel_building 564,133 23x24"
   },
   "btn_sq_down_dark": {
    "image": "panel_kit.png",
-   "x": 30,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 436,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, dark down arrow",
-   "source": "panel_building 591,68 12x12"
+   "source": "panel_building 596,133 24x24"
   },
   "btn_sq_plus": {
    "image": "panel_kit.png",
-   "x": 100,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 596,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, light plus",
-   "source": "panel_building 575,83 12x12"
+   "source": "panel_building 564,163 23x24"
   },
   "btn_sq_minus": {
    "image": "panel_kit.png",
-   "x": 72,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 532,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, light minus",
-   "source": "panel_building 591,83 12x12"
+   "source": "panel_building 596,163 24x24"
   },
   "btn_sq_plus_dark": {
    "image": "panel_kit.png",
-   "x": 114,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 628,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, dark plus",
-   "source": "panel_building 575,99 12x12"
+   "source": "panel_building 564,195 23x24"
   },
   "btn_sq_minus_dark": {
    "image": "panel_kit.png",
-   "x": 86,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 564,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, dark minus",
-   "source": "panel_building 591,99 12x12"
+   "source": "panel_building 596,195 24x24"
   },
   "btn_round_up": {
    "image": "panel_kit.png",
-   "x": 998,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 340,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "circle, lit up arrow",
-   "source": "panel_building 575,114 12x12"
+   "source": "panel_building 564,225 23x24"
   },
   "btn_round_down": {
    "image": "panel_kit.png",
-   "x": 914,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 148,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "circle, lit down arrow",
-   "source": "panel_building 591,114 12x12"
+   "source": "panel_building 596,225 24x24"
   },
   "btn_round_up_dark": {
    "image": "panel_kit.png",
-   "x": 2,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 372,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "circle, dark up arrow",
-   "source": "panel_building 575,130 12x12"
+   "source": "panel_building 564,257 23x24"
   },
   "btn_round_down_dark": {
    "image": "panel_kit.png",
-   "x": 928,
-   "y": 518,
-   "w": 12,
-   "h": 12,
+   "x": 180,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "circle, dark down arrow",
-   "source": "panel_building 591,130 12x12"
+   "source": "panel_building 596,257 24x24"
   },
   "arrow_up_small": {
    "image": "panel_kit.png",
-   "x": 286,
-   "y": 557,
-   "w": 8,
-   "h": 7,
+   "x": 812,
+   "y": 572,
+   "w": 16,
+   "h": 16,
+   "size": [
+    8,
+    8
+   ],
    "group": "small_button",
-   "use": "small white up arrow 8x7",
-   "source": "panel_building 577,147 8x7"
+   "use": "small white up arrow (tinted), 13x15 in a 16x16 cell",
+   "source": "panel_building 569,288 13x15"
   },
   "arrow_down_small": {
    "image": "panel_kit.png",
-   "x": 276,
-   "y": 557,
-   "w": 8,
-   "h": 7,
+   "x": 788,
+   "y": 572,
+   "w": 16,
+   "h": 16,
+   "size": [
+    8,
+    8
+   ],
    "group": "small_button",
-   "use": "small white down arrow 8x7",
-   "source": "panel_building 593,147 8x7"
+   "use": "small white down arrow (tinted), 13x15 in a 16x16 cell",
+   "source": "panel_building 602,288 13x15"
   },
   "ring": {
    "image": "panel_kit.png",
-   "x": 398,
-   "y": 518,
-   "w": 26,
-   "h": 26,
+   "x": 8,
+   "y": 572,
+   "w": 52,
+   "h": 52,
+   "size": [
+    26,
+    26
+   ],
    "group": "small_button",
    "use": "26x26 ring: radio / slot circle",
-   "source": "panel_building 576,158 26x26"
+   "source": "panel_building 566,313 51x51"
   },
   "btn_frame_tl": {
    "image": "panel_kit.png",
-   "x": 510,
+   "x": 158,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "btn_frame",
    "use": "button frame corner top-left",
-   "source": "button_panel 221,2 4x4"
+   "source": "button_panel 6,2 4x4"
   },
   "btn_frame_t": {
    "image": "panel_kit.png",
-   "x": 542,
+   "x": 190,
    "y": 557,
    "w": 6,
    "h": 3,
+   "size": [
+    6,
+    3
+   ],
    "group": "btn_frame",
    "use": "button frame top edge, tile along x",
-   "source": "button_panel 226,2 6x3"
+   "source": "button_panel 11,2 6x3"
   },
   "btn_frame_tr": {
    "image": "panel_kit.png",
-   "x": 516,
+   "x": 164,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "btn_frame",
    "use": "button frame corner top-right",
-   "source": "button_panel 233,2 4x4"
+   "source": "button_panel 18,2 4x4"
   },
   "btn_frame_l": {
    "image": "panel_kit.png",
-   "x": 498,
+   "x": 146,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "btn_frame",
    "use": "button frame left edge, tile along y",
-   "source": "button_panel 221,7 4x4"
+   "source": "button_panel 6,7 4x4"
   },
   "btn_frame_r": {
    "image": "panel_kit.png",
-   "x": 504,
+   "x": 152,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "btn_frame",
    "use": "button frame right edge, tile along y",
-   "source": "button_panel 233,7 4x4"
+   "source": "button_panel 18,7 4x4"
   },
   "btn_frame_bl": {
    "image": "panel_kit.png",
-   "x": 486,
+   "x": 134,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "btn_frame",
    "use": "button frame corner bottom-left",
-   "source": "button_panel 221,12 4x4"
+   "source": "button_panel 6,12 4x4"
   },
   "btn_frame_b": {
    "image": "panel_kit.png",
-   "x": 534,
+   "x": 182,
    "y": 557,
    "w": 6,
    "h": 3,
+   "size": [
+    6,
+    3
+   ],
    "group": "btn_frame",
    "use": "button frame bottom edge, tile along x",
-   "source": "button_panel 226,13 6x3"
+   "source": "button_panel 11,13 6x3"
   },
   "btn_frame_br": {
    "image": "panel_kit.png",
-   "x": 492,
+   "x": 140,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "btn_frame",
    "use": "button frame corner bottom-right",
-   "source": "button_panel 233,12 4x4"
+   "source": "button_panel 18,12 4x4"
   },
   "btn_face_normal": {
    "image": "panel_kit.png",
-   "x": 599,
+   "x": 571,
    "y": 518,
    "w": 25,
    "h": 25,
+   "size": [
+    25,
+    25
+   ],
    "group": "btn_face",
    "use": "button face 25x25, normal; tiled, never stretched",
-   "source": "button_panel 241,2 25x25"
+   "source": "button_panel 26,2 25x25"
   },
   "btn_face_hover": {
    "image": "panel_kit.png",
-   "x": 572,
+   "x": 544,
    "y": 518,
    "w": 25,
    "h": 25,
+   "size": [
+    25,
+    25
+   ],
    "group": "btn_face",
    "use": "button face 25x25, hover; tiled, never stretched",
-   "source": "button_panel 241,29 25x25"
+   "source": "button_panel 26,29 25x25"
   },
   "btn_cap_left": {
    "image": "panel_kit.png",
-   "x": 296,
-   "y": 557,
+   "x": 944,
+   "y": 518,
    "w": 5,
    "h": 7,
+   "size": [
+    5,
+    7
+   ],
    "group": "btn_cap",
    "use": "left arrow cap on the button's left middle",
-   "source": "button_panel 223,25 5x7"
+   "source": "button_panel 8,25 5x7"
   },
   "btn_cap_right": {
    "image": "panel_kit.png",
-   "x": 303,
-   "y": 557,
+   "x": 951,
+   "y": 518,
    "w": 5,
    "h": 7,
+   "size": [
+    5,
+    7
+   ],
    "group": "btn_cap",
    "use": "right arrow cap on the button's right middle",
-   "source": "button_panel 229,25 5x7"
+   "source": "button_panel 14,25 5x7"
   },
   "bevel_box_g3": {
    "image": "panel_kit.png",
@@ -626,6 +866,10 @@
    "y": 518,
    "w": 32,
    "h": 32,
+   "size": [
+    32,
+    32
+   ],
    "group": "bevel",
    "use": "inset bevel, alpha x3; 9-slice margin 3 for sunken fields",
    "source": "bevel_box"
@@ -636,76 +880,108 @@
    "y": 518,
    "w": 32,
    "h": 32,
+   "size": [
+    32,
+    32
+   ],
    "group": "bevel",
    "use": "raised bevel (inset rotated 180); 9-slice margin 3",
    "source": "bevel_box"
   },
   "rule_dark": {
    "image": "panel_kit.png",
-   "x": 550,
+   "x": 198,
    "y": 557,
    "w": 24,
    "h": 1,
+   "size": [
+    24,
+    1
+   ],
    "group": "bevel",
    "use": "rule dark row 24x1; stretch along x",
    "source": "bevel_box"
   },
   "rule_light": {
    "image": "panel_kit.png",
-   "x": 576,
+   "x": 224,
    "y": 557,
    "w": 24,
    "h": 1,
+   "size": [
+    24,
+    1
+   ],
    "group": "bevel",
    "use": "rule light row 24x1; stretch along x",
    "source": "bevel_box"
   },
   "vrule_dark": {
    "image": "panel_kit.png",
-   "x": 626,
+   "x": 598,
    "y": 518,
    "w": 1,
    "h": 24,
+   "size": [
+    1,
+    24
+   ],
    "group": "bevel",
    "use": "vertical rule dark column 1x24; stretch along y",
    "source": "bevel_box"
   },
   "vrule_light": {
    "image": "panel_kit.png",
-   "x": 629,
+   "x": 601,
    "y": 518,
    "w": 1,
    "h": 24,
+   "size": [
+    1,
+    24
+   ],
    "group": "bevel",
    "use": "vertical rule light column 1x24; stretch along y",
    "source": "bevel_box"
   },
   "ring_bevel_26": {
    "image": "panel_kit.png",
-   "x": 426,
+   "x": 398,
    "y": 518,
    "w": 26,
    "h": 26,
+   "size": [
+    26,
+    26
+   ],
    "group": "bevel",
    "use": "slot ring 26x26, alpha x3 (character doll slots)",
    "source": "ring_bevel"
   },
   "wood_light_top_t6": {
    "image": "panel_kit.png",
-   "x": 442,
+   "x": 90,
    "y": 557,
    "w": 42,
    "h": 6,
+   "size": [
+    42,
+    6
+   ],
    "group": "border_wood_light",
    "use": "wood_light top edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_light_top"
   },
   "wood_light_bottom_t6": {
    "image": "panel_kit.png",
-   "x": 398,
+   "x": 46,
    "y": 557,
    "w": 42,
    "h": 6,
+   "size": [
+    42,
+    6
+   ],
    "group": "border_wood_light",
    "use": "wood_light bottom edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_light_bottom"
@@ -716,6 +992,10 @@
    "y": 260,
    "w": 6,
    "h": 42,
+   "size": [
+    6,
+    42
+   ],
    "group": "border_wood_light",
    "use": "wood_light left edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_light_left"
@@ -726,26 +1006,38 @@
    "y": 260,
    "w": 6,
    "h": 42,
+   "size": [
+    6,
+    42
+   ],
    "group": "border_wood_light",
    "use": "wood_light right edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_light_right"
   },
   "wood_dark_top_t6": {
    "image": "panel_kit.png",
-   "x": 354,
+   "x": 2,
    "y": 557,
    "w": 42,
    "h": 6,
+   "size": [
+    42,
+    6
+   ],
    "group": "border_wood_dark",
    "use": "wood_dark top edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_dark_top"
   },
   "wood_dark_bottom_t6": {
    "image": "panel_kit.png",
-   "x": 310,
-   "y": 557,
+   "x": 958,
+   "y": 518,
    "w": 42,
    "h": 6,
+   "size": [
+    42,
+    6
+   ],
    "group": "border_wood_dark",
    "use": "wood_dark bottom edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_dark_bottom"
@@ -756,6 +1048,10 @@
    "y": 260,
    "w": 6,
    "h": 42,
+   "size": [
+    6,
+    42
+   ],
    "group": "border_wood_dark",
    "use": "wood_dark left edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_dark_left"
@@ -766,6 +1062,10 @@
    "y": 260,
    "w": 6,
    "h": 42,
+   "size": [
+    6,
+    42
+   ],
    "group": "border_wood_dark",
    "use": "wood_dark right edge at 6 px, bar + mirror; tile along the edge",
    "source": "wood_dark_right"
@@ -776,6 +1076,10 @@
    "y": 2,
    "w": 256,
    "h": 256,
+   "size": [
+    256,
+    256
+   ],
    "group": "background",
    "use": "bg_stone x (1.17, 1.14, 1.0): classic outer cloth",
    "source": "bg_stone"
@@ -786,6 +1090,10 @@
    "y": 260,
    "w": 256,
    "h": 256,
+   "size": [
+    256,
+    256
+   ],
    "group": "background",
    "use": "cloth x (0.85, 0.88, 0.98): inset field fill",
    "source": "bg_stone"
@@ -796,36 +1104,52 @@
    "y": 260,
    "w": 256,
    "h": 256,
+   "size": [
+    256,
+    256
+   ],
    "group": "background",
    "use": "cloth x (0.8, 0.82, 0.9): character doll panel fill",
    "source": "bg_stone"
   },
   "divider_wave_white": {
    "image": "panel_kit.png",
-   "x": 513,
+   "x": 485,
    "y": 518,
    "w": 57,
    "h": 25,
+   "size": [
+    57,
+    25
+   ],
    "group": "flourish",
    "use": "white copy of divider_wave: vertex colour = the tint",
    "source": "divider_wave"
   },
   "divider_knot_white": {
    "image": "panel_kit.png",
-   "x": 864,
+   "x": 802,
    "y": 518,
    "w": 48,
    "h": 14,
+   "size": [
+    48,
+    14
+   ],
    "group": "flourish",
    "use": "white copy of divider_knot: vertex colour = the tint",
    "source": "divider_knot"
   },
   "divider_eye_white": {
    "image": "panel_kit.png",
-   "x": 727,
+   "x": 699,
    "y": 518,
    "w": 51,
    "h": 17,
+   "size": [
+    51,
+    17
+   ],
    "group": "flourish",
    "use": "white copy of divider_eye: vertex colour = the tint",
    "source": "divider_eye"
@@ -836,6 +1160,10 @@
    "y": 260,
    "w": 200,
    "h": 200,
+   "size": [
+    200,
+    200
+   ],
    "group": "decor",
    "use": "magic dialog hexagram-in-ring, engraved bevel, 35% overall; draw 1:1 at dialog offset 28,62 (258x328 dialog)",
    "source": "generated by magic_circle.py (HH-0071)",
@@ -851,60 +1179,84 @@
   },
   "btn_sq_left": {
    "image": "panel_kit.png",
-   "x": 44,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 468,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, light left arrow (btn_sq_down face turned, bevel kept)",
    "source": "btn_sq_down"
   },
   "btn_sq_right": {
    "image": "panel_kit.png",
-   "x": 128,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 660,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, light right arrow (btn_sq_down face turned, bevel kept)",
    "source": "btn_sq_down"
   },
   "btn_sq_left_dark": {
    "image": "panel_kit.png",
-   "x": 58,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 500,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, dark left arrow (btn_sq_down face turned, bevel kept)",
    "source": "btn_sq_down_dark"
   },
   "btn_sq_right_dark": {
    "image": "panel_kit.png",
-   "x": 142,
-   "y": 557,
-   "w": 12,
-   "h": 12,
+   "x": 692,
+   "y": 572,
+   "w": 24,
+   "h": 24,
+   "size": [
+    12,
+    12
+   ],
    "group": "small_button",
    "use": "tan square, dark right arrow (btn_sq_down face turned, bevel kept)",
    "source": "btn_sq_down_dark"
   },
   "px_black": {
    "image": "panel_kit.png",
-   "x": 522,
+   "x": 170,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "util",
    "use": "solid black: draw at alpha 1-f for a scalar darken f",
    "source": null
   },
   "px_white": {
    "image": "panel_kit.png",
-   "x": 528,
+   "x": 176,
    "y": 557,
    "w": 4,
    "h": 4,
+   "size": [
+    4,
+    4
+   ],
    "group": "util",
    "use": "solid white: tinted fills once tint exists",
    "source": null

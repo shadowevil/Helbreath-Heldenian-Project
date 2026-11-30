@@ -105,12 +105,20 @@ public:
 
     hb::shared::render::ITexture* create_texture(uint16_t width, uint16_t height) override;
     hb::shared::render::ITexture* create_texture_from_file(const char* path, hb::shared::render::texture_filter filter) override;
+    hb::shared::render::image_pixels load_image_pixels(const std::string& path) override;
+    hb::shared::render::ITexture* create_texture_from_pixels(const hb::shared::render::image_pixels& pixels) override;
     void destroy_texture(hb::shared::render::ITexture* texture) override;
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha) override;
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                              const hb::shared::render::draw_tint& tint) override;
+    /// <summary>Texels 1:1 on whole pixels of the current target, for the UI view only.</summary>
+    /// <tags>pixel snapping, baked texture, ui view</tags>
+    /// <remarks>The caller bakes the texture for ui_scale(), so it draws at its size only where one unit is ui_scale() window
+    /// pixels: never in the world pass or under push_world_rect_view (a stretched or supersampled scale).</remarks>
+    void draw_texture_pixels(hb::shared::render::ITexture* texture, const hb::shared::geometry::GameRectangle& src,
+                             float dst_x, float dst_y, float alpha, const hb::shared::render::draw_tint& tint) override;
 
     void set_clip_area(int x, int y, int w, int h) override;
     hb::shared::geometry::GameRectangle get_clip_area() const override;
