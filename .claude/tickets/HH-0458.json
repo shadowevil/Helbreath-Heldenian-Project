@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:50Z",
-  "updated": "2026-11-30T14:40:37Z",
+  "updated": "2026-11-30T15:56:19Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "8c2b91b9"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -21,5 +23,12 @@
       "HH-0487"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): base data C1, all 24 sites; ruling d-099 (uncoloured). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): base data C1, all 24 sites; ruling d-099 (uncoloured). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 8c2b91b9, layer 1 (21 of 24 sites). Review PASS. Windows Debug and Release and Linux Debug (resumed snapshot build, base before HH-0390) by the editor; clean build and live checks pending. Left, layer 2: bank, dragged item, tooltip, item_color unsigned, operator[] removed, vcxproj.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T15:55:55Z",
+      "body": "Layer 1 (bak bb7ded24): 21 of the 24 sites use the new color_palette (color_palette.h). A colour that is present draws as before: harness458.py, 20 site fragments, 20,480 cases, none unlike the old; 16 of 16 mutants caught. Windows Debug and Release exit 0. Linux Debug on an isolated snapshot exit 0: a resumed build (the editor stopped it near its end by mistake; the two newest objects were removed and it was finished in place); its HEAD predates the HH-0390 commit. Not seen live.\n\n2.20 and 3.82 (by reading): both draw an item of colour 0 untinted and otherwise add the difference to row 0, so row 0 is the base and never a colour. Their tables are fixed in the client (16 rows; 2.20's weapon table sets rows 1-9, 3.82's 1-15) and neither has a rule for a missing row; the index is a plain char. Hair is a fixed switch of 0-15 in both, with no default.\n\nHair 0: in 2.20 and 3.82 it is a real colour, dark red (+14, -5, -5), not \"no colour\". Here those are ids 32-47 and hair 0 takes row 0, which drew black; it now draws uncoloured (d-099). Stored hair values 0-15 and the potion's range still need converting (the plan's R2); this only hides it. The user confirms that mapping.\n\nLeft for layer 2: dialog_box_bank.cpp:159, screen_on_game.cpp:816 and :829, item_color unsigned in storage, the stopgap operator[], summary on set, Client.vcxproj. Reload-deleted rows: HH-0457."
+    }
+  ]
 }
