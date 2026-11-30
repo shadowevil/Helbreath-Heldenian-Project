@@ -19,9 +19,10 @@
 #include <algorithm>
 #include <exception>
 #include <string>
+#include <string_view>
 using namespace hb::client::sprite_id;
 
-constexpr const char* loading_label = "Loading Data ...";
+constexpr std::string_view loading_label = "Loading Data ...";
 constexpr int label_pad = 2;  // transparent texture pixels around the baked label's ink
 
 Screen_Loading::Screen_Loading(CGame* game)

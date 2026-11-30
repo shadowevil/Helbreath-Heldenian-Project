@@ -14,7 +14,7 @@ public:
 	bool on_click() override;
 	PressResult on_press() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 
 	char m_mode{};
 	short m_scroll_view{};

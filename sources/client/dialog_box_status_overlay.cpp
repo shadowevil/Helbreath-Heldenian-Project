@@ -22,7 +22,7 @@ DialogBox_StatusOverlay::DialogBox_StatusOverlay(CGame* game)
 	set_default_rect(0, 0, 0, 0);
 }
 
-const char* DialogBox_StatusOverlay::label(entry kind)
+std::string_view DialogBox_StatusOverlay::label(entry kind)
 {
 	switch (kind)
 	{

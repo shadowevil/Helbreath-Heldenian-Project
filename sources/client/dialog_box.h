@@ -139,7 +139,7 @@ public:
 	virtual PressResult on_press() { return PressResult::Normal; }
 
 	virtual bool on_item_drop() { return false; }  // Item dropped on dialog
-	virtual bool on_enable(int type, int64_t v1, int v2, const char* string) { return true; }
+	virtual bool on_enable(int type, int64_t v1, int v2, std::string_view string) { return true; }
 	virtual bool on_disable() { return true; }
 
 	virtual bool is_draggable() const { return true; }
@@ -333,7 +333,7 @@ protected:
 	}
 	void set_default_rect(short sX, short sY, short size_x, short size_y);
 
-	void enable_dialog_box(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
+	void enable_dialog_box(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, std::string_view string = {});
 	void disable_dialog_box(DialogBoxId::Type id);
 	void disable_this_dialog();
 

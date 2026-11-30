@@ -80,7 +80,7 @@ public:
     void draw_background(short div_x, short mod_x, short div_y, short mod_y);
     void draw_top_msg();
     static void draw_character_body(CGame& game, short sX, short sY, short type);
-    void draw_object_name(short screen_x, short screen_y, const char* name, const hb::shared::entity::PlayerStatus& status, uint16_t object_id);
+    void draw_object_name(short screen_x, short screen_y, std::string_view name, const hb::shared::entity::PlayerStatus& status, uint16_t object_id);
     void draw_npc_name(short screen_x, short screen_y, short owner_type, const hb::shared::entity::PlayerStatus& status, short npc_config_id = -1);
     void draw_object_foe(int ix, int iy, int frame);
     void draw_angel(int sprite, short sX, short sY, char frame, uint32_t time);

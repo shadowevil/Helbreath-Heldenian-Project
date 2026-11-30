@@ -77,7 +77,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 		switch (npc_type) {
 		case 1: //Monster Hunt
 			text = std::format(NPC_TALK_HANDLER16, target_count,
-				std::string_view(hb::client::get_npc_config_name_by_id(game, target_type)).substr(0, hb::shared::limits::NpcNameLen - 1));
+				hb::client::get_npc_config_name_by_id(game, target_type).substr(0, hb::shared::limits::NpcNameLen - 1));
 			game->on_game()->m_msg_text_list2[index] = text;
 			index++;
 

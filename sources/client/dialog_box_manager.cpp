@@ -364,7 +364,7 @@ void DialogBoxManager::draw_all()
 // Enable / Disable / Toggle
 // ============================================================
 
-void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v2, std::string_view string)
 {
 	auto* dlg = get_dialog_box(box_id);
 	if (!dlg) return;
@@ -396,7 +396,7 @@ void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v
 #endif
 }
 
-void DialogBoxManager::enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	enable_dialog_box(static_cast<int>(id), type, v1, v2, string);
 }
@@ -423,7 +423,7 @@ void DialogBoxManager::disable_dialog_box(DialogBoxId::Type id)
 	disable_dialog_box(static_cast<int>(id));
 }
 
-void DialogBoxManager::toggle_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::toggle_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled(id))
 		disable_dialog_box(id);
@@ -435,12 +435,12 @@ void DialogBoxManager::toggle_dialog_box(DialogBoxId::Type id, int type, int64_t
 // Short aliases
 // ============================================================
 
-void DialogBoxManager::enable(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	enable_dialog_box(id, type, v1, v2, string);
 }
 
-void DialogBoxManager::enable(int id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::enable(int id, int type, int64_t v1, int v2, std::string_view string)
 {
 	enable_dialog_box(id, type, v1, v2, string);
 }
@@ -455,7 +455,7 @@ void DialogBoxManager::disable(int id)
 	disable_dialog_box(id);
 }
 
-void DialogBoxManager::toggle(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string)
+void DialogBoxManager::toggle(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string)
 {
 	toggle_dialog_box(id, type, v1, v2, string);
 }

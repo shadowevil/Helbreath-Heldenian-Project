@@ -136,7 +136,7 @@ void Screen_Test::render_header()
 	}
 }
 
-void Screen_Test::render_test_row(int row, const char* testName,
+void Screen_Test::render_test_row(int row, std::string_view testName,
                                 void (Screen_Test::*legacyFunc)(int x, int y),
                                 void (Screen_Test::*newFunc)(int x, int y))
 {
@@ -280,8 +280,8 @@ void Screen_Test::render_alignment_showcase()
 	const int GRID_Y = 100;
 	constexpr int CELL_SPACING = 10;
 
-	const char* hLabels[] = { "Left", "Center", "Right" };
-	const char* vLabels[] = { "Top", "Middle", "Bottom" };
+	constexpr std::string_view hLabels[] = { "Left", "Center", "Right" };
+	constexpr std::string_view vLabels[] = { "Top", "Middle", "Bottom" };
 
 	for (int col = 0; col < 3; col++)
 	{

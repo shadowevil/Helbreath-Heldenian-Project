@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,7 +33,7 @@ public:
 	void on_draw() override;
 	bool on_click() override;
 	PressResult on_press() override;
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 	// Leaving the game or a map reset is not a Keep: an applied, unconfirmed display change goes back
 	void discard_unconfirmed_display() { revert_display(); }
@@ -70,15 +71,15 @@ private:
 	void build_popup();
 
 	// The rows and tab column are the shared menu_tab_kit's (HH-0208); the volume and anti-aliasing rows are this menu's
-	void add_volume(cc::panel* page, const char* text, volume_row row);
+	void add_volume(cc::panel* page, std::string_view text, volume_row row);
 	/// <summary>An anti-aliasing strength row: a dropdown of the steps writing one field, applied at once, its hint a tooltip on the row.</summary>
 	/// <tags>system menu, anti-aliasing, dropdown</tags>
 	/// <remarks>HH-0206.</remarks>
-	cc::dropdown* add_aa_row(cc::panel* page, const char* text, const char* hint,
+	cc::dropdown* add_aa_row(cc::panel* page, std::string_view text, const char* hint,
 		int hb::shared::render::anti_aliasing::* field);
 	/// <summary>Draws the hovered row's tooltip beside the mouse (lines split at '\n').</summary>
 	/// <tags>system menu, tooltip, hint</tags>
-	void draw_hint(const char* hint) const;
+	void draw_hint(std::string_view hint) const;
 
 	void update_controls();
 	void sync_controls();         // values, enabled and visible states from the settings

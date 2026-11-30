@@ -54,11 +54,11 @@ namespace hb::client
 	{
 	}
 
-	void menu_rows::add_heading(cc::panel* page, const char* text)
+	void menu_rows::add_heading(cc::panel* page, std::string_view text)
 	{
 		const panel_kit& kit = m_kit;
 		const float* alpha = m_alpha;
-		auto* head = page->add<cc::label>(m_next_id++, cc::rect{m_layout.head_x, m_row_y - 8, m_layout.head_w, 16}, text);
+		auto* head = page->add<cc::label>(m_next_id++, cc::rect{m_layout.head_x, m_row_y - 8, m_layout.head_w, 16}, std::string(text).c_str());
 		head->set_render_handler([&kit, alpha](const cc::control& c)
 		{
 			const auto& l = static_cast<const cc::label&>(c);
@@ -72,11 +72,11 @@ namespace hb::client
 		m_row_y += m_layout.head_h;
 	}
 
-	cc::label* menu_rows::add_label(cc::panel* page, const char* text)
+	cc::label* menu_rows::add_label(cc::panel* page, std::string_view text)
 	{
 		const panel_kit& kit = m_kit;
 		auto* label = page->add<cc::label>(m_next_id++,
-			cc::rect{m_layout.label_x, m_row_y - 8, m_layout.ctl_x - m_layout.label_x - 4, 16}, text);
+			cc::rect{m_layout.label_x, m_row_y - 8, m_layout.ctl_x - m_layout.label_x - 4, 16}, std::string(text).c_str());
 		label->set_render_handler([&kit](const cc::control& c)
 		{
 			const cc::rect sb = c.screen_bounds();
@@ -86,7 +86,7 @@ namespace hb::client
 		return label;
 	}
 
-	cc::check_box* menu_rows::add_check(cc::panel* page, const char* text, std::function<void(bool)> on_change)
+	cc::check_box* menu_rows::add_check(cc::panel* page, std::string_view text, std::function<void(bool)> on_change)
 	{
 		cc::label* label = add_label(page, text);
 		auto* box = page->add<cc::check_box>(m_next_id++, cc::rect{m_layout.ctl_x, m_row_y - 7, 13, 13});
@@ -97,7 +97,7 @@ namespace hb::client
 		return box;
 	}
 
-	cc::dropdown* menu_rows::add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change)
+	cc::dropdown* menu_rows::add_dropdown(cc::panel* page, std::string_view text, std::function<void(int)> on_change)
 	{
 		cc::label* label = add_label(page, text);
 		auto* list = page->add<cc::dropdown>(m_next_id++, cc::rect{m_layout.ctl_x, m_row_y - 8, m_layout.ctl_w, 16});
@@ -110,7 +110,7 @@ namespace hb::client
 		return list;
 	}
 
-	void menu_rows::add_info(cc::panel* page, const char* text, std::function<std::string()> value)
+	void menu_rows::add_info(cc::panel* page, std::string_view text, std::function<std::string()> value)
 	{
 		const panel_kit& kit = m_kit;
 		add_label(page, text);

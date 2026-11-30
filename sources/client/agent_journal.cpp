@@ -456,7 +456,7 @@ namespace hb::client
 	/// <summary>Records a net.packet journal event: the message id, type and size only, never a byte of the payload.</summary>
 	/// <tags>journal, network, packet, testing</tags>
 	/// <remarks>A login packet carries credentials. Observes only.</remarks>
-	void journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)
+	void journal_note_packet(std::string_view type, std::string_view link, const void* data, std::size_t size)
 	{
 		hb::client::journal_record(hb::client::journal_channel::net_packet, type, [&](hb::client::journal_fields& fields)
 		{

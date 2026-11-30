@@ -146,9 +146,7 @@ void CursorTarget::test_object(const hb::shared::sprite::BoundRect& bounds, cons
         s_focusedObject.m_appearance = info.m_appearance;
         s_focusedObject.m_status = info.m_status;
 
-        if (info.m_name) {
-            s_focusedObject.m_name = info.m_name;
-        }
+        s_focusedObject.m_name = info.m_name;
     }
 }
 

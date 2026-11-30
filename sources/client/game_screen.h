@@ -98,7 +98,7 @@ public:
     struct agent_control_name
     {
         int id;
-        const char* name;
+        std::string_view name;
         int part_x = 0;
         int part_w = 0;
     };

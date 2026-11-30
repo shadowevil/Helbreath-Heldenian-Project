@@ -20,20 +20,14 @@ using namespace hb::shared::action;
 /// <summary>Kind of the character at index in a legacy EUC-KR string: 1 single byte, 2 lead byte of a multibyte pair, 3 its trail byte.</summary>
 /// <tags>euc-kr, multibyte text</tags>
 /// <remarks>Replicates CGame::get_char_kind.</remarks>
-static int get_char_kind(const char* str, int index)
+static int get_char_kind(std::string_view text, std::size_t index)
 {
 	int kind = 1;
-	do
+	for (const char c : text.substr(0, index + 1))
 	{
 		if (kind == 2) kind = 3;
-		else
-		{
-			if ((unsigned char)*str < 128) kind = 1;
-			else kind = 2;
-		}
-		str++;
-		index--;
-	} while (index >= 0);
+		else kind = static_cast<unsigned char>(c) < 128 ? 1 : 2;
+	}
 	return kind;
 }
 static constexpr int CharKind_HAN1 = 2; // CharKind_HAN1 equivalent
@@ -259,7 +253,7 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		if (pos < text.size()) {
 			size_t count = std::min<size_t>(20, text.size() - pos);
 			if (count == 20 && pos + 20 < text.size()) {
-				int ret = get_char_kind(text.c_str() + pos, 19);
+				int ret = get_char_kind(std::string_view(text).substr(pos), 19);
 				if (ret == CharKind_HAN1) count = 21;
 			}
 			msg_a = text.substr(pos, count);
@@ -270,7 +264,7 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		if (pos < text.size()) {
 			size_t count = std::min<size_t>(20, text.size() - pos);
 			if (count == 20 && pos + 20 < text.size()) {
-				int ret = get_char_kind(text.c_str() + pos, 19);
+				int ret = get_char_kind(std::string_view(text).substr(pos), 19);
 				if (ret == CharKind_HAN1) count = 21;
 			}
 			msg_b = text.substr(pos, count);
@@ -281,7 +275,7 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 		if (pos < text.size()) {
 			size_t count = std::min<size_t>(20, text.size() - pos);
 			if (count == 20 && pos + 20 < text.size()) {
-				int ret = get_char_kind(text.c_str() + pos, 19);
+				int ret = get_char_kind(std::string_view(text).substr(pos), 19);
 				if (ret == CharKind_HAN1) count = 21;
 			}
 			msg_c = text.substr(pos, count);
@@ -333,7 +327,7 @@ void floating_text_manager::draw_message(const floating_text& msg, short sX, sho
 	}
 	else
 	{
-		const char* text = msg.m_text.c_str();
+		const std::string_view text = msg.m_text;
 		hb::shared::render::Color rgb = params.m_color;
 
 		// 3.82 (DrawChatMsgBox default case): the 160 px wide box's top is 65 px above the anchor, 18 px higher for

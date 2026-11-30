@@ -4,6 +4,7 @@
 #ifdef TESTER_ONLY
 #include "dialog_box.h"
 #include "packet/packet_notify.h"
+#include <string_view>
 
 class DialogBox_TesterMenu : public IDialogBox
 {
@@ -16,7 +17,7 @@ public:
 
 	void receive_map_list(const hb::net::PacketNotifyTesterMapListResult* pkt);
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 private:
 	static constexpr int action_count = 10;
 	static constexpr int row_height = 18;
@@ -27,7 +28,7 @@ private:
 
 	struct action_entry
 	{
-		const char* label;
+		std::string_view label;
 	};
 
 	static const action_entry actions[action_count];

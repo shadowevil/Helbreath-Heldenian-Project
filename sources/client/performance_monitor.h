@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "primitive_types.h"
 
@@ -47,7 +48,7 @@ public:
 	static void end_profile(ProfileStage stage);
 	static double get_profile_time_ms(ProfileStage stage);      // Current frame time
 	static double get_profile_avg_time_ms(ProfileStage stage);  // Averaged over ~1 second
-	static const char* get_stage_name(ProfileStage stage);
+	static std::string_view get_stage_name(ProfileStage stage);
 
 private:
 	using Clock = std::chrono::steady_clock;

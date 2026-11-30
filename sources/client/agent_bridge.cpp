@@ -1061,7 +1061,7 @@ namespace hb::client
 		return true;
 	}
 
-	static bool read_bool(const agent_bridge::json& args, const char* key, bool& out, std::string& error)
+	static bool read_bool(const agent_bridge::json& args, std::string_view key, bool& out, std::string& error)
 	{
 		const auto found = args.find(key);
 		if (found == args.end() || found->is_null())
@@ -1077,7 +1077,7 @@ namespace hb::client
 		return true;
 	}
 
-	static bool read_int(const agent_bridge::json& args, const char* key, bool required, int low, int high, int& out,
+	static bool read_int(const agent_bridge::json& args, std::string_view key, bool required, int low, int high, int& out,
 		std::string& error)
 	{
 		const auto found = args.find(key);
@@ -1634,7 +1634,7 @@ namespace hb::client
 			{
 				if (entry.id == control.id())
 				{
-					add_row(entry.name, entry.part_x, entry.part_w);
+					add_row(std::string(entry.name), entry.part_x, entry.part_w);
 					named = true;
 				}
 			}
@@ -2172,7 +2172,7 @@ namespace hb::client
 
 	constexpr std::size_t min_coalesced_run = 3; // identical consecutive events in one reply collapse to a counted row
 
-	static bool read_string_list(const agent_bridge::json& args, const char* key, std::vector<std::string>& out,
+	static bool read_string_list(const agent_bridge::json& args, std::string_view key, std::vector<std::string>& out,
 		std::string& error)
 	{
 		const auto found = args.find(key);
@@ -2193,7 +2193,7 @@ namespace hb::client
 	}
 
 	// a non-negative number, or absent
-	static bool read_optional_u64(const agent_bridge::json& args, const char* key, std::optional<std::uint64_t>& out,
+	static bool read_optional_u64(const agent_bridge::json& args, std::string_view key, std::optional<std::uint64_t>& out,
 		std::string& error)
 	{
 		out.reset();
@@ -2343,7 +2343,7 @@ namespace hb::client
 		const agent_journal::query_result query = agent_journal::get().query(window, max_events, selector, newest_first);
 		std::reverse(newest_first.begin(), newest_first.end()); // rows are oldest first, collapsed as a drain's are
 		json echoed = json::object();
-		const auto echo = [&echoed](const char* key, const std::optional<std::uint64_t>& bound)
+		const auto echo = [&echoed](std::string_view key, const std::optional<std::uint64_t>& bound)
 		{
 			if (bound)
 			{
@@ -2762,7 +2762,7 @@ namespace hb::client
 		return false; // settle_walk answers when the player arrives, is blocked or the time is up
 	}
 
-	void agent_bridge::finish_walk(std::string_view status, const char* reason)
+	void agent_bridge::finish_walk(std::string_view status, std::string_view reason)
 	{
 		if (!m_walk)
 		{
@@ -2773,9 +2773,9 @@ namespace hb::client
 		json result = {{"status", std::string(status)}, {"goal", {job.goal_x, job.goal_y}}, {"from", {job.from_x, job.from_y}},
 			{"at", {job.last_x, job.last_y}}, {"map", job.map},
 			{"elapsed_ms", std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - job.started).count()}};
-		if (reason != nullptr)
+		if (!reason.empty())
 		{
-			result["reason"] = reason;
+			result["reason"] = std::string(reason);
 		}
 		queue_reply(job.id, result, {});
 	}
@@ -2952,7 +2952,7 @@ namespace hb::client
 	constexpr std::size_t send_packet_reply_bytes = 256; // the reply echoes at most this many bytes of what went out
 
 	// An integer argument that may use the whole range of a wire field; absent or null leaves 'out' (zero) alone
-	static bool read_wide(const agent_bridge::json& args, const char* key, std::int64_t low, std::int64_t high,
+	static bool read_wide(const agent_bridge::json& args, std::string_view key, std::int64_t low, std::int64_t high,
 		std::int64_t& out, std::string& error)
 	{
 		const auto found = args.find(key);
@@ -3031,7 +3031,7 @@ namespace hb::client
 		std::vector<char> bytes;
 		if (common)
 		{
-			for (const char* legacy : { "x", "y", "dir", "v1", "v2", "v3", "v4", "text" })
+			for (const std::string_view legacy : { "x", "y", "dir", "v1", "v2", "v3", "v4", "text" })
 			{
 				if (args.contains(legacy))
 				{

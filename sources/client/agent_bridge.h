@@ -239,7 +239,7 @@ namespace hb::client
 		bool tile_at_ui(CGame& active_game, int ui_x, int ui_y, int& tile_x, int& tile_y) const;
 		void cell_rows(CGame& active_game, int cell_x, int cell_y, std::vector<std::pair<std::pair<int, int>, json>>& out) const;
 		void settle_walk(CGame& active_game);
-		void finish_walk(std::string_view status, const char* reason = nullptr);
+		void finish_walk(std::string_view status, std::string_view reason = {});
 
 		/// <summary>Journal command helpers: argument readers (false sets `error`) and reply builders.</summary>
 		/// <tags>journal, wait_for</tags>

@@ -222,7 +222,7 @@ double FrameTiming::get_profile_avg_time_ms(ProfileStage stage)
 	return 0.0;
 }
 
-const char* FrameTiming::get_stage_name(ProfileStage stage)
+std::string_view FrameTiming::get_stage_name(ProfileStage stage)
 {
 	switch (stage)
 	{

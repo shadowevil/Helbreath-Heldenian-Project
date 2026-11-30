@@ -12,7 +12,7 @@ public:
 	void on_draw() override;
 	bool on_click() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 
 	void enable_with_target(int mode, int64_t item_id, int owner_type,

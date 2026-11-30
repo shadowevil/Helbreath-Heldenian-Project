@@ -140,7 +140,7 @@ static void apply_display_now(const render::display_settings& request)
 	persist_display(request, before);
 }
 
-static const char* window_mode_text(render::window_mode::type mode)
+static std::string_view window_mode_text(render::window_mode::type mode)
 {
 	switch (mode)
 	{
@@ -314,7 +314,7 @@ void DialogBox_SysMenu::build_popup()
 	revert->set_on_click([this](int) { revert_display(); });
 }
 
-cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, const char* text, const char* hint,
+cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, std::string_view text, const char* hint,
 	int render::anti_aliasing::* field)
 {
 	cc::dropdown* list = m_rows.add_dropdown(page, text, [field](int i)
@@ -335,7 +335,7 @@ cc::dropdown* DialogBox_SysMenu::add_aa_row(cc::panel* page, const char* text, c
 	return list;
 }
 
-void DialogBox_SysMenu::draw_hint(const char* hint) const
+void DialogBox_SysMenu::draw_hint(std::string_view hint) const
 {
 	item_tooltip box;
 	int widest = 0;
@@ -352,7 +352,7 @@ void DialogBox_SysMenu::draw_hint(const char* hint) const
 	box.draw((std::max)(0, x), hb::shared::input::get_mouse_y() + hint_mouse_gap_y, render::Renderer::get());
 }
 
-void DialogBox_SysMenu::add_volume(cc::panel* page, const char* text, volume_row row)
+void DialogBox_SysMenu::add_volume(cc::panel* page, std::string_view text, volume_row row)
 {
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	const int index = static_cast<int>(m_volumes.size());
@@ -387,7 +387,7 @@ void DialogBox_SysMenu::build_general(cc::panel* page)
 
 void DialogBox_SysMenu::build_graphics(cc::panel* page)
 {
-	auto check = [this, page](const char* text, std::function<bool()> get, std::function<void(bool)> set)
+	auto check = [this, page](std::string_view text, std::function<bool()> get, std::function<void(bool)> set)
 	{
 		m_rows.track(m_rows.add_check(page, text, std::move(set)), std::move(get));
 	};
@@ -423,7 +423,7 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 	m_detail = m_rows.add_dropdown(page, "Detail Level", [this](int i)
 	{
 		config_manager::get().set_detail_level(i);
-		static constexpr const char* messages[] = {NOTIFY_MSG_DETAIL_LEVEL_LOW, NOTIFY_MSG_DETAIL_LEVEL_MEDIUM, NOTIFY_MSG_DETAIL_LEVEL_HIGH};
+		static constexpr std::string_view messages[] = {NOTIFY_MSG_DETAIL_LEVEL_LOW, NOTIFY_MSG_DETAIL_LEVEL_MEDIUM, NOTIFY_MSG_DETAIL_LEVEL_HIGH};
 		add_event_list(messages[std::clamp(i, 0, 2)], 10);
 	});
 	m_detail->set_options({"Low", "Normal", "High"});
@@ -456,7 +456,7 @@ void DialogBox_SysMenu::build_graphics(cc::panel* page)
 void DialogBox_SysMenu::build_audio(cc::panel* page)
 {
 	// A row: its on/off box (is_on / set_on, saved at once) and its slider (get / set live, save on release)
-	auto volume = [this, page](const char* text, std::function<bool()> is_on, std::function<void(bool)> set_on,
+	auto volume = [this, page](std::string_view text, std::function<bool()> is_on, std::function<void(bool)> set_on,
 		std::function<int()> get, std::function<void(int)> set, std::function<void(int)> save)
 	{
 		volume_row row;
@@ -507,7 +507,7 @@ void DialogBox_SysMenu::build_audio(cc::panel* page)
 
 void DialogBox_SysMenu::build_gameplay(cc::panel* page)
 {
-	auto check = [this, page](const char* text, std::function<bool()> get, std::function<void(bool)> set)
+	auto check = [this, page](std::string_view text, std::function<bool()> get, std::function<void(bool)> set)
 	{
 		m_rows.track(m_rows.add_check(page, text, std::move(set)), std::move(get));
 	};
@@ -780,7 +780,7 @@ void DialogBox_SysMenu::revert_display()
 // =============================================================================
 // DIALOG HOOKS
 // =============================================================================
-bool DialogBox_SysMenu::on_enable(int, int64_t, int, const char*)
+bool DialogBox_SysMenu::on_enable(int, int64_t, int, std::string_view)
 {
 	// Every way out without Keep reverts, so a confirm still marked active on a reopen is stale: drop it, never
 	// revert. (enable_dialog_box also calls this on an open menu; its popup stays.)
@@ -838,7 +838,7 @@ void DialogBox_SysMenu::on_draw()
 	{
 		const frame_layer layer(*this);
 		const std::string lines = cut.empty() ? std::string(hint) : std::format("{}\n{}", cut, hint);
-		draw_hint(lines.c_str());
+		draw_hint(lines);
 	}
 	else if (!cut.empty())
 	{

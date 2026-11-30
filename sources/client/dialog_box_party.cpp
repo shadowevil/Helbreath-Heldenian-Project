@@ -342,7 +342,7 @@ bool DialogBox_Party::on_click()
 	return false;
 }
 
-bool DialogBox_Party::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Party::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);
@@ -399,7 +399,7 @@ void DialogBox_Party::clear_name_list()
 		m_name_list[i].name.clear();
 }
 
-bool DialogBox_Party::is_party_member(const std::string& name) const
+bool DialogBox_Party::is_party_member(std::string_view name) const
 {
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{

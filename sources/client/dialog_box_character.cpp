@@ -170,7 +170,7 @@ void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos
 }
 
 void DialogBox_Character::draw_hover_button(const hb::client::kit_dialog& kit, int sX, int sY, int btnX, int btnY,
-	short mouse_x, short mouse_y, const char* label)
+	short mouse_x, short mouse_y, std::string_view label)
 {
 	bool hover = (mouse_x >= sX + btnX) && (mouse_x <= sX + btnX + ui_layout::btn_size_x) &&
 	              (mouse_y >= sY + btnY) && (mouse_y <= sY + btnY + ui_layout::btn_size_y);
@@ -186,7 +186,7 @@ namespace hb::client::character_dialog
 	// Label and value box rows, dialog-relative; on_draw centres each value in its box
 	struct row
 	{
-		const char* label;
+		std::string_view label;
 		hb::client::kit_rect box;
 	};
 	namespace row_id

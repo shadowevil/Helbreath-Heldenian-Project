@@ -52,10 +52,10 @@ namespace hb::client
 		return true;
 	}
 
-	const char* get_npc_config_name_by_id(const CGame* game, short npcConfigId)
+	std::string_view get_npc_config_name_by_id(const CGame* game, short npcConfigId)
 	{
 		if (npcConfigId >= 0 && npcConfigId < hb::shared::limits::MaxNpcConfigs && game->m_npc_config_list[npcConfigId].valid) {
-			return game->m_npc_config_list[npcConfigId].name.c_str();
+			return game->m_npc_config_list[npcConfigId].name;
 		}
 		return "Unknown";
 	}

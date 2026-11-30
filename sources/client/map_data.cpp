@@ -224,20 +224,20 @@ bool CMapData::holds_owner(uint16_t object_id) const
 	return false;
 }
 
-void CMapData::hold_pending(uint16_t object_id, pending_owner owner, [[maybe_unused]] const char* why)
+void CMapData::hold_pending(uint16_t object_id, pending_owner owner, [[maybe_unused]] std::string_view why)
 {
 	if ((object_id == 0) || hb::shared::object_id::IsNearbyOffset(object_id)) return;
 	const bool stored = (m_pending_owners.size() < pending_owner_capacity) || m_pending_owners.contains(object_id);
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_record(hb::client::journal_channel::net_packet, stored ? "owner_pending" : "owner_pending_cleared", [&](hb::client::journal_fields& fields)
 	{
-		fields.add("object_id", object_id).add("type", owner.type).add("reason", stored ? why : "full");
+		fields.add("object_id", object_id).add("type", owner.type).add("reason", stored ? why : std::string_view("full"));
 	});
 #endif
 	if (stored) m_pending_owners.insert_or_assign(object_id, std::move(owner));
 }
 
-void CMapData::drop_pending(uint16_t object_id, [[maybe_unused]] const char* why)
+void CMapData::drop_pending(uint16_t object_id, [[maybe_unused]] std::string_view why)
 {
 	if (m_pending_owners.erase(object_id) == 0) return;
 #ifdef DEF_CLAUDE_TESTING
@@ -520,11 +520,11 @@ namespace hb::client::map_owner_trace
 		uint16_t object_id;
 		int x;
 		int y;
-		const char* reason = nullptr;
+		std::string_view reason;
 #ifdef DEF_CLAUDE_TESTING
 		~owner_outcome()
 		{
-			if (reason == nullptr) return;
+			if (reason.empty()) return;
 			hb::client::journal_record(hb::client::journal_channel::net_packet, "owner_place_dropped", [&](hb::client::journal_fields& fields)
 			{
 				fields.add("object_id", object_id).add("x", x).add("y", y).add("reason", reason);
@@ -1055,7 +1055,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 			// from its own body or the stored one, through the placement below. One that names none places it on the
 			// tile the server last named, when that is free now (HH-0255); otherwise the entry stays pending and only
 			// the update is dropped.
-			[[maybe_unused]] const char* place_reason = (use_abs_pos || carries_body) ? "tile_update" : "no_tile_update";
+			[[maybe_unused]] std::string_view place_reason = (use_abs_pos || carries_body) ? "tile_update" : "no_tile_update";
 			if (!use_abs_pos && !carries_body)
 			{
 				// A step names where it started: the entity lands one tile on, as on the cache paths

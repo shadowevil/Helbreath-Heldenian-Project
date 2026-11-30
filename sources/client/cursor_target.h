@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include "sprite_types.h"
 #include "appearance.h"
 #include "player_status_data.h"
@@ -88,7 +89,7 @@ struct TargetObjectInfo {
     short m_npc_config_id;
     char m_action, m_frame;
     direction m_direction;
-    const char* m_name;  // Points to existing string, no copy
+    std::string_view m_name;  // A view of the entity's name, for the test_object call only
     hb::shared::entity::PlayerAppearance m_appearance;
     hb::shared::entity::PlayerStatus m_status;
     FocusedObjectType m_type;

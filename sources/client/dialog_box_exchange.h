@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "item/item_instance_data.h"
 #include <string>
+#include <string_view>
 #include <cstdint>
 
 class DialogBox_Exchange : public IDialogBox
@@ -14,7 +15,7 @@ public:
 	bool on_click() override;
 	bool on_item_drop() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 
 	enum class mode : uint8_t

@@ -1,17 +1,18 @@
 #pragma once
 
 #include "version.h"
+#include <string_view>
 
-constexpr const char* NAME_WORLDNAME1 = "WS1";
+constexpr std::string_view NAME_WORLDNAME1 = "WS1";
 
 #ifndef _DEBUG
 	#define DEF_TEST_SERVER // Comment this out to use local IP instead of public test server
 #endif
 
 #ifdef DEF_TEST_SERVER
-constexpr const char* DEF_SERVER_IP = "199.187.160.239";
+constexpr std::string_view DEF_SERVER_IP = "199.187.160.239";
 #else
-constexpr const char* DEF_SERVER_IP = "127.0.0.1";
+constexpr std::string_view DEF_SERVER_IP = "127.0.0.1";
 #endif
 constexpr const int DEF_SERVER_PORT = 2500;
 constexpr const int DEF_GSERVER_PORT = 9907;

@@ -63,7 +63,7 @@ constexpr hb::shared::render::Color title_glow{10, 6, 4};
 constexpr hb::shared::render::Color help_color{255, 181, 0};
 constexpr float field_darken = 0.55f;
 
-constexpr const char* title_text = "New Account";
+constexpr std::string_view title_text = "New Account";
 
 // The glow's look at 1x (a 5 px square dilate, a 2.5 px blur, 85% opaque); baked at the window's resolution
 constexpr int glow_dilate_px = 2;
@@ -130,7 +130,7 @@ void Screen_CreateAccount::on_initialize()
     tb_email->set_render_handler(textbox_renderer);
 
     // Kit buttons (the small layout, 78 wide) at the control's bounds
-    auto draw_button = [this](const cc::control& c, const char* label, bool lit) {
+    auto draw_button = [this](const cc::control& c, std::string_view label, bool lit) {
         const auto sb = c.screen_bounds();
         const hb::client::panel_kit& kit = m_game->get_panel_kit();
         hb::client::button_style style = kit.style_of(hb::client::button_layout::small);
@@ -339,7 +339,7 @@ void Screen_CreateAccount::on_render()
     // The form on the tablet: kit title, labels, inset fields and rule; the controls draw the text and buttons
     const hb::client::panel_kit& kit = m_game->get_panel_kit();
     draw_title(kit, m_form_x + form_w / 2, m_form_y + title_y);
-    static constexpr const char* labels[] = {"Account", "Password", "Confirm", "Email"};
+    static constexpr std::string_view labels[] = {"Account", "Password", "Confirm", "Email"};
     for (int i = 0; i < 4; i++)
     {
         const int y = m_form_y + field_y + field_step * i;

@@ -346,7 +346,7 @@ PressResult DialogBox_Bank::on_press()
 	return PressResult::Normal;
 }
 
-bool DialogBox_Bank::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Bank::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	text_input_manager::get().end_input();
 	if (!is_enabled()) {

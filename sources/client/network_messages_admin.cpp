@@ -3,6 +3,7 @@
 #include "packet/shared_packets.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_noticement.h"
+#include "fixed_text.h"
 #include "audio_manager.h"
 #include <cstddef>
 #include <cstdio>
@@ -31,7 +32,7 @@ void HandleServerShutdown(CGame* game, char* data, uint32_t msg_size)
 	{
 		dlg->m_mode = pkt->mode;
 		dlg->m_countdown_seconds = pkt->seconds;
-		dlg->set_shutdown_info(pkt->seconds, pkt->message);
+		dlg->set_shutdown_info(pkt->seconds, hb::client::read_fixed_text(pkt->message));
 	}
 
 	audio_manager::get().play_game_sound(sound_type::effect, 27, 0);

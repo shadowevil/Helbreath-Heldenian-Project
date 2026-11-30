@@ -27,7 +27,7 @@ constexpr hb::client::kit_rect content_panel{15, 31, 225, 277};   // the origina
 // baked into the frame. Placement as recorded beside the frame in panel_kit.json
 constexpr hb::client::kit_point magic_circle_at{28, 62};
 
-bool DialogBox_Magic::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Magic::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	// type=1: explicit circle selection (Ctrl+number keys)
 	if (type == 1 && v1 >= 0 && v1 <= 9)
@@ -80,13 +80,13 @@ void DialogBox_Magic::on_draw()
 	if (m_circle_view < 0) m_circle_view = 9;
 	if (m_circle_view > 9) m_circle_view = 0;
 
-	static constexpr const char* kMagicCircleNames[] = {
+	static constexpr std::string_view kMagicCircleNames[] = {
 		DRAW_DIALOGBOX_MAGIC1, DRAW_DIALOGBOX_MAGIC2, DRAW_DIALOGBOX_MAGIC3,
 		DRAW_DIALOGBOX_MAGIC4, DRAW_DIALOGBOX_MAGIC5, DRAW_DIALOGBOX_MAGIC6,
 		DRAW_DIALOGBOX_MAGIC7, DRAW_DIALOGBOX_MAGIC8, DRAW_DIALOGBOX_MAGIC9,
 		DRAW_DIALOGBOX_MAGIC10
 	};
-	const char* circle_name = kMagicCircleNames[m_circle_view];
+	std::string_view circle_name = kMagicCircleNames[m_circle_view];
 	put_aligned_string(sX + 3, sX + 256, sY + 50, circle_name, hb::client::dialog_text::role::value);
 
 	hb::shared::text::draw_text(GameFont::Default, sX + 30, sY + 57, "Spell", hb::client::dialog_text::style(hb::client::dialog_text::role::label).with_bold());
@@ -272,7 +272,7 @@ bool DialogBox_Magic::on_click()
 				if (cfg && (cfg->get_item_type() == hb::shared::item::item_type::tool) &&
 					(player().m_item_list[i]->m_id_num == 227)) // Alchemy Bowl
 				{
-					enable_dialog_box(DialogBoxId::Manufacture, 1, 0, 0, 0);
+					enable_dialog_box(DialogBoxId::Manufacture, 1, 0, 0);
 					add_event_list(BDLBBOX_DOUBLE_CLICK_INVENTORY10, 10);
 					audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 					return true;

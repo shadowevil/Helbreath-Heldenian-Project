@@ -84,13 +84,13 @@ bool DialogBox_Fishing::on_click()
 	return false;
 }
 
-bool DialogBox_Fishing::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Fishing::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = type;
 	m_catch_chance = static_cast<int>(v1);
 	m_fish_count = v2;
-	if (string) m_fish_name = std::string_view(string).substr(0, 31);
+	m_fish_name = string.substr(0, 31);
 	m_game->on_game()->m_skill_using_status = true;
 	return true;
 }

@@ -662,3 +662,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: send_notify_msg dispatches to four notify families in notify_sender; the tester notice 'Teleport failed' uses an ASCII hyphen (HH-0356).
 - Server: skill, party, member and NPC indexes are tested before use (HH-0414).
 - Server: crusade meteor strikes hit the strike points again; destroyed points are restored for the next crusade (HH-0415).
+- Client: dialog text parameters, name tables and small returns are string_view; three packet texts are read bounded (HH-0413).

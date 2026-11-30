@@ -112,7 +112,7 @@ bool DialogBox_ItemDrop::on_click()
 	return false;
 }
 
-bool DialogBox_ItemDrop::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_ItemDrop::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_item_index = type;

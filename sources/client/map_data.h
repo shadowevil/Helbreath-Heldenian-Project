@@ -16,6 +16,7 @@
 #include "object_id_range.h"
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -105,8 +106,8 @@ private:
 		bool server_named = false; // the tile is one the server named (a refusal), not the client's stale view (an eviction)
 	};
 	static constexpr std::size_t pending_owner_capacity = 64;
-	void hold_pending(uint16_t object_id, pending_owner owner, const char* why);
-	void drop_pending(uint16_t object_id, const char* why);
+	void hold_pending(uint16_t object_id, pending_owner owner, std::string_view why);
+	void drop_pending(uint16_t object_id, std::string_view why);
 	/// <summary>True when map tile (x, y) is in the window and holds no live owner.</summary>
 	bool tile_is_free(int x, int y) const;
 	/// <summary>Places each pending entity whose stored tile is free, through set_owner (HH-0255).</summary>

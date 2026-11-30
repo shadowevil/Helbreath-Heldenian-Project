@@ -95,7 +95,7 @@ void Screen_OnGame::register_hotkeys()
 			if (GameModeManager::get_mode() != GameMode::MainGame || !hb::shared::input::is_ctrl_down())
 				return;
 			if (get_dialog_box_manager().is_enabled(DialogBoxId::GuideMap) == true) get_dialog_box_manager().disable_dialog_box(DialogBoxId::GuideMap);
-			else get_dialog_box_manager().enable_dialog_box(DialogBoxId::GuideMap, 0, 0, 0, 0);
+			else get_dialog_box_manager().enable_dialog_box(DialogBoxId::GuideMap, 0, 0, 0);
 		});
 	hotkeys.register_hotkey({ KeyCode::R, ctrlOnly.ctrl, ctrlOnly.shift, ctrlOnly.alt }, HotkeyManager::Trigger::KeyUp,
 		[this]()

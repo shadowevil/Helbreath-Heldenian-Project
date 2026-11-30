@@ -348,7 +348,7 @@ void Screen_CreateNewCharacter::update_layout()
     place(BTN_CANCEL, cancel_x.x0, button_y0, cancel_x.x1, button_y1);
 }
 
-void Screen_CreateNewCharacter::draw_art_text(float x0, float y0, float x1, float y1, const char* text,
+void Screen_CreateNewCharacter::draw_art_text(float x0, float y0, float x1, float y1, std::string_view text,
     const hb::shared::render::Color& color, int font_size, hb::shared::text::Align align) const
 {
     hb::shared::text::TextStyle style = hb::shared::text::TextStyle::from_color(color);
@@ -499,14 +499,14 @@ void Screen_CreateNewCharacter::on_render()
             m_fit.origin_x, m_fit.origin_y, art_width * m_fit.scale, art_height * m_fit.scale);
     }
 
-    const auto line = [&](float x0, float x1, float cy, const char* text, const hb::shared::render::Color& color, Align align) {
+    const auto line = [&](float x0, float x1, float cy, std::string_view text, const hb::shared::render::Color& color, Align align) {
         draw_art_text(x0, cy - box_h / 2.0f, x1, cy + box_h / 2.0f, text, color, label_font_size, align);
     };
     line(prompt_x0, prompt_x1, prompt_name_cy, _BDRAW_ON_CREATE_NEW_CHARACTER1, GameColors::UIBlack, Align::Center);
     line(name_label_x0, name_label_x1, name_label_cy, DEF_MSG_CHARACTERNAME, GameColors::UIBlack, Align::Center);
     line(prompt_x0, prompt_x1, prompt_appearance_cy, _BDRAW_ON_CREATE_NEW_CHARACTER2, GameColors::UIBlack, Align::Center);
 
-    static constexpr const char* row_labels[row_count] = {DEF_MSG_GENDER, DEF_MSG_SKINCOLOR, DEF_MSG_HAIRSTYLE,
+    static constexpr std::string_view row_labels[row_count] = {DEF_MSG_GENDER, DEF_MSG_SKINCOLOR, DEF_MSG_HAIRSTYLE,
         DEF_MSG_HAIRCOLOR, DEF_MSG_UNDERWEARCOLOR, DEF_MSG_STRENGTH, DEF_MSG_VITALITY, DEF_MSG_DEXTERITY,
         DEF_MSG_INTELLIGENCE, DEF_MSG_MAGIC, DEF_MSG_CHARISMA};
     const auto& nc = m_game->m_new_char;
@@ -516,11 +516,11 @@ void Screen_CreateNewCharacter::on_render()
         line(row_label_x, row_buttons_x, row_cy[row], row_labels[row], GameColors::UIBlack, Align::MiddleLeft);
         if (row >= appearance_rows)
         {
-            line(stat_box_x0, stat_box_x1, row_cy[row], std::format("{}", stat_values[row - appearance_rows]).c_str(),
+            line(stat_box_x0, stat_box_x1, row_cy[row], std::format("{}", stat_values[row - appearance_rows]),
                 GameColors::UILabel, Align::Center);
         }
     }
-    line(prompt_x0, prompt_x1, points_left_cy, std::format(_BDRAW_ON_CREATE_NEW_CHARACTER4, m_iNewCharPoint).c_str(),
+    line(prompt_x0, prompt_x1, points_left_cy, std::format(_BDRAW_ON_CREATE_NEW_CHARACTER4, m_iNewCharPoint),
         GameColors::UIBlack, Align::Center);
 
     m_controls.render();
@@ -558,12 +558,12 @@ void Screen_CreateNewCharacter::on_render()
             hb::shared::calc::str{(double)nc.stat_str}, hb::shared::calc::angelic_str{0.0},
             hb::shared::calc::level{1.0});
     }
-    static constexpr const char* vital_labels[] = {DEF_MSG_HITPOINT, DEF_MSG_MANAPOINT, DEF_MSG_STAMINAPOINT};
+    static constexpr std::string_view vital_labels[] = {DEF_MSG_HITPOINT, DEF_MSG_MANAPOINT, DEF_MSG_STAMINAPOINT};
     const int vital_values[] = {preview_hp, preview_mp, preview_sp};
     for (int i = 0; i < 3; ++i)
     {
         line(vital_label_x, vital_box_x0, vital_cy[i], vital_labels[i], GameColors::UIBlack, Align::MiddleLeft);
-        line(vital_box_x0, vital_box_x1, vital_cy[i], std::format("{}", vital_values[i]).c_str(), GameColors::UILabel,
+        line(vital_box_x0, vital_box_x1, vital_cy[i], std::format("{}", vital_values[i]), GameColors::UILabel,
             Align::Center);
     }
 
@@ -585,35 +585,35 @@ void Screen_CreateNewCharacter::on_render()
 
 void Screen_CreateNewCharacter::render_help_text()
 {
-    static constexpr const char* name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER1};
-    static constexpr const char* gender_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER2};
-    static constexpr const char* skin_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER3};
-    static constexpr const char* hair_style_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER4};
-    static constexpr const char* hair_color_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER5};
-    static constexpr const char* underwear_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER6};
-    static constexpr const char* str_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER7, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER8,
+    static constexpr std::string_view name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER1};
+    static constexpr std::string_view gender_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER2};
+    static constexpr std::string_view skin_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER3};
+    static constexpr std::string_view hair_style_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER4};
+    static constexpr std::string_view hair_color_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER5};
+    static constexpr std::string_view underwear_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER6};
+    static constexpr std::string_view str_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER7, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER8,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER9, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER10, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER11};
-    static constexpr const char* vit_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER12, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER13,
+    static constexpr std::string_view vit_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER12, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER13,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER14, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER15, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER16};
-    static constexpr const char* dex_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER17, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER18,
+    static constexpr std::string_view dex_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER17, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER18,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER19, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER20};
-    static constexpr const char* int_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER21, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER22,
+    static constexpr std::string_view int_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER21, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER22,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER23, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER24};
-    static constexpr const char* mag_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER25, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER26,
+    static constexpr std::string_view mag_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER25, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER26,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER27, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER28};
-    static constexpr const char* chr_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER29, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER30,
+    static constexpr std::string_view chr_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER29, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER30,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER31, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER32};
-    static constexpr const char* no_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER35};
-    static constexpr const char* points_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER36};
-    static constexpr const char* bad_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER39,
+    static constexpr std::string_view no_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER35};
+    static constexpr std::string_view points_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER36};
+    static constexpr std::string_view bad_name_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER39,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER40, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER41};
-    static constexpr const char* create_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER44, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER45,
+    static constexpr std::string_view create_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER44, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER45,
         UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER46, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER47, UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER48};
-    static constexpr const char* cancel_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER49};
-    static constexpr const char* warrior_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER50};
-    static constexpr const char* mage_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER51};
-    static constexpr const char* master_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER52};
-    static constexpr std::span<const char* const> row_help[row_count] = {gender_help, skin_help, hair_style_help,
+    static constexpr std::string_view cancel_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER49};
+    static constexpr std::string_view warrior_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER50};
+    static constexpr std::string_view mage_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER51};
+    static constexpr std::string_view master_help[] = {UPDATE_SCREEN_ON_CREATE_NEW_CHARACTER52};
+    static constexpr std::span<const std::string_view> row_help[row_count] = {gender_help, skin_help, hair_style_help,
         hair_color_help, underwear_help, str_help, vit_help, dex_help, int_help, mag_help, chr_help};
 
     const auto hovered = [this](int id) {
@@ -621,7 +621,7 @@ void Screen_CreateNewCharacter::render_help_text()
         return c && c->is_hovered();
     };
 
-    std::span<const char* const> lines;
+    std::span<const std::string_view> lines;
     if (hovered(ZONE_NAME))
         lines = name_help;
     else if (hovered(BTN_CREATE))

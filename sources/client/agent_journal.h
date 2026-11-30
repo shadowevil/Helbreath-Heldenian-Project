@@ -471,7 +471,7 @@ namespace hb::client
 	/// <summary>net.packet event for a send or receive: the message id, type and size only, never a byte of
 	/// the payload (a login packet carries credentials). Defined in agent_journal.cpp; observes only.</summary>
 	/// <tags>net packet, privacy</tags>
-	void journal_note_packet(const char* type, const char* link, const void* data, std::size_t size);
+	void journal_note_packet(std::string_view type, std::string_view link, const void* data, std::size_t size);
 
 	/// <summary>A span in whole microseconds: the unit of every `*_us` journal field.</summary>
 	[[nodiscard]] inline std::int64_t journal_micros(std::chrono::steady_clock::duration span)

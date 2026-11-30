@@ -17,10 +17,10 @@ DialogBox_Noticement::DialogBox_Noticement(CGame* game)
 	set_default_rect(0, 0, 315, 171);
 }
 
-void DialogBox_Noticement::set_shutdown_info(uint16_t seconds, const char* message)
+void DialogBox_Noticement::set_shutdown_info(uint16_t seconds, std::string_view message)
 {
 	m_seconds_remaining = seconds;
-	if (message != nullptr && message[0] != '\0')
+	if (!message.empty())
 		m_custom_message = message;
 }
 
@@ -112,7 +112,7 @@ bool DialogBox_Noticement::on_click()
 	return false;
 }
 
-bool DialogBox_Noticement::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Noticement::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = type;

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -70,11 +71,11 @@ namespace hb::client
 		const menu_layout& layout() const { return m_layout; }
 
 		/// <summary>Adds a small heading at the left with a groove rule running from its text to the row's end.</summary>
-		void add_heading(cc::panel* page, const char* text);
-		cc::label* add_label(cc::panel* page, const char* text);
-		cc::check_box* add_check(cc::panel* page, const char* text, std::function<void(bool)> on_change);
-		cc::dropdown* add_dropdown(cc::panel* page, const char* text, std::function<void(int)> on_change);
-		void add_info(cc::panel* page, const char* text, std::function<std::string()> value);
+		void add_heading(cc::panel* page, std::string_view text);
+		cc::label* add_label(cc::panel* page, std::string_view text);
+		cc::check_box* add_check(cc::panel* page, std::string_view text, std::function<void(bool)> on_change);
+		cc::dropdown* add_dropdown(cc::panel* page, std::string_view text, std::function<void(int)> on_change);
+		void add_info(cc::panel* page, std::string_view text, std::function<std::string()> value);
 		/// <summary>Adds a kit small button on the current row at x (dialog-relative). The caller advances with skip_row().</summary>
 		cc::button* add_button(cc::panel* page, int x, int w, std::string text);
 

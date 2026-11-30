@@ -25,7 +25,7 @@ using namespace hb::shared::net;
 /// <tags>tooltip, layout, window edge</tags>
 /// <remarks>System Menu's tooltip ran past the right edge. The width is the one drawn at the UI scale in force, plus the faux bold and a px for the width's truncation.</remarks>
 
-static int tooltip_x(int x, const char* text)
+static int tooltip_x(int x, std::string_view text)
 {
 	const int width = hb::shared::text::measure_drawn_width(GameFont::Default, text);
 	const int bold_pad = static_cast<int>(std::ceil(hb::shared::text::bundled_bold_dx));
@@ -176,7 +176,7 @@ void DialogBox_HudPanel::draw_status_icons()
 
 	if (combat_hover)
 	{
-		const char* tooltip = player().m_is_combat_mode
+		std::string_view tooltip = player().m_is_combat_mode
 			? (player().m_is_safe_attack_mode ? "Safe Attack" : "Attack")
 			: "Peace";
 		put_string(tooltip_x(mouse_x - 10, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);

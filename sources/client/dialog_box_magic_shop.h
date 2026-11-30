@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dialog_box.h"
+#include <string_view>
 
 class DialogBox_MagicShop : public IDialogBox
 {
@@ -11,7 +12,7 @@ public:
 	void on_draw() override;
 	bool on_click() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 
 	char m_mode{};
 	short m_page{};

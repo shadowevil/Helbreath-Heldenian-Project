@@ -1,4 +1,5 @@
 ﻿#include "item_name_formatter.h"
+#include "fixed_text.h"
 #include "item/item.h"
 #include "lan_eng.h"
 #include "game_constants.h"
@@ -6,6 +7,7 @@
 
 #include <format>
 #include <string>
+#include <string_view>
 
 using hb::shared::item::EquipPos;
 
@@ -88,7 +90,7 @@ ItemNameInfo item_name_formatter::format(short item_id, const hb::shared::item::
 		result.name = "Unknown Item";
 		return result;
 	}
-	const char* name = cfg->m_name;
+	const std::string_view name = hb::client::read_fixed_text(cfg->m_name);
 
 	if (hb::shared::item::is_special_item(item_id)) result.is_special = true;
 

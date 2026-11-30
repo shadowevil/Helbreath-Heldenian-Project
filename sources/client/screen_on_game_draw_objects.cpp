@@ -23,6 +23,7 @@
 #include "packet_send_helpers.h"
 #include "net_messages.h"
 #include <cmath>
+#include <string_view>
 
 
 
@@ -234,7 +235,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 						info.m_action = ObjectDead;
 						info.m_direction = m_game->m_entity_state.m_dir;
 						info.m_frame = m_game->m_entity_state.m_frame;
-						info.m_name = m_game->m_entity_state.m_name.c_str();
+						info.m_name = m_game->m_entity_state.m_name;
 						info.m_appearance = m_game->m_entity_state.m_appearance;
 						info.m_status = m_game->m_entity_state.m_status;
 						info.m_type = FocusedObjectType::DeadBody;
@@ -307,7 +308,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					info.m_action = m_game->m_entity_state.m_action;
 					info.m_direction = m_game->m_entity_state.m_dir;
 					info.m_frame = m_game->m_entity_state.m_frame;
-					info.m_name = m_game->m_entity_state.m_name.c_str();
+					info.m_name = m_game->m_entity_state.m_name;
 					info.m_appearance = m_game->m_entity_state.m_appearance;
 					info.m_status = m_game->m_entity_state.m_status;
 					info.m_type = (m_game->m_entity_state.is_player()) ?
@@ -782,7 +783,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 {
 	std::string text, text2;
 
-	auto npcName = [&]() -> const char* {
+	auto npcName = [&]() -> std::string_view {
 		if (npc_config_id >= 0)
 			return hb::client::get_npc_config_name_by_id(m_game, npc_config_id);
 		return "Unknown";
@@ -790,7 +791,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 
 	// Crop subtypes override the base "Crop" name from config
 	if (owner_type == hb::shared::owner::Crops) {
-		static const char* cropNames[] = {
+		static constexpr std::string_view cropNames[] = {
 			"Crop", "WaterMelon", "Pumpkin", "Garlic", "Barley", "Carrot",
 			"Radish", "Corn", "Chinese Bell Flower", "Melone", "Tomato",
 			"Grapes", "Blue Grape", "Mushroom", "Ginseng"
@@ -880,7 +881,7 @@ void Screen_OnGame::draw_npc_name(short screen_x, short screen_y, short owner_ty
 	}
 }
 
-void Screen_OnGame::draw_object_name(short screen_x, short screen_y, const char* name, const hb::shared::entity::PlayerStatus& status, uint16_t object_id)
+void Screen_OnGame::draw_object_name(short screen_x, short screen_y, std::string_view name, const hb::shared::entity::PlayerStatus& status, uint16_t object_id)
 {
 	std::string text, text2;
 	uint8_t red = 0, green = 0, blue = 0;

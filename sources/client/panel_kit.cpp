@@ -647,8 +647,8 @@ namespace hb::client
 			base.cap_left = b.at("caps").at("left").get<std::string>();
 			base.cap_right = b.at("caps").at("right").get<std::string>();
 			base.cap_inset = b.at("caps").at("inset").get<int>();
-			for (const char* edge : {"_tl", "_t", "_tr", "_l", "_r", "_bl", "_b", "_br"})
-				data->need(base.frame + edge);
+			for (const std::string_view edge : {"_tl", "_t", "_tr", "_l", "_r", "_bl", "_b", "_br"})
+				data->need(base.frame + std::string(edge));
 			for (const std::string* n : {&base.face_normal, &base.face_hover, &base.cap_left, &base.cap_right})
 				data->need(*n);
 			data->small = base;
@@ -1318,7 +1318,7 @@ namespace hb::client::baked_text
 	// Size comes from button_frame::rect_of (74x20 small, 176x24 wide).
 	struct baked_button
 	{
-		const char* label = nullptr;   // nullptr = not a text button (cards, plates, boxes)
+		std::string_view label;   // empty = not a text button (cards, plates, boxes)
 		bool hover = false;
 	};
 
@@ -1362,7 +1362,7 @@ namespace hb::client::baked_text
 
 	static const baked_button* baked_button_of(int frame)
 	{
-		if (frame < 0 || frame >= baked_frame_count || !baked_buttons[frame].label)
+		if (frame < 0 || frame >= baked_frame_count || baked_buttons[frame].label.empty())
 			return nullptr;
 		return &baked_buttons[frame];
 	}

@@ -223,7 +223,7 @@ void DialogBox_MagicShop::handle_page_click(short sX, short sY)
 		m_page = 9;
 }
 
-bool DialogBox_MagicShop::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_MagicShop::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	if (player().m_skill_mastery[4] == 0) {

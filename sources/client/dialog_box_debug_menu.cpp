@@ -54,7 +54,7 @@ static hb::client::menu_layout page_layout()
 }
 
 constexpr int tune_speeds[] = {100, 50, 25, 10, 5};   // percent of the clip's speed
-constexpr const char* tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
+constexpr std::string_view tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
 	"North-West"};
 
 namespace hb::client::debug_menu_controls
@@ -137,7 +137,7 @@ void DialogBox_DebugMenu::build_controls()
 		{
 			m_rows.add_heading(page, "Placeholder");
 			for (int row = 1; row <= 6 + i; row++)
-				m_rows.add_info(page, std::format("Row {}", row).c_str(), [i] { return std::format("Tab {}", i); });
+				m_rows.add_info(page, std::format("Row {}", row), [i] { return std::format("Tab {}", i); });
 		});
 	}
 	m_tabs->finish();
@@ -236,8 +236,8 @@ void DialogBox_DebugMenu::sync_animation()
 				const CTile& cell = m_game->m_map_data->m_data[x][y];
 				if (cell.m_owner_type == 0 || cell.m_object_id == 0 || cell.m_object_id == self)
 					continue;
-				const std::string name = cell.m_npc_config_id >= 0 ? hb::client::get_npc_config_name_by_id(m_game, cell.m_npc_config_id)
-					: cell.m_owner_name;
+				const std::string_view name = cell.m_npc_config_id >= 0 ? hb::client::get_npc_config_name_by_id(m_game, cell.m_npc_config_id)
+					: std::string_view(cell.m_owner_name);
 				found.emplace_back(cell.m_object_id, std::format("{} #{}", name, cell.m_object_id));
 			}
 		}
@@ -366,7 +366,7 @@ PressResult DialogBox_DebugMenu::on_press()
 	return on_control ? PressResult::ScrollClaimed : PressResult::Normal;
 }
 
-bool DialogBox_DebugMenu::on_enable(int, int64_t, int, const char*)
+bool DialogBox_DebugMenu::on_enable(int, int64_t, int, std::string_view)
 {
 	// The click or key that opened the menu is not a click on its controls
 	m_controls.discard_pending_input(controls_input());

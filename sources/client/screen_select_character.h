@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 class Screen_SelectCharacter : public IGameScreen
 {
@@ -61,7 +62,7 @@ private:
     float classic_x(float ui) const;
     float classic_y(float ui) const;
     // Plank text lines centred both ways in a box given in UI coords
-    void draw_box_lines(float box_x0, float box_y0, float box_x1, float box_y1, std::span<const char* const> lines) const;
+    void draw_box_lines(float box_x0, float box_y0, float box_x1, float box_y1, std::span<const std::string_view> lines) const;
     void draw_menu_button(std::size_t index, int frame);   // frame 51-60 into that button's face
     void render_character_previews();
     void render_tooltip_text();

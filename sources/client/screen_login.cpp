@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 
@@ -64,7 +65,7 @@ namespace hb::client::login_screen_layout
 {
 	struct label_spec
 	{
-		const char* text;
+		std::string_view text;
 		float x;   // panel px: the anchor on the baseline
 		float y;
 		hb::client::small_caps_label::anchor where;
@@ -106,7 +107,7 @@ constexpr float help_y = 107.0f;
 constexpr float help_step = 13.5f;
 constexpr float help_ascent = 11.0f;   // the default font's baseline below its top, UI units
 constexpr hb::shared::render::Color help_color{240, 232, 214};
-constexpr std::array<const char*, 3> help_lines{
+constexpr std::array<std::string_view, 3> help_lines{
 	"Enter Account Name and password.",
 	"If you don't have any account,",
 	"log in after creating new account.",
@@ -211,7 +212,7 @@ void Screen_Login::bake_labels()
 			style.glow_dilate = (std::max)(1, static_cast<int>(std::lround(static_cast<float>(glow_dilate_art) * window_per_art)));
 			style.glow_blur = glow_blur_art * window_per_art;
 		}
-		m_labels[i].bake(labels[i].text, style, ui_scale);
+		m_labels[i].bake(std::string(labels[i].text), style, ui_scale);
 	}
 }
 

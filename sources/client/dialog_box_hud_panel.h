@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "dialog_box_ids.h"
 #include "global_def.h"
+#include <string_view>
 
 class DialogBox_HudPanel : public IDialogBox
 {
@@ -95,7 +96,7 @@ private:
 	// toggle button info structure
 	struct ToggleButtonInfo {
 		int x1, x2;
-		const char* tooltip;
+		std::string_view tooltip;
 		DialogBoxId::Type dialogId;
 	};
 

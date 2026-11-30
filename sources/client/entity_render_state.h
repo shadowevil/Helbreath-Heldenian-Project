@@ -41,8 +41,8 @@ public:
         m_effect_frame = 0;
     }
 
-    /// <summary>Sets the entity's name, cut to entity_name_max_length characters.</summary>
-    void set_name(std::string_view name) { m_name = name.substr(0, entity_name_max_length); }
+    /// <summary>Sets the entity's name, cut at the first NUL and to entity_name_max_length characters.</summary>
+    void set_name(std::string_view name) { m_name = name.substr(0, name.find('\0')).substr(0, entity_name_max_length); }
 
     //------------------------------------------------------------------
     // Entity Type Helpers

@@ -314,7 +314,7 @@ bool DialogBox_Exchange::on_item_drop()
 	return true;
 }
 
-bool DialogBox_Exchange::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Exchange::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);

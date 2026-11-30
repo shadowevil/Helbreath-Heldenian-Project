@@ -156,7 +156,7 @@ bool DialogBox_CrusadeJob::on_click()
 	return false;
 }
 
-bool DialogBox_CrusadeJob::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_CrusadeJob::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if ((player().m_hp <= 0) || (player().m_citizen == false))
 		return false;

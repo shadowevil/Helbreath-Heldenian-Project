@@ -8,6 +8,7 @@
 #pragma once
 
 #include "game_screen.h"
+#include <string_view>
 
 class Screen_Test : public IGameScreen
 {
@@ -28,7 +29,7 @@ private:
 
 	void render_header();
 
-	void render_test_row(int row, const char* testName,
+	void render_test_row(int row, std::string_view testName,
 	                   void (Screen_Test::*legacyFunc)(int x, int y),
 	                   void (Screen_Test::*newFunc)(int x, int y));
 

@@ -11,10 +11,11 @@
 #include <cstddef>
 #include <format>
 #include <string>
+#include <string_view>
 
 // UTF-8 as explicit byte escapes, so the source compiles the same under MSVC and GCC whatever the source
 // encoding or compiler flags: \xC2\xA9 is U+00A9, the copyright sign
-constexpr const char* lines[] = {
+constexpr std::string_view lines[] = {
 	"Copyright \xC2\xA9 2004 Siementech Co., Ltd",
 	"Recreation \xC2\xA9 2026 The Heldenian Project - open source",
 };

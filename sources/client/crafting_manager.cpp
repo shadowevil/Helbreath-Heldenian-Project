@@ -76,7 +76,7 @@ void crafting_manager::handle_build_item_success(char* data, uint32_t msg_size)
 	// with a signed test, so a negative value sent as is stays negative and 10000 + n reads as -n (HH-0184); it is
 	// not an object id
 	const int result_value = v1 < 10000 ? v1 : -(v1 - 10000);
-	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1, result_value, 0);
+	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Manufacture, 6, 1, result_value);
 	// the packet's item_count field carries the built item's type (HH-0073)
 	m_game->get_dialog_box_manager().get_dialog_as<DialogBox_Manufacture>(DialogBoxId::Manufacture)->m_done_item_type = v2;
 	event_list_manager::get().add_event(NOTIFY_MSG_HANDLER42, 10);

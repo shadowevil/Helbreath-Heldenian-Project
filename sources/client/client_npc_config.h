@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 class CGame;
 
@@ -14,7 +15,7 @@ namespace hb::client
 
 	/// <summary>Returns the configured npc's name, or "Unknown" when the id has no config.</summary>
 	/// <tags>npc config, name</tags>
-	const char* get_npc_config_name_by_id(const CGame* game, short npcConfigId);
+	std::string_view get_npc_config_name_by_id(const CGame* game, short npcConfigId);
 
 	/// <summary>Returns the configured npc's owner type, or 0 when the id has no config.</summary>
 	/// <tags>npc config, owner type</tags>

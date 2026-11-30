@@ -126,7 +126,7 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 	}
 
 	if (shopIndex > 0) {
-		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0, nullptr);
+		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0);
 		m_pending_npc_config_id = 0;  // clear pending request
 	} else {
 		event_list_manager::get().add_event("This shop has no items available.", 10);

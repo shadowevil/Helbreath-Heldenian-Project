@@ -163,7 +163,7 @@ PressResult DialogBox_NpcTalk::on_press()
 	return PressResult::Normal;
 }
 
-bool DialogBox_NpcTalk::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_NpcTalk::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);

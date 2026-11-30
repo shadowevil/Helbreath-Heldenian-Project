@@ -105,7 +105,7 @@ timing_status action_timing(const CPlayer& player)
 
 #ifdef DEF_CLAUDE_TESTING
 /// <summary>Returns the journal's name for a motion reply code.</summary>
-static const char* motion_reply_kind(uint16_t response)
+static std::string_view motion_reply_kind(uint16_t response)
 {
 	switch (response)
 	{

@@ -836,7 +836,7 @@ void Screen_OnGame::render_item_tooltip()
 
     if (cfg->m_armor_class == armor_class::clothing)
     {
-        const char* slot = equip_pos_name(cfg->get_equip_pos());
+        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
         if (cfg->get_equip_pos() == EquipPos::Leggings)
             slot = cfg->m_is_skirt ? "Skirt" : "Pants";
         else if (cfg->get_equip_pos() == EquipPos::Body)
@@ -846,7 +846,7 @@ void Screen_OnGame::render_item_tooltip()
     }
     else if (cfg->m_armor_class == armor_class::armor)
     {
-        const char* slot = equip_pos_name(cfg->get_equip_pos());
+        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
         if (cfg->get_equip_pos() == EquipPos::Body)
             slot = "Chest";
         G_cTxt = std::format("Armor - {}", slot);
@@ -854,7 +854,7 @@ void Screen_OnGame::render_item_tooltip()
     }
     else if (cfg->is_weapon())
     {
-        const char* slot = equip_pos_name(cfg->get_equip_pos());
+        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
         G_cTxt = std::format("Weapon - {}", slot);
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
@@ -868,7 +868,7 @@ void Screen_OnGame::render_item_tooltip()
     }
     else if (cfg->is_accessory())
     {
-        const char* slot = equip_pos_name(cfg->get_equip_pos());
+        std::string_view slot = equip_pos_name(cfg->get_equip_pos());
         G_cTxt = std::format("Accessory - {}", slot);
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }

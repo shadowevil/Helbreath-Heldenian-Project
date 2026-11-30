@@ -12,7 +12,7 @@ public:
 
 	void on_draw() override;
 	bool on_click() override;
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 
 	enum class mode : uint8_t
 	{
@@ -38,7 +38,7 @@ public:
 	void set_name_list(int count, const char* data, int name_len);
 	bool remove_member_name(std::string_view name);
 	void clear_name_list();
-	bool is_party_member(const std::string& name) const;
+	bool is_party_member(std::string_view name) const;
 
 private:
 	struct PartyMember { char status = 0; std::string name; };

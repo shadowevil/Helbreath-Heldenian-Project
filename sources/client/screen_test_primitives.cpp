@@ -11,6 +11,7 @@
 #include "input.h"
 #include "resolution_config.h"
 #include <cmath>
+#include <string_view>
 
 Screen_TestPrimitives::Screen_TestPrimitives(CGame* game)
 	: IGameScreen(game)
@@ -328,7 +329,7 @@ void Screen_TestPrimitives::render_rounded_rect_filled_tests(int y)
 	int rectW = spacing - 16;
 	int x0 = W / 20;
 	int radii[] = { 0, 5, 10, 17 };
-	const char* labels[] = { "r=0", "r=5", "r=10", "r=17" };
+	constexpr std::string_view labels[] = { "r=0", "r=5", "r=10", "r=17" };
 	for (int i = 0; i < 4; i++)
 	{
 		int rx = x0 + i * spacing;

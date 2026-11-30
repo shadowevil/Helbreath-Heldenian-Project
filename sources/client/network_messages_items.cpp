@@ -705,7 +705,7 @@ namespace NetworkMessageHandlers {
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyExchangeOffer>(data, msg_size);
 		if (!pkt) return;
 
-		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Exchange, 1, 0, 0, 0);
+		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Exchange, 1, 0, 0);
 		auto* exDlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Exchange>(DialogBoxId::Exchange);
 		for (int j = 0; j < 8; j++)
 		{

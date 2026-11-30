@@ -107,7 +107,7 @@ DialogBox_ItemCreator::item_category DialogBox_ItemCreator::classify_item(int16_
 	return item_category::none;
 }
 
-const char* DialogBox_ItemCreator::category_name(item_category cat)
+std::string_view DialogBox_ItemCreator::category_name(item_category cat)
 {
 	switch (cat)
 	{
@@ -223,7 +223,7 @@ void DialogBox_ItemCreator::receive_search_results(const hb::net::PacketNotifyTe
 // ---------------------------------------------------------------------------
 
 void DialogBox_ItemCreator::draw_dropdown_field(int x, int y, int w,
-	const char* text, bool is_open, bool is_hover)
+	std::string_view text, bool is_open, bool is_hover)
 {
 	m_game->m_Renderer->draw_rect_filled(x, y, w, dropdown_h, dd_style::bg);
 
@@ -352,21 +352,21 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		bool cnt_open = (m_open_dropdown == dropdown_id::count);
 		bool cnt_hover = !cnt_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
 			&& mouse_y >= sY + layout::row3_sel_y && mouse_y < sY + layout::row3_sel_y + dropdown_h);
-		draw_dropdown_field(rx, sY + layout::row3_sel_y, layout::col_right_w, count_str.c_str(), cnt_open, cnt_hover);
+		draw_dropdown_field(rx, sY + layout::row3_sel_y, layout::col_right_w, count_str, cnt_open, cnt_hover);
 	}
 	else
 	{
 		put_string(lx + 4, sY + layout::row1_label_y, "First Stat", hb::client::dialog_text::role::value);
 		put_string(rx + 4, sY + layout::row1_label_y, "Second Stat", hb::client::dialog_text::role::value);
 
-		const char* prefix_name = (m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
+		std::string_view prefix_name = (m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 			? m_valid_prefixes[m_prefix_index].name : "None";
 		bool pn_open = (m_open_dropdown == dropdown_id::prefix_type);
 		bool pn_hover = !pn_open && (mouse_x >= lx && mouse_x <= lx + layout::col_left_w
 			&& mouse_y >= sY + layout::row1_sel_y && mouse_y < sY + layout::row1_sel_y + dropdown_h);
 		draw_dropdown_field(lx, sY + layout::row1_sel_y, layout::col_left_w, prefix_name, pn_open, pn_hover);
 
-		const char* sec_name = (m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
+		std::string_view sec_name = (m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
 			? m_valid_secondaries[m_secondary_index].name : "None";
 		bool sn_open = (m_open_dropdown == dropdown_id::effect_type);
 		bool sn_hover = !sn_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
@@ -381,7 +381,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			bool pv_open = (m_open_dropdown == dropdown_id::prefix_value);
 			bool pv_hover = !pv_open && (mouse_x >= lx && mouse_x <= lx + layout::col_left_w
 				&& mouse_y >= sY + layout::row2_sel_y && mouse_y < sY + layout::row2_sel_y + dropdown_h);
-			draw_dropdown_field(lx, sY + layout::row2_sel_y, layout::col_left_w, val_str.c_str(), pv_open, pv_hover);
+			draw_dropdown_field(lx, sY + layout::row2_sel_y, layout::col_left_w, val_str, pv_open, pv_hover);
 		}
 
 		if (m_secondary_index > 0 && m_secondary_index < static_cast<int>(m_valid_secondaries.size()))
@@ -392,7 +392,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 			bool sv_open = (m_open_dropdown == dropdown_id::effect_value);
 			bool sv_hover = !sv_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
 				&& mouse_y >= sY + layout::row2_sel_y && mouse_y < sY + layout::row2_sel_y + dropdown_h);
-			draw_dropdown_field(rx, sY + layout::row2_sel_y, layout::col_right_w, val_str.c_str(), sv_open, sv_hover);
+			draw_dropdown_field(rx, sY + layout::row2_sel_y, layout::col_right_w, val_str, sv_open, sv_hover);
 		}
 
 		put_string(lx + 4, sY + layout::row3_label_y, "Upgrade:", hb::client::dialog_text::role::value);
@@ -400,14 +400,14 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		bool enc_open = (m_open_dropdown == dropdown_id::upgrade);
 		bool enc_hover = !enc_open && (mouse_x >= lx && mouse_x <= lx + layout::col_left_w
 			&& mouse_y >= sY + layout::row3_sel_y && mouse_y < sY + layout::row3_sel_y + dropdown_h);
-		draw_dropdown_field(lx, sY + layout::row3_sel_y, layout::col_left_w, enchant_str.c_str(), enc_open, enc_hover);
+		draw_dropdown_field(lx, sY + layout::row3_sel_y, layout::col_left_w, enchant_str, enc_open, enc_hover);
 
 		put_string(rx + 4, sY + layout::row3_label_y, "Count:", hb::client::dialog_text::role::value);
 		auto count_str = std::to_string(m_item_count);
 		bool cnt_open = (m_open_dropdown == dropdown_id::count);
 		bool cnt_hover = !cnt_open && (mouse_x >= rx && mouse_x <= rx + layout::col_right_w
 			&& mouse_y >= sY + layout::row3_sel_y && mouse_y < sY + layout::row3_sel_y + dropdown_h);
-		draw_dropdown_field(rx, sY + layout::row3_sel_y, layout::col_right_w, count_str.c_str(), cnt_open, cnt_hover);
+		draw_dropdown_field(rx, sY + layout::row3_sel_y, layout::col_right_w, count_str, cnt_open, cnt_hover);
 
 		auto preview = build_preview_string();
 		if (!preview.empty())
@@ -470,12 +470,12 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 		case dropdown_id::prefix_type:
 			dd_x = lx; dd_y = sY + layout::row1_sel_y; dd_w = layout::col_left_w;
 			dd_selected = m_prefix_index;
-			for (auto& p : m_valid_prefixes) options.push_back(p.name);
+			for (auto& p : m_valid_prefixes) options.emplace_back(p.name);
 			break;
 		case dropdown_id::effect_type:
 			dd_x = rx; dd_y = sY + layout::row1_sel_y; dd_w = layout::col_right_w;
 			dd_selected = m_secondary_index;
-			for (auto& s : m_valid_secondaries) options.push_back(s.name);
+			for (auto& s : m_valid_secondaries) options.emplace_back(s.name);
 			break;
 		case dropdown_id::prefix_value:
 			if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
@@ -560,7 +560,7 @@ void DialogBox_ItemCreator::on_draw()
 
 	// The panel kit frame (as the tester menu's: the same Game2 frame 0, its portrait dropped; HH-0076) with the
 	// standard red title
-	const char* title = m_page == 0 ? "Create Item" : "Configure Item";
+	std::string_view title = m_page == 0 ? "Create Item" : "Configure Item";
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{sX, sY});
 	kit.title(title, 20, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(kit_layout::tall_panel);
@@ -825,7 +825,7 @@ bool DialogBox_ItemCreator::on_click()
 		return on_click_configure(sX, sY, size_x);
 }
 
-bool DialogBox_ItemCreator::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_ItemCreator::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	int ic_x = hb::client::ui_edges().right - 258 * 2 - 20;

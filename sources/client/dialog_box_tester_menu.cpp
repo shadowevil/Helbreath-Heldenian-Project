@@ -92,7 +92,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	int btn_start_x = sX + (size_x - total_w) / 2;
 	int btn_y = sY + 160;
 
-	const char* labels[] = { "-10", "-1", "+1", "+10" };
+	constexpr std::string_view labels[] = { "-10", "-1", "+1", "+10" };
 	for (int i = 0; i < 4; i++)
 	{
 		int bx = btn_start_x + i * (btn_w + btn_gap);
@@ -188,7 +188,7 @@ void DialogBox_TesterMenu::on_draw()
 	short size_x = m_size_x;
 
 	// The panel kit frame (as the skill dialog's, the same Game2 frame 0) with the standard red title
-	const char* title = m_page == 0 ? "Tester Menu" : (m_page == 1 ? "Set Level" : "Teleport");
+	std::string_view title = m_page == 0 ? "Tester Menu" : (m_page == 1 ? "Set Level" : "Teleport");
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{sX, sY});
 	kit.title(title, 20, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(kit_layout::tall_panel);
@@ -369,7 +369,7 @@ void DialogBox_TesterMenu::receive_map_list(const hb::net::PacketNotifyTesterMap
 	m_map_scroll = 0;
 }
 
-bool DialogBox_TesterMenu::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_TesterMenu::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	int tester_x = hb::client::ui_edges().right - 258 - 10;

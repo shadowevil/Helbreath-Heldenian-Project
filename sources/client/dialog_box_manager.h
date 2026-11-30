@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -49,17 +50,17 @@ public:
 		return static_cast<T*>(get_dialog_box(id));
 	}
 
-	void enable_dialog_box(int box_id, int type, int64_t v1, int v2, const char* string = nullptr);
-	void enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, const char* string = nullptr);
+	void enable_dialog_box(int box_id, int type, int64_t v1, int v2, std::string_view string = {});
+	void enable_dialog_box(DialogBoxId::Type id, int type, int64_t v1, int v2, std::string_view string = {});
 	void disable_dialog_box(int box_id);
 	void disable_dialog_box(DialogBoxId::Type id);
-	void toggle_dialog_box(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
+	void toggle_dialog_box(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, std::string_view string = {});
 
-	void enable(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
-	void enable(int id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
+	void enable(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, std::string_view string = {});
+	void enable(int id, int type = 0, int64_t v1 = 0, int v2 = 0, std::string_view string = {});
 	void disable(DialogBoxId::Type id);
 	void disable(int id);
-	void toggle(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, const char* string = nullptr);
+	void toggle(DialogBoxId::Type id, int type = 0, int64_t v1 = 0, int v2 = 0, std::string_view string = {});
 
 	void reset_all_for_map_change();
 	void disable_npc_dialogs();

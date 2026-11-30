@@ -38,7 +38,7 @@ bool DialogBox_Map::load_kit_for_current_map()
 	return m_kit.load(*m_game->m_Renderer, hb::shared::sprite::Sprites::get_sprite_path(), m_game->m_map_name);
 }
 
-bool DialogBox_Map::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Map::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	// the dialog opens only for a map the kit has
 	if (!load_kit_for_current_map())

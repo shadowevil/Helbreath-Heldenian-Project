@@ -283,7 +283,7 @@ float Screen_SelectCharacter::classic_y(float ui) const
 }
 
 void Screen_SelectCharacter::draw_box_lines(float box_x0, float box_y0, float box_x1, float box_y1,
-	std::span<const char* const> lines) const
+	std::span<const std::string_view> lines) const
 {
 	// The block of lines centred in the box both ways, each line centred across it
 	const int left = static_cast<int>(std::lround(classic_x(box_x0)));
@@ -500,7 +500,7 @@ void Screen_SelectCharacter::on_render()
 
     render_account_info();
 
-    static constexpr const char* footer[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER36};
+    static constexpr std::string_view footer[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER36};
     draw_box_lines(footer_box.left, footer_box.top, footer_box.right, footer_box.bottom, footer);
 
     hb::client::draw_version(m_game);
@@ -523,7 +523,7 @@ void Screen_SelectCharacter::render_character_previews()
     const auto px = [](float v) { return static_cast<int>(std::lround(v)); };
     const int text_w = px(card_text_w * m_fit.scale);
     const int text_h = px(card_box_h * m_fit.scale);
-    const auto card_text = [&](int slot, float x, float cy, const char* text) {
+    const auto card_text = [&](int slot, float x, float cy, std::string_view text) {
         hb::shared::text::draw_text_aligned(GameFont::Default, px(slot_x(slot, x)), px(slot_y(cy) - text_h / 2.0f),
             text_w, text_h, text, hb::shared::text::TextStyle::from_color(GameColors::UISelectPurple),
             hb::shared::text::Align::MiddleLeft);
@@ -554,9 +554,9 @@ void Screen_SelectCharacter::render_character_previews()
                     const int feet_y = px(slot_y(card_feet_y));
                     m_game->m_effect_sprites[0]->draw(feet_x, feet_y, 1, hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
                     hb::client::draw_object_on_move_for_menu(m_game, 0, 0, feet_x, feet_y, false, time);
-                    card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name.c_str());
-                    card_text(i, card_value_x, card_level_cy, std::format("{}", m_game->m_char_list[i]->m_level).c_str());
-                    card_text(i, card_value_x, card_exp_cy, hb::client::format_comma_number(m_game->m_char_list[i]->m_exp).c_str());
+                    card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name);
+                    card_text(i, card_value_x, card_level_cy, std::format("{}", m_game->m_char_list[i]->m_level));
+                    card_text(i, card_value_x, card_exp_cy, hb::client::format_comma_number(m_game->m_char_list[i]->m_exp));
                 }
             }
         }
@@ -571,21 +571,21 @@ void Screen_SelectCharacter::render_tooltip_text()
     auto* btn_change_pw = m_controls.find_as<cc::button>(BTN_CHANGE_PW);
     auto* btn_exit = m_controls.find_as<cc::button>(BTN_EXIT);
 
-    static constexpr const char* enter_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER1, UPDATE_SCREEN_ON_SELECT_CHARACTER2,
+    static constexpr std::string_view enter_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER1, UPDATE_SCREEN_ON_SELECT_CHARACTER2,
         UPDATE_SCREEN_ON_SELECT_CHARACTER3, UPDATE_SCREEN_ON_SELECT_CHARACTER4};
-    static constexpr const char* new_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER5};
-    static constexpr const char* delete_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER6, UPDATE_SCREEN_ON_SELECT_CHARACTER7};
-    static constexpr const char* change_pw_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER12};
-    static constexpr const char* exit_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER13};
-    static constexpr const char* no_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER14, UPDATE_SCREEN_ON_SELECT_CHARACTER15,
+    static constexpr std::string_view new_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER5};
+    static constexpr std::string_view delete_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER6, UPDATE_SCREEN_ON_SELECT_CHARACTER7};
+    static constexpr std::string_view change_pw_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER12};
+    static constexpr std::string_view exit_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER13};
+    static constexpr std::string_view no_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER14, UPDATE_SCREEN_ON_SELECT_CHARACTER15,
         UPDATE_SCREEN_ON_SELECT_CHARACTER16, UPDATE_SCREEN_ON_SELECT_CHARACTER17, UPDATE_SCREEN_ON_SELECT_CHARACTER18};
-    static constexpr const char* some_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER19, UPDATE_SCREEN_ON_SELECT_CHARACTER20,
+    static constexpr std::string_view some_chars_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER19, UPDATE_SCREEN_ON_SELECT_CHARACTER20,
         UPDATE_SCREEN_ON_SELECT_CHARACTER21, UPDATE_SCREEN_ON_SELECT_CHARACTER22, UPDATE_SCREEN_ON_SELECT_CHARACTER23,
         UPDATE_SCREEN_ON_SELECT_CHARACTER24};
-    static constexpr const char* full_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER25, UPDATE_SCREEN_ON_SELECT_CHARACTER26,
+    static constexpr std::string_view full_help[] = {UPDATE_SCREEN_ON_SELECT_CHARACTER25, UPDATE_SCREEN_ON_SELECT_CHARACTER26,
         UPDATE_SCREEN_ON_SELECT_CHARACTER27, UPDATE_SCREEN_ON_SELECT_CHARACTER28};
 
-    std::span<const char* const> lines;
+    std::span<const std::string_view> lines;
     if (btn_enter && btn_enter->is_hovered())
         lines = enter_help;
     else if (btn_new && btn_new->is_hovered())
@@ -604,8 +604,8 @@ void Screen_SelectCharacter::render_tooltip_text()
             if (m_game->m_char_list[i] != nullptr)
                 total_char++;
         }
-        lines = total_char == 0 ? std::span<const char* const>(no_chars_help)
-            : total_char < 4 ? std::span<const char* const>(some_chars_help) : std::span<const char* const>(full_help);
+        lines = total_char == 0 ? std::span<const std::string_view>(no_chars_help)
+            : total_char < 4 ? std::span<const std::string_view>(some_chars_help) : std::span<const std::string_view>(full_help);
     }
     draw_box_lines(help_box.left, help_box.top, help_box.right, help_box.bottom, lines);
 }
@@ -654,13 +654,13 @@ void Screen_SelectCharacter::render_account_info()
     }
     // Up to three lines (account time, IP time, last login), the blank ones left out so the rest centre
     std::array<std::string, 3> texts;
-    std::array<const char*, 3> lines{};
+    std::array<std::string_view, 3> lines{};
     std::size_t count = 0;
     const auto add_line = [&](std::string text) {
         if (text.find_first_not_of(' ') == std::string::npos)
             return;
         texts[count] = std::move(text);
-        lines[count] = texts[count].c_str();
+        lines[count] = texts[count];
         ++count;
     };
     add_line(infoBuf);
@@ -688,5 +688,5 @@ void Screen_SelectCharacter::render_account_info()
         add_line(std::format(UPDATE_SCREEN_ON_SELECT_CHARACTER43, year, month, day, hour, minute));
 
     draw_box_lines(account_box.left, account_box.top, account_box.right, account_box.bottom,
-        std::span<const char* const>(lines.data(), count));
+        std::span<const std::string_view>(lines.data(), count));
 }

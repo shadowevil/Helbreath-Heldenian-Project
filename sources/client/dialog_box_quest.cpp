@@ -60,7 +60,7 @@ void DialogBox_Quest::on_draw()
 			txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
-			temp = std::string_view(hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type)).substr(0, 20);
+			temp = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type).substr(0, 20);
 			txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 
@@ -145,7 +145,7 @@ bool DialogBox_Quest::on_click()
 	return false;
 }
 
-bool DialogBox_Quest::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Quest::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_mode = static_cast<mode>(type);

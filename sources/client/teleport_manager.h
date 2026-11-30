@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 class CGame;
 
@@ -42,8 +43,7 @@ public:
 
 	int get_loc_x() const { return m_loc_x; }
 	int get_loc_y() const { return m_loc_y; }
-	const char* get_map_name() { return m_map_name.c_str(); }
-	const char* get_map_name() const { return m_map_name.c_str(); }
+	std::string_view get_map_name() const { return m_map_name; }
 
 	bool is_requested() const { return m_is_requested; }
 	void set_requested(bool val) { m_is_requested = val; }

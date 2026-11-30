@@ -22,7 +22,7 @@ bool DialogBox_GuildOperation::on_click()
 	return false;
 }
 
-void DialogBox_GuildOperation::put(const char* /*name*/, char /*op_mode*/)
+void DialogBox_GuildOperation::put(std::string_view /*name*/, char /*op_mode*/)
 {
 }
 

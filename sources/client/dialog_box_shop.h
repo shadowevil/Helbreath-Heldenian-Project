@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string_view>
 
 class DialogBox_Shop : public IDialogBox
 {
@@ -11,7 +12,7 @@ public:
     bool on_click() override;
     PressResult on_press() override;
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 	bool on_disable() override;
 
 	// m_mode: 0 = item list, >0 = item detail (m_mode - 1 = item index)

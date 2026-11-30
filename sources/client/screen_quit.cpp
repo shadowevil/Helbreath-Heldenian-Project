@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <string_view>
 
 
 namespace MouseButton = hb::shared::input::MouseButton;
@@ -39,7 +40,7 @@ namespace hb::client::quit_screen_layout
 {
 	struct line_spec
 	{
-		const char* text;
+		std::string_view text;
 		float baseline;   // art px below the panel's middle
 	};
 }

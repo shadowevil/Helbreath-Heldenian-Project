@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <string_view>
 
 class Screen_CreateNewCharacter : public IGameScreen
 {
@@ -77,7 +78,7 @@ private:
     void update_layout();   // this frame's fit; places every control on the HD panels
     void render_help_text();
     // Text through this frame's fit: a box in art px, the text aligned in it
-    void draw_art_text(float x0, float y0, float x1, float y1, const char* text, const hb::shared::render::Color& color,
+    void draw_art_text(float x0, float y0, float x1, float y1, std::string_view text, const hb::shared::render::Color& color,
         int font_size, hb::shared::text::Align align) const;
 
     cc::control_collection m_controls;

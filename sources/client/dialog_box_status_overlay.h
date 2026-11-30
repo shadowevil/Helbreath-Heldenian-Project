@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "dialog_box_ids.h"
 #include "global_def.h"
+#include <string_view>
 #include <vector>
 
 class DialogBox_StatusOverlay : public IDialogBox
@@ -43,5 +44,5 @@ private:
 
 	bool is_active(entry kind) const;
 	void handle_click(entry kind);
-	static const char* label(entry kind);
+	static std::string_view label(entry kind);
 };

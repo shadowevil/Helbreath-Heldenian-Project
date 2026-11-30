@@ -41,7 +41,7 @@ bool DialogBox_WarningMsg::on_click()
 	return false;
 }
 
-bool DialogBox_WarningMsg::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_WarningMsg::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	if (is_enabled()) return true;
 	m_item_index = type;

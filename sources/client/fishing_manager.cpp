@@ -9,6 +9,7 @@
 #include "dialog_box_fishing.h"
 #include "audio_manager.h"
 #include <string>
+#include <string_view>
 
 void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 {
@@ -31,9 +32,9 @@ void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 
 	price = pkt->price;
 
-	const std::string name(hb::client::read_fixed_text(pkt->name));
+	const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
-	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name.c_str());
+	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name);
 
 	event_list_manager::get().add_event(NOTIFYMSG_EVENTFISHMODE1, 10);
 }

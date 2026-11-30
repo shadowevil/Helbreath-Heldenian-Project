@@ -1143,7 +1143,7 @@ void DialogBox_Manufacture::reset_item_slots()
 	m_recipe_valid = 0;
 }
 
-bool DialogBox_Manufacture::on_enable(int type, int64_t v1, int v2, const char* string)
+bool DialogBox_Manufacture::on_enable(int type, int64_t v1, int v2, std::string_view string)
 {
 	switch (type) {
 	case DialogBoxId::CharacterInfo:

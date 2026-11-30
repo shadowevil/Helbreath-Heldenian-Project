@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "item/item_enums.h"
 #include <string>
+#include <string_view>
 
 namespace hb::client
 {
@@ -38,7 +39,7 @@ private:
 	/// <summary>Draws a kit text button at dialog-relative (btnX, btnY) in the dialog's kit frame, hovered when the mouse is on it.</summary>
 	/// <tags>character dialog, button, hover</tags>
 	void draw_hover_button(const hb::client::kit_dialog& kit, int sX, int sY, int btnX, int btnY,
-		short mouse_x, short mouse_y, const char* label);
+		short mouse_x, short mouse_y, std::string_view label);
 	void draw_male_character(short sX, short sY, short mouse_x, short mouse_y,
 		const char* equip_poi_status, char& collison);
 	void draw_female_character(short sX, short sY, short mouse_x, short mouse_y,

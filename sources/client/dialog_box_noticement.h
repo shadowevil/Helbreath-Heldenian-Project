@@ -2,6 +2,7 @@
 
 #include "dialog_box.h"
 #include <string>
+#include <string_view>
 
 class DialogBox_Noticement : public IDialogBox
 {
@@ -11,9 +12,9 @@ public:
 	void on_draw() override;
 	bool on_click() override;
 
-	void set_shutdown_info(uint16_t seconds, const char* message);
+	void set_shutdown_info(uint16_t seconds, std::string_view message);
 
-	bool on_enable(int type, int64_t v1, int v2, const char* string) override;
+	bool on_enable(int type, int64_t v1, int v2, std::string_view string) override;
 
 	char m_mode{};
 	int m_countdown_seconds{};
