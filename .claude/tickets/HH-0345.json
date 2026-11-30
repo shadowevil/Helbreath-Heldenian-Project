@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:37:49Z",
-  "updated": "2026-11-30T01:37:49Z",
+  "updated": "2026-11-30T01:41:52Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0332"
     ]
   },
-  "body": "W12 of HH-0332 (d-089). G_cData50000 (wmain.cpp:38, char[50000], 43 uses) is a shared generic message holder for packets; d-089 rules out globally used generic message holders. Proposed: per-packet std::vector<std::byte> or std::array locals and std::span<const std::byte> for the 145 char* data wire handlers. asio send_msg out of scope.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n"
+  "body": "W12 of HH-0332 (d-089). G_cData50000 (wmain.cpp:38, char[50000], 43 uses) is a shared generic message holder for packets; d-089 rules out globally used generic message holders. Proposed: per-packet std::vector<std::byte> or std::array locals and std::span<const std::byte> for the 145 char* data wire handlers. asio send_msg out of scope.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n\n**Investigation, 2026-11-29 (pm):** is the buffer needed? No. Uses (measured): 8 config-table sends (npc, map, colour palette, two attribute tables in game.cpp; item, magic, skill in their managers), each \"memset the 50 KB, cast a header and an entry array into it, fill, send_msg\"; the noticement file send (game.cpp ~9870, fread into it); login_server.cpp ~884 (header + memcpy of a payload); war_manager.cpp only declares the extern. ASIOSocket::send_msg -> send_payload copies the bytes into its own frame (asio_socket.cpp ~605-640), so the caller buffer need not outlive the call; the global only avoided a 50 KB stack array. Better: one helper that builds header + entries into a std::vector<std::byte> sized exactly (value-initialised, so no memset) and sends it; the 8 config senders shrink to filling entries; the noticement reads the file into a std::string; login_server builds header + payload the same way. These are login/reload-time sends, so one allocation each is irrelevant. send_msg later takes std::span<const std::byte> (the char* data handlers).\n"
 }

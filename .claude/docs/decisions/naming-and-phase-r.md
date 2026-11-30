@@ -12,6 +12,7 @@
 - d-081 Wire structs: PascalCase struct names, snake_case fields (not Hungarian). Before adding a packet struct.
 - d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers; no snprintf, memset or ZeroMemory. Before writing or touching any text handling.
 - d-090 CGame and game.cpp are not a catch-all: each function lives in the header and source of its subsystem. Before adding a function to CGame or game.cpp.
+- d-091 A large switch dispatches to small named functions; case bodies hold no inline logic. Before writing or growing a switch.
 
 ## d-009 Files and folders are snake_case
 
@@ -75,3 +76,10 @@
 - Quote: "It also seems like CGame class seems to be the catch all for general functions - things need to be categorized into header files properly. `void hb::client::journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)` - this is an example of something that doesn't belong in CGame or the game.cpp".
 - Decided: a function goes in the header and source file of the subsystem it serves (journal, chat, items, network messages and so on), as a free function in that subsystem's namespace or a member of its own class; CGame (client) and game.cpp keep only what is the game object's own job. The existing catch-all contents are moved out by subsystem; new code is never added there for convenience. The server's `game.cpp` follows the same rule.
 - Recorded in: HH-0333.
+
+## d-091 Large switch statements are broken into small, well-defined functions
+
+- Date: 2026-11-29.
+- Quote: "`game_recv_msg_handler` This function in the client also is an example of large switch statements which should be broken up into smaller well defined functions".
+- Decided: a switch over message ids, types or modes only dispatches: each case calls one small named function (or the switch becomes a lookup table of handlers) in that subsystem's files (d-090). Case bodies do not hold inline logic. Example: client `game_recv_msg_handler` (game.cpp, 316 lines, 14 cases, one case about 190 lines inline, measured 2026-11-29).
+- Recorded in: HH-0346.

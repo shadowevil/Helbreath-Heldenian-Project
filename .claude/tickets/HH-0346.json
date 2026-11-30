@@ -1,0 +1,24 @@
+{
+  "id": "HH-0346",
+  "summary": "Break large switch statements into small named functions (d-091)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:41:35Z",
+  "updated": "2026-11-30T01:41:35Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0333"
+    ]
+  },
+  "body": "User ruling d-091, 2026-11-29: \"`game_recv_msg_handler` This function in the client also is an example of large switch statements which should be broken up into smaller well defined functions\".\n\nMeasured 2026-11-29: client game_recv_msg_handler (game.cpp 1369-1684) is 316 lines with 14 cases; the MSGID_RESPONSE_CONFIGCACHESTATUS case is about 190 lines inline, NotifyConfigReload about 37.\n\nPlan: the HH-0333 inventory also lists every switch over about 40 lines in client and server code (lines, cases, longest inline case); sub-tasks then split them by subsystem, each case a small named function in its subsystem files (d-090) or a handler table, no logic change (git diff check), both platforms built and reviewed.\n\n**Done when:** no switch over message ids, types or modes holds inline case logic over a few lines, both platforms build, and the reviewed splits are live-checked where they touch packets.\n\nSource: user, 2026-11-29.\n"
+}
