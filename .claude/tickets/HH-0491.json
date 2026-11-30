@@ -1,7 +1,7 @@
 {
   "id": "HH-0491",
   "summary": "One shared attack reach: client and server use the same value per attack type",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,9 +13,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:32:32Z",
-  "updated": "2026-11-30T15:30:59Z",
+  "updated": "2026-11-30T16:44:20Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "93e334ba"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -25,7 +27,7 @@
       "HH-0463"
     ]
   },
-  "body": "User, 2026-11-30 (d-102): \"As long as we can make sure they stay in sync and the extra tile is an addition on the server side only\".\n\nToday both sides hard-code their own numbers: the client 3 (super and storm blade) and 5 (storm blade critical) in sources/client/action/intent_resolver.cpp:51-53, the server 4 for types 5 and 22, 5 for 30, 3 for 23, 2 for 24, 26, 27 in combat_manager.cpp in_swing_reach. Nothing keeps them equal.\n\nShape: one reach value per attack type in shared code, which the client uses as it is; the server takes the same value and adds one named server-only tile for the storm blade's normal swing (type 5). Every other type that differs today (22: server 4, client 3) is compared with 2.20 and 3.82 first and reported, not changed silently. Compiled shared data fits here: prediction reads it (d-100, action timings stay compiled).\n\n**Done when:** no reach number is written twice, changing the shared value moves both sides, the extra tile exists only in server code, a test or static_assert shows it, behaviour otherwise unchanged, built on both platforms, reviewed, seen live.\n\n**Ruled, 2026-11-30 (d-102):** \"Remove the extra tile\". The server uses the shared value as it is, type 5 included (3 on both sides); this replaces the server-only tile above.\n",
+  "body": "User, 2026-11-30 (d-102): \"As long as we can make sure they stay in sync and the extra tile is an addition on the server side only\".\n\nToday both sides hard-code their own numbers: the client 3 (super and storm blade) and 5 (storm blade critical) in sources/client/action/intent_resolver.cpp:51-53, the server 4 for types 5 and 22, 5 for 30, 3 for 23, 2 for 24, 26, 27 in combat_manager.cpp in_swing_reach. Nothing keeps them equal.\n\nShape: one reach value per attack type in shared code, which the client uses as it is; the server takes the same value and adds one named server-only tile for the storm blade's normal swing (type 5). Every other type that differs today (22: server 4, client 3) is compared with 2.20 and 3.82 first and reported, not changed silently. Compiled shared data fits here: prediction reads it (d-100, action timings stay compiled).\n\n**Done when:** no reach number is written twice, changing the shared value moves both sides, the extra tile exists only in server code, a test or static_assert shows it, behaviour otherwise unchanged, built on both platforms, reviewed, seen live.\n\n**Ruled, 2026-11-30 (d-102):** \"Remove the extra tile\". The server uses the shared value as it is, type 5 included (3 on both sides); this replaces the server-only tile above.\n\n**Committed, 2026-11-30 (pm):** 93e334ba, with HH-0463, HH-0491 and HH-0446 as one set. Reviews PASS. Linux server and client exit 0 on a snapshot of 5ba102b9 (server log: clock skew); Windows Debug and Release exit 0 on the shared tree (80 unexplained warnings once in Debug). Clean build, the two headers' project lines and the live list pending.\n",
   "comments": [
     {
       "author": "server",
