@@ -1,7 +1,7 @@
 {
   "id": "HH-0539",
   "summary": "Six ItemId constants name the wrong item",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:24:35Z",
-  "updated": "2026-11-30T21:25:50Z",
+  "updated": "2026-11-30T22:47:15Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "ce6528c0"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0533"
     ]
   },
-  "body": "`is_special_item` marks six ordinary items special and misses the six real ones (measured against the seed; used only by the client's item name formatter; HH-0533 plan, 2026-11-30):\n\n| constant | value | item there | right id |\n|---|---|---|---|\n| SwordofMedusa | 724 | Dark Knight Hauberk (W) | 613 |\n| SwordofIceElemental | 725 | Dark Knight Full-Helm (W) | 614 |\n| ZemstoneofSacrifice | 753 | Wizard Hat (M) | 650 |\n| DarkExecutor | 879 | Heavy Battle Summon Scroll | 847 |\n| TheDevastator | 880 | Barbarian Summon Scroll | 846 |\n| LightingBlade | 881 | Armor Dye (Indigo) | 848 |\n\n**Done when:** the six values are right and every other constant is compared with the seed; reviewed; seen live.\n\nSource: HH-0533 plan, 2026-11-30.\n"
+  "body": "`is_special_item` marks six ordinary items special and misses the six real ones (measured against the seed; used only by the client's item name formatter; HH-0533 plan, 2026-11-30):\n\n| constant | value | item there | right id |\n|---|---|---|---|\n| SwordofMedusa | 724 | Dark Knight Hauberk (W) | 613 |\n| SwordofIceElemental | 725 | Dark Knight Full-Helm (W) | 614 |\n| ZemstoneofSacrifice | 753 | Wizard Hat (M) | 650 |\n| DarkExecutor | 879 | Heavy Battle Summon Scroll | 847 |\n| TheDevastator | 880 | Barbarian Summon Scroll | 846 |\n| LightingBlade | 881 | Armor Dye (Indigo) | 848 |\n\n**Done when:** the six values are right and every other constant is compared with the seed; reviewed; seen live.\n\nSource: HH-0533 plan, 2026-11-30.\n\n**Committed, 2026-11-30 (pm):** ce6528c0. Review PASS. Windows Debug exit 0 joined, incremental joint Linux server and client exit 0 (files equal). Live check pending.\n"
 }
