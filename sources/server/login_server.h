@@ -48,7 +48,10 @@ public:
 	void send_balance_config(int h);
 	void send_server_config(int h);
 	void send_color_palette(int h);
-	void local_save_player_data(int h);
+	/// <summary>Saves the player's character and, when it changed, the block list.</summary>
+	/// <tags>login, save, takeover</tags>
+	/// <remarks>False when the character is not in the database; a takeover then keeps the session (HH-0503). A connection with no character has nothing to save: true.</remarks>
+	bool local_save_player_data(int h);
 	void activated();
 };
 

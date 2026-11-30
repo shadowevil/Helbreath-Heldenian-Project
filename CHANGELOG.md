@@ -697,3 +697,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: the party name list is emptied on create, disband, clear and leaving (HH-0504).
 - Client: NPC query dialog functions split (HH-0410), bow walk-in follow-up (HH-0463), a bank list mismatch is logged (HH-0495), and the login refusal reasons 9 to 11 exist (HH-0372).
 - Server: a teleport to a map that is not loaded is refused and answered with nothing changed, and revival ends Pretend Corpse (HH-0502, HH-0507).
+- Server: a takeover saves the old session first and refuses the new login when that save fails (HH-0503).

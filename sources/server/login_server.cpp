@@ -1066,6 +1066,15 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 				send_login_result(EnterGameRes::AccountInUse, login_fail_reason::none, h);
 				return;
 			}
+			// Saved before it is closed: a session whose data cannot be stored stays, or this login would load the older
+			// rows (HH-0503). The player is asked again, and may retry until the save works or the session ends.
+			if (!local_save_player_data(i))
+			{
+				hb::logger::error<hb::log_channel::security>("Enter-game refused: the session of account '{}' could not be saved and stays in the game",
+					hb::server::escape_log_text(acc));
+				send_login_result(EnterGameRes::AccountInUse, login_fail_reason::none, h);
+				return;
+			}
 			G_pGame->delete_client(i, true, true);
 			break;
 		}
@@ -1090,20 +1099,21 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	}
 }
 
-void LoginServer::local_save_player_data(int h)
+bool LoginServer::local_save_player_data(int h)
 {
 	const CClient* client = G_pGame->m_client_list[h];
-	if (client == nullptr) return;
+	if (client == nullptr) return true;
 
 	// A connection that never logged in has no character to save: request_init_player_handler sets the names only
 	// just before it loads the character, and every earlier failure deletes the client unsaved (HH-0176)
-	if (client->m_account_name[0] == '\0' || client->m_char_name[0] == '\0') return;
+	if (client->m_account_name[0] == '\0' || client->m_char_name[0] == '\0') return true;
 
 	// open_player_database logs when there is no player database
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
-	if (db == nullptr) return;
+	if (db == nullptr) return false;
 
-	if (!save_character_snapshot(db, G_pGame->m_client_list[h])) {
+	const bool saved = save_character_snapshot(db, client);
+	if (!saved) {
 		hb::logger::error("save_character_snapshot failed: Account({}) Char({}) Error({})", hb::server::escape_log_text(client->m_account_name),
 			hb::server::escape_log_text(client->m_char_name), db->last_error());
 	}
@@ -1112,6 +1122,7 @@ void LoginServer::local_save_player_data(int h)
 			G_pGame->m_client_list[h]->m_block_list_dirty = false;
 		}
 	}
+	return saved;
 }
 
 namespace hb::server::login
@@ -1300,14 +1311,11 @@ bool allowed_before_init_data(std::uint32_t msg_id)
 void request_init_player_handler(CGame& game, int client_h, char* data, char key, std::size_t msg_size)
 {
 	
-	char char_name[hb::shared::limits::CharNameLen], account_name[hb::shared::limits::AccountNameLen], account_password[hb::shared::limits::AccountPassLen], txt[120];
+	char char_name[hb::shared::limits::CharNameLen]{};
+	char account_name[hb::shared::limits::AccountNameLen]{};
 
 	if (game.m_client_list[client_h] == 0) return;
 	if (game.m_client_list[client_h]->m_is_init_complete) return;
-
-	std::memset(char_name, 0, sizeof(char_name));
-	std::memset(account_name, 0, sizeof(account_name));
-	std::memset(account_password, 0, sizeof(account_password));
 
 	std::memset(game.m_client_list[client_h]->m_char_name, 0, sizeof(game.m_client_list[client_h]->m_char_name));
 	std::memset(game.m_client_list[client_h]->m_account_name, 0, sizeof(game.m_client_list[client_h]->m_account_name));
@@ -1315,32 +1323,12 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	const auto* req = game.packet_or_refuse<hb::net::PacketRequestPlayerBind>(client_h, data, msg_size);
 	if (!req) return;
 
-	memcpy(char_name, req->player, hb::shared::limits::CharNameLen - 1);
+	hb::server::db::copy_text(char_name, hb::server::wire_text(req->player));
+	if (char_name[0] == '\0') hb::logger::warn("request_init_player_handler: empty character name");
 
-	std::memset(txt, 0, sizeof(txt)); // v1.4
-	memcpy(txt, char_name, hb::shared::limits::CharNameLen - 1);
-	std::memset(char_name, 0, sizeof(char_name));
-	memcpy(char_name, txt, hb::shared::limits::CharNameLen - 1);
-
-	if (strlen(txt) == 0) hb::logger::warn("request_init_player_handler: empty character name after copy");
-
-	memcpy(account_name, req->account, hb::shared::limits::AccountNameLen - 1);
-
-	std::memset(txt, 0, sizeof(txt)); // v1.4
-	memcpy(txt, account_name, hb::shared::limits::AccountNameLen - 1);
-	std::memset(account_name, 0, sizeof(account_name));
-	memcpy(account_name, txt, hb::shared::limits::AccountNameLen - 1);
-
-	// Lowercase account name to match how it was stored during account creation
-	for (int ci = 0; ci < 10 && account_name[ci] != '\0'; ci++)
-		account_name[ci] = static_cast<char>(::tolower(static_cast<unsigned char>(account_name[ci])));
-
-	memcpy(account_password, req->password, hb::shared::limits::AccountPassLen - 1);
-
-	std::memset(txt, 0, sizeof(txt)); // v1.4
-	memcpy(txt, account_password, hb::shared::limits::AccountPassLen - 1);
-	std::memset(account_password, 0, sizeof(account_password));
-	memcpy(account_password, txt, hb::shared::limits::AccountPassLen - 1);
+	// Lowercase, as the account was stored when it was created
+	hb::server::db::copy_text(account_name, hb::server::account_name_text(req->account));
+	const std::string_view account_password = hb::server::wire_text(req->password).substr(0, hb::shared::limits::AccountPassLen - 1);
 
 	// The game port admits only a connection that request_enter_game let through the version gate and the
 	// password check, from the same address with the same password, before any duplicate-session handling can
@@ -1361,7 +1349,21 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	// the sessions are told apart by account only, and none keeps the password (HH-0439).
 	for(int i = 1; i < MaxClients; i++)
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
-			hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, hb::server::escape_log_text(game.m_client_list[i]->m_char_name), hb::server::escape_log_text(game.m_client_list[i]->m_account_name), game.m_client_list[i]->m_ip_address);
+			// As in request_enter_game: the session is closed only once its data is stored (HH-0503).
+			if (!g_login->local_save_player_data(i)) {
+				const hb::server::refusal_log_limiter::verdict logged = init_player_refusal_log.note(std::chrono::steady_clock::now());
+				if (logged.suppressed > 0)
+					hb::logger::warn<log_channel::security>("{} further init-player refusal(s) not logged", logged.suppressed);
+				if (logged.log)
+					hb::logger::error<log_channel::security>("Init player refused: char '{}' of account '{}' from {}, the session of char '{}' from {} could not be saved and stays in the game",
+						hb::server::escape_log_text(char_name), hb::server::escape_log_text(account_name), game.m_client_list[client_h]->m_ip_address,
+						hb::server::escape_log_text(game.m_client_list[i]->m_char_name), game.m_client_list[i]->m_ip_address);
+				game.delete_client(client_h, false, false, false);
+				return;
+			}
+			hb::logger::warn<log_channel::security>("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({}) taken over from IP({})", i,
+				hb::server::escape_log_text(game.m_client_list[i]->m_char_name), hb::server::escape_log_text(game.m_client_list[i]->m_account_name),
+				game.m_client_list[i]->m_ip_address, game.m_client_list[client_h]->m_ip_address);
 			game.delete_client(i, true, true, false);
 		}
 
