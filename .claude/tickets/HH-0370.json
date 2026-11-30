@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T03:31:17Z",
-  "updated": "2026-11-30T03:31:47Z",
+  "updated": "2026-11-30T06:57:41Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0364"
     ]
   },
-  "body": "Found by the HH-0364 survey (read from code, 2026-11-29; find by name, game.cpp is moving). (1) response_save_player_data_reply_handler and request_check_account_password_handler call PacketCast with sizeof(PacketHeader) instead of msg_size and read past the header; neither has a caller. (2) Three private helpers duplicate wire_text: terminated and hash_of, and fixed_text in teleport_list_manager.cpp, all with strnlen (d-089).\n\n**Done when:** the two uncalled handlers are deleted (grep proves no caller) and the helpers use wire_text; both platforms build, reviewed.\n\nSource: HH-0364 editor survey, 2026-11-29.\n\n**Added, 2026-11-29 (pm, HH-0352 review):** PartyManager::request_dismiss_party_handler and get_party_info_handler have no callers either; delete them here.\n"
+  "body": "Found by the HH-0364 survey (read from code, 2026-11-29; find by name, game.cpp is moving). (1) response_save_player_data_reply_handler and request_check_account_password_handler call PacketCast with sizeof(PacketHeader) instead of msg_size and read past the header; neither has a caller. (2) Three private helpers duplicate wire_text: terminated and hash_of, and fixed_text in teleport_list_manager.cpp, all with strnlen (d-089).\n\n**Done when:** the two uncalled handlers are deleted (grep proves no caller) and the helpers use wire_text; both platforms build, reviewed.\n\nSource: HH-0364 editor survey, 2026-11-29.\n\n**Added, 2026-11-29 (pm, HH-0352 review):** PartyManager::request_dismiss_party_handler and get_party_info_handler have no callers either; delete them here.\n\n**Added, 2026-11-30 (HH-0354):** request_check_account_password_handler (now in login_server.cpp) has no callers.\n"
 }

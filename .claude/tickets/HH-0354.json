@@ -1,7 +1,7 @@
 {
   "id": "HH-0354",
   "summary": "d-090 server waves S17-S22: move server game.cpp functions to their subsystems",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:12Z",
-  "updated": "2026-11-30T05:47:50Z",
+  "updated": "2026-11-30T06:57:41Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "bd33bb8c"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0333"
     ]
   },
-  "body": "HH-0333 waves S17-S22 (server game.cpp, d-090; folded d-091/d-092 work per the table): login, force recall, server config, client motion, connection monitor, init data (high risk).\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Added, 2026-11-29 (HH-0353):** register_map (S15) still sits on CGame; its caller is db/world_loaders.cpp:134.\n"
+  "body": "HH-0333 waves S17-S22 (server game.cpp, d-090; folded d-091/d-092 work per the table): login, force recall, server config, client motion, connection monitor, init data (high risk).\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Added, 2026-11-29 (HH-0353):** register_map (S15) still sits on CGame; its caller is db/world_loaders.cpp:134.\n\n**Committed, 2026-11-30 (pm):** bd33bb8c. Opus review PASS (32 of 32 bodies equal HEAD; one block-scope extern moved to global scope because GCC bound it to the enclosing namespace), and PASS on the follow-up layer. Windows and Linux server Debug built by the editor with no source changed. The review's seven live check groups are not run. Left: LoginClient's destructor (include cycle); apply/adopt/reload_server_config (HH-0356); request_check_account_password_handler moved though it has no callers (HH-0370); entity_manager.cpp:1056 still has a block-scope extern that would break inside a namespace (HH-0355); the claim_teleport_approval unnamed namespace in game.cpp (HH-0347).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T06:50:26Z",
+      "body": "S17-S22 + register_map moved out of server game.cpp (uncommitted, bak ids 3c08e23e includes, 47c9aebb S15b, d8490b89 S18, 8244c007 S21, e80e23af S19, 019f5308 S17, 71cf62fe S20, b399106d S22). Script proof passed; Windows Debug and Linux Debug server builds verified, sources unchanged during builds. Skipped: LoginClient::~LoginClient, apply/adopt/reload_server_config (needs ruling), writable position tables. One deviation: G_errorQueue block-scope extern in accept_from_async now global in login_server.cpp (GCC binds block-scope extern to the namespace)."
+    }
+  ]
 }
