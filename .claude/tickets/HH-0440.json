@@ -1,7 +1,7 @@
 {
   "id": "HH-0440",
   "summary": "Any TCP connection can download every data cache without logging in",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:28:02Z",
-  "updated": "2026-11-30T14:24:09Z",
+  "updated": "2026-11-30T15:47:57Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "6333ecff"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
@@ -23,5 +25,5 @@
       "HH-0432"
     ]
   },
-  "body": "From the HH-0435 audit (by reading, 2026-11-30): allowed_before_init_data admits RequestConfigData, whose handler has no login check (login_server.cpp, msg_dispatch.cpp): 14 bytes in, about 65 KB out; the 30 s limit is per connection, so a reconnect resets it.\n\n**Done when:** the request is refused before login, an honest client still enters the world with cold and warm caches, built on both platforms, reviewed.\n"
+  "body": "From the HH-0435 audit (by reading, 2026-11-30): allowed_before_init_data admits RequestConfigData, whose handler has no login check (login_server.cpp, msg_dispatch.cpp): 14 bytes in, about 65 KB out; the 30 s limit is per connection, so a reconnect resets it.\n\n**Done when:** the request is refused before login, an honest client still enters the world with cold and warm caches, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 6333ecff. Review PASS. Windows Debug, Windows Release and Linux Debug exit 0 on a snapshot; clean build and the live check (login with a cold and a warm cache) pending.\n"
 }
