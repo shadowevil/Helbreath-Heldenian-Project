@@ -36,10 +36,12 @@ void DialogBox_ChatHistory::on_draw()
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::dialog_size::chat_history,
 		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
 	kit.title("History", 19, {144, 16, 12}, "divider_wave", 14);   // y 19: the sprite title's height (measured, HH-0065)
-	kit.inset({13, 28, 327, 121});
+	constexpr hb::client::kit_rect panel{13, 28, 327, 121};
+	kit.inset(panel);
 
 	handle_scroll_input(kit);
 	draw_scroll_bar(kit);
+	clip_content(sX, sY, panel);   // after the scrollbar, which is beside the panel
 	draw_chat_messages(sX, sY);
 }
 

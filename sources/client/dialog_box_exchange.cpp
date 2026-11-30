@@ -72,6 +72,7 @@ void DialogBox_Exchange::on_draw()
 	short size_x = m_size_x;
 
 	draw_exchange_frame(m_game->get_panel_kit(), sX, sY);
+	clip_frame(sX, sY, frame_size);
 
 	switch (m_mode) {
 	case mode::pending:
@@ -146,6 +147,7 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 		if (i > 3) xadd += 20;
 
 		if (m_slots[i].v1 != -1) {
+			clip_content(sX, sY, {panel_xs[i > 3 ? 1 : 0], panel_y, panel_w, panel_h});
 			item_color = m_slots[i].v4;
 			CItem* ex_cfg = m_game->get_item_config(m_slots[i].item_id);
 			auto ex_draw = m_game->get_item_draw(ex_cfg ? ex_cfg->m_display_id : 0, item_atlas::pack, ex_cfg ? ex_cfg->sprite_is_female() : false);
@@ -157,6 +159,7 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 				ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame, hb::shared::sprite::DrawParams::tint(ex_tint.r, ex_tint.g, ex_tint.b));
 			}
 
+			clip_frame(sX, sY, frame_size);
 			draw_item_info(sX, sY, m_size_x, mouse_x, mouse_y, i, xadd);
 		}
 	}
@@ -165,29 +168,36 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short mouse_x, short mouse_y, int item_index, short xadd)
 {
 	std::string txt, txt2;
-	int loc;
+	// The hovered item's lines, centred as the original's 15..155 box (the name) and 16..155 (the rest); the boxes are
+	// wider, so a line wraps only when it would reach the frame's edge
+	const int name_x1 = sX + 7;
+	const int name_x2 = sX + 163;
+	const int row_x1 = sX + 7;
+	const int row_x2 = sX + 164;
 
 	auto itemInfo = item_name_formatter::get().format(static_cast<short>(m_slots[item_index].item_id), m_slots[item_index].item_data);
 
 	if ((mouse_x >= sX + xadd - 6) && (mouse_x <= sX + xadd + 42) && (mouse_y >= sY + 61) && (mouse_y <= sY + 200)) {
+		int y = sY + 215;
 		txt = itemInfo.name.c_str();
 		if (itemInfo.is_special) {
-			put_aligned_string(sX + 15, sX + 155, sY + 215, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
+			y = put_wrapped_string(name_x1, name_x2, y, txt, hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 		}
 		else {
-			put_aligned_string(sX + 15, sX + 155, sY + 215, txt.c_str(), hb::client::dialog_text::role::label);
+			y = put_wrapped_string(name_x1, name_x2, y, txt, hb::client::dialog_text::role::label);
 		}
 
-		loc = 0;
+		y += 5;
+		int lines = 0;
 		auto effect = itemInfo.effect_text();
 		auto extra = itemInfo.extra_text();
 		if (!effect.empty()) {
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, effect.c_str(), hb::client::dialog_text::role::value);
-			loc += 15;
+			y = put_wrapped_string(row_x1, row_x2, y, effect, hb::client::dialog_text::role::value);
+			lines++;
 		}
 		if (!extra.empty()) {
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, extra.c_str(), hb::client::dialog_text::role::value);
-			loc += 15;
+			y = put_wrapped_string(row_x1, row_x2, y, extra, hb::client::dialog_text::role::value);
+			lines++;
 		}
 
 		if (m_slots[item_index].v3 != 1) {
@@ -197,8 +207,8 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 			else {
 				txt2 = std::format(DRAW_DIALOGBOX_EXCHANGE2, m_slots[item_index].v3);
 			}
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt2.c_str(), hb::client::dialog_text::role::label);
-			loc += 15;
+			y = put_wrapped_string(row_x1, row_x2, y, txt2, hb::client::dialog_text::role::label);
+			lines++;
 		}
 
 		if (m_slots[item_index].v5 != -1) {
@@ -213,13 +223,13 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 			else {
 				txt = std::format(GET_ITEM_NAME2, m_slots[item_index].v7);
 			}
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt.c_str(), hb::client::dialog_text::role::label);
-			loc += 15;
+			y = put_wrapped_string(row_x1, row_x2, y, txt, hb::client::dialog_text::role::label);
+			lines++;
 		}
 
-		if (loc < 45) {
+		if (lines < 3) {
 			txt = std::format(DRAW_DIALOGBOX_EXCHANGE3, m_slots[item_index].v5, m_slots[item_index].v6);
-			put_aligned_string(sX + 16, sX + 155, sY + 235 + loc, txt.c_str(), hb::client::dialog_text::role::label);
+			y = put_wrapped_string(row_x1, row_x2, y, txt, hb::client::dialog_text::role::label);
 		}
 	}
 }

@@ -38,7 +38,7 @@ void DialogBox_ItemDropAmount::on_draw()
 			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2, itemInfo.name.c_str(), m_label);
 
 		if (m_max_amount < 1000)
-			put_string(sX + 30, sY + 20, txt.c_str(), hb::client::dialog_text::role::label);
+			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
 		put_string(sX + 30, sY + 35, DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT3, hb::client::dialog_text::role::label);
 
@@ -60,7 +60,7 @@ void DialogBox_ItemDropAmount::on_draw()
 			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2, itemInfo2.name.c_str(), m_label);
 
 		if (m_max_amount < 1000)
-			put_string(sX + 30, sY + 20, txt.c_str(), hb::client::dialog_text::role::label);
+			put_string_up(sX + 30, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
 
 		put_string(sX + 30, sY + 35, DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT3, hb::client::dialog_text::role::label);
 		hb::shared::text::draw_text(GameFont::Default, sX + 40, sY + 57, m_game->m_amount_string.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value));

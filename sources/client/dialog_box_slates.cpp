@@ -21,6 +21,13 @@ using namespace hb::shared::net;
 using namespace hb::shared::item;
 using namespace hb::client::sprite_id;
 
+namespace hb::client::slates_layout
+{
+	// The slate frame's art (game_dialogs sprite 6, frame 4)
+	constexpr kit_rect slate_art{0, 0, 180, 183};
+}
+using hb::client::slates_layout::slate_art;
+
 DialogBox_Slates::DialogBox_Slates(CGame* game)
 	: IDialogBox(DialogBoxId::Slates, game)
 {
@@ -45,6 +52,7 @@ void DialogBox_Slates::on_draw()
 		adj_y = -7;
 
 		draw_new_dialog_box(InterfaceNdInventory, sX, sY, 4);
+		clip_content(sX, sY, slate_art);
 
 		if (m_slot_ul != -1) {
 			draw_new_dialog_box(InterfaceNdInventory, sX + 20, sY + 12, 5);
@@ -79,9 +87,14 @@ void DialogBox_Slates::on_draw()
 			sY = m_y;
 		}
 		m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 4);
+		clip_content(sX, sY, slate_art);
 		m_game->m_sprite[InterfaceNdInventory]->draw(sX + 22, sY + 14, 3);
-		put_aligned_string(199, 438, 201, "KURURURURURURURURU!!!", GameColors::UISlatesPink);
-		put_aligned_string(200, 439, 200, "KURURURURURURURURU!!!", GameColors::UISlatesCyan);
+		{
+			// At a fixed place on the screen, not in the dialog
+			const frame_layer screen(*this);
+			put_aligned_string(199, 438, 201, "KURURURURURURURURU!!!", GameColors::UISlatesPink);
+			put_aligned_string(200, 439, 200, "KURURURURURURURURU!!!", GameColors::UISlatesCyan);
+		}
 
 		if ((time - m_anim_tick) > 1000)
 		{

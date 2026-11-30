@@ -196,6 +196,7 @@ void DialogBox_TesterMenu::on_draw()
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{sX, sY});
 	kit.title(title, 20, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(kit_layout::tall_panel);
+	clip_content(sX, sY, kit_layout::tall_panel);
 
 	if (m_page == 0)
 		draw_main_menu(sX, sY, size_x);

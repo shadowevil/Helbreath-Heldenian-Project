@@ -336,6 +336,8 @@ void DialogBox_DebugMenu::on_draw()
 	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
 	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
 	m_tabs->draw_fields(frame);
+	// As the system menu: the pages keep their rows inside the pane, an open list may cover the whole menu
+	clip_content(m_x, m_y, {0, 0, dlg_w, dlg_h});
 	m_controls.render();
 }
 

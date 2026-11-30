@@ -88,6 +88,14 @@ namespace hb::client::dialog_frame
 		return rows;
 	}
 
+	/// <summary>Returns the y of the first of count rows whose last is at y: never above top, so the first stays in the
+	/// clip.</summary>
+	/// <tags>dialog text, word wrap</tags>
+	int first_row_y(std::size_t count, int y, int line_step, int top)
+	{
+		return (std::max)(y - line_step * (static_cast<int>(count) - 1), top);
+	}
+
 	/// <summary>Sets a clip back when it goes out of scope.</summary>
 	/// <tags>scissor, clip rect</tags>
 	class clip_restore
@@ -138,6 +146,12 @@ void IDialogBox::set_framework_clip(const GameRectangle& clip)
 void IDialogBox::clip_content(int x, int y, const hb::client::kit_rect& r)
 {
 	set_framework_clip(intersect_clip(m_frame_clip, GameRectangle(x + r.x, y + r.y, r.w, r.h)));
+}
+
+void IDialogBox::clip_frame(int x, int y, const hb::client::kit_point& size)
+{
+	constexpr int border = kit_layout::frame_border;
+	clip_content(x, y, {border, border, size.x - 2 * border, size.y - 2 * border});
 }
 
 std::pair<int, int> IDialogBox::visible_span(int x1, int x2) const
@@ -199,6 +213,7 @@ void draw_kit_notice_frame(const hb::client::panel_kit& kit, int x, int y, std::
 void IDialogBox::draw_kit_background(kit_frame::type style, int x, int y, int w, int h, bool transparent)
 {
 	m_game->get_panel_kit().compose(x, y, w, h, kit_frame_style(style), hb::client::dialog_alpha(transparent));
+	clip_frame(x, y, {w, h});
 }
 
 namespace hb::client::dialog_frame
@@ -259,12 +274,34 @@ void IDialogBox::draw_crusade_frame(int title_frame, int x, int y, bool transpar
 {
 	// The original frame (311x373, pivot y 39, drawn 5 px up) hangs under the 34 px title strip: 407 tall in all
 	constexpr hb::client::kit_point crusade_size{311, 407};
-	constexpr hb::client::kit_rect status_strip{15, 34, 281, 21};   // the sunken bar under the title
 	const hb::client::kit_dialog dialog(m_game->get_panel_kit(), crusade_size, hb::client::kit_point{x, y},
 		hb::client::dialog_alpha(transparent), kit_frame_style(kit_frame::gold_box));
 	if (const tall_title* title = find_title(title_frame))
 		dialog.title(title->text, title->y, kit_layout::title_fill, "divider_wave", 14);
-	dialog.inset(status_strip);
+	dialog.inset(kit_layout::crusade_status);
+	clip_frame(x, y, crusade_size);
+}
+
+void IDialogBox::put_crusade_status(int x, int y, int text_y, std::string_view text)
+{
+	const GameRectangle content = m_expected_clip;
+	clip_content(x, y, kit_layout::crusade_status);
+	const hb::shared::text::TextStyle style = hb::shared::text::TextStyle::from_color(GameColors::UIBlack);
+	const auto [left, right] = visible_span(x, x + m_size_x);
+	constexpr std::string_view lead_end = ": ";
+	if (const std::size_t lead = text.find(lead_end);
+		lead != std::string_view::npos && text_width(text, style) > right - left)
+		text.remove_prefix(lead + lead_end.size());
+	draw_aligned(x, x + m_size_x, y + text_y, text, style);
+	set_framework_clip(content);
+}
+
+void IDialogBox::draw_mouse_hint(std::string_view text, int offset_y)
+{
+	constexpr int offset_x = 20;
+	const frame_layer layer(*this);
+	put_string(hb::shared::input::get_mouse_x() + offset_x, hb::shared::input::get_mouse_y() + offset_y,
+		std::string(text).c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 }
 
 void IDialogBox::draw_stat_table(int x, int y)
@@ -376,10 +413,15 @@ void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, c
 int IDialogBox::put_wrapped_string(int x1, int x2, int iY, std::string_view string,
 	hb::client::dialog_text::role::type role, int line_step)
 {
+	return put_wrapped_string(x1, x2, iY, string, hb::client::dialog_text::style(role), line_step);
+}
+
+int IDialogBox::put_wrapped_string(int x1, int x2, int iY, std::string_view string,
+	const hb::shared::text::TextStyle& style, int line_step)
+{
 	const auto [left, right] = visible_span(x1, x2);
 	if (string.find_first_not_of(' ') == std::string_view::npos)
 		return iY;
-	const hb::shared::text::TextStyle style = hb::client::dialog_text::style(role);
 	// A word wider than the box sits alone on its row, and draw_aligned cuts it
 	for (const std::string& row : wrap_text(string, right - left, style))
 	{
@@ -401,6 +443,32 @@ int IDialogBox::put_left_wrapped_string(int iX, int iY, std::string_view string,
 		iY += line_step;
 	}
 	return iY;
+}
+
+void IDialogBox::put_string_up(int iX, int iY, std::string_view string, const hb::shared::text::TextStyle& style,
+	int line_step)
+{
+	const GameRectangle clip = m_game->m_Renderer->get_clip_area();
+	const std::vector<std::string> rows = wrap_text(string, clip.Right() - ink_overhang - iX, style);
+	iY = first_row_y(rows.size(), iY, line_step, clip.Top());
+	for (const std::string& row : rows)
+	{
+		put_string(iX, iY, row.c_str(), style);
+		iY += line_step;
+	}
+}
+
+void IDialogBox::put_aligned_string_up(int x1, int x2, int iY, std::string_view string,
+	const hb::shared::text::TextStyle& style, int line_step)
+{
+	const auto [left, right] = visible_span(x1, x2);
+	const std::vector<std::string> rows = wrap_text(string, right - left, style);
+	iY = first_row_y(rows.size(), iY, line_step, m_game->m_Renderer->get_clip_area().Top());
+	for (const std::string& row : rows)
+	{
+		draw_aligned(x1, x2, iY, row, style);
+		iY += line_step;
+	}
 }
 
 void IDialogBox::wrapped_lines::update(std::span<const std::string> lines, int width, std::string_view markers)

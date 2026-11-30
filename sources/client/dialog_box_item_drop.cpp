@@ -32,11 +32,11 @@ void DialogBox_ItemDrop::on_draw()
 
 	if (itemInfo.is_special)
 	{
-		put_string(sX + 35, sY + 20, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
+		put_string_up(sX + 35, sY + 20, txt, hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
 	}
 	else
 	{
-		put_string(sX + 35, sY + 20, txt.c_str(), hb::client::dialog_text::role::body);
+		put_string_up(sX + 35, sY + 20, txt, hb::client::dialog_text::style(hb::client::dialog_text::role::body));
 	}
 
 	put_string(sX + 35, sY + 36, DRAW_DIALOGBOX_ITEM_DROP1, hb::client::dialog_text::role::body);

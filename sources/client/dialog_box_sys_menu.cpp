@@ -821,6 +821,9 @@ void DialogBox_SysMenu::on_draw()
 	frame.flourish("divider_wave", dlg_w / 2 - reach, wave_y, false, 0.56f);
 	frame.flourish("divider_wave", dlg_w / 2 + reach, wave_y, true, 0.56f);
 	m_tabs->draw_fields(frame);
+	// The pages keep their rows inside the pane themselves (menu_tab_kit); an open list and the popup may cover the
+	// whole menu, never the world
+	clip_content(m_x, m_y, {0, 0, dlg_w, dlg_h});
 
 	// Footer: a staged display change, else (outside the information page) that changes apply at once. Text stays
 	// opaque under dialog transparency, as the sprite menu's did
@@ -831,7 +834,10 @@ void DialogBox_SysMenu::on_draw()
 
 	m_controls.render();
 	if (const char* hint = m_controls.active_tooltip(); hint && !any_list_open())
+	{
+		const frame_layer layer(*this);
 		draw_hint(hint);
+	}
 }
 
 bool DialogBox_SysMenu::on_click()

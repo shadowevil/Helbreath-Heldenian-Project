@@ -69,6 +69,7 @@ void DialogBox_Magic::on_draw()
 		kit.inset(content_panel);
 		kit.piece("magic_circle", magic_circle_at);   // skipped when the kit lacks it
 	}
+	clip_content(sX, sY, content_panel);
 
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::Magic && z != 0)
 	{

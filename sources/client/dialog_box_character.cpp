@@ -194,6 +194,8 @@ namespace
 	constexpr int inner_w = frame_w - 2 * 14;
 	constexpr int value_x = 176;
 	constexpr int value_w = frame_w - 14 - 3 - value_x;
+	constexpr hb::client::kit_rect name_panel{14, 49, inner_w, 34};       // name and status lines
+	constexpr hb::client::kit_rect equip_panel{14, 100, inner_w, 178};    // equipment and characteristics group
 	// The stat columns: the first keeps its place, the last keeps its gap to the right edge, the middle centres
 	constexpr int stat_w = 35;
 	constexpr int stat_x0 = 51;
@@ -217,9 +219,9 @@ namespace
 		constexpr hb::shared::render::Color title_fill{140, 8, 8};
 		d.title("Character Info.", 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
 		d.heading("Name & Status", 40, "divider_knot", 6, &warm_knots);
-		d.inset({14, 49, inner_w, 34});                       // name and status lines
+		d.inset(name_panel);
 		d.heading("Equipment & Characteristics", 91);
-		d.inset({14, 100, inner_w, 178}, "");                 // equipment and characteristics group
+		d.inset(equip_panel, "");
 		d.inset({18, 104, 102, 169}, "stone_doll");       // doll box
 		d.slot_ring(37, 123);
 		d.slot_ring(101, 183);
@@ -301,6 +303,7 @@ void DialogBox_Character::on_draw()
 		hb::client::kit_point{sX, sY}, hb::client::dialog_alpha(dialogTrans));
 	draw_kit_frame(kit);
 
+	clip_content(sX, sY, name_panel);
 	std::string txt2;
 	std::string infoBuf = player().m_player_name + " : ";
 
@@ -310,7 +313,22 @@ void DialogBox_Character::on_draw()
 	}
 	txt2 = std::format(DRAW_DIALOGBOX_CHARACTER2, player().m_contribution);
 	infoBuf += txt2;
-	put_aligned_string(sX + 24, sX + frame_width - 18, sY + 52, infoBuf.c_str(), hb::client::dialog_text::role::warning);
+	// 7 px wider each side than the original box, same centre: a criminal's line needs the room
+	const int info_x1 = sX + 17;
+	const int info_x2 = sX + frame_width - 11;
+	const auto [info_left, info_right] = visible_span(info_x1, info_x2);
+	const bool one_line = hb::shared::text::measure_text(GameFont::Default, infoBuf.c_str()).width <= info_right - info_left;
+	if (one_line)
+	{
+		put_aligned_string(info_x1, info_x2, sY + 52, infoBuf, hb::client::dialog_text::role::warning);
+	}
+	else
+	{
+		// Too wide: the contribution goes to a row of its own, and the three rows (the status too) share the panel
+		const std::string head = infoBuf.substr(0, infoBuf.size() - txt2.size());
+		put_aligned_string(info_x1, info_x2, sY + 47, head, hb::client::dialog_text::role::warning);
+		put_aligned_string(info_x1, info_x2, sY + 58, txt2, hb::client::dialog_text::role::warning);
+	}
 
 	std::string statusBuf;
 	if (!player().m_citizen)
@@ -325,6 +343,7 @@ void DialogBox_Character::on_draw()
 	}
 	put_aligned_string(sX, sX + frame_width + 5, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
 
+	clip_frame(sX, sY, {frame_width, frame_height});
 	const auto put_value = [&](row_id::type id, const std::string& text) {
 		draw_value(sX, sY, rows[id].box, text, hb::client::dialog_text::role::label);
 	};
@@ -371,6 +390,7 @@ void DialogBox_Character::on_draw()
 	char equip_poi_status[DEF_MAXITEMEQUIPPOS];
 	build_equip_status_array(equip_poi_status);
 
+	clip_content(sX, sY, equip_panel);
 	if (player().m_player_type >= 1 && player().m_player_type <= 3)
 	{
 		draw_male_character(sX, sY, mouse_x, mouse_y, equip_poi_status, collison);
@@ -380,6 +400,7 @@ void DialogBox_Character::on_draw()
 		draw_female_character(sX, sY, mouse_x, mouse_y, equip_poi_status, collison);
 	}
 
+	clip_frame(sX, sY, {frame_width, frame_height});
 	draw_hover_button(kit, sX, sY, btn_quest.x, btn_quest.y, mouse_x, mouse_y, "Quest");
 	draw_hover_button(kit, sX, sY, btn_party.x, btn_party.y, mouse_x, mouse_y, "Party");
 	draw_hover_button(kit, sX, sY, btn_levelup.x, btn_levelup.y, mouse_x, mouse_y, "Level Set.");

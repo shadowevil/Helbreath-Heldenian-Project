@@ -73,6 +73,11 @@ namespace kit_layout
 	// The notice box (Game4 frame 2: noticement, warning message and the connection / query overlays)
 	constexpr hb::client::kit_point notice_size{315, 171};
 	constexpr hb::client::kit_rect notice_panel{16, 18, 284, 134};
+	// The crusade map dialogs: the sunken status bar under the title, and the map
+	constexpr hb::client::kit_rect crusade_status{15, 34, 281, 21};
+	constexpr hb::client::kit_rect crusade_map{15, 60, 279, 280};
+	// The wood border every kit frame draws inside its edge (panel_kit.json's thickness)
+	constexpr int frame_border = 6;
 	// The change-password box (Game4 frame 0's size; the overlay centres it)
 	constexpr hb::client::kit_point change_password_size{334, 256};
 }
@@ -160,6 +165,10 @@ protected:
 	/// <remarks>Called by the frame helpers after the frame, title and inset; draw_scoped() restores the frame clip. A
 	/// part that belongs outside the area draws inside a frame_layer.</remarks>
 	void clip_content(int x, int y, const hb::client::kit_rect& r);
+	/// <summary>clip_content to a size kit frame's inside (the frame without its wood border): the content area of a frame
+	/// with no inset, or with several.</summary>
+	/// <tags>scissor, clip rect, content area, dialog frame</tags>
+	void clip_frame(int x, int y, const hb::client::kit_point& size);
 
 	/// <summary>While alive, draws go under the dialog's frame clip instead of its content clip: for frame parts
 	/// outside the content area (the tall dialogs' scrollbar beside the panel, an open list). The content clip is
@@ -183,8 +192,8 @@ protected:
 	void draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no_color_key = false, bool is_trans = false);
 	void draw_text_button(int sX, int sY, int frame, bool is_trans = false);   // CGame::draw_text_button
 	/// <summary>Draws a plain panel-kit frame of w x h at (x, y); transparent applies the dialog transparency
-	/// setting's 0.25 opacity.</summary>
-	/// <tags>panel kit, dialog frame, transparency</tags>
+	/// setting's 0.25 opacity. Clips the rest of on_draw to the frame's inside.</summary>
+	/// <tags>panel kit, dialog frame, transparency, scissor</tags>
 	void draw_kit_background(kit_frame::type style, int x, int y, int w, int h, bool transparent = false);
 	/// <summary>Draws a tall 258x339 kit frame with its title and sunken list panel. title_frame names the title by
 	/// the old Text sprite strip's frame number (-1 none; 11 Item for Sale, 10 Repair Item, 21 Items In
@@ -195,9 +204,18 @@ protected:
 		tall_panel::type panel = tall_panel::full);
 	/// <summary>Draws the crusade map dialogs' frame (commander, constructor, soldier): a plain gold-cornered kit
 	/// frame with the sunken status bar, the title named by the old Text strip's frame number (15 Commander Menu,
-	/// 16 Constructor Menu, 17 Soldier Menu). transparent applies the dialog transparency setting.</summary>
-	/// <tags>crusade, commander, panel kit, dialog frame</tags>
+	/// 16 Constructor Menu, 17 Soldier Menu). transparent applies the dialog transparency setting. Clips the rest of
+	/// on_draw to the frame's inside.</summary>
+	/// <tags>crusade, commander, panel kit, dialog frame, scissor</tags>
 	void draw_crusade_frame(int title_frame, int x, int y, bool transparent);
+	/// <summary>Draws a crusade dialog's status line at (x, y + text_y), centred in the dialog and clipped to the status
+	/// bar. A line wider than the bar is drawn without its leading words (up to ": ").</summary>
+	/// <tags>crusade, status bar, scissor, text overflow</tags>
+	void put_crusade_status(int x, int y, int text_y, std::string_view text);
+	/// <summary>Draws a hint in the default font beside the mouse, offset_y px below it; it may reach past the content
+	/// area.</summary>
+	/// <tags>tooltip, mouse, frame layer</tags>
+	void draw_mouse_hint(std::string_view text, int offset_y = 35);
 	/// <summary>Draws the notice box frame (draw_kit_notice_frame) and clips the rest of on_draw to its panel.</summary>
 	/// <tags>panel kit, notice box, content area, scissor</tags>
 	void draw_notice_frame(int x, int y, std::string_view title, int title_y);
@@ -234,12 +252,26 @@ protected:
 	/// <returns>The y of the row after the last line drawn (iY when nothing is drawn).</returns>
 	int put_wrapped_string(int x1, int x2, int iY, std::string_view string,
 		hb::client::dialog_text::role::type role = hb::client::dialog_text::role::value, int line_step = 15);
+	/// <summary>The same in a special colour's style.</summary>
+	/// <tags>dialog text, word wrap, item rarity</tags>
+	int put_wrapped_string(int x1, int x2, int iY, std::string_view string, const hb::shared::text::TextStyle& style,
+		int line_step = 15);
 	/// <summary>Draws text from iX, word-wrapped onto left-aligned rows line_step px apart when it is wider than the
 	/// clip in force shows from there.</summary>
 	/// <tags>dialog text, word wrap, left aligned</tags>
 	/// <returns>The y of the row after the last line drawn (iY when nothing is drawn).</returns>
 	int put_left_wrapped_string(int iX, int iY, std::string_view string, hb::client::dialog_text::role::type role,
 		int line_step = 15);
+	/// <summary>Draws text from iX with its last row at iY: text wider than the clip in force shows from there is
+	/// word-wrapped and its earlier rows go above, for a line with no free row below it. The first row never starts
+	/// above the clip.</summary>
+	/// <tags>dialog text, word wrap, item name</tags>
+	void put_string_up(int iX, int iY, std::string_view string, const hb::shared::text::TextStyle& style,
+		int line_step = 13);
+	/// <summary>The same, each row centred between x1 and x2.</summary>
+	/// <tags>dialog text, word wrap, item name</tags>
+	void put_aligned_string_up(int x1, int x2, int iY, std::string_view string, const hb::shared::text::TextStyle& style,
+		int line_step = 13);
 
 	/// <summary>A list of text lines (the Text dialog's, NPC talk's) as the rows a dialog shows: a line wider than the
 	/// box is word-wrapped onto several, and the dialog counts and scrolls by these rows.</summary>

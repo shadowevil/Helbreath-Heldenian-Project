@@ -16,6 +16,10 @@ public:
 	bool on_disable() override;
 private:
 	void draw_frame(short sX, short sY);
+	/// <summary>Draws the alchemy and crafting bowl's frame art at (x, y) (shaken while creating) and clips the rest of
+	/// on_draw to it.</summary>
+	/// <tags>alchemy, crafting, frame, scissor</tags>
+	void draw_bowl_frame(short sX, short sY);
 	void draw_alchemy_waiting(short sX, short sY);
 	void draw_alchemy_creating(short sX, short sY);
 	void draw_manufacture_list(short sX, short sY);
@@ -39,8 +43,8 @@ private:
 
 	// Hit-test rects (dialog-relative, adj offsets baked in)
 	static constexpr ui_rect btn_try_now{65, 183, 94, 21};          // alchemy + crafting "Try Now!"
-	static constexpr ui_rect btn_back_mfg{31, 346, 64, 20};         // manufacture back
-	static constexpr ui_rect btn_manufacture{159, 346, 96, 20};     // manufacture confirm
+	static constexpr ui_rect btn_back_mfg{31, 341, 64, 20};         // manufacture back
+	static constexpr ui_rect btn_manufacture{159, 341, 96, 20};     // manufacture confirm
 
 public:
 	enum class mode : uint8_t

@@ -25,6 +25,12 @@ using namespace hb::client::sprite_id;
 // Margin (in pixels) added around item sprites to make small items easier to click.
 // Checks if any opaque pixel exists within this distance of the cursor.
 constexpr int item_hit_margin = 8;
+namespace hb::client::inventory_layout
+{
+	// The bag's frame art (game_dialogs sprite 6, frame 0)
+	constexpr kit_rect bag_art{0, 0, 226, 188};
+}
+using hb::client::inventory_layout::bag_art;
 
 static bool check_item_collision(auto&& sprite, int sprite_x, int sprite_y,
 	int frame, int point_x, int point_y, int margin)
@@ -55,6 +61,16 @@ DialogBox_Inventory::DialogBox_Inventory(CGame* game)
 	set_default_rect(540 , 210 , 225, 185);
 }
 
+hb::client::kit_point DialogBox_Inventory::item_place(const CItem& item, const CItem& cfg) const
+{
+	const auto draw = m_game->get_item_draw(cfg.m_display_id, item_atlas::pack, cfg.sprite_is_female());
+	const hb::shared::sprite::SpriteRect r = draw.sprite->GetFrameRect(draw.frame);
+	// A picture larger than the art would keep its left and top edge
+	const int x = std::max(std::min(ITEM_OFFSET_X + item.m_x, bag_art.w - r.pivotX - r.width), -r.pivotX);
+	const int y = std::max(std::min(ITEM_OFFSET_Y + item.m_y, bag_art.h - r.pivotY - r.height), -r.pivotY);
+	return {x, y};
+}
+
 void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY)
 {
 	CItem* cfg = m_game->get_item_config(item->m_id_num);
@@ -63,8 +79,9 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	char item_color = item->m_instance.item_color;
 	bool disabled = inventory_manager::get().is_locked(itemIdx);
 
-	int drawX = baseX + ITEM_OFFSET_X + item->m_x;
-	int drawY = baseY + ITEM_OFFSET_Y + item->m_y;
+	const hb::client::kit_point place = item_place(*item, *cfg);
+	int drawX = baseX + place.x;
+	int drawY = baseY + place.y;
 	auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 	auto sprite = inv_draw.sprite;
 	int16_t frame = inv_draw.frame;
@@ -96,7 +113,10 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	{
 		std::string countBuf;
 		countBuf = m_game->format_comma_number(item->m_instance.count);
-		hb::shared::text::draw_text(GameFont::Default, baseX + COUNT_OFFSET_X + item->m_x, baseY + COUNT_OFFSET_Y + item->m_y, countBuf.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDescription));
+		// Moved left when it would reach past the bag's edge (a big stack at the right); 3 px for the bold and shadow
+		const int count_w = hb::shared::text::measure_text(GameFont::Default, countBuf.c_str()).width;
+		const int count_x = std::min(drawX + COUNT_OFFSET_X - ITEM_OFFSET_X, baseX + bag_art.w - 3 - count_w);
+		hb::shared::text::draw_text(GameFont::Default, count_x, drawY + COUNT_OFFSET_Y - ITEM_OFFSET_Y, countBuf.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDescription));
 	}
 }
 
@@ -109,6 +129,7 @@ void DialogBox_Inventory::on_draw()
 	short sY = m_y;
 
 	draw_new_dialog_box(InterfaceNdInventory, sX, sY, 0);
+	clip_content(sX, sY, bag_art);
 
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
@@ -448,8 +469,9 @@ PressResult DialogBox_Inventory::on_press()
 		if (m_game->m_is_item_equipped[item_id]) continue;
 
 		auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
-		int itemDrawX = sX + ITEM_OFFSET_X + item->m_x;
-		int itemDrawY = sY + ITEM_OFFSET_Y + item->m_y;
+		const hb::client::kit_point place = item_place(*item, *cfg);
+		int itemDrawX = sX + place.x;
+		int itemDrawY = sY + place.y;
 
 		inv_draw.sprite->CalculateBounds(itemDrawX, itemDrawY, inv_draw.frame);
 		auto bounds = inv_draw.sprite->GetBoundRect();
@@ -512,6 +534,18 @@ bool DialogBox_Inventory::on_item_drop()
 	short sY = m_y;
 	short dX = mouse_x - sX - ITEM_OFFSET_X - CursorTarget::get_drag_dist_x();
 	short dY = mouse_y - sY - ITEM_OFFSET_Y - CursorTarget::get_drag_dist_y();
+
+	// Put back where its picture was: the stored position stays, though the picture may be drawn off it
+	const CItem& dropped = *player().m_item_list[selected_id];
+	if (const CItem* dropped_cfg = m_game->get_item_config(dropped.m_id_num))
+	{
+		const hb::client::kit_point place = item_place(dropped, *dropped_cfg);
+		if (dX + ITEM_OFFSET_X == place.x && dY + ITEM_OFFSET_Y == place.y)
+		{
+			dX = dropped.m_x;
+			dY = dropped.m_y;
+		}
+	}
 
 	dX = static_cast<short>(std::clamp<int>(dX, hb::shared::limits::InventoryPosMinX, hb::shared::limits::InventoryPosMaxX));
 	dY = static_cast<short>(std::clamp<int>(dY, hb::shared::limits::InventoryPosMinY, hb::shared::limits::InventoryPosMaxY));

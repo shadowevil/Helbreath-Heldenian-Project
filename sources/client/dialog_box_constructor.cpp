@@ -42,7 +42,7 @@ void DialogBox_Constructor::on_draw()
 	short sX, sY, size_x, size_y, MapSzX, MapSzY;
 	double v1, v2, v3;
 	int tX, tY;
-	char map_name[12];
+	char map_name[21];   // get_official_map_name writes up to 21
 	sX = m_x;
 	sY = m_y;
 	size_x = m_size_x;
@@ -57,9 +57,9 @@ void DialogBox_Constructor::on_draw()
 			std::memset(map_name, 0, sizeof(map_name));
 			m_game->get_official_map_name(m_game->m_construct_map_name.c_str(), map_name);
 			locationBuf = std::format(DRAW_DIALOGBOX_CONSTRUCTOR1, map_name, player().m_construct_loc_x, player().m_construct_loc_y);
-			put_aligned_string(sX, sX + size_x, sY + 40, locationBuf.c_str(), GameColors::UIBlack);
+			put_crusade_status(sX, sY, 40, locationBuf);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR2, GameColors::UIBlack);
+		else put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR2);
 
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
@@ -76,15 +76,15 @@ void DialogBox_Constructor::on_draw()
 		else m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 4);
 
 		if (mouse_in(btn_construct))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR3, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR3);
 		else if (mouse_in(btn_set_tp))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR4, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR4);
 		else if (mouse_in(btn_help_main))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR5, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR5);
 		break;
 
 	case mode::select_building:
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR6, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR6);
 		put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_CONSTRUCTOR7, GameColors::UIBlack);
 		put_aligned_string(sX, sX + 323, sY + 95, DRAW_DIALOGBOX_CONSTRUCTOR8, GameColors::UIBlack);
 		put_aligned_string(sX, sX + 323, sY + 110, DRAW_DIALOGBOX_CONSTRUCTOR9, GameColors::UIBlack);
@@ -117,21 +117,21 @@ void DialogBox_Constructor::on_draw()
 		else m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 322, 4);
 
 		if (mouse_in(btn_building_1))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR13, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR13);
 		else if (mouse_in(btn_building_2))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR14, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR14);
 		else if (mouse_in(btn_building_3))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR15, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR15);
 		else if (mouse_in(btn_building_4))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR16, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR16);
 		else if (mouse_in(btn_back_build))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR17, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR17);
 		else if (mouse_in(btn_help_build))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR18, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR18);
 		break;
 
 	case mode::teleport:
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_CONSTRUCTOR19, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_CONSTRUCTOR19);
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
 		if (mouse_in(btn_set_tp))
@@ -147,11 +147,11 @@ void DialogBox_Constructor::on_draw()
 		else m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 4);
 
 		if (mouse_in(btn_set_tp))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR20, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR20);
 		else if (mouse_in(btn_back_tp))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR21, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR21);
 		else if (mouse_in(btn_help_main))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_CONSTRUCTOR22, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR22);
 		break;
 	}
 
@@ -181,6 +181,7 @@ void DialogBox_Constructor::on_draw()
 		}
 		if (size_x != 0)
 		{
+			clip_content(sX, sY, kit_layout::crusade_map);   // the markers
 			for (int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
 				if (m_game->on_game()->m_crusade_structure_info[i].type == 42)
 				{
@@ -251,6 +252,7 @@ void DialogBox_Constructor::on_draw()
 			if (tY > MapSzY - 30) tY = MapSzY - 30;
 			std::string coordBuf;
 			coordBuf = std::format("{},{}", tX, tY);
+			const frame_layer layer(*this);   // the readout follows the mouse past the map's edge
 			hb::shared::text::draw_text(GameFont::SprFont3_2, mouse_x + 10, mouse_y - 10, coordBuf.c_str(), hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow4x));
 		}
 		break;

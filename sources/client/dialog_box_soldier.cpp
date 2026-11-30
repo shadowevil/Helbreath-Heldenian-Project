@@ -57,9 +57,9 @@ void DialogBox_Soldier::on_draw()
 			std::memset(map_name, 0, sizeof(map_name));
 			m_game->get_official_map_name(teleport_manager::get().get_map_name(), map_name);
 			locationBuf = std::format(DRAW_DIALOGBOX_SOLDIER1, map_name, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
-			put_aligned_string(sX, sX + size_x, sY + 40, locationBuf.c_str(), GameColors::UIBlack);
+			put_crusade_status(sX, sY, 40, locationBuf);
 		}
-		else put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_SOLDIER2, GameColors::UIBlack);
+		else put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_SOLDIER2);
 
 		if (mouse_in(btn_left))
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 340, 15);
@@ -72,13 +72,13 @@ void DialogBox_Soldier::on_draw()
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 4);
 
 		if (mouse_in(btn_left))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_SOLDIER3, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER3);
 		else if (mouse_in(btn_right))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_SOLDIER4, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER4);
 		break;
 
 	case mode::teleport:
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_SOLDIER5, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_SOLDIER5);
 
 		if (mouse_in(btn_left))
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 340, 15);
@@ -96,11 +96,11 @@ void DialogBox_Soldier::on_draw()
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 244, sY + 340, 4);
 
 		if (mouse_in(btn_left))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_SOLDIER6, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER6);
 		else if (mouse_in(btn_middle))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_SOLDIER7, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER7);
 		else if (mouse_in(btn_right))
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_SOLDIER8, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_SOLDIER8);
 		break;
 	}
 
@@ -130,6 +130,7 @@ void DialogBox_Soldier::on_draw()
 		}
 		if (size_x != 0)
 		{
+			clip_content(sX, sY, kit_layout::crusade_map);   // the markers
 			for (int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
 				if (m_game->on_game()->m_crusade_structure_info[i].type == 42)
 				{
@@ -188,6 +189,7 @@ void DialogBox_Soldier::on_draw()
 			if (tY > MapSzY - 30) tY = MapSzY - 30;
 			std::string coordBuf;
 			coordBuf = std::format("{},{}", tX, tY);
+			const frame_layer layer(*this);   // the readout follows the mouse past the map's edge
 			hb::shared::text::draw_text(GameFont::SprFont3_2, mouse_x + 10, mouse_y - 10, coordBuf.c_str(), hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow4x));
 		}
 		break;

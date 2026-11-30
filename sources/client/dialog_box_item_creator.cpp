@@ -34,6 +34,8 @@ namespace layout
 
 	constexpr int search_bar_y = 30;
 	constexpr int search_bar_h = 20;
+	// The field draws after every dialog, unclipped: 13 of the widest letter and the caret end inside the panel
+	constexpr int search_max_len = 13;
 	constexpr int list_y = 56;
 	constexpr int row_h = 18;
 	constexpr int list_rows = 12;
@@ -254,14 +256,14 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 {
 	if (!text_input_manager::get().is_active())
 	{
-		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, 20, m_search_text);
+		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, layout::search_max_len, m_search_text);
 		m_last_sx = sX;
 		m_last_sy = sY;
 	}
 	else if (sX != m_last_sx || sY != m_last_sy)
 	{
 		text_input_manager::get().end_input();
-		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, 20, m_search_text);
+		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, layout::search_max_len, m_search_text);
 		m_last_sx = sX;
 		m_last_sy = sY;
 	}
@@ -335,11 +337,8 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	if (m_selected_index >= 0 && m_selected_index < m_result_count)
 	{
 		auto info_str = std::format("{} ({})", m_results[m_selected_index].name, category_name(m_category));
-		hb::shared::text::draw_text_aligned(GameFont::Default,
-			sX, sY + layout::item_info_y, size_x, 15,
-			info_str.c_str(),
-			hb::client::dialog_text::style(hb::client::dialog_text::role::value),
-			hb::shared::text::Align::TopCenter);
+		// A long name wraps: its second row ends above the labels at row1_label_y
+		put_wrapped_string(sX, sX + size_x, sY + layout::item_info_y, info_str, hb::client::dialog_text::role::value, 12);
 	}
 
 	int lx = sX + layout::col_left_x1;
@@ -421,11 +420,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 				"Preview:",
 				hb::client::dialog_text::style(hb::client::dialog_text::role::value),
 				hb::shared::text::Align::TopCenter);
-			hb::shared::text::draw_text_aligned(GameFont::Default,
-				sX, sY + layout::preview_text_y, size_x, 15,
-				preview.c_str(),
-				hb::client::dialog_text::style(hb::client::dialog_text::role::value),
-				hb::shared::text::Align::TopCenter);
+			put_wrapped_string(sX, sX + size_x, sY + layout::preview_text_y, preview, hb::client::dialog_text::role::value);
 		}
 	}
 
@@ -575,6 +570,7 @@ void DialogBox_ItemCreator::on_draw()
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), kit_layout::tall_size, hb::client::kit_point{sX, sY});
 	kit.title(title, 20, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(kit_layout::tall_panel);
+	clip_content(sX, sY, kit_layout::tall_panel);
 
 	if (m_page == 0)
 		draw_search_page(sX, sY, size_x, mouse_x, mouse_y, z);
@@ -803,7 +799,7 @@ bool DialogBox_ItemCreator::on_click_configure(short sX, short sY, short size_x)
 	{
 		m_page = 0;
 		m_open_dropdown = dropdown_id::none;
-		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, 20, m_search_text);
+		text_input_manager::get().start_input(sX + 70, sY + layout::search_bar_y + 5, layout::search_max_len, m_search_text);
 		m_last_sx = sX;
 		m_last_sy = sY;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

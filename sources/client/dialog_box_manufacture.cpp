@@ -137,6 +137,14 @@ void DialogBox_Manufacture::draw_frame(short sX, short sY)
 	const hb::client::kit_dialog kit(m_game->get_panel_kit(), hb::client::kit_point{270, 381}, hb::client::kit_point{sX, sY});
 	kit.title("Tinkering", 19, kit_layout::title_fill, "divider_wave", 14);
 	kit.inset(content_panel);
+	clip_content(sX, sY, content_panel);
+}
+
+void DialogBox_Manufacture::draw_bowl_frame(short sX, short sY)
+{
+	constexpr hb::client::kit_rect art{0, 0, 197, 213};   // the frame's size
+	m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 10);
+	clip_content(sX, sY, art);
 }
 
 void DialogBox_Manufacture::draw_alchemy_waiting(short sX, short sY)
@@ -147,7 +155,7 @@ void DialogBox_Manufacture::draw_alchemy_waiting(short sX, short sY)
 	int adj_y = 8;
 	uint32_t time = m_game->m_cur_time;
 
-	m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 10);
+	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
@@ -196,7 +204,7 @@ void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
 	int adj_y = 8;
 	uint32_t time = m_game->m_cur_time;
 
-	m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 10);
+	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
@@ -364,7 +372,7 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 
 	auto itemInfo2 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 	temp = itemInfo2.name.c_str();
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
+	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
 	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
@@ -431,18 +439,18 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		put_aligned_string(sX, sX + size_x, sY + adj_y + 260 + 75, DRAW_DIALOGBOX_SKILLDLG17, hb::client::dialog_text::role::label);
 
 		if (mouse_in(btn_back_mfg))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
-		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 
 		if (mouse_in(btn_manufacture)) {
 			if (m_recipe_valid == 1)
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::manufacture_off));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 18, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 18, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::manufacture_off));
 		}
 		else {
 			if (m_recipe_valid == 1)
-				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
-			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 23, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::manufacture_off));
+				hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 18, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 153, sY + adj_y + 330 + 18, "Manufacture", hb::client::bitmap1_text::style(hb::client::bitmap1_text::manufacture_off));
 		}
 	}
 	else {
@@ -450,8 +458,8 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		put_aligned_string(sX, sX + size_x, sY + adj_y + 215 + 75, DRAW_DIALOGBOX_SKILLDLG19, hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + adj_y + 230 + 75, DRAW_DIALOGBOX_SKILLDLG20, hb::client::dialog_text::role::label);
 		if (mouse_in(btn_back_mfg))
-			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
-		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+			hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+		else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 25, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 	}
 }
 
@@ -473,7 +481,7 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 
 	auto itemInfo4 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 	temp = itemInfo4.name.c_str();
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
+	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
 	temp = std::format(DRAW_DIALOGBOX_SKILLDLG7, build_item_manager::get().get_display_list()[m_progress]->m_skill_limit, build_item_manager::get().get_display_list()[m_progress]->m_max_skill);
 	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55 + 2 * 15, temp.c_str(), hb::client::dialog_text::role::label);
@@ -580,7 +588,7 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	auto itemInfo6 = item_name_formatter::get().format(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
 
 	temp = itemInfo6.name.c_str();
-	put_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp.c_str(), hb::client::dialog_text::role::value);
+	put_left_wrapped_string(sX + adj_x + 44 + 10 + 60, sY + adj_y + 55, temp, hb::client::dialog_text::role::value);
 
 	if (m_result_flag == 1) {
 		put_string(sX + adj_x + 33 + 11, sY + adj_y + 200 - 45, DRAW_DIALOGBOX_SKILLDLG31, hb::client::dialog_text::role::label);
@@ -600,8 +608,8 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 	}
 
 	if (mouse_in(btn_back_mfg))
-		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
-	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 23, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
+		hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button_hover));
+	else hb::shared::text::draw_text(GameFont::Bitmap1, sX + adj_x + 35, sY + adj_y + 330 + 18, "Back", hb::client::bitmap1_text::style(hb::client::bitmap1_text::button));
 }
 
 void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
@@ -612,7 +620,7 @@ void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
 	int adj_y = 8;
 	uint32_t time = m_game->m_cur_time;
 
-	m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 10);
+	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
 		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
@@ -656,7 +664,7 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	int adj_y = 8;
 	uint32_t time = m_game->m_cur_time;
 
-	m_game->m_sprite[InterfaceNdInventory]->draw(sX, sY, 10);
+	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1)
 	{

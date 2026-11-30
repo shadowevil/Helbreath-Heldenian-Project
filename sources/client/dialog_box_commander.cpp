@@ -55,32 +55,32 @@ void DialogBox_Commander::on_draw()
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100, sY + 340, 2);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150, sY + 340, 30);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 37, DRAW_DIALOGBOX_COMMANDER1, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 37, DRAW_DIALOGBOX_COMMANDER1);
 
 		if (mouse_in(btn_set_tp))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 340, 17);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER2, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER2);
 		}
 		else if (mouse_in(btn_use_tp))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 340, 15);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER3, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER3);
 		}
 		else if (mouse_in(btn_summon))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100, sY + 340, 16);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER4, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER4);
 		}
 		else if (mouse_in(btn_set_construct))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150, sY + 340, 24);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER5, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER5);
 		}
 		else if (mouse_in(btn_help))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 18);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER6, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER6);
 		}
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 		break;
@@ -88,22 +88,23 @@ void DialogBox_Commander::on_draw()
 	case mode::set_tp:
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER7, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER7);
 
 		if (mouse_in(btn_back))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 19);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER8, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER8);
 		}
 		else if (mouse_in(btn_help))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 18);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER9, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER9);
 		}
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 
 		if (mouse_in(area_map))
 		{
+			clip_content(sX, sY, kit_layout::crusade_map);
 			draw_new_dialog_box(InterfaceNdCrusade, mouse_x, mouse_y, 42, false, true);
 		}
 		break;
@@ -112,22 +113,22 @@ void DialogBox_Commander::on_draw()
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 340, 1);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER10, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER10);
 
 		if (mouse_in(btn_use_tp))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 340, 15);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER11, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER11);
 		}
 		else if (mouse_in(btn_back))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 19);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER12, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER12);
 		}
 		else if (mouse_in(btn_help))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 18);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER13, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER13);
 		}
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21, false, config_manager::get().is_dialog_transparency_enabled());
 		break;
@@ -150,7 +151,7 @@ void DialogBox_Commander::on_draw()
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
 
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER14, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER14);
 
 		auto pointsBuf = std::format("{} {}", DRAW_DIALOGBOX_COMMANDER15, player().m_construction_point);
 		put_aligned_string(sX, sX + 323, sY + 190, pointsBuf.c_str(), GameColors::UIBlack);
@@ -163,8 +164,8 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 220, 11);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER16, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER17, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER16);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER17, 50);
 			}
 			else if (mouse_in(btn_unit_2))
 			{
@@ -172,8 +173,8 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 220, 10);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER18, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER19, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER18);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER19, 50);
 			}
 			else if (mouse_in(btn_unit_3))
 			{
@@ -181,8 +182,8 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100, sY + 220, 12);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER20, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER21, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER20);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER21, 50);
 			}
 			else if (mouse_in(btn_unit_4))
 			{
@@ -190,26 +191,26 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150, sY + 220, 29);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER22, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER23, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER22);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER23, 50);
 			}
 			else if (mouse_in(link_faction_1))
 			{
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER24, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER24);
 			}
 			else if (mouse_in(link_faction_2))
 			{
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER25, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER25);
 			}
 			else if (mouse_in(btn_back))
 			{
 				m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 19);
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER26, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER26);
 			}
 			else if (mouse_in(btn_help))
 			{
 				m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 18);
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER27, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER27);
 			}
 		}
 		else if ((player().m_citizen == true) && (player().m_aresden == false))
@@ -220,8 +221,8 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20, sY + 220, 14);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER28, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER29, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER28);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER29, 50);
 			}
 			else if (mouse_in(btn_unit_2))
 			{
@@ -229,8 +230,8 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 50, sY + 220, 13);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER30, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER31, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER30);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER31, 50);
 			}
 			else if (mouse_in(btn_unit_3))
 			{
@@ -238,8 +239,8 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100, sY + 220, 12);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER32, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER33, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER32);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER33, 50);
 			}
 			else if (mouse_in(btn_unit_4))
 			{
@@ -247,26 +248,26 @@ void DialogBox_Commander::on_draw()
 				{
 					m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150, sY + 220, 29);
 				}
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER34, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 50, DRAW_DIALOGBOX_COMMANDER35, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER34);
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER35, 50);
 			}
 			else if (mouse_in(link_faction_1))
 			{
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER36, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER36);
 			}
 			else if (mouse_in(link_faction_2))
 			{
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER37, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER37);
 			}
 			else if (mouse_in(btn_back))
 			{
 				m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 19);
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER38, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER38);
 			}
 			else if (mouse_in(btn_help))
 			{
 				m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 18);
-				hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER39, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+				draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER39);
 			}
 		}
 		put_aligned_string(sX, sX + 323, sY + 80, DRAW_DIALOGBOX_COMMANDER40, GameColors::UIBlack);
@@ -289,21 +290,22 @@ void DialogBox_Commander::on_draw()
 	case mode::set_construct:
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 20);
 		m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 4);
-		put_aligned_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_COMMANDER47, GameColors::UIBlack);
+		put_crusade_status(sX, sY, 40, DRAW_DIALOGBOX_COMMANDER47);
 
 		if (mouse_in(btn_back))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 100 + 74, sY + 340, 19);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER48, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER48);
 		}
 		else if (mouse_in(btn_help))
 		{
 			m_game->m_sprite[InterfaceNdCrusade]->draw(sX + 20 + 150 + 74, sY + 340, 18);
-			hb::shared::text::draw_text(GameFont::Default, mouse_x + 20, mouse_y + 35, DRAW_DIALOGBOX_COMMANDER49, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+			draw_mouse_hint(DRAW_DIALOGBOX_COMMANDER49);
 		}
 		draw_new_dialog_box(InterfaceNdCrusade, sX, sY, 21);
 		if (mouse_in(area_map))
 		{
+			clip_content(sX, sY, kit_layout::crusade_map);
 			draw_new_dialog_box(InterfaceNdCrusade, mouse_x, mouse_y, 41, false, true);
 		}
 		break;
@@ -337,6 +339,7 @@ void DialogBox_Commander::on_draw()
 		}
 		if (size_x != 0)
 		{
+			clip_content(sX, sY, kit_layout::crusade_map);   // the markers
 			for (i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
 				if (m_game->on_game()->m_crusade_structure_info[i].type != 0)
 				{
@@ -420,6 +423,7 @@ void DialogBox_Commander::on_draw()
 				if (tX > MapSzX - 30) tX = MapSzX - 30;
 				if (tY > MapSzY - 30) tY = MapSzY - 30;
 				auto coordBuf = std::format("{},{}", tX, tY);
+				const frame_layer layer(*this);   // the readout follows the mouse past the map's edge
 				hb::shared::text::draw_text(GameFont::SprFont3_2, mouse_x + 10, mouse_y - 10, coordBuf.c_str(), hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow4x));
 			}
 		}

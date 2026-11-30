@@ -29,6 +29,10 @@ private:
 	static constexpr int BTN_Y1 = 172;
 	static constexpr int BTN_Y2 = 184;
 
+	/// <summary>Returns where an item's picture draws, relative to the dialog: its stored position, moved by as little as
+	/// keeps the whole picture inside the bag's art. Drawing and hit-testing both use it; the stored position stays.</summary>
+	/// <tags>inventory, item position, hit test, frame bounds</tags>
+	hb::client::kit_point item_place(const CItem& item, const CItem& cfg) const;
 	/// <summary>Draws one inventory item with its colour and state (selected, equipped, count).</summary>
 	/// <tags>item, draw</tags>
 	void draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY);

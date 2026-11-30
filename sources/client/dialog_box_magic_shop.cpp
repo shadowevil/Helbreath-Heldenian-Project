@@ -38,6 +38,7 @@ void DialogBox_MagicShop::on_draw()
 		// The engraved hexagram ring (HH-0075, the magic dialog's HH-0071 piece), its centre on the original
 		// hexagram's (measured at 154.5, 161); skipped when the kit lacks it
 		kit.piece("magic_circle", hb::client::kit_point{55, 61});
+		clip_content(sX, sY, content_panel);
 	}
 
 	if (m_game->get_dialog_box_manager().get_top_id() == DialogBoxId::MagicShop)
