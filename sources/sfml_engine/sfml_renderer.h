@@ -55,6 +55,7 @@ public:
     void fill_output(const hb::shared::render::Color& color) override;
     float ui_scale() const override;
     hb::shared::render::pixel_origin ui_origin() const override;
+    hb::shared::render::pixel_grid ui_pixel_grid() const override;
     hb::shared::render::screen_extent get_screen_extent() const override;
     void push_world_rect_view() override;
     void pop_world_rect_view() override;
@@ -113,12 +114,6 @@ public:
     void draw_texture_region(hb::shared::render::ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                              float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                              const hb::shared::render::draw_tint& tint) override;
-    /// <summary>Texels 1:1 on whole pixels of the current target, for the UI view only.</summary>
-    /// <tags>pixel snapping, baked texture, ui view</tags>
-    /// <remarks>The caller bakes the texture for ui_scale(), so it draws at its size only where one unit is ui_scale() window
-    /// pixels: never in the world pass or under push_world_rect_view (a stretched or supersampled scale).</remarks>
-    void draw_texture_pixels(hb::shared::render::ITexture* texture, const hb::shared::geometry::GameRectangle& src,
-                             float dst_x, float dst_y, float alpha, const hb::shared::render::draw_tint& tint) override;
 
     void set_clip_area(int x, int y, int w, int h) override;
     hb::shared::geometry::GameRectangle get_clip_area() const override;

@@ -28,10 +28,9 @@ The art sheets live in `working/classic_ui/hd/`. That folder is gitignored and e
 Every frame in the JSON has a `size`, the game pixels it draws at; `w` and `h` are its atlas pixels. They differ only for
 the HD small buttons (`HD_CELLS` in the tool), which draw at exactly half their 2x art, never stretched: 29x29 art in a
 30x30 cell at 15x15, 23x24 and 24x24 in 24x24 at 12x12, the 51x51 ring in 52x52 at 26x26, the 13x15 skill arrows in 16x16
-at 8x8. The padding is transparent. At a UI scale where such a piece is drawn no larger than its
-art (up to 2x) the client bakes it nearest: whole pixels, each from source pixel floor(pixel * art size / drawn size), so
-the upper-left of its group (d-105). Drawn larger it is filtered smooth, as the 1x pieces are at every scale. `compose.py`
-draws the same 1x bake. HD frames sit on a 4 px grid with 4 px of extruded edge, so smooth draws never blend the gap in.
+at 8x8. The padding is transparent. The client (`kit_art`) and `compose.py` draw every frame nearest
+at every scale: whole pixels, each from source pixel floor(pixel * art size / drawn size), so the upper-left of its group
+(d-105). UI Anti-Aliasing softens only the seams of enlarged art.
 
 Both tools refuse to write under `working/`. Change art there, then rebuild. Never hand-edit the staged kit.
 

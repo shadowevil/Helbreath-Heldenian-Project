@@ -3,8 +3,8 @@
 #include "panel_kit.h"
 #include "button_frames.h"
 #include "game.h"
+#include "kit_art.h"
 #include "renderer.h"
-#include "texture.h"
 #include "text_renderer.h"
 #include "text_lib.h"
 #include "button.h"
@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -47,11 +46,6 @@ namespace hb::client
 	static int ceil_div(int a, int b)
 	{
 		return -floor_div(-a, b);
-	}
-
-	static int positive_mod(int a, int b)
-	{
-		return ((a % b) + b) % b;
 	}
 
 	/// <summary>Reads an [r, g, b] colour, each channel 0..255; a value outside the range is a bad kit and throws rather than wrapping.</summary>
@@ -104,18 +98,12 @@ namespace hb::client
 	{
 		struct piece
 		{
-			float x = 0.0f, y = 0.0f;
-			float kx = 1.0f, ky = 1.0f;   // atlas pixels per game pixel (about 2 for the HD small buttons)
-			int w = 0, h = 0;             // game pixels
-			int hd = -1;                  // index into hd_pieces; -1: drawn from the sheet at every scale
-		};
+			kit_art::source art;   // atlas pixels
+			int w = 0, h = 0;      // game pixels
+			bool flat = false;     // one colour: drawn as a fill
 
-		/// <summary>A piece whose art is larger than its game pixels: its art, and where its bake at the current scale is.</summary>
-		struct hd_piece
-		{
-			hb::shared::render::image_pixels art;
-			int w = 0, h = 0;                             // game pixels
-			hb::shared::geometry::GameRectangle baked;    // empty while the piece is drawn larger than its art
+			/// <summary>Art larger than its game pixels (the small buttons, the rings, the skill arrows).</summary>
+			bool is_hd() const { return art.width > w; }
 		};
 
 		struct text_draw
@@ -175,9 +163,8 @@ namespace hb::client
 			Color emboss_color;
 		};
 
-		// Smooth: a scaled UI filters bilinear (d-050), except an HD piece no larger than its art (hd_sheet, d-105); the
-		// renderer keeps each piece's lookups inside its own rect, so the atlas gaps and neighbours never bleed in
-		std::unique_ptr<hb::shared::render::ITexture> sheet;
+		// The sheet: nearest on whole window pixels at every scale (d-105). Mutable: drawing fills its bakes
+		mutable kit_art art;
 		std::map<std::string, piece, std::less<>> pieces;
 		std::map<std::string, std::string, std::less<>> backgrounds;
 		std::map<std::string, border_style, std::less<>> borders;
@@ -208,13 +195,6 @@ namespace hb::client
 			const piece* b = nullptr;
 			const piece* br = nullptr;
 		};
-
-		// The HD pieces' nearest bakes for one UI scale, all in one texture, redone when the scale changes (d-105)
-		mutable std::vector<hd_piece> hd_pieces;
-		mutable std::unique_ptr<hb::shared::render::ITexture> hd_sheet;
-		mutable float hd_scale = 0.0f;                                // the scale baked; 0: none, the next draw bakes
-		mutable float hd_failed_scale = 0.0f;                         // the last scale whose failure was logged
-		mutable std::chrono::steady_clock::time_point hd_retry_at{};  // no bake before this, after a failed one
 
 		// Memos (draw-path lookups and text measurement, filled on first use; never input state)
 		mutable std::map<std::string, frame_set, std::less<>> frame_sets;
@@ -256,110 +236,26 @@ namespace hb::client
 		hb::shared::render::IRenderer* renderer = nullptr;      // not owned
 		hb::shared::text::ITextRenderer* text = nullptr;        // not owned
 
-		/// <summary>Draws part of a piece (sx, sy, sw, sh in game pixels) into a destination rect.</summary>
-		void region(const piece& p, int sx, int sy, int sw, int sh, int x, int y, int w, int h, float alpha,
-			const hb::shared::render::draw_tint& tint = {}) const
+		static art_rect rect_of(int x, int y, int w, int h)
 		{
-			renderer->draw_texture_region(sheet.get(), p.x + static_cast<float>(sx) * p.kx, p.y + static_cast<float>(sy) * p.ky,
-				static_cast<float>(sw) * p.kx, static_cast<float>(sh) * p.ky,
-				static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h), alpha, tint);
+			return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h)};
 		}
 
-		/// <summary>Copies a frame of the sheet's pixels into hd_pieces and returns its index there.</summary>
-		int add_hd_piece(const hb::shared::render::image_pixels& sheet_pixels, int x, int y, int art_w, int art_h, int w, int h)
+		/// <summary>Draws part of a piece (sx, sy, sw, sh in its art pixels) into a destination rect.</summary>
+		void region(const piece& p, int sx, int sy, int sw, int sh, int x, int y, int w, int h, float alpha) const
 		{
-			if (x < 0 || y < 0 || x + art_w > sheet_pixels.width || y + art_h > sheet_pixels.height)
-				throw std::runtime_error("a frame lies outside the sheet");
-			hd_piece& hd = hd_pieces.emplace_back();
-			hd.w = w;
-			hd.h = h;
-			hd.art.width = art_w;
-			hd.art.height = art_h;
-			hd.art.rgba.reserve(static_cast<std::size_t>(art_w) * static_cast<std::size_t>(art_h) * 4);
-			for (int row = y; row < y + art_h; row++)
-			{
-				const auto first = sheet_pixels.rgba.begin() + (static_cast<std::ptrdiff_t>(row) * sheet_pixels.width + x) * 4;
-				hd.art.rgba.insert(hd.art.rgba.end(), first, first + static_cast<std::ptrdiff_t>(art_w) * 4);
-			}
-			return static_cast<int>(hd_pieces.size()) - 1;
+			art.draw({p.art.x + sx, p.art.y + sy, sw, sh}, rect_of(x, y, w, h), {alpha, {}});
 		}
 
-		/// <summary>Bakes every HD piece no larger than its art at this scale: whole pixels, each from source pixel
-		/// floor(pixel * art size / drawn size) (d-105).</summary>
-		/// <remarks>Integer maths over the art's own pixels, so no driver's filtering or rounding takes part. The scale is
-		/// the UI's: bakes are for the UI view only (draw_texture_pixels). A failed bake leaves the scale unbaked and its
-		/// pieces undrawn; a later draw tries again, at most once a second.</remarks>
-		/// <tags>nearest, bake, ui scale, hd art</tags>
-		void bake_hd(float scale) const
-		{
-			hd_scale = 0.0f;
-			hd_sheet.reset();
-			hb::shared::render::image_pixels atlas;
-			for (hd_piece& hd : hd_pieces)
-			{
-				hd.baked = {};
-				// Half to even, as the render the user chose from (Python's round)
-				const int w = (std::max)(1, static_cast<int>(std::nearbyint(static_cast<float>(hd.w) * scale)));
-				const int h = (std::max)(1, static_cast<int>(std::nearbyint(static_cast<float>(hd.h) * scale)));
-				if (w > hd.art.width || h > hd.art.height)
-					continue;
-				hd.baked = {atlas.width, 0, w, h};
-				atlas.width += w;
-				atlas.height = (std::max)(atlas.height, h);
-			}
-			if (atlas.width == 0)
-			{
-				hd_scale = scale;
-				return;
-			}
-			const auto now = std::chrono::steady_clock::now();
-			if (now < hd_retry_at)
-				return;
-			atlas.rgba.resize(static_cast<std::size_t>(atlas.width) * static_cast<std::size_t>(atlas.height) * 4);
-			for (const hd_piece& hd : hd_pieces)
-			{
-				for (int y = 0; y < hd.baked.height; y++)
-				{
-					for (int x = 0; x < hd.baked.width; x++)
-					{
-						const int from = (y * hd.art.height / hd.baked.height * hd.art.width + x * hd.art.width / hd.baked.width) * 4;
-						const int to = (y * atlas.width + hd.baked.x + x) * 4;
-						std::copy_n(hd.art.rgba.begin() + from, 4, atlas.rgba.begin() + to);
-					}
-				}
-			}
-			hd_sheet.reset(renderer->create_texture_from_pixels(atlas));
-			if (hd_sheet)
-			{
-				hd_scale = scale;
-				return;
-			}
-			hd_retry_at = now + std::chrono::seconds(1);
-			if (hd_failed_scale != scale)
-			{
-				hd_failed_scale = scale;
-				hb::logger::error("panel_kit: cannot bake the small pieces at UI scale {}", scale);
-			}
-		}
-
-		/// <summary>Draws a whole piece at its game size: from the sheet, or its bake when its art is not smaller than that.</summary>
+		/// <summary>Draws a whole piece at its game size; an HD one always the same number of pixels, so a state never jumps.</summary>
 		void draw(const piece* p, int x, int y, float alpha, const hb::shared::render::draw_tint& tint = {}) const
 		{
 			if (!p)
 				return;
-			if (p->hd >= 0)
-			{
-				const float scale = renderer->ui_scale();
-				if (hd_scale != scale)
-					bake_hd(scale);
-				const hd_piece& hd = hd_pieces[static_cast<std::size_t>(p->hd)];
-				if (hd.baked.width > 0)
-				{
-					renderer->draw_texture_pixels(hd_sheet.get(), hd.baked, static_cast<float>(x), static_cast<float>(y), alpha, tint);
-					return;
-				}
-			}
-			region(*p, 0, 0, p->w, p->h, x, y, p->w, p->h, alpha, tint);
+			if (p->is_hd())
+				art.draw_sized(p->art, rect_of(x, y, p->w, p->h), {alpha, tint});
+			else
+				art.draw(p->art, rect_of(x, y, p->w, p->h), {alpha, tint});
 		}
 
 		void draw(std::string_view name, int x, int y, float alpha) const
@@ -371,7 +267,15 @@ namespace hb::client
 		{
 			const piece* p = find(name);
 			if (p && w > 0 && h > 0)
-				region(*p, 0, 0, p->w, p->h, x, y, w, h, alpha);
+				stretch(*p, x, y, w, h, {alpha, {}});
+		}
+
+		void stretch(const piece& p, int x, int y, int w, int h, const art_look& look) const
+		{
+			if (p.flat)
+				art.fill(p.art, rect_of(x, y, w, h), look);
+			else
+				art.draw(p.art, rect_of(x, y, w, h), look);
 		}
 
 		/// <summary>Repeats the piece over the rect, the tile grid starting at the origin, clipped to the rect.</summary>
@@ -384,19 +288,7 @@ namespace hb::client
 		{
 			if (!p || w <= 0 || h <= 0 || p->w <= 0 || p->h <= 0)
 				return;
-			const int ox = positive_mod(x - origin_x, p->w);
-			const int oy = positive_mod(y - origin_y, p->h);
-			for (int ty = y - oy; ty < y + h; ty += p->h)
-			{
-				const int y0 = (std::max)(ty, y);
-				const int y1 = (std::min)(ty + p->h, y + h);
-				for (int tx = x - ox; tx < x + w; tx += p->w)
-				{
-					const int x0 = (std::max)(tx, x);
-					const int x1 = (std::min)(tx + p->w, x + w);
-					region(*p, x0 - tx, y0 - ty, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0, alpha);
-				}
-			}
+			art.tile(p->art, p->w, p->h, rect_of(x, y, w, h), static_cast<float>(origin_x), static_cast<float>(origin_y), {alpha, {}});
 		}
 
 		void nine_slice(std::string_view name, int x, int y, int w, int h, int m, float alpha) const
@@ -457,17 +349,12 @@ namespace hb::client
 			const bool additive = style ? style->additive : spec.additive;
 			const piece* p = spec.mask;
 			const kit_point size = flourish_size(name, scale);
-			const float art_w = static_cast<float>(p->w) * p->kx;
-			const float art_h = static_cast<float>(p->h) * p->ky;
-			const float sx = mirror ? p->x + art_w : p->x;
-			const float sw = mirror ? -art_w : art_w;
 			const int x = cx - size.x / 2;
 			const int y = cy - size.y / 2;
 			auto put = [&](int dx, int dy, const Color& tint, bool additive, float opacity)
 			{
-				renderer->draw_texture_region(sheet.get(), sx, p->y, sw, art_h,
-					static_cast<float>(x + dx), static_cast<float>(y + dy), static_cast<float>(size.x), static_cast<float>(size.y),
-					opacity * alpha, {tint, additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha});
+				art.draw(p->art, rect_of(x + dx, y + dy, size.x, size.y),
+					{opacity * alpha, {tint, additive ? hb::shared::render::BlendMode::Additive : hb::shared::render::BlendMode::Alpha}}, mirror);
 			};
 			if (!style && spec.emboss && !additive)
 				put(1, 1, spec.emboss_color, false, 1.0f);
@@ -610,37 +497,31 @@ namespace hb::client
 			for (const auto& [name, f] : doc.at("frames").items())
 			{
 				sheet_name = f.at("image").get<std::string>();
-				const int w = f.at("size").at(0).get<int>();
-				const int h = f.at("size").at(1).get<int>();
-				const int art_w = f.at("w").get<int>();
-				const int art_h = f.at("h").get<int>();
-				if (w <= 0 || h <= 0 || art_w <= 0 || art_h <= 0)
+				kit_data::piece p;
+				p.art = {f.at("x").get<int>(), f.at("y").get<int>(), f.at("w").get<int>(), f.at("h").get<int>()};
+				p.w = f.at("size").at(0).get<int>();
+				p.h = f.at("size").at(1).get<int>();
+				if (p.w <= 0 || p.h <= 0)
 					throw std::runtime_error("frame " + name + " has an empty size");
-				if ((art_w > w) != (art_h > h))
+				if ((p.art.width > p.w) != (p.art.height > p.h))
 					throw std::runtime_error("frame " + name + " has art larger than its size on one axis only");
-				data->pieces[name] = {f.at("x").get<float>(), f.at("y").get<float>(),
-					static_cast<float>(art_w) / static_cast<float>(w), static_cast<float>(art_h) / static_cast<float>(h), w, h};
+				data->pieces[name] = p;
 			}
 			if (sheet_name.empty())
 				throw std::runtime_error("no frames");
 
-			const std::string sheet_path = dir + "/" + sheet_name;
-			const hb::shared::render::image_pixels pixels = renderer.load_image_pixels(sheet_path);
-			if (pixels.width == 0)
-				throw std::runtime_error("cannot load " + sheet_path);
+			data->art.load(renderer, dir + "/" + sheet_name);
 			for (auto& [name, p] : data->pieces)
 			{
-				const json& f = doc.at("frames").at(name);
-				const int art_w = f.at("w").get<int>();
-				const int art_h = f.at("h").get<int>();
-				if (art_w > p.w)
-					p.hd = data->add_hd_piece(pixels, f.at("x").get<int>(), f.at("y").get<int>(), art_w, art_h, p.w, p.h);
+				data->art.check(p.art, name);
+				p.flat = data->art.is_flat(p.art);
 			}
 
 			for (const auto& [name, b] : doc.at("backgrounds").items())
 			{
 				const std::string tile = b.at("tile").get<std::string>();
-				data->need(tile);
+				const kit_data::piece& t = data->need(tile);
+				data->art.bake_ahead(t.art, t.w, t.h);
 				data->backgrounds[name] = tile;
 			}
 
@@ -795,10 +676,6 @@ namespace hb::client
 			data->wide.h = b.at("sizes").at("wide").at(1).get<int>();
 			if (!data->recipe(data->small.recipe) || !data->recipe(data->wide.recipe))
 				throw std::runtime_error("button label recipe missing");
-
-			data->sheet.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::smooth));
-			if (!data->sheet || data->sheet->get_width() == 0)
-				throw std::runtime_error("cannot load " + sheet_path);
 		}
 		catch (const std::exception& e)
 		{
@@ -1000,7 +877,7 @@ namespace hb::client
 		const kit_data::piece* p = m_data ? m_data->find("px_white") : nullptr;
 		if (!p || r.w <= 0 || r.h <= 0)
 			return;
-		m_data->region(*p, 0, 0, p->w, p->h, r.x, r.y, r.w, r.h, alpha, hb::shared::render::draw_tint{color});
+		m_data->stretch(*p, r.x, r.y, r.w, r.h, {alpha, {color}});
 	}
 
 	void panel_kit::diamond(int cx, int cy, int radius, const Color& fill_color, const Color& outline, float alpha) const

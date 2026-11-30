@@ -133,6 +133,12 @@ public:
     /// <summary>Window pixel of UI unit (0, 0); with ui_scale, what snap_to_pixel needs to put an edge on a whole pixel.</summary>
     /// <tags>ui scale, pixel snapping, window pixel</tags>
     virtual pixel_origin ui_origin() const = 0;
+
+    /// <summary>The current target's pixels in UI units, for art baked at ui_scale and drawn 1:1.</summary>
+    /// <tags>pixel snapping, baked art, ui scale</tags>
+    /// <remarks>For the UI view only: in the world pass, or under push_world_rect_view, one unit is not ui_scale pixels
+    /// (a stretched or supersampled scale).</remarks>
+    virtual pixel_grid ui_pixel_grid() const = 0;
     /// <summary>The whole window in UI units, for screen-space draws: 0,0 to the logical size when the UI fills the window or
     /// is letterboxed; wider (or taller) when the window extends past the UI rect (stretch, a widescreen window),
     /// e.g. about -133..933 x 0..600 in a 16:9 window.</summary>
@@ -236,13 +242,6 @@ public:
     virtual void draw_texture_region(ITexture* texture, float src_x, float src_y, float src_w, float src_h,
                                      float dst_x, float dst_y, float dst_w, float dst_h, float alpha,
                                      const draw_tint& tint) = 0;
-
-    /// <summary>Draw a texture's texels 1:1 onto whole window pixels, the region's corner on the pixel nearest (dst_x, dst_y).</summary>
-    /// <tags>pixel snapping, baked texture, crisp rendering</tags>
-    /// <remarks>src in texels, dst in logical units. It snaps in the target's real viewport, so no edge ever falls on a
-    /// pixel centre and the texels drawn never depend on the position.</remarks>
-    virtual void draw_texture_pixels(ITexture* texture, const hb::shared::geometry::GameRectangle& src,
-                                     float dst_x, float dst_y, float alpha, const draw_tint& tint) = 0;
 
     // ============== Blitting ==============
 

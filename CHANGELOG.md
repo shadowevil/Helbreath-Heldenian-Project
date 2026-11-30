@@ -706,3 +706,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: construction kits, flags and seeds only within the screen and with a pace (HH-0449).
 - Server: a dye that is not used on an item is kept (HH-0510), and items are kept in more uses that do nothing (HH-0511, d-106).
 - Server: item and bank leftovers (HH-0495).
+- Client: panel kit and action bar art is drawn nearest at every scale, UI anti-aliasing blends the seams of enlarged art; project files list kit_art and the headers color_palette, attack_reach and cast_range (HH-0500).

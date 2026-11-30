@@ -38,6 +38,19 @@ enum class texture_filter : uint8_t
 	nearest
 };
 
+/// <summary>The window pixels a target's UI view draws on (IRenderer::ui_pixel_grid).</summary>
+/// <tags>pixel snapping, ui scale, crisp rendering</tags>
+/// <remarks>Pixel n's left edge is at UI unit x + n * unit_x, its top edge at y + n * unit_y, in the target's real (whole)
+/// viewport, so a draw between those units covers whole pixels.</remarks>
+struct pixel_grid
+{
+	float x = 0.0f;
+	float y = 0.0f;
+	float unit_x = 1.0f;
+	float unit_y = 1.0f;
+	float scale = 0.0f;   // IRenderer::ui_scale
+};
+
 /// <summary>An image in memory: rgba holds width * height * 4 bytes, row by row (straight alpha).</summary>
 /// <tags>image loading, pixels, baked texture</tags>
 struct image_pixels

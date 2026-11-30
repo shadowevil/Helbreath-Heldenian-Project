@@ -1090,6 +1090,15 @@ hb::shared::render::pixel_origin SFMLRenderer::ui_origin() const
     return {m_ui_rect.position.x, m_ui_rect.position.y};
 }
 
+hb::shared::render::pixel_grid SFMLRenderer::ui_pixel_grid() const
+{
+    const sf::View& view = m_target->getView();
+    const sf::IntRect viewport = m_target->getViewport(view);
+    const sf::Vector2f corner = view.getCenter() - view.getSize() / 2.0f;
+    return {corner.x, corner.y, view.getSize().x / static_cast<float>(std::max(viewport.size.x, 1)),
+            view.getSize().y / static_cast<float>(std::max(viewport.size.y, 1)), ui_scale()};
+}
+
 /// <summary>The UI view widened to the whole window: the same region screen-space draws reach.</summary>
 /// <tags>widescreen, ui view, screen space</tags>
 hb::shared::render::screen_extent SFMLRenderer::get_screen_extent() const
@@ -1668,27 +1677,6 @@ void SFMLRenderer::draw_texture_region(hb::shared::render::ITexture* texture, fl
     sf::RenderStates states(tint.blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
     states.texture = &display;
     m_target->draw(quad, states);
-}
-
-void SFMLRenderer::draw_texture_pixels(hb::shared::render::ITexture* texture, const hb::shared::geometry::GameRectangle& src,
-                                       float dst_x, float dst_y, float alpha, const hb::shared::render::draw_tint& tint)
-{
-    const sf::View& view = m_target->getView();
-    const sf::IntRect viewport = m_target->getViewport(view);
-    if (viewport.size.x <= 0 || viewport.size.y <= 0)
-        return;
-    // The viewport is in whole target pixels, so a whole offset from its corner is a whole pixel
-    const sf::Vector2f units_per_pixel(view.getSize().x / static_cast<float>(viewport.size.x),
-                                       view.getSize().y / static_cast<float>(viewport.size.y));
-    const sf::Vector2f corner = view.getCenter() - view.getSize() / 2.0f;
-    // A shade over half, so float noise never splits ties: every piece on a half pixel goes the same way
-    const float half = 0.5f + 1.0f / 64.0f;
-    const float x = corner.x + std::floor((dst_x - corner.x) / units_per_pixel.x + half) * units_per_pixel.x;
-    const float y = corner.y + std::floor((dst_y - corner.y) / units_per_pixel.y + half) * units_per_pixel.y;
-    const float w = static_cast<float>(src.width);
-    const float h = static_cast<float>(src.height);
-    draw_texture_region(texture, static_cast<float>(src.x), static_cast<float>(src.y), w, h,
-                        x, y, w * units_per_pixel.x, h * units_per_pixel.y, alpha, tint);
 }
 
 void SFMLRenderer::set_clip_area(int x, int y, int w, int h)

@@ -5,7 +5,7 @@
 // bar-relative layout and the gauge offsets). Spec: .claude/design/plans/hud-kit-runtime.md.
 //
 // All positions, sizes and gauge math are in game pixels (UI units), and each HD frame is drawn scaled into
-// its game-pixel rect at every scale, 1x included (HH-0100). The layout is for an 800-wide bar. Only the
+// its game-pixel rect at every scale, 1x included (HH-0100), nearest on whole window pixels (kit_art, d-105). The layout is for an 800-wide bar. Only the
 // background and the EXP fill over its top trim take a span and stretch across it (a widescreen window,
 // stretch); every other draw keeps its native size at x (its control group's origin: 0 at 800 wide, moved
 // with its end of the bar) plus the bar-relative layout x, and at top (the bar's top) plus the layout y (HH-0126).

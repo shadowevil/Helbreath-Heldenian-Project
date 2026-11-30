@@ -165,6 +165,12 @@
     <ClInclude Include="hud_kit.h">
       <Filter>Managers</Filter>
     </ClInclude>
+    <ClInclude Include="kit_art.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
+    <ClInclude Include="color_palette.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="common_types.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -821,6 +827,8 @@
     <ClInclude Include="sprite_residency.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="audio_manager.cpp">
@@ -887,6 +895,9 @@
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="hud_kit.cpp">
+      <Filter>Managers</Filter>
+    </ClCompile>
+    <ClCompile Include="kit_art.cpp">
       <Filter>Managers</Filter>
     </ClCompile>
     <ClCompile Include="common_types.cpp">

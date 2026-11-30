@@ -45,66 +45,16 @@ class Kit:
 		return self._cache[name]
 
 	def nearest(self, name, scale=1.0):
-		"""The frame as the client bakes it at a UI scale: whole pixels, each from source pixel floor(pixel * art / drawn), so
-		the upper-left of its group (d-105). None when that is larger than the art: the client then draws it smooth."""
+		"""The frame at a UI scale as the client bakes it (its rounded size, d-105)."""
 		f = self.doc["frames"][name]
-		w, h = (max(1, round(v * scale)) for v in f["size"])
-		if w > f["w"] or h > f["h"]:
-			return None
-		art = np.asarray(self.sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"])))
-		return Image.fromarray(art[np.arange(h) * f["h"] // h][:, np.arange(w) * f["w"] // w], "RGBA")
-
-	def smooth(self, name, scale=1.0, offset=(0.0, 0.0)):
-		"""The frame at its game size times a UI scale, as draw_texture_region fills the window pixels: bilinear, and at a
-		scale other than 1 with the source edges pulled in half a texel. offset is where in the first pixel the frame starts."""
-		f = self.doc["frames"][name]
-		sx, sy, sw, sh = float(f["x"]), float(f["y"]), float(f["w"]), float(f["h"])
-		if scale != 1.0:
-			sx, sy, sw, sh = sx + 0.5, sy + 0.5, sw - 1.0, sh - 1.0
-		dw, dh = f["size"][0] * scale, f["size"][1] * scale
-		ox, oy = offset
-		# The window pixels whose centre the quad covers
-		xs = np.arange(math.ceil(ox - 0.5), math.ceil(ox + dw - 0.5)) + 0.5
-		ys = np.arange(math.ceil(oy - 0.5), math.ceil(oy + dh - 0.5)) + 0.5
-		if not hasattr(self, "_texels"):
-			self._texels = _bleed(np.asarray(self.sheet).astype(np.float32))
-		out = _bilinear(self._texels, sx + (xs - ox) * sw / dw, sy + (ys - oy) * sh / dh)
-		return Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8), "RGBA")
+		art = self.sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+		return nearest_resize(art, *(max(1, round(v * scale)) for v in f["size"]))
 
 
-def _bleed(a, rings=16):
-	"""Colour for the fully transparent texels near visible ones, ring by ring (SFML engine, bleed_transparent_rgb)."""
-	known = a[:, :, 3] > 0
-	out = a.copy()
-	for _ in range(rings):
-		count = np.zeros(known.shape, np.float32)
-		total = np.zeros(known.shape + (3,), np.float32)
-		pk = np.pad(known, 1)
-		pc = np.pad(out[:, :, :3] * known[:, :, None], ((1, 1), (1, 1), (0, 0)))
-		for dy in (-1, 0, 1):
-			for dx in (-1, 0, 1):
-				if dx or dy:
-					part = (slice(1 + dy, 1 + dy + known.shape[0]), slice(1 + dx, 1 + dx + known.shape[1]))
-					count += pk[part]
-					total += pc[part]
-		ring = ~known & (count > 0)
-		if not ring.any():
-			break
-		out[ring, :3] = np.floor((total[ring] + np.floor(count[ring] / 2)[:, None]) / count[ring][:, None])
-		known = known | ring
-	return out
-
-
-def _bilinear(level, us, vs):
-	x, y = us - 0.5, vs - 0.5
-	x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
-	fx, fy = (x - x0)[None, :, None], (y - y0)[:, None, None]
-
-	def at(yi, xi):
-		return level[np.clip(yi, 0, level.shape[0] - 1)][:, np.clip(xi, 0, level.shape[1] - 1)]
-	top = at(y0, x0) * (1 - fx) + at(y0, x0 + 1) * fx
-	bottom = at(y0 + 1, x0) * (1 - fx) + at(y0 + 1, x0 + 1) * fx
-	return top * (1 - fy) + bottom * fy
+def nearest_resize(im, w, h):
+	"""Whole pixels, each from source pixel floor(pixel * art / drawn): the upper-left of its group (the client's kit_art)."""
+	art = np.asarray(im)
+	return Image.fromarray(art[np.arange(h) * art.shape[0] // h][:, np.arange(w) * art.shape[1] // w])
 
 
 # ---------------------------------------------------------------- primitive draws (client equivalents)
@@ -136,7 +86,7 @@ def tile(canvas, im, rect, origin):
 def stretch(canvas, im, rect, alpha=1.0):
 	x, y, w, h = rect
 	if w > 0 and h > 0:
-		draw(canvas, im.resize((w, h), Image.NEAREST), x, y, alpha)
+		draw(canvas, nearest_resize(im, w, h), x, y, alpha)
 
 
 def nine_slice(canvas, im, rect, m):
@@ -245,7 +195,7 @@ def _flourish(kit, c, p):
 	spec = kit.doc["flourishes"][p["name"]]
 	mask = kit.piece(p["name"])
 	sc = p.get("scale", spec["scale"])
-	mask = mask.resize((round(mask.width * sc), round(mask.height * sc)), Image.LANCZOS)
+	mask = nearest_resize(mask, round(mask.width * sc), round(mask.height * sc))
 	if p.get("mirror"):
 		mask = ImageOps.mirror(mask)
 	x, y = p["x"] - mask.width // 2, p["y"] - mask.height // 2

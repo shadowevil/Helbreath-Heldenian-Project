@@ -1,8 +1,8 @@
 // hud_kit.cpp: The HUD action bar drawn from the staged HUD kit (presentation only)
 
 #include "hud_kit.h"
+#include "kit_art.h"
 #include "renderer.h"
-#include "texture.h"
 #include "json.hpp"
 #include "log.h"
 
@@ -40,37 +40,22 @@ namespace hb::client
 
 	constexpr int menu_count = 6;
 
-	namespace hud_kit_geometry
-	{
-		// The rect (left, top, width, height in UI units) with its edges on whole window pixels
-		struct snapped_rect
-		{
-			float x, y, w, h;
-		};
-	}
-
-	static hud_kit_geometry::snapped_rect snap_rect(const hb::shared::render::IRenderer& renderer, float left, float top, float width, float height)
-	{
-		using hb::shared::render::snap_to_pixel;
-		const float scale = renderer.ui_scale();
-		const hb::shared::render::pixel_origin o = renderer.ui_origin();
-		const float x0 = snap_to_pixel(left, o.x, scale), y0 = snap_to_pixel(top, o.y, scale);
-		return {x0, y0, snap_to_pixel(left + width, o.x, scale) - x0, snap_to_pixel(top + height, o.y, scale) - y0};
-	}
-
 	struct hud_kit::kit_data
 	{
-		// An atlas rect (HD pixels) and the game-pixel size it is drawn at; every region and offset is in game
-		// pixels and maps onto the atlas rect by kx, ky (about 2.4)
+		// An atlas rect (HD pixels, about 2.4 to a game pixel) and the game-pixel size it is drawn at
 		struct part
 		{
-			float x = 0.0f, y = 0.0f;
-			float kx = 1.0f, ky = 1.0f;   // atlas pixels per game pixel
-			int w = 0, h = 0;             // game pixels
+			kit_art::source art;
+			int w = 0, h = 0;   // game pixels
+
+			art_rect at(int x, int y) const
+			{
+				return {static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h)};
+			}
 		};
 
-		std::unique_ptr<hb::shared::render::ITexture> sheet;
-		hb::shared::render::IRenderer* renderer = nullptr;   // not owned
+		// Nearest on whole window pixels at every scale (d-105). Mutable: drawing fills its bakes
+		mutable kit_art art;
 
 		part bar, exp_fill, msg_frame, tube_trough, tube_fill_hp, tube_fill_mp, sp_trough, sp_fill, hunger_trough,
 			hunger_fill, socket, ring_hover, orb_peace, orb_peace_hover, orb_attack, orb_safe, orb_super, mode_eye,
@@ -82,27 +67,17 @@ namespace hb::client
 		hud_kit_geometry::point tube_fill, sp_fill_at, hunger_fill_at;
 		int tube_cap_left = 0, tube_cap_right = 0, hunger_cap = 0;
 
-		// Part of a part (sx, sy, w, h in game pixels) drawn into the dst_w x dst_h rect at (x, y)
-		void stretched(const part& p, int sx, int sy, int w, int h, float x, float y, float dst_w, float dst_h,
-			float alpha = 1.0f, const hb::shared::render::draw_tint& tint = {}) const
+		// The part of a part at (sx, sy, w, h in game pixels), drawn at (x, y): clipped from the whole, so its art lines
+		// up with the whole's
+		void region(const part& p, int sx, int sy, int w, int h, int x, int y) const
 		{
-			if (w <= 0 || h <= 0)
-				return;
-			renderer->draw_texture_region(sheet.get(), p.x + static_cast<float>(sx) * p.kx, p.y + static_cast<float>(sy) * p.ky,
-				static_cast<float>(w) * p.kx, static_cast<float>(h) * p.ky, x, y, dst_w, dst_h, alpha, tint);
-		}
-
-		// Part of a part (sx, sy, w, h in game pixels) drawn w x h game pixels at (x, y)
-		void region(const part& p, int sx, int sy, int w, int h, int x, int y, float alpha = 1.0f,
-			const hb::shared::render::draw_tint& tint = {}) const
-		{
-			stretched(p, sx, sy, w, h, static_cast<float>(x), static_cast<float>(y), static_cast<float>(w),
-				static_cast<float>(h), alpha, tint);
+			art.draw_clipped(p.art, p.at(x - sx, y - sy), {static_cast<float>(x), static_cast<float>(y),
+				static_cast<float>(w), static_cast<float>(h)});
 		}
 
 		void draw(const part& p, int x, int y) const
 		{
-			region(p, 0, 0, p.w, p.h, x, y);
+			art.draw(p.art, p.at(x, y));
 		}
 
 		// A part centred on the socket (the right group at origin x)
@@ -111,8 +86,8 @@ namespace hb::client
 			const int x = origin_x + at_socket.x + (socket.w - p.w) / 2;
 			const int y = top + at_socket.y + (socket.h - p.h) / 2;
 			namespace render = hb::shared::render;
-			region(p, 0, 0, p.w, p.h, x, y, alpha,
-				render::draw_tint{render::Color::White(), additive ? render::BlendMode::Additive : render::BlendMode::Alpha});
+			art.draw(p.art, p.at(x, y), {alpha,
+				{render::Color::White(), additive ? render::BlendMode::Additive : render::BlendMode::Alpha}});
 		}
 	};
 
@@ -121,8 +96,6 @@ namespace hb::client
 
 	/// <summary>Loads hud_kit.json and its atlas from the hudkit folder under the sprite directory.
 	/// Returns false, leaving the kit empty, when the file is missing or invalid.</summary>
-	/// <remarks>The HD atlas is always drawn scaled (down at 1x, about 2.4 atlas px per game px), so it is
-	/// loaded with smooth filtering; its parts are padded and edge-extruded for that.</remarks>
 	/// <tags>atlas, hd art, scaling</tags>
 	bool hud_kit::load(hb::shared::render::IRenderer& renderer, const std::string& sprite_dir)
 	{
@@ -141,17 +114,17 @@ namespace hb::client
 		{
 			const json doc = json::parse(file);
 			const json& frames = doc.at("frames");
-			std::string sheet_name;
+			data->art.load(renderer, dir + "/" + frames.at("bar").at("image").get<std::string>());
 			const auto part_of = [&](const std::string& name)
 			{
 				const json& f = frames.at(name);
-				sheet_name = f.at("image").get<std::string>();
 				const hud_kit_geometry::point size = point_of(f.at("size"));
 				if (size.x <= 0 || size.y <= 0)
 					throw std::runtime_error("frame " + name + " has an empty size");
-				return kit_data::part{f.at("x").get<float>(), f.at("y").get<float>(),
-					f.at("w").get<float>() / static_cast<float>(size.x), f.at("h").get<float>() / static_cast<float>(size.y),
+				const kit_data::part p{{f.at("x").get<int>(), f.at("y").get<int>(), f.at("w").get<int>(), f.at("h").get<int>()},
 					size.x, size.y};
+				data->art.check(p.art, name);
+				return p;
 			};
 			data->bar = part_of("bar");
 			data->exp_fill = part_of("exp_fill");
@@ -202,11 +175,6 @@ namespace hb::client
 			data->sp_fill_at = point_of(gauges.at("sp").at("fill_offset"));
 			data->hunger_fill_at = point_of(gauges.at("hunger").at("fill_offset"));
 			data->hunger_cap = gauges.at("hunger").at("cap").get<int>();
-
-			const std::string sheet_path = dir + "/" + sheet_name;
-			data->sheet.reset(renderer.create_texture_from_file(sheet_path.c_str(), hb::shared::render::texture_filter::smooth));
-			if (!data->sheet || data->sheet->get_width() == 0)
-				throw std::runtime_error("cannot load " + sheet_path);
 		}
 		catch (const std::exception& e)
 		{
@@ -214,7 +182,6 @@ namespace hb::client
 			return false;
 		}
 
-		data->renderer = &renderer;
 		m_data = std::move(data);
 		return true;
 	}
@@ -223,8 +190,7 @@ namespace hb::client
 	{
 		if (!m_data)
 			return;
-		const hud_kit_geometry::snapped_rect r = snap_rect(*m_data->renderer, left, top, width, height);
-		m_data->stretched(m_data->bar, 0, 0, m_data->bar.w, m_data->bar.h, r.x, r.y, r.w, r.h);
+		m_data->art.draw(m_data->bar.art, {left, top, width, height});
 	}
 
 	void hud_kit::exp(float left, int top, float width, uint64_t value, uint64_t max) const
@@ -235,10 +201,9 @@ namespace hb::client
 		// the value, drawn over the same share of the stretched width
 		const auto& f = m_data->exp_fill;
 		const int shown = clipped(f.w, value, max);
-		// Edges on whole window pixels, the same snap the bar's trough rows get, so fill and trough line up
-		const hud_kit_geometry::snapped_rect r = snap_rect(*m_data->renderer, left, static_cast<float>(top),
-			width * static_cast<float>(shown) / static_cast<float>(f.w), static_cast<float>(f.h));
-		m_data->stretched(f, 0, 0, shown, f.h, r.x, r.y, r.w, r.h);
+		const float y = static_cast<float>(top);
+		const float h = static_cast<float>(f.h);
+		m_data->art.draw_clipped(f.art, {left, y, width, h}, {left, y, width * static_cast<float>(shown) / static_cast<float>(f.w), h});
 	}
 
 	void hud_kit::message_frame(int x, int top) const
