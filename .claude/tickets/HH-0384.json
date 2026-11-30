@@ -1,0 +1,24 @@
+{
+  "id": "HH-0384",
+  "summary": "Dialog text leftovers after HH-0369: scaled-UI margin, dropdown hint, field and Bitmap1 text",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T06:18:28Z",
+  "updated": "2026-11-30T06:18:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0369"
+    ]
+  },
+  "body": "From the HH-0369/0375/0376 reviews (by reading, 2026-11-30):\n\n- draw_left without tail, draw_aligned, shows_whole_line and clipped_text measure at 1x, so at a scaled UI a line within about 4% of the edge can lose its end without a mark.\n- A cut dropdown option (the long resolution line) has ... but no hint, so its end is not shown.\n- panel_kit field has no mark (no caller passes a value today); Bitmap1 rows (magic, magic shop) and dialog_box_inventory.cpp's count label draw directly.\n- add_hint_line drops repeated and blank lines of a notice in the hint.\n- Plain put_string lines within 3 px of the edge now end in ...: rerun the fixed-text measurement against room - 3; 7 item_creator labels were not evaluated.\n\n**Done when:** each is fixed or shown not to matter by measurement; built on both platforms, reviewed.\n"
+}
