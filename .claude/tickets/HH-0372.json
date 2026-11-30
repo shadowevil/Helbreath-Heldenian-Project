@@ -1,0 +1,24 @@
+{
+  "id": "HH-0372",
+  "summary": "Server: no limit on failed login attempts, and failed logins log without a cap",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:03:11Z",
+  "updated": "2026-11-30T04:03:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0371"
+    ]
+  },
+  "body": "Neither login, account creation nor password change limits failed attempts per connection or address (found by grep in the HH-0371 review, 2026-11-29). The existing protections are the version gate, one message per connection and the caps on refusal logs; a forged login costs two uncapped log lines and one indexed query.\n\n**Done when:** repeated failed logins from one address are slowed or capped without locking out an honest player who mistypes, the log lines are capped, both platforms build, Opus review, live check.\n\nSource: HH-0371 review, 2026-11-29.\n"
+}
