@@ -5,11 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
-namespace
-{
-	namespace role = hb::client::dialog_text::role;
-	using hb::client::dialog_text::draw;
-}
+namespace role = hb::client::dialog_text::role;
+using hb::client::dialog_text::draw;
 
 namespace hb::client
 {

@@ -1202,7 +1202,7 @@ void Screen_OnGame::draw_patching_grid()
 void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short mouse_y)
 {
     std::string name;
-    short owner_type, dialog_x, dialog_y;
+    short owner_type = 0, dialog_x, dialog_y;
     short npc_config_id = -1;
     hb::shared::entity::PlayerStatus status;
 

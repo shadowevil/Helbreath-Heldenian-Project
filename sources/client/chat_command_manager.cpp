@@ -17,10 +17,9 @@ namespace hb::client::chat_commands
 	inline constexpr std::size_t max_refused_name_length = hb::shared::limits::CharNameLen - 1;
 
 	/// <summary>Returns the first word of a command's arguments, empty when there is none.</summary>
-	static std::string_view first_word(const char* args)
+	static std::string_view first_word(std::string_view text)
 	{
 		constexpr std::string_view separators = " \t\n";
-		const std::string_view text = (args != nullptr) ? std::string_view(args) : std::string_view();
 		const std::size_t begin = text.find_first_not_of(separators);
 		if (begin == std::string_view::npos) return {};
 		return text.substr(begin, text.find_first_of(separators, begin) - begin);
@@ -36,7 +35,7 @@ namespace hb::client::chat_commands
 
 		bool execute(CGame* game, const char* args) override
 		{
-			const std::string_view name = first_word(args);
+			const std::string_view name = first_word(args != nullptr ? std::string_view(args) : std::string_view());
 			if (name.empty()) return true;
 
 			if (name.length() > max_refused_name_length)
@@ -67,7 +66,7 @@ namespace hb::client::chat_commands
 
 		bool execute(CGame* game, const char* args) override
 		{
-			const std::string_view name = first_word(args);
+			const std::string_view name = first_word(args != nullptr ? std::string_view(args) : std::string_view());
 			if (name.empty()) return true;
 
 			if (name.length() > max_refused_name_length)

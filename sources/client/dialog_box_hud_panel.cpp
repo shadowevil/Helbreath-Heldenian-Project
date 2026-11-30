@@ -21,38 +21,35 @@
 
 using namespace hb::shared::net;
 
-namespace
+/// <summary>A button tooltip's x, moved only as far as it takes to stay inside the window.</summary>
+/// <tags>tooltip, layout, window edge</tags>
+/// <remarks>System Menu's tooltip ran past the right edge. measure_text is the 1x layout width (measurement stays logical, d-050); at a scaled UI the text is drawn at the fitted size plus the faux bold, so reserve that much more, plus a px for the width's truncation (HH-0174). The fit's overshoot is about half a size step (~2.4% at 21 px, ~3.6% at 14 px); 4% is an empirical bound, measured 4-7 px inside the edge at 1x, 1.28x, 1.6x and 1.75x.</remarks>
+constexpr int tooltip_fit_pad_percent = 4;
+
+static int tooltip_x(int x, const char* text)
 {
-	/// <summary>A button tooltip's x, moved only as far as it takes to stay inside the window.</summary>
-	/// <tags>tooltip, layout, window edge</tags>
-	/// <remarks>System Menu's tooltip ran past the right edge. measure_text is the 1x layout width (measurement stays logical, d-050); at a scaled UI the text is drawn at the fitted size plus the faux bold, so reserve that much more, plus a px for the width's truncation (HH-0174). The fit's overshoot is about half a size step (~2.4% at 21 px, ~3.6% at 14 px); 4% is an empirical bound, measured 4-7 px inside the edge at 1x, 1.28x, 1.6x and 1.75x.</remarks>
-	constexpr int tooltip_fit_pad_percent = 4;
+	const int width = hb::shared::text::measure_text(GameFont::Default, text).width;
+	const int fit_pad = (width * tooltip_fit_pad_percent + 99) / 100; // rounded up
+	const int bold_pad = static_cast<int>(std::ceil(hb::shared::text::bundled_bold_dx));
+	const int drawn_width = width + fit_pad + bold_pad + 1;
+	return hb::client::ui_edges().clamp_x(x, drawn_width);
+}
 
-	int tooltip_x(int x, const char* text)
-	{
-		const int width = hb::shared::text::measure_text(GameFont::Default, text).width;
-		const int fit_pad = (width * tooltip_fit_pad_percent + 99) / 100; // rounded up
-		const int bold_pad = static_cast<int>(std::ceil(hb::shared::text::bundled_bold_dx));
-		const int drawn_width = width + fit_pad + bold_pad + 1;
-		return hb::client::ui_edges().clamp_x(x, drawn_width);
-	}
+// The HP / MP / SP numbers: Wine Tahoma Bold (GameFont::Numbers), drawn once in white at 85% opacity, normal
+// blend, no drop shadow (user, 2026-11-26)
+constexpr float stat_number_alpha = 0.85f;
 
-	// The HP / MP / SP numbers: Wine Tahoma Bold (GameFont::Numbers), drawn once in white at 85% opacity, normal
-	// blend, no drop shadow (user, 2026-11-26)
-	constexpr float stat_number_alpha = 0.85f;
-
-	/// <summary>Draws the number at x, centred vertically in its gauge's fill on the glyphs' ink; without the kit (an empty fill) it keeps the layout's y.</summary>
-	/// <tags>gauge, hp, mp, sp, text</tags>
-	/// <remarks>Centred on the ink, not the line box, so the face's ascent and descent never skew it (HH-0171).</remarks>
-	void draw_stat_number(int x, int y, const hb::client::hud_rect& fill, const std::string& text,
-		const hb::shared::render::Color& color = GameColors::UIWhite)
-	{
-		const hb::shared::text::TextStyle style(color, stat_number_alpha);
-		if (fill.h > 0)
-			hb::shared::text::draw_pixel_text_centred(GameFont::Numbers, x, fill.y, fill.h, text.c_str(), style);
-		else
-			hb::shared::text::draw_text(GameFont::Numbers, x, y, text.c_str(), style);
-	}
+/// <summary>Draws the number at x, centred vertically in its gauge's fill on the glyphs' ink; without the kit (an empty fill) it keeps the layout's y.</summary>
+/// <tags>gauge, hp, mp, sp, text</tags>
+/// <remarks>Centred on the ink, not the line box, so the face's ascent and descent never skew it (HH-0171).</remarks>
+static void draw_stat_number(int x, int y, const hb::client::hud_rect& fill, const std::string& text,
+	const hb::shared::render::Color& color = GameColors::UIWhite)
+{
+	const hb::shared::text::TextStyle style(color, stat_number_alpha);
+	if (fill.h > 0)
+		hb::shared::text::draw_pixel_text_centred(GameFont::Numbers, x, fill.y, fill.h, text.c_str(), style);
+	else
+		hb::shared::text::draw_text(GameFont::Numbers, x, y, text.c_str(), style);
 }
 
 // Static button data shared between draw and click handling

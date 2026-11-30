@@ -17,86 +17,83 @@ using namespace hb::shared::action;
 namespace hb::client::action
 {
 
-namespace
+static bool within(const attack_input& in, int tiles)
 {
-	bool within(const attack_input& in, int tiles)
-	{
-		return in.dist_x <= tiles && in.dist_y <= tiles;
-	}
+	return in.dist_x <= tiles && in.dist_y <= tiles;
+}
 
-	/// <summary>Big mobs and the gate can be struck from 2 tiles with any weapon.</summary>
-	/// <tags>attack reach, wyvern, gate</tags>
-	bool is_large_target(short owner_type)
-	{
-		namespace owner = hb::shared::owner;
-		return owner_type == owner::Wyvern || owner_type == owner::FireWyvern || owner_type == owner::Abaddon
-			|| owner_type == owner::Gate;
-	}
+/// <summary>Big mobs and the gate can be struck from 2 tiles with any weapon.</summary>
+/// <tags>attack reach, wyvern, gate</tags>
+static bool is_large_target(short owner_type)
+{
+	namespace owner = hb::shared::owner;
+	return owner_type == owner::Wyvern || owner_type == owner::FireWyvern || owner_type == owner::Abaddon
+		|| owner_type == owner::Gate;
+}
 
-	/// <summary>True when the player can swing at the target from where it stands.</summary>
-	/// <tags>attack reach, weapon skill, super attack</tags>
-	bool in_reach(const attack_input& in)
+/// <summary>True when the player can swing at the target from where it stands.</summary>
+/// <tags>attack reach, weapon skill, super attack</tags>
+static bool in_reach(const attack_input& in)
+{
+	if (within(in, 1))
 	{
-		if (within(in, 1))
-		{
-			return true;
-		}
-		if (within(in, 2) && is_large_target(in.target_type))
-		{
-			return true;
-		}
-		switch (in.weapon_skill)
-		{
-		case weapon_skill::bow:
-			return true;
-		case weapon_skill::long_sword:
-			return (within(in, 3) && in.can_super_attack && in.attack_type != attack_style::storm_blade_crit)
-				|| (within(in, 5) && in.can_super_attack && in.attack_type == attack_style::storm_blade_crit)
-				|| (within(in, 3) && in.attack_type == attack_style::storm_blade);
-		case weapon_skill::fencing:
-			return within(in, 4) && in.can_super_attack;
-		case weapon_skill::axe:
-		case weapon_skill::hammer:
-		case weapon_skill::wand:
-			return within(in, 2) && in.can_super_attack;
-		default:
-			return false;
-		}
+		return true;
 	}
+	if (within(in, 2) && is_large_target(in.target_type))
+	{
+		return true;
+	}
+	switch (in.weapon_skill)
+	{
+	case weapon_skill::bow:
+		return true;
+	case weapon_skill::long_sword:
+		return (within(in, 3) && in.can_super_attack && in.attack_type != attack_style::storm_blade_crit)
+			|| (within(in, 5) && in.can_super_attack && in.attack_type == attack_style::storm_blade_crit)
+			|| (within(in, 3) && in.attack_type == attack_style::storm_blade);
+	case weapon_skill::fencing:
+		return within(in, 4) && in.can_super_attack;
+	case weapon_skill::axe:
+	case weapon_skill::hammer:
+	case weapon_skill::wand:
+		return within(in, 2) && in.can_super_attack;
+	default:
+		return false;
+	}
+}
 
-	/// <summary>Weapons whose wielder walks toward a target out of reach; any other weapon ignores the click.</summary>
-	/// <tags>attack approach, weapon skill</tags>
-	bool closes_in(int skill)
+/// <summary>Weapons whose wielder walks toward a target out of reach; any other weapon ignores the click.</summary>
+/// <tags>attack approach, weapon skill</tags>
+static bool closes_in(int skill)
+{
+	switch (skill)
 	{
-		switch (skill)
-		{
-		case weapon_skill::open_hand:
-		case weapon_skill::short_sword:
-		case weapon_skill::long_sword:
-		case weapon_skill::fencing:
-		case weapon_skill::axe:
-		case weapon_skill::hammer:
-		case weapon_skill::wand:
-			return true;
-		default:
-			return false;
-		}
+	case weapon_skill::open_hand:
+	case weapon_skill::short_sword:
+	case weapon_skill::long_sword:
+	case weapon_skill::fencing:
+	case weapon_skill::axe:
+	case weapon_skill::hammer:
+	case weapon_skill::wand:
+		return true;
+	default:
+		return false;
 	}
+}
 
-	/// <summary>True when the target is exactly 2 tiles away, straight up, down or sideways, or diagonally: the range a dash starts from.</summary>
-	/// <tags>dash, attack move, storm blade</tags>
-	bool at_dash_distance(const attack_input& in)
+/// <summary>True when the target is exactly 2 tiles away, straight up, down or sideways, or diagonally: the range a dash starts from.</summary>
+/// <tags>dash, attack move, storm blade</tags>
+static bool at_dash_distance(const attack_input& in)
+{
+	const bool diagonal = in.dist_x == 2 && in.dist_y == 2;
+	const bool vertical = in.dist_x == 0 && in.dist_y == 2;
+	const bool horizontal = in.dist_x == 2 && in.dist_y == 0;
+	if (in.weapon_skill == weapon_skill::long_sword)
 	{
-		const bool diagonal = in.dist_x == 2 && in.dist_y == 2;
-		const bool vertical = in.dist_x == 0 && in.dist_y == 2;
-		const bool horizontal = in.dist_x == 2 && in.dist_y == 0;
-		if (in.weapon_skill == weapon_skill::long_sword)
-		{
-			// As in 3.82 (operator precedence): the StormBlade cannot dash horizontally, but can on the other two.
-			return diagonal || vertical || (horizontal && in.attack_type != attack_style::storm_blade);
-		}
-		return diagonal || vertical || horizontal;
+		// As in 3.82 (operator precedence): the StormBlade cannot dash horizontally, but can on the other two.
+		return diagonal || vertical || (horizontal && in.attack_type != attack_style::storm_blade);
 	}
+	return diagonal || vertical || horizontal;
 }
 
 intent resolve_walk(bool wants_run, bool has_stamina, bool is_human)

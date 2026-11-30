@@ -28,34 +28,31 @@ using namespace hb::shared::item;
 using hb::shared::item::EquipPos;
 using hb::shared::item::to_int;
 
-namespace
-{
-	// The trade window from the panel kit (HH-0098): a 523x356 frame with one inset per side; inside each, a
-	// name inset spanning the four columns over four column insets, one per item slot (centred on the slots
-	// at 48 + 58 * i from the dialog's left edge, + 20 for the second side)
-	constexpr hb::client::kit_point frame_size{523, 356};
-	constexpr int panel_y = 29;
-	constexpr int panel_w = 236;
-	constexpr int panel_h = 179;
-	constexpr int panel_xs[] = {16, 269};   // yours, then the other player's
-	constexpr int pad = 4;                  // panel edge to the nested insets
-	constexpr int header_h = 20;
-	constexpr int gap = 4;                  // between the nested insets
-	constexpr int column_w = 54;
-	constexpr int column_y = panel_y + pad + header_h + gap;
-	constexpr int column_h = panel_y + panel_h - pad - column_y;
+// The trade window from the panel kit (HH-0098): a 523x356 frame with one inset per side; inside each, a
+// name inset spanning the four columns over four column insets, one per item slot (centred on the slots
+// at 48 + 58 * i from the dialog's left edge, + 20 for the second side)
+constexpr hb::client::kit_point frame_size{523, 356};
+constexpr int panel_y = 29;
+constexpr int panel_w = 236;
+constexpr int panel_h = 179;
+constexpr int panel_xs[] = {16, 269};   // yours, then the other player's
+constexpr int pad = 4;                  // panel edge to the nested insets
+constexpr int header_h = 20;
+constexpr int gap = 4;                  // between the nested insets
+constexpr int column_w = 54;
+constexpr int column_y = panel_y + pad + header_h + gap;
+constexpr int column_h = panel_y + panel_h - pad - column_y;
 
-	void draw_exchange_frame(const hb::client::panel_kit& kit, int sX, int sY)
+static void draw_exchange_frame(const hb::client::panel_kit& kit, int sX, int sY)
+{
+	const hb::client::kit_dialog dialog(kit, frame_size, hb::client::kit_point{sX, sY});
+	dialog.title("Exchange Item", 16, kit_layout::title_fill, "divider_wave", 14);
+	for (const int panel_x : panel_xs)
 	{
-		const hb::client::kit_dialog dialog(kit, frame_size, hb::client::kit_point{sX, sY});
-		dialog.title("Exchange Item", 16, kit_layout::title_fill, "divider_wave", 14);
-		for (const int panel_x : panel_xs)
-		{
-			dialog.inset({panel_x, panel_y, panel_w, panel_h});
-			dialog.inset({panel_x + pad, panel_y + pad, panel_w - 2 * pad, header_h});
-			for (int i = 0; i < 4; ++i)
-				dialog.inset({panel_x + pad + i * (column_w + gap), column_y, column_w, column_h});
-		}
+		dialog.inset({panel_x, panel_y, panel_w, panel_h});
+		dialog.inset({panel_x + pad, panel_y + pad, panel_w - 2 * pad, header_h});
+		for (int i = 0; i < 4; ++i)
+			dialog.inset({panel_x + pad + i * (column_w + gap), column_y, column_w, column_h});
 	}
 }
 

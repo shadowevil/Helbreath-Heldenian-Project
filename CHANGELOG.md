@@ -634,3 +634,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: dice, event broadcasting, NPC creation and player stats moved out of game.cpp to their subsystems (HH-0355).
 - Client: /tooff <name> hides one player's chat and /toon <name> shows it again, as in 2.20 (HH-0378).
 - Client: list indexes from the server and shortcuts are checked (HH-0389); a config reload outside the game cannot crash (HH-0385); small faults and dead code (HH-0386).
+- Client: map tile, object and item lookups are checked against their arrays, and malformed map data is refused (HH-0391).
+- Client: unnamed namespaces in 38 files became static functions or their subsystem's namespace (HH-0347, third batch).

@@ -251,7 +251,14 @@ namespace hb::client
 
 		if ((game->m_mcx != 0) || (game->m_mcy != 0))
 			game->m_map_data->get_owner(game->m_mcx, game->m_mcy - 1, name, &object_type, &object_status, &game->m_comm_object_id); // v1.4
-		if (game->m_mc_name == game->m_player->m_player_name && (object_type <= 6 || (game->m_map_data->m_data[game->m_player->m_player_x - game->m_map_data->m_pivot_x][game->m_player->m_player_y - game->m_map_data->m_pivot_y].m_item_id != 0 && game->m_item_config_list[game->m_map_data->m_data[game->m_player->m_player_x - game->m_map_data->m_pivot_x][game->m_player->m_player_y - game->m_map_data->m_pivot_y].m_item_id] != nullptr)))
+		const auto own_tile_has_item = [game]()
+		{
+			const int cell_x = game->m_player->m_player_x - game->m_map_data->m_pivot_x;
+			const int cell_y = game->m_player->m_player_y - game->m_map_data->m_pivot_y;
+			if (cell_x < 0 || cell_x >= hb::client::config::MapDataSizeX || cell_y < 0 || cell_y >= hb::client::config::MapDataSizeY) return false;
+			return hb::client::get_item_config(game, game->m_map_data->m_data[cell_x][cell_y].m_item_id) != nullptr;
+		};
+		if (game->m_mc_name == game->m_player->m_player_name && (object_type <= 6 || own_tile_has_item()))
 		{
 			if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6)/* && (!m_player->m_playerAppearance.is_walking)*/)
 			{

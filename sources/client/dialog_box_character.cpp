@@ -175,12 +175,12 @@ void DialogBox_Character::draw_hover_button(const hb::client::kit_dialog& kit, i
 	kit.button(hb::client::button_layout::small, label, {btnX, btnY}, hover);
 }
 
-namespace
-{
-	// This dialog's knots keep the warm additive look the user approved (2026-11-24: "Default is black.
-	// Some others will override such as the character dialog")
-	constexpr hb::client::flourish_style warm_knots{{196, 176, 126}, true, 0.5f};
+// This dialog's knots keep the warm additive look the user approved (2026-11-24: "Default is black.
+// Some others will override such as the character dialog")
+constexpr hb::client::flourish_style warm_knots{{196, 176, 126}, true, 0.5f};
 
+namespace hb::client::character_dialog
+{
 	// Label and value box rows, dialog-relative; on_draw centres each value in its box
 	struct row
 	{
@@ -192,50 +192,50 @@ namespace
 		enum type : uint8_t { level, exp, next_exp, health, mana, stamina, max_load, ek_count, str, dex, intel, mag,
 			vit, chr };
 	}
-	// The inner width: the insets keep 14 px margins; the value boxes keep their original 3 px gap to the group
-	// inset's right edge and take the width the widening added (HH-0172)
-	constexpr int frame_w = DialogBox_Character::frame_width;
-	constexpr int inner_w = frame_w - 2 * 14;
-	constexpr int value_x = 176;
-	constexpr int value_w = frame_w - 14 - 3 - value_x;
-	constexpr hb::client::kit_rect name_panel{14, 49, inner_w, 34};       // name and status lines
-	constexpr hb::client::kit_rect equip_panel{14, 100, inner_w, 178};    // equipment and characteristics group
-	// The stat columns: the first keeps its place, the last keeps its gap to the right edge, the middle centres
-	constexpr int stat_w = 35;
-	constexpr int stat_x0 = 51;
-	constexpr int stat_x2 = frame_w - 14 - 3 - stat_w;
-	constexpr int stat_x1 = (stat_x0 + stat_x2) / 2;
-	constexpr row rows[] = {
-		{"Level", {value_x, 104, value_w, 17}}, {"EXP", {value_x, 122, value_w, 17}},
-		{"Next EXP", {value_x, 140, value_w, 17}}, {"Health", {value_x, 170, value_w, 17}},
-		{"Mana", {value_x, 187, value_w, 17}}, {"Stamina", {value_x, 205, value_w, 17}},
-		{"Max.Load", {value_x, 238, value_w, 17}}, {"EK.Count", {value_x, 255, value_w, 17}},
-		{"Str.", {stat_x0, 281, stat_w, 18}}, {"Dex.", {stat_x0, 300, stat_w, 18}},
-		{"Int.", {stat_x1, 281, stat_w, 18}}, {"Mag.", {stat_x1, 300, stat_w, 18}},
-		{"Vit.", {stat_x2, 281, stat_w, 18}}, {"Chr.", {stat_x2, 300, stat_w, 18}},
-	};
+}
+// The inner width: the insets keep 14 px margins; the value boxes keep their original 3 px gap to the group
+// inset's right edge and take the width the widening added (HH-0172)
+constexpr int frame_w = DialogBox_Character::frame_width;
+constexpr int inner_w = frame_w - 2 * 14;
+constexpr int value_x = 176;
+constexpr int value_w = frame_w - 14 - 3 - value_x;
+constexpr hb::client::kit_rect name_panel{14, 49, inner_w, 34};       // name and status lines
+constexpr hb::client::kit_rect equip_panel{14, 100, inner_w, 178};    // equipment and characteristics group
+// The stat columns: the first keeps its place, the last keeps its gap to the right edge, the middle centres
+constexpr int stat_w = 35;
+constexpr int stat_x0 = 51;
+constexpr int stat_x2 = frame_w - 14 - 3 - stat_w;
+constexpr int stat_x1 = (stat_x0 + stat_x2) / 2;
+constexpr hb::client::character_dialog::row rows[] = {
+	{"Level", {value_x, 104, value_w, 17}}, {"EXP", {value_x, 122, value_w, 17}},
+	{"Next EXP", {value_x, 140, value_w, 17}}, {"Health", {value_x, 170, value_w, 17}},
+	{"Mana", {value_x, 187, value_w, 17}}, {"Stamina", {value_x, 205, value_w, 17}},
+	{"Max.Load", {value_x, 238, value_w, 17}}, {"EK.Count", {value_x, 255, value_w, 17}},
+	{"Str.", {stat_x0, 281, stat_w, 18}}, {"Dex.", {stat_x0, 300, stat_w, 18}},
+	{"Int.", {stat_x1, 281, stat_w, 18}}, {"Mag.", {stat_x1, 300, stat_w, 18}},
+	{"Vit.", {stat_x2, 281, stat_w, 18}}, {"Chr.", {stat_x2, 300, stat_w, 18}},
+};
 
-	/// <summary>Draws the dialog's frame and fixed art from the panel kit at the original sprite's positions, in dialog coordinates.</summary>
-	/// <tags>character dialog, panel kit, frame</tags>
-	/// <remarks>Layout from the approved rebuild; values, the doll and the buttons are drawn by on_draw on top.</remarks>
-	void draw_kit_frame(const hb::client::kit_dialog& d)
-	{
-		constexpr hb::shared::render::Color title_fill{140, 8, 8};
-		d.title("Character Info.", 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
-		d.heading("Name & Status", 40, "divider_knot", 6, &warm_knots);
-		d.inset(name_panel);
-		d.heading("Equipment & Characteristics", 91);
-		d.inset(equip_panel, "");
-		d.inset({18, 104, 102, 169}, "stone_doll");       // doll box
-		d.slot_ring(37, 123);
-		d.slot_ring(101, 183);
-		d.slot_ring(34, 195);
+/// <summary>Draws the dialog's frame and fixed art from the panel kit at the original sprite's positions, in dialog coordinates.</summary>
+/// <tags>character dialog, panel kit, frame</tags>
+/// <remarks>Layout from the approved rebuild; values, the doll and the buttons are drawn by on_draw on top.</remarks>
+static void draw_kit_frame(const hb::client::kit_dialog& d)
+{
+	constexpr hb::shared::render::Color title_fill{140, 8, 8};
+	d.title("Character Info.", 20, title_fill);    // y 20: the sprite title's height (measured, HH-0065)
+	d.heading("Name & Status", 40, "divider_knot", 6, &warm_knots);
+	d.inset(name_panel);
+	d.heading("Equipment & Characteristics", 91);
+	d.inset(equip_panel, "");
+	d.inset({18, 104, 102, 169}, "stone_doll");       // doll box
+	d.slot_ring(37, 123);
+	d.slot_ring(101, 183);
+	d.slot_ring(34, 195);
 
-		for (const row& r : rows)
-			d.field(r.label, r.box, {});
+	for (const hb::client::character_dialog::row& r : rows)
+		d.field(r.label, r.box, {});
 
-		d.rule(14, 322, inner_w);
-	}
+	d.rule(14, 322, inner_w);
 }
 
 void DialogBox_Character::build_equip_status_array(char (&equip_poi_status)[DEF_MAXITEMEQUIPPOS]) const
@@ -348,18 +348,18 @@ void DialogBox_Character::on_draw()
 	put_aligned_string(sX, sX + frame_width + 5, sY + 69, statusBuf.c_str(), hb::client::dialog_text::role::label);
 
 	clip_frame(sX, sY, {frame_width, frame_height});
-	const auto put_value = [&](row_id::type id, const std::string& text) {
+	const auto put_value = [&](hb::client::character_dialog::row_id::type id, const std::string& text) {
 		draw_value(sX, sY, rows[id].box, text, hb::client::dialog_text::role::label);
 	};
 	// A stat boosted by an angelic is shown with the bonus, in the modified-stat colour
-	const auto put_stat = [&](row_id::type id, int base, int angelic_bonus) {
+	const auto put_stat = [&](hb::client::character_dialog::row_id::type id, int base, int angelic_bonus) {
 		draw_value(sX, sY, rows[id].box, std::format("{}", base + angelic_bonus),
 			angelic_bonus == 0 ? hb::client::dialog_text::role::label : hb::client::dialog_text::role::positive);
 	};
 
-	put_value(row_id::level, std::format("{}", player().m_level));
-	put_value(row_id::exp, m_game->format_comma_number(player().m_exp));
-	put_value(row_id::next_exp, m_game->format_comma_number(hb::client::get_level_exp(m_game, player().m_level + 1)));
+	put_value(hb::client::character_dialog::row_id::level, std::format("{}", player().m_level));
+	put_value(hb::client::character_dialog::row_id::exp, m_game->format_comma_number(player().m_exp));
+	put_value(hb::client::character_dialog::row_id::next_exp, m_game->format_comma_number(hb::client::get_level_exp(m_game, player().m_level + 1)));
 
 	int max_hp = hb::shared::calc::max_hp(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)player().m_vit}, hb::shared::calc::level{(double)player().m_level},
@@ -375,21 +375,21 @@ void DialogBox_Character::on_draw()
 		hb::shared::calc::str{(double)player().m_str}, hb::shared::calc::angelic_str{(double)player().m_angelic_str},
 		hb::shared::calc::level{(double)player().m_level});
 
-	put_value(row_id::health, std::format("{}/{}", player().m_hp, max_hp));
-	put_value(row_id::mana, std::format("{}/{}", player().m_mp, max_mp));
-	put_value(row_id::stamina, std::format("{}/{}", player().m_sp, max_sp));
+	put_value(hb::client::character_dialog::row_id::health, std::format("{}/{}", player().m_hp, max_hp));
+	put_value(hb::client::character_dialog::row_id::mana, std::format("{}/{}", player().m_mp, max_mp));
+	put_value(hb::client::character_dialog::row_id::stamina, std::format("{}/{}", player().m_sp, max_sp));
 
 	const int total_weight = inventory_manager::get().calc_total_weight();
-	put_value(row_id::max_load, std::format("{:.2f}/{}", CItem::weight_to_stones(total_weight), max_load));
-	put_value(row_id::ek_count, std::format("{}", player().m_enemy_kill_count));
+	put_value(hb::client::character_dialog::row_id::max_load, std::format("{:.2f}/{}", CItem::weight_to_stones(total_weight), max_load));
+	put_value(hb::client::character_dialog::row_id::ek_count, std::format("{}", player().m_enemy_kill_count));
 
 	// Stats with angelic bonuses; Vit and Chr have none
-	put_stat(row_id::str, player().m_str, player().m_angelic_str);
-	put_stat(row_id::dex, player().m_dex, player().m_angelic_dex);
-	put_stat(row_id::intel, player().m_int, player().m_angelic_int);
-	put_stat(row_id::mag, player().m_mag, player().m_angelic_mag);
-	put_stat(row_id::vit, player().m_vit, 0);
-	put_stat(row_id::chr, player().m_charisma, 0);
+	put_stat(hb::client::character_dialog::row_id::str, player().m_str, player().m_angelic_str);
+	put_stat(hb::client::character_dialog::row_id::dex, player().m_dex, player().m_angelic_dex);
+	put_stat(hb::client::character_dialog::row_id::intel, player().m_int, player().m_angelic_int);
+	put_stat(hb::client::character_dialog::row_id::mag, player().m_mag, player().m_angelic_mag);
+	put_stat(hb::client::character_dialog::row_id::vit, player().m_vit, 0);
+	put_stat(hb::client::character_dialog::row_id::chr, player().m_charisma, 0);
 
 	char equip_poi_status[DEF_MAXITEMEQUIPPOS];
 	build_equip_status_array(equip_poi_status);

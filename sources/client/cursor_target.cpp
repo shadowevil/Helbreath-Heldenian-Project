@@ -8,46 +8,44 @@
 using namespace hb::shared::direction;
 
 // Internal state (static, not exposed)
-namespace {
-    // Mouse position in world-target units (given to begin_frame)
-    int s_mouseX = 0;
-    int s_mouseY = 0;
+// Mouse position in world-target units (given to begin_frame)
+static int s_mouseX = 0;
+static int s_mouseY = 0;
 
-    // Current frame's focused object
-    FocusedObject s_focusedObject;
-    int s_bestHitY = -99999;  // Depth sorting - higher Y = closer
+// Current frame's focused object
+static FocusedObject s_focusedObject;
+static int s_bestHitY = -99999;  // Depth sorting - higher Y = closer
 
-    bool s_overGroundItem = false;
+static bool s_overGroundItem = false;
 
-    cursor_type s_cursorType = cursor_type::arrow;
+static cursor_type s_cursorType = cursor_type::arrow;
 
-    int64_t s_grabAnimTime = 0;
-    bool s_grabAnimOpen = true;
+static int64_t s_grabAnimTime = 0;
+static bool s_grabAnimOpen = true;
 
-    // Item target cursor ping-pong animation (9 → 10 → 11 → 10 → 9 ...)
-    int64_t s_itemTargetAnimTime = 0;
-    int s_itemTargetStep = 0;                          // index into sequence
-    constexpr cursor_type item_target_sequence[] = {
-        cursor_type::item_target,
-        cursor_type::item_target_2,
-        cursor_type::item_target_3,
-        cursor_type::item_target_2,
-    };
+// Item target cursor ping-pong animation (9 → 10 → 11 → 10 → 9 ...)
+static int64_t s_itemTargetAnimTime = 0;
+static int s_itemTargetStep = 0;                          // index into sequence
+constexpr cursor_type item_target_sequence[] = {
+    cursor_type::item_target,
+    cursor_type::item_target_2,
+    cursor_type::item_target_3,
+    cursor_type::item_target_2,
+};
 
-    // UI Selection state (for item/dialog dragging)
-    SelectedObjectType s_selectedType = SelectedObjectType::None;
-    short s_selectedID = 0;
-    short s_dragDistX = 0;
-    short s_dragDistY = 0;
-    uint32_t s_selectClickTime = 0;
-    short s_clickX = 0;
-    short s_clickY = 0;
-    short s_prevX = 0;
-    short s_prevY = 0;
+// UI Selection state (for item/dialog dragging)
+static SelectedObjectType s_selectedType = SelectedObjectType::None;
+static short s_selectedID = 0;
+static short s_dragDistX = 0;
+static short s_dragDistY = 0;
+static uint32_t s_selectClickTime = 0;
+static short s_clickX = 0;
+static short s_clickY = 0;
+static short s_prevX = 0;
+static short s_prevY = 0;
 
-    // Cursor interaction status (mouse button state machine)
-    CursorStatus s_cursorStatus = CursorStatus::Null;
-}
+// Cursor interaction status (mouse button state machine)
+static CursorStatus s_cursorStatus = CursorStatus::Null;
 
 void CursorTarget::begin_frame(int mouse_x, int mouse_y)
 {

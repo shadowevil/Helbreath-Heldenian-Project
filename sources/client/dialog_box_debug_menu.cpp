@@ -24,41 +24,41 @@
 
 namespace tune = hb::client::animation;
 
-namespace
+// The System Menu's tab column and pane, sharing its kit (menu_tab_kit.h)
+constexpr int dlg_w = 420;
+constexpr int dlg_h = 290;
+constexpr hb::client::kit_rect tab_column{14, 42, 96, 232};
+constexpr hb::client::kit_rect pane{116, 42, 290, 232};
+constexpr int tab_x = 20;
+constexpr int tab_y = 50;
+constexpr int tab_w = 84;
+constexpr int tab_h = 22;
+constexpr int tab_step = 26;
+constexpr int ctl_x = 248;
+constexpr int ctl_w = 140;
+constexpr int title_y = 22;
+constexpr int test_tab_count = 0;   // placeholder tabs after Animation, for checking the column's overflow (0 = none)
+
+/// <summary>Where the pages' rows sit (a row's y is its text's cap middle; controls sit 8 px above it).</summary>
+/// <tags>debug menu, layout</tags>
+static hb::client::menu_layout page_layout()
 {
-	// The System Menu's tab column and pane, sharing its kit (menu_tab_kit.h)
-	constexpr int dlg_w = 420;
-	constexpr int dlg_h = 290;
-	constexpr hb::client::kit_rect tab_column{14, 42, 96, 232};
-	constexpr hb::client::kit_rect pane{116, 42, 290, 232};
-	constexpr int tab_x = 20;
-	constexpr int tab_y = 50;
-	constexpr int tab_w = 84;
-	constexpr int tab_h = 22;
-	constexpr int tab_step = 26;
-	constexpr int ctl_x = 248;
-	constexpr int ctl_w = 140;
-	constexpr int title_y = 22;
-	constexpr int test_tab_count = 0;   // placeholder tabs after Animation, for checking the column's overflow (0 = none)
+	hb::client::menu_layout layout;
+	layout.head_x = pane.x + 10;
+	layout.head_w = pane.w - 30;   // clear of the scrollbar
+	layout.label_x = pane.x + 14;
+	layout.ctl_x = ctl_x;
+	layout.ctl_w = ctl_w;
+	layout.first_row_y = pane.y + 12;
+	return layout;
+}
 
-	/// <summary>Where the pages' rows sit (a row's y is its text's cap middle; controls sit 8 px above it).</summary>
-	/// <tags>debug menu, layout</tags>
-	hb::client::menu_layout page_layout()
-	{
-		hb::client::menu_layout layout;
-		layout.head_x = pane.x + 10;
-		layout.head_w = pane.w - 30;   // clear of the scrollbar
-		layout.label_x = pane.x + 14;
-		layout.ctl_x = ctl_x;
-		layout.ctl_w = ctl_w;
-		layout.first_row_y = pane.y + 12;
-		return layout;
-	}
+constexpr int tune_speeds[] = {100, 50, 25, 10, 5};   // percent of the clip's speed
+constexpr const char* tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
+	"North-West"};
 
-	constexpr int tune_speeds[] = {100, 50, 25, 10, 5};   // percent of the clip's speed
-	constexpr const char* tune_dirs[] = {"North", "North-East", "East", "South-East", "South", "South-West", "West",
-		"North-West"};
-
+namespace hb::client::debug_menu_controls
+{
 	namespace control_id
 	{
 		enum type
@@ -66,38 +66,38 @@ namespace
 			frame = 1,
 		};
 	}
+}
 
-	void play_click()
-	{
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-	}
+static void play_click()
+{
+	audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+}
 
-	/// <summary>The action's clip key in title case ("get_item" -> "Get Item"), or "Action n" for an id with no key.</summary>
-	/// <tags>debug menu, animation, action name</tags>
-	std::string tune_action_name(int action)
+/// <summary>The action's clip key in title case ("get_item" -> "Get Item"), or "Action n" for an id with no key.</summary>
+/// <tags>debug menu, animation, action name</tags>
+static std::string tune_action_name(int action)
+{
+	const hb::shared::action::action_def* row = hb::shared::action::find_def(action);
+	if (row == nullptr || row->name.empty())
 	{
-		const hb::shared::action::action_def* row = hb::shared::action::find_def(action);
-		if (row == nullptr || row->name.empty())
-		{
-			return std::format("Action {}", action);
-		}
-		std::string label(row->name);
-		bool word_start = true;
-		for (char& c : label)
-		{
-			if (c == '_')
-			{
-				c = ' ';
-				word_start = true;
-			}
-			else if (word_start)
-			{
-				c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-				word_start = false;
-			}
-		}
-		return label;
+		return std::format("Action {}", action);
 	}
+	std::string label(row->name);
+	bool word_start = true;
+	for (char& c : label)
+	{
+		if (c == '_')
+		{
+			c = ' ';
+			word_start = true;
+		}
+		else if (word_start)
+		{
+			c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+			word_start = false;
+		}
+	}
+	return label;
 }
 
 DialogBox_DebugMenu::DialogBox_DebugMenu(CGame* game)
@@ -114,7 +114,7 @@ DialogBox_DebugMenu::DialogBox_DebugMenu(CGame* game)
 void DialogBox_DebugMenu::build_controls()
 {
 	m_controls.set_click_sound(play_click);
-	m_frame = m_controls.add<cc::panel>(control_id::frame, cc::rect{0, 0, dlg_w, dlg_h});
+	m_frame = m_controls.add<cc::panel>(hb::client::debug_menu_controls::control_id::frame, cc::rect{0, 0, dlg_w, dlg_h});
 
 	hb::client::menu_tab_kit::geometry geo;
 	geo.column = tab_column;

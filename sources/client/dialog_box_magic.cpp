@@ -20,14 +20,11 @@
 using namespace hb::shared::item;
 using namespace hb::client::sprite_id;
 
-namespace
-{
-	// Kit layout, dialog-relative, matched to the original frame (HH-0066)
-	constexpr hb::client::kit_rect content_panel{15, 31, 225, 277};   // the original's sunken panel
-	// The engraved hexagram ring (HH-0071, approved exception to the no-pictures ruling); its 50% opacity is
-	// baked into the frame. Placement as recorded beside the frame in panel_kit.json
-	constexpr hb::client::kit_point magic_circle_at{28, 62};
-}
+// Kit layout, dialog-relative, matched to the original frame (HH-0066)
+constexpr hb::client::kit_rect content_panel{15, 31, 225, 277};   // the original's sunken panel
+// The engraved hexagram ring (HH-0071, approved exception to the no-pictures ruling); its 50% opacity is
+// baked into the frame. Placement as recorded beside the frame in panel_kit.json
+constexpr hb::client::kit_point magic_circle_at{28, 62};
 
 bool DialogBox_Magic::on_enable(int type, int64_t v1, int v2, const char* string)
 {

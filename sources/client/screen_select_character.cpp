@@ -35,9 +35,6 @@
 using namespace hb::shared::net;
 using namespace hb::shared::action;
 
-namespace
-{
-
 // interface/front_end/character_select.png (HH-0108), measured alpha bounds: the 1920x1080 backdrop sits 2 px
 // into the sheet; the cards are 229x402, normal above selected, in the strip to its right
 constexpr float art_width = 1920.0f;
@@ -90,34 +87,35 @@ constexpr float plank_margin = 7.0f;
 constexpr int button_face_w = static_cast<int>(176.0f * inset_kx + 0.5f);
 constexpr int button_face_h = static_cast<int>(24.0f * inset_ky + 0.5f);
 constexpr float button_x = inset_right - plank_margin - button_face_w;
-constexpr cc::rect scaled_hit(int x, int y, int w, int h)
+static constexpr cc::rect scaled_hit(int x, int y, int w, int h)
 {
 	return {static_cast<int>(x * inset_kx - 0.5f), static_cast<int>(y * inset_ky - 0.5f),
 		static_cast<int>(w * inset_kx + 0.5f), static_cast<int>(h * inset_ky + 0.5f)};
 }
 
-struct ui_box
+namespace hb::client::select_character_layout
 {
-	float left, top, right, bottom;
-};
+	struct ui_box
+	{
+		float left, top, right, bottom;
+	};
+}
 constexpr float box_left = inset_left + plank_margin;
 constexpr float box_right = button_x - plank_margin;
 constexpr float box_top = inset_top + plank_margin;
 constexpr float box_bottom = inset_bottom - plank_margin;
 constexpr float help_bottom = box_top + (box_bottom - box_top - plank_margin) * 99.0f / (99.0f + 53.0f);
-constexpr ui_box help_box{box_left, box_top, box_right, help_bottom};
-constexpr ui_box account_box{box_left, help_bottom + plank_margin, box_right, box_bottom};
+constexpr hb::client::select_character_layout::ui_box help_box{box_left, box_top, box_right, help_bottom};
+constexpr hb::client::select_character_layout::ui_box account_box{box_left, help_bottom + plank_margin, box_right, box_bottom};
 constexpr float footer_strip_h = 20.0f * inset_ky;   // the original strip, y 512-531
 constexpr float footer_strip_mid = (930.0f + 994.0f) / 2.0f / classic_scale;
-constexpr ui_box footer_box{box_left, footer_strip_mid - footer_strip_h / 2.0f, box_right, footer_strip_mid + footer_strip_h / 2.0f};
+constexpr hb::client::select_character_layout::ui_box footer_box{box_left, footer_strip_mid - footer_strip_h / 2.0f, box_right, footer_strip_mid + footer_strip_h / 2.0f};
 constexpr float button_pitch = (box_bottom - box_top - button_face_h) / 4.0f;
 
 // Plank text at the inset's scale: the default face is 12 (SFML size); a TextStyle size goes through the
 // renderer's GDI adjustment (size - 2), hence the + 2. Lines are the original 15 px apart, scaled.
 constexpr int plank_font_size = static_cast<int>(12.0f * inset_ky + 0.5f) + 2;
 constexpr float plank_line_h = 15.0f * inset_ky;
-
-}
 
 Screen_SelectCharacter::Screen_SelectCharacter(CGame* game)
     : IGameScreen(game)

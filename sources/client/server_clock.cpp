@@ -6,11 +6,8 @@
 namespace hb::client
 {
 
-namespace
-{
-	using steady = std::chrono::steady_clock;
-	using ms = std::chrono::milliseconds;
-}
+using steady = std::chrono::steady_clock;
+using ms = std::chrono::milliseconds;
 
 int64_t server_clock::estimate_at(steady::time_point when) const
 {

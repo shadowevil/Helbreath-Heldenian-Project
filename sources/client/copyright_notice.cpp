@@ -12,9 +12,6 @@
 #include <format>
 #include <string>
 
-namespace
-{
-
 // UTF-8 as explicit byte escapes, so the source compiles the same under MSVC and GCC whatever the source
 // encoding or compiler flags: \xC2\xA9 is U+00A9, the copyright sign
 constexpr const char* lines[] = {
@@ -29,8 +26,6 @@ constexpr float bottom_margin = 12.0f;      // from the bottom of the visible ar
 constexpr float text_alpha = 0.75f;
 constexpr float shadow_alpha = 0.6f;
 constexpr hb::shared::render::Color text_color{176, 166, 148};   // muted, so it reads on the dark art
-
-} // namespace
 
 namespace hb::client
 {

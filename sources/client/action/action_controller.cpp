@@ -21,49 +21,46 @@ using namespace hb::shared::direction;
 namespace hb::client::action
 {
 
-namespace
+namespace act = hb::shared::action;
+namespace Type = act::Type;
+
+/// <summary>True once `now` has reached `at` on the wrapping 32-bit clock.</summary>
+/// <tags>timer, wrapping clock</tags>
+static constexpr bool reached(uint32_t now, uint32_t at)
 {
-	namespace act = hb::shared::action;
-	namespace Type = act::Type;
+	return static_cast<int32_t>(now - at) >= 0;
+}
 
-	/// <summary>True once `now` has reached `at` on the wrapping 32-bit clock.</summary>
-	/// <tags>timer, wrapping clock</tags>
-	constexpr bool reached(uint32_t now, uint32_t at)
-	{
-		return static_cast<int32_t>(now - at) >= 0;
-	}
+static constexpr uint32_t later(uint32_t a, uint32_t b)
+{
+	return reached(a, b) ? a : b;
+}
 
-	constexpr uint32_t later(uint32_t a, uint32_t b)
-	{
-		return reached(a, b) ? a : b;
-	}
-
-	uint32_t duration_of(int action, const timing_status& status)
-	{
-		return act::action_duration_ms(action, status.attack_delay, status.magic_mastered, status.frozen);
-	}
+static uint32_t duration_of(int action, const timing_status& status)
+{
+	return act::action_duration_ms(action, status.attack_delay, status.magic_mastered, status.frozen);
+}
 
 #ifdef DEF_CLAUDE_TESTING
-	/// <summary>The frame trace's names for what ended a lock (frame_trace.h), by the action's lock rule.</summary>
-	/// <tags>frame trace, action lock</tags>
-	hb::client::unlock_path::type unlock_path_of(int action)
+/// <summary>The frame trace's names for what ended a lock (frame_trace.h), by the action's lock rule.</summary>
+/// <tags>frame trace, action lock</tags>
+static hb::client::unlock_path::type unlock_path_of(int action)
+{
+	switch (act::lock_rule_of(action))
 	{
-		switch (act::lock_rule_of(action))
-		{
-		case act::lock_kind::step_chain:
-			return hb::client::unlock_path::movement;
-		case act::lock_kind::turn_floor:
-			return hb::client::unlock_path::rotation;
-		case act::lock_kind::swing:
-			return hb::client::unlock_path::attack_cooldown;
-		case act::lock_kind::slide_then_frames:
-		case act::lock_kind::frames:
-			break;
-		}
-		return hb::client::unlock_path::animation_end;
+	case act::lock_kind::step_chain:
+		return hb::client::unlock_path::movement;
+	case act::lock_kind::turn_floor:
+		return hb::client::unlock_path::rotation;
+	case act::lock_kind::swing:
+		return hb::client::unlock_path::attack_cooldown;
+	case act::lock_kind::slide_then_frames:
+	case act::lock_kind::frames:
+		break;
 	}
-#endif
+	return hb::client::unlock_path::animation_end;
 }
+#endif
 
 void action_controller::reset()
 {

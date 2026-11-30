@@ -15,65 +15,62 @@ using json = nlohmann::json;
 
 namespace hb::client
 {
-	namespace
+	constexpr float tile_centre = 0.5f;
+
+	/// <summary>Returns the kit folder name for a map: the name lowercased, or empty when it holds anything but [a-z0-9_].</summary>
+	/// <remarks>The name comes from the server, so a path separator or ".." never reaches the filesystem.</remarks>
+	static std::string lowercase(std::string text)
 	{
-		constexpr float tile_centre = 0.5f;
-
-		/// <summary>Returns the kit folder name for a map: the name lowercased, or empty when it holds anything but [a-z0-9_].</summary>
-		/// <remarks>The name comes from the server, so a path separator or ".." never reaches the filesystem.</remarks>
-		std::string lowercase(std::string text)
+		for (char& c : text)
 		{
-			for (char& c : text)
-			{
-				c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-				if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_')
-					return {};
-			}
-			return text;
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_')
+				return {};
 		}
+		return text;
+	}
 
-		std::string kit_dir_of(const std::string& sprite_dir)
-		{
-			return sprite_dir + "/mapkit";
-		}
+	static std::string kit_dir_of(const std::string& sprite_dir)
+	{
+		return sprite_dir + "/mapkit";
+	}
 
-		bool read_json(const std::string& path, json& out)
+	static bool read_json(const std::string& path, json& out)
+	{
+		std::ifstream file(path);
+		if (!file.is_open())
 		{
-			std::ifstream file(path);
-			if (!file.is_open())
-			{
-				hb::logger::warn("parchment_kit: {} not found", path);
-				return false;
-			}
-			try
-			{
-				out = json::parse(file);
-				return true;
-			}
-			catch (const json::exception& e)
-			{
-				hb::logger::warn("parchment_kit: invalid {} ({})", path, e.what());
-				return false;
-			}
+			hb::logger::warn("parchment_kit: {} not found", path);
+			return false;
 		}
+		try
+		{
+			out = json::parse(file);
+			return true;
+		}
+		catch (const json::exception& e)
+		{
+			hb::logger::warn("parchment_kit: invalid {} ({})", path, e.what());
+			return false;
+		}
+	}
 
-		std::unique_ptr<hb::shared::render::ITexture> load_texture(hb::shared::render::IRenderer& renderer, const std::string& path)
+	static std::unique_ptr<hb::shared::render::ITexture> load_texture(hb::shared::render::IRenderer& renderer, const std::string& path)
+	{
+		std::unique_ptr<hb::shared::render::ITexture> texture(renderer.create_texture_from_file(path.c_str()));
+		if (!texture || texture->get_width() == 0 || texture->get_height() == 0)
 		{
-			std::unique_ptr<hb::shared::render::ITexture> texture(renderer.create_texture_from_file(path.c_str()));
-			if (!texture || texture->get_width() == 0 || texture->get_height() == 0)
-			{
-				hb::logger::warn("parchment_kit: cannot load {}", path);
-				return nullptr;
-			}
-			return texture;
+			hb::logger::warn("parchment_kit: cannot load {}", path);
+			return nullptr;
 		}
+		return texture;
+	}
 
-		void draw_full(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture* texture, int x, int y, int size, float alpha)
-		{
-			renderer.draw_texture_region(texture, 0.0f, 0.0f,
-				static_cast<float>(texture->get_width()), static_cast<float>(texture->get_height()),
-				static_cast<float>(x), static_cast<float>(y), static_cast<float>(size), static_cast<float>(size), alpha);
-		}
+	static void draw_full(hb::shared::render::IRenderer& renderer, hb::shared::render::ITexture* texture, int x, int y, int size, float alpha)
+	{
+		renderer.draw_texture_region(texture, 0.0f, 0.0f,
+			static_cast<float>(texture->get_width()), static_cast<float>(texture->get_height()),
+			static_cast<float>(x), static_cast<float>(y), static_cast<float>(size), static_cast<float>(size), alpha);
 	}
 
 	parchment_kit::parchment_kit() = default;

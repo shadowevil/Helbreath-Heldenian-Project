@@ -32,12 +32,9 @@ using namespace hb::client::config;
 namespace hb::client::action
 {
 
-namespace
-{
-	namespace motion_reject = hb::shared::action::motion_reject;
+namespace motion_reject = hb::shared::action::motion_reject;
 
-	constexpr float tile_px = 32.0f;
-}
+constexpr float tile_px = 32.0f;
 
 float correction_tiles(float offset_x, float offset_y)
 {

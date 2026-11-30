@@ -16,9 +16,6 @@
 #include "log.h"
 #include <string>
 
-namespace
-{
-
 // interface/front_end/splash_logo.png (HH-0107): the logo cut from the 1920x1080 splash art, its alpha box
 // (679,365)-(1241,716) plus 16 px of padding, the colour of the transparent edge bled outward so smooth
 // filtering leaves no white halo. Drawn over black at its place in the art, through the cover fit.
@@ -26,8 +23,6 @@ constexpr float art_width = 1920.0f;
 constexpr float art_height = 1080.0f;
 constexpr float logo_art_x = 663.0f;
 constexpr float logo_art_y = 349.0f;
-
-}
 
 Screen_Splash::Screen_Splash(CGame* game)
     : IGameScreen(game)

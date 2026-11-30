@@ -16,25 +16,22 @@ namespace hb::client
 namespace sock = hb::shared::net::socket;
 using asio::ip::tcp;
 
-namespace
-{
-	constexpr std::size_t max_queued_packets = 2000;      // the reader stops here until the main thread drains
-	constexpr std::size_t resume_queued_packets = 1000;   // and starts again here
-	constexpr std::size_t max_queued_writes = 5000;       // frames waiting for the socket; more is QueueFull
-	constexpr auto connect_retry_delay = std::chrono::milliseconds(50);
-	constexpr auto close_linger = std::chrono::milliseconds(1000);    // time a closing link gets to flush its sends
-	constexpr auto shutdown_wait = std::chrono::milliseconds(1500);   // longer than close_linger
-	constexpr std::size_t frame_header_size = 3;   // [key:1][size:2]
-	constexpr int max_close_drain_reads = 64;      // unread bytes a close reads off before closing
+constexpr std::size_t max_queued_packets = 2000;      // the reader stops here until the main thread drains
+constexpr std::size_t resume_queued_packets = 1000;   // and starts again here
+constexpr std::size_t max_queued_writes = 5000;       // frames waiting for the socket; more is QueueFull
+constexpr auto connect_retry_delay = std::chrono::milliseconds(50);
+constexpr auto close_linger = std::chrono::milliseconds(1000);    // time a closing link gets to flush its sends
+constexpr auto shutdown_wait = std::chrono::milliseconds(1500);   // longer than close_linger
+constexpr std::size_t frame_header_size = 3;   // [key:1][size:2]
+constexpr int max_close_drain_reads = 64;      // unread bytes a close reads off before closing
 
-	int read_error_code(const asio::error_code& ec)
+static int read_error_code(const asio::error_code& ec)
+{
+	if (ec == asio::error::eof || ec == asio::error::connection_reset || ec == asio::error::connection_aborted)
 	{
-		if (ec == asio::error::eof || ec == asio::error::connection_reset || ec == asio::error::connection_aborted)
-		{
-			return sock::Event::SocketClosed;
-		}
-		return sock::Event::SocketError;
+		return sock::Event::SocketClosed;
 	}
+	return sock::Event::SocketError;
 }
 
 /// <summary>A link's event queue, shared by the main thread (pop) and the network thread (push).</summary>

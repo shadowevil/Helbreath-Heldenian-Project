@@ -30,54 +30,54 @@ namespace render = hb::shared::render;
 using hb::client::kit_rect;
 using hb::shared::render::Color;
 
-namespace
+constexpr int dlg_w = 420;
+constexpr int dlg_h = 303;
+constexpr kit_rect tab_column{14, 42, 96, 247};
+constexpr kit_rect pane{116, 42, 290, 220};
+constexpr int tab_x = 20;
+constexpr int tab_y = 50;
+constexpr int tab_w = 84;
+constexpr int tab_h = 22;
+constexpr int tab_step = 26;
+constexpr int logout_y = 259;
+constexpr int restart_y = logout_y - tab_step;
+constexpr int head_x = pane.x + 10;
+constexpr int head_w = pane.w - 30;
+constexpr int label_x = pane.x + 14;
+constexpr int ctl_x = 248;
+constexpr int ctl_w = 140;
+constexpr int row_h = 19;
+constexpr int head_h = 16;
+constexpr int first_row_y = pane.y + 12;   // a row's y is its text's cap middle; controls sit 8 px above it
+constexpr int slider_x = ctl_x + 20;   // after the row's on/off box
+constexpr int slider_w = 116;          // 100 px of travel; the knob centre is 8 px in at volume 0
+constexpr int slider_knob_x = 8;
+constexpr int footer_y = 276;
+constexpr int footer_button_y = 266;
+constexpr int title_y = 22;   // the sprite title's cap top (measured, HH-0065)
+constexpr int list_rows = 8;
+
+// ---- Anti-aliasing row hints, broken into tooltip lines: the world's is Helbreath-SDL's (HB-0396); the UI's says
+// what the shader here covers (SFMLSprite pixel art drawn magnified, not text or draw_texture_region kit panels)
+constexpr const char* world_aa_hint = "How much the world's pixel edges are smoothed as it is scaled up.\n"
+	"0% keeps them crisp, 100% gives the softest look.";
+constexpr const char* ui_aa_hint = "Smooths the stepped edges of item icons and other pixel-art\n"
+	"sprites drawn scaled up. Text and panel frames are not affected.";
+constexpr int hint_mouse_gap_x = 12;   // the hint box's corner from the mouse, below and right of the cursor
+constexpr int hint_mouse_gap_y = 18;
+constexpr int hint_padding_x = 6;      // item_tooltip's own padding, for the edge clamp
+
+// ---- The keep-or-revert popup (mockup b2 panel 3), centred on the menu
+constexpr int popup_w = 315;
+constexpr int popup_h = 120;
+constexpr uint32_t confirm_ms = 15000;
+
+// ---- Text: the shared dialog text styles (d-046)
+namespace role = hb::client::dialog_text::role;
+using hb::client::dialog_text::draw;
+
+namespace hb::client::sys_menu_controls
 {
-	constexpr int dlg_w = 420;
-	constexpr int dlg_h = 303;
-	constexpr kit_rect tab_column{14, 42, 96, 247};
-	constexpr kit_rect pane{116, 42, 290, 220};
-	constexpr int tab_x = 20;
-	constexpr int tab_y = 50;
-	constexpr int tab_w = 84;
-	constexpr int tab_h = 22;
-	constexpr int tab_step = 26;
-	constexpr int logout_y = 259;
-	constexpr int restart_y = logout_y - tab_step;
-	constexpr int head_x = pane.x + 10;
-	constexpr int head_w = pane.w - 30;
-	constexpr int label_x = pane.x + 14;
-	constexpr int ctl_x = 248;
-	constexpr int ctl_w = 140;
-	constexpr int row_h = 19;
-	constexpr int head_h = 16;
-	constexpr int first_row_y = pane.y + 12;   // a row's y is its text's cap middle; controls sit 8 px above it
-	constexpr int slider_x = ctl_x + 20;   // after the row's on/off box
-	constexpr int slider_w = 116;          // 100 px of travel; the knob centre is 8 px in at volume 0
-	constexpr int slider_knob_x = 8;
-	constexpr int footer_y = 276;
-	constexpr int footer_button_y = 266;
-	constexpr int title_y = 22;   // the sprite title's cap top (measured, HH-0065)
-	constexpr int list_rows = 8;
-
-	// ---- Anti-aliasing row hints, broken into tooltip lines: the world's is Helbreath-SDL's (HB-0396); the UI's says
-	// what the shader here covers (SFMLSprite pixel art drawn magnified, not text or draw_texture_region kit panels)
-	constexpr const char* world_aa_hint = "How much the world's pixel edges are smoothed as it is scaled up.\n"
-		"0% keeps them crisp, 100% gives the softest look.";
-	constexpr const char* ui_aa_hint = "Smooths the stepped edges of item icons and other pixel-art\n"
-		"sprites drawn scaled up. Text and panel frames are not affected.";
-	constexpr int hint_mouse_gap_x = 12;   // the hint box's corner from the mouse, below and right of the cursor
-	constexpr int hint_mouse_gap_y = 18;
-	constexpr int hint_padding_x = 6;      // item_tooltip's own padding, for the edge clamp
-
-	// ---- The keep-or-revert popup (mockup b2 panel 3), centred on the menu
-	constexpr int popup_w = 315;
-	constexpr int popup_h = 120;
-	constexpr uint32_t confirm_ms = 15000;
-
-	// ---- Text: the shared dialog text styles (d-046)
-	namespace role = hb::client::dialog_text::role;
-	using hb::client::dialog_text::draw;
-
 	namespace control_id
 	{
 		enum type
@@ -93,117 +93,117 @@ namespace
 			revert,
 		};
 	}
+}
 
-	/// <summary>The display model in effect (the window's, which config_manager mirrors).</summary>
-	/// <tags>system menu, display</tags>
-	const render::display_settings& current_display()
+/// <summary>The display model in effect (the window's, which config_manager mirrors).</summary>
+/// <tags>system menu, display</tags>
+static const render::display_settings& current_display()
+{
+	return render::Window::get()->get_display_settings();
+}
+
+/// <summary>Applies a display change through the graphics protocol (nothing saved); false when the window had to fall back.</summary>
+/// <tags>system menu, display, apply</tags>
+static bool apply_to_window(const render::display_settings& settings)
+{
+	render::IWindow* window = render::Window::get();
+	if (!window)
+		return false;
+	const bool exact = window->apply_display_settings(settings);
+	if (hb::shared::input::get())
+		hb::shared::input::get()->set_window_active(true);
+	return exact;
+}
+
+/// <summary>Saves what took effect.</summary>
+/// <tags>system menu, display, save, resolution</tags>
+/// <remarks>The saved size stays unless the player picked another resolution: the window's size may be the start-up snap to a smaller desktop, which is for this session only. After a resolution change the size in effect is saved (a mode the monitor answered with a nearby size).</remarks>
+static void persist_display(const render::display_settings& requested, const render::display_settings& before)
+{
+	render::display_settings saved = current_display();
+	const bool resized = requested.width != before.width || requested.height != before.height;
+	if (!resized)
 	{
-		return render::Window::get()->get_display_settings();
+		const render::display_settings& config = config_manager::get().get_display_settings();
+		saved.width = config.width;
+		saved.height = config.height;
 	}
+	config_manager::get().set_display_settings(saved);
+}
 
-	/// <summary>Applies a display change through the graphics protocol (nothing saved); false when the window had to fall back.</summary>
-	/// <tags>system menu, display, apply</tags>
-	bool apply_to_window(const render::display_settings& settings)
+/// <summary>Applies a change that takes effect at once (VSync, window border) and saves it.</summary>
+/// <tags>system menu, display, vsync, border</tags>
+static void apply_display_now(const render::display_settings& request)
+{
+	const render::display_settings before = current_display();   // a copy: the apply replaces it
+	apply_to_window(request);
+	persist_display(request, before);
+}
+
+static const char* window_mode_text(render::window_mode::type mode)
+{
+	switch (mode)
 	{
-		render::IWindow* window = render::Window::get();
-		if (!window)
-			return false;
-		const bool exact = window->apply_display_settings(settings);
-		if (hb::shared::input::get())
-			hb::shared::input::get()->set_window_active(true);
-		return exact;
+	case render::window_mode::borderless_fullscreen: return "Borderless Fullscreen";
+	case render::window_mode::exclusive_fullscreen: return "Exclusive Fullscreen";
+	default: return "Windowed";
 	}
+}
 
-	/// <summary>Saves what took effect.</summary>
-	/// <tags>system menu, display, save, resolution</tags>
-	/// <remarks>The saved size stays unless the player picked another resolution: the window's size may be the start-up snap to a smaller desktop, which is for this session only. After a resolution change the size in effect is saved (a mode the monitor answered with a nearby size).</remarks>
-	void persist_display(const render::display_settings& requested, const render::display_settings& before)
-	{
-		render::display_settings saved = current_display();
-		const bool resized = requested.width != before.width || requested.height != before.height;
-		if (!resized)
-		{
-			const render::display_settings& config = config_manager::get().get_display_settings();
-			saved.width = config.width;
-			saved.height = config.height;
-		}
-		config_manager::get().set_display_settings(saved);
-	}
-
-	/// <summary>Applies a change that takes effect at once (VSync, window border) and saves it.</summary>
-	/// <tags>system menu, display, vsync, border</tags>
-	void apply_display_now(const render::display_settings& request)
-	{
-		const render::display_settings before = current_display();   // a copy: the apply replaces it
-		apply_to_window(request);
-		persist_display(request, before);
-	}
-
-	const char* window_mode_text(render::window_mode::type mode)
-	{
-		switch (mode)
-		{
-		case render::window_mode::borderless_fullscreen: return "Borderless Fullscreen";
-		case render::window_mode::exclusive_fullscreen: return "Exclusive Fullscreen";
-		default: return "Windowed";
-		}
-	}
-
-	std::string date_time_text()
-	{
-		const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-		std::tm local_time{};
+static std::string date_time_text()
+{
+	const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+	std::tm local_time{};
 #ifdef _WIN32
-		localtime_s(&local_time, &t);
+	localtime_s(&local_time, &t);
 #else
-		localtime_r(&t, &local_time);
+	localtime_r(&t, &local_time);
 #endif
-		const int hour12 = local_time.tm_hour % 12 == 0 ? 12 : local_time.tm_hour % 12;
-		return std::format("{:02}/{:02}/{:04} {}:{:02}:{:02} {}", local_time.tm_mon + 1, local_time.tm_mday,
-			local_time.tm_year + 1900, hour12, local_time.tm_min, local_time.tm_sec, local_time.tm_hour < 12 ? "AM" : "PM");
-	}
+	const int hour12 = local_time.tm_hour % 12 == 0 ? 12 : local_time.tm_hour % 12;
+	return std::format("{:02}/{:02}/{:04} {}:{:02}:{:02} {}", local_time.tm_mon + 1, local_time.tm_mday,
+		local_time.tm_year + 1900, hour12, local_time.tm_min, local_time.tm_sec, local_time.tm_hour < 12 ? "AM" : "PM");
+}
 
-	/// <summary>The server's clock as UTC HH:MM:SS, or "-" until the first time sync reply.</summary>
-	/// <tags>system menu, server time, clock</tags>
-	/// <remarks>HH-0137.</remarks>
-	std::string server_time_text(const hb::client::server_clock& clock)
-	{
-		if (!clock.has_sync()) return "-";
-		const std::time_t t = static_cast<std::time_t>(clock.now_server_unix_ms() / 1000);
-		std::tm utc_time{};
+/// <summary>The server's clock as UTC HH:MM:SS, or "-" until the first time sync reply.</summary>
+/// <tags>system menu, server time, clock</tags>
+/// <remarks>HH-0137.</remarks>
+static std::string server_time_text(const hb::client::server_clock& clock)
+{
+	if (!clock.has_sync()) return "-";
+	const std::time_t t = static_cast<std::time_t>(clock.now_server_unix_ms() / 1000);
+	std::tm utc_time{};
 #ifdef _WIN32
-		gmtime_s(&utc_time, &t);
+	gmtime_s(&utc_time, &t);
 #else
-		gmtime_r(&t, &utc_time);
+	gmtime_r(&t, &utc_time);
 #endif
-		return std::format("{:02}:{:02}:{:02} UTC", utc_time.tm_hour, utc_time.tm_min, utc_time.tm_sec);
-	}
+	return std::format("{:02}:{:02}:{:02} UTC", utc_time.tm_hour, utc_time.tm_min, utc_time.tm_sec);
+}
 
-	// The shared kit's helpers (menu_tab_kit.h): a hide or grey that leaves no stale click, and the small kit button
-	using hb::client::enable_control;
-	using hb::client::kit_button_handler;
-	using hb::client::show_control;
+// The shared kit's helpers (menu_tab_kit.h): a hide or grey that leaves no stale click, and the small kit button
+using hb::client::enable_control;
+using hb::client::kit_button_handler;
+using hb::client::show_control;
 
-	void play_click()
-	{
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-	}
+static void play_click()
+{
+	audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+}
 
-	// Where the pages' rows sit
-	hb::client::menu_layout page_layout()
-	{
-		hb::client::menu_layout layout;
-		layout.head_x = head_x;
-		layout.head_w = head_w;
-		layout.label_x = label_x;
-		layout.ctl_x = ctl_x;
-		layout.ctl_w = ctl_w;
-		layout.first_row_y = first_row_y;
-		layout.row_h = row_h;
-		layout.head_h = head_h;
-		layout.list_rows = list_rows;
-		return layout;
-	}
+// Where the pages' rows sit
+static hb::client::menu_layout page_layout()
+{
+	hb::client::menu_layout layout;
+	layout.head_x = head_x;
+	layout.head_w = head_w;
+	layout.label_x = label_x;
+	layout.ctl_x = ctl_x;
+	layout.ctl_w = ctl_w;
+	layout.first_row_y = first_row_y;
+	layout.row_h = row_h;
+	layout.head_h = head_h;
+	layout.list_rows = list_rows;
+	return layout;
 }
 
 DialogBox_SysMenu::DialogBox_SysMenu(CGame* game)
@@ -221,8 +221,8 @@ void DialogBox_SysMenu::build_controls()
 {
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
 	m_controls.set_click_sound(play_click);
-	m_frame = m_controls.add<cc::panel>(control_id::frame, cc::rect{0, 0, dlg_w, dlg_h});
-	m_main = m_frame->add<cc::panel>(control_id::main, cc::rect{0, 0, dlg_w, dlg_h});
+	m_frame = m_controls.add<cc::panel>(hb::client::sys_menu_controls::control_id::frame, cc::rect{0, 0, dlg_w, dlg_h});
+	m_main = m_frame->add<cc::panel>(hb::client::sys_menu_controls::control_id::main, cc::rect{0, 0, dlg_w, dlg_h});
 
 	// Tab column and pages (the shared kit): the active tab stays lit. Restart (when dead) sits above Log Out /
 	// Continue at the column's foot, so the tabs end above Restart
@@ -239,7 +239,7 @@ void DialogBox_SysMenu::build_controls()
 	geo.tab_bottom = restart_y;
 	m_tabs = std::make_unique<hb::client::menu_tab_kit>(kit, m_rows, m_main, geo, &m_alpha);
 
-	m_logout = m_main->add<cc::button>(control_id::logout, cc::rect{tab_x, logout_y, tab_w, tab_h});
+	m_logout = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::logout, cc::rect{tab_x, logout_y, tab_w, tab_h});
 	m_logout->set_render_handler(kit_button_handler(kit,
 		[this] { return std::string(m_game->on_game()->m_logout_count == -1 ? "Log Out" : "Continue"); }, nullptr, &m_alpha));
 	m_logout->set_on_click([this](int)
@@ -259,7 +259,7 @@ void DialogBox_SysMenu::build_controls()
 		}
 	});
 
-	m_restart = m_main->add<cc::button>(control_id::restart, cc::rect{tab_x, restart_y, tab_w, tab_h});
+	m_restart = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::restart, cc::rect{tab_x, restart_y, tab_w, tab_h});
 	m_restart->set_render_handler(kit_button_handler(kit, [] { return std::string("Restart"); }, nullptr, &m_alpha));
 	m_restart->set_on_click([this](int)
 	{
@@ -277,10 +277,10 @@ void DialogBox_SysMenu::build_controls()
 	m_tabs->finish();
 
 	// Footer: Revert and Apply while a display change is staged
-	m_revert = m_main->add<cc::button>(control_id::revert, cc::rect{dlg_w - 14 - 74 - 80, footer_button_y, 74, 20});
+	m_revert = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::revert, cc::rect{dlg_w - 14 - 74 - 80, footer_button_y, 74, 20});
 	m_revert->set_render_handler(kit_button_handler(kit, [] { return std::string("Revert"); }, nullptr, &m_alpha));
 	m_revert->set_on_click([this](int) { m_staged = current_display(); });
-	m_apply = m_main->add<cc::button>(control_id::apply, cc::rect{dlg_w - 14 - 74, footer_button_y, 74, 20});
+	m_apply = m_main->add<cc::button>(hb::client::sys_menu_controls::control_id::apply, cc::rect{dlg_w - 14 - 74, footer_button_y, 74, 20});
 	m_apply->set_render_handler(kit_button_handler(kit, [] { return std::string("Apply"); }, [] { return true; }, &m_alpha));
 	m_apply->set_on_click([this](int) { apply_pending(); });
 
@@ -290,7 +290,7 @@ void DialogBox_SysMenu::build_controls()
 void DialogBox_SysMenu::build_popup()
 {
 	const hb::client::panel_kit& kit = m_game->get_panel_kit();
-	m_popup = m_frame->add<cc::panel>(control_id::popup, cc::rect{(dlg_w - popup_w) / 2, (dlg_h - popup_h) / 2, popup_w, popup_h});
+	m_popup = m_frame->add<cc::panel>(hb::client::sys_menu_controls::control_id::popup, cc::rect{(dlg_w - popup_w) / 2, (dlg_h - popup_h) / 2, popup_w, popup_h});
 	m_popup->set_visible(false);
 	// A rivet-cornered notice with the question and the countdown; opaque whatever the transparency setting
 	m_popup->set_render_handler([this, &kit](const cc::control& c)
@@ -306,10 +306,10 @@ void DialogBox_SysMenu::build_popup()
 		draw(kit, "field_label", std::format("Reverting in {} seconds", (left_ms + 999) / 1000), cx, sb.y + 54,
 			hb::client::text_anchor::cap, role::label);
 	});
-	auto* keep = m_popup->add<cc::button>(control_id::keep, cc::rect{popup_w / 2 - 80, 84, 74, 20});
+	auto* keep = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::keep, cc::rect{popup_w / 2 - 80, 84, 74, 20});
 	keep->set_render_handler(kit_button_handler(kit, [] { return std::string("Keep"); }, [] { return true; }, nullptr));
 	keep->set_on_click([this](int) { keep_display(); });
-	auto* revert = m_popup->add<cc::button>(control_id::revert_popup, cc::rect{popup_w / 2 + 6, 84, 74, 20});
+	auto* revert = m_popup->add<cc::button>(hb::client::sys_menu_controls::control_id::revert_popup, cc::rect{popup_w / 2 + 6, 84, 74, 20});
 	revert->set_render_handler(kit_button_handler(kit, [] { return std::string("Revert"); }, nullptr, nullptr));
 	revert->set_on_click([this](int) { revert_display(); });
 }

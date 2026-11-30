@@ -83,6 +83,7 @@ bool LocalCacheManager::finalize_and_save(ConfigCacheType type)
 	{
 		file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
 		file.write(reinterpret_cast<const char*>(acc.data.data()), acc.data.size());
+		file.close();
 	}
 
 	if (!file)

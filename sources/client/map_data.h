@@ -50,7 +50,7 @@ public:
 	/// <summary>Attaches a floating chat message index to the live or dead owner with object_id, searching near (sX, sY) first.</summary>
 	bool set_chat_msg_owner(uint16_t object_id, short sX, short sY, int index);
 	/// <summary>Places a corpse (dead owner) of the named entity on the tile, first clearing any older corpse of the same name.</summary>
-	/// <returns>False when the tile is outside the map window; the named corpse is still cleared.</returns>
+	/// <returns>False when the object id is NpcMax or more (nothing changes), or when the tile is outside the map window (the named corpse is still cleared).</returns>
 	/// <tags>corpse, dead owner, map tiles</tags>
 	bool set_dead_owner(uint16_t object_id, short sX, short sY, short type, direction dir, const hb::shared::entity::PlayerAppearance& appearance, const hb::shared::entity::PlayerStatus& status, std::string& name, short npcConfigId = -1);
 	/// <summary>Places or moves an entity (player, NPC or corpse) on the tile map from a server update, or removes it when it left the view.</summary>
@@ -66,6 +66,8 @@ public:
 	/// <summary>Sets the tile's dynamic object (fire, clouds, fish, flags) with a random start frame; type 0 removes it, with a smoke burst for fire or a cloud end.</summary>
 	bool set_dynamic_object(short sX, short sY, uint16_t id, short type, bool is_event);
 	bool is_teleport_loc(short sX, short sY);
+	/// <summary>True when the map file forbids moving onto the tile, or the tile is outside the tile array.</summary>
+	bool is_move_blocked(int x, int y) const;
 	/// <summary>True when a unit can walk onto the tile: inside the window, not blocked, no live owner (a dying one is passable), no mineral, and no Wyvern, Fire Wyvern, Abaddon or Gate on or beside it.</summary>
 	bool get_is_locatable(short sX, short sY);
 	/// <summary>Stores a ground item on the tile and, when drop_effect is set and the item is not empty, plays the drop sound and footprint effects.</summary>

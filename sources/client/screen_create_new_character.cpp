@@ -41,9 +41,6 @@
 using namespace hb::shared::net;
 using namespace hb::shared::action;
 
-namespace
-{
-
 // interface/front_end/character_create.png (HH-0122), measured alpha bounds: the 1920x1080 backdrop at sheet
 // (0,0); the eight 48x33 strip buttons in two columns to its right, rows arrows, lit arrows, +/-, lit +/-
 constexpr float art_width = 1920.0f;
@@ -107,15 +104,18 @@ constexpr float help_pitch = 33.97f;
 // Kit buttons on the bottom borders
 constexpr float button_y0 = 946.24f;
 constexpr float button_y1 = 981.64f;
-struct art_span
+namespace hb::client::create_character_layout
 {
-	float x0, x1;
-};
-constexpr art_span warrior_x{412.37f, 564.95f};
-constexpr art_span magician_x{591.72f, 744.30f};
-constexpr art_span master_x{772.40f, 924.98f};
-constexpr art_span create_x{1098.67f, 1248.90f};
-constexpr art_span cancel_x{1343.78f, 1494.01f};
+	struct art_span
+	{
+		float x0, x1;
+	};
+}
+constexpr hb::client::create_character_layout::art_span warrior_x{412.37f, 564.95f};
+constexpr hb::client::create_character_layout::art_span magician_x{591.72f, 744.30f};
+constexpr hb::client::create_character_layout::art_span master_x{772.40f, 924.98f};
+constexpr hb::client::create_character_layout::art_span create_x{1098.67f, 1248.90f};
+constexpr hb::client::create_character_layout::art_span cancel_x{1343.78f, 1494.01f};
 
 // Text at the panels' scale (about 2.12 art px per old UI px, 1.8 per UI px now): the default face is 12 (SFML
 // size); a TextStyle size goes through the renderer's GDI adjustment (size - 2), hence the + 2. The help text is
@@ -124,19 +124,17 @@ constexpr float panel_scale = 2.116f / 1.8f;
 constexpr int label_font_size = static_cast<int>(12.0f * panel_scale + 0.5f) + 2;
 constexpr int help_font_size = 11 + 2;
 
-int px(float v)
+static int px(float v)
 {
 	return static_cast<int>(std::lround(v));
 }
 
-void wrap_step(int8_t& value, int delta, int lo, int hi)
+static void wrap_step(int8_t& value, int delta, int lo, int hi)
 {
 	int v = value + delta;
 	if (v < lo) v = hi;
 	if (v > hi) v = lo;
 	value = static_cast<int8_t>(v);
-}
-
 }
 
 Screen_CreateNewCharacter::Screen_CreateNewCharacter(CGame* game)

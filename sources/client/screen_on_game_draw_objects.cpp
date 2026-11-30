@@ -151,8 +151,8 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				m_game->m_entity_state.m_dir = direction{}; m_game->m_entity_state.m_frame = 0;
 				m_game->m_entity_state.m_effect_type = m_game->m_entity_state.m_effect_frame = m_game->m_entity_state.m_chat_index = 0;
 				m_game->m_entity_state.m_name.fill('\0');
-				if ((indexX < mapMinX) || (indexX > mapMaxX) ||
-					(indexY < mapMinY) || (indexY > mapMaxY))
+				if ((indexX < mapMinX) || (indexX >= mapMaxX) ||
+					(indexY < mapMinY) || (indexY >= mapMaxY))
 				{
 					item_id = 0;
 					ret = false;
@@ -183,9 +183,9 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					ret = true;
 				}
 
-				if ((ret == true) && (item_id != 0) && m_game->m_item_config_list[item_id] != 0)
+				if (const CItem* ground_config = ret ? hb::client::get_item_config(m_game, item_id) : nullptr)
 				{
-					auto ground_draw = hb::client::get_item_draw(m_game, m_game->m_item_config_list[item_id]->m_display_id, item_atlas::ground, m_game->m_item_config_list[item_id]->sprite_is_female());
+					auto ground_draw = hb::client::get_item_draw(m_game, ground_config->m_display_id, item_atlas::ground, ground_config->sprite_is_female());
 
 					auto rect = ground_draw.sprite->GetFrameRect(ground_draw.frame);
 					int cx = ix + (TILE_SIZE - rect.width) / 2 - (TILE_SIZE / 2);
@@ -248,8 +248,8 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 				m_game->m_entity_state.m_effect_type = m_game->m_entity_state.m_effect_frame = m_game->m_entity_state.m_chat_index = 0;
 				m_game->m_entity_state.m_name.fill('\0');
 
-				if ((indexX < mapMinX) || (indexX > mapMaxX) ||
-					(indexY < mapMinY) || (indexY > mapMaxY))
+				if ((indexX < mapMinX) || (indexX >= mapMaxX) ||
+					(indexY < mapMinY) || (indexY >= mapMaxY))
 				{
 					item_id = 0;
 					ret = false;

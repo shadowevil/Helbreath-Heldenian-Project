@@ -10,26 +10,26 @@
 
 namespace hb::client
 {
-	namespace
-	{
-		constexpr float window_pixels = 170.0f;   // level pixels shown along the long side: the native size of level 03
-		constexpr float tile_centre = 0.5f;
+	constexpr float window_pixels = 170.0f;   // level pixels shown along the long side: the native size of level 03
+	constexpr float tile_centre = 0.5f;
 
+	namespace minimap_geometry
+	{
 		struct span
 		{
 			int first;
 			int count;
 			float lead_in;  // source pixels between the first whole pixel and the true start
 		};
+	}
 
-		/// <summary>Returns the whole source pixels covering [start, start + length), kept inside the level.</summary>
-		/// <remarks>The destination is pulled back by the lead-in and clipped, so the view slides by sub-pixel steps.</remarks>
-		span cover_span(float start, float length, int level_extent)
-		{
-			const int first = std::clamp(static_cast<int>(std::floor(start)), 0, level_extent);
-			const int last = std::clamp(static_cast<int>(std::ceil(start + length)), first, level_extent);
-			return span{first, last - first, start - static_cast<float>(first)};
-		}
+	/// <summary>Returns the whole source pixels covering [start, start + length), kept inside the level.</summary>
+	/// <remarks>The destination is pulled back by the lead-in and clipped, so the view slides by sub-pixel steps.</remarks>
+	static minimap_geometry::span cover_span(float start, float length, int level_extent)
+	{
+		const int first = std::clamp(static_cast<int>(std::floor(start)), 0, level_extent);
+		const int last = std::clamp(static_cast<int>(std::ceil(start + length)), first, level_extent);
+		return minimap_geometry::span{first, last - first, start - static_cast<float>(first)};
 	}
 
 	minimap::minimap() = default;
@@ -111,8 +111,8 @@ namespace hb::client
 			return;
 
 		const auto& texture = m_levels[v.level];
-		const span span_x = cover_span(v.source_x, v.window_w, texture->get_width());
-		const span span_y = cover_span(v.source_y, v.window_h, texture->get_height());
+		const minimap_geometry::span span_x = cover_span(v.source_x, v.window_w, texture->get_width());
+		const minimap_geometry::span span_y = cover_span(v.source_y, v.window_h, texture->get_height());
 		if (span_x.count <= 0 || span_y.count <= 0)
 			return;
 

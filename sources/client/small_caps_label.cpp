@@ -9,20 +9,15 @@
 #include <cstddef>
 #include <utility>
 
-namespace
-{
-
 constexpr int pad_px = 2;   // baked texels around the ink
 
 namespace render = hb::shared::render;
 
 /// <summary>Snaps a UI position to a whole window pixel so the baked texels land 1:1.</summary>
-float snap(float value, float scale)
+static float snap(float value, float scale)
 {
 	return std::round(value * scale) / scale;
 }
-
-} // namespace
 
 namespace hb::client
 {

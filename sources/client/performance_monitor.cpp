@@ -12,65 +12,65 @@
 #include <cstring>
 #include <format>
 
-namespace
-{
-	// The top status bar (and its FRAME breakdown) keeps the thin regular Tahoma, without the UI's 0.5 px faux bold
-	// (user, 2026-11-27: "The top bar can remain the thin tahoma font"). Drawn as runs in that face at the size the
-	// bundled font drew it (the TTF size less 2, GDI to FreeType), placed as draw_text / draw_text_aligned placed it.
-	constexpr const char* status_face_path = hb::shared::text::bundled_font_path;
+// The top status bar (and its FRAME breakdown) keeps the thin regular Tahoma, without the UI's 0.5 px faux bold
+// (user, 2026-11-27: "The top bar can remain the thin tahoma font"). Drawn as runs in that face at the size the
+// bundled font drew it (the TTF size less 2, GDI to FreeType), placed as draw_text / draw_text_aligned placed it.
+constexpr const char* status_face_path = hb::shared::text::bundled_font_path;
 
+namespace hb::client::performance_text
+{
 	struct status_font
 	{
 		hb::shared::text::ITextRenderer* renderer = nullptr;
 		hb::shared::text::text_run run;
 	};
+}
 
-	status_font get_status_font(int font_size)
-	{
-		static int face = -2;   // -2 = not loaded yet
-		hb::shared::text::ITextRenderer* renderer = hb::shared::text::GetTextRenderer();
-		if (!renderer)
-			return {};
-		if (face == -2)
-			face = renderer->load_face(status_face_path);
-		if (face < 0)
-			return {};
-		return {renderer, {face, font_size > 2 ? font_size - 2 : font_size, 0.0f}};
-	}
+static hb::client::performance_text::status_font get_status_font(int font_size)
+{
+	static int face = -2;   // -2 = not loaded yet
+	hb::shared::text::ITextRenderer* renderer = hb::shared::text::GetTextRenderer();
+	if (!renderer)
+		return {};
+	if (face == -2)
+		face = renderer->load_face(status_face_path);
+	if (face < 0)
+		return {};
+	return {renderer, {face, font_size > 2 ? font_size - 2 : font_size, 0.0f}};
+}
 
-	int status_text_width(const char* text, int font_size)
-	{
-		const status_font f = get_status_font(font_size);
-		if (!f.renderer)
-			return 0;
-		const hb::shared::text::ink_box ink = f.renderer->measure_run(text, f.run);
-		return static_cast<int>(ink.right - ink.left);
-	}
+static int status_text_width(const char* text, int font_size)
+{
+	const hb::client::performance_text::status_font f = get_status_font(font_size);
+	if (!f.renderer)
+		return 0;
+	const hb::shared::text::ink_box ink = f.renderer->measure_run(text, f.run);
+	return static_cast<int>(ink.right - ink.left);
+}
 
-	// Opaque text with an optional black drop shadow +1 px right and down (d-034), its line box's top-left at (x, y)
-	void draw_status_text(int x, int y, const char* text, hb::shared::render::Color color, bool shadow, int font_size)
-	{
-		const status_font f = get_status_font(font_size);
-		if (!f.renderer)
-			return;
-		color.a = 255;
-		if (shadow)
-			f.renderer->draw_run(static_cast<float>(x), static_cast<float>(y), 1, 1, text, f.run, hb::shared::render::Color::Black());
-		f.renderer->draw_run(static_cast<float>(x), static_cast<float>(y), 0, 0, text, f.run, color);
-	}
+// Opaque text with an optional black drop shadow +1 px right and down (d-034), its line box's top-left at (x, y)
+static void draw_status_text(int x, int y, const char* text, hb::shared::render::Color color, bool shadow, int font_size)
+{
+	const hb::client::performance_text::status_font f = get_status_font(font_size);
+	if (!f.renderer)
+		return;
+	color.a = 255;
+	if (shadow)
+		f.renderer->draw_run(static_cast<float>(x), static_cast<float>(y), 1, 1, text, f.run, hb::shared::render::Color::Black());
+	f.renderer->draw_run(static_cast<float>(x), static_cast<float>(y), 0, 0, text, f.run, color);
+}
 
-	// The ink left-aligned at x and centred vertically in y..y + height, as draw_text_aligned(MiddleLeft) placed it
-	void draw_status_text_middle_left(int x, int y, int height, const char* text, const hb::shared::render::Color& color,
-		int font_size)
-	{
-		const status_font f = get_status_font(font_size);
-		if (!f.renderer)
-			return;
-		const hb::shared::text::ink_box ink = f.renderer->measure_run(text, f.run);
-		const float draw_x = static_cast<float>(x) - ink.left;
-		const float draw_y = static_cast<float>(y) + (static_cast<float>(height) - (ink.bottom - ink.top)) / 2.0f - ink.top;
-		draw_status_text(static_cast<int>(draw_x + 0.5f), static_cast<int>(draw_y + 0.5f), text, color, true, font_size);
-	}
+// The ink left-aligned at x and centred vertically in y..y + height, as draw_text_aligned(MiddleLeft) placed it
+static void draw_status_text_middle_left(int x, int y, int height, const char* text, const hb::shared::render::Color& color,
+	int font_size)
+{
+	const hb::client::performance_text::status_font f = get_status_font(font_size);
+	if (!f.renderer)
+		return;
+	const hb::shared::text::ink_box ink = f.renderer->measure_run(text, f.run);
+	const float draw_x = static_cast<float>(x) - ink.left;
+	const float draw_y = static_cast<float>(y) + (static_cast<float>(height) - (ink.bottom - ink.top)) / 2.0f - ink.top;
+	draw_status_text(static_cast<int>(draw_x + 0.5f), static_cast<int>(draw_y + 0.5f), text, color, true, font_size);
 }
 
 // ============================================================================

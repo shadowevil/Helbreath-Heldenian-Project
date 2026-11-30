@@ -13,37 +13,37 @@
 class CGame;
 using hb::shared::direction::direction;
 
-// One entity update, from one EntityUpdates entry (HH-0207). entity_updates_handler only fills it; apply_entity_event
-// holds every side effect.
-struct entity_event
-{
-	enum class kind
-	{
-		motion,      // event_type is a Type::* value (stop, move, attack, damage, ...)
-		appear,      // entity enters view
-		leave,       // entity leaves view
-	};
-
-	kind what = kind::motion;
-	uint16_t event_type = 0;
-	uint16_t object_id = 0;
-	short map_x = -1;
-	short map_y = -1;
-	short owner_type = 0;
-	short npc_config_id = -1;
-	int value1 = 0;
-	short value2 = 0;
-	short value3 = 0;
-	uint8_t damage_flags = 0; // hb::shared::action::damage_flag of a damage, damage_move or dying event
-	int location = 0;
-	direction dir = direction{};
-	std::string name;
-	hb::shared::entity::PlayerAppearance appearance;
-	hb::shared::entity::PlayerStatus status;
-};
-
 namespace hb::client
 {
+	// One entity update, from one EntityUpdates entry (HH-0207). entity_updates_handler only fills it; apply_entity_event
+	// holds every side effect.
+	struct entity_event
+	{
+		enum class kind
+		{
+			motion,      // event_type is a Type::* value (stop, move, attack, damage, ...)
+			appear,      // entity enters view
+			leave,       // entity leaves view
+		};
+
+		kind what = kind::motion;
+		uint16_t event_type = 0;
+		uint16_t object_id = 0;
+		short map_x = -1;
+		short map_y = -1;
+		short owner_type = 0;
+		short npc_config_id = -1;
+		int value1 = 0;
+		short value2 = 0;
+		short value3 = 0;
+		uint8_t damage_flags = 0; // hb::shared::action::damage_flag of a damage, damage_move or dying event
+		int location = 0;
+		direction dir = direction{};
+		std::string name;
+		hb::shared::entity::PlayerAppearance appearance;
+		hb::shared::entity::PlayerStatus status;
+	};
+
 	/// <summary>Decodes an EntityUpdates frame and applies each entry as an entity event: a body places or creates the whole entity, a bodiless entry updates one the client holds.</summary>
 	/// <tags>entity updates, protocol, decode, map owner, test hooks</tags>
 	/// <remarks>A refused frame is dropped whole. The test hooks (Debug) can hold a frame back or apply an entry as if its entity were unheld (HH-0247, HH-0248).</remarks>

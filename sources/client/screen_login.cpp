@@ -30,9 +30,6 @@
 
 using namespace hb::shared::net;
 
-namespace
-{
-
 // interface/front_end/login_screen.png (HH-0089): the user's sheet, the 1920x1080 backdrop at the top and, below
 // it, the login plate (measured from the file: x 10-607, y 1093-1426). The plate is the original 332x184 panel
 // at 1.8x, drawn where the original drew it, UI (99,182) = art (418,328); everything on it is laid out in the
@@ -62,18 +59,21 @@ constexpr int glow_dilate_art = 2;       // a thin core, so the halo is mostly t
 constexpr float glow_blur_art = 6.0f;
 constexpr float glow_intensity = 0.9f;   // the additive halo's strength
 
-struct label_spec
+namespace hb::client::login_screen_layout
 {
-	const char* text;
-	float x;   // panel px: the anchor on the baseline
-	float y;
-	hb::client::small_caps_label::anchor where;
-	float cap_px;   // art px
-	bool glows;
-};
+	struct label_spec
+	{
+		const char* text;
+		float x;   // panel px: the anchor on the baseline
+		float y;
+		hb::client::small_caps_label::anchor where;
+		float cap_px;   // art px
+		bool glows;
+	};
+}
 
 using anchor = hb::client::small_caps_label::anchor;
-constexpr std::array<label_spec, 5> labels{{
+constexpr std::array<hb::client::login_screen_layout::label_spec, 5> labels{{
 	{"Log In", 162.0f, 21.0f, anchor::centre, 30.0f, false},
 	{"Account", 126.0f, 50.5f, anchor::right, 24.0f, false},
 	{"Password", 126.0f, 75.0f, anchor::right, 24.0f, false},
@@ -110,8 +110,6 @@ constexpr std::array<const char*, 3> help_lines{
 	"If you don't have any account,",
 	"log in after creating new account.",
 };
-
-} // namespace
 
 Screen_Login::Screen_Login(CGame* game)
     : IGameScreen(game)

@@ -24,10 +24,7 @@ hb::shared::geometry::GamePoint world_mouse()
 	return mouse;
 }
 
-namespace
-{
-	int wheel_total = 0;   // wheel deltas of the presented frames so far (commit_mouse_wheel)
-}
+static int wheel_total = 0;   // wheel deltas of the presented frames so far (commit_mouse_wheel)
 
 void commit_mouse_wheel()
 {

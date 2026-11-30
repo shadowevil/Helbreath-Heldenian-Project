@@ -568,12 +568,10 @@ void DialogBoxManager::set_enabled(int box_id, bool enabled)
 // Input handlers (no mouse params — read from hb::shared::input)
 // ============================================================
 
-namespace {
-
 /// <summary>True when the mouse is over the dialog, in UI units; inclusive counts the edges (mouse down), else strictly inside.</summary>
 /// <tags>dialog manager, mouse, hit test</tags>
 /// <remarks>Every dialog draws in UI units; the HUD panel's rect spans the window's width.</remarks>
-bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
+static bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
 {
 	if (!dlg->is_hit_testable())
 		return false;
@@ -585,8 +583,6 @@ bool mouse_over_dialog(const IDialogBox* dlg, bool inclusive)
 	return mouse_x > dlg->m_x && mouse_x < dlg->m_x + dlg->m_size_x &&
 		mouse_y > dlg->m_y && mouse_y < dlg->m_y + dlg->m_size_y;
 }
-
-} // namespace
 
 int DialogBoxManager::dialog_at_mouse() const
 {

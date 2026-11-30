@@ -33,73 +33,70 @@ using hb::shared::render::Color;
 
 namespace hb::client
 {
-	namespace
+	/// <summary>Floor division matching Python's // (and ceil_div, its ceil counterpart), for negative numerators too.</summary>
+	/// <remarks>The kit's reference composer, compose.py, uses these semantics.</remarks>
+	static int floor_div(int a, int b)
 	{
-		/// <summary>Floor division matching Python's // (and ceil_div, its ceil counterpart), for negative numerators too.</summary>
-		/// <remarks>The kit's reference composer, compose.py, uses these semantics.</remarks>
-		int floor_div(int a, int b)
-		{
-			int q = a / b;
-			if ((a % b != 0) && ((a < 0) != (b < 0)))
-				q--;
-			return q;
-		}
+		int q = a / b;
+		if ((a % b != 0) && ((a < 0) != (b < 0)))
+			q--;
+		return q;
+	}
 
-		int ceil_div(int a, int b)
-		{
-			return -floor_div(-a, b);
-		}
+	static int ceil_div(int a, int b)
+	{
+		return -floor_div(-a, b);
+	}
 
-		int positive_mod(int a, int b)
-		{
-			return ((a % b) + b) % b;
-		}
+	static int positive_mod(int a, int b)
+	{
+		return ((a % b) + b) % b;
+	}
 
-		/// <summary>Reads an [r, g, b] colour, each channel 0..255; a value outside the range is a bad kit and throws rather than wrapping.</summary>
-		Color color_of(const json& value)
+	/// <summary>Reads an [r, g, b] colour, each channel 0..255; a value outside the range is a bad kit and throws rather than wrapping.</summary>
+	static Color color_of(const json& value)
+	{
+		uint8_t c[3] = {};
+		for (std::size_t i = 0; i < 3; i++)
 		{
-			uint8_t c[3] = {};
-			for (std::size_t i = 0; i < 3; i++)
-			{
-				const int v = value.at(i).get<int>();
-				if (v < 0 || v > 255)
-					throw std::runtime_error("colour channel out of range: " + std::to_string(v));
-				c[i] = static_cast<uint8_t>(v);
-			}
-			return Color(c[0], c[1], c[2]);
+			const int v = value.at(i).get<int>();
+			if (v < 0 || v > 255)
+				throw std::runtime_error("colour channel out of range: " + std::to_string(v));
+			c[i] = static_cast<uint8_t>(v);
 		}
+		return Color(c[0], c[1], c[2]);
+	}
 
-		Color scaled(const Color& c, float k)
+	static Color scaled(const Color& c, float k)
+	{
+		return Color(static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k));
+	}
+
+	/// <summary>Calls fn(word) for each space-separated word, as views into text (no allocation).</summary>
+	template <typename F>
+	static void for_each_word(std::string_view text, F&& fn)
+	{
+		std::size_t i = 0;
+		while (i < text.size())
 		{
-			return Color(static_cast<uint8_t>(c.r * k), static_cast<uint8_t>(c.g * k), static_cast<uint8_t>(c.b * k));
+			while (i < text.size() && text[i] == ' ')
+				i++;
+			std::size_t j = i;
+			while (j < text.size() && text[j] != ' ')
+				j++;
+			if (j > i)
+				fn(text.substr(i, j - i));
+			i = j;
 		}
+	}
 
-		/// <summary>Calls fn(word) for each space-separated word, as views into text (no allocation).</summary>
-		template <typename F>
-		void for_each_word(std::string_view text, F&& fn)
-		{
-			std::size_t i = 0;
-			while (i < text.size())
-			{
-				while (i < text.size() && text[i] == ' ')
-					i++;
-				std::size_t j = i;
-				while (j < text.size() && text[j] != ' ')
-					j++;
-				if (j > i)
-					fn(text.substr(i, j - i));
-				i = j;
-			}
-		}
+	constexpr kit_point dialog_sizes[] = {{297, 376}, {364, 162}, {331, 303}};
 
-		constexpr kit_point dialog_sizes[] = {{297, 376}, {364, 162}, {331, 303}};
-
-		/// <summary>Returns a button's rect at position: the style's size, or from the text where the style leaves it 0.</summary>
-		kit_rect button_rect(const panel_kit& kit, const button_style& s, std::string_view text, kit_point position)
-		{
-			const int w = s.w > 0 ? s.w : kit.text_width(s.recipe, text) + 2 * s.auto_pad;
-			return {position.x, position.y, w, s.h > 0 ? s.h : 20};
-		}
+	/// <summary>Returns a button's rect at position: the style's size, or from the text where the style leaves it 0.</summary>
+	static kit_rect button_rect(const panel_kit& kit, const button_style& s, std::string_view text, kit_point position)
+	{
+		const int w = s.w > 0 ? s.w : kit.text_width(s.recipe, text) + 2 * s.auto_pad;
+		return {position.x, position.y, w, s.h > 0 ? s.h : 20};
 	}
 
 	struct panel_kit::kit_data

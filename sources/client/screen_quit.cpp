@@ -16,9 +16,6 @@
 
 namespace MouseButton = hb::shared::input::MouseButton;
 
-namespace
-{
-
 // The sheet (HH-0103): the 1920x1080 backdrop maps as art_x = 240 + ui_x * 1.8, art_y = ui_y * 1.8. The message
 // panel is 802x265 art px, centred where the original 356x102 panel sat, UI (335,183): its middle (513,234).
 constexpr float art_width = 1920.0f;
@@ -38,19 +35,20 @@ constexpr float tracking_art_px = 1.2f;
 constexpr float shadow_art_px = 2.0f;
 constexpr int pad_px = 2;
 
-struct line_spec
+namespace hb::client::quit_screen_layout
 {
-	const char* text;
-	float baseline;   // art px below the panel's middle
-};
-constexpr std::array<line_spec, 4> message{{
+	struct line_spec
+	{
+		const char* text;
+		float baseline;   // art px below the panel's middle
+	};
+}
+constexpr std::array<hb::client::quit_screen_layout::line_spec, 4> message{{
 	{"Thank you for playing Helbreath.", -54.0f},
 	{"Please visit our homepage board for", -20.0f},
 	{"bug report or question about game.", 14.0f},
 	{"www.helbreathusa.com", 83.0f},
 }};
-
-}
 
 void exit_backdrop::load(CGame* game)
 {

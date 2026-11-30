@@ -53,150 +53,147 @@
 
 namespace hb::client
 {
-	namespace
+	constexpr std::size_t max_line_bytes = 64 * 1024;        // a request line longer than this drops the client
+	constexpr std::size_t max_read_per_poll = 256 * 1024;    // bounds the work one update spends reading
+	constexpr std::size_t max_outbound_bytes = 4 * 1024 * 1024; // a client that stops reading is dropped
+	constexpr std::size_t max_deferred = 16;
+	constexpr std::size_t max_screenshot_name = 96;
+	constexpr std::uintmax_t screenshot_folder_cap = 20ull * 1024 * 1024; // d-028: SDL's 20 MB default
+	constexpr auto screenshot_deadline = std::chrono::seconds(10); // no presented frame by then = an error
+	constexpr char temp_prefix = '~'; // outside the name whitelist, so it never meets a real name
+	constexpr int max_json_depth = 32;  // deeper values are refused: copy and dump of json recurse
+
+	// UTF-8 for logs and replies; path::string() throws on Windows for names outside the code page
+	static std::string path_utf8(const std::filesystem::path& path)
 	{
-		constexpr std::size_t max_line_bytes = 64 * 1024;        // a request line longer than this drops the client
-		constexpr std::size_t max_read_per_poll = 256 * 1024;    // bounds the work one update spends reading
-		constexpr std::size_t max_outbound_bytes = 4 * 1024 * 1024; // a client that stops reading is dropped
-		constexpr std::size_t max_deferred = 16;
-		constexpr std::size_t max_screenshot_name = 96;
-		constexpr std::uintmax_t screenshot_folder_cap = 20ull * 1024 * 1024; // d-028: SDL's 20 MB default
-		constexpr auto screenshot_deadline = std::chrono::seconds(10); // no presented frame by then = an error
-		constexpr char temp_prefix = '~'; // outside the name whitelist, so it never meets a real name
-		constexpr int max_json_depth = 32;  // deeper values are refused: copy and dump of json recurse
+		const std::u8string text = path.u8string();
+		return std::string(reinterpret_cast<const char*>(text.data()), text.size());
+	}
 
-		// UTF-8 for logs and replies; path::string() throws on Windows for names outside the code page
-		std::string path_utf8(const std::filesystem::path& path)
-		{
-			const std::u8string text = path.u8string();
-			return std::string(reinterpret_cast<const char*>(text.data()), text.size());
-		}
+	static bool is_temp_name(const std::filesystem::path& path)
+	{
+		const auto& name = path.filename().native(); // wide on Windows, narrow elsewhere; no conversion
+		return !name.empty() && name.front() == temp_prefix;
+	}
 
-		bool is_temp_name(const std::filesystem::path& path)
+	// The repo root is the first ancestor holding both sources/ and staged/, searched from the executable's
+	// folder (game/client in a dev tree), then from the working directory; else <cwd>/build/screenshots
+	static std::filesystem::path resolve_screenshot_dir()
+	{
+		std::error_code ec;
+		const std::filesystem::path cwd = std::filesystem::current_path(ec);
+		const std::string exe = hb::updater::get_exe_path();
+		const std::array<std::filesystem::path, 2> starts = {
+			exe.empty() ? std::filesystem::path{} : std::filesystem::path(exe).parent_path(), cwd};
+		for (const std::filesystem::path& start : starts)
 		{
-			const auto& name = path.filename().native(); // wide on Windows, narrow elsewhere; no conversion
-			return !name.empty() && name.front() == temp_prefix;
-		}
-
-		// The repo root is the first ancestor holding both sources/ and staged/, searched from the executable's
-		// folder (game/client in a dev tree), then from the working directory; else <cwd>/build/screenshots
-		std::filesystem::path resolve_screenshot_dir()
-		{
-			std::error_code ec;
-			const std::filesystem::path cwd = std::filesystem::current_path(ec);
-			const std::string exe = hb::updater::get_exe_path();
-			const std::array<std::filesystem::path, 2> starts = {
-				exe.empty() ? std::filesystem::path{} : std::filesystem::path(exe).parent_path(), cwd};
-			for (const std::filesystem::path& start : starts)
+			for (std::filesystem::path dir = start; !dir.empty(); dir = dir.parent_path())
 			{
-				for (std::filesystem::path dir = start; !dir.empty(); dir = dir.parent_path())
+				if (std::filesystem::is_directory(dir / "sources", ec) && std::filesystem::is_directory(dir / "staged", ec))
 				{
-					if (std::filesystem::is_directory(dir / "sources", ec) && std::filesystem::is_directory(dir / "staged", ec))
-					{
-						return dir / "build" / "screenshots";
-					}
-					if (dir == dir.parent_path())
-					{
-						break;
-					}
+					return dir / "build" / "screenshots";
+				}
+				if (dir == dir.parent_path())
+				{
+					break;
 				}
 			}
-			return cwd / "build" / "screenshots";
 		}
+		return cwd / "build" / "screenshots";
+	}
 
-		constexpr bool is_ascii_alnum(char c)
-		{
-			return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-		}
+	static constexpr bool is_ascii_alnum(char c)
+	{
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+	}
 
-		bool is_reserved_device_name(std::string_view stem)
+	static bool is_reserved_device_name(std::string_view stem)
+	{
+		// Windows refuses these as file names whatever the extension
+		constexpr std::array<std::string_view, 4> plain = {"con", "prn", "aux", "nul"};
+		std::string lower(stem);
+		std::transform(lower.begin(), lower.end(), lower.begin(),
+			[](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; });
+		if (std::find(plain.begin(), plain.end(), lower) != plain.end())
 		{
-			// Windows refuses these as file names whatever the extension
-			constexpr std::array<std::string_view, 4> plain = {"con", "prn", "aux", "nul"};
-			std::string lower(stem);
-			std::transform(lower.begin(), lower.end(), lower.begin(),
-				[](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; });
-			if (std::find(plain.begin(), plain.end(), lower) != plain.end())
-			{
-				return true;
-			}
-			return lower.size() == 4 && (lower.starts_with("com") || lower.starts_with("lpt")) && lower[3] >= '1' && lower[3] <= '9';
-		}
-
-		// A bare file name: [A-Za-z0-9._-] only, ends in .png, no leading dot, no "..", no device name
-		bool valid_screenshot_name(std::string_view name)
-		{
-			constexpr std::string_view extension = ".png";
-			if (name.size() <= extension.size() || name.size() > max_screenshot_name || name.front() == '.'
-				|| !name.ends_with(extension) || name.find("..") != std::string_view::npos)
-			{
-				return false;
-			}
-			const bool allowed = std::all_of(name.begin(), name.end(), [](char c)
-			{
-				return is_ascii_alnum(c) || c == '.' || c == '_' || c == '-';
-			});
-			return allowed && !is_reserved_device_name(name.substr(0, name.find('.')));
-		}
-
-		// Width and height from the PNG signature and IHDR chunk; false if the file is not a PNG
-		bool read_png_size(const std::filesystem::path& path, std::uint32_t& width, std::uint32_t& height)
-		{
-			std::array<unsigned char, 24> header{};
-			std::ifstream file(path, std::ios::binary);
-			if (!file.read(reinterpret_cast<char*>(header.data()), header.size()))
-			{
-				return false;
-			}
-			constexpr std::array<unsigned char, 8> signature = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-			if (!std::equal(signature.begin(), signature.end(), header.begin())
-				|| header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R')
-			{
-				return false;
-			}
-			const auto be32 = [&header](std::size_t at)
-			{
-				return (std::uint32_t{header[at]} << 24) | (std::uint32_t{header[at + 1]} << 16)
-					| (std::uint32_t{header[at + 2]} << 8) | std::uint32_t{header[at + 3]};
-			};
-			width = be32(16);
-			height = be32(20);
 			return true;
 		}
+		return lower.size() == 4 && (lower.starts_with("com") || lower.starts_with("lpt")) && lower[3] >= '1' && lower[3] <= '9';
+	}
 
-		agent_bridge::json screen_id_or_null(const IGameScreen* screen)
+	// A bare file name: [A-Za-z0-9._-] only, ends in .png, no leading dot, no "..", no device name
+	static bool valid_screenshot_name(std::string_view name)
+	{
+		constexpr std::string_view extension = ".png";
+		if (name.size() <= extension.size() || name.size() > max_screenshot_name || name.front() == '.'
+			|| !name.ends_with(extension) || name.find("..") != std::string_view::npos)
 		{
-			if (screen == nullptr || screen->get_type_id() == nullptr)
-			{
-				return nullptr;
-			}
-			return screen->get_type_id();
+			return false;
 		}
+		const bool allowed = std::all_of(name.begin(), name.end(), [](char c)
+		{
+			return is_ascii_alnum(c) || c == '.' || c == '_' || c == '-';
+		});
+		return allowed && !is_reserved_device_name(name.substr(0, name.find('.')));
+	}
 
-		// What takes input now: an overlay hides the base screen's controls (update_screens_impl suppresses it)
-		IGameScreen* input_surface()
+	// Width and height from the PNG signature and IHDR chunk; false if the file is not a PNG
+	static bool read_png_size(const std::filesystem::path& path, std::uint32_t& width, std::uint32_t& height)
+	{
+		std::array<unsigned char, 24> header{};
+		std::ifstream file(path, std::ios::binary);
+		if (!file.read(reinterpret_cast<char*>(header.data()), header.size()))
 		{
-			IGameScreen* overlay = GameModeManager::get_active_overlay();
-			return overlay != nullptr ? overlay : GameModeManager::get_active_screen();
+			return false;
 		}
+		constexpr std::array<unsigned char, 8> signature = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+		if (!std::equal(signature.begin(), signature.end(), header.begin())
+			|| header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R')
+		{
+			return false;
+		}
+		const auto be32 = [&header](std::size_t at)
+		{
+			return (std::uint32_t{header[at]} << 24) | (std::uint32_t{header[at + 1]} << 16)
+				| (std::uint32_t{header[at + 2]} << 8) | std::uint32_t{header[at + 3]};
+		};
+		width = be32(16);
+		height = be32(20);
+		return true;
+	}
 
-		std::string screen_owner(const IGameScreen* screen)
+	static agent_bridge::json screen_id_or_null(const IGameScreen* screen)
+	{
+		if (screen == nullptr || screen->get_type_id() == nullptr)
 		{
-			return std::string("screen:") + (screen != nullptr && screen->get_type_id() != nullptr ? screen->get_type_id() : "none");
+			return nullptr;
 		}
+		return screen->get_type_id();
+	}
 
-		// the world screen is up with a player and a loaded map
-		bool in_world(CGame& game)
-		{
-			return game.on_game() != nullptr && game.m_player != nullptr && game.m_map_data != nullptr;
-		}
+	// What takes input now: an overlay hides the base screen's controls (update_screens_impl suppresses it)
+	static IGameScreen* input_surface()
+	{
+		IGameScreen* overlay = GameModeManager::get_active_overlay();
+		return overlay != nullptr ? overlay : GameModeManager::get_active_screen();
+	}
 
-		// characters, not bytes: count the UTF-8 lead bytes
-		std::size_t utf8_length(const std::string& text)
-		{
-			return static_cast<std::size_t>(std::count_if(text.begin(), text.end(),
-				[](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
-		}
+	static std::string screen_owner(const IGameScreen* screen)
+	{
+		return std::string("screen:") + (screen != nullptr && screen->get_type_id() != nullptr ? screen->get_type_id() : "none");
+	}
+
+	// the world screen is up with a player and a loaded map
+	static bool in_world(CGame& game)
+	{
+		return game.on_game() != nullptr && game.m_player != nullptr && game.m_map_data != nullptr;
+	}
+
+	// characters, not bytes: count the UTF-8 lead bytes
+	static std::size_t utf8_length(const std::string& text)
+	{
+		return static_cast<std::size_t>(std::count_if(text.begin(), text.end(),
+			[](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
 	}
 
 	// The one dispatch table; ping's commands[] is built from it, so the list never drifts from the code
@@ -934,222 +931,219 @@ namespace hb::client
 	// input (HH-0038)
 	//-------------------------------------------------------------------------
 
-	namespace
-	{
-		constexpr std::size_t max_jobs = 16;
-		constexpr std::size_t max_text_bytes = 256;
-		// CControls reads at most this many typed characters per update, so a text step carries no more
-		constexpr std::size_t chars_per_step = static_cast<std::size_t>(cc::input_state::max_typed_chars);
-		constexpr int max_coordinate = 16384;
-		constexpr int default_job_timeout_ms = 10000;
-		constexpr int default_wait_timeout_ms = 5000;
-		constexpr int max_timeout_ms = 60000;
-		constexpr std::size_t max_waits = 8;
-		constexpr std::size_t max_wait_conditions = 16;
-		constexpr int max_wheel_notches = 20;
-		constexpr int wheel_delta_per_notch = 120; // as SFMLWindow converts a wheel step
-		constexpr std::uint32_t text_char_message = 0x0102; // the WM_CHAR-style id SFMLWindow passes to on_text_input
+	constexpr std::size_t max_jobs = 16;
+	constexpr std::size_t max_text_bytes = 256;
+	// CControls reads at most this many typed characters per update, so a text step carries no more
+	constexpr std::size_t chars_per_step = static_cast<std::size_t>(cc::input_state::max_typed_chars);
+	constexpr int max_coordinate = 16384;
+	constexpr int default_job_timeout_ms = 10000;
+	constexpr int default_wait_timeout_ms = 5000;
+	constexpr int max_timeout_ms = 60000;
+	constexpr std::size_t max_waits = 8;
+	constexpr std::size_t max_wait_conditions = 16;
+	constexpr int max_wheel_notches = 20;
+	constexpr int wheel_delta_per_notch = 120; // as SFMLWindow converts a wheel step
+	constexpr std::uint32_t text_char_message = 0x0102; // the WM_CHAR-style id SFMLWindow passes to on_text_input
 
+	namespace bridge_keys
+	{
 		struct key_name
 		{
 			std::string_view name;
 			KeyCode code;
 		};
-
-		// SDL's names (lowercase); single letters, digits and f1-f12 are derived in key_from_name
-		constexpr std::array named_keys = {
-			key_name{"up", KeyCode::Up}, key_name{"down", KeyCode::Down}, key_name{"left", KeyCode::Left},
-			key_name{"right", KeyCode::Right}, key_name{"enter", KeyCode::Enter}, key_name{"escape", KeyCode::Escape},
-			key_name{"backspace", KeyCode::Backspace}, key_name{"delete", KeyCode::Delete},
-			key_name{"home", KeyCode::Home}, key_name{"end", KeyCode::End}, key_name{"tab", KeyCode::Tab},
-			key_name{"space", KeyCode::Space}, key_name{"insert", KeyCode::Insert},
-			key_name{"page_up", KeyCode::PageUp}, key_name{"page_down", KeyCode::PageDown},
-			key_name{"plus", KeyCode::Equal}, key_name{"minus", KeyCode::Hyphen}, key_name{"grave", KeyCode::Grave},
-			key_name{"shift", KeyCode::LShift}, key_name{"ctrl", KeyCode::LControl}, key_name{"alt", KeyCode::LAlt},
-		};
-
-		std::optional<KeyCode> key_from_name(std::string_view name)
-		{
-			if (name.size() == 1)
-			{
-				const char c = name.front();
-				if (c >= 'a' && c <= 'z')
-				{
-					return static_cast<KeyCode>(c - 'a' + 'A');
-				}
-				if (c >= '0' && c <= '9')
-				{
-					return static_cast<KeyCode>(c);
-				}
-			}
-			if (name.size() >= 2 && name.size() <= 3 && name.front() == 'f')
-			{
-				int number = 0;
-				const auto [end, ec] = std::from_chars(name.data() + 1, name.data() + name.size(), number);
-				if (ec == std::errc{} && end == name.data() + name.size() && number >= 1 && number <= 12)
-				{
-					return static_cast<KeyCode>(static_cast<int>(KeyCode::F1) + number - 1);
-				}
-			}
-			for (const key_name& known : named_keys)
-			{
-				if (known.name == name)
-				{
-					return known.code;
-				}
-			}
-			return std::nullopt;
-		}
-
-		// UTF-8 to code points; false on malformed or overlong input, a surrogate, or a control character
-		bool decode_text(std::string_view text, std::vector<std::uint32_t>& out)
-		{
-			for (std::size_t i = 0; i < text.size();)
-			{
-				const auto lead = static_cast<unsigned char>(text[i]);
-				std::uint32_t cp = 0;
-				std::size_t length = 0;
-				std::uint32_t minimum = 0;
-				if (lead < 0x80)
-				{
-					cp = lead;
-					length = 1;
-				}
-				else if ((lead & 0xE0) == 0xC0)
-				{
-					cp = lead & 0x1Fu;
-					length = 2;
-					minimum = 0x80;
-				}
-				else if ((lead & 0xF0) == 0xE0)
-				{
-					cp = lead & 0x0Fu;
-					length = 3;
-					minimum = 0x800;
-				}
-				else if ((lead & 0xF8) == 0xF0)
-				{
-					cp = lead & 0x07u;
-					length = 4;
-					minimum = 0x10000;
-				}
-				else
-				{
-					return false;
-				}
-				if (i + length > text.size())
-				{
-					return false;
-				}
-				for (std::size_t j = 1; j < length; ++j)
-				{
-					const auto next = static_cast<unsigned char>(text[i + j]);
-					if ((next & 0xC0) != 0x80)
-					{
-						return false;
-					}
-					cp = (cp << 6) | (next & 0x3Fu);
-				}
-				if (cp < minimum || cp < 32 || cp == 127 || (cp >= 0x80 && cp < 0xA0) || (cp >= 0xD800 && cp <= 0xDFFF)
-					|| cp > 0x10FFFF)
-				{
-					return false;
-				}
-				out.push_back(cp);
-				i += length;
-			}
-			return true;
-		}
-
-		bool read_bool(const agent_bridge::json& args, const char* key, bool& out, std::string& error)
-		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			if (!found->is_boolean())
-			{
-				error = std::format("'{}' must be a boolean", key);
-				return false;
-			}
-			out = found->get<bool>();
-			return true;
-		}
-
-		bool read_int(const agent_bridge::json& args, const char* key, bool required, int low, int high, int& out,
-			std::string& error)
-		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				if (required)
-				{
-					error = std::format("'{}' is required", key);
-				}
-				return !required;
-			}
-			// an unsigned value above INT64_MAX would wrap negative through get<int64_t>, so it is checked as unsigned
-			const bool in_range = found->is_number_unsigned()
-				? high >= 0 && found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
-					&& (low <= 0 || found->get<std::uint64_t>() >= static_cast<std::uint64_t>(low))
-				: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
-			if (!in_range)
-			{
-				error = std::format("'{}' must be an integer in {}..{}", key, low, high);
-				return false;
-			}
-			out = found->get<int>();
-			return true;
-		}
-
-		bool read_button(const agent_bridge::json& args, int& button, std::string& error)
-		{
-			button = hb::shared::input::MouseButton::Left;
-			const auto found = args.find("button");
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			const std::string name = found->is_string() ? found->get<std::string>() : std::string{};
-			if (name == "left")
-			{
-				return true;
-			}
-			if (name == "right")
-			{
-				button = hb::shared::input::MouseButton::Right;
-				return true;
-			}
-			if (name == "middle")
-			{
-				button = hb::shared::input::MouseButton::Middle;
-				return true;
-			}
-			error = "'button' must be left, right or middle";
-			return false;
-		}
 	}
 
-	namespace
+	// SDL's names (lowercase); single letters, digits and f1-f12 are derived in key_from_name
+	constexpr std::array named_keys = {
+		bridge_keys::key_name{"up", KeyCode::Up}, bridge_keys::key_name{"down", KeyCode::Down}, bridge_keys::key_name{"left", KeyCode::Left},
+		bridge_keys::key_name{"right", KeyCode::Right}, bridge_keys::key_name{"enter", KeyCode::Enter}, bridge_keys::key_name{"escape", KeyCode::Escape},
+		bridge_keys::key_name{"backspace", KeyCode::Backspace}, bridge_keys::key_name{"delete", KeyCode::Delete},
+		bridge_keys::key_name{"home", KeyCode::Home}, bridge_keys::key_name{"end", KeyCode::End}, bridge_keys::key_name{"tab", KeyCode::Tab},
+		bridge_keys::key_name{"space", KeyCode::Space}, bridge_keys::key_name{"insert", KeyCode::Insert},
+		bridge_keys::key_name{"page_up", KeyCode::PageUp}, bridge_keys::key_name{"page_down", KeyCode::PageDown},
+		bridge_keys::key_name{"plus", KeyCode::Equal}, bridge_keys::key_name{"minus", KeyCode::Hyphen}, bridge_keys::key_name{"grave", KeyCode::Grave},
+		bridge_keys::key_name{"shift", KeyCode::LShift}, bridge_keys::key_name{"ctrl", KeyCode::LControl}, bridge_keys::key_name{"alt", KeyCode::LAlt},
+	};
+
+	static std::optional<KeyCode> key_from_name(std::string_view name)
 	{
-		// x and y, and whether they are window pixels ("space": "window") rather than UI units (the default)
-		bool read_point(const agent_bridge::json& args, int& x, int& y, bool& window_space, std::string& error)
+		if (name.size() == 1)
 		{
-			if (!read_int(args, "x", true, -max_coordinate, max_coordinate, x, error)
-				|| !read_int(args, "y", true, -max_coordinate, max_coordinate, y, error))
+			const char c = name.front();
+			if (c >= 'a' && c <= 'z')
+			{
+				return static_cast<KeyCode>(c - 'a' + 'A');
+			}
+			if (c >= '0' && c <= '9')
+			{
+				return static_cast<KeyCode>(c);
+			}
+		}
+		if (name.size() >= 2 && name.size() <= 3 && name.front() == 'f')
+		{
+			int number = 0;
+			const auto [end, ec] = std::from_chars(name.data() + 1, name.data() + name.size(), number);
+			if (ec == std::errc{} && end == name.data() + name.size() && number >= 1 && number <= 12)
+			{
+				return static_cast<KeyCode>(static_cast<int>(KeyCode::F1) + number - 1);
+			}
+		}
+		for (const bridge_keys::key_name& known : named_keys)
+		{
+			if (known.name == name)
+			{
+				return known.code;
+			}
+		}
+		return std::nullopt;
+	}
+
+	// UTF-8 to code points; false on malformed or overlong input, a surrogate, or a control character
+	static bool decode_text(std::string_view text, std::vector<std::uint32_t>& out)
+	{
+		for (std::size_t i = 0; i < text.size();)
+		{
+			const auto lead = static_cast<unsigned char>(text[i]);
+			std::uint32_t cp = 0;
+			std::size_t length = 0;
+			std::uint32_t minimum = 0;
+			if (lead < 0x80)
+			{
+				cp = lead;
+				length = 1;
+			}
+			else if ((lead & 0xE0) == 0xC0)
+			{
+				cp = lead & 0x1Fu;
+				length = 2;
+				minimum = 0x80;
+			}
+			else if ((lead & 0xF0) == 0xE0)
+			{
+				cp = lead & 0x0Fu;
+				length = 3;
+				minimum = 0x800;
+			}
+			else if ((lead & 0xF8) == 0xF0)
+			{
+				cp = lead & 0x07u;
+				length = 4;
+				minimum = 0x10000;
+			}
+			else
 			{
 				return false;
 			}
-			const auto space = args.find("space");
-			window_space = space != args.end() && *space == "window";
-			if (window_space || space == args.end() || space->is_null() || *space == "ui" || *space == "logical")
+			if (i + length > text.size())
 			{
-				return true;
+				return false;
 			}
-			error = "'space' must be ui or window";
+			for (std::size_t j = 1; j < length; ++j)
+			{
+				const auto next = static_cast<unsigned char>(text[i + j]);
+				if ((next & 0xC0) != 0x80)
+				{
+					return false;
+				}
+				cp = (cp << 6) | (next & 0x3Fu);
+			}
+			if (cp < minimum || cp < 32 || cp == 127 || (cp >= 0x80 && cp < 0xA0) || (cp >= 0xD800 && cp <= 0xDFFF)
+				|| cp > 0x10FFFF)
+			{
+				return false;
+			}
+			out.push_back(cp);
+			i += length;
+		}
+		return true;
+	}
+
+	static bool read_bool(const agent_bridge::json& args, const char* key, bool& out, std::string& error)
+	{
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
+			return true;
+		}
+		if (!found->is_boolean())
+		{
+			error = std::format("'{}' must be a boolean", key);
 			return false;
 		}
+		out = found->get<bool>();
+		return true;
+	}
+
+	static bool read_int(const agent_bridge::json& args, const char* key, bool required, int low, int high, int& out,
+		std::string& error)
+	{
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
+			if (required)
+			{
+				error = std::format("'{}' is required", key);
+			}
+			return !required;
+		}
+		// an unsigned value above INT64_MAX would wrap negative through get<int64_t>, so it is checked as unsigned
+		const bool in_range = found->is_number_unsigned()
+			? high >= 0 && found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
+				&& (low <= 0 || found->get<std::uint64_t>() >= static_cast<std::uint64_t>(low))
+			: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
+		if (!in_range)
+		{
+			error = std::format("'{}' must be an integer in {}..{}", key, low, high);
+			return false;
+		}
+		out = found->get<int>();
+		return true;
+	}
+
+	static bool read_button(const agent_bridge::json& args, int& button, std::string& error)
+	{
+		button = hb::shared::input::MouseButton::Left;
+		const auto found = args.find("button");
+		if (found == args.end() || found->is_null())
+		{
+			return true;
+		}
+		const std::string name = found->is_string() ? found->get<std::string>() : std::string{};
+		if (name == "left")
+		{
+			return true;
+		}
+		if (name == "right")
+		{
+			button = hb::shared::input::MouseButton::Right;
+			return true;
+		}
+		if (name == "middle")
+		{
+			button = hb::shared::input::MouseButton::Middle;
+			return true;
+		}
+		error = "'button' must be left, right or middle";
+		return false;
+	}
+
+	// x and y, and whether they are window pixels ("space": "window") rather than UI units (the default)
+	static bool read_point(const agent_bridge::json& args, int& x, int& y, bool& window_space, std::string& error)
+	{
+		if (!read_int(args, "x", true, -max_coordinate, max_coordinate, x, error)
+			|| !read_int(args, "y", true, -max_coordinate, max_coordinate, y, error))
+		{
+			return false;
+		}
+		const auto space = args.find("space");
+		window_space = space != args.end() && *space == "window";
+		if (window_space || space == args.end() || space->is_null() || *space == "ui" || *space == "logical")
+		{
+			return true;
+		}
+		error = "'space' must be ui or window";
+		return false;
 	}
 
 	bool agent_bridge::resolve_xy(const json& args, CGame&, int& x, int& y, std::string& error) const
@@ -2174,59 +2168,56 @@ namespace hb::client
 	// the journal commands
 	//-------------------------------------------------------------------------
 
-	namespace
+	constexpr std::size_t min_coalesced_run = 3; // identical consecutive events in one reply collapse to a counted row
+
+	static bool read_string_list(const agent_bridge::json& args, const char* key, std::vector<std::string>& out,
+		std::string& error)
 	{
-		constexpr std::size_t min_coalesced_run = 3; // identical consecutive events in one reply collapse to a counted row
-
-		bool read_string_list(const agent_bridge::json& args, const char* key, std::vector<std::string>& out,
-			std::string& error)
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
 		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			if (!found->is_array() || !std::all_of(found->begin(), found->end(), [](const agent_bridge::json& e) { return e.is_string(); }))
-			{
-				error = std::format("'{}' must be an array of strings", key);
-				return false;
-			}
-			for (const agent_bridge::json& entry : *found)
-			{
-				out.push_back(entry.get<std::string>());
-			}
 			return true;
 		}
-
-		// a non-negative number, or absent
-		bool read_optional_u64(const agent_bridge::json& args, const char* key, std::optional<std::uint64_t>& out,
-			std::string& error)
+		if (!found->is_array() || !std::all_of(found->begin(), found->end(), [](const agent_bridge::json& e) { return e.is_string(); }))
 		{
-			out.reset();
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			if (!found->is_number_integer() || found->get<std::int64_t>() < 0)
-			{
-				error = std::format("'{}' must be a non-negative integer", key);
-				return false;
-			}
-			out = found->get<std::uint64_t>();
+			error = std::format("'{}' must be an array of strings", key);
+			return false;
+		}
+		for (const agent_bridge::json& entry : *found)
+		{
+			out.push_back(entry.get<std::string>());
+		}
+		return true;
+	}
+
+	// a non-negative number, or absent
+	static bool read_optional_u64(const agent_bridge::json& args, const char* key, std::optional<std::uint64_t>& out,
+		std::string& error)
+	{
+		out.reset();
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
+		{
 			return true;
 		}
-
-		bool read_event_max(const agent_bridge::json& args, std::size_t fallback, std::size_t& out, std::string& error)
+		if (!found->is_number_integer() || found->get<std::int64_t>() < 0)
 		{
-			int requested = static_cast<int>(fallback);
-			if (!read_int(args, "max", false, 1, static_cast<int>(journal_max_capacity), requested, error))
-			{
-				return false;
-			}
-			out = static_cast<std::size_t>(requested);
-			return true;
+			error = std::format("'{}' must be a non-negative integer", key);
+			return false;
 		}
+		out = found->get<std::uint64_t>();
+		return true;
+	}
+
+	static bool read_event_max(const agent_bridge::json& args, std::size_t fallback, std::size_t& out, std::string& error)
+	{
+		int requested = static_cast<int>(fallback);
+		if (!read_int(args, "max", false, 1, static_cast<int>(journal_max_capacity), requested, error))
+		{
+			return false;
+		}
+		out = static_cast<std::size_t>(requested);
+		return true;
 	}
 
 	bool agent_bridge::read_data_filter(const json& args, journal_data_filter& out, std::string& error)
@@ -2450,50 +2441,47 @@ namespace hb::client
 	// world commands (HH-0042): entities, tile_to_screen, walk_to, close_window, set_audio
 	//-------------------------------------------------------------------------
 
-	namespace
+	constexpr int world_tile_size = 32;  // world units per tile (the draw loop's TILE_SIZE)
+	// The cursor picks tile floor((camera + pointer + 15) / 32) (CGame's m_mcx rule, screen_on_game.cpp), so a
+	// tile's centre is its draw origin, tile * 32 - camera
+	constexpr int world_pick_bias = 15;
+	constexpr int default_walk_timeout_ms = 15000;
+	constexpr int walk_stall_ms = 2500;  // no tile change for this long while not at the goal = blocked
+	constexpr int default_entity_max = 100;
+	constexpr int max_dialog_id = 256; // above every registered dialog id
+
+	// the HUD pieces that stay up: closing one has no way back short of a restart
+	static bool is_permanent_dialog(DialogBoxId::Type id)
 	{
-		constexpr int world_tile_size = 32;  // world units per tile (the draw loop's TILE_SIZE)
-		// The cursor picks tile floor((camera + pointer + 15) / 32) (CGame's m_mcx rule, screen_on_game.cpp), so a
-		// tile's centre is its draw origin, tile * 32 - camera
-		constexpr int world_pick_bias = 15;
-		constexpr int default_walk_timeout_ms = 15000;
-		constexpr int walk_stall_ms = 2500;  // no tile change for this long while not at the goal = blocked
-		constexpr int default_entity_max = 100;
-		constexpr int max_dialog_id = 256; // above every registered dialog id
+		return id == DialogBoxId::HudPanel || id == DialogBoxId::StatusOverlay;
+	}
 
-		// the HUD pieces that stay up: closing one has no way back short of a restart
-		bool is_permanent_dialog(DialogBoxId::Type id)
+	static int floor_div(int value, int divisor)
+	{
+		int quotient = value / divisor;
+		if ((value % divisor != 0) && ((value < 0) != (divisor < 0)))
 		{
-			return id == DialogBoxId::HudPanel || id == DialogBoxId::StatusOverlay;
+			--quotient;
 		}
+		return quotient;
+	}
 
-		int floor_div(int value, int divisor)
-		{
-			int quotient = value / divisor;
-			if ((value % divisor != 0) && ((value < 0) != (divisor < 0)))
-			{
-				--quotient;
-			}
-			return quotient;
-		}
+	static int chebyshev(int ax, int ay, int bx, int by)
+	{
+		return std::max(std::abs(ax - bx), std::abs(ay - by));
+	}
 
-		int chebyshev(int ax, int ay, int bx, int by)
+	// the friendly characters a player talks to or is guarded by; every other creature is a "creature"
+	static bool is_friendly_npc(short type)
+	{
+		namespace owner = hb::shared::owner;
+		switch (type)
 		{
-			return std::max(std::abs(ax - bx), std::abs(ay - by));
-		}
-
-		// the friendly characters a player talks to or is guarded by; every other creature is a "creature"
-		bool is_friendly_npc(short type)
-		{
-			namespace owner = hb::shared::owner;
-			switch (type)
-			{
-			case owner::ShopKeeper: case owner::Gandalf: case owner::Howard: case owner::Guard: case owner::Tom:
-			case owner::William: case owner::Kennedy: case owner::McGaffin: case owner::Perry: case owner::Devlin:
-				return true;
-			default:
-				return false;
-			}
+		case owner::ShopKeeper: case owner::Gandalf: case owner::Howard: case owner::Guard: case owner::Tom:
+		case owner::William: case owner::Kennedy: case owner::McGaffin: case owner::Perry: case owner::Devlin:
+			return true;
+		default:
+			return false;
 		}
 	}
 
@@ -2959,69 +2947,66 @@ namespace hb::client
 		return true;
 	}
 
-	namespace
-	{
-		constexpr std::size_t send_packet_reply_bytes = 256; // the reply echoes at most this many bytes of what went out
+	constexpr std::size_t send_packet_reply_bytes = 256; // the reply echoes at most this many bytes of what went out
 
-		// An integer argument that may use the whole range of a wire field; absent or null leaves 'out' (zero) alone
-		bool read_wide(const agent_bridge::json& args, const char* key, std::int64_t low, std::int64_t high,
-			std::int64_t& out, std::string& error)
+	// An integer argument that may use the whole range of a wire field; absent or null leaves 'out' (zero) alone
+	static bool read_wide(const agent_bridge::json& args, const char* key, std::int64_t low, std::int64_t high,
+		std::int64_t& out, std::string& error)
+	{
+		const auto found = args.find(key);
+		if (found == args.end() || found->is_null())
 		{
-			const auto found = args.find(key);
-			if (found == args.end() || found->is_null())
-			{
-				return true;
-			}
-			const bool in_range = found->is_number_unsigned()
-				? found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
-				: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
-			if (!in_range)
-			{
-				error = std::format("'{}' must be an integer in {}..{}", key, low, high);
-				return false;
-			}
-			out = found->is_number_unsigned() ? static_cast<std::int64_t>(found->get<std::uint64_t>()) : found->get<std::int64_t>();
 			return true;
 		}
-
-		// Hex digits with optional whitespace between bytes; false on an odd digit count or a stray character
-		bool decode_hex(std::string_view text, std::vector<char>& bytes)
+		const bool in_range = found->is_number_unsigned()
+			? found->get<std::uint64_t>() <= static_cast<std::uint64_t>(high)
+			: found->is_number_integer() && found->get<std::int64_t>() >= low && found->get<std::int64_t>() <= high;
+		if (!in_range)
 		{
-			int high = -1;
-			for (const char c : text)
-			{
-				if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-				{
-					continue;
-				}
-				int digit = 0;
-				if (c >= '0' && c <= '9') digit = c - '0';
-				else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
-				else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
-				else return false;
-				if (high < 0)
-				{
-					high = digit;
-				}
-				else
-				{
-					bytes.push_back(static_cast<char>((high << 4) | digit));
-					high = -1;
-				}
-			}
-			return high < 0;
+			error = std::format("'{}' must be an integer in {}..{}", key, low, high);
+			return false;
 		}
+		out = found->is_number_unsigned() ? static_cast<std::int64_t>(found->get<std::uint64_t>()) : found->get<std::int64_t>();
+		return true;
+	}
 
-		std::string encode_hex(const char* data, std::size_t size)
+	// Hex digits with optional whitespace between bytes; false on an odd digit count or a stray character
+	static bool decode_hex(std::string_view text, std::vector<char>& bytes)
+	{
+		int high = -1;
+		for (const char c : text)
 		{
-			std::string text;
-			text.reserve(size * 2);
-			for (std::size_t i = 0; i < size; ++i)
+			if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
 			{
-				text += std::format("{:02x}", static_cast<unsigned char>(data[i]));
+				continue;
 			}
-			return text;
+			int digit = 0;
+			if (c >= '0' && c <= '9') digit = c - '0';
+			else if (c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+			else if (c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+			else return false;
+			if (high < 0)
+			{
+				high = digit;
+			}
+			else
+			{
+				bytes.push_back(static_cast<char>((high << 4) | digit));
+				high = -1;
+			}
 		}
+		return high < 0;
+	}
+
+	static std::string encode_hex(const char* data, std::size_t size)
+	{
+		std::string text;
+		text.reserve(size * 2);
+		for (std::size_t i = 0; i < size; ++i)
+		{
+			text += std::format("{:02x}", static_cast<unsigned char>(data[i]));
+		}
+		return text;
 	}
 
 	/// <summary>Exploit testing: one hand-built game packet through the live link (net_link::send, so
@@ -3114,107 +3099,104 @@ namespace hb::client
 		return true;
 	}
 
-	namespace
+	// three decimals keep a read's rows short on the wire
+	static double round_ms(double value)
 	{
-		// three decimals keep a read's rows short on the wire
-		double round_ms(double value)
-		{
-			return std::round(value * 1000.0) / 1000.0;
-		}
+		return std::round(value * 1000.0) / 1000.0;
+	}
 
-		// Bytes as MB, to the same three places
-		double to_mb(std::uint64_t bytes)
-		{
-			return round_ms(static_cast<double>(bytes) / (1024.0 * 1024.0));
-		}
+	// Bytes as MB, to the same three places
+	static double to_mb(std::uint64_t bytes)
+	{
+		return round_ms(static_cast<double>(bytes) / (1024.0 * 1024.0));
+	}
 
-		agent_bridge::json frame_trace_summary(const std::vector<frame_sample>& samples)
+	static agent_bridge::json frame_trace_summary(const std::vector<frame_sample>& samples)
+	{
+		agent_bridge::json summary = {{"frames", samples.size()}};
+		if (samples.empty())
 		{
-			agent_bridge::json summary = {{"frames", samples.size()}};
-			if (samples.empty())
-			{
-				return summary;
-			}
-			std::vector<double> present;
-			present.reserve(samples.size());
-			double work_total = 0.0, work_max = 0.0, call_total = 0.0, call_max = 0.0, draw_total = 0.0, draw_max = 0.0;
-			double texture_total = 0.0, texture_max = 0.0, background_total = 0.0, background_max = 0.0;
-			std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0, background_draws = 0;
-			int unlock[4] = {};
-			int world = 0, moving = 0, still_while_moving = 0, still_while_moving_fractional = 0;
-			int tracked = 0, tracked_moving = 0;
-			for (const frame_sample& sample : samples)
-			{
-				tracked += sample.tracked_found;
-				tracked_moving += sample.tracked_found && sample.tracked_moving;
-				present.push_back(sample.present_ms);
-				work_total += sample.work_ms;
-				work_max = std::max(work_max, sample.work_ms);
-				call_total += sample.present_call_ms;
-				call_max = std::max(call_max, sample.present_call_ms);
-				updates += sample.updates;
-				texture_loads += sample.texture_loads;
-				texture_total += sample.texture_ms;
-				texture_max = std::max(texture_max, sample.texture_ms);
-				gpu_max = std::max(gpu_max, sample.resident_gpu_bytes);
-				cpu_max = std::max(cpu_max, sample.resident_cpu_bytes);
-				for (int bit = 0; bit < 4; ++bit)
-				{
-					unlock[bit] += (sample.unlock >> bit) & 1;
-				}
-				if (sample.in_world)
-				{
-					++world;
-					draw_total += sample.draw_objects_ms;
-					draw_max = std::max(draw_max, sample.draw_objects_ms);
-					background_total += sample.background_ms;
-					background_max = std::max(background_max, sample.background_ms);
-					background_draws += sample.background_draws;
-					if (sample.moving)
-					{
-						++moving;
-						still_while_moving += sample.camera_dx == 0 && sample.camera_dy == 0;
-						still_while_moving_fractional += sample.camera_fdx == 0.0f && sample.camera_fdy == 0.0f;
-					}
-				}
-			}
-			std::vector<double> sorted = present;
-			std::sort(sorted.begin(), sorted.end());
-			const auto percentile = [&sorted](double p)
-			{
-				return round_ms(sorted[std::min(sorted.size() - 1, static_cast<std::size_t>(p * static_cast<double>(sorted.size())))]);
-			};
-			const double median = sorted[sorted.size() / 2];
-			const double count = static_cast<double>(samples.size());
-			// a hitch: a present gap half again the median (a dropped or late frame)
-			const auto hitches = std::count_if(present.begin(), present.end(), [median](double ms) { return ms > median * 1.5; });
-
-			summary["present_ms"] = {{"min", round_ms(sorted.front())}, {"p50", round_ms(median)}, {"p95", percentile(0.95)},
-				{"p99", percentile(0.99)}, {"max", round_ms(sorted.back())},
-				{"avg", round_ms(std::accumulate(present.begin(), present.end(), 0.0) / count)}};
-			summary["hitches"] = hitches;
-			summary["work_ms"] = {{"avg", round_ms(work_total / count)}, {"max", round_ms(work_max)}};
-			summary["present_call_ms"] = {{"avg", round_ms(call_total / count)}, {"max", round_ms(call_max)}};
-			summary["updates_per_frame"] = round_ms(static_cast<double>(updates) / count);
-			summary["unlock"] = {{"movement", unlock[0]}, {"rotation", unlock[1]}, {"animation_end", unlock[2]},
-				{"attack_cooldown", unlock[3]}};
-			summary["texture"] = {{"loads", texture_loads}, {"ms", round_ms(texture_total)}, {"frame_max_ms", round_ms(texture_max)},
-				{"resident_gpu_max_mb", to_mb(gpu_max)}, {"resident_gpu_now_mb", to_mb(samples.back().resident_gpu_bytes)},
-				{"resident_cpu_max_mb", to_mb(cpu_max)}, {"resident_cpu_now_mb", to_mb(samples.back().resident_cpu_bytes)}};
-			summary["world_frames"] = world;
-			summary["moving_frames"] = moving;
-			summary["still_while_moving"] = still_while_moving;  // whole-pixel camera
-			summary["still_while_moving_fractional"] = still_while_moving_fractional;  // with the sub-pixel remainder
-			summary["tracked_frames"] = tracked;  // frames the tracked entity was on a loaded cell
-			summary["tracked_moving_frames"] = tracked_moving;
-			if (world > 0)
-			{
-				summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
-				summary["background_ms"] = {{"avg", round_ms(background_total / world)}, {"max", round_ms(background_max)}};
-				summary["background_draws_per_frame"] = round_ms(static_cast<double>(background_draws) / world);
-			}
 			return summary;
 		}
+		std::vector<double> present;
+		present.reserve(samples.size());
+		double work_total = 0.0, work_max = 0.0, call_total = 0.0, call_max = 0.0, draw_total = 0.0, draw_max = 0.0;
+		double texture_total = 0.0, texture_max = 0.0, background_total = 0.0, background_max = 0.0;
+		std::uint64_t updates = 0, texture_loads = 0, gpu_max = 0, cpu_max = 0, background_draws = 0;
+		int unlock[4] = {};
+		int world = 0, moving = 0, still_while_moving = 0, still_while_moving_fractional = 0;
+		int tracked = 0, tracked_moving = 0;
+		for (const frame_sample& sample : samples)
+		{
+			tracked += sample.tracked_found;
+			tracked_moving += sample.tracked_found && sample.tracked_moving;
+			present.push_back(sample.present_ms);
+			work_total += sample.work_ms;
+			work_max = std::max(work_max, sample.work_ms);
+			call_total += sample.present_call_ms;
+			call_max = std::max(call_max, sample.present_call_ms);
+			updates += sample.updates;
+			texture_loads += sample.texture_loads;
+			texture_total += sample.texture_ms;
+			texture_max = std::max(texture_max, sample.texture_ms);
+			gpu_max = std::max(gpu_max, sample.resident_gpu_bytes);
+			cpu_max = std::max(cpu_max, sample.resident_cpu_bytes);
+			for (int bit = 0; bit < 4; ++bit)
+			{
+				unlock[bit] += (sample.unlock >> bit) & 1;
+			}
+			if (sample.in_world)
+			{
+				++world;
+				draw_total += sample.draw_objects_ms;
+				draw_max = std::max(draw_max, sample.draw_objects_ms);
+				background_total += sample.background_ms;
+				background_max = std::max(background_max, sample.background_ms);
+				background_draws += sample.background_draws;
+				if (sample.moving)
+				{
+					++moving;
+					still_while_moving += sample.camera_dx == 0 && sample.camera_dy == 0;
+					still_while_moving_fractional += sample.camera_fdx == 0.0f && sample.camera_fdy == 0.0f;
+				}
+			}
+		}
+		std::vector<double> sorted = present;
+		std::sort(sorted.begin(), sorted.end());
+		const auto percentile = [&sorted](double p)
+		{
+			return round_ms(sorted[std::min(sorted.size() - 1, static_cast<std::size_t>(p * static_cast<double>(sorted.size())))]);
+		};
+		const double median = sorted[sorted.size() / 2];
+		const double count = static_cast<double>(samples.size());
+		// a hitch: a present gap half again the median (a dropped or late frame)
+		const auto hitches = std::count_if(present.begin(), present.end(), [median](double ms) { return ms > median * 1.5; });
+
+		summary["present_ms"] = {{"min", round_ms(sorted.front())}, {"p50", round_ms(median)}, {"p95", percentile(0.95)},
+			{"p99", percentile(0.99)}, {"max", round_ms(sorted.back())},
+			{"avg", round_ms(std::accumulate(present.begin(), present.end(), 0.0) / count)}};
+		summary["hitches"] = hitches;
+		summary["work_ms"] = {{"avg", round_ms(work_total / count)}, {"max", round_ms(work_max)}};
+		summary["present_call_ms"] = {{"avg", round_ms(call_total / count)}, {"max", round_ms(call_max)}};
+		summary["updates_per_frame"] = round_ms(static_cast<double>(updates) / count);
+		summary["unlock"] = {{"movement", unlock[0]}, {"rotation", unlock[1]}, {"animation_end", unlock[2]},
+			{"attack_cooldown", unlock[3]}};
+		summary["texture"] = {{"loads", texture_loads}, {"ms", round_ms(texture_total)}, {"frame_max_ms", round_ms(texture_max)},
+			{"resident_gpu_max_mb", to_mb(gpu_max)}, {"resident_gpu_now_mb", to_mb(samples.back().resident_gpu_bytes)},
+			{"resident_cpu_max_mb", to_mb(cpu_max)}, {"resident_cpu_now_mb", to_mb(samples.back().resident_cpu_bytes)}};
+		summary["world_frames"] = world;
+		summary["moving_frames"] = moving;
+		summary["still_while_moving"] = still_while_moving;  // whole-pixel camera
+		summary["still_while_moving_fractional"] = still_while_moving_fractional;  // with the sub-pixel remainder
+		summary["tracked_frames"] = tracked;  // frames the tracked entity was on a loaded cell
+		summary["tracked_moving_frames"] = tracked_moving;
+		if (world > 0)
+		{
+			summary["draw_objects_ms"] = {{"avg", round_ms(draw_total / world)}, {"max", round_ms(draw_max)}};
+			summary["background_ms"] = {{"avg", round_ms(background_total / world)}, {"max", round_ms(background_max)}};
+			summary["background_draws_per_frame"] = round_ms(static_cast<double>(background_draws) / world);
+		}
+		return summary;
 	}
 
 	/// <summary>Runs frame_trace (HH-0141): arm {capacity} starts an empty ring; read {max} returns the most
@@ -3476,7 +3458,7 @@ namespace hb::client
 		return true;
 	}
 
-	namespace
+	namespace bridge_dialog_test
 	{
 		// The player values dialog_test overrides, held until restore puts them back
 		struct dialog_test_held
@@ -3486,12 +3468,12 @@ namespace hb::client
 			int16_t lu_str = 0;
 			int gizon = 0;
 		};
-		dialog_test_held g_dialog_test_held;
+	}
+	static bridge_dialog_test::dialog_test_held g_dialog_test_held;
 
-		bool has_item(const CGame& game, int index)
-		{
-			return index >= 0 && index < hb::shared::limits::MaxItems && game.m_player->m_item_list[index] != nullptr;
-		}
+	static bool has_item(const CGame& game, int index)
+	{
+		return index >= 0 && index < hb::shared::limits::MaxItems && game.m_player->m_item_list[index] != nullptr;
 	}
 
 	/// <summary>Runs dialog_test (HH-0092): opens a dialog in a state a test character cannot reach, with made-up client-side values.
@@ -3653,45 +3635,42 @@ namespace hb::client
 		return true;
 	}
 
-	namespace
+	// The most steps one motion_test burst sends: the ring's capacity. Each timing refusal adds 1000 to a level
+	// the server drains 1 per ms and disconnects above 10000, so leave 10 s between bursts.
+	constexpr int motion_test_max_burst = hb::client::action::in_flight_capacity;
+	// The time a burst waits after the last one, so the refusals never add up to a disconnect.
+	constexpr std::chrono::milliseconds motion_test_burst_cooldown{10000};
+	// How far forge_origin may shift the claimed origin, per axis.
+	constexpr int motion_test_max_forge = 3;
+
+	static std::optional<std::chrono::steady_clock::time_point> g_motion_test_last_burst;
+
+	/// <summary>True when the tile is in the loaded map window, where set_owner can place the player.</summary>
+	static bool in_map_window(const CMapData& map, int x, int y)
 	{
-		// The most steps one motion_test burst sends: the ring's capacity. Each timing refusal adds 1000 to a level
-		// the server drains 1 per ms and disconnects above 10000, so leave 10 s between bursts.
-		constexpr int motion_test_max_burst = hb::client::action::in_flight_capacity;
-		// The time a burst waits after the last one, so the refusals never add up to a disconnect.
-		constexpr std::chrono::milliseconds motion_test_burst_cooldown{10000};
-		// How far forge_origin may shift the claimed origin, per axis.
-		constexpr int motion_test_max_forge = 3;
+		return x >= map.m_pivot_x && x < map.m_pivot_x + hb::client::config::MapDataSizeX
+			&& y >= map.m_pivot_y && y < map.m_pivot_y + hb::client::config::MapDataSizeY;
+	}
 
-		std::optional<std::chrono::steady_clock::time_point> g_motion_test_last_burst;
-
-		/// <summary>True when the tile is in the loaded map window, where set_owner can place the player.</summary>
-		bool in_map_window(const CMapData& map, int x, int y)
+	/// <summary>True when any entity stands on the path of `steps` tiles from (x, y) toward dir.</summary>
+	static bool path_occupied(CMapData& map, int x, int y, int dir, int steps)
+	{
+		std::string name;
+		short owner_type = 0;
+		hb::shared::entity::PlayerStatus owner_status{};
+		uint16_t object_id = 0;
+		for (int step = 1; step <= steps; ++step)
 		{
-			return x >= map.m_pivot_x && x < map.m_pivot_x + hb::client::config::MapDataSizeX
-				&& y >= map.m_pivot_y && y < map.m_pivot_y + hb::client::config::MapDataSizeY;
-		}
-
-		/// <summary>True when any entity stands on the path of `steps` tiles from (x, y) toward dir.</summary>
-		bool path_occupied(CMapData& map, int x, int y, int dir, int steps)
-		{
-			std::string name;
-			short owner_type = 0;
-			hb::shared::entity::PlayerStatus owner_status{};
-			uint16_t object_id = 0;
-			for (int step = 1; step <= steps; ++step)
+			const int tile_x = x + hb::shared::direction::OffsetX[dir] * step;
+			const int tile_y = y + hb::shared::direction::OffsetY[dir] * step;
+			owner_type = 0;
+			if (map.get_owner(static_cast<short>(tile_x), static_cast<short>(tile_y), name, &owner_type, &owner_status, &object_id)
+				&& owner_type != 0)
 			{
-				const int tile_x = x + hb::shared::direction::OffsetX[dir] * step;
-				const int tile_y = y + hb::shared::direction::OffsetY[dir] * step;
-				owner_type = 0;
-				if (map.get_owner(static_cast<short>(tile_x), static_cast<short>(tile_y), name, &owner_type, &owner_status, &object_id)
-					&& owner_type != 0)
-				{
-					return true;
-				}
+				return true;
 			}
-			return false;
 		}
+		return false;
 	}
 
 	/// <summary>Runs motion_test (HH-0134): motion requests a click cannot make, to observe the server's replies and the client's

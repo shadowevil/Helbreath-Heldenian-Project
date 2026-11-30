@@ -3,6 +3,7 @@
 #include "event_list_manager.h"
 #include "map_names.h"
 #include "network_message_manager.h"
+#include "packet/packet_entity.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
@@ -116,7 +117,11 @@ namespace NetworkMessageHandlers {
 		{
 			const auto* base = hb::net::PacketCast<hb::net::PacketMapDataObjectBase>(data + used, size - used);
 			if (!base) return false;
-			return take(hb::shared::object_id::is_player_id(base->object_id)
+			// An id outside both ranges refuses the block, as EntityUpdates does: it would index past the id cache.
+			const bool is_player = hb::shared::object_id::is_player_id(base->object_id);
+			const auto kind = is_player ? hb::shared::entity_kind::player : hb::shared::entity_kind::creature;
+			if (!hb::net::entity_kind_matches_id(kind, base->object_id)) return false;
+			return take(is_player
 				? sizeof(hb::net::PacketMapDataObjectPlayer) : sizeof(hb::net::PacketMapDataObjectNpc));
 		};
 		for (int i = 0; i < header->total; i++)
@@ -130,6 +135,12 @@ namespace NetworkMessageHandlers {
 			if ((flags & 0x08) && !take(sizeof(hb::net::PacketMapDataDynamicObject))) return false;
 		}
 		return true;
+	}
+
+	/// <summary>Returns a map block's dir byte as a direction; a value past 8 becomes south, since a facing indexes the draw tables.</summary>
+	static direction facing_of(std::uint8_t dir)
+	{
+		return dir <= direction_count ? static_cast<direction>(dir) : direction::south;
 	}
 
 	void read_map_data(CGame* game, short pivot_x, short pivot_y, const char* packet_data, std::size_t size)
@@ -172,7 +183,7 @@ namespace NetworkMessageHandlers {
 					if (!obj) return;
 					object_id = obj->base.object_id;
 					owner_type = obj->type;
-					move_dir = static_cast<direction>(obj->dir);
+					move_dir = facing_of(obj->dir);
 					appearance = obj->appearance;
 					status = obj->status;
 					name.clear();
@@ -186,7 +197,7 @@ namespace NetworkMessageHandlers {
 					object_id = obj->base.object_id;
 					npc_config_id = obj->config_id;
 					owner_type = hb::client::resolve_npc_type(game, npc_config_id);
-					move_dir = static_cast<direction>(obj->dir);
+					move_dir = facing_of(obj->dir);
 					appearance.SetFromNpcAppearance(obj->appearance);
 					status.SetFromEntityStatus(obj->status);
 					name.clear();
@@ -207,7 +218,7 @@ namespace NetworkMessageHandlers {
 					if (!obj) return;
 					object_id = obj->base.object_id;
 					owner_type = obj->type;
-					move_dir = static_cast<direction>(obj->dir);
+					move_dir = facing_of(obj->dir);
 					appearance = obj->appearance;
 					status = obj->status;
 					name.clear();
@@ -221,7 +232,7 @@ namespace NetworkMessageHandlers {
 					object_id = obj->base.object_id;
 					npc_config_id = obj->config_id;
 					owner_type = hb::client::resolve_npc_type(game, npc_config_id);
-					move_dir = static_cast<direction>(obj->dir);
+					move_dir = facing_of(obj->dir);
 					appearance.SetFromNpcAppearance(obj->appearance);
 					status.SetFromEntityStatus(obj->status);
 					name.clear();
@@ -287,6 +298,8 @@ namespace NetworkMessageHandlers {
 		const char* cursor = packet_data + sizeof(hb::net::PacketResponseInitDataHeader);
 		const std::size_t map_data_size = msg_size - sizeof(hb::net::PacketResponseInitDataHeader);
 		if (!map_data_fits(cursor, map_data_size)) return;
+		// set_owner reads an id past NpcMax as an update without a body, whose tile it does not check.
+		if (hb::shared::object_id::IsNearbyOffset(static_cast<uint16_t>(pkt->player_object_id))) return;
 
 		game->m_player->m_paralyze = false;
 		game->m_map_data->init();

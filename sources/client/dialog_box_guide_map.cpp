@@ -13,12 +13,9 @@
 using namespace hb::shared::action;
 using namespace hb::client::sprite_id;
 
-namespace
-{
-	constexpr int widget_size = 128;
-	constexpr float event_marker_size = 28.0f;   // the old monster marker's frame size
-	constexpr int edge_refusal_tiles = 30;   // a double-click this close to a map edge does nothing
-}
+constexpr int widget_size = 128;
+constexpr float event_marker_size = 28.0f;   // the old monster marker's frame size
+constexpr int edge_refusal_tiles = 30;   // a double-click this close to a map edge does nothing
 
 DialogBox_GuideMap::DialogBox_GuideMap(CGame* game)
 	: IDialogBox(DialogBoxId::GuideMap, game)

@@ -25,9 +25,6 @@
 
 using namespace hb::shared::net;
 
-namespace
-{
-
 // interface/front_end/create_new_account.png (HH-0087): the main menu backdrop with a blank stone tablet. The
 // original 800x600 screen maps onto the art's centre 4:3 region (x 240-1680, 1.8 art px per UI unit); the form
 // is laid out in UI units on the tablet, whose top-left is UI (403,194), and drawn at the kit's own size
@@ -71,8 +68,6 @@ constexpr const char* title_text = "New Account";
 constexpr int glow_dilate_px = 2;
 constexpr float glow_blur_px = 2.5f;
 constexpr float glow_alpha = 0.85f;
-
-} // namespace
 
 Screen_CreateAccount::Screen_CreateAccount(CGame* game)
     : IGameScreen(game)

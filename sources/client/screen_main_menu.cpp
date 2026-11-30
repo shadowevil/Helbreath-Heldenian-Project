@@ -13,9 +13,6 @@
 #include <cmath>
 #include <string>
 
-namespace
-{
-
 // Art pixels of interface/front_end/main_menu.png (HH-0082): the user's sheet, backdrop at the top, the
 // button plate (translucent white, about 20%) and two label rows below it (black, gold)
 constexpr float art_width = 1920.0f;
@@ -38,36 +35,37 @@ constexpr float item_label_h = label_h * item_scale;
 constexpr float classic_art_x = 240.0f;
 constexpr float classic_art_scale = 1.8f;
 
-struct menu_item
+namespace hb::client::main_menu_layout
 {
-	int id;           // its cc::button
-	GameMode mode;    // where a click goes
-	float src_x;      // label in the sheet
-	float src_w;
-	cc::rect classic; // the original 800x600 button, whose centre places the item (user, 2026-11-25)
-};
+	struct menu_item
+	{
+		int id;           // its cc::button
+		GameMode mode;    // where a click goes
+		float src_x;      // label in the sheet
+		float src_w;
+		cc::rect classic; // the original 800x600 button, whose centre places the item (user, 2026-11-25)
+	};
+}
 
 // Log In, New Account, Exit; in focus order
-constexpr std::array<menu_item, 3> items{{
+constexpr std::array<hb::client::main_menu_layout::menu_item, 3> items{{
 	{Screen_MainMenu::BTN_LOGIN, GameMode::Login, 337.0f, 111.0f, {465, 238, 164, 22}},
 	{Screen_MainMenu::BTN_NEW_ACCOUNT, GameMode::CreateNewAccount, 476.0f, 246.0f, {465, 276, 164, 22}},
 	{Screen_MainMenu::BTN_QUIT, GameMode::Quit, 750.0f, 72.0f, {465, 315, 164, 22}},
 }};
 
 // An item's centre in art pixels: its original button's centre through the classic mapping
-float item_centre_x(int index)
+static float item_centre_x(int index)
 {
 	const cc::rect& r = items[static_cast<size_t>(index)].classic;
 	return classic_art_x + (static_cast<float>(r.x) + static_cast<float>(r.w) / 2.0f) * classic_art_scale;
 }
 
-float item_centre_y(int index)
+static float item_centre_y(int index)
 {
 	const cc::rect& r = items[static_cast<size_t>(index)].classic;
 	return (static_cast<float>(r.y) + static_cast<float>(r.h) / 2.0f) * classic_art_scale;
 }
-
-} // namespace
 
 Screen_MainMenu::Screen_MainMenu(CGame* game)
 	: IGameScreen(game)
@@ -88,7 +86,7 @@ void Screen_MainMenu::on_initialize()
 
 	for (int index = 0; index < static_cast<int>(items.size()); index++)
 	{
-		const menu_item& item = items[static_cast<size_t>(index)];
+		const hb::client::main_menu_layout::menu_item& item = items[static_cast<size_t>(index)];
 		auto* button = m_controls.add<cc::button>(item.id, cc::rect{0, 0, 1, 1});
 		button->set_on_click([this, mode = item.mode](int) { m_game->change_game_mode(mode); });
 		button->set_click_sound([] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
@@ -129,7 +127,7 @@ void Screen_MainMenu::draw_item(int index, bool highlighted) const
 		return;
 
 	hb::shared::render::IRenderer* renderer = m_game->m_Renderer;
-	const menu_item& label = items[static_cast<size_t>(index)];
+	const hb::client::main_menu_layout::menu_item& label = items[static_cast<size_t>(index)];
 	const float scale = m_fit.scale;
 	const float centre_x = item_centre_x(index);
 	const float centre_y = item_centre_y(index);

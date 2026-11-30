@@ -16,43 +16,46 @@ using json = nlohmann::json;
 
 namespace hb::client
 {
-	namespace
+	namespace hud_kit_geometry
 	{
 		struct point
 		{
 			int x = 0;
 			int y = 0;
 		};
+	}
 
-		point point_of(const json& value)
-		{
-			return {value.at(0).get<int>(), value.at(1).get<int>()};
-		}
+	static hud_kit_geometry::point point_of(const json& value)
+	{
+		return {value.at(0).get<int>(), value.at(1).get<int>()};
+	}
 
-		// The fill's share of length for value / max, clamped to 0..length (hard cut)
-		int clipped(int length, uint64_t value, uint64_t max)
-		{
-			if (max == 0)
-				return 0;
-			return static_cast<int>(std::min<uint64_t>(value, max) * static_cast<uint64_t>(length) / max);
-		}
+	// The fill's share of length for value / max, clamped to 0..length (hard cut)
+	static int clipped(int length, uint64_t value, uint64_t max)
+	{
+		if (max == 0)
+			return 0;
+		return static_cast<int>(std::min<uint64_t>(value, max) * static_cast<uint64_t>(length) / max);
+	}
 
-		constexpr int menu_count = 6;
+	constexpr int menu_count = 6;
 
+	namespace hud_kit_geometry
+	{
 		// The rect (left, top, width, height in UI units) with its edges on whole window pixels
 		struct snapped_rect
 		{
 			float x, y, w, h;
 		};
+	}
 
-		snapped_rect snap_rect(const hb::shared::render::IRenderer& renderer, float left, float top, float width, float height)
-		{
-			using hb::shared::render::snap_to_pixel;
-			const float scale = renderer.ui_scale();
-			const hb::shared::render::pixel_origin o = renderer.ui_origin();
-			const float x0 = snap_to_pixel(left, o.x, scale), y0 = snap_to_pixel(top, o.y, scale);
-			return {x0, y0, snap_to_pixel(left + width, o.x, scale) - x0, snap_to_pixel(top + height, o.y, scale) - y0};
-		}
+	static hud_kit_geometry::snapped_rect snap_rect(const hb::shared::render::IRenderer& renderer, float left, float top, float width, float height)
+	{
+		using hb::shared::render::snap_to_pixel;
+		const float scale = renderer.ui_scale();
+		const hb::shared::render::pixel_origin o = renderer.ui_origin();
+		const float x0 = snap_to_pixel(left, o.x, scale), y0 = snap_to_pixel(top, o.y, scale);
+		return {x0, y0, snap_to_pixel(left + width, o.x, scale) - x0, snap_to_pixel(top + height, o.y, scale) - y0};
 	}
 
 	struct hud_kit::kit_data
@@ -74,9 +77,9 @@ namespace hb::client
 			mode_eye_lit, mode_cross, mode_cross_lit;
 		std::array<part, menu_count> menu_normal{}, menu_hover{};
 
-		point at_msg_frame, at_tube_hp, at_tube_mp, at_sp, at_hunger, at_socket, at_crusade, at_menu;
+		hud_kit_geometry::point at_msg_frame, at_tube_hp, at_tube_mp, at_sp, at_hunger, at_socket, at_crusade, at_menu;
 		int menu_step = 0;
-		point tube_fill, sp_fill_at, hunger_fill_at;
+		hud_kit_geometry::point tube_fill, sp_fill_at, hunger_fill_at;
 		int tube_cap_left = 0, tube_cap_right = 0, hunger_cap = 0;
 
 		// Part of a part (sx, sy, w, h in game pixels) drawn into the dst_w x dst_h rect at (x, y)
@@ -143,7 +146,7 @@ namespace hb::client
 			{
 				const json& f = frames.at(name);
 				sheet_name = f.at("image").get<std::string>();
-				const point size = point_of(f.at("size"));
+				const hud_kit_geometry::point size = point_of(f.at("size"));
 				if (size.x <= 0 || size.y <= 0)
 					throw std::runtime_error("frame " + name + " has an empty size");
 				return kit_data::part{f.at("x").get<float>(), f.at("y").get<float>(),
@@ -220,7 +223,7 @@ namespace hb::client
 	{
 		if (!m_data)
 			return;
-		const snapped_rect r = snap_rect(*m_data->renderer, left, top, width, height);
+		const hud_kit_geometry::snapped_rect r = snap_rect(*m_data->renderer, left, top, width, height);
 		m_data->stretched(m_data->bar, 0, 0, m_data->bar.w, m_data->bar.h, r.x, r.y, r.w, r.h);
 	}
 
@@ -233,7 +236,7 @@ namespace hb::client
 		const auto& f = m_data->exp_fill;
 		const int shown = clipped(f.w, value, max);
 		// Edges on whole window pixels, the same snap the bar's trough rows get, so fill and trough line up
-		const snapped_rect r = snap_rect(*m_data->renderer, left, static_cast<float>(top),
+		const hud_kit_geometry::snapped_rect r = snap_rect(*m_data->renderer, left, static_cast<float>(top),
 			width * static_cast<float>(shown) / static_cast<float>(f.w), static_cast<float>(f.h));
 		m_data->stretched(f, 0, 0, shown, f.h, r.x, r.y, r.w, r.h);
 	}
@@ -249,7 +252,7 @@ namespace hb::client
 		if (!m_data)
 			return;
 		const kit_data& k = *m_data;
-		const point at = which == hud_tube::hp ? k.at_tube_hp : k.at_tube_mp;
+		const hud_kit_geometry::point at = which == hud_tube::hp ? k.at_tube_hp : k.at_tube_mp;
 		const auto& fill = which == hud_tube::hp ? k.tube_fill_hp : k.tube_fill_mp;
 		const auto& trough = k.tube_trough;
 		const int x = origin_x + at.x;
@@ -279,7 +282,7 @@ namespace hb::client
 		if (!m_data)
 			return {};
 		const kit_data& k = *m_data;
-		const point at = which == hud_tube::hp ? k.at_tube_hp : k.at_tube_mp;
+		const hud_kit_geometry::point at = which == hud_tube::hp ? k.at_tube_hp : k.at_tube_mp;
 		const auto& fill = which == hud_tube::hp ? k.tube_fill_hp : k.tube_fill_mp;
 		return {origin_x + at.x + k.tube_fill.x, top + at.y + k.tube_fill.y, fill.w, fill.h};
 	}

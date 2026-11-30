@@ -11,10 +11,7 @@
 
 #define DEF_CHAT_VISIBLE_LINES 8
 
-namespace
-{
-	constexpr int scroll_range = game_limits::max_chat_scroll_msgs - DEF_CHAT_VISIBLE_LINES;
-}
+constexpr int scroll_range = game_limits::max_chat_scroll_msgs - DEF_CHAT_VISIBLE_LINES;
 
 DialogBox_ChatHistory::DialogBox_ChatHistory(CGame* game)
 	: IDialogBox(DialogBoxId::ChatHistory, game)

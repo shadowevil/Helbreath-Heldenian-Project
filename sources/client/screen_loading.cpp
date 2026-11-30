@@ -21,13 +21,8 @@
 #include <string>
 using namespace hb::client::sprite_id;
 
-namespace
-{
-
 constexpr const char* loading_label = "Loading Data ...";
 constexpr int label_pad = 2;  // transparent texture pixels around the baked label's ink
-
-} // namespace
 
 Screen_Loading::Screen_Loading(CGame* game)
     : IGameScreen(game)

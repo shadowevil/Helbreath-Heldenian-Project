@@ -24,14 +24,11 @@
 using namespace hb::shared::net;
 using namespace hb::shared::item;
 
-namespace
+// The sunken leather box the item sits in: the old Game3 sprite frame 3's place and size (81x115 at its
+// pivot 94,132), built from the panel kit (HH-0093)
+static void draw_item_slot(const hb::client::panel_kit& kit, int sX, int sY)
 {
-	// The sunken leather box the item sits in: the old Game3 sprite frame 3's place and size (81x115 at its
-	// pivot 94,132), built from the panel kit (HH-0093)
-	void draw_item_slot(const hb::client::panel_kit& kit, int sX, int sY)
-	{
-		kit.inset({sX + 94, sY + 132, 81, 115}, "leather");
-	}
+	kit.inset({sX + 94, sY + 132, 81, 115}, "leather");
 }
 
 DialogBox_ItemUpgrade::DialogBox_ItemUpgrade(CGame* game)

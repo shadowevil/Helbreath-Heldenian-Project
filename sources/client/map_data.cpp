@@ -39,10 +39,10 @@ using namespace hb::shared::action;
 using namespace hb::client::config;
 using namespace hb::shared::direction;
 
-namespace
-{
-	constexpr uint32_t corpse_linger_time_ms = 1000;
+constexpr uint32_t corpse_linger_time_ms = 1000;
 
+namespace hb::client::map_slide
+{
 	/// <summary>The slide an entity was in when it left its old tile, as it stands at set_owner's time (not at the last render, a frame earlier), and when it reaches (or reached) its tile centre.</summary>
 	struct carried_slide
 	{
@@ -52,98 +52,113 @@ namespace
 		float offset_y = 0.0f;
 		uint32_t ends_at = 0;
 	};
+}
 
-	/// <summary>Returns the later of two times on the wrapping 32-bit clock.</summary>
-	constexpr uint32_t later(uint32_t a, uint32_t b)
+/// <summary>Returns whether a cell is in the map window (m_data).</summary>
+static constexpr bool in_window_cell(int x, int y)
+{
+	return x >= 0 && x < MapDataSizeX && y >= 0 && y < MapDataSizeY;
+}
+
+/// <summary>Tiles per side of CMapData::m_tile.</summary>
+constexpr int tile_array_size = 752;
+
+/// <summary>Returns whether a map tile is in the tile array (m_tile); the window reaches past it at the map's edges.</summary>
+static constexpr bool in_tile_array(int x, int y)
+{
+	return x >= 0 && x < tile_array_size && y >= 0 && y < tile_array_size;
+}
+
+/// <summary>Returns the later of two times on the wrapping 32-bit clock.</summary>
+static constexpr uint32_t later(uint32_t a, uint32_t b)
+{
+	return static_cast<int32_t>(a - b) >= 0 ? a : b;
+}
+
+/// <summary>Returns the slide a vacated tile holds, advanced to `time`.</summary>
+/// <remarks>The stored offset is the last render's, so it is advanced here (HH-0141).</remarks>
+static hb::client::map_slide::carried_slide carry_of(const EntityMotion& motion, uint32_t time)
+{
+	if (!motion.m_is_moving)
 	{
-		return static_cast<int32_t>(a - b) >= 0 ? a : b;
+		return {};
+	}
+	EntityMotion slide = motion;
+	slide.update(time);
+	return { true, static_cast<int8_t>(slide.m_direction), slide.m_current_offset_x, slide.m_current_offset_y,
+		slide.m_start_time + slide.m_duration };
+}
+
+/// <summary>Returns how long an entity takes to cross a tile, in ms.</summary>
+/// <remarks>An NPC walks its tile in its move clip, as 3.82 drew the walk offset from the clip frame (4 px a
+/// frame, Game.cpp DrawObject_OnMove). Players, and every other moving action, use the shared slide time the
+/// action controller paces the local player by.</remarks>
+/// <tags>movement, tile slide, npc walk, 3.82</tags>
+static uint32_t slide_duration(short owner_type, int action, const hb::shared::entity::PlayerStatus& status)
+{
+	if (action == Type::Move && !hb::shared::owner::is_player(owner_type))
+	{
+		const auto& clips = hb::client::animation::library::get();
+		const auto& walk = clips.find(owner_type, Type::Move);
+		const int frame_ms = animation_frame_time_ms(Type::Move, walk.frame_ms,
+			0, false, status.frozen);
+		if (frame_ms > 0)
+		{
+			return static_cast<uint32_t>((walk.max_frame + 1) * frame_ms);
+		}
+	}
+	return EntityMotion::get_duration_for_action(action, status.frozen);
+}
+
+/// <summary>Starts the tile slide of a moving action, as set_owner did before HH-0140 (G3 replaces it with motion clocks).</summary>
+/// <remarks>The slide ends where the action controller ends it (HH-0141): a step (Move, Run) one duration
+/// after the old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further
+/// behind on every tile, and a slide that ended since the last render is caught up within this step; a
+/// knockback or a dash ends one duration from now, whatever the old slide had left. The drawn slide never
+/// lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster than the slide);
+/// the cap holds the lag there so the entity settles at the server's speed rather than surging on alternate steps.
+/// A move that begins while the entity is still sliding is queued instead.
+/// Cardinal directions only move one axis, so on a diagonal-to-cardinal change only the axes the new direction
+/// uses keep their offset; this may cause a small instant jump (1-3 px) but prevents a lateral slide. A
+/// reconcile glide (direction 0, EntityMotion::glide_from) keeps both axes: its offset is a correction toward
+/// this step's origin, not a sideways drift.</remarks>
+/// <tags>movement, tile slide, knockback, reconcile</tags>
+static void start_tile_slide(EntityMotion& motion, short owner_type, int action, direction dir, uint32_t time,
+	const hb::shared::entity::PlayerStatus& status, const hb::client::map_slide::carried_slide& old)
+{
+	if (!crosses_tile(action))
+	{
+		return;
+	}
+	const uint32_t duration = slide_duration(owner_type, action, status);
+	if (motion.is_moving())
+	{
+		motion.queue_move(dir, duration);
+		return;
+	}
+	const bool chains = is_step(action);
+	const uint32_t max_lag = duration * 3 / 2;
+	uint32_t ends_at = (chains ? old.ends_at : time) + duration;
+	if (static_cast<int32_t>(ends_at - time) > static_cast<int32_t>(max_lag))
+	{
+		ends_at = time + max_lag;
+	}
+	if (!old.moving || static_cast<int32_t>(ends_at - time) <= 0)
+	{
+		motion.start_move(dir, time, duration);
+		return;
 	}
 
-	/// <summary>Returns the slide a vacated tile holds, advanced to `time`.</summary>
-	/// <remarks>The stored offset is the last render's, so it is advanced here (HH-0141).</remarks>
-	carried_slide carry_of(const EntityMotion& motion, uint32_t time)
-	{
-		if (!motion.m_is_moving)
-		{
-			return {};
-		}
-		EntityMotion slide = motion;
-		slide.update(time);
-		return { true, static_cast<int8_t>(slide.m_direction), slide.m_current_offset_x, slide.m_current_offset_y,
-			slide.m_start_time + slide.m_duration };
-	}
-
-	/// <summary>Returns how long an entity takes to cross a tile, in ms.</summary>
-	/// <remarks>An NPC walks its tile in its move clip, as 3.82 drew the walk offset from the clip frame (4 px a
-	/// frame, Game.cpp DrawObject_OnMove). Players, and every other moving action, use the shared slide time the
-	/// action controller paces the local player by.</remarks>
-	/// <tags>movement, tile slide, npc walk, 3.82</tags>
-	uint32_t slide_duration(short owner_type, int action, const hb::shared::entity::PlayerStatus& status)
-	{
-		if (action == Type::Move && !hb::shared::owner::is_player(owner_type))
-		{
-			const auto& clips = hb::client::animation::library::get();
-			const auto& walk = clips.find(owner_type, Type::Move);
-			const int frame_ms = animation_frame_time_ms(Type::Move, walk.frame_ms,
-				0, false, status.frozen);
-			if (frame_ms > 0)
-			{
-				return static_cast<uint32_t>((walk.max_frame + 1) * frame_ms);
-			}
-		}
-		return EntityMotion::get_duration_for_action(action, status.frozen);
-	}
-
-	/// <summary>Starts the tile slide of a moving action, as set_owner did before HH-0140 (G3 replaces it with motion clocks).</summary>
-	/// <remarks>The slide ends where the action controller ends it (HH-0141): a step (Move, Run) one duration
-	/// after the old slide ends, so the drawn slide keeps the step cadence instead of falling a frame further
-	/// behind on every tile, and a slide that ended since the last render is caught up within this step; a
-	/// knockback or a dash ends one duration from now, whatever the old slide had left. The drawn slide never
-	/// lags more than 1.5 slide times behind now (steps that arrived bunched, or come faster than the slide);
-	/// the cap holds the lag there so the entity settles at the server's speed rather than surging on alternate steps.
-	/// A move that begins while the entity is still sliding is queued instead.
-	/// Cardinal directions only move one axis, so on a diagonal-to-cardinal change only the axes the new direction
-	/// uses keep their offset; this may cause a small instant jump (1-3 px) but prevents a lateral slide. A
-	/// reconcile glide (direction 0, EntityMotion::glide_from) keeps both axes: its offset is a correction toward
-	/// this step's origin, not a sideways drift.</remarks>
-	/// <tags>movement, tile slide, knockback, reconcile</tags>
-	void start_tile_slide(EntityMotion& motion, short owner_type, int action, direction dir, uint32_t time,
-		const hb::shared::entity::PlayerStatus& status, const carried_slide& old)
-	{
-		if (!crosses_tile(action))
-		{
-			return;
-		}
-		const uint32_t duration = slide_duration(owner_type, action, status);
-		if (motion.is_moving())
-		{
-			motion.queue_move(dir, duration);
-			return;
-		}
-		const bool chains = is_step(action);
-		const uint32_t max_lag = duration * 3 / 2;
-		uint32_t ends_at = (chains ? old.ends_at : time) + duration;
-		if (static_cast<int32_t>(ends_at - time) > static_cast<int32_t>(max_lag))
-		{
-			ends_at = time + max_lag;
-		}
-		if (!old.moving || static_cast<int32_t>(ends_at - time) <= 0)
-		{
-			motion.start_move(dir, time, duration);
-			return;
-		}
-
-		int16_t std_start_x, std_start_y;
-		EntityMotion::get_direction_start_offset(dir, std_start_x, std_start_y);
-		const bool keep_both = (old.dir == dir) || (old.dir == 0);
-		const bool uses_x = (std_start_x != 0);
-		const bool uses_y = (std_start_y != 0);
-		const float new_offset_x = (keep_both || uses_x) ? (old.offset_x + static_cast<float>(std_start_x))
-			: static_cast<float>(std_start_x);
-		const float new_offset_y = (keep_both || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
-			: static_cast<float>(std_start_y);
-		motion.start_move_with_offset(dir, time, ends_at, new_offset_x, new_offset_y);
-	}
+	int16_t std_start_x, std_start_y;
+	EntityMotion::get_direction_start_offset(dir, std_start_x, std_start_y);
+	const bool keep_both = (old.dir == dir) || (old.dir == 0);
+	const bool uses_x = (std_start_x != 0);
+	const bool uses_y = (std_start_y != 0);
+	const float new_offset_x = (keep_both || uses_x) ? (old.offset_x + static_cast<float>(std_start_x))
+		: static_cast<float>(std_start_x);
+	const float new_offset_y = (keep_both || uses_y) ? (old.offset_y + static_cast<float>(std_start_y))
+		: static_cast<float>(std_start_y);
+	motion.start_move_with_offset(dir, time, ends_at, new_offset_x, new_offset_y);
 }
 
 CMapData::CMapData(class CGame* game)
@@ -300,7 +315,15 @@ bool CMapData::open_map_data_file(char* fn)
 	std::ifstream file(fn, std::ios::binary);
 	if (!file) return false;
 	file.read(header, 256);
+	const short old_size_x = m_map_size_x;
+	const short old_size_y = m_map_size_y;
 	decode_map_info(header);
+	if (m_map_size_x < 0 || m_map_size_x > tile_array_size || m_map_size_y < 0 || m_map_size_y > tile_array_size)
+	{
+		m_map_size_x = old_size_x;
+		m_map_size_y = old_size_y;
+		return false;
+	}
 	cpMapData = new char[m_map_size_x * m_map_size_y * 10];
 	file.read(cpMapData, m_map_size_x * m_map_size_y * 10);
 	cp = cpMapData;
@@ -435,55 +458,40 @@ void CMapData::shift_map_data(direction dir)
 bool CMapData::get_is_locatable(short sX, short sY)
 {
 	int dX, dY;
-	if ((sX < m_pivot_x) || (sX > m_pivot_x + MapDataSizeX) ||
-		(sY < m_pivot_y) || (sY > m_pivot_y + MapDataSizeY)) return false;
+	if ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX) ||
+		(sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)) return false;
 	dX = sX - m_pivot_x;
 	dY = sY - m_pivot_y;
 	//Helltrayn 28/05/09. A�adimos esto para corregir el bug MIM que cierra el cliente
 	if (dX <= 0 || dY <= 0) return false;
 	// Allow pathing through dying entities — server already considers them dead
 	if (m_data[dX][dY].m_owner_type != 0 && m_data[dX][dY].m_animation.m_action != Type::Dying) return false;
-	if (m_tile[sX][sY].m_bIsMoveAllowed == false) return false;
+	if (is_move_blocked(sX, sY)) return false;
 	if (m_data[dX][dY].m_dynamic_object_type == dynamic_object::Mineral1) return false; // 4
 	if (m_data[dX][dY].m_dynamic_object_type == dynamic_object::Mineral2) return false; // 5
 
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::Wyvern) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::Wyvern)) return false;
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::FireWyvern) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::FireWyvern)) return false;
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::Abaddon) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::Abaddon)) return false;
-	if (m_data[dX + 1][dY + 1].m_owner_type == hb::shared::owner::Gate) return false;
-	if (m_data[dX + 1][dY].m_owner_type == hb::shared::owner::Gate) return false;
-	if ((dY > 0) && (m_data[dX + 1][dY - 1].m_owner_type == hb::shared::owner::Gate)) return false;
-	if (m_data[dX][dY + 1].m_owner_type == hb::shared::owner::Gate) return false;
-	if (m_data[dX][dY].m_owner_type == hb::shared::owner::Gate) return false;
-	if ((dY > 0) && (m_data[dX][dY - 1].m_owner_type == hb::shared::owner::Gate)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY + 1].m_owner_type == hb::shared::owner::Gate)) return false;
-	if ((dX > 0) && (m_data[dX - 1][dY].m_owner_type == hb::shared::owner::Gate)) return false;
-	if ((dX > 0) && (dY > 0) && (m_data[dX - 1][dY - 1].m_owner_type == hb::shared::owner::Gate)) return false;
+	// These big monsters also block the tiles beside them; a neighbour past the window's edge holds none
+	for (int x = dX - 1; x <= dX + 1; x++)
+	{
+		for (int y = dY - 1; y <= dY + 1; y++)
+		{
+			if (!in_window_cell(x, y)) continue;
+			switch (m_data[x][y].m_owner_type)
+			{
+			case hb::shared::owner::Wyvern:
+			case hb::shared::owner::FireWyvern:
+			case hb::shared::owner::Abaddon:
+			case hb::shared::owner::Gate:
+				return false;
+			}
+		}
+	}
 	return true;
+}
+
+bool CMapData::is_move_blocked(int x, int y) const
+{
+	return !in_tile_array(x, y) || !m_tile[x][y].m_bIsMoveAllowed;
 }
 
 bool CMapData::is_teleport_loc(short sX, short sY)
@@ -491,12 +499,13 @@ bool CMapData::is_teleport_loc(short sX, short sY)
 	if ((sX < m_pivot_x) || (sX > m_pivot_x + MapDataSizeX) ||
 		(sY < m_pivot_y) || (sY > m_pivot_y + MapDataSizeY)) return false;
 
+	if (!in_tile_array(sX, sY)) return false;
 	if (m_tile[sX][sY].m_bIsTeleport == false) return false;
 
 	return true;
 }
 
-namespace
+namespace hb::client::map_owner_trace
 {
 	// HH-0247: set_owner sets `reason` before each early `return false`; Debug journals the drop when the call ends
 	struct owner_outcome
@@ -537,7 +546,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 		});
 	};
 #endif
-	owner_outcome outcome{ original_object_id, sX, sY };
+	hb::client::map_owner_trace::owner_outcome outcome{ original_object_id, sX, sY };
 	const uint16_t local_player_id = static_cast<uint16_t>(m_game->m_player->m_player_object_id);
 	// The tile the server puts another entity on, checked before its old tile is cleared (HH-0248). The server is
 	// authoritative, so a live occupant is evicted; a dying one is left for the corpse move below. The local player is
@@ -546,6 +555,11 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	// tile with a live owner.
 	const auto clear_destination = [&](int x, int y)
 	{
+		if (!in_window_cell(x, y))
+		{
+			outcome.reason = "dest_out_of_window"; // a step off the window's edge: the entity keeps its old tile
+			return false;
+		}
 		const CTile& dest = m_data[x][y];
 		if ((pre_loc != 0) || (object_id == local_player_id) || (dest.m_owner_type == 0) || (dest.m_object_id == object_id)
 			|| (dest.m_animation.m_action == Type::Dying))
@@ -561,7 +575,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	hb::shared::entity::PlayerStatus localStatus = status;
 	hb::shared::entity::PlayerAppearance localAppearance = appearance;
 	short localNpcConfigId = npcConfigId;
-	carried_slide old_slide;
+	hb::client::map_slide::carried_slide old_slide;
 
 	if ((m_pivot_x == -1) || (m_pivot_y == -1))
 	{
@@ -1105,7 +1119,8 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 
 	if (pre_loc == 0 && m_data[dX][dY].m_owner_type != 0)
 	{
-		if (action == Type::Dying)
+		// An offset-id Dying may name a tile outside the window: the entity stays on the tile it was found on
+		if (action == Type::Dying && in_window_cell(sX - m_pivot_x, sY - m_pivot_y))
 		{
 			dX = sX - m_pivot_x;
 			dY = sY - m_pivot_y;
@@ -1594,39 +1609,36 @@ int CMapData::object_frame_counter(const std::string& player_name, short view_po
 	return ret;
 }
 
-namespace
+// Past this much time in one update (a tile back in the processed window, a long hitch) only the frame the clip
+// landed on fires its events, as the old per-frame switches did, rather than a burst of the whole clip.
+constexpr uint32_t frame_event_catch_up_ms = 500;
+
+/// <summary>Returns the pixel offset of a sliding tile on a frame of its 8-frame step, back from the tile it moves to, so trail effects stay with the sprite.</summary>
+/// <remarks>Matches the old switches' frame_move_dots * steps left.</remarks>
+static void slide_offset(direction dir, int frame, short& dx, short& dy)
 {
-	// Past this much time in one update (a tile back in the processed window, a long hitch) only the frame the clip
-	// landed on fires its events, as the old per-frame switches did, rather than a burst of the whole clip.
-	constexpr uint32_t frame_event_catch_up_ms = 500;
-
-	/// <summary>Returns the pixel offset of a sliding tile on a frame of its 8-frame step, back from the tile it moves to, so trail effects stay with the sprite.</summary>
-	/// <remarks>Matches the old switches' frame_move_dots * steps left.</remarks>
-	void slide_offset(direction dir, int frame, short& dx, short& dy)
+	dx = dy = 0;
+	if (dir < 1 || dir > 8)
 	{
-		dx = dy = 0;
-		if (dir < 1 || dir > 8)
-		{
-			return;
-		}
-		const int d = (32 / 8) * (8 - frame);
-		dx = static_cast<short>(-OffsetX[dir] * d);
-		dy = static_cast<short>(-OffsetY[dir] * d);
+		return;
 	}
+	const int d = (32 / 8) * (8 - frame);
+	dx = static_cast<short>(-OffsetX[dir] * d);
+	dy = static_cast<short>(-OffsetY[dir] * d);
+}
 
-	/// <summary>Returns the hit sound index for the damage class carried in v2: 5 hand, 6 blade, 7 arrow.</summary>
-	int hit_sound_index(short v2)
+/// <summary>Returns the hit sound index for the damage class carried in v2: 5 hand, 6 blade, 7 arrow.</summary>
+static int hit_sound_index(short v2)
+{
+	if ((v2 >= 1) && (v2 <= 39))
 	{
-		if ((v2 >= 1) && (v2 <= 39))
-		{
-			return 6;
-		}
-		if ((v2 >= 40) && (v2 <= 59))
-		{
-			return 7;
-		}
-		return 5;
+		return 6;
 	}
+	if ((v2 >= 40) && (v2 <= 59))
+	{
+		return 7;
+	}
+	return 5;
 }
 
 void CMapData::fire_frame_events(int dX, int dY, int dist, long pan)
@@ -1906,6 +1918,8 @@ bool CMapData::set_dead_owner(uint16_t object_id, short sX, short sY, short type
 	std::string tmp_name;
 	bool erase_flag = false;
 
+	if (object_id >= hb::shared::object_id::NpcMax) return false; // indexes the id cache below
+
 	tmp_name = name;
 	if ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX) ||
 		(sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY))
@@ -1928,10 +1942,10 @@ bool CMapData::set_dead_owner(uint16_t object_id, short sX, short sY, short type
 		{
 			if (dX < m_pivot_x) break;
 			else
-				if (dX > m_pivot_x + MapDataSizeX) break;
+				if (dX >= m_pivot_x + MapDataSizeX) break;
 			if (dY < m_pivot_y) break;
 			else
-				if (dY > m_pivot_y + MapDataSizeY) break;
+				if (dY >= m_pivot_y + MapDataSizeY) break;
 
 			if (m_data[dX - m_pivot_x][dY - m_pivot_y].m_dead_owner_name == tmp_name)
 			{
@@ -1992,10 +2006,10 @@ bool CMapData::set_chat_msg_owner(uint16_t object_id, short sX, short sY, int in
 			{
 				if (dX < m_pivot_x) break;
 				else
-					if (dX > m_pivot_x + MapDataSizeX) break;
+					if (dX >= m_pivot_x + MapDataSizeX) break;
 				if (dY < m_pivot_y) break;
 				else
-					if (dY > m_pivot_y + MapDataSizeY) break;
+					if (dY >= m_pivot_y + MapDataSizeY) break;
 
 				if (m_data[dX - m_pivot_x][dY - m_pivot_y].m_object_id == object_id) {
 					m_data[dX - m_pivot_x][dY - m_pivot_y].m_chat_msg = index;
@@ -2026,12 +2040,14 @@ bool CMapData::set_chat_msg_owner(uint16_t object_id, short sX, short sY, int in
 
 void CMapData::clear_chat_msg(short sX, short sY)
 {
+	if (!in_window_cell(sX - m_pivot_x, sY - m_pivot_y)) return;
 	m_game->get_floating_text().clear(m_data[sX - m_pivot_x][sY - m_pivot_y].m_chat_msg);
 	m_data[sX - m_pivot_x][sY - m_pivot_y].m_chat_msg = 0;
 }
 
 void CMapData::clear_dead_chat_msg(short sX, short sY)
 {
+	if (!in_window_cell(sX - m_pivot_x, sY - m_pivot_y)) return;
 	m_data[sX - m_pivot_x][sY - m_pivot_y].m_dead_chat_msg = 0;
 }
 
@@ -2039,8 +2055,8 @@ bool CMapData::get_owner(short sX, short sY, std::string& name, short* owner_typ
 {
 	int dX, dY;
 
-	if ((sX < m_pivot_x) || (sX > m_pivot_x + MapDataSizeX) ||
-		(sY < m_pivot_y) || (sY > m_pivot_y + MapDataSizeY)) {
+	if ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX) ||
+		(sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)) {
 		name.clear();
 		return false;
 	}

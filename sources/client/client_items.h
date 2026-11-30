@@ -9,14 +9,14 @@
 class CGame;
 class CItem;
 
-struct item_draw_ref
-{
-	hb::shared::sprite::ISprite* sprite;
-	int16_t frame;
-};
-
 namespace hb::client
 {
+	struct item_draw_ref
+	{
+		hb::shared::sprite::ISprite* sprite;
+		int16_t frame;
+	};
+
 	/// <summary>Reads one item-config packet into the item config list, caches it locally, and returns whether the packet was well formed.</summary>
 	/// <tags>item, config, cache, protocol</tags>
 	bool cache_process_item_config(CGame* game, char* data, uint32_t msg_size);

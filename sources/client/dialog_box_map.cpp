@@ -10,13 +10,10 @@
 #include <string>
 using namespace hb::client::sprite_id;
 
-namespace
-{
-	// The parchment square, drawn at the dialog origin
-	constexpr int parchment_units = 300;
-	// The old frames' opacity with dialog transparency on
-	constexpr float transparent_alpha = 0.25f;
-}
+// The parchment square, drawn at the dialog origin
+constexpr int parchment_units = 300;
+// The old frames' opacity with dialog transparency on
+constexpr float transparent_alpha = 0.25f;
 
 DialogBox_Map::DialogBox_Map(CGame* game)
 	: IDialogBox(DialogBoxId::Map, game)
