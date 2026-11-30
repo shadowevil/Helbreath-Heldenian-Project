@@ -1245,7 +1245,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 				if (strcmp(m_game->m_map_list[x]->m_name, "btfield") == 0) {
 					for(int i = 0; i < smap::MaxHeldenianTower; i++) {
 						if (m_game->m_map_list[x]->m_heldenian_tower[i].type_id < 1)  break;
-						if (m_game->m_map_list[x]->m_heldenian_tower[i].type_id > MaxNpcTypes) break;
+						if (m_game->m_map_list[x]->m_heldenian_tower[i].type_id >= MaxNpcTypes) break;
 						naming_value = m_game->m_map_list[x]->get_empty_naming_value();
 						if (naming_value != -1) {
 							dX = m_game->m_map_list[x]->m_heldenian_tower[i].x;

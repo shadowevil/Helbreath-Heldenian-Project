@@ -393,7 +393,7 @@ void PartyManager::party_operation_result_handler(char* data)
 		std::memset(name, 0, sizeof(name));
 		std::memcpy(name, res.name, sizeof(res.name));
 
-		if ((client_h < 0) && (client_h > MaxClients)) return;
+		if ((client_h < 0) || (client_h >= MaxClients)) return;
 		if (m_game->m_client_list[client_h] == 0) return;
 		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
 

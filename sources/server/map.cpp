@@ -226,7 +226,7 @@ void CMap::get_owner(short* owner, char* owner_class, short sX, short sY)
 	*owner = tile->m_owner;
 	*owner_class = tile->m_owner_class;
 
-	if ((*owner_class == 1) && (*owner > MaxClients)) {
+	if ((*owner_class == 1) && (*owner >= MaxClients)) {
 		*owner = 0;
 		*owner_class = 0;
 		return;

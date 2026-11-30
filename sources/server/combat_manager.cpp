@@ -2052,7 +2052,7 @@ bool CombatManager::calculate_durability_decrement(short target_h, short attacke
 	if (m_game->m_client_list[target_h] == 0) return false;
 
 	if (attacker_type == hb::shared::owner_class::Player) {
-		if (attacker_h > MaxClients) return false;
+		if (attacker_h >= MaxClients) return false;
 		if (m_game->m_client_list[attacker_h] == 0) return false;
 		wc = m_game->m_client_list[attacker_h]->get_equipped_weapon_class();
 		if ((target_type == hb::shared::owner_class::Player) && (m_game->m_client_list[target_h]->m_side != m_game->m_client_list[attacker_h]->m_side)) {
