@@ -1857,7 +1857,7 @@ void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::fra
 	case kind::npc_arrow:
 		if (tile.m_v3 == 2)
 		{
-			m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type * 1000);
+			m_game->m_effect_manager->add_effect(EffectType::ARROW_FLYING, tile_x, tile_y, tile_x + tile.m_v1, tile_y + tile.m_v2, 0, tile.m_owner_type);
 		}
 		break;
 	case kind::crusade_explosion:

@@ -9,7 +9,7 @@
 #include "misc.h"
 #include "config_manager.h"
 #include "audio_manager.h"
-#include <iterator>
+#include "effect_body_height.h"
 
 
 namespace hb::client::effect_start
@@ -98,18 +98,10 @@ namespace hb::client::effect_start
 		s.effect.m_dir = CMisc::calc_direction(s.sX, s.sY, s.dX, s.dY);
 	}
 
-	/// <summary>The body height of an owner type, or 0 for a type the height table has no row for.</summary>
-	/// <tags>effect offset, attacker height</tags>
-	static int body_height(int owner_type)
-	{
-		if (owner_type < 0 || owner_type >= static_cast<int>(std::size(entity_visual::attacker_height))) return 0;
-		return entity_visual::attacker_height[owner_type];
-	}
-
 	/// <summary>An arrow: flies facing its destination, with the bow's sound.</summary>
 	static void start_arrow(effect_spawn& s)
 	{
-		place_on_tile(s, body_height(s.v1), 0, 10);
+		place_on_tile(s, entity_visual::body_height(s.v1), 0, 10);
 		face_destination(s);
 		audio_manager::get().play_game_sound(sound_type::character, 4, s.dist);
 	}
@@ -267,7 +259,7 @@ namespace hb::client::effect_start
 		s.effect.m_move_x = s.sX;
 		if (s.effect.m_value1 > 0) // Case if hit by an arrow
 		{
-			const int height = body_height(s.effect.m_value1);
+			const int height = entity_visual::body_height(s.effect.m_value1);
 			const int half = height / 2;
 			s.effect.m_move_y = s.sY - (height / 4 + (half > 0 ? rand() % half : 0));
 			s.effect.m_move_x = s.sX + (rand() % 5) - 2;
@@ -374,7 +366,7 @@ namespace hb::client::effect_start
 	static void start_effect(effect_spawn& s, EffectType type)
 	{
 		switch (type) {
-		case EffectType::NORMAL_HIT: place_on_tile(s, body_height(s.v1), 2, 10); break; // coup normal
+		case EffectType::NORMAL_HIT: place_on_tile(s, entity_visual::body_height(s.v1), 2, 10); break; // coup normal
 		case EffectType::ARROW_FLYING: start_arrow(s); break; // Arrow Flying
 		case EffectType::GOLD_DROP: start_gold_drop(s); break; // Gold
 		case EffectType::FIREBALL_EXPLOSION: start_shaking_explosion(s, 11, 10, 4); break; // FireBall Fire Explosion

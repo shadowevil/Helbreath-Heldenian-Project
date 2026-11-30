@@ -667,3 +667,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: effect updates and area spells split into small named functions (HH-0405).
 - Client: commander and constructor dialogs split into small named functions (HH-0410).
 - Server: game.cpp's boot, timers and session code moved out and split into named functions (HH-0424).
+- Client: NPC arrows start at the shooter's height, as in 2.20 (HH-0436).
+- Client: the triple energy bolt's sound measures its own distance (HH-0437); the aura renderer shares the bounded height lookup (HH-0438).

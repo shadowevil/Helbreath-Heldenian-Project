@@ -1,6 +1,7 @@
 #include "aura_renderer.h"
 #include "game.h"
 #include "client_items.h"
+#include "effect_body_height.h"
 #include "game_constants.h"
 
 #include <cstdint>
@@ -21,10 +22,10 @@ namespace hb::client
 			game->m_effect_sprites[72]->draw(sX, sY + 35, game->m_entity_state.m_effect_frame % 30, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
 		if (game->m_entity_state.m_status.illusion)
-			game->m_effect_sprites[73]->draw(sX + 125, sY + 130 - entity_visual::attacker_height[owner_type], game->m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			game->m_effect_sprites[73]->draw(sX + 125, sY + 130 - entity_visual::body_height(owner_type), game->m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
 		if ((game->m_entity_state.m_status.illusion_movement) != 0)
-			game->m_effect_sprites[151]->draw(sX + 90, sY + 90 - entity_visual::attacker_height[owner_type], game->m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			game->m_effect_sprites[151]->draw(sX + 90, sY + 90 - entity_visual::body_height(owner_type), game->m_entity_state.m_effect_frame % 24, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 
 		// Slate red (HP)
 		if (game->m_entity_state.m_status.slate_invincible)
@@ -48,7 +49,7 @@ namespace hb::client
 	void check_active_aura2(CGame* game, short sX, short sY, uint32_t time, short owner_type)
 	{
 		if (game->m_entity_state.m_status.poisoned)
-			game->m_effect_sprites[81]->draw(sX + 115, sY + 120 - entity_visual::attacker_height[owner_type], game->m_entity_state.m_effect_frame % 21, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
+			game->m_effect_sprites[81]->draw(sX + 115, sY + 120 - entity_visual::body_height(owner_type), game->m_entity_state.m_effect_frame % 21, hb::shared::sprite::DrawParams::alpha_blend(0.7f));
 	}
 
 	/// <summary>Returns the hero set the character wears, or 0 when the armor, leggings, helm and arm pieces do not all share one non-zero set id.</summary>

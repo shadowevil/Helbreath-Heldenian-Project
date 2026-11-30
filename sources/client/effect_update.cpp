@@ -12,16 +12,15 @@
 
 namespace hb::client::effect_update
 {
-	/// <summary>One update step of an effect: its slot in the list and the distance the effect sounds share.</summary>
+	/// <summary>One update step of an effect: its slot in the list and the distance measured for its sound.</summary>
 	/// <tags>visual effects, animation</tags>
-	/// <remarks>dist outlives a step: TRIPLE_ENERGY_BOLT plays at the distance the last measured effect left in it.</remarks>
 	struct effect_step
 	{
 		effect_manager& manager;
 		CGame* game;
 		CEffect*& slot;
 		CEffect& effect;
-		short& dist;
+		short dist = 0;
 	};
 
 	/// <summary>Deletes the effect and frees its slot. Nothing may touch step.effect after it.</summary>
@@ -461,6 +460,7 @@ namespace hb::client::effect_update
 		step.manager.add_effect(EffectType::ENERGY_BOLT_FLYING, step.effect.m_x, step.effect.m_y,
 			step.effect.m_dest_x + 1, step.effect.m_dest_y + 1, 0, 0);
 		leave_trail(step, EffectType::BURST_SMALL, 1, 20);
+		measure_target(step);
 		play_target_sound_wide(step);
 		start_at_target(step, EffectType::MAGIC_MISSILE_EXPLOSION, 0, 0, 0, 0);
 		end_effect(step);
@@ -866,7 +866,6 @@ void effect_manager::update_effects_impl()
 	int i;
 	uint32_t time;
 
-	short dist;
 	time = m_game->m_cur_time;
 	time += m_game->m_map_data->m_frame_adjust_time;
 	for (i = 0; i < game_limits::max_effects; i++)
@@ -878,7 +877,7 @@ void effect_manager::update_effects_impl()
 
 				m_effect_list[i]->m_move_x2 = m_effect_list[i]->m_move_x;
 				m_effect_list[i]->m_move_y2 = m_effect_list[i]->m_move_y;
-				hb::client::effect_update::effect_step step{ *this, m_game, m_effect_list[i], *m_effect_list[i], dist };
+				hb::client::effect_update::effect_step step{ *this, m_game, m_effect_list[i], *m_effect_list[i] };
 				hb::client::effect_update::update_effect(step);
 			}
 		}
