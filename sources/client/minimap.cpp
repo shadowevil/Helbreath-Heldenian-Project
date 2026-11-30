@@ -117,12 +117,15 @@ namespace hb::client
 			return;
 
 		// The covering pixels overhang the window by the lead-in, so clip to the window
-		const int clip_x = static_cast<int>(std::floor(v.dest_x));
-		const int clip_y = static_cast<int>(std::floor(v.dest_y));
-		const int clip_w = static_cast<int>(std::ceil(v.dest_x + v.window_w * v.scale)) - clip_x;
-		const int clip_h = static_cast<int>(std::ceil(v.dest_y + v.window_h * v.scale)) - clip_y;
+		// and to the clip in force (a dialog's content area, d-082)
 		const auto old_clip = renderer.get_clip_area();
-		renderer.set_clip_area(clip_x, clip_y, clip_w, clip_h);
+		const int clip_left = (std::max)(old_clip.Left(), static_cast<int>(std::floor(v.dest_x)));
+		const int clip_top = (std::max)(old_clip.Top(), static_cast<int>(std::floor(v.dest_y)));
+		const int clip_right = (std::min)(old_clip.Right(), static_cast<int>(std::ceil(v.dest_x + v.window_w * v.scale)));
+		const int clip_bottom = (std::min)(old_clip.Bottom(), static_cast<int>(std::ceil(v.dest_y + v.window_h * v.scale)));
+		if (clip_right <= clip_left || clip_bottom <= clip_top)
+			return;
+		renderer.set_clip_area(clip_left, clip_top, clip_right - clip_left, clip_bottom - clip_top);
 		renderer.draw_texture_region(texture.get(),
 			static_cast<float>(span_x.first), static_cast<float>(span_y.first),
 			static_cast<float>(span_x.count), static_cast<float>(span_y.count),

@@ -300,11 +300,8 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 			&& mouse_y >= ry && mouse_y <= ry + layout::row_h - 2);
 
 		auto color = hover ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
-		hb::shared::text::draw_text_aligned(GameFont::Default,
-			sX + layout::content_x1 + 6, ry, layout::content_w - 12, 15,
-			entry.name,
-			hb::client::dialog_text::style(color),
-			hb::shared::text::Align::TopLeft);
+		put_left_string(sX + layout::content_x1 + 6, sX + layout::content_x2 - 6, ry, entry.name,
+			hb::client::dialog_text::style(color));
 	}
 
 	if (m_result_count > 0)
@@ -430,11 +427,8 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 	auto create_label = (m_item_count > 1) ? std::format("[Create x{}]", m_item_count) : std::string("[Create]");
 	bool create_hover = (mouse_x >= left_btn_x && mouse_x <= left_btn_x + layout::btn_w
 		&& mouse_y >= sY + layout::btn_y && mouse_y <= sY + layout::btn_y + 18);
-	hb::shared::text::draw_text_aligned(GameFont::Default,
-		left_btn_x, sY + layout::btn_y, layout::btn_w, 15,
-		create_label.c_str(),
-		hb::client::dialog_text::style(create_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button),
-		hb::shared::text::Align::TopCenter);
+	put_aligned_string(left_btn_x, left_btn_x + layout::btn_w, sY + layout::btn_y, create_label,
+		create_hover ? hb::client::dialog_text::role::button_hover : hb::client::dialog_text::role::button);
 
 	bool back_hover = (mouse_x >= right_btn_x && mouse_x <= right_btn_x + layout::btn_w
 		&& mouse_y >= sY + layout::btn_y && mouse_y <= sY + layout::btn_y + 18);

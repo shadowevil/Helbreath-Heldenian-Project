@@ -916,7 +916,17 @@ namespace hb::client
 		if (right > left && bottom > top)
 		{
 			renderer.set_clip_area(left, top, right - left, bottom - top);
-			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, text.c_str(),
+			// A text past its rect is marked with "..." (d-082)
+			constexpr std::string_view cut_mark = "...";
+			std::string shown = text;
+			if (hb::shared::text::measure_text(hb::shared::text::FONT_ID_DEFAULT, text).width > r.w)
+			{
+				const int mark_w = hb::shared::text::measure_text(hb::shared::text::FONT_ID_DEFAULT, cut_mark).width;
+				const int count = hb::shared::text::get_fitting_char_count(hb::shared::text::FONT_ID_DEFAULT, text, r.w - mark_w - 1);
+				shown = text.substr(0, static_cast<std::size_t>(count));
+				shown += cut_mark;
+			}
+			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, shown,
 				hb::shared::text::TextStyle(color, alpha), hb::shared::text::Align::MiddleLeft);
 			renderer.set_clip_area(prev.Left(), prev.Top(), prev.Right() - prev.Left(), prev.Bottom() - prev.Top());
 		}

@@ -3,8 +3,11 @@
 #include "game_fonts.h"
 #include "lan_eng.h"
 #include "text_lib.h"
+#include <algorithm>
 #include <format>
 #include <string>
+#include <string_view>
+#include <vector>
 #include "input.h"
 #include "audio_manager.h"
 
@@ -34,10 +37,8 @@ void DialogBox_Noticement::on_draw()
 	m_size_x = size_x;
 	m_size_y = static_cast<short>(size.y);
 
-	using namespace hb::shared::text;
 	constexpr int pad_left = 18;
 	constexpr int pad_right = 18;
-	int text_width = size_x - pad_left - pad_right;
 
 	// Title line: countdown text (same font/color as Connecting overlay)
 	std::string title;
@@ -60,21 +61,41 @@ void DialogBox_Noticement::on_draw()
 	int msg_y = sY + 52;
 	int msg_height = m_size_y - 52 - 40; // Leave room for OK button
 
-	if (!m_custom_message.empty())
-	{
-		draw_text_wrapped(GameFont::Default, sX + pad_left, msg_y, text_width, msg_height,
-			m_custom_message.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), Align::TopCenter);
-	}
-	else
-	{
-		draw_text_wrapped(GameFont::Default, sX + pad_left, msg_y, text_width, msg_height,
-			DRAW_DIALOGBOX_NOTICEMSG1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), Align::TopCenter);
-	}
+	draw_message(sX + pad_left, sX + size_x - pad_right, msg_y, msg_height);
 
 	if (mouse_in(btn_ok))
 		draw_text_button(sX + 210, sY + 127, 1);
 	else
 		draw_text_button(sX + 210, sY + 127, 0);
+}
+
+void DialogBox_Noticement::draw_message(int x1, int x2, int y, int height)
+{
+	std::vector<std::string> lines;
+	std::string_view rest = m_custom_message.empty() ? std::string_view(DRAW_DIALOGBOX_NOTICEMSG1) : std::string_view(m_custom_message);
+	while (!rest.empty())
+	{
+		const std::size_t end = (std::min)(rest.find('\n'), rest.size());
+		lines.emplace_back(rest.substr(0, end));
+		rest.remove_prefix((std::min)(end + 1, rest.size()));
+	}
+	m_rows.update(lines, x2 - x1);
+
+	const int line_h = (std::max)(hb::shared::text::get_line_height(GameFont::Default), 1);
+	const int fit = (std::max)(height / line_h, 1);
+	const bool whole = m_rows.count() <= fit;
+	const int shown = whole ? m_rows.count() : fit - 1;
+	for (int i = 0; i < shown; i++)
+		put_aligned_string(x1, x2, y + i * line_h, m_rows.row(i), hb::client::dialog_text::role::value);
+	if (whole)
+		return;
+	// Too long for the rows above the button: a marked end, and the whole message beside the mouse
+	put_aligned_string(x1, x2, y + shown * line_h, "...", hb::client::dialog_text::role::value);
+	if (mouse_in({x1 - m_x, y - m_y, x2 - x1, height}))
+	{
+		for (const std::string& line : lines)
+			add_hint_line(line);
+	}
 }
 
 bool DialogBox_Noticement::on_click()

@@ -29,10 +29,8 @@ void item_tooltip::add_dual_line(const std::string& label, const hb::shared::ren
 	m_lines.push_back(std::move(line));
 }
 
-void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) const
+int item_tooltip::width() const
 {
-	if (m_lines.empty() || renderer == nullptr) return;
-
 	int max_width = 0;
 	for (const auto& line : m_lines)
 	{
@@ -42,8 +40,20 @@ void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) c
 		if (line_width > max_width) max_width = line_width;
 	}
 
-	int box_width = max_width + padding_x * 2;
-	int box_height = static_cast<int>(m_lines.size()) * line_height + padding_y * 2;
+	return max_width + m_reserved_width + padding_x * 2;
+}
+
+int item_tooltip::height() const
+{
+	return static_cast<int>(m_lines.size()) * line_height + padding_y * 2;
+}
+
+void item_tooltip::draw(int x, int y, hb::shared::render::IRenderer* renderer) const
+{
+	if (m_lines.empty() || renderer == nullptr) return;
+
+	const int box_width = width();
+	const int box_height = height();
 
 	renderer->draw_rect_filled(x, y, box_width, box_height, hb::shared::render::Color{0, 0, 0, 180});
 

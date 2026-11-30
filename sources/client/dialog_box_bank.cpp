@@ -110,6 +110,13 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 
 	auto effect = itemInfo2.effect_text();
 	auto extra = itemInfo2.extra_text();
+	// The detail rows have no room to wrap above the list: when one is shortened, the hint has them all
+	if (!shows_whole_line(sX + 70, sX + size_x, itemInfo2.name) || !shows_whole_line(sX + 70, sX + size_x, effect)
+		|| !shows_whole_line(sX + 70, sX + size_x, extra)) {
+		add_hint_line(itemInfo2.name);
+		add_hint_line(effect);
+		add_hint_line(extra);
+	}
 	if (!effect.empty()) {
 		loc += 15;
 		put_aligned_string(sX + 70, sX + size_x, sY + loc, effect.c_str(), hb::client::dialog_text::role::disabled);

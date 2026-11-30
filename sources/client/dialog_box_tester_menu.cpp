@@ -83,8 +83,7 @@ void DialogBox_TesterMenu::draw_level_picker(short sX, short sY, short size_x)
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	// Level display: the standard font over the kit frame (as the page's other text)
 	auto level_str = std::format("Level: {}", m_selected_level);
-	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 100, size_x, 15, level_str.c_str(),
-hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+	put_aligned_string(sX, sX + size_x, sY + 100, level_str, hb::client::dialog_text::role::value);
 
 	constexpr int btn_w = 40;
 	constexpr int btn_gap = 8;
@@ -164,11 +163,7 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 			auto it = m_game->m_map_display_names.find(m_maps[idx].name);
 			if (it != m_game->m_map_display_names.end() && !it->second.empty())
 				label = it->second.c_str();
-			hb::shared::text::draw_text_aligned(GameFont::Default,
-				list_x, y, list_w, 15,
-				label,
-				hb::client::dialog_text::style(color),
-				hb::shared::text::Align::TopCenter);
+			put_aligned_string(list_x, list_x + list_w, y, label, color);
 		}
 	}
 

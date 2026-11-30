@@ -107,11 +107,11 @@ void DialogBox_ItemUpgrade::draw_item_preview(int sX, int sY, int item_index)
     }
 
     auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_index].get());
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 230 + 20, (sX + 248) - (sX + 24), 15, itemInfo.name.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    put_aligned_string_up(sX + 24, sX + 248, sY + 230 + 20, itemInfo.name, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
     auto effect = itemInfo.effect_text();
     auto extra = itemInfo.extra_text();
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 245 + 20, (sX + 248) - (sX + 24), 15, effect.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 260 + 20, (sX + 248) - (sX + 24), 15, extra.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    put_aligned_string(sX + 24, sX + 248, sY + 245 + 20, effect, hb::client::dialog_text::role::value);
+    put_aligned_string(sX + 24, sX + 248, sY + 260 + 20, extra, hb::client::dialog_text::role::value);
 }
 
 void DialogBox_ItemUpgrade::DrawMode1_GizonUpgrade(int sX, int sY)
@@ -129,7 +129,7 @@ void DialogBox_ItemUpgrade::DrawMode1_GizonUpgrade(int sX, int sY)
     m_game->draw_text_button(sX + ui_layout::left_btn_x, sY + ui_layout::btn_y, 46);
 
     txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE11, m_game->on_game()->m_gizon_item_upgrade_left);
-    hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 100, (sX + 248) - (sX + 24), 15, txt.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+    put_aligned_string(sX + 24, sX + 248, sY + 100, txt, hb::client::dialog_text::role::value);
 
     if (item_index != -1)
     {
@@ -137,9 +137,9 @@ void DialogBox_ItemUpgrade::DrawMode1_GizonUpgrade(int sX, int sY)
 
         txt = std::format(DRAW_DIALOGBOX_ITEMUPGRADE12, value);
         if (m_game->on_game()->m_gizon_item_upgrade_left < value)
-            hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 115, (sX + 248) - (sX + 24), 15, txt.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
+            put_aligned_string(sX + 24, sX + 248, sY + 115, txt, hb::client::dialog_text::role::warning);
         else
-            hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 115, (sX + 248) - (sX + 24), 15, txt.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+            put_aligned_string(sX + 24, sX + 248, sY + 115, txt, hb::client::dialog_text::role::value);
 
         draw_item_preview(sX, sY, item_index);
 
@@ -198,9 +198,9 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
         auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[item_index].get());
         auto effect2 = itemInfo2.effect_text();
         auto extra2 = itemInfo2.extra_text();
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 230 + 20, (sX + 248) - (sX + 24), 15, itemInfo2.name.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 245 + 20, (sX + 248) - (sX + 24), 15, effect2.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
-        hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 260 + 20, (sX + 248) - (sX + 24), 15, extra2.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+        put_aligned_string_up(sX + 24, sX + 248, sY + 230 + 20, itemInfo2.name, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
+        put_aligned_string(sX + 24, sX + 248, sY + 245 + 20, effect2, hb::client::dialog_text::role::value);
+        put_aligned_string(sX + 24, sX + 248, sY + 260 + 20, extra2, hb::client::dialog_text::role::value);
     }
 
     // Send upgrade command after 4 seconds

@@ -4,6 +4,7 @@
 #include "global_def.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <string>
@@ -60,7 +61,18 @@ bool DialogBox_Map::on_disable()
 void DialogBox_Map::draw_marker(short sX, short sY, int tX, int tY)
 {
 	const std::string coords = std::format("{},{}", player().m_player_x, player().m_player_y);
-	hb::shared::text::draw_text(GameFont::SprFont3_2, sX + 10 + tX - 5, sY + 10 + tY - 6, coords.c_str(), hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow4x));
+	const hb::shared::text::TextStyle style = hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow4x);
+	const hb::shared::text::TextMetrics size = hb::shared::text::measure_text(GameFont::SprFont3_2, coords, style);
+	// Below and right of the marker; moved left at the parchment's right edge, above the marker at its bottom edge, so the
+	// coordinates stay whole on the parchment
+	constexpr int edge_gap = 2;   // the shadow's reach and the width's rounding
+	constexpr int offset_x = 5;
+	constexpr int offset_y = 4;
+	const int x = (std::max)(0, (std::min)(tX + offset_x, parchment_units - edge_gap - size.width));
+	int y = tY + offset_y;
+	if (y + size.height + edge_gap > parchment_units)
+		y = tY - offset_y - size.height;
+	hb::shared::text::draw_text(GameFont::SprFont3_2, sX + x, sY + y, coords, style);
 }
 
 void DialogBox_Map::on_draw()
@@ -84,6 +96,7 @@ void DialogBox_Map::on_draw()
 		return;
 
 	m_kit.draw(*m_game->m_Renderer, sX, sY, parchment_units, dialog_trans ? transparent_alpha : 1.0f);
+	clip_content(sX, sY, {0, 0, parchment_units, parchment_units});
 	float marker_x, marker_y;
 	if (m_kit.tile_to_square(sX, sY, parchment_units, player().m_player_x, player().m_player_y, marker_x, marker_y))
 	{

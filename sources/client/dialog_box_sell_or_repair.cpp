@@ -29,6 +29,12 @@ void DialogBox_SellOrRepair::on_draw()
 	short sX, sY;
 	uint32_t time = m_game->m_cur_time;
 	std::string txt;
+	// A long name's first row goes above, clear of the item's picture
+	const auto put_name = [&](const std::string& name, bool is_special) {
+		put_aligned_string_up(sX + 25, sX + 240, sY + 60, name, is_special
+			? hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special)
+			: hb::client::dialog_text::style(hb::client::dialog_text::role::label));
+	};
 
 	int item_id;
 	char item_color;
@@ -57,16 +63,7 @@ void DialogBox_SellOrRepair::on_draw()
 		}
 
 		auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_id].get());
-		txt = itemInfo.name;
-
-		if (itemInfo.is_special)
-		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
-		}
-		else
-		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::client::dialog_text::role::label);
-		}
+		put_name(itemInfo.name, itemInfo.is_special);
 
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM2, m_sell_price);
 		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
@@ -101,15 +98,7 @@ void DialogBox_SellOrRepair::on_draw()
 			}
 		}
 		auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[item_id].get());
-		txt = itemInfo2.name.c_str();
-		if (itemInfo2.is_special)
-		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
-		}
-		else
-		{
-			put_aligned_string(sX + 25, sX + 240, sY + 60, txt.c_str(), hb::client::dialog_text::role::label);
-		}
+		put_name(itemInfo2.name, itemInfo2.is_special);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM2, m_sell_price);
 		put_string(sX + 95 + 15, sY + 53 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 		txt = std::format(DRAW_DIALOGBOX_SELLOR_REPAIR_ITEM6, m_secondary_price);

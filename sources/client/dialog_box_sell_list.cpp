@@ -62,76 +62,37 @@ void DialogBox_SellList::draw_item_list(short sX, short sY, short size_x, short 
 
 			bool hover = (mouse_x > sX + 25) && (mouse_x < sX + 250) && (mouse_y >= sY + 55 + row * 15) && (mouse_y <= sY + 55 + 14 + row * 15);
 
-			if (m_items[i].amount > 1)
+			const int row_y = sY + 55 + row * 15;
+			const hb::shared::text::TextStyle style = hover ? hb::client::dialog_text::style(hb::client::dialog_text::role::selected)
+				: itemInfo.is_special ? hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special)
+				: hb::client::dialog_text::style(hb::client::dialog_text::role::label);
+
+			// Multiple items: itemInfo.name already includes the count prefix
+			if (m_items[i].amount > 1 || (effect.empty() && extra.empty()))
 			{
-				// Multiple items — itemInfo.name already includes the count prefix
-				if (hover)
-					put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::selected);
-				else if (itemInfo.is_special)
-					put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
-				else
-					put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::label);
+				put_aligned_string(sX, sX + size_x, row_y, itemInfo.name, style);
 			}
 			else
 			{
-				if (hover)
+				if (!effect.empty() && !extra.empty())
+					txt = std::format("({}, {})", effect, extra);
+				else
+					txt = std::format("({}{})", effect, extra);
+
+				const std::string one_row = itemInfo.name + txt;
+				if ((itemInfo.name.size() + effect.size() + extra.size()) < 36 && shows_whole_line(sX, sX + size_x, one_row))
 				{
-					if (effect.empty() && extra.empty())
-					{
-						put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::selected);
-					}
-					else
-					{
-						if ((itemInfo.name.size() + effect.size() + extra.size()) < 36)
-						{
-							if (!effect.empty() && !extra.empty())
-								txt = std::format("{}({}, {})", itemInfo.name.c_str(), effect.c_str(), extra.c_str());
-							else
-								txt = std::format("{}({}{})", itemInfo.name.c_str(), effect.c_str(), extra.c_str());
-							put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, txt.c_str(), hb::client::dialog_text::role::selected);
-						}
-						else
-						{
-							if (!effect.empty() && !extra.empty())
-								txt = std::format("({}, {})", effect.c_str(), extra.c_str());
-							else
-								txt = std::format("({}{})", effect.c_str(), extra.c_str());
-							put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::selected);
-							put_aligned_string(sX, sX + size_x, sY + 55 + row * 15 + 15, txt.c_str(), hb::client::dialog_text::role::disabled);
-							row++;
-						}
-					}
+					put_aligned_string(sX, sX + size_x, row_y, one_row, style);
 				}
 				else
 				{
-					if (effect.empty() && extra.empty())
+					// Name and effects do not fit on the row: the hint has them, so no row moves under the mouse
+					put_aligned_string(sX, sX + size_x, row_y, itemInfo.name, style);
+					if (hover)
 					{
-						if (itemInfo.is_special)
-							put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
-						else
-							put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::label);
-					}
-					else
-					{
-						if ((itemInfo.name.size() + effect.size() + extra.size()) < 36)
-						{
-							if (!effect.empty() && !extra.empty())
-								txt = std::format("{}({}, {})", itemInfo.name.c_str(), effect.c_str(), extra.c_str());
-							else
-								txt = std::format("{}({}{})", itemInfo.name.c_str(), effect.c_str(), extra.c_str());
-
-							if (itemInfo.is_special)
-								put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, txt.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
-							else
-								put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, txt.c_str(), hb::client::dialog_text::role::label);
-						}
-						else
-						{
-							if (itemInfo.is_special)
-								put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::shared::text::TextStyle::with_drop_shadow(GameColors::UIItemName_Special));
-							else
-								put_aligned_string(sX, sX + size_x, sY + 55 + row * 15, itemInfo.name.c_str(), hb::client::dialog_text::role::label);
-						}
+						add_hint_line(itemInfo.name);
+						add_hint_line(effect);
+						add_hint_line(extra);
 					}
 				}
 			}

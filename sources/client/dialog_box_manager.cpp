@@ -349,6 +349,15 @@ void DialogBoxManager::draw_all()
 				it->second->draw_scoped();
 		}
 	}
+	for (const auto* order : {&m_underlay_order, &m_normal_order, &m_topmost_order})
+	{
+		for (uint8_t id : *order)
+		{
+			auto it = m_dialogs.find(id);
+			if (it != m_dialogs.end() && it->second->is_enabled())
+				it->second->draw_hint();
+		}
+	}
 }
 
 // ============================================================

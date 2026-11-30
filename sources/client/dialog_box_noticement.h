@@ -20,7 +20,10 @@ public:
 	int m_param{};
 
 private:
+	void draw_message(int x1, int x2, int y, int height);
+
 	std::string m_custom_message;
+	wrapped_lines m_rows;
 	uint16_t m_seconds_remaining = 0;
 
 	static constexpr ui_rect btn_ok{210, 128, 75, 19};

@@ -35,9 +35,9 @@ void DialogBox_RepairAll::on_draw()
 			auto* item = player().m_item_list[idx].get();
 			if (!item) continue;
 			CItem* cfg = m_game->get_item_config(item->m_id_num);
-			txt = std::format("{} - Cost: {}", cfg ? cfg->m_name : "Unknown", m_game->m_repair_all[i + m_scroll_offset].price);
+			txt = std::format(" - Cost: {}", m_game->m_repair_all[i + m_scroll_offset].price);
 
-			put_string(sX + 30, sY + 45 + i * 15, txt.c_str(), hb::client::dialog_text::role::value);
+			put_string_keep_tail(sX + 30, sY + 45 + i * 15, cfg ? cfg->m_name : "Unknown", txt, hb::client::dialog_text::role::value);
 		}
 	}
 
