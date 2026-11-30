@@ -1,0 +1,24 @@
+{
+  "id": "HH-0529",
+  "summary": "A Merien stone can upgrade and destroy hero armour, 3.82 refuses it",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:53:22Z",
+  "updated": "2026-11-30T20:53:22Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0512"
+    ]
+  },
+  "body": "3.82 refuses upgrades of the hero armour set (403 onward) and the 398/399 contribution capes with reason 2 (`g382.cpp` from 60135). Ours still lets a Merien stone upgrade 403-426, and a failed roll can destroy the item (by reading, HH-0512 review, 2026-11-30). Not known: what 2.20 does and whether players hold upgraded hero armour.\n\n**Done when:** matches 3.82 (d-055), or the user rules otherwise; saved levels kept; both platforms, reviewed, seen live.\n\nSource: HH-0512 review, 2026-11-30.\n"
+}

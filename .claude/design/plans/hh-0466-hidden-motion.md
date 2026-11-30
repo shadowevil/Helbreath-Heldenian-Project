@@ -1,6 +1,6 @@
 # HH-0466 design B: hidden motion
 
-Plan only, 2026-11-30. Ruling: d-112 (an enemy of an invisible player gets the tile, direction and kind of the step, nothing else). By reading; sizes and times derived. The server side that hides the player is the saved set (`.claude/scratch/editor/hh0466/saved/`); this adds what the enemy still sees and hears. NPCs: HH-0516.
+Plan only, 2026-11-30. Ruling: d-112 (an enemy of an invisible player gets the tile, direction and kind of the step, and what its sound needs). By reading; sizes and times derived. The server side that hides the player is the saved set (`.claude/scratch/editor/hh0466/saved/`); this adds what the enemy still sees and hears. NPCs: HH-0516.
 
 ## Contents
 
@@ -62,9 +62,9 @@ Timing: the entry is sent when the held one would be. Difference left: a held bo
 
 ## Reveal in mid-action
 
-- **Dash.** Today the broadcast goes first and the swing after it, so the swing's reveal would send a standing appear. For a spell-invisible dasher only, the swing lands **before** the broadcast (a column on the AttackMove row; `emit_accepted` runs `after` first). A reveal then sends the appear, and the dash entry that follows plays the dash. A swing that reveals nothing leaves him hidden: a hidden dash. Cost: the victim's damage entry precedes the dash entry in the same batch, as an ordinary Attack's already does. `client` is read again after the swing: it can disconnect or kill him.
-- **Attack** reveals before its broadcast already.
-- **Spell:** the cast comes at the end of the precast, so the missing pose is the last frames. Accepted.
+- **Dash.** HH-0526 (protocol 6) lands an invisible dasher's swing **before** the broadcast, so a dash that reveals sends the appear and then the dash. A dash whose swing reveals nothing (peace mode, nothing on the tile, out of reach) stays a hidden dash: kind and swing class are needed.
+- **Attack** reveals before its broadcast already, when it reveals (HH-0526).
+- **Spell:** every accepted precast reveals before its broadcast (`client_motion_magic_handler`), so its pose, shout and sound are seen and heard.
 - **Detect, expiry, hit by cancellation mid-step:** he appears standing on the arrival tile for the rest of the step (up to 312 ms run, 560 ms walk); the next step is normal. An appear that carries the step would replay it from the start, late. Accepted.
 
 ## NPCs (HH-0516)
@@ -73,8 +73,8 @@ The same op with the NPC's type as voice. Its walk and hit events come from its 
 
 ## What stays lost (follows from d-112)
 
-- Precast sound and the shout over a hidden caster; chat bubble (the text still shows in history); damage number and the "Immune" / "Failed" sound.
-- Swings and arrows that do not break invisibility.
+- Chat bubble (the text still shows in history); damage number and the "Immune" / "Failed" sound.
+- The pose and sound of a swing that does not reveal (HH-0526: in peace mode, or that can hit nothing).
 - Walking round an unseen player: the step is refused with the bump.
 - Dash frames run at base speed (the attack delay would tell the weapon's speed).
 
@@ -103,10 +103,10 @@ One commit: the saved set (`hh0466.patch`, ten files, rebased over HH-0523) plus
 ## Files
 
 - **Shared:** `packet/packet_entity.h`, `version.h` (the one bump), `entity/` (the motion enum).
-- **Server:** the saved set's `entity_stream.*`, `combat_manager.*`, `loot_manager.cpp`, `player_progression.cpp`; `action/action_handlers.cpp` and `action/action_pipeline.cpp` (dash order). `map_data_compose.cpp`, `magic_manager.cpp`, `packet_guard.cpp` and the swing's id test are HH-0523 and need nothing more.
+- **Server:** the saved set's `entity_stream.*`, `combat_manager.*`, `loot_manager.cpp`, `player_progression.cpp`. `map_data_compose.cpp`, `magic_manager.cpp`, `packet_guard.cpp` and the swing's id test are HH-0523 and need nothing more; the dash order is HH-0526.
 - **Client:** `entity_updates.cpp`, `map_data.*`, new `hidden_motion.*`, `Client.vcxproj(.filters)`, `CMakeLists.txt`, `agent_bridge.cpp` (its bad-op test reads `count`).
 
 ## Questions
 
-1. **OPEN, the user's call; not to be built before it.** Voice and detail go past d-112 (tile, direction, kind): sex and weapon class on a hit, swing class on a dash, frozen. Without them both bytes go: one voice, one hit and swing sound.
-2. Dash order: yes (Coordinator, 2026-11-30).
+1. Settled, the user, 2026-11-30: "Yes, keep the sounds". Voice and detail stay.
+2. Dash order: yes (Coordinator, 2026-11-30); done by HH-0526.

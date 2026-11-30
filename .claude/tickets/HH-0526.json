@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:45:59Z",
-  "updated": "2026-11-30T20:48:35Z",
+  "updated": "2026-11-30T20:53:41Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0466"
     ]
   },
-  "body": "**User ruling, 2026-11-30 (d-112):** \"Attacking should uninvis the invisible player revealing their location\".\n\nToday the reveal is in the damage calculation (`combat_manager.cpp`, player about 2230 and npc about 2467) and in the spell cast (`magic_manager.cpp`, `player_magic_reveal_caster`), so an attack that never gets that far (an empty tile, some refusals, arrows) does not reveal. Which cases exist is not measured yet.\n\n**Done when:** every accepted attack (swing, shot, dash, spell cast; hit or miss) ends the attacker's invisibility before the attack is broadcast, players and NPCs; the HH-0466 plan drops what that makes unneeded (hidden dash, its swing class); both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**User, 2026-11-30:** \"Swings cannot be done at an empty tile\". The empty-tile example in this ticket is withdrawn; what is left (a target that moved or died before the swing lands) is being read.\n\n**User ruling, 2026-11-30 (replaces every accepted attack):** \"Any swing/attack that lands damage should reveal\", \"Or towards a hit-able object. Only exception would be in peace mode\". Non-hostile spells stay as they are.\n"
+  "body": "**User ruling, 2026-11-30 (d-112):** \"Attacking should uninvis the invisible player revealing their location\".\n\nToday the reveal is in the damage calculation (`combat_manager.cpp`, player about 2230 and npc about 2467) and in the spell cast (`magic_manager.cpp`, `player_magic_reveal_caster`), so an attack that never gets that far (an empty tile, some refusals, arrows) does not reveal. Which cases exist is not measured yet.\n\n**Done when:** every accepted attack (swing, shot, dash, spell cast; hit or miss) ends the attacker's invisibility before the attack is broadcast, players and NPCs; the HH-0466 plan drops what that makes unneeded (hidden dash, its swing class); both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**User, 2026-11-30:** \"Swings cannot be done at an empty tile\". The empty-tile example in this ticket is withdrawn; what is left (a target that moved or died before the swing lands) is being read.\n\n**User ruling, 2026-11-30 (replaces every accepted attack):** \"Any swing/attack that lands damage should reveal\", \"Or towards a hit-able object. Only exception would be in peace mode\". Non-hostile spells stay as they are.\n\n**Investigation and go, 2026-11-30:** see the agent reports; edits in progress (pm). HH-0526: attacks at a live hittable target in war mode reveal, also out of reach, without arrows and within 100 ms of the last action; nothing on the tile and peace mode stay hidden; safe zones as today; NPCs with HH-0516. HH-0527: the reachable case is stack 507 becoming 505 (drop, give, deposit, exchange), which doubles the sale price; 20 recipes make nothing (line 4293).\n"
 }
