@@ -1,0 +1,24 @@
+{
+  "id": "HH-0533",
+  "summary": "List the duplicate items and remove the ones the user approves",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    2,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-11-30T21:00:03Z",
+  "updated": "2026-11-30T21:00:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0531"
+    ]
+  },
+  "body": "**User, 2026-11-30 (d-114):** \"However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed\". Purity already lives on the item instance (`special_effect_value2`); no item id stands for a purity (by reading). What is not known: which item ids are duplicates of another (same name or the same data), what each is for, whether players can own them and what refers to them.\n\n**Done when:** a list of the duplicate items with what differs and what refers to each is in front of the user, and the ones the user approves are removed with stored copies moved to the kept id; reviewed; seen live.\n\nSource: user, 2026-11-30.\n"
+}

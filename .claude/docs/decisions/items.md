@@ -34,4 +34,5 @@
 
 - Date: 2026-11-30.
 - Quote: asked whether to add 3.82's Merien stone upgrade of bars and coals to 100% purity (d-055): "Yes, add it".
+- Added 2026-11-30: "However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed".
 - Recorded in: HH-0532.
