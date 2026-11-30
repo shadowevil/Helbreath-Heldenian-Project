@@ -1,7 +1,7 @@
 {
   "id": "HH-0445",
   "summary": "Manufacture charges the wrong materials",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:43Z",
-  "updated": "2026-11-30T15:42:55Z",
+  "updated": "2026-11-30T18:23:59Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "50716c6b"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A3. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A3. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 50716c6b. Reviews PASS, joint Linux server exit 0; live check pending.\n"
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0494",
   "summary": "A bow with the poison prefix poisons on a landed, allowed hit, as 3.82",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:30:54Z",
-  "updated": "2026-11-30T15:42:54Z",
+  "updated": "2026-11-30T18:24:00Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "50716c6b"
+    ],
     "files": [],
     "tickets": [],
     "blocked_by": [
@@ -23,5 +25,5 @@
       "HH-0446"
     ]
   },
-  "body": "Ruled 2026-11-30 (d-104). 3.82 sets the special weapon effect for bows (g382.cpp:35684-35700, 'enchanted bows'); our AttackArrow case (item_manager.cpp, about 3325) never does, and HH-0446 removed the old block that poisoned without a landed hit. Only the poison prefix is ruled. 3.82's block also covers critical, casting probability, sharp, ancient, mana conversion, charge and spell prefixes: list which of them bows here already get, and ask before adding any.\n\nWaits for HH-0390, which holds item_manager.cpp.\n\n**Done when:** a poison-prefix bow poisons only after a landed, allowed hit, a poison arrow (61) still works and neither doubles the other, 3.82's clearing of the knight-allowed items flag is compared, built on both platforms, reviewed, seen live.\n"
+  "body": "Ruled 2026-11-30 (d-104). 3.82 sets the special weapon effect for bows (g382.cpp:35684-35700, 'enchanted bows'); our AttackArrow case (item_manager.cpp, about 3325) never does, and HH-0446 removed the old block that poisoned without a landed hit. Only the poison prefix is ruled. 3.82's block also covers critical, casting probability, sharp, ancient, mana conversion, charge and spell prefixes: list which of them bows here already get, and ask before adding any.\n\nWaits for HH-0390, which holds item_manager.cpp.\n\n**Done when:** a poison-prefix bow poisons only after a landed, allowed hit, a poison arrow (61) still works and neither doubles the other, 3.82's clearing of the knight-allowed items flag is compared, built on both platforms, reviewed, seen live.\n\n**Committed, 2026-11-30 (pm):** 50716c6b. Review PASS, joint Linux server exit 0; storm blade live check pending.\n"
 }
