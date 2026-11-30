@@ -1,0 +1,24 @@
+{
+  "id": "HH-0427",
+  "summary": "Party ids run to 4999 over a 2000-slot table, and add_member can leak member counts",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:40:16Z",
+  "updated": "2026-11-30T12:40:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0414"
+    ]
+  },
+  "body": "From the HH-0414 review: m_party_info has 2000 slots against ids to 4999 (verified). Ids take the lowest free slot, so about 2000 counted parties are needed; add_member (party_manager.cpp:104) can decrement the new party instead of the old and leak counts, and whether 2000 can be reached from the wire is unverified. A refused create or join also leaves its m_member list entry (party_manager.cpp:787, 805 run first), and party_operation_result_dismiss has no test at entry.\n\n**Done when:** the id range equals the table, the count leak is fixed or shown not to happen, a refusal leaves no entry, built on both platforms, reviewed.\n"
+}

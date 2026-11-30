@@ -1,0 +1,24 @@
+{
+  "id": "HH-0428",
+  "summary": "add_dynamic_object_list reads an uninitialised pre_type off the map",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:40:16Z",
+  "updated": "2026-11-30T12:40:16Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0415"
+    ]
+  },
+  "body": "From the HH-0415 review (verified): map.cpp:532 returns without setting pre_type off the map, and the caller reads it. Whether a seeded effect point lies off its map is unverified.\n\n**Done when:** it is set on every path, built on both platforms, reviewed.\n"
+}
