@@ -1,7 +1,7 @@
 {
   "id": "HH-0489",
   "summary": "Party size: server accepts 100, table and client have 9, 2.20 has 8",
-  "status": "user_review",
+  "status": "blocked",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,14 +13,18 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:24:09Z",
-  "updated": "2026-11-30T14:24:09Z",
+  "updated": "2026-11-30T14:25:31Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0429"
+    ],
+    "blocked_by": [
+      "HH-0429",
+      "HH-0390"
     ]
   },
-  "body": "Measured 2026-11-30: 2.20 has 8 everywhere (gate PartyManager.h:20 tested in bAddMember, game server Game.h:203 and Client.h:35, client Game.h:140). Ours: party_manager.h 100, MaxPartyMembers 9; the 10th member gets no slot and no share.\n\n**For the user:** 8 as in 2.20 (recommended), 4, or another number?\n\n**Done when:** server, table and client agree on the ruled number, built on both platforms, reviewed, seen live.\n"
+  "body": "Measured 2026-11-30: 2.20 has 8 everywhere (gate PartyManager.h:20 tested in bAddMember, game server Game.h:203 and Client.h:35, client Game.h:140). Ours: party_manager.h 100, MaxPartyMembers 9; the 10th member gets no slot and no share.\n\n**For the user:** 8 as in 2.20 (recommended), 4, or another number?\n\n**Done when:** server, table and client agree on the ruled number, built on both platforms, reviewed, seen live.\n\n**Ruled, 2026-11-30 (d-101):** \"8, as in 2.20\". Waits for HH-0429 (party_manager) and HH-0390 (net_constants.h) to be committed; then one shared constant, server check and client list together. Check that no packet's size depends on MaxPartyMembers; the number moves to the limits cache with HH-0480.\n"
 }

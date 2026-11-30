@@ -16,6 +16,7 @@
 - d-097 Bank slots are uint16 on the wire, soft cap up to 2000, default 2.20's 120. Before changing the bank or its packets.
 - d-099 Server data the client needs is cached by id, not hard-coded or resent. Before adding a cap, a table or an item field to a packet.
 - d-100 The authority, caps and base data plan is approved whole. Before work on any part of it.
+- d-101 The party cap is 8, as in 2.20. Before changing party size.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -137,3 +138,10 @@
   - `sql_release` moves one step with the map id column.
   - TEST and PROD builds refuse while `TESTER_ONLY` is defined.
 - Recorded in: HH-0432.
+
+## d-101 The party cap is 8
+
+- Date: 2026-11-30.
+- Quote: "8, as in 2.20" (answering what the party cap is: 8 as in 2.20, 4, or another number).
+- Decided: a party has at most 8 members, the leader included.
+- Recorded in: HH-0489.
