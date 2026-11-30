@@ -48,12 +48,12 @@ static int find_give_target(CGame* game, int client_h, const char* name)
 }
 
 /// <summary>Gives a stack as one item with the count, or soft-linked items in bulk; false (sender told) when it fails.</summary>
-static bool give_item_to_target(CGame* game, int client_h, int target_h, int item_id, int amount, const char* item_name, bool true_stack, int& created)
+static bool give_item_to_target(CGame* game, int client_h, int target_h, int item_id, int amount, bool true_stack, int& created)
 {
 	if (true_stack)
 	{
 		CItem* item = new CItem();
-		if (game->m_item_manager->init_item_attr(item, item_name))
+		if (game->m_item_manager->init_item_attr(item, item_id))
 		{
 			item->m_instance.count = amount;
 			int erase_req = 0;
@@ -79,7 +79,7 @@ static bool give_item_to_target(CGame* game, int client_h, int target_h, int ite
 	}
 	else
 	{
-		created = game->m_item_manager->add_client_bulk_item_list(target_h, item_name, amount);
+		created = game->m_item_manager->add_client_bulk_item_list(target_h, item_id, amount);
 	}
 	return true;
 }
@@ -114,7 +114,7 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 
 	int created = 0;
 
-	if (!give_item_to_target(game, client_h, target_h, item_id, amount, item_name, true_stack, created))
+	if (!give_item_to_target(game, client_h, target_h, item_id, amount, true_stack, created))
 		return true;
 
 	char buf[128];

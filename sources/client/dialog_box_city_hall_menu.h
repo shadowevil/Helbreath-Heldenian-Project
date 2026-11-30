@@ -38,6 +38,11 @@ private:
 	static constexpr ui_rect link_change_playmode{36, 171, 184, 24};
 	static constexpr ui_rect link_teleport{36, 196, 184, 24};
 	static constexpr ui_rect link_crusade_role{36, 221, 184, 24};
+	/// <summary>What the server charges for a Hero's Combatant Cape, in enemy kills (ItemManager::hero_combatant_cape_kills).</summary>
+	static constexpr int hero_combatant_cape_kills = 500;
+	static constexpr int hero_row_height = 15;
+	static constexpr int hero_row_top(int row) { return 95 + row * 26; }
+	static std::string hero_combatant_cape_text();
 	void DrawMode0_MainMenu(short sX, short sY, short size_x);
 	void DrawMode1_CitizenshipWarning(short sX, short sY, short size_x);
 	void DrawMode2_OfferingCitizenship(short sX, short sY, short size_x);
@@ -56,9 +61,9 @@ private:
 	/// <summary>Draws a menu link, lit under the mouse and greyed out when not enabled.</summary>
 	/// <tags>city hall, menu link</tags>
 	void draw_menu_link(bool enabled, const ui_rect& area, short sX, int y, short size_x, std::string_view text);
-	/// <summary>Draws a hero item's row, lit under the mouse and greyed out when not enabled; top and bottom are its hit rows.</summary>
+	/// <summary>Draws a hero item's row, lit under the mouse and greyed out when not enabled.</summary>
 	/// <tags>city hall, hero item</tags>
-	void draw_hero_item(bool enabled, short sX, short sY, short size_x, int top, int bottom, std::string_view text);
+	void draw_hero_item(bool enabled, short sX, short sY, short size_x, int row, std::string_view text);
 	/// <summary>True when the mouse is in the button at btn_x of the bottom row, its edges included.</summary>
 	/// <tags>city hall, yes no buttons, hit test</tags>
 	bool mouse_on_button(short sX, short sY, int btn_x) const;
@@ -71,10 +76,11 @@ private:
 	/// <summary>Draws the OK button of the citizenship result pages, lit under the mouse.</summary>
 	/// <tags>city hall, ok button</tags>
 	void draw_ok(short sX, short sY);
-	bool click_hero_cape(short sX, short sY);
+	/// <summary>Opens the confirm page for the cape of the player's side when its row is clicked.</summary>
+	bool click_hero_cape(short sX, short sY, int row, int aresden_id, int elvine_id, std::string_view name);
 	/// <summary>Opens the confirm page for the item when its row is clicked. Four ids in a row: Aresden male and female, Elvine male and female.</summary>
 	/// <tags>city hall, hero item</tags>
-	bool click_hero_item(short sX, short sY, int top, int bottom, int first_id, std::string_view name);
+	bool click_hero_item(short sX, short sY, int row, int first_id, std::string_view name);
 
 
 	bool on_click_mode0(short sX, short sY);

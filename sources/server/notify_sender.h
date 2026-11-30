@@ -12,6 +12,9 @@ namespace hb::server::notify_sender
 /// <tags>item attributes, enchantment, item upgrade</tags>
 /// <remarks>enchant_before is the enchant bonus before an upgrade attempt: a changed bonus is item_upgrade_result::success, an unchanged one failed (the diff the client once made); -1 is a plain update.</remarks>
 void send_item_attribute_change(CGame& game, int client_h, int item_index, CItem* item, int enchant_before = -1);
+/// <summary>The same message with the outcome given, for a change the enchant bonus does not show.</summary>
+/// <tags>item attributes, item upgrade, purity</tags>
+void send_item_attribute_result(CGame& game, int client_h, int item_index, CItem* item, uint8_t upgrade_result);
 
 /// <summary>Sends Notify::GizoneItemChange for one inventory item, in its own packet layout.</summary>
 /// <tags>gizon, item upgrade, majestic</tags>

@@ -34,9 +34,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <chrono>
 #include <format>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <cstdlib>
@@ -95,15 +98,16 @@ static bool is_item_suspicious(CItem* item)
 	return false;
 }
 
-static void NormalizeItemName(const char* src, char* dst, size_t dstSize)
+/// <summary>Writes name without spaces and underscores, in lower case, into out.</summary>
+/// <tags>item name, lookup</tags>
+static void normalize_item_name(std::string_view name, std::string& out)
 {
-	size_t j = 0;
-	for (size_t i = 0; src[i] && j < dstSize - 1; ++i) {
-		if (src[i] != ' ' && src[i] != '_') {
-			dst[j++] = src[i];
+	out.clear();
+	for (const char c : name) {
+		if (c != ' ' && c != '_') {
+			out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 		}
 	}
-	dst[j] = '\0';
 }
 
 hb::net::PacketItemInstance ItemManager::item_instance_of(const CItem& item)
@@ -250,36 +254,29 @@ void ItemManager::clear_item_config_list()
 
 bool ItemManager::item_name_exists(const char* item_name) const
 {
-	char normalized_input[21];
-	char normalized_config[21];
-
-	NormalizeItemName(item_name, normalized_input, sizeof(normalized_input));
+	std::string normalized_input;
+	std::string normalized_config;
+	normalize_item_name(item_name, normalized_input);
 	for (int i = 0; i < MaxItemTypes; i++)
 	{
 		if (m_game->m_item_config_list[i] == nullptr) continue;
-		NormalizeItemName(m_game->m_item_config_list[i]->m_name, normalized_config, sizeof(normalized_config));
-		if (hb_stricmp(normalized_input, normalized_config) == 0) return true;
+		normalize_item_name(m_game->m_item_config_list[i]->m_name, normalized_config);
+		if (normalized_input == normalized_config) return true;
 	}
 	return false;
 }
 
 bool ItemManager::init_item_attr(CItem* item, const char* item_name)
 {
-	
-	char tmp_name[hb::shared::limits::NpcNameLen];
-	char normalized_input[21];
-	char normalized_config[21];
-
-	std::memset(tmp_name, 0, sizeof(tmp_name));
-	strcpy(tmp_name, item_name);
-
 	// Normalize the input name for comparison (client may send "MagicStaff" while DB has "Magic Staff")
-	NormalizeItemName(tmp_name, normalized_input, sizeof(normalized_input));
+	std::string normalized_input;
+	std::string normalized_config;
+	normalize_item_name(item_name, normalized_input);
 
 	for(int i = 0; i < MaxItemTypes; i++)
 		if (m_game->m_item_config_list[i] != 0) {
-			NormalizeItemName(m_game->m_item_config_list[i]->m_name, normalized_config, sizeof(normalized_config));
-			if (hb_stricmp(normalized_input, normalized_config) == 0) {
+			normalize_item_name(m_game->m_item_config_list[i]->m_name, normalized_config);
+			if (normalized_input == normalized_config) {
 				std::memset(item->m_name, 0, sizeof(item->m_name));
 				strcpy(item->m_name, m_game->m_item_config_list[i]->m_name);
 				item->m_item_type = m_game->m_item_config_list[i]->m_item_type;
@@ -400,7 +397,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 	if ((m_game->m_client_list[client_h]->m_item_list[item_index]->is_stackable()) &&
 		(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count > static_cast<uint64_t>(amount))) {
 		item = new CItem;
-		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name) == false) {
+		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) == false) {
 			delete item;
 			return;
 		}
@@ -591,10 +588,10 @@ bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req)
 	return false;
 }
 
-int ItemManager::add_client_bulk_item_list(int client_h, const char* item_name, int amount)
+int ItemManager::add_client_bulk_item_list(int client_h, int item_id, int amount)
 {
 	if (m_game->m_client_list[client_h] == nullptr) return 0;
-	if (item_name == nullptr || amount < 1) return 0;
+	if (amount < 1) return 0;
 
 	int created = 0;
 	CItem* first_item = nullptr;
@@ -602,7 +599,7 @@ int ItemManager::add_client_bulk_item_list(int client_h, const char* item_name, 
 	for (int i = 0; i < amount; i++)
 	{
 		CItem* item = new CItem();
-		if (!init_item_attr(item, item_name))
+		if (!init_item_attr(item, item_id))
 		{
 			delete item;
 			break;
@@ -1166,7 +1163,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count > static_cast<uint64_t>(amount))) {
 
 		item = new CItem;
-		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name) == false) {
+		if (init_item_attr(item, m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) == false) {
 			delete item;
 			m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
 			return;
@@ -3630,6 +3627,7 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 	int contribution_cost = 0;
 	switch (item_id) {
 	case 400: case 401: kill_cost = 300; break;                          // Hero Cape
+	case 427: case 428: kill_cost = hero_combatant_cape_kills; break;    // Hero Combatant Cape
 	case 403: case 404: case 405: case 406: kill_cost = 150; contribution_cost = 20; break; // Hero Helm
 	case 407: case 408: case 409: case 410: kill_cost = 100; contribution_cost = 20; break; // Hero Cap
 	case 411: case 412: case 413: case 414: kill_cost = 300; contribution_cost = 30; break; // Hero Armour
@@ -3648,10 +3646,14 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 	bool is_elvine = (m_game->m_client_list[client_h]->m_side == 2);
 	bool is_female = (m_game->m_client_list[client_h]->m_sex == 2);
 
-	// Cape (400-401): [Aresden, Elvine] — no sex variant
+	// Capes (400-401, 427-428): [Aresden, Elvine], no sex variant
 	if (item_id == ItemId::AresdenHeroCape || item_id == ItemId::ElvineHeroCape)
 	{
 		item_id = is_elvine ? ItemId::ElvineHeroCape : ItemId::AresdenHeroCape;
+	}
+	else if (item_id == ItemId::AresdenHeroCombatantCape || item_id == ItemId::ElvineHeroCombatantCape)
+	{
+		item_id = is_elvine ? ItemId::ElvineHeroCombatantCape : ItemId::AresdenHeroCombatantCape;
 	}
 	// Gendered items (403-426): groups of 4 [Aresden M, Aresden W, Elvine M, Elvine W]
 	else if (item_id >= ItemId::AresdenHeroHelmM && item_id <= ItemId::ElvineHeroLeggingsW)
@@ -3959,11 +3961,11 @@ void ItemManager::confirm_exchange_item(int client_h)
 					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
 						if (m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->is_stackable()) {
 							item_a[i] = new CItem;
-							init_item_attr(item_a[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_name);
+							init_item_attr(item_a[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_id_num);
 							item_a[i]->m_instance.count = m_game->m_client_list[client_h]->m_exchange_item_amount[i];
 
 							item_acopy[i] = new CItem;
-							init_item_attr(item_acopy[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_name);
+							init_item_attr(item_acopy[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_id_num);
 							copy_item_contents(item_acopy[i], item_a[i]);
 							item_acopy[i]->m_instance.count = m_game->m_client_list[client_h]->m_exchange_item_amount[i];
 						}
@@ -3972,7 +3974,7 @@ void ItemManager::confirm_exchange_item(int client_h)
 							item_a[i]->m_instance.count = m_game->m_client_list[client_h]->m_exchange_item_amount[i];
 
 							item_acopy[i] = new CItem;
-							init_item_attr(item_acopy[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_name);
+							init_item_attr(item_acopy[i], m_game->m_client_list[client_h]->m_item_list[m_game->m_client_list[client_h]->m_exchange_item_index[i]]->m_id_num);
 							copy_item_contents(item_acopy[i], item_a[i]);
 							item_acopy[i]->m_instance.count = m_game->m_client_list[client_h]->m_exchange_item_amount[i];
 						}
@@ -3981,11 +3983,11 @@ void ItemManager::confirm_exchange_item(int client_h)
 					for(int i = 0; i < m_game->m_client_list[ex_h]->exchange_count; i++) {
 						if (m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->is_stackable()) {
 							item_b[i] = new CItem;
-							init_item_attr(item_b[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_name);
+							init_item_attr(item_b[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_id_num);
 							item_b[i]->m_instance.count = m_game->m_client_list[ex_h]->m_exchange_item_amount[i];
 
 							item_bcopy[i] = new CItem;
-							init_item_attr(item_bcopy[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_name);
+							init_item_attr(item_bcopy[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_id_num);
 							copy_item_contents(item_bcopy[i], item_b[i]);
 							item_bcopy[i]->m_instance.count = m_game->m_client_list[ex_h]->m_exchange_item_amount[i];
 						}
@@ -3994,7 +3996,7 @@ void ItemManager::confirm_exchange_item(int client_h)
 							item_b[i]->m_instance.count = m_game->m_client_list[ex_h]->m_exchange_item_amount[i];
 
 							item_bcopy[i] = new CItem;
-							init_item_attr(item_bcopy[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_name);
+							init_item_attr(item_bcopy[i], m_game->m_client_list[ex_h]->m_item_list[m_game->m_client_list[ex_h]->m_exchange_item_index[i]]->m_id_num);
 							copy_item_contents(item_bcopy[i], item_b[i]);
 							item_bcopy[i]->m_instance.count = m_game->m_client_list[ex_h]->m_exchange_item_amount[i];
 						}
@@ -4290,8 +4292,9 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 				total_value = (int)v1;
 
 				item = new CItem;
-				if (init_item_attr(item, m_game->m_build_item_list[i]->m_name) == false) {
+				if (init_item_attr(item, m_game->m_build_item_list[i]->m_item_id) == false) {
 					delete item;
+					m_game->send_notify_msg(0, client_h, Notify::BuildItemFail, 0, 0, 0, 0); // the dialog waits for it
 					return;
 				}
 
@@ -4816,6 +4819,8 @@ bool ItemManager::check_good_item(CItem* item)
 	case 391:
 	case 400:
 	case 401:
+	case 427:
+	case 428:
 	case 490:
 	case 491:
 	case 492:
@@ -5392,6 +5397,19 @@ void ItemManager::reload_item_configs()
 	hb::logger::log("Item configs reloaded successfully");
 }
 
+bool ItemManager::is_hero_cape(int item_id)
+{
+	switch (item_id) {
+	case ItemId::AresdenHeroCape:
+	case ItemId::ElvineHeroCape:
+	case ItemId::AresdenHeroCombatantCape:
+	case ItemId::ElvineHeroCombatantCape:
+		return true;
+	default:
+		return false;
+	}
+}
+
 /// <summary>True when a Merien stone may upgrade this item on the given route (5 shields, 6 armor): not the Strong prefix and not one of the ids the upgrade refuses. Shared by the upgrade handler and the character load.</summary>
 /// <tags>item upgrade, merien, durability</tags>
 bool ItemManager::is_merien_upgradable(const CItem& item, int route)
@@ -5452,9 +5470,47 @@ void ItemManager::replace_upgraded_item(int client_h, int item_index, std::uniqu
 	item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, slot);
 }
 
+bool ItemManager::select_upgrade_stone(int client_h, short stone_id, int& stone_index)
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	bool offered = false;
+	stone_index = -1;
+	for (int i = 0; i < hb::shared::limits::MaxItems; i++) {
+		if (client.m_item_list[i] == nullptr || client.m_item_list[i]->m_id_num != stone_id) continue;
+		if (is_offered_in_exchange(client_h, i)) offered = true;
+		else stone_index = i;
+	}
+
+	if (stone_index == -1 && offered) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+		return false;
+	}
+	return true;
+}
+
+void ItemManager::purify_material(int client_h, int item_index)
+{
+	constexpr int full_purity = 100;
+	CClient& client = *m_game->m_client_list[client_h];
+
+	CItem& material = *client.m_item_list[item_index];
+	int stone_index = -1;
+	if (!select_upgrade_stone(client_h, ItemId::StoneOfMerien, stone_index)) return;
+
+	if (stone_index == -1 || !material.m_instance.custom_made || material.m_instance.special_effect_value2 >= full_purity) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+		return;
+	}
+
+	material.m_instance.special_effect_value2 = full_purity;
+	hb::server::notify_sender::send_item_attribute_result(*m_game, client_h, item_index, &material, item_upgrade_result::success);
+	item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, &material);
+	item_deplete_handler(client_h, stone_index, false);
+}
+
 void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 {
-	int so_m, so_x, som_h, sox_h, value; // v2.172
+	int som_h = -1, sox_h = -1, value; // v2.172
 	int replacement_id = 0;
 	std::unique_ptr<CItem> replacement;
 	double v1, v2, v3;
@@ -5464,6 +5520,21 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 	if (m_game->m_client_list[client_h] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
+
+	if (is_hero_cape(m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num)) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+		return;
+	}
+
+	if (is_offered_in_exchange(client_h, item_index)) {
+		m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+		return;
+	}
+
+	if (is_purity_material(m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num)) {
+		purify_material(client_h, item_index);
+		return;
+	}
 
 	value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
 	if (value >= 15 || value < 0) {
@@ -5489,8 +5560,6 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		upgrade_route = 1;  // melee weapons
 	else if (upgrade_ist == hb::shared::item::item_sub_type::armor)
 		upgrade_route = 6;  // armor
-	else if (upgrade_ep == EquipPos::Back)
-		upgrade_route = 13; // capes
 	else
 		upgrade_route = 0;
 
@@ -5650,15 +5719,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
 					return;
 			}
-			so_x = so_m = 0;
-			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-				if (m_game->m_client_list[client_h]->m_item_list[i] != 0) {
-					switch (m_game->m_client_list[client_h]->m_item_list[i]->m_id_num) {
-					case 656: so_x++; sox_h = i; break;
-					case 657: so_m++; som_h = i; break;
-					}
-				}
-			if (so_x > 0) {
+			if (!select_upgrade_stone(client_h, ItemId::StoneOfXelima, sox_h)) return;
+			if (sox_h != -1) {
 				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
 				if (value >= (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.custom_made ? 10 : 7)) {
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
@@ -5709,16 +5771,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			return;
 		}
 
-		so_x = so_m = 0;
-		for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-			if (m_game->m_client_list[client_h]->m_item_list[i] != 0) {
-				switch (m_game->m_client_list[client_h]->m_item_list[i]->m_id_num) {
-				case 656: so_x++; sox_h = i; break;
-				case 657: so_m++; som_h = i; break;
-				}
-			}
-
-		if (so_m > 0) {
+		if (!select_upgrade_stone(client_h, ItemId::StoneOfMerien, som_h)) return;
+		if (som_h != -1) {
 			// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
 			if (value >= merien_max_level) {
 				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
@@ -5768,15 +5822,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			return;
 		}
 		{
-			so_x = so_m = 0;
-			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-				if (m_game->m_client_list[client_h]->m_item_list[i] != 0) {
-					switch (m_game->m_client_list[client_h]->m_item_list[i]->m_id_num) {
-					case 656: so_x++; sox_h = i; break;
-					case 657: so_m++; som_h = i; break;
-					}
-				}
-			if (so_m > 0) {
+			if (!select_upgrade_stone(client_h, ItemId::StoneOfMerien, som_h)) return;
+			if (som_h != -1) {
 				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
 				if (value >= merien_max_level) {
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
@@ -5883,15 +5930,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			break;
 
 		default:
-			so_x = so_m = 0;
-			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-				if (m_game->m_client_list[client_h]->m_item_list[i] != 0) {
-					switch (m_game->m_client_list[client_h]->m_item_list[i]->m_id_num) {
-					case 656: so_x++; sox_h = i; break;
-					case 657: so_m++; som_h = i; break;
-					}
-				}
-			if (so_x > 0) {
+			if (!select_upgrade_stone(client_h, ItemId::StoneOfXelima, sox_h)) return;
+			if (sox_h != -1) {
 				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
 				if (value >= 7) {
 					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
@@ -5918,57 +5958,6 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 
 			break;
-		}
-		break;
-
-	case 13:
-		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
-		case 400:
-		case 401:
-			so_x = so_m = 0;
-			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-				if (m_game->m_client_list[client_h]->m_item_list[i] != 0) {
-					switch (m_game->m_client_list[client_h]->m_item_list[i]->m_id_num) {
-					case 656: so_x++; sox_h = i; break;
-					case 657: so_m++; som_h = i; break;
-					}
-				}
-
-			if (so_m < 1 || value > 0) { // only a cape at +0 turns into the next one (d-106)
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-				return;
-			}
-
-			if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 != m_game->m_client_list[client_h]->m_char_id_num1) ||
-				(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 != m_game->m_client_list[client_h]->m_char_id_num2) ||
-				(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 != m_game->m_client_list[client_h]->m_char_id_num3))
-			{
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-				return;
-			}
-
-			if ((m_game->m_client_list[client_h]->m_contribution < 50) || (m_game->m_client_list[client_h]->m_enemy_kill_count < 50))
-			{
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
-				return;
-			}
-
-			replacement_id = (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 400) ? 427 : 428;
-			replacement = make_upgraded_item(client_h, replacement_id, 0);
-			if (!replacement) {
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-				return;
-			}
-
-			m_game->m_client_list[client_h]->m_contribution -= 50;
-			m_game->m_client_list[client_h]->m_enemy_kill_count -= 50;
-			m_game->send_notify_msg(0, client_h, Notify::EnemyKills, m_game->m_client_list[client_h]->m_enemy_kill_count, 0, 0, 0);
-
-			item_deplete_handler(client_h, som_h, false);
-			replace_upgraded_item(client_h, item_index, std::move(replacement));
-			break;
-
-		default: break;
 		}
 		break;
 

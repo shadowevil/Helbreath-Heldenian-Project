@@ -142,9 +142,10 @@ int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int
 		else if (m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_from == 4) {
 			if (m_game->m_client_list[client_h]->m_is_quest_completed) {
 				if ((m_game->m_client_list[client_h]->m_quest_reward_type > 0) &&
+					(m_game->m_client_list[client_h]->m_quest_reward_type < hb::server::config::MaxItemTypes) &&
 					(m_game->m_item_config_list[m_game->m_client_list[client_h]->m_quest_reward_type] != 0)) {
 					item = new CItem;
-					m_game->m_item_manager->init_item_attr(item, m_game->m_item_config_list[m_game->m_client_list[client_h]->m_quest_reward_type]->m_name);
+					m_game->m_item_manager->init_item_attr(item, m_game->m_client_list[client_h]->m_quest_reward_type);
 					item->m_instance.count = m_game->m_client_list[client_h]->m_quest_reward_amount;
 					if (m_game->m_item_manager->check_item_receive_condition(client_h, item)) {
 						m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req);

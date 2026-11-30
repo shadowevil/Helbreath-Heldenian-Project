@@ -516,7 +516,9 @@ bool DialogBox_ItemUpgrade::on_item_drop()
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
 	if (player().m_Controller.get_command() < 0) return false;
 	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
-	if (!cfg || cfg->get_equip_pos() == EquipPos::None) return false;
+	if (!cfg) return false;
+	const bool purity_material = (m_mode == mode::stone_upgrade) && hb::shared::item::is_purity_material(cfg->m_id_num);
+	if (cfg->get_equip_pos() == EquipPos::None && !purity_material) return false;
 
 	switch (m_mode) {
 	case mode::gizon_upgrade:

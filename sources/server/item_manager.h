@@ -35,12 +35,16 @@ public:
 	static bool is_merien_upgradable(const CItem& item, int route);
 	static int merien_durability_route(const CItem& item);
 	static constexpr int merien_max_level = 10;
+	/// <summary>What a Hero's Combatant Cape costs, in enemy kills (d-111). The client shows it from its own constant.</summary>
+	static constexpr int hero_combatant_cape_kills = 500;
+	/// <summary>True for the four hero capes, which no upgrade accepts (d-111).</summary>
+	static bool is_hero_cape(int item_id);
 	bool generate_item_attributes(CItem* item);
 	int roll_attribute_value(int min_val, int max_val);
 
 	bool add_item(int client_h, CItem* item, char mode);
 	bool add_client_item_list(int client_h, CItem* item, int* del_req);
-	int add_client_bulk_item_list(int client_h, const char* item_name, int amount);
+	int add_client_bulk_item_list(int client_h, int item_id, int amount);
 	void release_item_handler(int client_h, short item_index, bool notice);
 	int set_item_count(int client_h, int item_index, uint64_t count);
 	int set_item_count_by_id(int client_h, short item_id, uint64_t count);
@@ -107,6 +111,10 @@ public:
 	void build_item_handler(int client_h, char* data, std::size_t msg_size);
 
 	bool check_is_item_upgrade_success(int client_h, int item_index, int som_h, bool bonus = false);
+	/// <summary>Finds an upgrade stone that is not offered in an exchange; stone_index is -1 when the player has none. False, with reason 2 sent, when every one is offered.</summary>
+	bool select_upgrade_stone(int client_h, short stone_id, int& stone_index);
+	/// <summary>Makes a manufactured bar or coal 100% pure for one Merien stone, as 3.82; a refusal takes nothing (d-114).</summary>
+	void purify_material(int client_h, int item_index);
 	/// <summary>The item an upgrade turns into, bound to the player. Null when item_id has no config.</summary>
 	std::unique_ptr<CItem> make_upgraded_item(int client_h, int item_id, int enchant_bonus);
 	/// <summary>Puts the replacement in the slot, freeing the old item, and tells the client.</summary>

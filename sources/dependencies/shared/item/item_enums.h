@@ -300,11 +300,13 @@ namespace ItemId
     constexpr short ElvineHeroCape = 401;
     constexpr short AresdenHeroHelmM = 403;
     constexpr short ElvineHeroLeggingsW = 426;
-    constexpr short AresdenHeroCapePlus1 = 427;
-    constexpr short ElvineHeroCapePlus1 = 428;
+    constexpr short AresdenHeroCombatantCape = 427;
+    constexpr short ElvineHeroCombatantCape = 428;
     constexpr short BloodSword = 490;
     constexpr short BloodAxe = 491;
     constexpr short BloodRapier = 492;
+    constexpr short IronBar = 500;
+    constexpr short MithralBar = 506;
     constexpr short XelimaBlade = 610;
     constexpr short XelimaAxe = 611;
     constexpr short XelimaRapier = 612;
@@ -325,11 +327,11 @@ namespace ItemId
     constexpr short NecklaceOfLiche = 648;
     constexpr short StoneOfXelima = 656;
     constexpr short StoneOfMerien = 657;
-    constexpr short SwordofMedusa = 724;
-    constexpr short SwordofIceElemental = 725;
+    constexpr short SwordofMedusa = 613;
+    constexpr short SwordofIceElemental = 614;
     constexpr short RingofArcmage = 734;
     constexpr short RingofDragonpower = 735;
-    constexpr short ZemstoneofSacrifice = 753;
+    constexpr short ZemstoneofSacrifice = 650;
     constexpr short StormBringer = 845;
     constexpr short KlonessBlade = 849;
     constexpr short KlonessAxe = 850;
@@ -348,9 +350,9 @@ namespace ItemId
     constexpr short AcientTabletLD = 869;
     constexpr short AcientTabletRU = 870;
     constexpr short AcientTabletRD = 871;
-    constexpr short DarkExecutor = 879;
-    constexpr short TheDevastator = 880;
-    constexpr short LightingBlade = 881;
+    constexpr short DarkExecutor = 847;
+    constexpr short TheDevastator = 846;
+    constexpr short LightingBlade = 848;
     constexpr short MagicNecklaceDFp15 = 1086;
     constexpr short MagicNecklaceRM30 = 1101;
     constexpr short AngelicPendantSTR = 1108;
@@ -361,6 +363,12 @@ namespace ItemId
     // DK Weapon IDs — used for glare visual effect
     constexpr short DarkKnightSword = 745;   // Dark Knight Templar (appr_val was 14, glare 3)
     constexpr short DarkMageStaff = 746;     // Dark Mage Templar (appr_val was 37, glare 2)
+}
+
+/// <summary>True for the manufactured bars and coals (500-506), which a Merien stone can make 100% pure (d-114).</summary>
+inline bool is_purity_material(short item_id)
+{
+    return item_id >= ItemId::IronBar && item_id <= ItemId::MithralBar;
 }
 
 inline bool is_special_item(short i_dnum)
@@ -378,8 +386,8 @@ inline bool is_special_item(short i_dnum)
     case ItemId::RubyRing:
     case ItemId::AresdenHeroCape:
     case ItemId::ElvineHeroCape:
-    case ItemId::AresdenHeroCapePlus1:
-    case ItemId::ElvineHeroCapePlus1:
+    case ItemId::AresdenHeroCombatantCape:
+    case ItemId::ElvineHeroCombatantCape:
     case ItemId::BloodSword:
     case ItemId::BloodAxe:
     case ItemId::BloodRapier:

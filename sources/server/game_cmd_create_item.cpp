@@ -38,7 +38,7 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	if (true_stack)
 	{
 		CItem* item = new CItem();
-		if (game->m_item_manager->init_item_attr(item, item_name))
+		if (game->m_item_manager->init_item_attr(item, item_id))
 		{
 			item->m_instance.count = amount;
 			int erase_req = 0;
@@ -64,7 +64,7 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 	}
 	else
 	{
-		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_name, amount);
+		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount);
 	}
 
 	char buf[128];

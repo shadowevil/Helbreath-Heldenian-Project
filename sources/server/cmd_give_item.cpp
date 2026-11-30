@@ -70,7 +70,7 @@ static int find_client_by_char_name(CGame* game, const char* player_name)
 }
 
 /// <summary>Gives a stack as one item with the count, or soft-linked items in bulk; false (printed) when it fails.</summary>
-static bool give_item_to_player(CGame* game, int client_h, int item_id, int amount, const char* item_name, bool true_stack, int& created)
+static bool give_item_to_player(CGame* game, int client_h, int item_id, int amount, bool true_stack, int& created)
 {
 	if (true_stack)
 	{
@@ -94,7 +94,7 @@ static bool give_item_to_player(CGame* game, int client_h, int item_id, int amou
 	else
 	{
 		// Soft-linked items: individual items, one bulk notification
-		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_name, amount);
+		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_id, amount);
 	}
 	return true;
 }
@@ -132,7 +132,7 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 
 	int created = 0;
 
-	if (!give_item_to_player(game, client_h, item_id, amount, item_name, true_stack, created))
+	if (!give_item_to_player(game, client_h, item_id, amount, true_stack, created))
 		return;
 
 	hb::console::success("Gave {}x {} (ID: {}) to {}.", created, item_name, item_id, player_name);

@@ -10,6 +10,7 @@
 #include <format>
 #include <string>
 #include "input.h"
+#include "item/item_enums.h"
 #include "packet/shared_packets.h"
 #include "packet_send_helpers.h"
 #include "screen_on_game.h"
@@ -17,6 +18,7 @@
 
 
 using namespace hb::shared::net;
+using namespace hb::shared::item;
 using namespace hb::client::sprite_id;
 DialogBox_CityHallMenu::DialogBox_CityHallMenu(CGame* game)
 	: IDialogBox(DialogBoxId::CityHallMenu, game)
@@ -170,28 +172,36 @@ void DialogBox_CityHallMenu::DrawMode5_RewardGold(short sX, short sY, short size
 	draw_yes_no(sX, sY);
 }
 
+std::string DialogBox_CityHallMenu::hero_combatant_cape_text()
+{
+	return std::format("Hero's Combatant Cape (EK {})", hero_combatant_cape_kills);
+}
+
 void DialogBox_CityHallMenu::DrawMode7_HeroItems(short sX, short sY, short size_x)
 {
 	draw_line(sX, sY + 60, size_x, DRAW_DIALOGBOX_CITYHALL_MENU46, hb::client::dialog_text::role::value);
 
 	// Hero's Cape (EK 300)
-	draw_hero_item(player().m_enemy_kill_count >= 300, sX, sY, size_x, 95, 110, DRAW_DIALOGBOX_CITYHALL_MENU47);
+	draw_hero_item(player().m_enemy_kill_count >= 300, sX, sY, size_x, 0, DRAW_DIALOGBOX_CITYHALL_MENU47);
+	draw_hero_item(player().m_enemy_kill_count >= hero_combatant_cape_kills, sX, sY, size_x, 1, hero_combatant_cape_text());
 	// Hero's Helm (EK 150 - Contrib 20)
-	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 20), sX, sY, size_x, 125, 140, DRAW_DIALOGBOX_CITYHALL_MENU48);
+	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 20), sX, sY, size_x, 2, DRAW_DIALOGBOX_CITYHALL_MENU48);
 	// Hero's Cap (EK 100 - Contrib 20)
-	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 20), sX, sY, size_x, 155, 170, DRAW_DIALOGBOX_CITYHALL_MENU49);
+	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 20), sX, sY, size_x, 3, DRAW_DIALOGBOX_CITYHALL_MENU49);
 	// Hero's Armor (EK 300 - Contrib 30)
-	draw_hero_item((player().m_enemy_kill_count >= 300) && (player().m_contribution >= 30), sX, sY, size_x, 185, 200, DRAW_DIALOGBOX_CITYHALL_MENU50);
+	draw_hero_item((player().m_enemy_kill_count >= 300) && (player().m_contribution >= 30), sX, sY, size_x, 4, DRAW_DIALOGBOX_CITYHALL_MENU50);
 	// Hero's Robe (EK 200 - Contrib 20)
-	draw_hero_item((player().m_enemy_kill_count >= 200) && (player().m_contribution >= 20), sX, sY, size_x, 215, 230, DRAW_DIALOGBOX_CITYHALL_MENU51);
+	draw_hero_item((player().m_enemy_kill_count >= 200) && (player().m_contribution >= 20), sX, sY, size_x, 5, DRAW_DIALOGBOX_CITYHALL_MENU51);
 	// Hero's Hauberk (EK 100 - Contrib 10)
-	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), sX, sY, size_x, 245, 260, DRAW_DIALOGBOX_CITYHALL_MENU52);
+	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), sX, sY, size_x, 6, DRAW_DIALOGBOX_CITYHALL_MENU52);
 	// Hero's Leggings (EK 150 - Contrib 15)
-	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 15), sX, sY, size_x, 275, 290, DRAW_DIALOGBOX_CITYHALL_MENU53);
+	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 15), sX, sY, size_x, 7, DRAW_DIALOGBOX_CITYHALL_MENU53);
 }
 
-void DialogBox_CityHallMenu::draw_hero_item(bool enabled, short sX, short sY, short size_x, int top, int bottom, std::string_view text)
+void DialogBox_CityHallMenu::draw_hero_item(bool enabled, short sX, short sY, short size_x, int row, std::string_view text)
 {
+	const int top = hero_row_top(row);
+	const int bottom = top + hero_row_height;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	if (enabled)
@@ -429,28 +439,29 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 	if (m_game->m_cur_focus < 1 || m_game->m_char_list[m_game->m_cur_focus - 1] == nullptr)
 		return false;
 
-	if (click_hero_cape(sX, sY)) return true;
-	if (click_hero_item(sX, sY, 125, 140, 403, DRAW_DIALOGBOX_CITYHALL_MENU48)) return true;
-	if (click_hero_item(sX, sY, 155, 170, 407, DRAW_DIALOGBOX_CITYHALL_MENU49)) return true;
-	if (click_hero_item(sX, sY, 185, 200, 411, DRAW_DIALOGBOX_CITYHALL_MENU50)) return true;
-	if (click_hero_item(sX, sY, 215, 230, 415, DRAW_DIALOGBOX_CITYHALL_MENU51)) return true;
-	if (click_hero_item(sX, sY, 245, 260, 419, DRAW_DIALOGBOX_CITYHALL_MENU52)) return true;
-	if (click_hero_item(sX, sY, 275, 290, 423, DRAW_DIALOGBOX_CITYHALL_MENU53)) return true;
+	if (click_hero_cape(sX, sY, 0, ItemId::AresdenHeroCape, ItemId::ElvineHeroCape, DRAW_DIALOGBOX_CITYHALL_MENU47)) return true;
+	if (click_hero_cape(sX, sY, 1, ItemId::AresdenHeroCombatantCape, ItemId::ElvineHeroCombatantCape, hero_combatant_cape_text())) return true;
+	if (click_hero_item(sX, sY, 2, 403, DRAW_DIALOGBOX_CITYHALL_MENU48)) return true;
+	if (click_hero_item(sX, sY, 3, 407, DRAW_DIALOGBOX_CITYHALL_MENU49)) return true;
+	if (click_hero_item(sX, sY, 4, 411, DRAW_DIALOGBOX_CITYHALL_MENU50)) return true;
+	if (click_hero_item(sX, sY, 5, 415, DRAW_DIALOGBOX_CITYHALL_MENU51)) return true;
+	if (click_hero_item(sX, sY, 6, 419, DRAW_DIALOGBOX_CITYHALL_MENU52)) return true;
+	if (click_hero_item(sX, sY, 7, 423, DRAW_DIALOGBOX_CITYHALL_MENU53)) return true;
 
 	return false;
 }
 
-bool DialogBox_CityHallMenu::click_hero_cape(short sX, short sY)
+bool DialogBox_CityHallMenu::click_hero_cape(short sX, short sY, int row, int aresden_id, int elvine_id, std::string_view name)
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	int req_hero_item_id = 0;
 
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 95) && (mouse_y <= sY + 110))
+	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + hero_row_top(row)) && (mouse_y <= sY + hero_row_top(row) + hero_row_height))
 	{
-		if (player().m_aresden == true) req_hero_item_id = 400;
-		else req_hero_item_id = 401;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU47;
+		if (player().m_aresden == true) req_hero_item_id = aresden_id;
+		else req_hero_item_id = elvine_id;
+		m_cTakeHeroItemName = name;
 		m_mode = mode::hero_item_confirm;
 		m_hero_item_id = req_hero_item_id;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -460,8 +471,10 @@ bool DialogBox_CityHallMenu::click_hero_cape(short sX, short sY)
 	return false;
 }
 
-bool DialogBox_CityHallMenu::click_hero_item(short sX, short sY, int top, int bottom, int first_id, std::string_view name)
+bool DialogBox_CityHallMenu::click_hero_item(short sX, short sY, int row, int first_id, std::string_view name)
 {
+	const int top = hero_row_top(row);
+	const int bottom = top + hero_row_height;
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	int req_hero_item_id = 0;

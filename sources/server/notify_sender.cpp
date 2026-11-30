@@ -40,19 +40,23 @@ static void write_notify_text(char (&field)[N], const char* text)
 
 void send_item_attribute_change(CGame& game, int client_h, int item_index, CItem* item, int enchant_before)
 {
+	uint8_t upgrade_result = item_upgrade_result::none;
+	if (enchant_before >= 0) {
+		upgrade_result = (item->m_instance.enchant_bonus != enchant_before) ? item_upgrade_result::success
+			: item_upgrade_result::failed;
+	}
+	send_item_attribute_result(game, client_h, item_index, item, upgrade_result);
+}
+
+void send_item_attribute_result(CGame& game, int client_h, int item_index, CItem* item, uint8_t upgrade_result)
+{
 	if (game.m_client_list[client_h] == nullptr) return;
 
 	hb::net::PacketNotifyItemAttributes pkt{};
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = Notify::ItemAttributeChange;
 	pkt.item_index = static_cast<int16_t>(item_index);
-	if (enchant_before < 0) {
-		pkt.upgrade_result = item_upgrade_result::none;
-	}
-	else {
-		pkt.upgrade_result = (item->m_instance.enchant_bonus != enchant_before) ? item_upgrade_result::success
-			: item_upgrade_result::failed;
-	}
+	pkt.upgrade_result = upgrade_result;
 	item->copy_attributes_to(pkt);
 	pkt.special_effect_value1 = item->m_instance.special_effect_value1;
 	pkt.special_effect_value2 = item->m_instance.special_effect_value2;
