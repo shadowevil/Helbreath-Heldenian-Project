@@ -149,9 +149,37 @@ void emit_accepted(CGame& game, int client_h, const action_handler& row, const m
 	{
 		row.before(game, client_h, *client, request);
 	}
+	// An invisible dasher's swing lands first, so that a swing that reveals him is known before the dash is shown. The
+	// swing can disconnect, kill or jail him: then there is no dash left to show.
+	const bool after_first = row.swing_first && (row.after != nullptr) && client->m_status.invisibility;
+	const auto step_dir = client->m_dir;
+	auto swing_dir = step_dir;
+	if (after_first)
+	{
+		const short from_x = client->m_x;
+		const short from_y = client->m_y;
+		const char from_map = client->m_map_index;
+		row.after(game, client_h, request);
+		client = game.m_client_list[client_h];
+		if (client == nullptr || client->m_is_killed || client->m_x != from_x || client->m_y != from_y || client->m_map_index != from_map)
+		{
+			return;
+		}
+		// The dash is shown in the direction of its step; the swing may have turned him to face its target.
+		swing_dir = client->m_dir;
+		client->m_dir = step_dir;
+	}
 	const motion_payload payload = row.payload != nullptr ? row.payload(*client, request) : motion_payload{};
 	broadcast_motion(game, health::player(client_h), request.action, payload);
-	if (row.after != nullptr)
+	if (after_first)
+	{
+		client = game.m_client_list[client_h];
+		if (client != nullptr)
+		{
+			client->m_dir = swing_dir;
+		}
+	}
+	else if (row.after != nullptr)
 	{
 		row.after(game, client_h, request);
 	}

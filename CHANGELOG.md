@@ -712,3 +712,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: an item the client does not know is listed as "Item <id>" with a blank picture instead of another item's picture (HH-0461).
 - Login: limits on failed logins and account creation per address, a taken account name has its own allowance (10, then one per 30 s), repeated failures no longer ban an address for good, and log lines of failed logins are capped. Refused deletes and enter-game requests tell the player why (HH-0372, HH-0399, HH-0474).
 - Server: party name copies are bounded and read no bytes past the name (HH-0439).
+- Combat: an attack in war mode at something that can be hit, or that lands damage, ends the attacker's invisibility (HH-0526).
+- Server: an admin-invisible player's position is no longer in map data, and swings, spells, gives and exchanges cannot find them by id (HH-0523).
+- Server: spell code no longer uses a client after deleting it (HH-0444).

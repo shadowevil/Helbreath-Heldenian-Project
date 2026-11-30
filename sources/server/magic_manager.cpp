@@ -129,8 +129,6 @@ bool MagicManager::send_client_magic_configs(int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send magic configs: Client({}) Packet({})", client_h, packetIndex);
 			m_game->delete_client(client_h, true, true);
-			delete m_game->m_client_list[client_h];
-			m_game->m_client_list[client_h] = 0;
 			return false;
 		}
 
@@ -411,7 +409,9 @@ bool MagicManager::player_magic_aim(player_cast_context& c)
 		{
 			if ((c.targetObjectID > 0) && (c.targetObjectID < MaxClients) && m_game->m_client_list[c.targetObjectID] != nullptr)
 			{
-				if (m_game->m_client_list[c.targetObjectID]->m_map_index == targetMapIndex)
+				// A player hidden from the caster cannot be named: snapping to his id would find his tile.
+				if ((m_game->m_client_list[c.targetObjectID]->m_map_index == targetMapIndex) &&
+					!hb::server::entity_stream::hidden_from(*m_game->m_client_list[c.targetObjectID], c.targetObjectID, *m_game->m_client_list[c.client_h], c.client_h))
 				{
 					targetX = m_game->m_client_list[c.targetObjectID]->m_x;
 					targetY = m_game->m_client_list[c.targetObjectID]->m_y;

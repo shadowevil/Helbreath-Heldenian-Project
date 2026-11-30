@@ -132,12 +132,6 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 
 	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_dynamic_object(dX, dY, &type, &register_time, &dynamic_index);
 
-	if (m_game->m_client_list[client_h]->m_status.invisibility) {
-		m_game->m_status_effect_manager->set_invisibility_flag(client_h, hb::shared::owner_class::Player, false);
-		m_game->m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, hb::shared::magic::Invisibility);
-		m_game->m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
-	}
-
 	switch (type) {
 	case dynamic_object::Mineral1:
 	case dynamic_object::Mineral2:
@@ -152,6 +146,12 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 			|| std::abs(m_game->m_client_list[client_h]->m_y - dY) > mining_reach) return;
 
 		if (!m_game->m_client_list[client_h]->m_appearance.is_walking) return;
+
+		if (m_game->m_client_list[client_h]->m_status.invisibility) {
+			m_game->m_status_effect_manager->set_invisibility_flag(client_h, hb::shared::owner_class::Player, false);
+			m_game->m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, hb::shared::magic::Invisibility);
+			m_game->m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
+		}
 
 		skill_level = m_game->m_client_list[client_h]->m_skill_mastery[0];
 		if (skill_level == 0) break;

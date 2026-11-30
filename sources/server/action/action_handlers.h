@@ -42,7 +42,8 @@ struct action_handler
 	// Just before the accepted action's broadcast, on the live client. nullptr = nothing.
 	void (*before)(CGame& game, int client_h, CClient& client, const motion_request& request);
 
-	// Just after the broadcast; the slot may have emptied, so it re-reads it. nullptr = nothing.
+	// Just after the broadcast (before it when swing_first applies); the slot may have emptied, so it re-reads it.
+	// nullptr = nothing.
 	void (*after)(CGame& game, int client_h, const motion_request& request);
 
 	// The broadcast's three values. nullptr = zeros.
@@ -51,6 +52,7 @@ struct action_handler
 	bool kill_check;    // a move can leave hp at 0 (spike tiles): run the killed handler after it
 	bool charge_failed; // a step the server could not make is charged failed_move_cost_ms
 	bool confirm;       // the pipeline sends the confirm; a step's MoveConfirm comes from the move handler
+	bool swing_first = false; // an invisible player's `after` is a swing that can reveal him: it runs before the broadcast
 };
 
 /// <summary>Returns the row for an action a client may request, or nullptr; anything else (Damage, Dying, NullAction, unknown ids) is refused as invalid.</summary>

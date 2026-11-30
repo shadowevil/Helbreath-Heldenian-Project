@@ -7,6 +7,7 @@
 #include "client.h"
 #include "npc.h"
 #include "refusal_log.h"
+#include "entity_stream.h"
 #include "object_id_range.h"
 #include "packet/shared_packets.h"
 #include "log.h"
@@ -133,6 +134,8 @@ bool find_give_target(CGame& game, int client_h, uint16_t object_id, std::string
 		return false;
 	}
 	const CClient& target = *game.m_client_list[object_id];
+	// Not logged, and no refusal spent: a target that has just hidden trips it in honest play.
+	if (hb::server::entity_stream::hidden_from(target, object_id, client, client_h)) return false;
 	if ((target.m_map_index != client.m_map_index) || !within_view(client, target.m_x, target.m_y))
 	{
 		log_target_refusal(game, client_h, request, "player out of range", object_id);

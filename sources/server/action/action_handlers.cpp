@@ -22,6 +22,7 @@
 #include "../dynamic_object_manager.h"
 #include "../mining_manager.h"
 #include "../entity_manager.h"
+#include "../entity_stream.h"
 #include "../war_manager.h"
 #include "../loot_manager.h"
 #include "log.h"
@@ -173,15 +174,15 @@ motion_payload damage_move_payload(const CClient& client, const motion_request&)
 // (action_def::interruptible). A DamageMove is bounded by the knockbacks the server sent instead (its gate).
 // AttackMove has no payload (the old payload_routes had no row for it): its broadcast carries zeros.
 constexpr auto handlers = std::to_array<action_handler>({
-	//  id               gate             resolve                before              after               payload              kill   charge failed  confirm
-	{ Type::stop,       nullptr,         resolve_stop,          nullptr,            nullptr,            nullptr,             false, false,         true  },
-	{ Type::Run,        nullptr,         resolve_run,           nullptr,            nullptr,            nullptr,             true,  true,          false },
-	{ Type::Move,       nullptr,         resolve_walk,          nullptr,            nullptr,            nullptr,             true,  true,          false },
-	{ Type::DamageMove, claim_knockback, resolve_unpriced_move, nullptr,            nullptr,            damage_move_payload, true,  false,         false },
-	{ Type::AttackMove, nullptr,         resolve_unpriced_move, nullptr,            land_dash_swing,    nullptr,             true,  true,          false },
-	{ Type::Attack,     nullptr,         resolve_attack,        spend_super_attack, nullptr,            attack_payload,      false, false,         true  },
-	{ Type::GetItem,    nullptr,         resolve_get_item,      nullptr,            nullptr,            nullptr,             false, false,         true  },
-	{ Type::Magic,      nullptr,         resolve_magic,         pause_magic,        settle_spell_count, magic_payload,       false, false,         true  },
+	//  id               gate             resolve                before              after               payload              kill   charge failed  confirm  swing first
+	{ Type::stop,       nullptr,         resolve_stop,          nullptr,            nullptr,            nullptr,             false, false,         true,  false },
+	{ Type::Run,        nullptr,         resolve_run,           nullptr,            nullptr,            nullptr,             true,  true,          false, false },
+	{ Type::Move,       nullptr,         resolve_walk,          nullptr,            nullptr,            nullptr,             true,  true,          false, false },
+	{ Type::DamageMove, claim_knockback, resolve_unpriced_move, nullptr,            nullptr,            damage_move_payload, true,  false,         false, false },
+	{ Type::AttackMove, nullptr,         resolve_unpriced_move, nullptr,            land_dash_swing,    nullptr,             true,  true,          false, true  },
+	{ Type::Attack,     nullptr,         resolve_attack,        spend_super_attack, nullptr,            attack_payload,      false, false,         true,  false },
+	{ Type::GetItem,    nullptr,         resolve_get_item,      nullptr,            nullptr,            nullptr,             false, false,         true,  false },
+	{ Type::Magic,      nullptr,         resolve_magic,         pause_magic,        settle_spell_count, magic_payload,       false, false,         true,  false },
 });
 
 constexpr const action_handler* find_in_table(int action)
@@ -291,6 +292,9 @@ static_assert(row_is(Type::AttackMove, nullptr,         resolve_unpriced_move, n
 static_assert(row_is(Type::Attack,     nullptr,         resolve_attack,        spend_super_attack, nullptr,            attack_payload,      false, false, true));
 static_assert(row_is(Type::GetItem,    nullptr,         resolve_get_item,      nullptr,            nullptr,            nullptr,             false, false, true));
 static_assert(row_is(Type::Magic,      nullptr,         resolve_magic,         pause_magic,        settle_spell_count, magic_payload,       false, false, true));
+// Only the dash lands its swing before its broadcast; the precast's `after` is no swing.
+static_assert(find_in_table(Type::AttackMove)->swing_first);
+static_assert(!find_in_table(Type::Magic)->swing_first);
 
 const action_handler* find_handler(int action)
 {
@@ -333,6 +337,13 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 	// The tile the client aimed at: below, a target that has moved one tile takes the swing with it.
 	const short aim_x = dX;
 	const short aim_y = dY;
+
+	// A player hidden from the attacker cannot be named: following his id would find his tile.
+	if ((target_object_id != 0) && (target_object_id < MaxClients) && (game.m_client_list[target_object_id] != nullptr) &&
+		hb::server::entity_stream::hidden_from(*game.m_client_list[target_object_id], target_object_id, *game.m_client_list[client_h], client_h))
+	{
+		target_object_id = 0;
+	}
 
 	if ((target_object_id != 0) && (type != 2)) {
 		if (target_object_id < MaxClients) {
@@ -485,6 +496,8 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 			if (game.m_client_list[client_h] == 0) return 0;
 			game.m_client_list[client_h]->m_recent_attack_time = time;
 		}
+		// Out of reach, without arrows or too soon after his last attack: the swing does nothing, but he made it.
+		else game.m_combat_manager->reveal_swinger(client_h, owner, owner_type);
 	}
 	else game.m_mining_manager->check_mining_action(client_h, dX, dY);
 

@@ -50,6 +50,10 @@ public:
 	/// <tags>bow, shot range, directional bow, cast range</tags>
 	/// <remarks>The client tests the same range from the same tile when it shoots (intent_resolver.cpp in_reach), so an honest shot is never refused: a shot is sent in the frame that tested it, and one sent from another tile than the server's is rejected before this test.</remarks>
 	bool in_shot_range(int client_h, int x, int y) const;
+	/// <summary>Ends the player's invisibility when its swing is made at a live player or NPC the rules let it attack (d-112).</summary>
+	/// <tags>invisibility, swing, reveal</tags>
+	/// <remarks>Whether the swing hits does not matter. In peace mode, or at a tile with nothing live on it, the player stays hidden.</remarks>
+	void reveal_swinger(int client_h, short owner, char owner_type);
 	int  get_weapon_skill_type(int client_h);
 	int  get_combo_attack_bonus(int skill, int combo_count);
 
@@ -68,6 +72,10 @@ private:
 	/// <tags>attack stages, damage</tags>
 	/// <remarks>HH-0135. The stages run in this order: attacker, target, hit chance, base damage, hit roll, landed bonuses, strike (player or NPC: modifiers, the HP funnel, the outcome), weapon wear. A bool stage returns false where the 3.82 function returned 0. The reactions that follow the HP change or a miss are listeners (action/reactions.cpp).</remarks>
 	struct attack_context;
+	/// <summary>Returns true when the map, the civilian rule and war mode let the player attack a target of this kind.</summary>
+	bool swing_admitted(int client_h, char target_type) const;
+	/// <summary>Returns true when the owner is a player or NPC that is still alive.</summary>
+	bool is_live_target(short owner, char owner_type) const;
 	bool attack_attacker(attack_context& c);
 	bool attack_target(attack_context& c);
 	bool attack_hit_chance(attack_context& c);

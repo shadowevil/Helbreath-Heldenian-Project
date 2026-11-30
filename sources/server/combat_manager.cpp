@@ -1809,6 +1809,39 @@ bool CombatManager::in_shot_range(int client_h, int x, int y) const
 	return client != nullptr && in_cast_range(x - client->m_x, y - client->m_y);
 }
 
+bool CombatManager::swing_admitted(int client_h, char target_type) const
+{
+	const CClient* client = m_game->m_client_list[client_h];
+	if (client == nullptr) return false;
+	const CMap* map = m_game->m_map_list[client->m_map_index];
+	if (map == nullptr || !map->m_is_attack_enabled) return false;
+	if (!m_game->m_is_crusade_mode && client->m_is_player_civil && target_type == hb::shared::owner_class::Player) return false;
+	return client->m_appearance.is_walking; // war mode
+}
+
+bool CombatManager::is_live_target(short owner, char owner_type) const
+{
+	switch (owner_type)
+	{
+	case hb::shared::owner_class::Player:
+		return owner > 0 && owner < MaxClients && m_game->m_client_list[owner] != nullptr && !m_game->m_client_list[owner]->m_is_killed;
+	case hb::shared::owner_class::Npc:
+		return owner > 0 && owner < MaxNpcs && m_game->m_npc_list[owner] != nullptr && m_game->m_npc_list[owner]->m_hp > 0;
+	default:
+		return false;
+	}
+}
+
+void CombatManager::reveal_swinger(int client_h, short owner, char owner_type)
+{
+	if (!swing_admitted(client_h, owner_type) || !is_live_target(owner, owner_type)) return;
+	CClient& client = *m_game->m_client_list[client_h];
+	if (!client.m_status.invisibility) return;
+	m_game->m_status_effect_manager->set_invisibility_flag(client_h, hb::shared::owner_class::Player, false);
+	m_game->m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, hb::shared::magic::Invisibility);
+	client.m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
+}
+
 void CombatManager::check_fire_bluring(char map_index, int sX, int sY)
 {
 	int item_num;
@@ -2221,17 +2254,8 @@ bool CombatManager::attack_attacker(attack_context& c)
 	case hb::shared::owner_class::Player:
 
 		if (m_game->m_client_list[c.attacker_h] == 0) return false;
-		if ((m_game->m_map_list[m_game->m_client_list[c.attacker_h]->m_map_index]->m_is_attack_enabled == false)) return false;
-		if ((m_game->m_map_list[m_game->m_client_list[c.attacker_h]->m_map_index] == 0) && (m_game->m_map_list[m_game->m_client_list[c.attacker_h]->m_map_index]->m_is_heldenian_map) && (m_game->m_is_heldenian_mode)) return false;
-		if ((m_game->m_is_crusade_mode == false) && (m_game->m_client_list[c.attacker_h]->m_is_player_civil) && (c.target_type == hb::shared::owner_class::Player)) return false;
-
-		if (m_game->m_client_list[c.attacker_h]->m_status.invisibility) {
-			m_game->m_status_effect_manager->set_invisibility_flag(c.attacker_h, hb::shared::owner_class::Player, false);
-			m_game->m_delay_event_manager->remove_from_delay_event_list(c.attacker_h, hb::shared::owner_class::Player, hb::shared::magic::Invisibility);
-			m_game->m_client_list[c.attacker_h]->m_magic_effect_status[hb::shared::magic::Invisibility] = 0;
-		}
-
-		if (!m_game->m_client_list[c.attacker_h]->m_appearance.is_walking) return false;
+		if (!swing_admitted(c.attacker_h, c.target_type)) return false;
+		reveal_swinger(c.attacker_h, c.target_h, c.target_type);
 
 		c.iAP_SM = 0;
 		c.iAP_L = 0;

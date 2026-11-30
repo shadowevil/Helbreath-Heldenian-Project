@@ -219,8 +219,6 @@ int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* d
 
 			if ((tile->m_owner != 0) || (tile->m_dead_owner != 0) ||
 				(tile->m_item[0] != 0) || (tile->m_dynamic_object_type != 0)) {
-				tile_exists++;
-
 				ucHeader = 0;
 				if (tile->m_owner != 0) {
 					if (tile->m_owner_class == hb::shared::owner_class::Player) {
@@ -253,6 +251,10 @@ int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* d
 				}
 				if (tile->m_item[0] != 0)				ucHeader = ucHeader | 0x04;
 				if (tile->m_dynamic_object_type != 0)    ucHeader = ucHeader | 0x08;
+
+				// A tile that holds only a player hidden from this client writes no entry: its x, y would name his tile
+				if (ucHeader == 0) continue;
+				tile_exists++;
 
 				hb::net::PacketMapDataEntryHeader entryHeader{};
 				entryHeader.x = static_cast<int16_t>(ix);
@@ -379,8 +381,6 @@ int compose_move_map_data(CGame& game, short sX, short sY, int client_h, directi
 		if ((tile->m_owner != 0) || (tile->m_dead_owner != 0) ||
 			(tile->m_item[0] != 0) || (tile->m_dynamic_object_type != 0)) {
 
-			tile_exists++;
-
 			ucHeader = 0;
 			if (tile->m_owner != 0) {
 				if (tile->m_owner_class == hb::shared::owner_class::Player) {
@@ -410,6 +410,10 @@ int compose_move_map_data(CGame& game, short sX, short sY, int client_h, directi
 			}
 			if (tile->m_item[0] != 0)				ucHeader = ucHeader | 0x04;
 			if (tile->m_dynamic_object_type != 0)    ucHeader = ucHeader | 0x08;
+
+			// A tile that holds only a player hidden from this client writes no entry: its x, y would name his tile
+			if (ucHeader == 0) continue;
+			tile_exists++;
 
 			hb::net::PacketMapDataEntryHeader entryHeader{};
 			entryHeader.x = static_cast<int16_t>(ix);
