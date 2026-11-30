@@ -1,54 +1,63 @@
 # HH-0505: a failed save must not load older rows
 
-_Proposal, 2026-11-30 (server editor). No code. The ticket keeps the ask. Everything is by reading unless marked._
+_Proposal 4, 2026-11-30 (server editor), after three design reviews. Everything is by reading unless marked._
+
+- `hh-0505-failed-save/block-file.md` - the file that carries the blocks across a restart, the console, the startup option, the stop; read before coding or reviewing section 8, 9 or 11.
+- `hh-0505-failed-save/tests.md` - the tests; read before testing a layer.
 
 ## Today
 
-- **Gap:** `delete_client` saves once, ignores the result and frees the character. The rows stay at the last good save (autosave is 10 min), so anything traded away since comes back. Every disconnect, timeout and kick goes through it (about 80 callers). HH-0503 covers only its first save: if the takeover's second save (inside `delete_client`, after relocating) fails, the new login loads the first one.
-- **Stop:** a scheduled stop disconnects 15 players per 2 s through `delete_client`. Ctrl-C and window close run `save_all_players` once, then `~CGame` frees everyone. `save_all_players` counts a failed save as saved.
-- **A save is all or nothing:** one transaction. Schemata refuses nested transactions and rolls back a failed commit, so `true` means committed. Safe to retry: it replaces the character's rows.
-- **Cost of a failure:** Schemata's busy timeout is 5 s by default and `database_set` sets none, on the game thread. If `player.db` is locked, 100 disconnects would stall the server for over 8 minutes, and one save outlasts the 4.5 s that Windows gives a closing window.
-- **2.20:** a failed send to the log server writes the character to a text file (`LocalSavePlayerData`, Game.cpp 2800, 38736), and losing the log server starts a shutdown (4179-4190). Game.cpp calls nothing that loads that file. So 2.20 keeps the data for an operator and stops admitting players. The design keeps both ideas and adds the block.
+- **Gap:** `delete_client` saves once, ignores the result and frees the character; the rows stay at the last good save (autosave is 10 min), so what was traded away since comes back. HH-0503 covers a takeover's first save only, not the second one inside `delete_client`.
+- **Stop:** `shut_down_game` saves once and frees everyone; `save_all_players` counts failures as saved.
+- **Cost:** Schemata waits 5 s for a lock by default, on the game thread, for every save caller. A true result means committed: transactions do not nest and a failed commit is rolled back.
+- **2.20:** a failed send writes a text file (Game.cpp 2800) it never loads; losing the log server starts a shutdown.
+
+**Decisions:** data not kept across a stop; 1 s busy timeout on the player connection; no entries while the database is down.
+
+## Layer 0 (HH-0501, HH-0453), first and separate
+
+- `save_character_snapshot` becomes `UPDATE characters ... WHERE character_name = ? AND account_name = ?` (both columns are NOCASE). `account_name`, `character_name` and `created_at` are not written. Exactly one changed row, read before the next statement, or the save rolls back and fails as own data.
+- **Is the insert half ever needed? No.** `create_new_character` writes the first row and its children in one transaction before the character can be entered. The save's only caller is `local_save_player_data`, which runs for characters loaded from a row. A missing row means a deleted character, and the upsert would bring it back.
+- `delete_character` is refused, after the password check, for the character that is in the game (later also: blocked). Others of the account can be deleted. A deletion drops the character's pending entry records.
 
 ## Design: park the session, block the account, retry
 
-1. **Park.** When `delete_client`'s save fails, the `CClient` is not freed: its slot is cleared and its socket closed as today, and the object moves to `unsaved_sessions` as a `unique_ptr`. It is already relocated and out of its party, so the retry repeats only the save. No copy, no second serializer.
-2. **Block the account** (not only the character, because the block list is the account's). Refused while parked: enter game (before any takeover), delete character, and `request_init_player_handler` after its takeover loop; `load_player_data_from_db` refuses as the last line. The account can still see its character list and change its password. The result goes away by itself when the save succeeds.
-3. **Retry** from the 1 s timer: one parked session per try, oldest first; on failure wait 1, 2, 4 ... up to 60 s. On success drain up to 20 a second.
-4. **Database down.** After a failed save whose error is not that character's own data (begin, commit, busy, no connection), later disconnects park without trying, so one stall of 5 s is the cost of an outage and not one per player. A failure that the next session does not share is that character's own: it goes to the back and cannot hold up the others. While down, no new game entry is admitted (reason `server_error`).
-5. **Bounds.** Nothing is ever dropped. While down nobody enters, so the parked are at most the players who were online, plus one per own-data failure; enter game also stops at 200 parked. Hard ceiling: `MaxClients` (2000) + 200 objects. Size per object: to be measured.
-6. **Survive a restart.** A small file `db/unsaved_accounts.dat`, created at full size at boot so a full disk cannot stop a write in place, gets the account, character and time at parking and loses them at success. At boot it is read before the listeners open: those accounts are blocked with no data in memory. If it cannot be read or created, the server refuses to start. This covers a crash, a kill and a stop with the same block.
-7. **Stop.** Scheduled stop: after the last disconnect it waits up to 30 s for the parked, then stops. Ctrl-C and close: save all, park the failures (first failure = the rest parked untried), one more try, within 3 s total; the retry needs a shorter busy timeout (proposed 1 s for this connection). What is still parked is logged and stays in the file. The auto-reboot (`game.init`) keeps the store. Its in-memory data is lost at exit; see question 1.
-8. **Operator:** console `unsaved` lists them, `unsaved retry`, and `unsaved accept <account> confirm` gives up the parked data and unblocks with the stored rows. Logged on the security channel. It is the only way out for a block whose data died with the process.
-9. **Config clamps** (`enforce_max_level`, `enforce_max_stat_value` and the base-stat reset) update offline rows in SQL, which a later parked save would overwrite. They are refused while anything is parked.
+**1. Result by error type.** The player wrapper stops flattening errors: it carries Schemata's type and `native_code()`. A save returns `saved`, `own_data`, `database` or `skipped`. Own data is only a constraint violation, a failed bind or no matching row; everything else is the database. (Schemata begins with BEGIN IMMEDIATE, so a lock already shows there, as `database`.) The result is the character's, or the block list's when the character was saved; a takeover is refused for either. A *storage failure* is a `database` result whose primary SQLite code (`native_code() & 0xFF`) is FULL, IOERR, READONLY, BUSY, LOCKED or CANTOPEN. CORRUPT is not: it can be one page.
 
-**What the player sees:** nothing at disconnect. At login, the existing failure reply with reason `server_error` (no protocol change). If that text is wrong for enter game, a new reason needs a protocol decision.
+**2. Down.** Any failed player-database write of the database kind (saves, create account, create and delete character, change password, last address, admin tables) runs the probe, at a stop too.
+- *Probe:* one transaction that changes `created_at` of one `accounts` row, by key (the account at hand), and puts it back; each UPDATE must change exactly one row. (An UPDATE to the same value writes no WAL frame, measured on SQLite 3.51.1; this one writes one.) A failed BEGIN fails the probe at once, since it is the same for every row. If the row does not answer, the same on a second row (another online account, else the first key of the table). Either one changing exactly one row is a success. It touches no character and needs no schema change. An empty `accounts` table: not down. A full disk can still let it pass (measured with `max_page_count`): only section 7 covers that.
+- Probe works: the failure is that session's alone. Not down.
+- Probe fails: down. Every save then returns `skipped` at once, autosave and save all included; online players keep playing and lose nothing. Any committed write clears it.
+- Entry is refused only after a second failed probe 1 s later. Saves and parking react to the first.
+- An outage costs one write and one probe at its start (one lock wait each, 1.1 to 1.9 s measured for the nominal 1 s), then one probe every 5 s. The delays count from the end of a probe.
 
-**What the log says:** error on park (account, character, database error), warn on each retry up to a limiter, log on success with the time parked, error every 10 min while anything is parked, warn (security) per refused login through the limiter, and error at stop with every name left. `saveall` and the stop line report saved and failed separately.
+**3. Park.** When the last save is not `saved`, or the block list was dirty and did not save, `delete_client` keeps the object. Order: the index-bound cleanup (trade, fishing, targets, tile, party, join request, short cut, count) as today, save, `close_async` and release of `m_socket`, clear the slot, drop the account's pending entry records, move the `unique_ptr` to `unsaved_sessions` (a `CGame` member, dies before `G_pIOPool`). The save takes a `CClient&`, because a parked session has no handle. A retry repeats the character and the block list.
 
-**Rejected:** a login block with no data kept (always loses the session); retry inside `delete_client` (stalls the game); keeping the player in the world (attackable, holds a slot, and the timeout fires again).
+**4. One blocked set, mirrored to a file.** The gate reads one in-memory set of accounts (account, character, level, time of the last good save, kind), loaded from the file at boot. Parked objects are only retry data.
 
-**Not covered:** a crash between two players' saves with no failed save (the autosave gap). A trade is not saved for both sides at once. Separate ticket.
+**5. Gates.**
+- *Down* (or closed, section 7): `request_enter_game`, create, delete and change password, before any query. `request_init_player_handler` again, since an entry record lives 60 s.
+- *Blocked*: after the password check (an unauthenticated peer learns nothing), before any takeover; after the takeover loop in `request_init_player_handler` (the takeover can park); and in `load_player_data_from_db` as the last line.
+
+**6. Retry, two queues.** Database kind: one session every 5 s in rotation; a success drains up to 20 a second until the first failure. Own data: one session a minute in rotation, whenever no database retry is due at that moment (a database session that stays bad is due only every 5 s, so it never starves this queue). A retry that fails with the other kind moves the session to the other queue. No backoff and no retry command.
+
+**7. No count of sessions closes entry.** For a disk that is nearly full and lets the probe pass, storage failures of *consecutive* saves from *different* accounts are counted, each account once until it saves. At 5, entry closes. Any committed save resets the count and opens it. It also opens 60 s after the last account was newly counted, so bad accounts that stay bad cannot hold it shut with nobody else online. On reopening the count goes to zero and the list of counted accounts is kept: only accounts not on it can close entry again. An account leaves the list when a save of it commits, and when its block is accepted (section 9). A crowd of bad sessions cannot keep the count while one honest player saves. 200 parked is only a log threshold (an error line every minute).
+- Bounds: nothing is dropped. Parked sessions are at most those online when the database went down, plus one per account with a failure of its own. Size of one: measured in layer A.
+
+**8. The file**, **9. the operator**, **11. the stop:** `hh-0505-failed-save/block-file.md`. In short: each block is written twice in different regions, flushed between; either copy means blocked; a batch of a tick or a stop is one write per copy, on disk before another account's save commits; both copies bad means nobody is admitted until an operator says so.
+
+**10. Config clamps** run after `apply_server_config`, so refusing them would leave the limits live and the rows unclamped. The clamp becomes a function of a `CClient&` that never sends (the online caller sends afterwards through its index) and is applied to the parked too. The SQL clamps cover the accounts blocked from the file. No reload is refused.
+
+**Player:** nothing at disconnect. At login, the existing failure reply with `server_error`; no protocol change (its text is checked in A).
+
+**Log:** error on going down (with the database's message and code) and when it ends with the duration; error on each park; warn per retry through the limiter; success with the time parked; error every 10 min while anything is parked; refused entries on the security channel through the limiter.
+
+`msg_dispatch.cpp:61` needs no change: its session usually stays, and a session that stays loses nothing. **Not covered:** a crash between two players' saves with no failed save (ticketed).
 
 ## Files
 
-New `unsaved_sessions.h/.cpp` and `cmd_unsaved.h/.cpp`, plus CMakeLists.txt and both vcxproj files. Changed: `game.cpp/.h` (delete_client, member), `login_server.cpp` (two entry gates, delete), `player_persistence.cpp/.h` (load gate, saved and failed counts), `game_timer.cpp` (retry, stop wait), `wmain.cpp` (boot read, stop), `db/player_store.cpp/.h` (the failed stage: the database or this character), `server_config.cpp` (clamps), `cmd_save_all.cpp`, `game_cmd_save_all.cpp`, the console command list. `msg_dispatch.cpp:61` needs no change (its session ends in `delete_client`). `login_server.*` waits for HH-0372.
+- **Layer 0:** `db/player_store.cpp`, `login_server.cpp/.h`.
+- **Layer A:** new `unsaved_sessions.*`, `unsaved_file.*`, `unsaved_retry.*`, `db/player_health.*`, `cmd_unsaved.*` with CMakeLists.txt and both vcxproj files; `db/player_database.*` (error type, codes), `db/database_set.cpp` (timeout), `db/player_store.*`, `login_server.*`, `game.cpp/.h`, `player_persistence.*`, `game_timer.cpp`, `wmain.cpp`, `server_config.cpp`, both save-all commands, `cmd_shutdown.cpp`, the console command list, `build_tools/deploy.py`.
+- **Layer B:** `wmain.cpp`, `player_persistence.*`, `unsaved_*`.
 
-Two layers, each reviewed: (A) steps 1-5 and 9, (B) steps 6-8. A alone closes the hole while the process lives; HH-0505 is done only with B.
-
-## Test (Coordinator runs the server, agents the clients; no test hook in the code)
-
-A script on a copy of the player database, opened by the test server:
-
-1. Own-data failure: a trigger on `characters` that raises ABORT for one name. Drop an item, disconnect: entry refused, the other accounts play. Remove the trigger: saved within 60 s, login shows the item gone.
-2. Database down: a second process holds `BEGIN IMMEDIATE`. Disconnect three clients: one stall, three parked, no entry. Release: all three drain.
-3. Duplication: A trades an item to B, B autosaves, A disconnects while failing. A never gets in with the item.
-4. Takeover whose second save fails (trigger that passes one update, then aborts).
-5. Stop by `shutdown`, Ctrl-C and window close, and a kill while parked: the accounts are blocked after the restart, `unsaved accept` frees one.
-6. Delete character and the config clamps while parked: refused.
-
-## Questions
-
-1. **Keep the data across a stop?** Proposed no: the block holds and the operator accepts the older rows. Yes means a serializer for the whole character (a rescue database fails with the same disk and the same constraints), roughly doubling layer B.
-2. **Busy timeout** of the player connection: 1 s proposed, 5 s today.
-3. **Refuse all entries while the database is down:** proposed yes, as 2.20 stopped admitting.
+Order: 0, A (file and set, then the save result and down, then park and gates), B. Each is reviewed.
