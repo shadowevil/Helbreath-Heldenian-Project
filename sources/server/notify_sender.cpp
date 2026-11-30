@@ -6,10 +6,13 @@
 #include "item_manager.h"
 #include "packet/shared_packets.h"
 #include "time_utils.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 #include <algorithm>
 #include <limits>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -17,6 +20,23 @@ using namespace hb::server::config;
 
 namespace hb::server::notify_sender
 {
+
+using hb::server::db::copy_text;
+
+/// <summary>Writes a notify's text argument into a packet field: the text up to its terminator, always terminated, the rest zero; nullptr writes an empty field.</summary>
+/// <tags>notify, text, wire field, security</tags>
+/// <remarks>The argument is a terminated string in a buffer of any size, often narrower than the field. The bytes are read one by one, so nothing past its terminator is read or sent (HH-0439).</remarks>
+template <std::size_t N>
+static void write_notify_text(char (&field)[N], const char* text)
+{
+	std::size_t size = 0;
+	if (text != nullptr)
+	{
+		while ((size < N - 1) && (text[size] != '\0'))
+			++size;
+	}
+	copy_text(field, std::string_view(text, size));
+}
 
 void send_item_attribute_change(CGame& game, int client_h, int item_index, CItem* item, int enchant_before)
 {
@@ -49,7 +69,7 @@ void send_gizon_item_change(CGame& game, int client_h, int item_index, CItem* it
 	pkt.item_index = static_cast<int16_t>(item_index);
 	pkt.item_type = item->m_item_type;
 	pkt.cur_durability = item->m_instance.cur_durability;
-	std::memcpy(pkt.item_name, item->m_name, sizeof(pkt.item_name));
+	copy_text(pkt.item_name, wire_text(item->m_name));
 	pkt.item_color = item->m_instance.item_color;
 	pkt.spec_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
 	item->copy_attributes_to(pkt);
@@ -67,7 +87,7 @@ void send_exchange_item_notify(CGame& game, int from_h, int to_h, uint16_t msg_t
 	pkt.side = side;
 	pkt.item_index = (side == exchange_side::mine) ? static_cast<uint8_t>(item_index) : 0xFF;
 	pkt.amount = static_cast<int32_t>(amount);
-	std::memcpy(pkt.owner_name, game.m_client_list[from_h]->m_char_name, sizeof(pkt.owner_name));
+	copy_text(pkt.owner_name, wire_text(game.m_client_list[from_h]->m_char_name));
 	pkt.item = ItemManager::item_instance_of(*item);
 	game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
@@ -269,7 +289,7 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
 		pkt.kill_count = static_cast<uint32_t>(game.m_client_list[to_h]->m_enemy_kill_count);
-		memcpy(pkt.killer_name, game.m_client_list[v1]->m_char_name, sizeof(pkt.killer_name));
+		copy_text(pkt.killer_name, wire_text(game.m_client_list[v1]->m_char_name));
 		pkt.war_contribution = static_cast<int16_t>(game.m_client_list[to_h]->m_war_contribution);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
@@ -282,9 +302,7 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.pk_count = static_cast<uint16_t>(v1);
 		pkt.victim_pk_count = static_cast<uint16_t>(v2);
-		if (string != 0) {
-			memcpy(pkt.victim_name, string, sizeof(pkt.victim_name));
-		}
+		write_notify_text(pkt.victim_name, string);
 		pkt.reward_gold = static_cast<uint32_t>(game.m_client_list[to_h]->m_reward_gold);
 		pkt.exp = static_cast<uint32_t>(game.m_client_list[to_h]->m_exp);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
@@ -323,9 +341,7 @@ int send_stats_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		hb::net::PacketNotifyKilled pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		if (string != 0) {
-			memcpy(pkt.attacker_name, string, sizeof(pkt.attacker_name));
-		}
+		write_notify_text(pkt.attacker_name, string);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -692,9 +708,7 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 			pkt.header.msg_type = msg_type;
 			pkt.item_index = static_cast<uint16_t>(v1);
 			pkt.amount = static_cast<int32_t>(v2);
-			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
-			}
+			write_notify_text(pkt.name, string);
 			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		else {
@@ -702,9 +716,7 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 			pkt.header.msg_id = MsgId::Notify;
 			pkt.header.msg_type = msg_type;
 			pkt.item_index = static_cast<uint16_t>(v1);
-			if (string != 0) {
-				memcpy(pkt.name, string, sizeof(pkt.name));
-			}
+			write_notify_text(pkt.name, string);
 			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		}
 		break;
@@ -716,9 +728,7 @@ int send_items_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.item_index = static_cast<uint16_t>(v1);
 		pkt.amount = static_cast<int32_t>(v2);
-		if (string != 0) {
-			memcpy(pkt.name, string, sizeof(pkt.name));
-		}
+		write_notify_text(pkt.name, string);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -825,9 +835,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.gate_x = static_cast<int32_t>(v1);
 		pkt.gate_y = static_cast<int32_t>(v2);
-		if (string != 0) {
-			memcpy(pkt.map_name, string, sizeof(pkt.map_name));
-		}
+		write_notify_text(pkt.map_name, string);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -837,7 +845,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		hb::net::PacketNotifyAbaddonKilled pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		memcpy(pkt.killer_name, game.m_client_list[from_h]->m_char_name, sizeof(pkt.killer_name));
+		copy_text(pkt.killer_name, wire_text(game.m_client_list[from_h]->m_char_name));
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -896,9 +904,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		hb::net::PacketNotifyChangePlayMode pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		if (string != 0) {
-			memcpy(pkt.location, string, sizeof(pkt.location));
-		}
+		write_notify_text(pkt.location, string);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -909,9 +915,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.seconds_left = static_cast<int16_t>(v1);
-		if (string != 0) {
-			memcpy(pkt.map_name, string, sizeof(pkt.map_name));
-		}
+		write_notify_text(pkt.map_name, string);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -1002,11 +1006,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.header.msg_type = msg_type;
 		pkt.mode = static_cast<uint8_t>(v1);
 		pkt.seconds = static_cast<uint16_t>(v2);
-		if (string != nullptr)
-		{
-			std::strncpy(pkt.message, string, sizeof(pkt.message) - 1);
-			pkt.message[sizeof(pkt.message) - 1] = '\0';
-		}
+		write_notify_text(pkt.message, string);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -1030,9 +1030,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		pkt.result = static_cast<int16_t>(v1);
 		pkt.side = static_cast<int16_t>(v2);
 		pkt.goal = static_cast<int16_t>(v3);
-		if (string != 0) {
-			memcpy(pkt.name, string, sizeof(pkt.name));
-		}
+		write_notify_text(pkt.name, string);
 		pkt.contribution = static_cast<int32_t>(v4);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
@@ -1073,7 +1071,7 @@ int send_world_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uint
 		hb::net::PacketNotifyServerChange pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		memcpy(pkt.map_name, game.m_client_list[to_h]->m_map_name, sizeof(pkt.map_name));
+		copy_text(pkt.map_name, wire_text(game.m_client_list[to_h]->m_map_name));
 		memcpy(pkt.log_server_addr, game.m_login_listen_ip, sizeof(pkt.log_server_addr));
 		pkt.log_server_port = game.m_login_listen_port;
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
@@ -1112,9 +1110,7 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 			pkt.header.msg_type = Notify::PartyMember;
 			pkt.event = static_cast<uint8_t>(v1);
 			pkt.result = static_cast<uint8_t>(v2);
-			if (string != 0) {
-				std::memcpy(pkt.name, string, strnlen(string, sizeof(pkt.name) - 1));
-			}
+			write_notify_text(pkt.name, string);
 			ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 			break;
 		}
@@ -1164,9 +1160,7 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 		pkt.y = static_cast<int16_t>(v7);
 		pkt.range = static_cast<int16_t>(v8);
 		pkt.is_completed = static_cast<int16_t>(v9);
-		if (string2 != 0) {
-			memcpy(pkt.target_name, string2, sizeof(pkt.target_name));
-		}
+		write_notify_text(pkt.target_name, string2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 		break;
 	}
@@ -1185,12 +1179,8 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 		pkt.x = static_cast<int16_t>(v7);
 		pkt.y = static_cast<int16_t>(v8);
 		pkt.range = static_cast<int16_t>(v9);
-		if (string != 0) {
-			memcpy(pkt.reward_name, string, sizeof(pkt.reward_name));
-		}
-		if (string2 != 0) {
-			memcpy(pkt.target_name, string2, sizeof(pkt.target_name));
-		}
+		write_notify_text(pkt.reward_name, string);
+		write_notify_text(pkt.target_name, string2);
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -1242,9 +1232,7 @@ int send_social_notify(CGame& game, int from_h, int to_h, uint16_t msg_type, uin
 		hb::net::PacketNotifyPlayerNotOnGame pkt{};
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
-		if (string != 0) {
-			memcpy(pkt.name, string, sizeof(pkt.name));
-		}
+		write_notify_text(pkt.name, string);
 		std::memset(pkt.filler, ' ', sizeof(pkt.filler));
 		ret = game.m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}

@@ -7,6 +7,8 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_progression.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -89,7 +91,7 @@ void FishingManager::send_event_fish_mode(int client_h, const CItem& fish_item)
 	pkt.header.msg_id = MsgId::Notify;
 	pkt.header.msg_type = Notify::EventFishMode;
 	pkt.price = static_cast<uint16_t>(fish_item.m_sell_price / 2);
-	std::memcpy(pkt.name, fish_item.m_name, sizeof(pkt.name));
+	hb::server::db::copy_text(pkt.name, hb::server::wire_text(fish_item.m_name));
 	m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
