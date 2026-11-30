@@ -4,7 +4,7 @@
 
 **Lookup:** find the d-id or topic below, open that sidecar; its Contents block holds one line per entry (ruling and WHEN to read it), then the full entries (date, exact quote, decided, recorded in).
 
-**Add a decision:** append the `## d-NNN Title` entry (date, exact quote, decided, recorded in) to its topic's sidecar, add its line to that sidecar's Contents block, and add the id here.
+**Add a decision:** append the `## d-NNN Title` entry (date, exact quote, decided, recorded in) to its topic's sidecar, add its line to that sidecar's Contents block, and add the id here. A decision that sets a coding rule must also be stated in the coding standards (`coding-standards.md` and its sidecars in `coding-standards/`), with its d-id cited there.
 
 **Scope (user, 2026-11-23): "the decisions pipeline is strictly for set-in-stone decisions that have been made. Nothing else."** An entry is a settled user decision with the user's exact quote; no proposals, open questions, pending work, status, history or unasked agent choices. The rule lives in the "Recorded in" line, never here.
 

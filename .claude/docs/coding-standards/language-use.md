@@ -1,4 +1,4 @@
-# Coding standards: ownership, errors, modern C++, control flow, class design, wire structs (sect. 5, 6, 8, 9, 10, 11)
+# Coding standards: ownership, errors, modern C++, control flow, class design, wire structs, strings (sect. 5, 6, 8, 9, 10, 11, 12)
 
 *Part of the coding standards; index and quick reference: `.claude/docs/coding-standards.md`. Section numbers are the original ones.*
 
@@ -217,10 +217,10 @@ static_assert(sizeof(PacketRequestUseItem) == 13, "PacketRequestUseItem wire siz
 
 The PascalCase struct name is **only** for packed protocol structures. All other structs follow standard naming.
 
-## Strings (d-089)
+## 12. Strings (d-089)
 
-- Own text in `std::string`; pass it as `std::string_view` (or `const std::string&` where a NUL-terminated string is needed by an API).
+- Own text in `std::string`; pass it as `std::string_view` (or `const std::string&` where a NUL-terminated string is needed by an API). Text is not held as `char*` or `char[]` (d-089).
 - No `strcpy`, `strncpy`, `strcat`, `sprintf`, `snprintf` / `std::snprintf`, `strtok`, `strlen`, `strcmp` or `memcpy` on text: use `std::string` members, `std::format`, `std::string_view::find`/`substr`, `std::from_chars`/`std::to_chars`.
-- No `memset`, `ZeroMemory`, `SecureZeroMemory` or `bzero` on anything: initialise with `{}` or default member initialisers, reset with `x = {}` or `std::fill`, clear strings with `.clear()`.
-- No shared scratch buffers or generic message holders (`m_msg`, `m_temp`, a global `char buf[...]`): build the text where it is used.
+- No `memset`, `ZeroMemory`, `SecureZeroMemory` or `bzero` on anything, text or not: initialise with `{}` or default member initialisers, reset with `x = {}` or `std::fill`, clear strings with `.clear()`.
+- No shared scratch buffers or generic message holders (`m_msg`, `m_temp`, a global `char buf[...]`): build the text where it is used and pass it as a value or view.
 - Exception: fixed `char` arrays in packed wire structs (d-081) and on-disk records. Convert at the boundary: `std::string(field, strnlen(field, sizeof(field)))` in, a bounded copy out.

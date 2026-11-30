@@ -10,3 +10,5 @@
 - Hits go to `.claude/hooks/log/doc_size_hits.jsonl` (gitignored). Everything is stdlib only, fails open and prints ASCII; nothing blocks.
 
 - `clip_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit` (K1, log-only); `replay_k1.py` replays transcripts and scans the tree (`--tree`); `hooklib/cpp_text.py` blanks comments and strings for rule modules.
+- `string_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit` (T1, log-only, own entry point and log `string_hits.jsonl` because its scope and kill switch differ from K1's); `replay_t1.py` replays transcripts and scans the tree (`--tree`).
+- `game_guard.py` - thin PostToolUse entry point for `Write|Edit|MultiEdit` (G1, log-only, own log `game_hits.jsonl`); it reads the edited `game.h` or the folder's other headers only for a covered write that adds a member or a definition, through `hooklib/decls.py`; `replay_g1.py` replays transcripts and scans the tree (`--tree`).

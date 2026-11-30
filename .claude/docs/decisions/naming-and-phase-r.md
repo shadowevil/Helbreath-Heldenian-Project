@@ -69,6 +69,7 @@
 - Quote: "all raw char values should move to string views or strings. Any C style string manipulation should move to modern string manipulation. We also want to avoid global string values such as m_msg and any other globally used generic message holder" (said while the CMsg classes were being removed, HH-0329).
 - Decided: text is held as `std::string` (owning) or `std::string_view` (non-owning), not `char*` or `char[]`. C string manipulation (`strcpy`, `strcat`, `sprintf`, `strtok`, `strlen`, `memcpy`/`memset` on text and the like) moves to `std::string` operations, `std::format` and `std::string_view`. No member or global acts as a shared scratch or generic message holder (`m_msg` and the like): text is built where it is used and passed as a value or view. Exception: fixed-size `char` fields inside packed wire structs (d-081) and on-disk records stay as they are; code copies them into and out of strings at the boundary.
 - Refined the same day: "Also std::snprintf - and no memsets or ZeroMemory type functions". `std::snprintf` is a C string function too (use `std::format`), and no `memset`, `ZeroMemory`, `SecureZeroMemory`, `bzero` or similar is used for any object, text or not: initialise with `{}` / default member initialisers, reset with `= {}` or `.fill()`/`std::fill`, and clear strings with `.clear()`.
+- Enforced by: project hook T1 (`.claude/hooks/string_guard.py`, log-only).
 - Recorded in: HH-0329, HH-0332.
 
 ## d-090 CGame is not a catch-all; code lives with its subsystem
@@ -76,6 +77,7 @@
 - Date: 2026-11-29.
 - Quote: "It also seems like CGame class seems to be the catch all for general functions - things need to be categorized into header files properly. `void hb::client::journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)` - this is an example of something that doesn't belong in CGame or the game.cpp".
 - Decided: a function goes in the header and source file of the subsystem it serves (journal, chat, items, network messages and so on), as a free function in that subsystem's namespace or a member of its own class; CGame (client) and game.cpp keep only what is the game object's own job. The existing catch-all contents are moved out by subsystem; new code is never added there for convenience. The server's `game.cpp` follows the same rule.
+- Enforced by: project hook G1 (`.claude/hooks/game_guard.py`, log-only).
 - Recorded in: HH-0333.
 
 ## d-091 Large switch statements are broken into small, well-defined functions

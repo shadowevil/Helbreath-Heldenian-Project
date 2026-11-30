@@ -16,7 +16,10 @@ scissor is USED in an edit, because two misuses defeat d-082 even when a clip ex
               twice per save, so the clip is never put back and leaks onto everything drawn after.
 The convention in the tree (minimap.cpp, panel_kit.cpp clipped_text) is: get_clip_area, intersect,
 set_clip_area, draw, set_clip_area(saved). An RAII helper whose name contains clip_scope,
-scoped_clip, clip_guard or clip_restore counts as balanced.
+scoped_clip, clip_guard or clip_restore counts as balanced, and so do the dialog clip framework's own
+names in sources/client/dialog_box.h/.cpp (HH-0323): draw_scoped, clip_content, frame_layer,
+apply_clip, set_framework_clip. Known miss by design: the names are credited anywhere in a fragment, so
+a dialog edit that mentions one of them and also adds a bare set_clip_area is not flagged.
 
 Scope: first-party C++ under sources/client/ and sources/ccontrols/ (the renderer's own definitions
 live in sources/dependencies/shared/ and sources/sfml_engine/ and are not covered). Fragment based:
@@ -41,7 +44,8 @@ _SET = re.compile(r"\bset_clip_area\s*\(")
 _SET_DEF = re.compile(r"\bvoid\s+(?:[\w:]+::)?set_clip_area\s*\(")
 _GET = re.compile(r"\bget_clip_area\s*\(")
 _GET_DEF = re.compile(r"\bget_clip_area\s*\(\s*\)\s*const\b")
-_RAII = re.compile(r"\b\w*(?:clip_scope|scoped_clip|clip_guard|clip_restore)\w*\b")
+_RAII = re.compile(r"\b\w*(?:clip_scope|scoped_clip|clip_guard|clip_restore)\w*\b"
+                   r"|\b(?:draw_scoped|clip_content|frame_layer|apply_clip|set_framework_clip)\b")
 
 MSG = ("K1: %s uses a scissor rect without keeping the active clip (%s). d-082: dialog content is "
        "clipped to its content area, so a nested clip must read get_clip_area and intersect with it, "
@@ -122,6 +126,10 @@ SELF_TEST = [
     ("multiedit second edit fires", D,
      [("int a = 1;\n", "int a = 0;\n"), ("r.set_clip_area(1, 2, 3, 4);\n", "")], {"kinds": ["no_save"]}),
     ("code after a comment fires", D, [("/* x */ r.set_clip_area(1, 2, 3, 4); // clip\n", "")], {"kinds": ["no_save"]}),
+    ("bare set in dialog_box.cpp with no framework name fires", "sources/client/dialog_box.cpp",
+     [("void f()\n{\n\tm_game->m_Renderer->set_clip_area(0, 0, 800, 600);\n}\n", "")], {"kinds": ["no_save"]}),
+    ("name that only contains a framework name fires", D,
+     [("my_apply_clipping(x);\nrenderer.set_clip_area(1, 2, 3, 4);\n", "")], {"kinds": ["no_save"]}),
     # --- must not fire
     ("balanced block silent", D, [(BALANCED, "")], None),
     ("two balanced blocks silent", D, [(BALANCED + BALANCED, "")], None),
@@ -142,6 +150,20 @@ SELF_TEST = [
     ("definition silent", "sources/client/gfx.cpp", [("void Gfx::set_clip_area(int x, int y, int w, int h)\n{\n}\n", "")], None),
     ("declaration silent", "sources/client/gfx.h", [("virtual void set_clip_area(int x, int y, int w, int h) = 0;\n"
                                                       "GameRectangle get_clip_area() const = 0;\n", "")], None),
+    ("framework apply_clip body silent (the HH-0323 false positive)", "sources/client/dialog_box.cpp",
+     [("void apply_clip(IRenderer& renderer, const GameRectangle& clip)\n{\n"
+       "\trenderer.set_clip_area(clip.x, clip.y, clip.width, clip.height);\n}\n", "")], None),
+    ("framework draw_scoped body silent", "sources/client/dialog_box.cpp",
+     [("void IDialogBox::draw_scoped()\n{\n\tm_frame_clip = renderer.get_clip_area();\n"
+       "\trenderer.set_clip_area(m_frame_clip.x, m_frame_clip.y, 1, 1);\n}\n", "")], None),
+    ("framework clip_content silent", "sources/client/dialog_box.cpp",
+     [("clip_content(x, y, kit_layout::notice_panel);\nr.set_clip_area(1, 2, 3, 4);\n", "")], None),
+    ("framework frame_layer silent", "sources/client/dialog_box.cpp",
+     [("const frame_layer frame(*this);\nr.set_clip_area(1, 2, 3, 4);\n", "")], None),
+    ("framework set_framework_clip silent", "sources/client/dialog_box.cpp",
+     [("set_framework_clip(rect);\nr.set_clip_area(1, 2, 3, 4);\n", "")], None),
+    ("framework name mentioned beside a bare set is a known miss", D,
+     [("clip_content(x, y, area);\nrenderer.set_clip_area(0, 0, 800, 600);\n", "")], None),
     ("clip variable name silent", D, [("int clip_area_w = 4;\nset_clip_area_default();\n", "")], None),
     ("empty text silent", D, [("", "")], None),
     ("no pairs silent", D, [], None),
