@@ -587,3 +587,6 @@ A crusade text replaces an already open text window; the agent bridge reports re
 Items merged into a stack are freed instead of leaking (HH-0322).
 Bars, coals and wares no longer stack, as in the original, so crafted ones keep their own purity and durability (HH-0317); farm fish points sit on fishing water (HH-0313).
 Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-0327).
+- Item prices follow the original game: 190 items take their original price and fish sell at their original values; the 157 items only 3.82 has take their 3.82 price (HH-0315, HH-0326).
+- Fish points that were not on water in Elvine and Aresden are removed (HH-0316).
+- The Magin gem recipes are named Magic (HH-0309).

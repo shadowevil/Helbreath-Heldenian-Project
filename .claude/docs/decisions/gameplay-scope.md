@@ -14,6 +14,8 @@
 - d-083 Item prices are the 2.20 prices; a 3.82 price stays only where it is verified correct. Before changing item prices.
 - d-084 A fish point that is not on a water tile is removed. Before adding or moving fish points.
 - d-086 Crafting gets an overhaul later; the Magin names are Magic. Before changing crafting recipes or gem names.
+- d-087 Items that exist only in 3.82 take their 3.82 price. Before pricing an item that is not in the original data.
+- d-088 Holiday shop items are on sale only in December. Before adding seasonal or event stock.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
 
@@ -101,3 +103,17 @@
 - Quote: "Crafting needs a good overhaul in general so we might just skip over that for now - however I think MaginDiamong and MaginRuby are supposed to be Magic not Magin. Same with any other versions" (answering HH-0309: what the Magin gem recipes and SuperGreenPotion should make).
 - Decided: the recipe outputs are not fixed now; crafting is redone as its own piece of work. Every "Magin" name (MaginDiamond, MaginRuby, the gem comments) reads "Magic".
 - Recorded in: HH-0309.
+
+## d-087 Items that exist only in 3.82 take their 3.82 price
+
+- Date: 2026-11-29.
+- Quote: "Yes adopt 3.82" (answering HH-0326: 195 items exist only in our data, so 2.20 has no price for them, and 157 sold for 0; give them their old 3.82 prices, keep 0, or rule per group).
+- Decided: an item with no original price takes the 3.82 price column. Refines d-083, which covers items that exist in the original data.
+- Recorded in: HH-0326.
+
+## d-088 Holiday shop items are on sale only in December
+
+- Date: 2026-11-29.
+- Quote: "These should only be enabled when it's December - so we might need a holiday enable/disable on the shop or a script to add/remove them during the times" (answering HH-0325: Santa Costume 770, 771 and Crafting Vessel 1107 are stocked but priced 0).
+- Decided: those items are sold only in December, by a seasonal switch on shop stock or a script that adds and removes them. The mechanism is decided in HH-0325.
+- Recorded in: HH-0325.
