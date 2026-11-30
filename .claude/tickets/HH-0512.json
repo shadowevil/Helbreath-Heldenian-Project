@@ -1,0 +1,24 @@
+{
+  "id": "HH-0512",
+  "summary": "Hero cape upgrades take the armour route, and upgrade targets 709 and 892 do not exist",
+  "status": "user_review",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:05:22Z",
+  "updated": "2026-11-30T19:05:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0511"
+    ]
+  },
+  "body": "From HH-0511 (seed measured, code by reading, 2026-11-30): (1) hero capes 400/401 have item_sub_type armor, so upgrades take the armour route and the cape branch (400/401 to 427/428, 50 contribution and 50 kills) is dead; a hero cape is upgraded as armour with a Merien stone, which 3.82 refuses (reason 2, stone and gizon). Neither original has the 427/428 upgrade; 2.20 has its cape case commented out. (2) Items 703, 709 and 892 have no row in the seed, so replacements into 709 or 892 cannot succeed.\n\n**User question:** should a hero cape be upgradable at all (3.82: no), and as what? **Done when:** ruled, the branch follows it, the missing rows are added or their branches dropped, built on both platforms, reviewed.\n"
+}
