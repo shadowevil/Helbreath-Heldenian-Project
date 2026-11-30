@@ -5,6 +5,11 @@
 namespace hb::shared::limits
 {
 	constexpr int MsgBufferSize        = 60000;
+
+	/// <summary>The size of one config page: the server fills each config packet but the last to it, and the client derives how many entries came from it.</summary>
+	/// <tags>config, page size, npc config, map config, color palette, attribute types</tags>
+	constexpr int ConfigPageSize       = 7000;
+
 	constexpr int ItemNameLen          = 42;
 	constexpr int CharNameLen          = 11;   // 10 chars + null (wire size is 10)
 	constexpr int NpcNameLen           = 21;   // 20 chars + null (wire size is 20)

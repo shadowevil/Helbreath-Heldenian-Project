@@ -127,8 +127,6 @@ CGame::CGame()
 {
 	int x;
 
-	hb::server::map_data_compose::BuildMoveLocTables();
-
 	m_is_game_started = false;
 	g_login = new LoginServer;
 
@@ -3409,43 +3407,6 @@ void CGame::on_start_game_signal()
 		hb::logger::warn("- Account '{}' has {} characters (limit: {})", name, count, hb::shared::limits::MaxCharactersPerAccount);
 
 }
-
-
-
-
-constexpr int ITEMSPREAD_FIEXD_COORD[25][2] =
-{
-	{ 0,  0},
-	{ 1,  0},
-	{ 1,  1},
-	{ 0,  1},
-	{-1,  1},
-	{-1,  0},
-	{-1, -1},
-	{ 0, -1},
-	{ 1, -1},
-	{ 2, -1},
-	{ 2,  0},
-	{ 2,  1},
-	{ 2,  2},
-	{ 1,  2},
-	{ 0,  2},
-	{-1,  2},
-	{-2,  2},
-	{-2,  1},
-	{-2,  0},
-	{-2, -1},
-	{-2, -2},
-	{-1, -2},
-	{ 0, -2},
-	{ 1, -2},
-	{ 2, -2},
-};
-
-
-
-
-
 
 void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 {

@@ -20,6 +20,7 @@
 #include "player_stats.h"
 #include "server_command.h"
 #include "player_persistence.h"
+#include "net_constants.h"
 using namespace std;
 
 #include "shared_calculations.h"
@@ -961,7 +962,7 @@ void LoginServer::send_color_palette(int h)
 
 	constexpr size_t headerSize = sizeof(hb::net::PacketColorPaletteConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketColorPaletteConfigEntry);
-	constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+	constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 	size_t totalColors = G_pGame->m_color_palette.size();
 	size_t colorsSent = 0;

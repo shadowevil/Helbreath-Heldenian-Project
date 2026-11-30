@@ -79,25 +79,27 @@ hb::shared::entity::PlayerAppearance build_broadcast_appearance(CGame& game, int
 }
 
 // Move location tables auto-calculated from hb::shared::view::InitDataTilesX/Y. Each direction lists the (X,Y) tile offsets revealed when the player moves one step in that direction, terminated by -1.
-int _tmp_iMoveLocX[9][hb::shared::view::MoveLocMaxEntries];
-int _tmp_iMoveLocY[9][hb::shared::view::MoveLocMaxEntries];
+struct move_loc_tables
+{
+	int x[9][hb::shared::view::MoveLocMaxEntries];
+	int y[9][hb::shared::view::MoveLocMaxEntries];
+};
 
-void BuildMoveLocTables()
+constexpr move_loc_tables build_move_loc_tables()
 {
 	const int MAX_X = hb::shared::view::InitDataTilesX - 1;
 	const int MAX_Y = hb::shared::view::InitDataTilesY - 1;
 
-	memset(_tmp_iMoveLocX, 0, sizeof(_tmp_iMoveLocX));
-	memset(_tmp_iMoveLocY, 0, sizeof(_tmp_iMoveLocY));
+	move_loc_tables t{};
 
-	auto put = [](int dir, int& idx, int x, int y) {
-		_tmp_iMoveLocX[dir][idx] = x;
-		_tmp_iMoveLocY[dir][idx] = y;
+	auto put = [&t](int dir, int& idx, int x, int y) {
+		t.x[dir][idx] = x;
+		t.y[dir][idx] = y;
 		idx++;
 	};
-	auto sentinel = [](int dir, int idx) {
-		_tmp_iMoveLocX[dir][idx] = -1;
-		_tmp_iMoveLocY[dir][idx] = -1;
+	auto sentinel = [&t](int dir, int idx) {
+		t.x[dir][idx] = -1;
+		t.y[dir][idx] = -1;
 	};
 
 	int n;
@@ -147,7 +149,11 @@ void BuildMoveLocTables()
 	for(int x = 0; x <= MAX_X; x++) put(8, n, x, 0);
 	for(int y = 1; y <= MAX_Y; y++) put(8, n, 0, y);
 	sentinel(8, n);
+
+	return t;
 }
+
+constexpr move_loc_tables move_loc = build_move_loc_tables();
 
 void fill_player_map_object(CGame& game, hb::net::PacketMapDataObjectPlayer& obj, short owner_h, int viewer_h)
 {
@@ -194,11 +200,17 @@ int compose_init_map_data(CGame& game, short sX, short sY, int client_h, char* d
 	size = sizeof(hb::net::PacketMapDataHeader);
 	tile_exists = 0;
 
+	const CMap& init_map = *game.m_map_list[game.m_client_list[client_h]->m_map_index];
+
 	for(int iy = 0; iy < hb::shared::view::InitDataTilesY; iy++)
 		for(int ix = 0; ix < hb::shared::view::InitDataTilesX; ix++) {
 
 			if (((sX + ix) == 100) && ((sY + iy) == 100))
 				sX = sX;
+
+			// A cell outside the map has no tile to read: it writes no entry, as for an empty cell (HH-0394)
+			if (((sX + ix) < 0) || ((sX + ix) >= init_map.m_size_x) || ((sY + iy) < 0) || ((sY + iy) >= init_map.m_size_y))
+				continue;
 
 			tile = (class CTile*)(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_size_x);
 
@@ -346,12 +358,18 @@ int compose_move_map_data(CGame& game, short sX, short sY, int client_h, directi
 
 	index = 0;
 
+	const CMap& move_map = *game.m_map_list[game.m_client_list[client_h]->m_map_index];
+
 	while (1) {
-		ix = _tmp_iMoveLocX[dir][index];
-		iy = _tmp_iMoveLocY[dir][index];
+		ix = move_loc.x[dir][index];
+		iy = move_loc.y[dir][index];
 		if ((ix == -1) || (iy == -1)) break;
 
 		index++;
+
+		// A cell outside the map has no tile to read: it writes no entry, as for an empty cell (HH-0394)
+		if (((sX + ix) < 0) || ((sX + ix) >= move_map.m_size_x) || ((sY + iy) < 0) || ((sY + iy) >= move_map.m_size_y))
+			continue;
 
 		tile = (class CTile*)(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_tile + (sX + ix) + (sY + iy) * game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_size_x);
 

@@ -25,6 +25,7 @@
 #include "server_command.h"
 #include "config_distribution.h"
 #include "teleport_handler.h"
+#include "net_constants.h"
 
 using namespace hb::shared::net;
 
@@ -57,7 +58,7 @@ bool MagicManager::send_client_magic_configs(int client_h)
 		return false;
 	}
 
-	constexpr size_t maxPacketSize = 7000;
+	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
 	constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;

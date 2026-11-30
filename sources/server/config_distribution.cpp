@@ -6,6 +6,7 @@
 #include "npc.h"
 #include "skill.h"
 #include "net_messages.h"
+#include "net_constants.h"
 #include "packet/shared_packets.h"
 #include "db/world_content.h"
 #include "sha256.h"
@@ -35,7 +36,7 @@ bool send_client_npc_configs(CGame& game, int client_h)
 		return false;
 	}
 
-	constexpr size_t maxPacketSize = 7000;
+	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
 	constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
@@ -114,7 +115,7 @@ bool send_client_map_configs(CGame& game, int client_h)
 		return false;
 	}
 
-	constexpr size_t maxPacketSize = 7000;
+	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
 	constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
@@ -194,7 +195,7 @@ void compute_config_hashes(CGame& game)
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 		std::vector<uint8_t> allData;
 		int totalItems = 0;
@@ -205,7 +206,7 @@ void compute_config_hashes(CGame& game)
 		int itemsSent = 0;
 		int packetIndex = 0;
 		while (itemsSent < totalItems) {
-			char buf[7000]{};
+			char buf[hb::shared::limits::ConfigPageSize]{};
 			auto* pktHeader = reinterpret_cast<hb::net::PacketItemConfigHeader*>(buf);
 			pktHeader->header.msg_id = MsgId::ItemConfigContents;
 			pktHeader->header.msg_type = MsgType::Confirm;
@@ -274,7 +275,7 @@ void compute_config_hashes(CGame& game)
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketMagicConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketMagicConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 		std::vector<uint8_t> allData;
 		int totalMagics = 0;
@@ -285,7 +286,7 @@ void compute_config_hashes(CGame& game)
 		int magicsSent = 0;
 		int packetIndex = 0;
 		while (magicsSent < totalMagics) {
-			char buf[7000]{};
+			char buf[hb::shared::limits::ConfigPageSize]{};
 			auto* pktHeader = reinterpret_cast<hb::net::PacketMagicConfigHeader*>(buf);
 			pktHeader->header.msg_id = MsgId::MagicConfigContents;
 			pktHeader->header.msg_type = MsgType::Confirm;
@@ -335,7 +336,7 @@ void compute_config_hashes(CGame& game)
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 		std::vector<uint8_t> allData;
 		int totalSkills = 0;
@@ -346,7 +347,7 @@ void compute_config_hashes(CGame& game)
 		int skillsSent = 0;
 		int packetIndex = 0;
 		while (skillsSent < totalSkills) {
-			char buf[7000]{};
+			char buf[hb::shared::limits::ConfigPageSize]{};
 			auto* pktHeader = reinterpret_cast<hb::net::PacketSkillConfigHeader*>(buf);
 			pktHeader->header.msg_id = MsgId::SkillConfigContents;
 			pktHeader->header.msg_type = MsgType::Confirm;
@@ -389,7 +390,7 @@ void compute_config_hashes(CGame& game)
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketNpcConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketNpcConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 		std::vector<uint8_t> allData;
 		int totalNpcs = 0;
@@ -400,7 +401,7 @@ void compute_config_hashes(CGame& game)
 		int npcsSent = 0;
 		int packetIndex = 0;
 		while (npcsSent < totalNpcs) {
-			char buf[7000]{};
+			char buf[hb::shared::limits::ConfigPageSize]{};
 			auto* pktHeader = reinterpret_cast<hb::net::PacketNpcConfigHeader*>(buf);
 			pktHeader->header.msg_id = MsgId::NpcConfigContents;
 			pktHeader->header.msg_type = MsgType::Confirm;
@@ -442,7 +443,7 @@ void compute_config_hashes(CGame& game)
 	{
 		constexpr size_t headerSize = sizeof(hb::net::PacketMapConfigHeader);
 		constexpr size_t entrySize = sizeof(hb::net::PacketMapConfigEntry);
-		constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+		constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 		std::vector<uint8_t> allData;
 		int totalMaps = 0;
@@ -453,7 +454,7 @@ void compute_config_hashes(CGame& game)
 		int mapsSent = 0;
 		int packetIndex = 0;
 		while (mapsSent < totalMaps) {
-			char buf[7000]{};
+			char buf[hb::shared::limits::ConfigPageSize]{};
 			auto* pktHeader = reinterpret_cast<hb::net::PacketMapConfigHeader*>(buf);
 			pktHeader->header.msg_id = MsgId::MapConfigContents;
 			pktHeader->header.msg_type = MsgType::Confirm;
@@ -551,11 +552,11 @@ void compute_color_palette_hash(CGame& game)
 	std::vector<uint8_t> allData;
 	size_t colorsSent = 0;
 	uint16_t packetIndex = 0;
-	constexpr size_t maxEntriesPerPacket = (7000 - headerSize) / entrySize;
+	constexpr size_t maxEntriesPerPacket = (hb::shared::limits::ConfigPageSize - headerSize) / entrySize;
 
 	while (colorsSent < totalColors)
 	{
-		char buf[7000]{};
+		char buf[hb::shared::limits::ConfigPageSize]{};
 		auto* pktHeader = reinterpret_cast<hb::net::PacketColorPaletteConfigHeader*>(buf);
 		pktHeader->header.msg_id = MsgId::ColorPaletteConfigContents;
 		pktHeader->header.msg_type = MsgType::Confirm;
@@ -590,7 +591,7 @@ bool send_client_color_palette(CGame& game, int client_h)
 	if (game.m_client_list[client_h] == nullptr) return false;
 	if (game.m_color_palette.empty()) return false;
 
-	constexpr size_t maxPacketSize = 7000;
+	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
 	constexpr size_t headerSize = sizeof(hb::net::PacketColorPaletteConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketColorPaletteConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
@@ -703,7 +704,7 @@ void compute_attribute_types_hash(CGame& game)
 
 	if (!game.m_attribute_prefix_types.empty())
 	{
-		char buf[7000]{};
+		char buf[hb::shared::limits::ConfigPageSize]{};
 		auto* pktHeader = reinterpret_cast<hb::net::PacketAttributeTypeConfigHeader*>(buf);
 		pktHeader->header.msg_id = MsgId::AttributeTypeConfigContents;
 		pktHeader->header.msg_type = MsgType::Confirm;
@@ -726,7 +727,7 @@ void compute_attribute_types_hash(CGame& game)
 
 	if (!game.m_attribute_secondary_types.empty())
 	{
-		char buf[7000]{};
+		char buf[hb::shared::limits::ConfigPageSize]{};
 		auto* pktHeader = reinterpret_cast<hb::net::PacketAttributeTypeConfigHeader*>(buf);
 		pktHeader->header.msg_id = MsgId::AttributeTypeConfigContents;
 		pktHeader->header.msg_type = MsgType::Confirm;

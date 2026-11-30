@@ -15,6 +15,7 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "config_distribution.h"
+#include "net_constants.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -36,7 +37,7 @@ bool SkillManager::send_client_skill_configs(int client_h)
 		return false;
 	}
 
-	constexpr size_t maxPacketSize = 7000;
+	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
 	constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;

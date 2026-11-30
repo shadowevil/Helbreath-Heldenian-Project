@@ -19,7 +19,4 @@ int  compose_init_map_data(CGame& game, short sX, short sY, int client_h, char *
 
 int compose_move_map_data(CGame& game, short sX, short sY, int client_h, hb::shared::direction::direction dir, char * data);
 
-/// <summary>Fills the move location tables compose_move_map_data reads; the CGame constructor calls it once.</summary>
-void BuildMoveLocTables();
-
 } // namespace hb::server::map_data_compose

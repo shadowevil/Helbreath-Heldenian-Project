@@ -13,7 +13,7 @@ public:
 
 	void set_game(CGame* game) { m_game = game; }
 
-	/// <summary>Sends the skill config table to a client, split into packets of up to 7000 bytes; returns false when the client is gone or a send fails.</summary>
+	/// <summary>Sends the skill config table to a client, split into packets of up to hb::shared::limits::ConfigPageSize bytes; returns false when the client is gone or a send fails.</summary>
 	/// <tags>config, login</tags>
 	bool send_client_skill_configs(int client_h);
 

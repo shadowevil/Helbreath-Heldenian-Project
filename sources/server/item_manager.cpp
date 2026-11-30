@@ -42,6 +42,7 @@
 #include "player_progression.h"
 #include "config_distribution.h"
 #include "teleport_handler.h"
+#include "net_constants.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::direction;
@@ -121,7 +122,7 @@ bool ItemManager::send_client_item_configs(int client_h)
 	}
 
 	// Calculate how many items per packet - keep packets small (~7KB) for reliable delivery
-	constexpr size_t maxPacketSize = 7000;
+	constexpr size_t maxPacketSize = hb::shared::limits::ConfigPageSize;
 	constexpr size_t headerSize = sizeof(hb::net::PacketItemConfigHeader);
 	constexpr size_t entrySize = sizeof(hb::net::PacketItemConfigEntry);
 	constexpr size_t maxEntriesPerPacket = (maxPacketSize - headerSize) / entrySize;
