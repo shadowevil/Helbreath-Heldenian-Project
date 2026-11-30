@@ -18,6 +18,7 @@
 - d-100 The authority, caps and base data plan is approved whole. Before work on any part of it.
 - d-101 The party cap is 8, as in 2.20. Before changing party size.
 - d-102 Heldenian start points, storm blade reach, crafting tools. Before changing any of them.
+- d-103 Bow range is the magic range. Before changing either.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -156,3 +157,10 @@
   - Storm blade reach is 3 on both sides from one shared value, with no extra server tile: "Remove the extra tile" (2026-11-30, answering whether the tile is kept; it replaces client 3, server 4).
   - The server requires the crafting tool, though no original server does.
 - Recorded in: HH-0477, HH-0491.
+
+## d-103 Bow range is the magic range
+
+- Date: 2026-11-30.
+- Quote: "The bow range should be synced with magic range" (replying to a bow limit of 14 by 11 tiles).
+- Decided: bows and spells share one range value; changing it changes both.
+- Recorded in: HH-0463.
