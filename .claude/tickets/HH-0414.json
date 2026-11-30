@@ -1,0 +1,24 @@
+{
+  "id": "HH-0414",
+  "summary": "Server reads and writes before or without a range test: skill mastery, party experience, NPC list, party handles",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:01:31Z",
+  "updated": "2026-11-30T12:01:31Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0398"
+    ]
+  },
+  "body": "From HH-0398's sweep (by reading, as of 2026-11-30): skill_manager.cpp:121 allows 0-100 on m_skill_mastery[60], so a StudySkill item with skill 60-100 reads and writes past it (seed only; highest today 23); player_progression.cpp:425 reads index[i] up to total_members before the cap of 9 at line 436; war_manager.cpp:1270 and 1307 read m_npc_list[x] before x is range-tested; party_manager.cpp:465, 515 and 658 do not test client_h (code callers only).\n\n**Done when:** each is bounded before use, in-range behaviour unchanged, built on both platforms, reviewed.\n"
+}

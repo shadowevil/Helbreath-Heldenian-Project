@@ -1,0 +1,24 @@
+{
+  "id": "HH-0415",
+  "summary": "Crusade meteor strikes never land: strike points are never loaded",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:01:31Z",
+  "updated": "2026-11-30T12:01:31Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0398"
+    ]
+  },
+  "body": "From HH-0398's sweep (by reading, 2026-11-30): m_total_strike_points (map.cpp:148) is only ever set to 0, so every crusade meteor strike stops at war_manager.cpp:612. What 2.20 loads the strike points from, and whether the data exists in the seed, is not known.\n\n**Done when:** strike points are loaded as in 2.20 (or the absence is shown to be as intended), built on both platforms, reviewed, a strike seen live.\n"
+}
