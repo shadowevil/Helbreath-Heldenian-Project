@@ -1,5 +1,7 @@
 # HH-0505: tests
 
+**Operators: never replace `accounts.unsaved` while the server runs; stop it first.** A file swapped within 5 s, or renamed over in one step, is not noticed (accepted limit).
+
 _The Coordinator runs the server, on a copy of player.db; agents run clients. Failures come from SQLite triggers and an outside lock on that copy, with no test hook in the code. A test driver of the units leaves `wmain.obj` out and never starts a server._
 
 **Layer 0**

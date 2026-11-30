@@ -1,0 +1,26 @@
+{
+  "id": "HH-0541",
+  "summary": "Game-port binds have no failure allowance of their own",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:35:12Z",
+  "updated": "2026-11-30T23:35:12Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/login_server.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0372"
+    ]
+  },
+  "body": "Idea from HH-0372 layer 3 (review L1). A game-port bind names an account and a character with no password; it is matched against a login's entry record. Failed binds are refused and logged under a cap, but nothing limits how many an address may try.\n\nProposal (login_server.cpp, held by HH-0505 layer A when filed): give binds their own `address_allowance` `failed_binds`, with the login values (10, then one per 30 s). It is not shared with `failed_logins`, or forged binds could lock a shared address out of logging in.\n\n- In `request_init_player_handler`, after the short-packet check and before `consume_game_entry`: refuse when the allowance does not permit the connection's address, with a capped log line and the same `delete_client`.\n- When `consume_game_entry` returns false, spend one. A success spends and refills nothing.\n- The refusal comes before any record is read, so no player's record is burned.\n- A guess counts only against the guesser's address, which a record has to match anyway.\n- Honest failures (a record past 60 s, a server restart) spend too; ten leave room for them.\n\n**Done when:** a bind from an address out of its allowance is refused before the record lookup, honest binds and logins from that address are unaffected by each other's allowance, built on both platforms, reviewed.\n"
+}

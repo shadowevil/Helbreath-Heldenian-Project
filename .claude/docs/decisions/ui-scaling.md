@@ -11,6 +11,7 @@
 - d-109 Text weights in use: regular, semi-bold labels, bold category titles. Before changing a text weight.
 - d-110 Two button sizes, large and regular. Before adding or resizing a button.
 - d-115 Dialog titles and yellow headers: one recipe, header text regular. Before changing title, header or category text.
+- d-116 Small button labels: Tahoma regular 11, own spacing, smooth. Before changing a button label.
 
 ## d-050 Bold UI Tahoma, smooth scaling for UI and screen
 
@@ -66,3 +67,10 @@
 - Decided: the glyph run with a shadow #211818 at 75% moved exactly 1 screen px right and down, and a white additive rim at 30% moved 1 screen px left and up, at every scale; coverage raised to 1/2.2 (Photoshop's "Strong"). Titles: Liberation Serif 16 px, tracking 0.05 em, their red. Yellow headers and the System Menu's categories: Tahoma regular, each at its present font size, #EFD6A5 (replaces d-109's bold for these). The construction is the user's `working/sprite_work/GameDialog/dialog recreation.psd`.
 - Added 2026-11-30, System Menu: "Maybe we bump the category up to semi-bold and drop the labels here to regular?" Its categories are semi-bold, its row labels regular.
 - Recorded in: HH-0521.
+
+## d-116 Small button labels are regular 11, smoothed
+
+- Date: 2026-11-30.
+- Quotes: "I think the button text for the small buttons can move down to regular, but use smoothing for the button text"; "Regular spacing"; "Do 11, smooth".
+- Decided: labels of the 74x20 buttons are Tahoma regular 11 px, tracking 0, antialiased, without Strong (replaces d-109's bold for them). Large buttons are unchanged.
+- Recorded in: HH-0521, HH-0522.

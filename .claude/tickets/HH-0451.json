@@ -1,7 +1,7 @@
 {
   "id": "HH-0451",
   "summary": "A resurrection offer never expires",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:46Z",
-  "updated": "2026-11-30T18:37:54Z",
+  "updated": "2026-11-30T23:08:12Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,6 +26,16 @@
       "author": "server",
       "at": "2026-11-30T18:37:54Z",
       "body": "HH-0448 (server editor, uncommitted; guard 728b0e40; quest_manager.cpp and .h only). 2.20 compared (2.20-Game-Server-Source Game.cpp QuestAcceptedHandler 41975): it takes m_iAskedQuest with no test, so 2.20 has the same fault; the fix goes beyond 2.20 on purpose (A12). Changes: the accept takes the offer and clears it whatever the outcome, so a second accept finds none; any talk to a talking NPC clears the previous offer before it makes its own; clear_quest_status (completion, cancel, the crusade teleport quest) clears it; the accept now also refuses when a quest is already active (an offer only exists while none is), when no living city hall officer (the only giver of quests, talk code 4) is on the player's map within view, and when the quest no longer passes the search limits: one shared is_offerable(client, quest, giver) now holds the search's filter (giver, side, level range, contribution, skill, crusade state, contribution limit), used by search_for_quest and by the accept (a pure move of the inline goto filter, same conditions, same order). Not done: clearing on a map change (map and teleport code are held); the officer-in-view test makes an offer from another map useless unless an officer is in view and the limits still hold there, which is the same as offering again. Effect: a crusade quest 41/42 teleport needs the officer in view each time; accepting a turned-in quest again without the officer no longer works. The NPC is found by scanning the NPC list per accept (rare message).\nHH-0451 (server editor): files held, so staged: .claude/scratch/editor/hh0451/hh0451.patch (against HEAD; full edited copies in hh0451/new/). 2.20 has no such offer (plan, grep), 3.82 has it with the same flag, so judged against 3.82. Change: a new client field m_resurrect_offer_time (client.h/.cpp) set when the offer is made (magic_manager.cpp:2720); request_restart_handler clears the flag on any restart; request_resurrect_player clears it on any accepted answer path and refuses (silently, no disconnect: only an answer with no offer at all keeps the old hack disconnect) when the player is not dead or the offer is older than 60000 ms (resurrect_offer_ms in player_session.cpp). Logout destroys the client, and a dead player cannot change map, so those two need nothing. Built: HEAD plus the four patched files plus my other changes, Windows Debug and Release of a snapshot succeeded. The held editors apply it."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T22:56:08Z",
+      "body": "HH-0451 applied (server editor, uncommitted; guard 3c280ffe: player_session.cpp, magic_manager.cpp, client.h, client.cpp). The staged patch applied to the tree unchanged (git apply --check, then git apply); the added and removed lines equal the staged patch's, only the file order differs. Nothing was re-based since the staged re-base against HEAD adaa0cef. Changes: client.h/.cpp m_resurrect_offer_time; magic_manager.cpp stamps it where the offer is made; player_session.cpp clears the offer on any restart and refuses an answer from a player who is not dead or whose offer is older than 60000 ms (resurrect_offer_ms), silently, with no disconnect (only an answer with no offer at all keeps the old disconnect). 2.20 has no such offer; 3.82 has it with the same flag. Windows Debug of a snapshot (HEAD plus the four files) built, 0 errors. No server started. Not tested live: it needs a resurrection wand on a dead player, answer after 60 s, answer after Restart."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T23:07:54Z",
+      "body": "HH-0451 review fixes (server editor, uncommitted; guard bfcc0ad0 on top of 3c280ffe; client files were free, not under another guard).\nF1: a Yes with no open offer returns and does nothing (no log line, no disconnect); the old hack disconnect is gone. S2: a Yes after 60 s answers NoticeMsg \"The resurrection offer has expired.\" (nothing new on the wire); a Yes from a player who is alive again returns silently. S1: client_killed_handler (combat_manager.cpp) clears m_is_being_resurrected beside m_is_killed = true, so an offer is bound to its death whatever raised the player. L1: the redundant second clear in request_resurrect_player is removed. L2: magic_manager.cpp player_magic_delayed tests c.owner_type == Player before it reads m_client_list[c.owner_h]: a one-token reorder of one condition. Safe: an NPC corpse index (up to 15000) was indexed into the client list (MaxClients) and its side compared, so an NPC corpse could abort the cast by accident; now it skips the block like the common case, the Player path is the same code in the same order. Client half: DialogBoxManager::disable_npc_dialogs (run by init data) also closes the Resurrect dialog, and HandleHP closes it when HP goes from 0 to above 0. Debug builds of a snapshot (HEAD plus the HH-0451 files and these): server and client, 0 errors, no new warning in the touched client files. Not tested live: Restart then Yes on a dialog that stayed open, Yes after 60 s, two casters, Yes and Restart together."
     }
   ]
 }

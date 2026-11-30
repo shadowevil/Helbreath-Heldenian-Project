@@ -17,7 +17,7 @@ _Sections 8, 9 and 11 of `../hh-0505-failed-save.md`._
 - A removal is written with the next batch, or after 5 s, and has no flush of its own: a late one fails safe (the account stays blocked).
 - A slot is reused only when both its copies are empty on disk and flushed.
 - Full, or a failed write: error log with the account, the memory block still holds, and the stop log names every account that is not on disk. A failed write is tried again every 5 s (not before each save). A block without a slot is no failed write: it waits for a freed slot and delays no other.
-- A file deleted under the server is written again from memory (looked for every 5 s and before each write), unless something in it was unknown.
+- A file deleted under the server is written again from memory (looked for every 5 s and before each write), unless something in it was unknown. If that fails and somebody puts a file back, it is not written: it counts as unreadable until it is read again (`discard-bad` or a restart).
 
 **Reading**, before the listeners open:
 
@@ -45,7 +45,7 @@ _Sections 8, 9 and 11 of `../hh-0505-failed-save.md`._
 - `unsaved` lists each block with kind, time and level, whether its data is in memory, and the stored row's level and map.
 - `unsaved accept <account> confirm` drops the parked data and unblocks with the stored rows; the account also leaves the counted list of section 7. It also frees an owner whom someone with the password and a save bug has blocked.
 - `unsaved accept all confirm` does it for every block listed that has **no data in memory** (loaded from the file), after a stop during an outage. A block with data in memory stays: the retry saves it, or `unsaved accept <account> confirm` drops it by name. Refused while the database is down. It prints the count first and logs each account; blocks that arrive later are not covered.
-- `unsaved discard-bad confirm` clears the unknown slots, keeps the valid ones and opens entry. The file as it was is kept first as `accounts.bad.unsaved` (`.bad.2`, ...; protected by its suffix); without that copy nothing is replaced. A file that could not be *read* is read again and its blocks are added; if it still cannot be read, the discard is refused. The log says to clear the cause and restart first.
+- `unsaved discard-bad confirm` clears the unknown slots, keeps the valid ones and opens entry. The file as it was is kept first as `accounts.bad.unsaved` (`.bad.2`, ...; protected by its suffix); without that copy nothing is replaced. The new file is written first, under a free name; on any failure the names this call created are removed, so a refused start leaves nothing. A file that could not be *read* is read again and its blocks are added; if it still cannot be read, the discard is refused. The log says to clear the cause and restart first.
 - Names are printed as they can be typed back: escaped, a space as `\x20`, any letter case; each block as `account:time`.
 
 All are console only and logged on the security channel. There is no retry command; the timer does it.
@@ -62,6 +62,6 @@ All are console only and logged on the security channel. There is no retry comma
 
 No wait at a scheduled stop: the 20 s final countdown already runs the retry. The auto-reboot keeps the store (to confirm in A: no parked item points at an item config freed by `game.init`).
 
-**Layer B, the timing:** the blocks of *all* online players are written in one batch first, whatever the state, and then cleared as each is saved (in memory, one removal batch at the end), so a kill at any point leaves blocks and not old rows. A deadline is checked between players: 2.5 s of the 4.5 s that Windows gives, the rest for closing. One more try only if time remains.
+**Layer B, the timing:** the blocks of *all* online players are written in one batch first, whatever the state, and then cleared as each is saved (in memory, one removal batch at the end), so a kill at any point leaves blocks and not old rows. A deadline is checked between players: 2.5 s of the 4.5 s that Windows gives, the rest for closing. One more try only if time remains. Layer A looks at its deadline only between retries, so one that starts late into a fresh lock can pass 4.5 s (only removals are lost): B bounds it.
 
 **What A leaves to B:** a kill during slow but successful saves, with no failure yet, leaves the unsaved players unblocked, as today.
