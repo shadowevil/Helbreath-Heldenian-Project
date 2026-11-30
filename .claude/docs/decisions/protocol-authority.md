@@ -15,6 +15,7 @@
 - d-096 Server change (moving a character to another game server) is deleted. Before multi-server or teleport work.
 - d-097 Bank slots are uint16 on the wire, soft cap up to 2000, default 2.20's 120. Before changing the bank or its packets.
 - d-099 Server data the client needs is cached by id, not hard-coded or resent. Before adding a cap, a table or an item field to a packet.
+- d-100 The authority, caps and base data plan is approved whole. Before work on any part of it.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -123,4 +124,16 @@
   - Base data is sent as a cache upon login and checked on enter world.
   - Items and colours are essential at login: "Since we display items on the character, sending the items and colors are essential".
   - Missing colour data draws the sprite uncoloured: "Fall back of not drawing any coloring if missing."
+- Recorded in: HH-0432.
+
+## d-100 The combined authority, caps and base data plan is approved
+
+- Date: 2026-11-30.
+- Quote: "Yes, all of it" (answering whether the plan in `.claude/design/plans/hh-0432-combined.md` is approved with its recommendations).
+- Decided:
+  - Every recommendation in that plan's eight questions, faults 2.20 also has and limits on honest play included.
+  - The server applies knockback and confusion.
+  - The plan's wire changes land together in one protocol bump, to 7.
+  - `sql_release` moves one step with the map id column.
+  - TEST and PROD builds refuse while `TESTER_ONLY` is defined.
 - Recorded in: HH-0432.

@@ -1,0 +1,28 @@
+{
+  "id": "HH-0477",
+  "summary": "Look up the original values the plan needs",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:24:00Z",
+  "updated": "2026-11-30T14:24:08Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432",
+      "HH-0481",
+      "HH-0470"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): 2.20 and 3.82: summon points (S13), storm blade reach (S26), crafting tools (A15), hold and attack (L1), confusion (A7); proposed to the user where they differ. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+}

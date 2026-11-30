@@ -1,0 +1,26 @@
+{
+  "id": "HH-0482",
+  "summary": "War points wrap at int16",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:24:03Z",
+  "updated": "2026-11-30T14:24:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "Approved by the user, 2026-11-30 (d-100): caps ticket 1e (S9). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\nWire change: lands in the one bump to protocol 7 (d-100).\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+}
