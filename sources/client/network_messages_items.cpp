@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <memory>
 #include <utility>
+#include "item_durability.h"
 #include "item_sprite_metadata.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
@@ -654,23 +655,18 @@ namespace NetworkMessageHandlers {
 	static void fill_exchange_slot(CGame* game, DialogBox_Exchange::ExchangeSlot& slot, const hb::net::PacketNotifyExchangeOffer& offer)
 	{
 		CItem* cfg = hb::client::get_item_config(game, offer.item.item_id);
+		slot.item_data = to_instance_data(offer.item);
+		slot.item_data.count = 0; // the dialog prints the offered amount itself, so the name must not carry the stack's
 		slot.v1 = 0; // occupied marker (was sprite)
 		slot.v2 = 0; // unused (was sprite_frame)
 		slot.v3 = offer.amount;
 		slot.item_color = offer.item.item_color;
 		slot.v5 = static_cast<int>(offer.item.cur_durability);
-		slot.v6 = cfg ? static_cast<int>(cfg->m_durability) : 0;
+		slot.v6 = cfg ? hb::client::max_durability(*cfg, slot.item_data, game->m_prefix_multiplier) : 0;
 		slot.v7 = static_cast<int>(offer.item.special_effect_value2) + 100;
 		slot.str1.assign(cfg ? cfg->m_name : "");
 		slot.str2 = hb::client::read_fixed_text(offer.owner_name);
 		slot.item_id = offer.item.item_id;
-		slot.item_data = {};
-		slot.item_data.custom_made = offer.item.custom_made;
-		slot.item_data.prefix_type = offer.item.prefix_type;
-		slot.item_data.prefix_value = offer.item.prefix_value;
-		slot.item_data.secondary_type = offer.item.secondary_type;
-		slot.item_data.secondary_value = offer.item.secondary_value;
-		slot.item_data.enchant_bonus = offer.item.enchant_bonus;
 	}
 
 	void HandleSetExchangeItem(CGame* game, char* data, uint32_t msg_size)
@@ -781,10 +777,8 @@ namespace NetworkMessageHandlers {
 		if (v1 < 0 || v1 >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[v1]) return;
 		game->m_player->m_item_list[v1]->load_attributes_from(*pkt);
-		if (pkt->special_effect_value1 != 0)
-			game->m_player->m_item_list[v1]->m_instance.special_effect_value1 = pkt->special_effect_value1;
-		if (pkt->special_effect_value2 != 0)
-			game->m_player->m_item_list[v1]->m_instance.special_effect_value2 = pkt->special_effect_value2;
+		game->m_player->m_item_list[v1]->m_instance.special_effect_value1 = pkt->special_effect_value1;
+		game->m_player->m_item_list[v1]->m_instance.special_effect_value2 = pkt->special_effect_value2;
 
 		if (pkt->upgrade_result == item_upgrade_result::failed)
 		{

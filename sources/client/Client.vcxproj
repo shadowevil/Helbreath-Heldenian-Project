@@ -331,6 +331,7 @@
     <ClInclude Include="hud_kit.h" />
     <ClInclude Include="kit_art.h" />
     <ClInclude Include="color_palette.h" />
+    <ClInclude Include="item_durability.h" />
     <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
     <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
     <ClInclude Include="resource.h" />

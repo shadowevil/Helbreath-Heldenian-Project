@@ -171,6 +171,9 @@
     <ClInclude Include="color_palette.h">
       <Filter>Managers</Filter>
     </ClInclude>
+    <ClInclude Include="item_durability.h">
+      <Filter>Managers</Filter>
+    </ClInclude>
     <ClInclude Include="common_types.h">
       <Filter>Core</Filter>
     </ClInclude>

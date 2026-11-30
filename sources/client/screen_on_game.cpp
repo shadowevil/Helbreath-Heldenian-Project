@@ -20,6 +20,7 @@
 #include "weather_manager.h"
 #include "chat_manager.h"
 #include "item_name_formatter.h"
+#include "item_durability.h"
 #include "item_tooltip.h"
 #include "config_manager.h"
 #include "balance_constants.h"
@@ -1000,27 +1001,25 @@ void Screen_OnGame::render_item_tooltip()
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
+    const int max_durability = hb::client::max_durability(*cfg, item->m_instance, m_game->m_prefix_multiplier);
     if (is_equippable)
     {
         if (!durability_mod_str.empty())
         {
             // Strong prefix: show boosted durability with green values
-            int boost_pct = 0;
-            try { boost_pct = std::stoi(durability_mod_str.substr(1)); } catch (...) {}
-            int boosted_max = cfg->m_durability * (100 + boost_pct) / 100;
-            G_cTxt = std::format("Durability: {}/{}", item->m_instance.cur_durability, boosted_max);
+            G_cTxt = std::format("Durability: {}/{}", item->m_instance.cur_durability, max_durability);
             std::string boost_str = std::format(" ({})", durability_mod_str);
             tooltip.add_dual_line(G_cTxt, GameColors::UIItemName_Special, boost_str, GameColors::UIItemName_Special);
         }
         else
         {
-            G_cTxt = std::format(UPDATE_SCREEN_ONGAME10, item->m_instance.cur_durability, cfg->m_durability);
+            G_cTxt = std::format(UPDATE_SCREEN_ONGAME10, item->m_instance.cur_durability, max_durability);
             tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
         }
     }
-    else if (effectType == ItemEffectType::AlterItemDrop && cfg->m_durability > 0)
+    else if (effectType == ItemEffectType::AlterItemDrop && max_durability > 0)
     {
-        G_cTxt = std::format(TOOLTIP_USAGES, item->m_instance.cur_durability, cfg->m_durability);
+        G_cTxt = std::format(TOOLTIP_USAGES, item->m_instance.cur_durability, max_durability);
         tooltip.add_line(G_cTxt, GameColors::InfoGrayLight);
     }
 
