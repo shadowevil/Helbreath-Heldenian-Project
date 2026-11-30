@@ -23,104 +23,12 @@ void DialogBox_Quest::on_draw()
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;
-	std::string txt;
-
-	std::string_view temp;
 
 	draw_tall_frame(tall_frame::rivet, sX, sY, 4);   // "Quest"
 
 	switch (m_mode) {
 	case mode::details:
-		switch (m_game->on_game()->m_quest.quest_type) {
-		case 0:
-			put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST1, hb::client::dialog_text::role::label);
-			break;
-
-		case 1: // Hunt
-			// Two rows from 40, ending above the "Rest Monster" row at 70. QUEST2 is exactly as wide as the panel shows
-			// (222 px), so its narrower box makes it wrap: one row would leave no slack at a fractional UI scale
-			if (m_game->on_game()->m_quest.is_quest_completed == false)
-				put_wrapped_string(sX + 24, sX + size_x - 24, sY + 40, DRAW_DIALOGBOX_QUEST2, hb::client::dialog_text::role::label);
-			else
-				put_wrapped_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_QUEST3, hb::client::dialog_text::role::label);
-
-			txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
-
-			temp = {};
-			switch (m_game->on_game()->m_quest.who) {
-			case 1:
-			case 2:
-			case 3: break;
-			case 4: temp = "William"; break;
-			case 5:
-			case 6:
-			case 7: break;
-			}
-			txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
-
-			temp = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type).substr(0, 20);
-			txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
-
-			if (m_game->on_game()->m_quest.target_name.starts_with("NONE")) {
-				txt = DRAW_DIALOGBOX_QUEST31;
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
-			}
-			else {
-				txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_official_map(m_game, m_game->on_game()->m_quest.target_name).name);
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
-
-				if (m_game->on_game()->m_quest.x != 0) {
-					txt = std::format(DRAW_DIALOGBOX_QUEST33, m_game->on_game()->m_quest.x, m_game->on_game()->m_quest.y, m_game->on_game()->m_quest.range);
-					put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), hb::client::dialog_text::role::label);
-				}
-			}
-
-			txt = std::format(DRAW_DIALOGBOX_QUEST34, m_game->on_game()->m_quest.contribution);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), hb::client::dialog_text::role::label);
-			break;
-
-		case 7:
-			if (m_game->on_game()->m_quest.is_quest_completed == false)
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST26, hb::client::dialog_text::role::label);
-			else
-				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST27, hb::client::dialog_text::role::label);
-
-			temp = {};
-			switch (m_game->on_game()->m_quest.who) {
-			case 1:
-			case 2:
-			case 3: break;
-			case 4: temp = "William"; break;
-			case 5:
-			case 6:
-			case 7: break;
-			}
-			txt = std::format(DRAW_DIALOGBOX_QUEST29, temp);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
-
-			put_aligned_string(sX, sX + size_x, sY + 50 + 60, DRAW_DIALOGBOX_QUEST30, hb::client::dialog_text::role::label);
-
-			if (m_game->on_game()->m_quest.target_name.starts_with("NONE")) {
-				txt = DRAW_DIALOGBOX_QUEST31;
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
-			}
-			else {
-				txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_official_map(m_game, m_game->on_game()->m_quest.target_name).name);
-				put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
-
-				if (m_game->on_game()->m_quest.x != 0) {
-					txt = std::format(DRAW_DIALOGBOX_QUEST33, m_game->on_game()->m_quest.x, m_game->on_game()->m_quest.y, m_game->on_game()->m_quest.range);
-					put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), hb::client::dialog_text::role::label);
-				}
-			}
-
-			txt = std::format(DRAW_DIALOGBOX_QUEST34, m_game->on_game()->m_quest.contribution);
-			put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), hb::client::dialog_text::role::label);
-			break;
-		}
+		draw_details(sX, sY, size_x);
 		break;
 
 	case mode::unavailable:
@@ -132,6 +40,107 @@ void DialogBox_Quest::on_draw()
 		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 1);
 	else
 		hb::client::draw_text_button(m_game, sX + ui_layout::right_btn_x, sY + ui_layout::btn_y, 0);
+}
+
+void DialogBox_Quest::draw_details(short sX, short sY, short size_x)
+{
+	switch (m_game->on_game()->m_quest.quest_type) {
+	case 0:
+		put_aligned_string(sX, sX + size_x, sY + 50 + 115 - 30, DRAW_DIALOGBOX_QUEST1, hb::client::dialog_text::role::label);
+		break;
+
+	case 1: // Hunt
+		draw_hunt(sX, sY, size_x);
+		break;
+
+	case 7:
+		draw_go_place(sX, sY, size_x);
+		break;
+	}
+}
+
+void DialogBox_Quest::draw_hunt(short sX, short sY, short size_x)
+{
+	std::string txt;
+	std::string_view temp;
+
+	// Two rows from 40, ending above the "Rest Monster" row at 70. QUEST2 is exactly as wide as the panel shows
+	// (222 px), so its narrower box makes it wrap: one row would leave no slack at a fractional UI scale
+	if (m_game->on_game()->m_quest.is_quest_completed == false)
+		put_wrapped_string(sX + 24, sX + size_x - 24, sY + 40, DRAW_DIALOGBOX_QUEST2, hb::client::dialog_text::role::label);
+	else
+		put_wrapped_string(sX, sX + size_x, sY + 40, DRAW_DIALOGBOX_QUEST3, hb::client::dialog_text::role::label);
+
+	txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
+	put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
+
+	temp = quest_giver();
+	txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
+	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
+
+	temp = hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type).substr(0, 20);
+	txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
+	put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
+
+	draw_place(sX, sY, size_x);
+}
+
+void DialogBox_Quest::draw_go_place(short sX, short sY, short size_x)
+{
+	std::string txt;
+	std::string_view temp;
+
+	if (m_game->on_game()->m_quest.is_quest_completed == false)
+		put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST26, hb::client::dialog_text::role::label);
+	else
+		put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST27, hb::client::dialog_text::role::label);
+
+	temp = quest_giver();
+	txt = std::format(DRAW_DIALOGBOX_QUEST29, temp);
+	put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
+
+	put_aligned_string(sX, sX + size_x, sY + 50 + 60, DRAW_DIALOGBOX_QUEST30, hb::client::dialog_text::role::label);
+
+	draw_place(sX, sY, size_x);
+}
+
+std::string_view DialogBox_Quest::quest_giver() const
+{
+	std::string_view temp;
+
+	temp = {};
+	switch (m_game->on_game()->m_quest.who) {
+	case 1:
+	case 2:
+	case 3: break;
+	case 4: temp = "William"; break;
+	case 5:
+	case 6:
+	case 7: break;
+	}
+	return temp;
+}
+
+void DialogBox_Quest::draw_place(short sX, short sY, short size_x)
+{
+	std::string txt;
+
+	if (m_game->on_game()->m_quest.target_name.starts_with("NONE")) {
+		txt = DRAW_DIALOGBOX_QUEST31;
+		put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
+	}
+	else {
+		txt = std::format(DRAW_DIALOGBOX_QUEST32, hb::client::map_names::get_official_map(m_game, m_game->on_game()->m_quest.target_name).name);
+		put_aligned_string(sX, sX + size_x, sY + 50 + 75, txt.c_str(), hb::client::dialog_text::role::label);
+
+		if (m_game->on_game()->m_quest.x != 0) {
+			txt = std::format(DRAW_DIALOGBOX_QUEST33, m_game->on_game()->m_quest.x, m_game->on_game()->m_quest.y, m_game->on_game()->m_quest.range);
+			put_aligned_string(sX, sX + size_x, sY + 50 + 90, txt.c_str(), hb::client::dialog_text::role::label);
+		}
+	}
+
+	txt = std::format(DRAW_DIALOGBOX_QUEST34, m_game->on_game()->m_quest.contribution);
+	put_aligned_string(sX, sX + size_x, sY + 50 + 105, txt.c_str(), hb::client::dialog_text::role::label);
 }
 
 bool DialogBox_Quest::on_click()

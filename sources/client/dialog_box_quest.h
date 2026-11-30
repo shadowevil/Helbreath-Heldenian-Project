@@ -20,5 +20,15 @@ public:
 	mode m_mode{mode::details};
 
 private:
+	void draw_details(short sX, short sY, short size_x);
+	void draw_hunt(short sX, short sY, short size_x);
+	void draw_go_place(short sX, short sY, short size_x);
+	/// <summary>Returns the name of the one who gave the quest; empty when it is not known.</summary>
+	/// <tags>quest, npc name</tags>
+	std::string_view quest_giver() const;
+	/// <summary>Draws where the quest is and its contribution reward.</summary>
+	/// <tags>quest, map name</tags>
+	void draw_place(short sX, short sY, short size_x);
+
 	static constexpr ui_rect btn_ok{154, 293, 75, 19};
 };

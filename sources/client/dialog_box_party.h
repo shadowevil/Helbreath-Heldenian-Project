@@ -1,6 +1,7 @@
 #pragma once
 #include "dialog_box.h"
 #include "net/net_constants.h"
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -41,6 +42,31 @@ public:
 	bool is_party_member(std::string_view name) const;
 
 private:
+	void draw_main_menu(short sX, short sY, short size_x);
+	void draw_invited(short sX, short sY, short size_x);
+	void draw_pointing(short sX, short sY, short size_x);
+	void draw_join_requested(short sX, short sY, short size_x);
+	void draw_member_list(short sX, short sY, short size_x);
+	void draw_leaving(short sX, short sY, short size_x);
+	void draw_withdrawn(short sX, short sY, short size_x);
+	void draw_party_full(short sX, short sY, short size_x);
+	void draw_failed(short sX, short sY, short size_x);
+	void draw_already_in_party(short sX, short sY, short size_x);
+	void draw_disbanded(short sX, short sY, short size_x);
+	void draw_confirm_leave(short sX, short sY, short size_x);
+	/// <summary>Draws a menu link, lit under the mouse and greyed out when not enabled.</summary>
+	/// <tags>party, menu link</tags>
+	void draw_menu_link(bool enabled, const ui_rect& area, short sX, int y, short size_x, std::string_view text);
+	void draw_left_button(short sX, short sY, int hover_frame, int frame);
+	void draw_right_button(short sX, short sY, int hover_frame, int frame);
+
+	bool click_main_menu();
+	bool click_invited();
+	bool click_back_to_menu();
+	bool click_join_requested();
+	bool click_confirm_leave();
+	void answer_invitation(uint8_t accept);
+
 	struct PartyMember { char status = 0; std::string name; };
 	PartyMember m_members[hb::shared::limits::MaxPartyMembers]{};
 

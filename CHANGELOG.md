@@ -673,3 +673,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: party ids stay inside the party table, and joining another party no longer deletes it (HH-0427).
 - Server: a dynamic object lookup off the map answers nothing, and an off-map add is refused (HH-0428).
 - Client: soldier, crusade job, command hall and city hall dialogs split into small named functions; crusade map maths shared (HH-0410).
+- Client: party and quest dialogs split into small named functions (HH-0410).
