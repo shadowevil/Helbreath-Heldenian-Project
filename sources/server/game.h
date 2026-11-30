@@ -259,7 +259,6 @@ class CGame
 public:
 
 
-	void request_noticement_handler(int client_h);
 	bool send_client_npc_configs(int client_h);
 	bool send_client_map_configs(int client_h);
 
@@ -271,14 +270,7 @@ public:
 
 
 	bool check_character_data(int client_h);
-	void global_update_configs(char config_type);
-	void local_update_configs(char config_type);
 
-	void reload_npc_configs();
-	void reload_shop_configs();
-	void send_config_reload_notification(bool items, bool magic, bool skills, bool npcs, bool balance = false, bool colors = false, bool attribute_types = false);
-	void push_config_reload_to_clients(bool items, bool magic, bool skills, bool npcs, bool balance = false, bool colors = false, bool attribute_types = false);
-	void reload_color_palette();
 	void reload_attribute_types();
 	/// <summary>Takes the config loaded at boot (wmain); init() applies it.</summary>
 	void adopt_server_config(hb::server::config::loaded_server_config loaded);
@@ -316,22 +308,14 @@ public:
 	
 	
 
-	int  get_map_location_side(char * map_name);
 	void remove_client_short_cut(int client_h);
 	bool add_client_short_cut(int client_h);
 
 	
 	void check_connection_handler(int client_h, char* data, std::size_t msg_size, bool already_responded = false);
 
-	void aging_map_sector_info();
-	void update_map_sector_info();
-	void activate_special_ability_handler(int client_h);
-	void request_restart_handler(int client_h);
 	void request_check_account_password_handler(char * data, size_t msg_size);
 
-	void check_special_event(int client_h);
-	char get_special_ability(int kind_sa);
-	void get_map_initial_point(int map_index, short * pX, short * pY, char * player_location = 0);
 	int  get_max_hp(int client_h);
 	int  get_max_mp(int client_h);
 	int  get_max_sp(int client_h);
@@ -340,20 +324,12 @@ public:
 
 	
 	bool on_close();
-	void force_disconnect_account(char * account_name, uint16_t count);
-	void special_event_handler();
 	
-	int force_player_disconnect(int num);
 	int save_all_players();
-	int get_map_index(char * map_name);
-	int calc_player_num(char map_index, short dX, short dY, char radius);
 	int get_exp_level(uint32_t exp);
 	void restore_player_rating(int client_h);
 	void calc_exp_stock(int client_h);
 	void response_save_player_data_reply_handler(char * data, size_t msg_size);
-	void notice_handler();
-	bool read_notify_msg_list_file(const std::string& fn);
-	int get_player_number_on_spot(short dX, short dY, char map_index, char range);
 	void restore_player_characteristics(int client_h);
 	int calc_total_weight(int client_h);
 	int get_follower_number(short owner_h, char owner_type);
@@ -387,7 +363,6 @@ public:
 	void msg_process();
 	/// <param name="connection_id">The sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180).</param>
 	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key, std::uint64_t connection_id = 0);
-	bool get_empty_position(short * pX, short * pY, char map_index);
 	direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
 	int  client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash = false);
 	void npc_process();
@@ -405,7 +380,6 @@ public:
 	/// <tags>timer, periodic events, event loop</tags>
 	/// <remarks>game_process is not run from here; EventLoop calls it every 300ms.</remarks>
 	void on_timer(char type);
-	int compose_move_map_data(short sX, short sY, int client_h, direction dir, char * data);
 	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);
 	/// <summary>EventCommon Magic (PacketEventMagicEffect) to the clients that see the caster's tile: a spell visual from sX, sY to dX, dY.</summary>
 	/// <tags>magic, spell, effect, event</tags>
@@ -421,9 +395,6 @@ public:
 	/// <tags>entity stream</tags>
 	void flush_entity_batches();
 	void delete_client(int client_h, bool save, bool notify, bool count_logout = true, bool force_close_conn = false);
-	int  compose_init_map_data(short sX, short sY, int client_h, char * data);
-	void fill_player_map_object(hb::net::PacketMapDataObjectPlayer& obj, short owner_h, int viewer_h);
-	void fill_npc_map_object(hb::net::PacketMapDataObjectNpc& obj, short owner_h, int viewer_h);
 	void request_init_data_handler(int client_h, char * data, char key, size_t msg_size = 0);
 	void request_init_player_handler(int client_h, char* data, char key, std::size_t msg_size);
 
@@ -474,7 +445,6 @@ public:
 
 
 	void force_recall_process();
-	bool is_enemy_zone(int i);
 
 	CGame();
 	virtual ~CGame();
@@ -793,14 +763,10 @@ private:
 public:
 
 	void check_force_recall_time(int client_h);
-	hb::shared::entity::PlayerAppearance build_broadcast_appearance(int client_h);
 
 	void show_version(int client_h);
 	void show_client_msg(int client_h, char* pMsg);
-	void request_resurrect_player(int client_h, bool resurrect);
-	void lotery_handler(int client_h);
 	
-	void get_angel_handler(int client_h, char* data, size_t msg_size);
 
 
 };

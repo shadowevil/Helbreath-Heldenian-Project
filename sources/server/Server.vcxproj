@@ -216,6 +216,11 @@
     <ClInclude Include="shop_handler.h" />
     <ClInclude Include="world_clock.h" />
     <ClInclude Include="chat_handler.h" />
+    <ClInclude Include="config_reload.h" />
+    <ClInclude Include="player_session.h" />
+    <ClInclude Include="notice_manager.h" />
+    <ClInclude Include="special_event.h" />
+    <ClInclude Include="map_data_compose.h" />
     <ClInclude Include="packet_guard.h" />
     <ClInclude Include="player_modes.h" />
     <ClInclude Include="wire_text.h" />
@@ -400,6 +405,11 @@
     <ClCompile Include="shop_handler.cpp" />
     <ClCompile Include="world_clock.cpp" />
     <ClCompile Include="chat_handler.cpp" />
+    <ClCompile Include="config_reload.cpp" />
+    <ClCompile Include="player_session.cpp" />
+    <ClCompile Include="notice_manager.cpp" />
+    <ClCompile Include="special_event.cpp" />
+    <ClCompile Include="map_data_compose.cpp" />
     <ClCompile Include="packet_guard.cpp" />
     <ClCompile Include="player_modes.cpp" />
     <ClCompile Include="db\world_loaders.cpp" />

@@ -92,6 +92,11 @@ set(SERVER_SOURCES
     db/map_loaders.cpp
     mining_manager.cpp
     notify_sender.cpp
+    config_reload.cpp
+    player_session.cpp
+    notice_manager.cpp
+    special_event.cpp
+    map_data_compose.cpp
     npc.cpp
     packet_guard.cpp
     party_manager.cpp

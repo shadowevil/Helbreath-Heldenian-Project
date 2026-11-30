@@ -110,6 +110,9 @@ public:
 	bool item_log(int action, int give_h, int recv_h, CItem* item, bool force_item_log = false);
 	bool check_good_item(CItem* item);
 
+	void lotery_handler(int client_h);
+	void get_angel_handler(int client_h, char* data, std::size_t msg_size);
+
 private:
 	bool is_stocked_by(int npc_h, short item_id) const;
 	void log_purchase_refusal(int client_h, const char* reason, int item_id, int num);

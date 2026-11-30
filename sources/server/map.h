@@ -11,6 +11,8 @@
 
 #include "owner_class.h"
 
+class CGame;
+
 namespace hb::server::map
 {
 constexpr int MaxTeleportLoc        = 200;
@@ -265,3 +267,26 @@ public:
 	bool m_is_apocalypse_map;
 	bool m_is_heldenian_map;
 };
+
+namespace hb::server::map
+{
+
+bool get_empty_position(CGame& game, short * pX, short * pY, char map_index);
+
+int get_player_number_on_spot(CGame& game, short dX, short dY, char map_index, char range);
+
+int calc_player_num(CGame& game, char map_index, short dX, short dY, char radius);
+
+int get_map_index(CGame& game, char * map_name);
+
+void get_map_initial_point(CGame& game, int map_index, short * pX, short * pY, char * player_location = 0);
+
+void update_map_sector_info(CGame& game);
+
+void aging_map_sector_info(CGame& game);
+
+int  get_map_location_side(char * map_name);
+
+bool is_enemy_zone(CGame& game, int i);
+
+} // namespace hb::server::map

@@ -14,6 +14,7 @@
 #include <cstring>
 #include <optional>
 #include <span>
+#include "map_data_compose.h"
 
 namespace shared_net = hb::shared::net;
 namespace sentinel = hb::shared::action::Sentinel;
@@ -111,7 +112,7 @@ hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h)
 	hb::net::EntityPlayerBody body{};
 	body.type = owner.m_type;
 	std::memcpy(body.name, owner.m_char_name, sizeof(body.name));
-	body.appearance = game.build_broadcast_appearance(owner_h);
+	body.appearance = hb::server::map_data_compose::build_broadcast_appearance(game, owner_h);
 	body.status = owner.m_status;
 	return body;
 }

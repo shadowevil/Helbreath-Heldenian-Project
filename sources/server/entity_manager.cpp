@@ -15,6 +15,8 @@
 #include "time_utils.h"
 #include "action/action_pipeline.h"
 #include "action/health.h"
+#include "special_event.h"
+#include "map.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -379,10 +381,10 @@ bool CEntityManager::find_spawn_position(int map_index, char move_type,
         break;
     }
 
-    if (m_game->get_empty_position(&out_x, &out_y, map_index) == false)
+    if (hb::server::map::get_empty_position(*m_game, &out_x, &out_y, map_index) == false)
         return false;
 
-    if ((hide_gen_mode) && (m_game->get_player_number_on_spot(out_x, out_y, map_index, 7) != 0))
+    if ((hide_gen_mode) && (hb::server::map::get_player_number_on_spot(*m_game, out_x, out_y, map_index, 7) != 0))
         return false;
 
     if ((offset_x != nullptr) && (offset_y != nullptr)) {
@@ -901,7 +903,7 @@ void CEntityManager::spawn_follower_mobs(int map_index, int npc_config_id, int t
 
 			char sa = 0;
 			if (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
-				sa = m_game->get_special_ability(kind_sa);
+				sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
 			}
 
 			if (create_entity(npc_config_id, cName_Slave, m_map_list[map_index]->m_name, (rand() % 3), sa,
@@ -1338,7 +1340,7 @@ void CEntityManager::target_search(int npc_h, short* target, char* target_type)
 						inv = m_npc_list[owner]->m_magic_effect_status[hb::shared::magic::Invisibility];
 
 						if (m_npc_list[npc_h]->m_type == 21) {
-							if (m_game->calc_player_num(m_npc_list[owner]->m_map_index, dX, dY, 2) != 0) {
+							if (hb::server::map::calc_player_num(*m_game, m_npc_list[owner]->m_map_index, dX, dY, 2) != 0) {
 								owner = 0;
 								owner_type = 0;
 							}
@@ -3642,7 +3644,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				char sa = 0;
 				if (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
-					sa = m_game->get_special_ability(kind_sa);
+					sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
 				}
 
 				char waypoint[11] = {};
@@ -3789,7 +3791,7 @@ void CEntityManager::process_spot_spawns(int map_index)
 
         sa = 0;
         if (prob_sa > 0 && (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa))) {
-            sa = m_game->get_special_ability(kind_sa);
+            sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
         }
 
         int result = -1;

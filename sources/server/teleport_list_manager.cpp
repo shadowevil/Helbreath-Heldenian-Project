@@ -140,7 +140,7 @@ namespace hb::server
 	{
 		char name[hb::shared::limits::MapNameLen]{};
 		std::memcpy(name, entry.dest_map.data(), std::min(entry.dest_map.size(), sizeof(name) - 1));
-		return m_game.get_map_index(name);
+		return hb::server::map::get_map_index(m_game, name);
 	}
 
 	/// <summary>Returns true when the player is locked to a map by a crusade.</summary>

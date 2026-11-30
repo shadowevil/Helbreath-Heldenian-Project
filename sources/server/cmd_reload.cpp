@@ -7,6 +7,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "string_compat.h"
+#include "config_reload.h"
 
 void CmdReload::execute(CGame* game, const char* args)
 {
@@ -79,18 +80,18 @@ void CmdReload::execute(CGame* game, const char* args)
 	}
 
 	if (items || magic || skills || npcs || shops || formulas || colors || attribute_types)
-		game->send_config_reload_notification(items, magic, skills, npcs, formulas, colors, attribute_types);
+		hb::server::config_reload::send_config_reload_notification(*game, items, magic, skills, npcs, formulas, colors, attribute_types);
 
 	if (items)           game->m_item_manager->reload_item_configs();
 	if (magic)           game->m_magic_manager->reload_magic_configs();
 	if (skills)          game->m_skill_manager->reload_skill_configs();
-	if (npcs)            game->reload_npc_configs();
-	if (shops)           game->reload_shop_configs();
-	if (colors)          game->reload_color_palette();
+	if (npcs)            hb::server::config_reload::reload_npc_configs(*game);
+	if (shops)           hb::server::config_reload::reload_shop_configs(*game);
+	if (colors)          hb::server::config_reload::reload_color_palette(*game);
 	if (attribute_types) game->reload_attribute_types();
 
 	if (items || magic || skills || npcs || formulas || colors || attribute_types)
-		game->push_config_reload_to_clients(items, magic, skills, npcs, formulas, colors, attribute_types);
+		hb::server::config_reload::push_config_reload_to_clients(*game, items, magic, skills, npcs, formulas, colors, attribute_types);
 
 	hb::console::success("Reload complete: {}", args);
 	hb::logger::log<hb::log_channel::commands>("reload {}", args);

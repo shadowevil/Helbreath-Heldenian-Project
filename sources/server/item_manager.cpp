@@ -2069,7 +2069,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					break;
 				case 2: //lotery
 					item_deplete_handler(client_h, item_index, true);
-					m_game->lotery_handler(client_h);
+					lotery_handler(client_h);
 					break;
 
 				case 11:
@@ -6365,5 +6365,142 @@ void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 		m_game->m_client_list[client_h]->total_item_repair = 0;
 		set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold) - totalPrice);
 		m_game->calc_total_weight(client_h);
+	}
+}
+
+void ItemManager::lotery_handler(int client_h)
+{
+	CItem* item;
+	int     item_id;
+	if (m_game->m_client_list[client_h] == 0) return;
+	switch (m_game->dice(1, 17)) {
+	case 1:item_id = 656; break; // XelimaStone
+	case 2:item_id = 657; break; // MerienStone
+	case 3:item_id = 650; break; // ZemstoneOfSacrifice
+	case 4:item_id = 881; break; // ArmorDye(Indigo)
+	case 5:item_id = 882; break; // ArmorDye(CrimsonRed)
+	case 6:item_id = 883; break; // ArmorDye(Gold)
+	case 7:item_id = 884; break; // ArmorDye(Aqua)
+	case 8:item_id = 885; break; // ArmorDye(Pink)
+	case 9:item_id = 886; break; // ArmorDye(Violet)
+	case 10:item_id = 887; break; // ArmorDye(Blue)
+	case 11:item_id = 888; break; // ArmorDye(Khaki)
+	case 12:item_id = 889; break; // ArmorDye(Yellow)
+	case 13:item_id = 890; break; // ArmorDye(Red)
+	case 14:item_id = 971; break; // ArmorDye(Green)
+	case 15:item_id = 972; break; // ArmorDye(Black)
+	case 16:item_id = 973; break; // ArmorDye(Knight)
+	case 17:item_id = 970; break; // CritCandy
+	}
+
+	if (m_game->dice(1, 120) <= 3) item_id = 650;//ZemstoneOfSacrifice
+
+	item = new CItem;
+	if (m_game->m_item_manager->init_item_attr(item, item_id) == false) {
+		delete item;
+	}
+	else {
+		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
+			m_game->m_client_list[client_h]->m_y, item);
+		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
+	}
+
+}
+
+void ItemManager::get_angel_handler(int client_h, char* data, size_t msg_size)
+{
+	int   angel, item_id;
+	CItem* item;
+	int   ret, erase_req;
+	if (m_game->m_client_list[client_h] == 0)					 return;
+	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
+	if (m_game->m_client_list[client_h]->m_is_killed) return;
+	if (m_game->m_item_manager->get_item_space_left(client_h) == 0)
+	{
+		m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
+		return;
+	}
+	const auto* req = m_game->packet_or_refuse<hb::net::PacketRequestAngelPendant>(client_h, data, msg_size);
+	if (!req) return;
+	angel = req->angel_id;
+
+	// Refusals answer with AngelFailed (client HandleAngelFailed: 1 failed, 2 too few majestic points), HH-0277.
+	constexpr int angel_failed = 1;
+	constexpr int angel_too_few_majestic = 2;
+	constexpr int angel_cost = 5;
+	if (m_game->m_client_list[client_h]->m_gizon_item_upgrade_left < angel_cost)
+	{
+		m_game->send_notify_msg(0, client_h, Notify::AngelFailed, angel_too_few_majestic, 0, 0, 0);
+		return;
+	}
+
+	switch (angel) {
+	case 1: item_id = hb::shared::item::ItemId::AngelicPendantSTR; break;
+	case 2: item_id = hb::shared::item::ItemId::AngelicPendantDEX; break;
+	case 3: item_id = hb::shared::item::ItemId::AngelicPendantINT; break;
+	case 4: item_id = hb::shared::item::ItemId::AngelicPendantMAG; break;
+	default:
+		hb::logger::log("NPC craft request for invalid item");
+		m_game->send_notify_msg(0, client_h, Notify::AngelFailed, angel_failed, 0, 0, 0);
+		return;
+	}
+
+	hb::logger::log("PC({}) requesting Angel ({}, ItemID:{}). {}({} {})", m_game->m_client_list[client_h]->m_char_name, angel, item_id, m_game->m_client_list[client_h]->m_map_name, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
+
+	item = new CItem;
+	if ((m_game->m_item_manager->init_item_attr(item, item_id)))
+	{
+		item->set_touch_effect_type(TouchEffectType::UniqueOwner);
+		item->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
+		item->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
+		item->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
+		if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req))
+		{
+			// Paid only once the pendant is in the bag: a full bag used to cost the points too.
+			m_game->m_client_list[client_h]->m_gizon_item_upgrade_left -= angel_cost;
+			if (m_game->m_client_list[client_h]->m_cur_weight_load < 0) m_game->m_client_list[client_h]->m_cur_weight_load = 0;
+
+			hb::logger::log<log_channel::events>("get Angel : Char({}) Player-Majestic-Points({}) Angel Obtained(ID:{})", m_game->m_client_list[client_h]->m_char_name, m_game->m_client_list[client_h]->m_gizon_item_upgrade_left, item_id);
+
+			ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+			if (erase_req == 1) delete item;
+
+			m_game->calc_total_weight(client_h);
+
+			switch (ret) {
+			case sock::Event::QueueFull:
+			case sock::Event::SocketError:
+			case sock::Event::CriticalError:
+			case sock::Event::SocketClosed:
+				m_game->delete_client(client_h, true, true);
+				return;
+			}
+
+			m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_game->m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
+		}
+		else
+		{
+			delete item;
+
+			m_game->calc_total_weight(client_h);
+
+			ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
+
+			switch (ret) {
+			case sock::Event::QueueFull:
+			case sock::Event::SocketError:
+			case sock::Event::CriticalError:
+			case sock::Event::SocketClosed:
+				m_game->delete_client(client_h, true, true);
+				return;
+			}
+		}
+	}
+	else
+	{
+		hb::logger::log("get_angel_handler: init_item_attr failed for ItemID {}. Item not found in config.", item_id);
+		delete item;
+		m_game->send_notify_msg(0, client_h, Notify::AngelFailed, angel_failed, 0, 0, 0);
 	}
 }

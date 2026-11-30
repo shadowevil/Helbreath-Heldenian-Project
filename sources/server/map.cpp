@@ -1,9 +1,13 @@
 #include "common_types.h"
 #include "map.h"
 #include "string_compat.h"
+#include "game.h"
+#include <cstdlib>
+#include <cstring>
 using namespace hb::server::map;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
+namespace smap = hb::server::map;
 
 
 CMap::CMap(class CGame* game)
@@ -757,3 +761,251 @@ void CMap::restore_strike_points()
 		m_strike_point[i].init_hp = m_strike_point[i].hp;
 	}
 }
+
+namespace hb::server::map
+{
+
+char _tmp_cEmptyPosX[] = { 0, 1, 1, 0, -1, -1, -1, 0 ,1, 2, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2, -1, 0, 1, 2 };
+char _tmp_cEmptyPosY[] = { 0, 0, 1, 1, 1, 0, -1, -1, -1, -1, 0, 1, 2, 2, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2, -2 };
+
+bool get_empty_position(CGame& game, short* pX, short* pY, char map_index)
+{
+	CMap& map = *game.m_map_list[map_index];
+	const auto is_free = [&map](int x, int y)
+	{
+		return map.get_moveable(static_cast<short>(x), static_cast<short>(y)) && !map.get_is_teleport(static_cast<short>(x), static_cast<short>(y));
+	};
+
+	for(int i = 0; i < 25; i++)
+		if (is_free(*pX + _tmp_cEmptyPosX[i], *pY + _tmp_cEmptyPosY[i])) {
+			*pX = static_cast<short>(*pX + _tmp_cEmptyPosX[i]);
+			*pY = static_cast<short>(*pY + _tmp_cEmptyPosY[i]);
+			return true;
+		}
+
+	// No free tile near the target: fall back to the map's initial point, and search outward from it for a tile that is
+	// free, so the player is not stacked on another one (HH-0290)
+	short sX = *pX, sY = *pY;
+	get_map_initial_point(game, map_index, &sX, &sY);
+	constexpr int search_radius = 12;
+	for (int radius = 0; radius <= search_radius; radius++)
+		for (int dy = -radius; dy <= radius; dy++)
+			for (int dx = -radius; dx <= radius; dx++)
+			{
+				if ((std::abs(dx) != radius) && (std::abs(dy) != radius)) continue; // the ring only; inner tiles were tried
+				if (!is_free(sX + dx, sY + dy)) continue;
+				*pX = static_cast<short>(sX + dx);
+				*pY = static_cast<short>(sY + dy);
+				return false; // still the fallback path: the NPC spawn reads false as abort (2.20); players ignore it
+			}
+
+	*pX = sX;
+	*pY = sY;
+
+	return false;
+}
+
+int get_player_number_on_spot(CGame& game, short dX, short dY, char map_index, char range)
+{
+	int sum = 0;
+	short owner_h;
+	char  owner_type;
+
+	for(int ix = dX - range; ix <= dX + range; ix++)
+		for(int iy = dY - range; iy <= dY + range; iy++) {
+			game.m_map_list[map_index]->get_owner(&owner_h, &owner_type, ix, iy);
+			if ((owner_h != 0) && (owner_type == hb::shared::owner_class::Player))
+				sum++;
+		}
+
+	return sum;
+}
+
+int calc_player_num(CGame& game, char map_index, short dX, short dY, char radius)
+{
+	int ret;
+	class CTile* tile;
+
+	if ((map_index < 0) || (map_index > MaxMaps)) return 0;
+	if (game.m_map_list[map_index] == 0) return 0;
+
+	ret = 0;
+	for(int ix = dX - radius; ix <= dX + radius; ix++)
+		for(int iy = dY - radius; iy <= dY + radius; iy++) {
+			if ((ix < 0) || (ix >= game.m_map_list[map_index]->m_size_x) ||
+				(iy < 0) || (iy >= game.m_map_list[map_index]->m_size_y)) {
+			}
+			else {
+				tile = (class CTile*)(game.m_map_list[map_index]->m_tile + ix + iy * game.m_map_list[map_index]->m_size_x);
+				if ((tile->m_owner != 0) && (tile->m_owner_class == hb::shared::owner_class::Player))
+					ret++;
+			}
+		}
+
+	return ret;
+}
+
+int get_map_index(CGame& game, char* map_name)
+{
+	int map_index;
+	char tmp_name[256];
+
+	std::memset(tmp_name, 0, sizeof(tmp_name));
+	strcpy(tmp_name, map_name);
+
+	map_index = -1;
+	for(int i = 0; i < MaxMaps; i++)
+		if (game.m_map_list[i] != 0) {
+			if (memcmp(game.m_map_list[i]->m_name, map_name, 10) == 0)
+				map_index = i;
+		}
+
+	return map_index;
+}
+
+void get_map_initial_point(CGame& game, int map_index, short* pX, short* pY, char* player_location)
+{
+	int total_point = 0;
+
+	hb::shared::geometry::GamePoint list[smap::MaxInitialPoint];
+
+	if (game.m_map_list[map_index] == 0)
+		return;
+	for (int i = 0; i < smap::MaxInitialPoint; i++)
+		if (game.m_map_list[map_index]->m_initial_point[i].x != -1) {
+			list[total_point].x = game.m_map_list[map_index]->m_initial_point[i].x;
+			list[total_point].y = game.m_map_list[map_index]->m_initial_point[i].y;
+			total_point++;
+		}
+	if (total_point == 0) return;
+	int index = 0;
+	if ((player_location != 0) && (memcmp(player_location, "NONE", 4) != 0))
+		index = game.dice(1, total_point) - 1;
+
+	*pX = static_cast<short>(list[index].x);
+	*pY = static_cast<short>(list[index].y);
+}
+
+void update_map_sector_info(CGame& game)
+{
+	int max_neutral_activity, max_aresden_activity, max_elvine_activity, max_monster_activity, max_player_activity;
+
+	for(int i = 0; i < MaxMaps; i++)
+		if (game.m_map_list[i] != 0) {
+
+			max_neutral_activity = max_aresden_activity = max_elvine_activity = max_monster_activity = max_player_activity = 0;
+			game.m_map_list[i]->m_top_neutral_sector_x = game.m_map_list[i]->m_top_neutral_sector_y = game.m_map_list[i]->m_top_aresden_sector_x = game.m_map_list[i]->m_top_aresden_sector_y = 0;
+			game.m_map_list[i]->m_top_elvine_sector_x = game.m_map_list[i]->m_top_elvine_sector_y = game.m_map_list[i]->m_top_monster_sector_x = game.m_map_list[i]->m_top_monster_sector_y = 0;
+			game.m_map_list[i]->m_top_player_sector_x = game.m_map_list[i]->m_top_player_sector_y = 0;
+
+			for(int ix = 0; ix < smap::MaxSectors; ix++)
+				for(int iy = 0; iy < smap::MaxSectors; iy++) {
+					if (game.m_map_list[i]->m_temp_sector_info[ix][iy].neutral_activity > max_neutral_activity) {
+						max_neutral_activity = game.m_map_list[i]->m_temp_sector_info[ix][iy].neutral_activity;
+						game.m_map_list[i]->m_top_neutral_sector_x = ix;
+						game.m_map_list[i]->m_top_neutral_sector_y = iy;
+					}
+
+					if (game.m_map_list[i]->m_temp_sector_info[ix][iy].aresden_activity > max_aresden_activity) {
+						max_aresden_activity = game.m_map_list[i]->m_temp_sector_info[ix][iy].aresden_activity;
+						game.m_map_list[i]->m_top_aresden_sector_x = ix;
+						game.m_map_list[i]->m_top_aresden_sector_y = iy;
+					}
+
+					if (game.m_map_list[i]->m_temp_sector_info[ix][iy].elvine_activity > max_elvine_activity) {
+						max_elvine_activity = game.m_map_list[i]->m_temp_sector_info[ix][iy].elvine_activity;
+						game.m_map_list[i]->m_top_elvine_sector_x = ix;
+						game.m_map_list[i]->m_top_elvine_sector_y = iy;
+					}
+
+					if (game.m_map_list[i]->m_temp_sector_info[ix][iy].monster_activity > max_monster_activity) {
+						max_monster_activity = game.m_map_list[i]->m_temp_sector_info[ix][iy].monster_activity;
+						game.m_map_list[i]->m_top_monster_sector_x = ix;
+						game.m_map_list[i]->m_top_monster_sector_y = iy;
+					}
+
+					if (game.m_map_list[i]->m_temp_sector_info[ix][iy].player_activity > max_player_activity) {
+						max_player_activity = game.m_map_list[i]->m_temp_sector_info[ix][iy].player_activity;
+						game.m_map_list[i]->m_top_player_sector_x = ix;
+						game.m_map_list[i]->m_top_player_sector_y = iy;
+					}
+				}
+
+			game.m_map_list[i]->clear_temp_sector_info();
+
+			if (game.m_map_list[i]->m_top_neutral_sector_x > 0) game.m_map_list[i]->m_sector_info[game.m_map_list[i]->m_top_neutral_sector_x][game.m_map_list[i]->m_top_neutral_sector_y].neutral_activity++;
+			if (game.m_map_list[i]->m_top_aresden_sector_x > 0) game.m_map_list[i]->m_sector_info[game.m_map_list[i]->m_top_aresden_sector_x][game.m_map_list[i]->m_top_aresden_sector_y].aresden_activity++;
+			if (game.m_map_list[i]->m_top_elvine_sector_x > 0) game.m_map_list[i]->m_sector_info[game.m_map_list[i]->m_top_elvine_sector_x][game.m_map_list[i]->m_top_elvine_sector_y].elvine_activity++;
+			if (game.m_map_list[i]->m_top_monster_sector_x > 0) game.m_map_list[i]->m_sector_info[game.m_map_list[i]->m_top_monster_sector_x][game.m_map_list[i]->m_top_monster_sector_y].monster_activity++;
+			if (game.m_map_list[i]->m_top_player_sector_x > 0) game.m_map_list[i]->m_sector_info[game.m_map_list[i]->m_top_player_sector_x][game.m_map_list[i]->m_top_player_sector_y].player_activity++;
+		}
+}
+
+void aging_map_sector_info(CGame& game)
+{
+	for(int i = 0; i < MaxMaps; i++)
+		if (game.m_map_list[i] != 0) {
+			for(int ix = 0; ix < smap::MaxSectors; ix++)
+				for(int iy = 0; iy < smap::MaxSectors; iy++) {
+					game.m_map_list[i]->m_sector_info[ix][iy].neutral_activity--;
+					game.m_map_list[i]->m_sector_info[ix][iy].aresden_activity--;
+					game.m_map_list[i]->m_sector_info[ix][iy].elvine_activity--;
+					game.m_map_list[i]->m_sector_info[ix][iy].monster_activity--;
+					game.m_map_list[i]->m_sector_info[ix][iy].player_activity--;
+
+					if (game.m_map_list[i]->m_sector_info[ix][iy].neutral_activity < 0) game.m_map_list[i]->m_sector_info[ix][iy].neutral_activity = 0;
+					if (game.m_map_list[i]->m_sector_info[ix][iy].aresden_activity < 0) game.m_map_list[i]->m_sector_info[ix][iy].aresden_activity = 0;
+					if (game.m_map_list[i]->m_sector_info[ix][iy].elvine_activity < 0) game.m_map_list[i]->m_sector_info[ix][iy].elvine_activity = 0;
+					if (game.m_map_list[i]->m_sector_info[ix][iy].monster_activity < 0) game.m_map_list[i]->m_sector_info[ix][iy].monster_activity = 0;
+					if (game.m_map_list[i]->m_sector_info[ix][iy].player_activity < 0) game.m_map_list[i]->m_sector_info[ix][iy].player_activity = 0;
+				}
+		}
+}
+
+int get_map_location_side(char* map_name)
+{
+
+	if (strcmp(map_name, "aresden") == 0) return 3;
+	if (strcmp(map_name, "elvine") == 0) return 4;
+	if (strcmp(map_name, "arebrk11") == 0) return 3;
+	if (strcmp(map_name, "elvbrk11") == 0) return 4;
+
+	if (strcmp(map_name, "cityhall_1") == 0) return 1;
+	if (strcmp(map_name, "cityhall_2") == 0) return 2;
+	if (strcmp(map_name, "cath_1") == 0) return 1;
+	if (strcmp(map_name, "cath_2") == 0) return 2;
+	if (strcmp(map_name, "gshop_1") == 0) return 1;
+	if (strcmp(map_name, "gshop_2") == 0) return 2;
+	if (strcmp(map_name, "bsmith_1") == 0) return 1;
+	if (strcmp(map_name, "bsmith_2") == 0) return 2;
+	if (strcmp(map_name, "wrhus_1") == 0) return 1;
+	if (strcmp(map_name, "wrhus_2") == 0) return 2;
+	if (strcmp(map_name, "gldhall_1") == 0) return 1;
+	if (strcmp(map_name, "gldhall_2") == 0) return 2;
+	if (strcmp(map_name, "wzdtwr_1") == 0) return 1;
+	if (strcmp(map_name, "wzdtwr_2") == 0) return 2;
+	if (strcmp(map_name, "arefarm") == 0) return 1;
+	if (strcmp(map_name, "elvfarm") == 0) return 2;
+	if (strcmp(map_name, "arewrhus") == 0) return 1;
+	if (strcmp(map_name, "elvwrhus") == 0) return 2;
+	if (strcmp(map_name, "cmdhall_1") == 0) return 1;
+	if (strcmp(map_name, "Cmdhall_2") == 0) return 2;
+
+	return 0;
+}
+
+bool is_enemy_zone(CGame& game, int i) {
+	if (memcmp(game.m_client_list[i]->m_location, "elv", 3) == 0) {
+		if ((strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "aresden") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "aresdend1") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "areuni") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "huntzone2") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "huntzone4") == 0)) {
+			return true;
+		}
+	}
+	else if (memcmp(game.m_client_list[i]->m_location, "are", 3) == 0) {
+		if ((strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "elvine") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "elvined1") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "elvuni") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "huntzone1") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_location_name, "huntzone3") == 0)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace hb::server::map
