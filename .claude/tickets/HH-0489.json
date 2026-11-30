@@ -1,7 +1,7 @@
 {
   "id": "HH-0489",
   "summary": "Party size: server accepts 100, table and client have 9, 2.20 has 8",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:24:09Z",
-  "updated": "2026-11-30T17:00:57Z",
+  "updated": "2026-11-30T17:20:51Z",
   "links": {
     "commits": [],
     "files": [],
@@ -26,5 +26,5 @@
       "HH-0390"
     ]
   },
-  "body": "Measured 2026-11-30: 2.20 has 8 everywhere (gate PartyManager.h:20 tested in bAddMember, game server Game.h:203 and Client.h:35, client Game.h:140). Ours: party_manager.h 100, MaxPartyMembers 9; the 10th member gets no slot and no share.\n\n**For the user:** 8 as in 2.20 (recommended), 4, or another number?\n\n**Done when:** server, table and client agree on the ruled number, built on both platforms, reviewed, seen live.\n\n**Ruled, 2026-11-30 (d-101):** \"8, as in 2.20\". Waits for HH-0429 (party_manager) and HH-0390 (net_constants.h) to be committed; then one shared constant, server check and client list together. Check that no packet's size depends on MaxPartyMembers; the number moves to the limits cache with HH-0480.\n\n**Note, 2026-11-30 (HH-0410 editor, by reading):** the client party list has MaxPartyMembers + 1 entries; search, add and remove loop to < MaxPartyMembers while draw and clear use <=. 2.20 has the same + 1 array (client Game.h:614). Settle both bounds with the cap of 8.\n"
+  "body": "Measured 2026-11-30: 2.20 has 8 everywhere (gate PartyManager.h:20 tested in bAddMember, game server Game.h:203 and Client.h:35, client Game.h:140). Ours: party_manager.h 100, MaxPartyMembers 9; the 10th member gets no slot and no share.\n\n**For the user:** 8 as in 2.20 (recommended), 4, or another number?\n\n**Done when:** server, table and client agree on the ruled number, built on both platforms, reviewed, seen live.\n\n**Ruled, 2026-11-30 (d-101):** \"8, as in 2.20\". Waits for HH-0429 (party_manager) and HH-0390 (net_constants.h) to be committed; then one shared constant, server check and client list together. Check that no packet's size depends on MaxPartyMembers; the number moves to the limits cache with HH-0480.\n\n**Note, 2026-11-30 (HH-0410 editor, by reading):** the client party list has MaxPartyMembers + 1 entries; search, add and remove loop to < MaxPartyMembers while draw and clear use <=. 2.20 has the same + 1 array (client Game.h:614). Settle both bounds with the cap of 8.\n\nCoded, checkpoint 1e16f66c (net_constants.h, game.h, party_manager.cpp/.h, dialog_box_party.cpp/.h): MaxPartyMembers 9 -> 8, the leader included; add_member tests it and MaxPartyMember (100) is deleted; m_party_info's table and the client's name list are sized by it, and draw and clear loop to < like search, add and remove. No packet's size depends on it (PacketNotifyPartyMembers is a count byte and names; no party packet struct uses the constant). Effect: the experience share's integer total / MaxPartyMembers becomes 1 at a full party of 8 on one map; with 9 it needed nine (HH-0493). Built: Windows Debug and Release, server and client, snapshot of 29e9acb0 plus the six files. Linux: not built (joint build by the PM). Not run.\n"
 }

@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:10:18Z",
-  "updated": "2026-11-30T17:10:18Z",
+  "updated": "2026-11-30T17:24:26Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0439"
     ]
   },
-  "body": "M3 of the HH-0439 layer 2 review (by reading, 2026-11-30): local_save_player_data logs a failure and returns nothing (login_server.cpp:1105-1108); delete_client deletes the session anyway and the new connection loads the older rows: a duplication, always reached on a takeover. Fix: return the result and refuse the new login when the old session's save failed. Lows with it: the duplicate close (login_server.cpp:1366) belongs on the security channel with both addresses; account_password and txt[120] round trips in request_init_player_handler.\n\n**Done when:** a failed save refuses the new login with a log, built on both platforms, reviewed.\n"
+  "body": "M3 of the HH-0439 layer 2 review (by reading, 2026-11-30): local_save_player_data logs a failure and returns nothing (login_server.cpp:1105-1108); delete_client deletes the session anyway and the new connection loads the older rows: a duplication, always reached on a takeover. Fix: return the result and refuse the new login when the old session's save failed. Lows with it: the duplicate close (login_server.cpp:1366) belongs on the security channel with both addresses; account_password and txt[120] round trips in request_init_player_handler.\n\n**Done when:** a failed save refuses the new login with a log, built on both platforms, reviewed.\n\n**PM decision, 2026-11-30:** refusing after delete_client is too late (the next attempt loads the older rows). Save first at both takeover sites (request_init_player_handler and the force_login close in request_enter_game); on failure refuse the new login, log it, and keep the old session in the game.\n"
 }

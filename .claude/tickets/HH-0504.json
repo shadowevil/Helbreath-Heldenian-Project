@@ -1,0 +1,24 @@
+{
+  "id": "HH-0504",
+  "summary": "Client party list keeps stale names after leaving a party",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T17:21:19Z",
+  "updated": "2026-11-30T17:21:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0489"
+    ]
+  },
+  "body": "From the HH-0489 work (by reading, 2026-11-30): disbanding, withdrawing or being cleared from a party does not empty the client name list (network_messages_party.cpp). A joiner never requests a new list, so stale names take slots and show as party members.\n\n**Done when:** the list is emptied on each of these and on map or server change where 2.20 does, built on both platforms, reviewed, seen live.\n"
+}
