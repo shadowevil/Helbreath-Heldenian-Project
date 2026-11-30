@@ -198,7 +198,8 @@ namespace hb::client
 				game->send_game_packet(pkt);
 			}
 
-			CItem* cfg_pt = hb::client::get_item_config(game, game->m_player->m_item_list[game->on_game()->m_point_command_type]->m_id_num);
+			const CItem* point_item = game->m_player->m_item_list[game->on_game()->m_point_command_type].get();
+			CItem* cfg_pt = (point_item != nullptr) ? hb::client::get_item_config(game, point_item->m_id_num) : nullptr;
 			if (cfg_pt && cfg_pt->get_item_type() == hb::shared::item::item_type::tool)
 				game->on_game()->m_skill_using_status = true;
 		}
@@ -248,7 +249,8 @@ namespace hb::client
 
 		if (game->on_game()->m_magic_cast_time > 0 && (current_time - game->on_game()->m_magic_cast_time) < 750) return true;
 
-		game->m_map_data->get_owner(game->m_mcx, game->m_mcy - 1, name, &object_type, &object_status, &game->m_comm_object_id); // v1.4
+		if ((game->m_mcx != 0) || (game->m_mcy != 0))
+			game->m_map_data->get_owner(game->m_mcx, game->m_mcy - 1, name, &object_type, &object_status, &game->m_comm_object_id); // v1.4
 		if (game->m_mc_name == game->m_player->m_player_name && (object_type <= 6 || (game->m_map_data->m_data[game->m_player->m_player_x - game->m_map_data->m_pivot_x][game->m_player->m_player_y - game->m_map_data->m_pivot_y].m_item_id != 0 && game->m_item_config_list[game->m_map_data->m_data[game->m_player->m_player_x - game->m_map_data->m_pivot_x][game->m_player->m_player_y - game->m_map_data->m_pivot_y].m_item_id] != nullptr)))
 		{
 			if ((game->m_player->m_player_type >= 1) && (game->m_player->m_player_type <= 6)/* && (!m_player->m_playerAppearance.is_walking)*/)

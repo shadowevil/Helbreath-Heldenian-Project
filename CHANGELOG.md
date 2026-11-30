@@ -632,3 +632,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: unknown-message warnings are capped per client (HH-0367); the dead apocalypse ender (HH-0366) and four uncalled handlers (HH-0370) are gone.
 - Client: magic, crusade, entity update, item and motion handling moved out of game.cpp to their subsystems (HH-0351).
 - Server: dice, event broadcasting, NPC creation and player stats moved out of game.cpp to their subsystems (HH-0355).
+- Client: /tooff <name> hides one player's chat and /toon <name> shows it again, as in 2.20 (HH-0378).
+- Client: list indexes from the server and shortcuts are checked (HH-0389); a config reload outside the game cannot crash (HH-0385); small faults and dead code (HH-0386).

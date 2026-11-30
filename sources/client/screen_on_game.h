@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <array>
 #include "game_constants.h"
 #include "global_def.h"
@@ -32,7 +33,7 @@ namespace hb::client
 {
 	/// <summary>Shows a message across the top of the screen for a number of seconds, replacing the one there.</summary>
 	/// <tags>top message, notice, hud</tags>
-	void set_top_msg(CGame* game, const char* string, unsigned char last_sec);
+	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec);
 }
 
 namespace hb::client::action { struct action_handler; }

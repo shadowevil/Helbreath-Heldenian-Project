@@ -149,7 +149,7 @@ namespace NetworkMessageHandlers {
 		// During login (no player yet), only store config values
 		if (!game->m_player) return;
 
-		hb::client::set_top_msg(game, (char*)"Server configuration has been updated.", 5);
+		hb::client::set_top_msg(game, "Server configuration has been updated.", 5);
 
 		// Clamp any pending level-up allocations that would exceed the new max
 		auto& p = *game->m_player;

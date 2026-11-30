@@ -66,8 +66,9 @@ namespace hb::client
 			game->m_color_palette[id] = hb::shared::render::Color(entries[i].r, entries[i].g, entries[i].b);
 		}
 
-		uint16_t lastEntryId = (colorCount > 0) ? entries[colorCount - 1].colorId : 0;
-		size_t entriesProcessed = pktHeader->packetIndex * ((7000 - headerSize) / entrySize) + colorCount;
+		// The server fills each packet but the last to its 7000 byte config page
+		constexpr size_t config_page_size = 7000;
+		size_t entriesProcessed = pktHeader->packetIndex * ((config_page_size - headerSize) / entrySize) + colorCount;
 
 		if (entriesProcessed >= totalColors && !LocalCacheManager::get().is_replaying())
 		{
@@ -156,8 +157,6 @@ namespace hb::client
 			game->m_config_retry[type] = CGame::ConfigRetryLevel::None;
 			return true;
 		}
-
-		const char* configNames[] = { "ITEMCFG", "MAGICCFG", "SKILLCFG", "NPCCFG", "MAPCFG" };
 
 		switch (game->m_config_retry[type]) {
 		case CGame::ConfigRetryLevel::None:

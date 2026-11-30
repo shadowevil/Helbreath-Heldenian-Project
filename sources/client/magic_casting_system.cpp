@@ -1,6 +1,9 @@
 ﻿#include "magic_casting_system.h"
 #include "game.h"
 #include "client_items.h"
+#include "client_magic.h"
+#include "magic.h"
+#include "net_constants.h"
 #include "event_list_manager.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -152,14 +155,15 @@ namespace hb::client
 				game->m_short_cut[num] = game->m_recent_short_cut;
 				if (game->m_short_cut[num] < 100)
 				{
-					if (game->m_player->m_item_list[game->m_short_cut[num]] == 0)
+					const int item_index = game->m_short_cut[num];
+					if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems) || (game->m_player->m_item_list[item_index] == 0))
 					{
 						game->m_short_cut[num] = -1;
 						game->m_recent_short_cut = -1;
 						return;
 					}
 
-					auto itemInfo2 = item_name_formatter::get().format(game->m_player->m_item_list[game->m_short_cut[num]].get());
+					auto itemInfo2 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 					auto effect2 = itemInfo2.effect_text();
 					auto extra2 = itemInfo2.extra_text();
 					G_cTxt = std::format(MSG_SHORTCUT4, itemInfo2.name.c_str(), effect2.c_str(), extra2.c_str(), index);// (%s %s %s) [F%d]
@@ -167,13 +171,14 @@ namespace hb::client
 				}
 				else if (game->m_short_cut[num] >= 100)
 				{
-					if (game->m_magic_cfg_list[game->m_short_cut[num] - 100] == 0)
+					const CMagic* magic = hb::client::magic_config(game, game->m_short_cut[num] - 100);
+					if (magic == nullptr)
 					{
 						game->m_short_cut[num] = -1;
 						game->m_recent_short_cut = -1;
 						return;
 					}
-					G_cTxt = std::format(MSG_SHORTCUT5, game->m_magic_cfg_list[game->m_short_cut[num] - 100]->m_name, index);// %s) [F%d])
+					G_cTxt = std::format(MSG_SHORTCUT5, magic->m_name, index);// %s) [F%d])
 					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
 				}
 			}

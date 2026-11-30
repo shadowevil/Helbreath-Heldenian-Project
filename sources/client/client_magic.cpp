@@ -62,10 +62,7 @@ namespace hb::client
 			if (game->m_magic_cfg_list[j] != 0) totalLoaded++;
 		}
 		if (totalLoaded >= totalMagics && !LocalCacheManager::get().is_replaying()) {
-			if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Magic)) {
-			}
-			else {
-			}
+			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Magic);
 		}
 
 		return true;

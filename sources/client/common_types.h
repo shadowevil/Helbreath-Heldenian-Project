@@ -75,16 +75,16 @@ namespace GameColors
 	inline constexpr hb::shared::render::Color UISelectPurple{ 51, 0, 51 };     // Character select labels (Screen_SelectCharacter)
 	inline constexpr hb::shared::render::Color UIFormLabel{ 100, 100, 200 };    // Form field labels (Screen_CreateAccount)
 	inline constexpr hb::shared::render::Color UIProfileYellow{ 255, 255, 100 };// Profile overlay text (Screen_OnGame)
-	inline constexpr hb::shared::render::Color UITopMsgYellow{ 255, 255, 0 };   // Top message text (game.cpp)
-	inline constexpr hb::shared::render::Color UIDmgYellow{ 255, 255, 20 };     // Damage text yellow (game.cpp)
-	inline constexpr hb::shared::render::Color UIDmgRed{ 255, 80, 80 };         // Damage text red (game.cpp)
-	inline constexpr hb::shared::render::Color UIBuildRed{ 180, 30, 30 };       // Build/craft warning (game.cpp)
-	inline constexpr hb::shared::render::Color ChatEventGreen{ 130, 255, 130 }; // Event history green (game.cpp)
+	inline constexpr hb::shared::render::Color UITopMsgYellow{ 255, 255, 0 };   // Top message text (Screen_OnGame)
+	inline constexpr hb::shared::render::Color UIDmgYellow{ 255, 255, 20 };     // Damage text yellow
+	inline constexpr hb::shared::render::Color UIDmgRed{ 255, 80, 80 };         // Damage text red
+	inline constexpr hb::shared::render::Color UIBuildRed{ 180, 30, 30 };       // Build/craft warning
+	inline constexpr hb::shared::render::Color ChatEventGreen{ 130, 255, 130 }; // Event history green (event_list_manager)
 	inline constexpr hb::shared::render::Color UISlatesPink{ 220, 140, 160 };   // Slates effect text (DialogBox_Slates)
 	inline constexpr hb::shared::render::Color UISlatesCyan{ 90, 220, 200 };    // Slates effect text (DialogBox_Slates)
 
 
-	// Minimap night colors (game.cpp CMisc::ColorTransfer)
+	// Lightning bolt glow colors (weather_manager)
 	inline constexpr hb::shared::render::Color NightBlueMid{ 50, 50, 100 };     // Night sky mid
 	inline constexpr hb::shared::render::Color NightBlueDark{ 30, 30, 100 };    // Night sky dark
 	inline constexpr hb::shared::render::Color NightBlueDeep{ 0, 0, 30 };       // Night deep

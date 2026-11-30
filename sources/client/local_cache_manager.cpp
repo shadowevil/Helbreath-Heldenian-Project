@@ -1,4 +1,6 @@
 #include "local_cache_manager.h"
+#include "client_log_channels.h"
+#include "log.h"
 #include "sha256.h"
 
 #include <cstdio>
@@ -77,12 +79,17 @@ bool LocalCacheManager::finalize_and_save(ConfigCacheType type)
 	hdr.payloadSize = static_cast<uint32_t>(acc.data.size());
 
 	std::ofstream file(_GetFilename(type), std::ios::binary);
-	if (!file) return false;
+	if (file)
+	{
+		file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
+		file.write(reinterpret_cast<const char*>(acc.data.data()), acc.data.size());
+	}
 
-	file.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
-	file.write(reinterpret_cast<const char*>(acc.data.data()), acc.data.size());
-
-	if (!file) return false;
+	if (!file)
+	{
+		hb::logger::warn<hb::log_channel::network>("Failed to save config cache {}", _GetFilename(type));
+		return false;
+	}
 
 	m_state[idx].hasCache = true;
 	m_state[idx].hash = hash;

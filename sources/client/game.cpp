@@ -1045,7 +1045,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 			m_attribute_types_loaded = false;
 		}
 
-		hb::client::set_top_msg(this, (char*)"Administration kicked off a config reload, some lag may occur.", 5);
+		hb::client::set_top_msg(this, "Administration kicked off a config reload, some lag may occur.", 5);
 	}
 	break;
 

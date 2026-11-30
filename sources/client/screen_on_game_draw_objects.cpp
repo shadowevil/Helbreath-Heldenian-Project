@@ -727,8 +727,10 @@ void Screen_OnGame::draw_background(short div_x, short mod_x, short div_y, short
 
 namespace hb::client
 {
-	void set_top_msg(CGame* game, const char* string, unsigned char last_sec)
+	void set_top_msg(CGame* game, std::string_view string, unsigned char last_sec)
 	{
+		if (game->on_game() == nullptr) return;
+
 		game->on_game()->m_top_msg = string;
 
 		game->on_game()->m_top_msg_last_sec = last_sec;

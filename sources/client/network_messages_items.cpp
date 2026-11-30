@@ -1024,7 +1024,6 @@ namespace NetworkMessageHandlers {
 	{
 		std::string txt;
 
-		char bank_item_index, item_index;
 		int j;
 		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
 		if (!header) return;
@@ -1032,10 +1031,12 @@ namespace NetworkMessageHandlers {
 		{
 			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(data, msg_size);
 			if (!pkt) return;
-			bank_item_index = static_cast<char>(pkt->bank_index);
-			item_index = static_cast<char>(pkt->item_index);
+			const int bank_item_index = pkt->bank_index;
+			const int item_index = pkt->item_index;
 
-			if (game->m_player->m_bank_list[bank_item_index] != 0) {
+			const bool indexes_valid = (bank_item_index >= 0) && (bank_item_index < hb::shared::limits::MaxBankItems)
+				&& (item_index >= 0) && (item_index < hb::shared::limits::MaxItems);
+			if (indexes_valid && game->m_player->m_bank_list[bank_item_index] != 0) {
 				auto itemInfo = item_name_formatter::get().format(game->m_player->m_bank_list[bank_item_index].get());
 
 				txt = std::format(RETIEVE_ITEM_HANDLER4, itemInfo.name.c_str());//""You took out %s."
@@ -1070,7 +1071,7 @@ namespace NetworkMessageHandlers {
 					for (j = 0; j < hb::shared::limits::MaxItems; j++)
 						if (game->m_item_order[j] == -1)
 						{
-							game->m_item_order[j] = item_index;
+							game->m_item_order[j] = static_cast<char>(item_index);
 							break;
 						}
 					game->m_is_item_equipped[item_index] = false;

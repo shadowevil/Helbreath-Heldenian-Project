@@ -3,6 +3,7 @@
 
 #include <array>
 #include "../action_id_client.h"
+#include "../client_magic.h"
 #include "../client_skills.h"
 #include "../config_manager.h"
 #include "../event_list_manager.h"
@@ -461,8 +462,9 @@ static void execute_cast(CGame* game, uint16_t /*action_type*/)
 		game->on_game()->m_is_get_pointing_mode = true;
 	game->m_player->m_Controller.set_command(Type::stop);
 	game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
+	if (const CMagic* magic = hb::client::magic_config(game, game->m_casting_magic_type))
 	{
-		text = std::format("{}!", game->m_magic_cfg_list[game->m_casting_magic_type]->m_name);
+		text = std::format("{}!", magic->m_name);
 		game->get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, GameClock::get_time_ms(),
 			game->m_player->m_player_object_id, game->m_map_data.get());
 	}

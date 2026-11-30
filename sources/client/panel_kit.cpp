@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -1357,13 +1358,14 @@ namespace hb::client
 
 	void draw_new_dialog_box(CGame* game, char type, int sX, int sY, int frame, bool is_no_color_key, bool is_trans)
 	{
-		if (game->m_sprite[type] == 0) return;
+		const std::size_t sprite_index = static_cast<unsigned char>(type);
+		if (game->m_sprite[sprite_index] == 0) return;
 		if (is_no_color_key == false)
 		{
 			if (is_trans == true)
-				game->m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
-			else game->m_sprite[type]->draw(sX, sY, frame);
+				game->m_sprite[sprite_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::alpha_blend(0.25f));
+			else game->m_sprite[sprite_index]->draw(sX, sY, frame);
 		}
-		else game->m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::no_color_key());
+		else game->m_sprite[sprite_index]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::no_color_key());
 	}
 }

@@ -89,10 +89,7 @@ namespace hb::client
 			if (game->m_item_config_list[j] != 0) totalLoaded++;
 		}
 		if (totalLoaded >= totalItems && !LocalCacheManager::get().is_replaying()) {
-			if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Items)) {
-			}
-			else {
-			}
+			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Items);
 		}
 
 		return true;
@@ -192,18 +189,8 @@ namespace hb::client
 					return true;
 			}
 
-			if (20 < game->m_item_drop_cnt)
-			{
-				for (int i = 0; i < game->m_item_drop_cnt; i++)
-					game->m_item_drop_id[i - 1] = item_id;
-				game->m_item_drop_id[20] = item_id;
-				game->m_item_drop_cnt = 21;
-			}
-			else
-			{
-				game->m_item_drop_id[game->m_item_drop_cnt] = item_id;
-				game->m_item_drop_cnt++;
-			}
+			game->m_item_drop_id[game->m_item_drop_cnt] = item_id;
+			game->m_item_drop_cnt++;
 		}
 		return true;
 	}

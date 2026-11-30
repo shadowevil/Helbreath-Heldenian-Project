@@ -61,10 +61,7 @@ namespace hb::client
 			if (game->m_skill_cfg_list[j] != 0) totalLoaded++;
 		}
 		if (totalLoaded >= totalSkills && !LocalCacheManager::get().is_replaying()) {
-			if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Skills)) {
-			}
-			else {
-			}
+			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Skills);
 		}
 
 		return true;

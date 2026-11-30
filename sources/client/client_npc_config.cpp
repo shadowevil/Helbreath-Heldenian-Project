@@ -46,10 +46,7 @@ namespace hb::client
 		game->m_npc_configs_received += npcCount;
 
 		if (game->m_npc_configs_received >= totalNpcs && !LocalCacheManager::get().is_replaying()) {
-			if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Npcs)) {
-			}
-			else {
-			}
+			LocalCacheManager::get().finalize_and_save(ConfigCacheType::Npcs);
 		}
 
 		return true;
