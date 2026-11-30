@@ -11,7 +11,7 @@
   ],
   "author": "client",
   "created": "2026-11-30T01:57:09Z",
-  "updated": "2026-11-30T05:05:39Z",
+  "updated": "2026-11-30T06:41:06Z",
   "links": {
     "commits": [
       "4d45c70d",
@@ -23,7 +23,7 @@
       "HH-0333"
     ]
   },
-  "body": "HH-0333 waves C1-C11 (client game.cpp, d-090; folded d-091/d-092 work per the table): journal, player stats, camera, teleport, hotkeys, event/combat handlers, audio, text content, inventory, aura.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** 4d45c70d: C1, C3, C4, C6, C9 and has_item_with_sub_type of C10. Review PASS (bodies compared independently). Review nits left: possibly unneeded using at network_messages_events.cpp:12, a double blank line in inventory_manager.h, a duplicated doc comment in teleport_manager. Left: C2, C7, C8, is_item_on_hand (wait for HH-0323's dialog files), C5 and C11 (design choice). Not run live.\n\n**Committed, 2026-11-29 (pm):** 92030621: C2, C7, C8, the rest of C10, C11. C5 stays (PM ruling). Opus review PASS. One signature comment on is_item_on_hand was dropped, so the note that comments are identical is not strictly true. Not run live.\n",
+  "body": "HH-0333 waves C1-C11 (client game.cpp, d-090; folded d-091/d-092 work per the table): journal, player stats, camera, teleport, hotkeys, event/combat handlers, audio, text content, inventory, aura.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** 4d45c70d: C1, C3, C4, C6, C9 and has_item_with_sub_type of C10. Review PASS (bodies compared independently). Review nits left: possibly unneeded using at network_messages_events.cpp:12, a double blank line in inventory_manager.h, a duplicated doc comment in teleport_manager. Left: C2, C7, C8, is_item_on_hand (wait for HH-0323's dialog files), C5 and C11 (design choice). Not run live.\n\n**Committed, 2026-11-29 (pm):** 92030621: C2, C7, C8, the rest of C10, C11. C5 stays (PM ruling). Opus review PASS. One signature comment on is_item_on_hand was dropped, so the note that comments are identical is not strictly true. Not run live.\n\n**Clean build, 2026-11-30 (pm):** HEAD c3034845 exported and built on Linux Debug, server and client: 0 errors, 0 warnings. Windows and Release of a clean HEAD are unproven.\n",
   "comments": [
     {
       "author": "client",
