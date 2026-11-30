@@ -1,7 +1,9 @@
 #include "game.h"
 #include "game_mode_manager.h"
 #include "net_link.h"
+#include "network_message_manager.h"
 #include "window_state.h"
+#include "action/action_controller.h"
 #include "entity_updates.h"
 #include "dialog_text_content.h"
 #include "game_constants.h"
@@ -9,7 +11,6 @@
 #include "text_lib.h"
 #include "performance_monitor.h"
 #include "frame_trace.h"
-#include "packet/shared_packets.h"
 
 #include "log.h"
 #include "item_sprite_metadata.h"
@@ -564,69 +565,20 @@ void CGame::on_timer()
 	uint32_t time = GameClock::get_time_ms();
 
 	if (GameModeManager::get_mode() != GameMode::Loading) {
-		if ((time - m_check_spr_time) > 30000)
-		{
-			m_check_spr_time = time;
-			hb::client::release_unused_sprites(this);
-		}
-		if ((time - m_check_connection_time) > 1000)
-		{
-			m_check_connection_time = time;
-			if (game_link().is_connected())
-			{
-				hb::net::PacketCommandCheckConnection pkt{};
-				pkt.header.msg_id = MsgId::CommandCheckConnection;
-				pkt.time_ms = GameClock::get_time_ms();
-				static_assert(hb::shared::version::client_release.major <= 255
-					&& hb::shared::version::client_release.minor <= 255
-					&& hb::shared::version::client_release.patch <= 255,
-					"the CheckConnection packet carries the client release as three u8 fields");
-				pkt.client_major = static_cast<uint8_t>(hb::shared::version::client_release.major);
-				pkt.client_minor = static_cast<uint8_t>(hb::shared::version::client_release.minor);
-				pkt.client_patch = static_cast<uint8_t>(hb::shared::version::client_release.patch);
-				pkt.build_id_high = hb::shared::version::build_id_high();
-				pkt.build_id_low = hb::shared::version::build_id_low();
-				send_game_packet(pkt);
-			}
-		}
+		hb::client::release_unused_sprites_when_due(this, time);
+		NetworkMessageHandlers::send_connection_check(this, time);
 	}
 
 	if (GameModeManager::get_mode() == GameMode::MainGame)
 	{
-		if (game_link().is_connected() && m_server_clock.request_due(time))
-		{
-			hb::net::PacketRequestServerTime pkt{};
-			pkt.header.msg_id = MsgId::RequestServerTime;
-			pkt.token = time;   // our send time, echoed back, gives the round trip without keeping state
-			m_server_clock.note_request(time);
-			send_game_packet(pkt);
-		}
-
-		if ((time - m_check_conn_time) > 5000)
-		{
-			m_check_conn_time = time;
-			if ((on_game()->m_is_crusade_mode) && (m_player->m_crusade_duty == 0)) get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 1, 0, 0);
-		}
+		NetworkMessageHandlers::request_server_time(this, time);
+		NetworkMessageHandlers::offer_crusade_job(this, time);
 
 		if ((time - m_check_chat_time) > 2000)
 		{
 			m_check_chat_time = time;
 			get_floating_text().release_expired(time);
-			if (m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight)
-			{
-				m_net_lag_count++;
-				if (m_net_lag_count >= 7)
-				{
-					const auto& lag_action = m_player->m_Controller.action();
-					hb::logger::warn("Lag watchdog: closing link, in_flight={} oldest_age_ms={} hp={} dead={}",
-						static_cast<int>(lag_action.in_flight()), lag_action.oldest_age_ms(time), m_player->m_hp,
-						lag_action.is_dead());
-					hb::client::change_game_mode(this, GameMode::ConnectionLost);
-					game_link().close();
-					return;
-				}
-			}
-			else m_net_lag_count = 0;
+			hb::client::action::check_lag_watchdog(this, time);
 		}
 	}
 }

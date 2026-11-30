@@ -691,4 +691,13 @@ namespace NetworkMessageHandlers {
 		std::snprintf(pkt.map_name, sizeof(pkt.map_name), "%s", map_name);
 		game->send_game_packet(pkt);
 	}
+
+	void offer_crusade_job(CGame* game, uint32_t time)
+	{
+		if ((time - game->m_check_conn_time) > 5000)
+		{
+			game->m_check_conn_time = time;
+			if ((game->on_game()->m_is_crusade_mode) && (game->m_player->m_crusade_duty == 0)) game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::CrusadeJob, 1, 0, 0);
+		}
+	}
 }

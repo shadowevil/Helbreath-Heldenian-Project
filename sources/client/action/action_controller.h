@@ -235,4 +235,8 @@ inline void send_motion(CGame* game, uint16_t action, hb::shared::direction::dir
 /// <remarks>The caller has already decided the step may be taken.</remarks>
 void send_step(CGame* game, uint16_t action, hb::shared::direction::direction dir);
 
+/// <summary>Loses the connection when the in-flight ring is still full at the seventh check in a row.</summary>
+/// <tags>lag, watchdog, in flight, connection lost, timer</tags>
+void check_lag_watchdog(CGame* game, uint32_t time);
+
 } // namespace hb::client::action

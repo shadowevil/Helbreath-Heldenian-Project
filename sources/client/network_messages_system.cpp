@@ -293,4 +293,40 @@ void server_time_handler(CGame* game, char* data, uint32_t msg_size)
 	game->m_server_clock.on_sample(server_unix_ms, sent_time, recv_time);
 }
 
+void send_connection_check(CGame* game, uint32_t time)
+{
+	if ((time - game->m_check_connection_time) > 1000)
+	{
+		game->m_check_connection_time = time;
+		if (game->game_link().is_connected())
+		{
+			hb::net::PacketCommandCheckConnection pkt{};
+			pkt.header.msg_id = MsgId::CommandCheckConnection;
+			pkt.time_ms = GameClock::get_time_ms();
+			static_assert(hb::shared::version::client_release.major <= 255
+				&& hb::shared::version::client_release.minor <= 255
+				&& hb::shared::version::client_release.patch <= 255,
+				"the CheckConnection packet carries the client release as three u8 fields");
+			pkt.client_major = static_cast<uint8_t>(hb::shared::version::client_release.major);
+			pkt.client_minor = static_cast<uint8_t>(hb::shared::version::client_release.minor);
+			pkt.client_patch = static_cast<uint8_t>(hb::shared::version::client_release.patch);
+			pkt.build_id_high = hb::shared::version::build_id_high();
+			pkt.build_id_low = hb::shared::version::build_id_low();
+			game->send_game_packet(pkt);
+		}
+	}
+}
+
+void request_server_time(CGame* game, uint32_t time)
+{
+	if (game->game_link().is_connected() && game->m_server_clock.request_due(time))
+	{
+		hb::net::PacketRequestServerTime pkt{};
+		pkt.header.msg_id = MsgId::RequestServerTime;
+		pkt.token = time;   // our send time, echoed back, gives the round trip without keeping state
+		game->m_server_clock.note_request(time);
+		game->send_game_packet(pkt);
+	}
+}
+
 } // namespace NetworkMessageHandlers

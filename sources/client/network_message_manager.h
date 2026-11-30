@@ -128,4 +128,16 @@ namespace NetworkMessageHandlers
 	/// <summary>Handles the server time reply: feeds it to the server clock as a sample.</summary>
 	/// <tags>server time, clock sync, protocol</tags>
 	void server_time_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Sends the CheckConnection packet (the ping) with the client release and Build ID once a second while the game link is connected.</summary>
+	/// <tags>ping, latency, version, timer</tags>
+	void send_connection_check(CGame* game, uint32_t time);
+
+	/// <summary>Asks the server for its time when the server clock is due a sample.</summary>
+	/// <tags>server time, clock sync, timer</tags>
+	void request_server_time(CGame* game, uint32_t time);
+
+	/// <summary>Every 5 seconds of a crusade, opens the crusade job dialog for a player without a duty.</summary>
+	/// <tags>crusade, job, dialog, timer</tags>
+	void offer_crusade_job(CGame* game, uint32_t time);
 }

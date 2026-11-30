@@ -650,3 +650,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: mode changes and raw packet sending moved out of CGame; the game message switch only dispatches (HH-0356, HH-0346).
 - Client: a refused delete or enter-game request says the server refused it, instead of always blaming the password (HH-0387).
 - Client: a login refusal during a server change is shown and returns to the main menu (HH-0400).
+- Client: on_timer is a short sequence of named functions in their subsystems (HH-0346).

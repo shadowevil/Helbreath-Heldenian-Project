@@ -2,9 +2,11 @@
 #include "reconcile.h"
 #include "../agent_journal.h"
 #include "../game.h"
+#include "../game_mode_manager.h"
 #include "../game_timer.h"
 #include "../map_data.h"
 #include "../player.h"
+#include "log.h"
 #include "packet/shared_packets.h"
 #include "../packet_send_helpers.h"
 
@@ -425,6 +427,25 @@ void send_step(CGame* game, uint16_t action, direction dir)
 		static_cast<short>(action), 0, 0, 0);
 	game->m_player->m_Controller.action().begin(action, GameClock::get_time_ms(), hb::client::action::action_timing(*game->m_player));
 	game->m_player->m_Controller.set_prev_move(game->m_player->m_player_x, game->m_player->m_player_y);
+}
+
+void check_lag_watchdog(CGame* game, uint32_t time)
+{
+	if (game->m_player->m_Controller.get_command_count() >= hb::client::action::max_in_flight)
+	{
+		game->m_net_lag_count++;
+		if (game->m_net_lag_count >= 7)
+		{
+			const auto& lag_action = game->m_player->m_Controller.action();
+			hb::logger::warn("Lag watchdog: closing link, in_flight={} oldest_age_ms={} hp={} dead={}",
+				static_cast<int>(lag_action.in_flight()), lag_action.oldest_age_ms(time), game->m_player->m_hp,
+				lag_action.is_dead());
+			hb::client::change_game_mode(game, GameMode::ConnectionLost);
+			game->game_link().close();
+			return;
+		}
+	}
+	else game->m_net_lag_count = 0;
 }
 
 } // namespace hb::client::action

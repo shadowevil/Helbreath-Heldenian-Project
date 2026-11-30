@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 using namespace hb::client::config;
@@ -144,5 +145,14 @@ namespace hb::client
 		const auto ms = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
 		hb::logger::debug("Map tile sprites: {} pinned (scan {:.1f} ms), {} preloaded in {:.1f} ms", pinned,
 			ms(start, scanned), preloaded, ms(scanned, std::chrono::steady_clock::now()));
+	}
+
+	void release_unused_sprites_when_due(CGame* game, uint32_t time)
+	{
+		if ((time - game->m_check_spr_time) > 30000)
+		{
+			game->m_check_spr_time = time;
+			hb::client::release_unused_sprites(game);
+		}
 	}
 } // namespace hb::client

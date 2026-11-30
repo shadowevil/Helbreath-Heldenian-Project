@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 class CGame;
 
 namespace hb::client
@@ -19,4 +21,8 @@ namespace hb::client
 	/// <tags>sprites, tiles, preload, memory, map entry</tags>
 	/// <remarks>The map-data window around the start is drawn in the first frames anyway, so it loads now, behind the map-entry fade, instead of on those frames. The rest loads on first sight and then stays. HH-0141. Call after the map file and pivot are set.</remarks>
 	void pin_map_tile_sprites(CGame* game);
+
+	/// <summary>Runs release_unused_sprites every 30 seconds.</summary>
+	/// <tags>sprites, memory, timer</tags>
+	void release_unused_sprites_when_due(CGame* game, uint32_t time);
 }
