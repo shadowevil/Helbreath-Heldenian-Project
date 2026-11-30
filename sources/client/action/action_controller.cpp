@@ -1,5 +1,12 @@
 #include "action_controller.h"
 #include "reconcile.h"
+#include "../agent_journal.h"
+#include "../game.h"
+#include "../game_timer.h"
+#include "../map_data.h"
+#include "../player.h"
+#include "packet/shared_packets.h"
+#include "../packet_send_helpers.h"
 
 #include "game/action/action_def.h"
 #include "game/action/action_timing.h"
@@ -7,6 +14,9 @@
 #ifdef DEF_CLAUDE_TESTING
 #include "../frame_trace.h"
 #endif
+
+using namespace hb::shared::action;
+using namespace hb::shared::direction;
 
 namespace hb::client::action
 {
@@ -365,6 +375,59 @@ void action_controller::settle(uint32_t now)
 	{
 		m_state = controller_state::idle;
 	}
+}
+
+void send_motion(CGame* game, uint16_t action, direction dir, const motion_payload& payload)
+{
+	hb::client::action::in_flight_request request{};
+	request.action = action;
+	request.from_x = game->m_player->m_player_x;
+	request.from_y = game->m_player->m_player_y;
+	request.to_x = request.from_x;
+	request.to_y = request.from_y;
+	request.sent_at = GameClock::get_time_ms();
+	const action_def* row = find_def(action);
+	if (row != nullptr && row->moves)
+	{
+		ApplyOffset(dir, request.to_x, request.to_y);
+	}
+
+	const uint16_t seq = game->m_player->m_Controller.action().note_sent(request);
+	switch (row != nullptr ? row->request_shape : request_shape_kind::plain)
+	{
+	case request_shape_kind::attack:
+		game->send_game_packet(hb::net::make_motion_attack(action, seq, request.from_x, request.from_y, dir,
+			payload.target_x, payload.target_y, payload.attack_type, payload.target_id));
+		break;
+	case request_shape_kind::magic:
+		game->send_game_packet(hb::net::make_motion_magic(seq, request.from_x, request.from_y, dir, payload.magic_type));
+		break;
+	case request_shape_kind::plain:
+		game->send_game_packet(hb::net::make_motion(action, seq, request.from_x, request.from_y, dir));
+		break;
+	}
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_record(hb::client::journal_channel::state_player, "motion_sent", [&](hb::client::journal_fields& fields)
+	{
+		fields.add("seq", seq).add("action", static_cast<int>(action)).add("dir", static_cast<int>(dir))
+			.add("from_x", request.from_x).add("from_y", request.from_y)
+			.add("to_x", request.to_x).add("to_y", request.to_y)
+			.add("in_flight", static_cast<int>(game->m_player->m_Controller.get_command_count()));
+	});
+#endif
+}
+
+void send_step(CGame* game, uint16_t action, direction dir)
+{
+	game->m_player->m_player_dir = dir;
+	send_motion(game, action, dir);
+	ApplyOffset(dir, game->m_player->m_player_x, game->m_player->m_player_y);
+	game->m_map_data->set_owner(game->m_player->m_player_object_id, game->m_player->m_player_x, game->m_player->m_player_y, game->m_player->m_player_type, game->m_player->m_player_dir,
+		game->m_player->m_playerAppearance, // v1.4
+		game->m_player->m_playerStatus, game->m_player->m_player_name,
+		static_cast<short>(action), 0, 0, 0);
+	game->m_player->m_Controller.action().begin(action, GameClock::get_time_ms(), hb::client::action::action_timing(*game->m_player));
+	game->m_player->m_Controller.set_prev_move(game->m_player->m_player_x, game->m_player->m_player_y);
 }
 
 } // namespace hb::client::action

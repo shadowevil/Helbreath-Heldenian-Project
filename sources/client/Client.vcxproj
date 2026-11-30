@@ -464,6 +464,9 @@
     <ClInclude Include="client_log_channels.h" />
     <ClInclude Include="game_events.h" />
     <ClInclude Include="screenshot.h" />
+    <ClInclude Include="client_items.h" />
+    <ClInclude Include="entity_updates.h" />
+    <ClInclude Include="client_magic.h" />
     <ClInclude Include="client_npc_config.h" />
     <ClInclude Include="login_session.h" />
     <ClInclude Include="config_sync.h" />
@@ -648,6 +651,9 @@
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="client_log.cpp" />
     <ClCompile Include="screenshot.cpp" />
+    <ClCompile Include="client_items.cpp" />
+    <ClCompile Include="entity_updates.cpp" />
+    <ClCompile Include="client_magic.cpp" />
     <ClCompile Include="client_npc_config.cpp" />
     <ClCompile Include="login_session.cpp" />
     <ClCompile Include="config_sync.cpp" />

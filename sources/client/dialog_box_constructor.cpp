@@ -1,6 +1,7 @@
 #include "dialog_box_constructor.h"
 #include "dialog_box_commander.h"
 #include "game.h"
+#include "network_message_manager.h"
 #include "teleport_manager.h"
 #include "map_names.h"
 #include "lan_eng.h"
@@ -31,7 +32,7 @@ void DialogBox_Constructor::on_update()
 	uint32_t time = GameClock::get_time_ms();
 	if ((time - m_game->on_game()->m_commander_command_requested_time) > 1000 * 10)
 	{
-		m_game->request_map_status("middleland", 1);
+		NetworkMessageHandlers::request_map_status(m_game, "middleland", 1);
 		m_game->on_game()->m_commander_command_requested_time = time;
 	}
 }
@@ -383,4 +384,30 @@ bool DialogBox_Constructor::on_click()
 		break;
 	}
 	return false;
+}
+
+namespace hb::client
+{
+	void cannot_construct(CGame* game, int code)
+	{
+		std::string G_cTxt;
+		switch (code) {
+		case 1: //
+			hb::client::set_top_msg(game, game->m_game_msg_list[18].c_str(), 5);
+			break;
+
+		case 2: //
+			G_cTxt = std::format("{} XY({}, {})", game->m_game_msg_list[19], game->m_player->m_construct_loc_x, game->m_player->m_construct_loc_y);
+			hb::client::set_top_msg(game, G_cTxt.c_str(), 5);
+			break;
+
+		case 3: //
+			hb::client::set_top_msg(game, game->m_game_msg_list[20].c_str(), 5);
+			break;
+		case 4: //
+			hb::client::set_top_msg(game, game->m_game_msg_list[20].c_str(), 5);
+			break;
+
+		}
+	}
 }

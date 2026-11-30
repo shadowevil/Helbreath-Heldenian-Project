@@ -5,6 +5,7 @@
 #include "build_flags.h"
 #include "player.h"
 #include "game.h"
+#include "client_items.h"
 #include "client_npc_config.h"
 #include "event_list_manager.h"
 #include "text_input_manager.h"
@@ -401,7 +402,7 @@ void Screen_OnGame::on_update()
                             case 1002:
                                 if (inventory_manager::get().get_bank_item_count() >= (m_game->m_max_bank_items - 1)) event_list_manager::get().add_event(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
                                 else {
-                                    CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().m_give_item.item_index]->m_id_num);
+                                    CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().m_give_item.item_index]->m_id_num);
                                     if (cfg)
                                     {
                                     	auto pkt = hb::net::make_common_request<hb::net::PacketRequestGiveItem>(CommonType::GiveItemToChar);
@@ -414,7 +415,7 @@ void Screen_OnGame::on_update()
                                 break;
                             default:
                             {
-                                CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
+                                CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
                                 if (cfg)
                                 {
                                 	auto* dropDlg = m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal);
@@ -434,7 +435,7 @@ void Screen_OnGame::on_update()
                     else {
                         if (amount <= 0) event_list_manager::get().add_event(UPDATE_SCREEN_ONGAME8, 10);
                         else {
-                            CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
+                            CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->get_dialog_box_manager().get_dialog_as<DialogBox_ItemDropAmount>(DialogBoxId::ItemDropExternal)->m_item_index]->m_id_num);
                             if (cfg)
                             {
                             	auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);
@@ -798,11 +799,11 @@ void Screen_OnGame::render_item_tooltip()
 	short target_id = CursorTarget::get_selected_id();
     CItem* item = m_game->m_player->m_item_list[target_id].get();
     if (!item) return;
-    CItem* cfg = m_game->get_item_config(item->m_id_num);
+    CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
     if (!cfg) return;
 
     char item_color = item->m_instance.item_color;
-    auto tooltip_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+    auto tooltip_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
     hb::shared::sprite::ISprite* sprite = tooltip_draw.sprite;
     int16_t frame = tooltip_draw.frame;
     bool is_equippable = cfg->is_armor() || cfg->is_weapon() || cfg->is_accessory();
@@ -1216,7 +1217,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
         }
         else
         {
-            CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[item_id]->m_id_num);
+            CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
             if (cfg && (cfg->is_stackable())
                 && (m_game->m_player->m_item_list[item_id]->m_instance.count > 1))
             {
@@ -1304,7 +1305,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 default:
                     if (cfg)
                     {
-                        if (m_game->item_drop_history(m_game->m_player->m_item_list[item_id]->m_id_num))
+                        if (hb::client::item_drop_history(m_game, m_game->m_player->m_item_list[item_id]->m_id_num))
                         {
                             m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropConfirm)->m_x = mouse_x - 140;
                             m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropConfirm)->m_y = mouse_y - 70;
@@ -1329,7 +1330,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
     }
     else
     {
-        CItem* cfg2 = m_game->get_item_config(m_game->m_player->m_item_list[item_id]->m_id_num);
+        CItem* cfg2 = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
         if (cfg2 && (cfg2->is_stackable())
             && (m_game->m_player->m_item_list[item_id]->m_instance.count > 1))
         {
@@ -1350,7 +1351,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
         }
         else
         {
-            if (m_game->item_drop_history(m_game->m_player->m_item_list[item_id]->m_id_num))
+            if (hb::client::item_drop_history(m_game, m_game->m_player->m_item_list[item_id]->m_id_num))
             {
                 m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropConfirm)->m_x = mouse_x - 140;
                 m_game->get_dialog_box_manager().get_dialog_box(DialogBoxId::ItemDropConfirm)->m_y = mouse_y - 70;

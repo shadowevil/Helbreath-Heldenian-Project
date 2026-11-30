@@ -38,3 +38,10 @@ private:
 	// Map overlay area
 	static constexpr ui_rect area_map{15, 60, 279, 273};
 };
+
+namespace hb::client
+{
+	/// <summary>Says in the top message why the server refused a construction.</summary>
+	/// <tags>crusade, construction, refusal, top message</tags>
+	void cannot_construct(CGame* game, int code);
+}

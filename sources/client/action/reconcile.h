@@ -1,7 +1,7 @@
 // reconcile.h: what the client does when the server refuses one of the local player's motion requests (HH-0134, P3
 // of the action-system overhaul; plan .claude/design/plans/hh-0134-protocol.md section 6).
 //
-// Two decisions, both pure (motion_response_handler applies them):
+// Two decisions, both pure (motion_response_handler, declared last, applies them):
 //   position  - how the drawn player gets from where it is drawn to the server's tile: no change, a glide or a snap,
 //               from the distance between the two.
 //   follow-up - what the walk does next, from the reject reason: stop, re-path from the server tile, or wait the
@@ -12,9 +12,11 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
+class CGame;
 class CPlayer;
 
 namespace hb::client::action
@@ -84,5 +86,10 @@ struct reject_plan
 /// <summary>Returns the local player's status as the action controller times it: attack delay, frozen, magic mastered and quick actions.</summary>
 /// <tags>timing, attack delay, frozen, quick actions</tags>
 [[nodiscard]] timing_status action_timing(const CPlayer& player);
+
+/// <summary>Handles the server's reply to a motion request: a confirm retires it, a reject puts the player back on the server's tile, and a move confirm applies the new map-data window and the player's hp and stamina.</summary>
+/// <tags>motion, reject, reconcile, move confirm, prediction, stale reply</tags>
+/// <remarks>Every motion reply opens with its request's seq (PacketResponseMotionConfirm is that common prefix); a reply shorter than its struct is ignored. A stale reject is retired without moving the player (HH-0243).</remarks>
+void motion_response_handler(CGame* game, char* packet_data, std::size_t msg_size);
 
 } // namespace hb::client::action

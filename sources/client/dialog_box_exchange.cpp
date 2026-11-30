@@ -4,6 +4,7 @@
 #include "dialog_box_item_drop_amount.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "packet_send_helpers.h"
@@ -68,7 +69,7 @@ void DialogBox_Exchange::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;
@@ -151,8 +152,8 @@ void DialogBox_Exchange::draw_items(short sX, short sY, short mouse_x, short mou
 		if (m_slots[i].v1 != -1) {
 			clip_content(sX, sY, {panel_xs[i > 3 ? 1 : 0], panel_y, panel_w, panel_h});
 			item_color = m_slots[i].v4;
-			CItem* ex_cfg = m_game->get_item_config(m_slots[i].item_id);
-			auto ex_draw = m_game->get_item_draw(ex_cfg ? ex_cfg->m_display_id : 0, item_atlas::pack, ex_cfg ? ex_cfg->sprite_is_female() : false);
+			CItem* ex_cfg = hb::client::get_item_config(m_game, m_slots[i].item_id);
+			auto ex_draw = hb::client::get_item_draw(m_game, ex_cfg ? ex_cfg->m_display_id : 0, item_atlas::pack, ex_cfg ? ex_cfg->sprite_is_female() : false);
 			if (item_color == 0) {
 				ex_draw.sprite->draw(sX + xadd, sY + 130, ex_draw.frame);
 			}
@@ -214,7 +215,7 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 		}
 
 		if (m_slots[item_index].v5 != -1) {
-			CItem* magin_cfg = m_game->get_item_config(m_slots[item_index].item_id);
+			CItem* magin_cfg = hb::client::get_item_config(m_game, m_slots[item_index].item_id);
 			if (magin_cfg && magin_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::accessory && magin_cfg->get_item_type() == hb::shared::item::item_type::equipment) {
 				// Magic gems (Diamond/Emerald/Ruby/Sapphire Ware) � show completion %
 				txt = std::format(GET_ITEM_NAME2, (m_slots[item_index].v7 - 100));
@@ -284,7 +285,7 @@ bool DialogBox_Exchange::on_item_drop()
 	else if (m_slots[3].v1 == -1) slot = 3;
 	else return false;
 
-	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 	if (cfg && (cfg->is_stackable()) &&
 		(player().m_item_list[item_id]->m_instance.count > 1))
 	{

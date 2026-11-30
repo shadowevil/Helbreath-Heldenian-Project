@@ -1,6 +1,7 @@
 ﻿#include "dialog_box_item_upgrade.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "client_items.h"
 #include "panel_kit.h"
 #include "event_list_manager.h"
 #include "local_cache_manager.h"
@@ -42,7 +43,7 @@ DialogBox_ItemUpgrade::DialogBox_ItemUpgrade(CGame* game)
 
 void DialogBox_ItemUpgrade::on_draw()
 {
-    if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+    if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
     int sX = m_x;
     int sY = m_y;
 
@@ -67,7 +68,7 @@ int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
     int value = player().m_item_list[item_index]->m_instance.enchant_bonus;
     value = value * (value + 6) / 8 + 2;
 
-    CItem* cfg = m_game->get_item_config(player().m_item_list[item_index]->m_id_num);
+    CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
     if (cfg && (cfg->get_equip_pos() >= EquipPos::LeftFinger)
         && (cfg->get_item_type() == hb::shared::item::item_type::equipment))
     {
@@ -96,10 +97,10 @@ int DialogBox_ItemUpgrade::calculate_upgrade_cost(int item_index)
 void DialogBox_ItemUpgrade::draw_item_preview(int sX, int sY, int item_index)
 {
     char item_color = player().m_item_list[item_index]->m_instance.item_color;
-    CItem* cfg = m_game->get_item_config(player().m_item_list[item_index]->m_id_num);
+    CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
     if (!cfg) return;
 
-    auto upg_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+    auto upg_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
     if (item_color == 0)
     {
         upg_draw.sprite->draw(sX + 134, sY + 182, upg_draw.frame);
@@ -180,11 +181,11 @@ void DialogBox_ItemUpgrade::DrawMode2_InProgress(int sX, int sY)
     {
         draw_item_slot(m_game->get_panel_kit(), sX, sY);
         char item_color = player().m_item_list[item_index]->m_instance.item_color;
-        CItem* cfg = m_game->get_item_config(player().m_item_list[item_index]->m_id_num);
+        CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_index]->m_id_num);
 
         if (cfg)
         {
-            auto upg2_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+            auto upg2_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
             if (item_color == 0)
             {
                 upg2_draw.sprite->draw(sX + 134, sY + 182, upg2_draw.frame);
@@ -464,7 +465,7 @@ bool DialogBox_ItemUpgrade::on_click()
             for (int i = 0; i < hb::shared::limits::MaxItems; i++)
                 if (player().m_item_list[i] != 0)
                 {
-                    CItem* cfg = m_game->get_item_config(player().m_item_list[i]->m_id_num);
+                    CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[i]->m_id_num);
                     if (!cfg) continue;
                     if (player().m_item_list[i]->m_id_num == 656) so_x++; // Stone of Xelima
                     if (player().m_item_list[i]->m_id_num == 657) so_m++; // Stone of Merien
@@ -535,7 +536,7 @@ bool DialogBox_ItemUpgrade::on_item_drop()
 	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems) return false;
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
 	if (player().m_Controller.get_command() < 0) return false;
-	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 	if (!cfg || cfg->get_equip_pos() == EquipPos::None) return false;
 
 	switch (m_mode) {

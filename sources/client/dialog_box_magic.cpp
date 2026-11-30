@@ -2,6 +2,7 @@
 #include "bitmap1_text_styles.h"
 #include "config_manager.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -48,7 +49,7 @@ void DialogBox_Magic::on_draw()
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Magic))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Magic)) return;
 	short sX, sY;
 	int c_pivot, i, yloc, magic_circle, mana_cost;
 	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
@@ -270,7 +271,7 @@ bool DialogBox_Magic::on_click()
 			for (i = 0; i < hb::shared::limits::MaxItems; i++)
 			{
 				if (player().m_item_list[i] == 0) continue;
-				CItem* cfg = m_game->get_item_config(player().m_item_list[i]->m_id_num);
+				CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[i]->m_id_num);
 				if (cfg && (cfg->get_item_type() == hb::shared::item::item_type::tool) &&
 					(player().m_item_list[i]->m_id_num == 227)) // Alchemy Bowl
 				{

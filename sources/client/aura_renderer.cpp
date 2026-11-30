@@ -1,5 +1,6 @@
 #include "aura_renderer.h"
 #include "game.h"
+#include "client_items.h"
 #include "game_constants.h"
 
 #include <cstdint>
@@ -57,7 +58,7 @@ namespace hb::client
 	{
 		auto get_set = [game](int16_t item_id) -> int16_t {
 			if (item_id <= 0) return 0;
-			CItem* cfg = game->get_item_config(item_id);
+			CItem* cfg = hb::client::get_item_config(game, item_id);
 			return cfg ? cfg->m_set_id : 0;
 		};
 

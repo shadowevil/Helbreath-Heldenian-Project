@@ -4,6 +4,9 @@
 #ifdef DEF_CLAUDE_TESTING
 
 #include "game.h"
+#include "action/action_controller.h"
+#include "entity_updates.h"
+#include "magic_casting_system.h"
 #include "client_npc_config.h"
 #include "game_mode_manager.h"
 #include "screen_on_game.h"
@@ -3781,7 +3784,7 @@ namespace hb::client
 				}
 				else
 				{
-					active_game.send_cast_magic(static_cast<int16_t>(target_x), static_cast<int16_t>(target_y),
+					hb::client::send_cast_magic(&active_game, static_cast<int16_t>(target_x), static_cast<int16_t>(target_y),
 						static_cast<int16_t>(magic), static_cast<uint16_t>(target_id));
 				}
 				result["sent_bytes"] = static_cast<int>(sizeof(hb::net::PacketRequestCastMagic)) - (send_short ? 1 : 0);
@@ -3844,7 +3847,7 @@ namespace hb::client
 				const uint16_t swing = attack_move ? hb::shared::action::Type::AttackMove : hb::shared::action::Type::Attack;
 				for (int sent = 0; sent < count; ++sent)
 				{
-					active_game.send_motion(swing, attack_dir, CGame::motion_payload{
+					hb::client::action::send_motion(&active_game, swing, attack_dir, hb::client::action::motion_payload{
 						.target_x = static_cast<int16_t>(target_x),
 						.target_y = static_cast<int16_t>(target_y),
 						.attack_type = static_cast<int16_t>(attack_type),
@@ -3884,7 +3887,7 @@ namespace hb::client
 				// send_motion reads the origin from the player's tile: claim the forged one for this send only
 				player.m_player_x = static_cast<short>(player.m_player_x + dx);
 				player.m_player_y = static_cast<short>(player.m_player_y + dy);
-				active_game.send_motion(hb::shared::action::Type::Move, move_dir);
+				hb::client::action::send_motion(&active_game, hb::shared::action::Type::Move, move_dir);
 				player.m_player_x = static_cast<short>(player.m_player_x - dx);
 				player.m_player_y = static_cast<short>(player.m_player_y - dy);
 			}
@@ -3934,7 +3937,7 @@ namespace hb::client
 				const uint16_t step_action = run ? hb::shared::action::Type::Run : hb::shared::action::Type::Move;
 				for (int step = 0; step < steps; ++step)
 				{
-					active_game.send_step(step_action, move_dir);
+					hb::client::action::send_step(&active_game, step_action, move_dir);
 				}
 				if (resume)
 				{
@@ -4025,7 +4028,7 @@ namespace hb::client
 		}
 		else if (name == "release")
 		{
-			active_game.entity_test_release_all();
+			hb::client::entity_test_release_all(&active_game);
 		}
 		else if (name == "clear")
 		{
@@ -4068,7 +4071,7 @@ namespace hb::client
 			std::vector<hb::net::entity_entry> entries;
 			result["decoder"] = hb::net::entity_updates_refusal_name(hb::net::decode_entity_updates(bytes.data(), bytes.size(), entries));
 			result["bytes"] = bytes.size();
-			active_game.entity_updates_handler(bytes.data(), static_cast<uint32_t>(bytes.size()));
+			hb::client::entity_updates_handler(&active_game, bytes.data(), static_cast<uint32_t>(bytes.size()));
 		}
 		else if (name == "tile" || name == "cell_dump")
 		{

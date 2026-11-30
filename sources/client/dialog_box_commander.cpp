@@ -1,5 +1,6 @@
 #include "dialog_box_commander.h"
 #include "game.h"
+#include "network_message_manager.h"
 #include "teleport_manager.h"
 #include "lan_eng.h"
 #include "global_def.h"
@@ -29,8 +30,8 @@ void DialogBox_Commander::on_update()
 	uint32_t time = GameClock::get_time_ms();
 	if ((time - m_game->on_game()->m_commander_command_requested_time) > 1000 * 10)
 	{
-		m_game->request_map_status("middleland", 3);
-		m_game->request_map_status("middleland", 1);
+		NetworkMessageHandlers::request_map_status(m_game, "middleland", 3);
+		NetworkMessageHandlers::request_map_status(m_game, "middleland", 1);
 		m_game->on_game()->m_commander_command_requested_time = time;
 	}
 }
@@ -505,7 +506,7 @@ bool DialogBox_Commander::on_click()
 			}
 			m_mode = mode::main;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			m_game->request_map_status("middleland", 1);
+			NetworkMessageHandlers::request_map_status(m_game, "middleland", 1);
 		}
 		if (mouse_in(btn_back))
 		{
@@ -702,7 +703,7 @@ bool DialogBox_Commander::on_click()
 			}
 			m_mode = mode::main;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			m_game->request_map_status("middleland", 1);
+			NetworkMessageHandlers::request_map_status(m_game, "middleland", 1);
 		}
 		if (mouse_in(btn_back))
 		{

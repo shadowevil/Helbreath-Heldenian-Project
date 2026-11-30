@@ -98,4 +98,22 @@ namespace NetworkMessageHandlers
 	/// <summary>Applies the server's changed settings (the level, stat and bank limits among them) and says so in the top message.</summary>
 	/// <tags>server config, limits, reload</tags>
 	void HandleServerConfigUpdate(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Asks the server for the crusade structure map of a map; only mode 3 sends, the wire request has no mode.</summary>
+	/// <tags>crusade, map status, structures, request</tags>
+	void request_map_status(CGame* game, const char* map_name, int mode);
+
+	/// <summary>Applies the item-list reply: rebuilds the pack and bank lists, the equipped slots, the angelic pendant stats, and the magic and skill mastery.</summary>
+	/// <tags>inventory, bank, mastery, angelic pendant, login, item list</tags>
+	/// <remarks>The layout is the header, item_count entries, the bank header, bank_item_count entries and the mastery data. A message too short for it, or with more items than the lists hold, is ignored before any of it applies.</remarks>
+	void init_item_list(CGame* game, char* packet_data, uint32_t msg_size);
+
+	/// <summary>Handles the bank retrieve reply: moves the taken item from the bank to the pack, tells the server its pack position, and compacts the bank list.</summary>
+	/// <tags>bank, retrieve item, inventory, stackable</tags>
+	/// <remarks>A stackable item whose pack slot is already occupied is only removed from the bank. The bank dialog returns to its list mode.</remarks>
+	void retrieve_item_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Applies the player's character contents reply: hp/mp/sp, combat values, stats, level, exp, kill and PK counts, home town (nation) and the server's limits.</summary>
+	/// <tags>login, character, stats, protocol</tags>
+	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size);
 }

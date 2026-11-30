@@ -3,16 +3,17 @@
 // The shared row (game/action/action_def.h) holds what both sides agree on; this row holds what only the client does
 // with an action: how the local player performs it as a command, which renderer function draws an entity performing
 // it, whether the focus highlight redraws it, how the client reacts when an entity update carries it, and whether a
-// polymorphed player may send it. The bodies stay where they are (CGame, CPlayerRenderer, CNpcRenderer); the rows only
-// pick them.
+// polymorphed player may send it. The commands are in action_handlers.cpp, the reactions in entity_updates.cpp and the
+// draws in CPlayerRenderer and CNpcRenderer; the rows only pick them.
 //
-// The fields are member pointers, so this header includes the classes they point into: MSVC picks a member pointer's
+// The draws are member pointers, so this header includes the classes they point into: MSVC picks a member pointer's
 // size from the complete class, and every file must see the same one.
 
 #pragma once
 
 #include <cstdint>
 #include "../game.h"
+#include "../entity_updates.h"
 #include "../npc_renderer.h"
 #include "../player_renderer.h"
 #include "sprite_types.h"
@@ -24,8 +25,8 @@ using player_draw_fn = hb::shared::sprite::BoundRect (CPlayerRenderer::*)(int in
 	bool trans, uint32_t time);
 using npc_draw_fn = hb::shared::sprite::BoundRect (CNpcRenderer::*)(int indexX, int indexY, int sX, int sY,
 	bool trans, uint32_t time);
-using event_fn = void (CGame::*)(const entity_event& ev);
-using execute_fn = void (CGame::*)(uint16_t action_type);
+using event_fn = void (*)(CGame* game, const entity_event& ev);
+using execute_fn = void (*)(CGame* game, uint16_t action_type);
 
 struct action_handler
 {
@@ -55,5 +56,10 @@ struct action_handler
 /// ids) draw nothing, react with nothing and are not refused to a polymorph.</summary>
 /// <tags>action table, polymorph</tags>
 [[nodiscard]] const action_handler* find_handler(int action);
+
+/// <summary>Runs the player's pending command: checks it may go (alive, no teleport, not too many in flight, polymorph allows it), applies a knockback, then calls the command's action handler.</summary>
+/// <tags>motion, command, knockback, teleport, polymorph, action handler</tags>
+/// <remarks>Nothing moves during an active teleport: the player could walk off the teleport tile or send stale movement to the server.</remarks>
+void process_motion_commands(CGame* game, uint16_t action_type);
 
 } // namespace hb::client::action

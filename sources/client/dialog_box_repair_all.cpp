@@ -1,5 +1,6 @@
 #include "dialog_box_repair_all.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "packet_send_helpers.h"
@@ -20,7 +21,7 @@ DialogBox_RepairAll::DialogBox_RepairAll(CGame* game)
 void DialogBox_RepairAll::on_draw()
 {
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;
@@ -36,7 +37,7 @@ void DialogBox_RepairAll::on_draw()
 			int idx = m_game->m_repair_all[i + m_scroll_offset].index;
 			auto* item = player().m_item_list[idx].get();
 			if (!item) continue;
-			CItem* cfg = m_game->get_item_config(item->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 			txt = std::format(" - Cost: {}", m_game->m_repair_all[i + m_scroll_offset].price);
 
 			put_string_keep_tail(sX + 30, sY + 45 + i * 15, cfg ? cfg->m_name : "Unknown", txt, hb::client::dialog_text::role::value);

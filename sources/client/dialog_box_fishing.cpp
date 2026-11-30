@@ -1,6 +1,7 @@
 ﻿#include "dialog_box_fishing.h"
 #include "bitmap1_text_styles.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "packet_send_helpers.h"
 
@@ -32,15 +33,15 @@ void DialogBox_Fishing::on_draw()
 
 	draw_kit_background(kit_frame::gold_box, sX, sY, 270, 104);   // the Game1 frame 2 box's size
 
-	auto itemInfo = item_name_formatter::get().format(m_game->find_item_id_by_name(m_fish_name));
+	auto itemInfo = item_name_formatter::get().format(hb::client::find_item_id_by_name(m_game, m_fish_name));
 
 	switch (m_mode)
 	{
 	case 0:
 		{
-			int fish_cfg_id = m_game->find_item_id_by_name(m_fish_name);
-			CItem* fish_cfg = m_game->get_item_config(fish_cfg_id);
-			auto fish_draw = m_game->get_item_draw(fish_cfg ? fish_cfg->m_display_id : 0, item_atlas::pack, fish_cfg ? fish_cfg->sprite_is_female() : false);
+			int fish_cfg_id = hb::client::find_item_id_by_name(m_game, m_fish_name);
+			CItem* fish_cfg = hb::client::get_item_config(m_game, fish_cfg_id);
+			auto fish_draw = hb::client::get_item_draw(m_game, fish_cfg ? fish_cfg->m_display_id : 0, item_atlas::pack, fish_cfg ? fish_cfg->sprite_is_female() : false);
 			fish_draw.sprite->draw(sX + 18 + 35, sY + 18 + 17, fish_draw.frame);
 		}
 

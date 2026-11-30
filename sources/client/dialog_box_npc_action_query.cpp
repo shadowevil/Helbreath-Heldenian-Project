@@ -1,5 +1,6 @@
 ﻿#include "dialog_box_npc_action_query.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "packet_send_helpers.h"
@@ -101,7 +102,7 @@ void DialogBox_NpcActionQuery::DrawMode2_SellToShop(short sX, short sY)
 
 	draw_highlighted_text(sX + 28, sY + 55, DRAW_DIALOGBOX_NPCACTION_QUERY39, mouse_x, mouse_y, sX + 25, sX + 100, sY + 55, sY + 70);
 
-	CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 	if (cfg && !cfg->is_stackable() &&
 		m_owner_type == hb::shared::owner::Tom)
 	{
@@ -176,7 +177,7 @@ void DialogBox_NpcActionQuery::DrawMode6_Gail(short sX, short sY)
 
 void DialogBox_NpcActionQuery::on_draw()
 {
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 
@@ -275,7 +276,7 @@ bool DialogBox_NpcActionQuery::on_click()
 
 	case mode::give_to_player:
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if ((mouse_x > sX + 25) && (mouse_x < sX + 100) && (mouse_y > sY + 55) && (mouse_y < sY + 70)) {
 			absX = abs(m_target_x - player().m_player_x);
 			absY = abs(m_target_y - player().m_player_y);
@@ -311,7 +312,7 @@ bool DialogBox_NpcActionQuery::on_click()
 
 	case mode::sell_to_shop:
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if ((mouse_x > sX + 25) && (mouse_x < sX + 100) && (mouse_y > sY + 55) && (mouse_y < sY + 70)) {
 			if (player().m_item_list[m_item_index]->m_id_num == ItemId::Gold)
 			{
@@ -348,7 +349,7 @@ bool DialogBox_NpcActionQuery::on_click()
 
 	case mode::deposit_to_warehouse:
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if ((mouse_x > sX + 25) && (mouse_x < sX + 105) && (mouse_y > sY + 55) && (mouse_y < sY + 70)) {
 			absX = abs(m_target_x - player().m_player_x);
 			absY = abs(m_target_y - player().m_player_y);

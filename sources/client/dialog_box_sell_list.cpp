@@ -2,6 +2,7 @@
 #include "cursor_target.h"
 #include "dialog_box_item_drop_amount.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "inventory_manager.h"
@@ -30,7 +31,7 @@ void DialogBox_SellList::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	short size_x = m_size_x;
@@ -234,7 +235,7 @@ bool DialogBox_SellList::on_item_drop()
 		return false;
 	}
 
-	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 	if (cfg && (cfg->is_stackable()) &&
 		(player().m_item_list[item_id]->m_instance.count > 1))
 	{

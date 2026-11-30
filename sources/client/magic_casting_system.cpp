@@ -1,13 +1,21 @@
 ﻿#include "magic_casting_system.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "inventory_manager.h"
 #include "packet_send_helpers.h"
+#include "game_mode_manager.h"
+#include "input.h"
+#include "item_name_formatter.h"
+#include "packet/shared_packets.h"
 
 #include "lan_eng.h"
 #include "screen_on_game.h"
+#include <cstdint>
+#include <format>
+#include <string>
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -36,7 +44,7 @@ int magic_casting_system::get_mana_cost(int magic_no)
 		if (m_game->m_is_item_equipped[i] == true)
 		{
 			// Look up the item config — inventory items don't carry effect data
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (!cfg) continue;
 
 			auto effectType = cfg->get_item_effect_type();
@@ -78,7 +86,7 @@ int magic_casting_system::get_mana_cost(int magic_no)
 void magic_casting_system::begin_cast(int magic_no)
 {
 	if (!m_game) return;
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Magic))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Magic)) return;
 	if (magic_no < 0 || magic_no >= 100) return;
 	if ((m_game->m_player->m_magic_mastery[magic_no] == 0) || (m_game->m_magic_cfg_list[magic_no] == 0)) return;
 
@@ -112,4 +120,79 @@ void magic_casting_system::begin_cast(int magic_no)
 	m_game->m_recent_short_cut = magic_no + 100;
 	m_game->on_game()->m_point_command_type = magic_no + 100;
 	m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Magic);
+}
+
+namespace hb::client
+{
+	void send_cast_magic(CGame* game, int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id)
+	{
+		// sent unencrypted, as the release was before it had its own layout
+		game->send_game_packet(hb::net::make_cast_magic(target_x, target_y, magic_type, target_object_id), false);
+	}
+
+	void use_shortcut(CGame* game, int num)
+	{
+		std::string G_cTxt;
+		int index;
+		if (num < 4) index = num;
+		else index = num + 7;
+		if (GameModeManager::get_mode() != GameMode::MainGame) return;
+		if (hb::shared::input::is_ctrl_down() == true)
+		{
+			if (game->m_recent_short_cut == -1)
+			{
+				event_list_manager::get().add_event(MSG_SHORTCUT1, 10);
+				G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+				G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+			}
+			else
+			{
+				game->m_short_cut[num] = game->m_recent_short_cut;
+				if (game->m_short_cut[num] < 100)
+				{
+					if (game->m_player->m_item_list[game->m_short_cut[num]] == 0)
+					{
+						game->m_short_cut[num] = -1;
+						game->m_recent_short_cut = -1;
+						return;
+					}
+
+					auto itemInfo2 = item_name_formatter::get().format(game->m_player->m_item_list[game->m_short_cut[num]].get());
+					auto effect2 = itemInfo2.effect_text();
+					auto extra2 = itemInfo2.extra_text();
+					G_cTxt = std::format(MSG_SHORTCUT4, itemInfo2.name.c_str(), effect2.c_str(), extra2.c_str(), index);// (%s %s %s) [F%d]
+					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+				}
+				else if (game->m_short_cut[num] >= 100)
+				{
+					if (game->m_magic_cfg_list[game->m_short_cut[num] - 100] == 0)
+					{
+						game->m_short_cut[num] = -1;
+						game->m_recent_short_cut = -1;
+						return;
+					}
+					G_cTxt = std::format(MSG_SHORTCUT5, game->m_magic_cfg_list[game->m_short_cut[num] - 100]->m_name, index);// %s) [F%d])
+					event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+				}
+			}
+		}
+		else
+		{
+			if (game->m_short_cut[num] == -1)
+			{
+				event_list_manager::get().add_event(MSG_SHORTCUT1, 10);
+				G_cTxt = std::format(MSG_SHORTCUT2, index);// [F%d]
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+				G_cTxt = std::format(MSG_SHORTCUT3, index);// [Control]-[F%d]
+				event_list_manager::get().add_event(G_cTxt.c_str(), 10);
+			}
+			else if (game->m_short_cut[num] < 100)
+			{
+				inventory_manager::get().equip_item(static_cast<char>(game->m_short_cut[num]));
+			}
+			else if (game->m_short_cut[num] >= 100) magic_casting_system::get().begin_cast(game->m_short_cut[num] - 100);
+		}
+	}
 }

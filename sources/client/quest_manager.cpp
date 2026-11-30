@@ -2,6 +2,7 @@
 
 #include "quest_manager.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
@@ -74,7 +75,7 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 		}
 		else if (pkt->reward_kind == quest_reward_kind::item)
 		{
-			const CItem* cfg = m_game->get_item_config(pkt->item_id);
+			const CItem* cfg = hb::client::get_item_config(m_game, pkt->item_id);
 			prize_line = std::format(NOTIFYMSG_QUEST_REWARD2, amount, cfg ? cfg->m_name : "");
 		}
 

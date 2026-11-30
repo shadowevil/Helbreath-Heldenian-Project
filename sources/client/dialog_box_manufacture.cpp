@@ -3,6 +3,7 @@
 #include "cursor_target.h"
 #include "dialog_box_npc_action_query.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -41,7 +42,7 @@ void DialogBox_Manufacture::on_draw()
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	short z = static_cast<short>(hb::shared::input::get_mouse_wheel_delta());
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	int adj_x = 5;
 	int adj_y = 8;
 	short sX, sY;
@@ -161,38 +162,38 @@ void DialogBox_Manufacture::draw_alchemy_waiting(short sX, short sY)
 	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_1]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_2 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_2]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_2]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 1 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_3 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_3]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_3]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 2 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_4 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_4]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_4]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_5 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_5]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_5]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 1 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_6 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_6]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_6]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 2 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
@@ -210,38 +211,38 @@ void DialogBox_Manufacture::draw_alchemy_creating(short sX, short sY)
 	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_1]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_2 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_2]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_2]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 1 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_3 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_3]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_3]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 2 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_4 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_4]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_4]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_5 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_5]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_5]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 1 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
 	if (m_slot_6 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_6]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_6]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 * 2 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f)); }
 	}
 
@@ -368,8 +369,8 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 
 	draw_frame(sX, sY);
 	{
-		CItem* recipe_cfg = m_game->get_item_config(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
-		auto recipe_draw = m_game->get_item_draw(recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
+		CItem* recipe_cfg = hb::client::get_item_config(m_game, build_item_manager::get().get_display_list()[m_progress]->m_item_id);
+		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
@@ -407,33 +408,33 @@ void DialogBox_Manufacture::draw_manufacture_waiting(short sX, short sY)
 		}
 
 		if (m_slot_1 != -1) {
-			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
-			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_1]->m_id_num);
+			if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + 30 + 13, sY + adj_y + 55 + 180, d.frame); }
 		}
 		if (m_slot_2 != -1) {
-			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_2]->m_id_num);
-			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_2]->m_id_num);
+			if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + 45 + 30 + 13, sY + adj_y + 55 + 180, d.frame); }
 		}
 		if (m_slot_3 != -1) {
-			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_3]->m_id_num);
-			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_3]->m_id_num);
+			if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 55 + 180, d.frame); }
 		}
 		if (m_slot_4 != -1) {
-			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_4]->m_id_num);
-			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_4]->m_id_num);
+			if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 		}
 		if (m_slot_5 != -1) {
-			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_5]->m_id_num);
-			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_5]->m_id_num);
+			if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + 45 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 		}
 		if (m_slot_6 != -1) {
-			CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_6]->m_id_num);
-			if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_6]->m_id_num);
+			if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 		}
 
@@ -477,8 +478,8 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 
 	draw_frame(sX, sY);
 	{
-		CItem* recipe_cfg = m_game->get_item_config(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
-		auto recipe_draw = m_game->get_item_draw(recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
+		CItem* recipe_cfg = hb::client::get_item_config(m_game, build_item_manager::get().get_display_list()[m_progress]->m_item_id);
+		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
@@ -514,33 +515,33 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 	}
 
 	if (m_slot_1 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_1]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 30 + 13, sY + adj_y + 55 + 180, d.frame); }
 	}
 	if (m_slot_2 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_2]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_2]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 + 30 + 13, sY + adj_y + 55 + 180, d.frame); }
 	}
 	if (m_slot_3 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_3]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_3]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 55 + 180, d.frame); }
 	}
 	if (m_slot_4 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_4]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_4]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 	}
 	if (m_slot_5 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_5]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_5]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 45 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 	}
 	if (m_slot_6 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_6]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_6]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + 90 + 30 + 13, sY + adj_y + 100 + 180, d.frame); }
 	}
 
@@ -583,8 +584,8 @@ void DialogBox_Manufacture::draw_manufacture_done(short sX, short sY)
 
 	draw_frame(sX, sY);
 	{
-		CItem* recipe_cfg = m_game->get_item_config(build_item_manager::get().get_display_list()[m_progress]->m_item_id);
-		auto recipe_draw = m_game->get_item_draw(recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
+		CItem* recipe_cfg = hb::client::get_item_config(m_game, build_item_manager::get().get_display_list()[m_progress]->m_item_id);
+		auto recipe_draw = hb::client::get_item_draw(m_game, recipe_cfg ? recipe_cfg->m_display_id : 0, item_atlas::pack, recipe_cfg ? recipe_cfg->sprite_is_female() : false);
 		recipe_draw.sprite->draw(sX + adj_x + 62 + 5, sY + adj_y + 84 + 17, recipe_draw.frame);
 	};
 
@@ -626,33 +627,33 @@ void DialogBox_Manufacture::draw_crafting_waiting(short sX, short sY)
 	draw_bowl_frame(sX, sY);
 
 	if (m_slot_1 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_1]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 55 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame); }
 	}
 	if (m_slot_2 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_2]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_2]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 65 + 45 + (1 - (rand() % 3)), sY + adj_y + 40 + (1 - (rand() % 3)), d.frame); }
 	}
 	if (m_slot_3 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_3]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_3]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 65 + 90 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame); }
 	}
 	if (m_slot_4 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_4]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_4]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 65 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame); }
 	}
 	if (m_slot_5 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_5]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_5]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 65 + 45 + (1 - (rand() % 3)), sY + adj_y + 115 + (1 - (rand() % 3)), d.frame); }
 	}
 	if (m_slot_6 != -1) {
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_6]->m_id_num);
-		if (cfg) { auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_6]->m_id_num);
+		if (cfg) { auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		d.sprite->draw(sX + adj_x + 75 + 90 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame); }
 	}
 
@@ -671,9 +672,9 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 
 	if (m_slot_1 != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_1]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_1]->m_id_num);
 		if (cfg) {
-			auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 55 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame);
 			if ((cfg->get_item_type() == hb::shared::item::item_type::equipment) && (cfg->get_equip_pos() == EquipPos::Neck))
 				m_game->m_contribution_price = 10;
@@ -681,9 +682,9 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	}
 	if (m_slot_2 != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_2]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_2]->m_id_num);
 		if (cfg) {
-			auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 65 + 45 + (1 - (rand() % 3)), sY + adj_y + 40 + (1 - (rand() % 3)), d.frame);
 			if ((cfg->get_item_type() == hb::shared::item::item_type::equipment) && (cfg->get_equip_pos() == EquipPos::Neck))
 				m_game->m_contribution_price = 10;
@@ -691,9 +692,9 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	}
 	if (m_slot_3 != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_3]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_3]->m_id_num);
 		if (cfg) {
-			auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 65 + 90 + (1 - (rand() % 3)), sY + adj_y + 55 + (1 - (rand() % 3)), d.frame);
 			if ((cfg->get_item_type() == hb::shared::item::item_type::equipment) && (cfg->get_equip_pos() == EquipPos::Neck))
 				m_game->m_contribution_price = 10;
@@ -701,9 +702,9 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	}
 	if (m_slot_4 != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_4]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_4]->m_id_num);
 		if (cfg) {
-			auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 65 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame);
 			if ((cfg->get_item_type() == hb::shared::item::item_type::equipment) && (cfg->get_equip_pos() == EquipPos::Neck))
 				m_game->m_contribution_price = 10;
@@ -711,9 +712,9 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	}
 	if (m_slot_5 != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_5]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_5]->m_id_num);
 		if (cfg) {
-			auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 65 + 45 + (1 - (rand() % 3)), sY + adj_y + 115 + (1 - (rand() % 3)), d.frame);
 			if ((cfg->get_item_type() == hb::shared::item::item_type::equipment) && (cfg->get_equip_pos() == EquipPos::Neck))
 				m_game->m_contribution_price = 10;
@@ -721,9 +722,9 @@ void DialogBox_Manufacture::draw_crafting_in_progress(short sX, short sY)
 	}
 	if (m_slot_6 != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_slot_6]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_slot_6]->m_id_num);
 		if (cfg) {
-			auto d = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto d = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			d.sprite->draw(sX + adj_x + 75 + 90 + (1 - (rand() % 3)), sY + adj_y + 100 + (1 - (rand() % 3)), d.frame);
 			if ((cfg->get_item_type() == hb::shared::item::item_type::equipment) && (cfg->get_equip_pos() == EquipPos::Neck))
 				m_game->m_contribution_price = 10;
@@ -872,10 +873,10 @@ bool DialogBox_Manufacture::check_slot_item_click(int slotIndex, int itemIdx, in
 	if (itemIdx == -1 || player().m_item_list[itemIdx] == nullptr)
 		return false;
 
-	CItem* cfg = m_game->get_item_config(player().m_item_list[itemIdx]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[itemIdx]->m_id_num);
 	if (!cfg) return false;
 
-	auto mfg_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+	auto mfg_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 	mfg_draw.sprite->CalculateBounds(drawX, drawY, mfg_draw.frame);
 	auto bounds = mfg_draw.sprite->GetBoundRect();
 
@@ -993,7 +994,7 @@ bool DialogBox_Manufacture::try_add_item_to_slot(int item_id, bool updateBuildSt
 				m_recipe_valid = static_cast<char>(build_item_manager::get().validate_current_recipe());
 
 			// Only disable non-stackable items (stackable consumables can be added multiple times)
-			CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 			if (!cfg || !cfg->is_stackable() ||
 				player().m_item_list[item_id]->m_instance.count <= 1)
 			{
@@ -1013,7 +1014,7 @@ bool DialogBox_Manufacture::on_item_drop()
 	if (item_id < 0 || item_id >= hb::shared::limits::MaxItems) return false;
 	if (player().m_item_list[item_id] == nullptr) return false;
 	if (inventory_manager::get().warn_if_locked(item_id)) return false;
-	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 	if (!cfg) return false;
 
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::ItemDropExternal))

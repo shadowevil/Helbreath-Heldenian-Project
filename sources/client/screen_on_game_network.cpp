@@ -4,6 +4,8 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "action/reconcile.h"
+#include "entity_updates.h"
 #include "chat_manager.h"
 #include "game_mode_manager.h"
 #include "network_message_manager.h"
@@ -15,10 +17,6 @@
 
 using namespace hb::shared::net;
 
-namespace NetworkMessageHandlers {
-	void HandlePlayerCharacterContents(CGame* game, char* data, uint32_t msg_size);
-}
-
 bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, uint32_t msg_size)
 {
 	switch (msg_id) {
@@ -28,7 +26,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::ResponseMotion:
-		m_game->motion_response_handler(data, msg_size);
+		hb::client::action::motion_response_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::EventCommon:
@@ -36,7 +34,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::EntityUpdates:
-		m_game->entity_updates_handler(data, msg_size);
+		hb::client::entity_updates_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::CommandChatMsg:
@@ -44,7 +42,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::PlayerItemListContents:
-		m_game->init_item_list(data, msg_size);
+		NetworkMessageHandlers::init_item_list(m_game, data, msg_size);
 		return true;
 
 	case MsgId::PlayerCharacterContents:
@@ -60,7 +58,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::ResponseRetrieveItem:
-		m_game->retrieve_item_handler(data, msg_size);
+		NetworkMessageHandlers::retrieve_item_handler(m_game, data, msg_size);
 		return true;
 
 	case MSGID_RESPONSE_SHOP_CONTENTS:

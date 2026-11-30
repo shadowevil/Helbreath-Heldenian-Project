@@ -1,5 +1,6 @@
 ﻿#include "map_data.h"
 #include "floating_text_manager.h"
+#include "client_items.h"
 #include "aura_renderer.h"
 #include "owner_type.h"
 #include "object_id_range.h"
@@ -1662,7 +1663,7 @@ void CMapData::fire_frame_event(int dX, int dY, const hb::client::animation::fra
 	const auto weapon = [&]()
 	{
 		const int16_t id = tile.m_appearance.weapon_item_id;
-		CItem* config = (id > 0) ? m_game->get_item_config(id) : nullptr;
+		CItem* config = (id > 0) ? hb::client::get_item_config(m_game, id) : nullptr;
 		return config ? config->get_weapon_class() : wc::none;
 	};
 	// The swing sound of a weapon class; 0 for none.

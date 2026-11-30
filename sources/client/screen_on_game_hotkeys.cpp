@@ -2,6 +2,7 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "screenshot.h"
 #include "packet_send_helpers.h"
@@ -185,10 +186,10 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		}
 		return true;
 	case KeyCode::F2:
-		m_game->use_shortcut(2);
+		hb::client::use_shortcut(m_game, 2);
 		return true;
 	case KeyCode::F3:
-		m_game->use_shortcut(3);
+		hb::client::use_shortcut(m_game, 3);
 		return true;
 	case KeyCode::F4:
 		if (hb::shared::input::is_alt_down())
@@ -339,7 +340,7 @@ void Screen_OnGame::hotkey_use_health_potion()
 	{
 		if ((m_game->m_player->m_item_list[i] != 0) && (!inventory_manager::get().is_locked(i)))
 		{
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && cfg->get_item_type() == hb::shared::item::item_type::consumable && cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::HP)
 			{
 				{
@@ -374,7 +375,7 @@ void Screen_OnGame::hotkey_use_mana_potion()
 	{
 		if ((m_game->m_player->m_item_list[i] != 0) && (!inventory_manager::get().is_locked(i)))
 		{
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && cfg->get_item_type() == hb::shared::item::item_type::consumable && cfg->get_item_effect_type() == hb::shared::item::ItemEffectType::MP)
 			{
 				{

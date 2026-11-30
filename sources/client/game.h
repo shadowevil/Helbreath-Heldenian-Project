@@ -83,12 +83,6 @@ enum class OverlayType {
 	QueryDeleteCharacter
 };
 
-struct item_draw_ref
-{
-	hb::shared::sprite::ISprite* sprite;
-	int16_t frame;
-};
-
 // Temporary storage for character creation screen data
 struct char_creation_data
 {
@@ -96,35 +90,6 @@ struct char_creation_data
 	int8_t gender = 0, skin_col = 0, hair_style = 0, hair_col = 0, under_col = 0;
 	int8_t stat_str = 10, stat_vit = 10, stat_dex = 10;
 	int8_t stat_int = 10, stat_mag = 10, stat_chr = 10;
-};
-
-// One entity update, from one EntityUpdates entry (HH-0207). entity_updates_handler only fills it; apply_entity_event
-// holds every side effect.
-struct entity_event
-{
-	enum class kind
-	{
-		motion,      // event_type is a Type::* value (stop, move, attack, damage, ...)
-		appear,      // entity enters view
-		leave,       // entity leaves view
-	};
-
-	kind what = kind::motion;
-	uint16_t event_type = 0;
-	uint16_t object_id = 0;
-	short map_x = -1;
-	short map_y = -1;
-	short owner_type = 0;
-	short npc_config_id = -1;
-	int value1 = 0;
-	short value2 = 0;
-	short value3 = 0;
-	uint8_t damage_flags = 0; // hb::shared::action::damage_flag of a damage, damage_move or dying event
-	int location = 0;
-	direction dir = direction{};
-	std::string name;
-	hb::shared::entity::PlayerAppearance appearance;
-	hb::shared::entity::PlayerStatus status;
 };
 
 namespace hb { namespace net { struct packet_base; } }
@@ -174,12 +139,6 @@ public:
 	void read_settings();
 	void write_settings();
 
-	void crusade_war_result(int winner_side);
-	void crusade_contribution_result(int war_contribution);
-	void cannot_construct(int code);
-	void grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties);
-	void meteor_strike_coming(int code);
-
 	/// <summary>Loads the panel kit (sprites/panelkit) and the HUD kit (sprites/hudkit).</summary>
 	/// <tags>panel kit, hud kit, ui, loading</tags>
 	/// <returns>False, logged, when either is missing or bad.</returns>
@@ -191,34 +150,17 @@ public:
 	hb::client::panel_kit& get_panel_kit();
 	hb::client::copyright_notice& get_copyright_notice();   // the front-end screens' copyright lines (HH-0088)
 	hb::client::hud_kit& get_hud_kit();
-	void request_map_status(const char* map_name, int mode);
 	std::string format_comma_number(uint64_t value);
 
-	CItem* get_item_config(int item_id) const;
-	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
-	short find_item_id_by_name(const char* item_name);
-
-	void use_shortcut( int num );
 	void on_update();   // Logic update: audio, timers, network, game state
 	void update_alt_enter();   // Alt+Enter: windowed <-> the saved fullscreen mode, on every screen
 	bool m_alt_enter_latched = false;   // the chord is held: its Enter stays hidden from the screens
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 
-	void retrieve_item_handler(char* data, uint32_t msg_size);
-	void init_item_list(char* packet_data, uint32_t msg_size);
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
 	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
-	/// <summary>Handles an EntityUpdates frame: decodes the whole frame, then applies its entries in order; a refused frame applies none.</summary>
-	/// <tags>entity updates, network, packet, entity event</tags>
-	void entity_updates_handler(const char* data, uint32_t msg_size);
-	void apply_entity_event(entity_event& ev);
-	// apply_entity_event's reactions by action, after set_owner (the client action rows' on_event, HH-0265 C5)
-	void react_to_cast(const entity_event& ev);  // Magic: the spell's name over the caster
-	void react_to_dying(const entity_event& ev); // Dying: the killing blow's damage text
-	void react_to_hit(const entity_event& ev);   // Damage, DamageMove: damage text; the local player's hit lock
-	void react_to_swing(const entity_event& ev); // Attack, AttackMove: the local player's swing logs value3's magic name
 #ifdef DEF_CLAUDE_TESTING
 	// Debug hooks on the EntityUpdates path (HH-0207 T6, HH-0237), driven by the bridge command entity_test.
 	static constexpr std::size_t entity_test_max_held = 8;
@@ -239,14 +181,7 @@ public:
 		bool replaying = false;     // a held frame is being handled: the hooks do not fire again
 	};
 	entity_test_hooks m_entity_test;
-	void entity_test_pump();        // once per update: handles every held frame whose time has come
-	void entity_test_release_all(); // handles every held frame now
 #endif
-	/// <summary>Returns the spell config at index, or nullptr when the index is out of range or the slot is empty.</summary>
-	/// <tags>magic, spell, config</tags>
-	/// <param name="index">A wire value.</param>
-	const CMagic* magic_config(int index) const;
-	void motion_response_handler(char* packet_data, std::size_t msg_size);
 	void game_recv_msg_handler(uint32_t msg_size, char * data);
 	// Routes through the active Screen_OnGame
 	floating_text_manager& get_floating_text();
@@ -260,39 +195,7 @@ public:
 	}
 
 	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
-	// What a CommandMotion request carries past the shared base: the target for Attack and AttackMove, the spell for
-	// Magic. Other actions leave it empty.
-	struct motion_payload
-	{
-		int16_t target_x = 0;
-		int16_t target_y = 0;
-		int16_t attack_type = 0;
-		uint16_t target_id = 0;
-		int16_t magic_type = 0;
-	};
-	/// <summary>The one path for a CommandMotion request: records it in the action controller's in-flight ring, which gives it its seq, and sends it from the player's tile.</summary>
-	/// <tags>motion, network, command, action controller, seq</tags>
-	/// <remarks>HH-0134. Call it before the player's tile is moved for a step.</remarks>
-	void send_motion(uint16_t action, direction dir, const motion_payload& payload);
-	void send_motion(uint16_t action, direction dir) { send_motion(action, dir, motion_payload{}); }
-	/// <summary>Sends a predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks for the step.</summary>
-	/// <tags>motion, step, prediction, move, run</tags>
-	/// <remarks>The caller has already decided the step may be taken.</remarks>
-	void send_step(uint16_t action, direction dir);
-	/// <summary>Sends the spell release (PacketRequestCastMagic): the tile aimed at, the spell and the object under the cursor.</summary>
-	/// <tags>magic, cast, network, spell</tags>
-	/// <param name="magic_type">The spell id, 0-99.</param>
-	/// <param name="target_object_id">The object under the cursor; 0 means none.</param>
-	void send_cast_magic(int16_t target_x, int16_t target_y, int16_t magic_type, uint16_t target_object_id);
-
 	bool check_send_result(int result);
-	void process_motion_commands(uint16_t action_type);
-	// process_motion_commands' per-command blocks (the client action rows' execute, HH-0265 C6); action_type is the clicked attack type
-	void execute_step(uint16_t action_type);     // Move, Run, DamageMove
-	void execute_swing(uint16_t action_type);    // Attack
-	void execute_dash(uint16_t action_type);     // AttackMove
-	void execute_get_item(uint16_t action_type); // GetItem
-	void execute_cast(uint16_t action_type);     // Magic
 	void on_game_socket_event();  // dispatches the game link's events from the network thread
 	void dispatch_link_events(ServerType server);
 	void handle_key_down(KeyCode key);
@@ -307,8 +210,6 @@ public:
 		char index;
 		short price;
 	} m_repair_all[hb::shared::limits::MaxItems];
-
-	bool item_drop_history(short item_id);
 
 	GameTimer m_game_timer;
 
@@ -448,8 +349,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::string m_game_server_name; //  Gateway
 
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
-	bool cache_process_item_config(char* data, uint32_t msg_size);
-	bool cache_process_magic_config(char* data, uint32_t msg_size);
 
 	std::array<hb::shared::render::Color, 256> m_color_palette{};
 	bool m_color_palette_loaded = false;

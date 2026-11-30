@@ -1,5 +1,6 @@
 ﻿#include "player_renderer.h"
 #include "game.h"
+#include "client_items.h"
 #include "aura_renderer.h"
 #include "screen_on_game.h"
 #include "floating_text_manager.h"
@@ -204,7 +205,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 		constexpr int archery_skill = 6;
 		bool is_bow = false;
 		if (state.m_appearance.weapon_item_id > 0) {
-			CItem* cfg = m_game.get_item_config(state.m_appearance.weapon_item_id);
+			CItem* cfg = hb::client::get_item_config(&m_game, state.m_appearance.weapon_item_id);
 			if (cfg) is_bow = (cfg->m_related_skill == archery_skill);
 		}
 		int pose = is_bow ? 7 : 6;
@@ -234,7 +235,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 			constexpr int archery_skill = 6;
 			bool is_bow = false;
 			if (state.m_appearance.weapon_item_id > 0) {
-				CItem* cfg = m_game.get_item_config(state.m_appearance.weapon_item_id);
+				CItem* cfg = hb::client::get_item_config(&m_game, state.m_appearance.weapon_item_id);
 				if (cfg) is_bow = (cfg->m_related_skill == archery_skill);
 			}
 			if (!is_bow)
@@ -290,7 +291,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 		constexpr int archery_skill = 6;
 		bool is_bow = false;
 		if (state.m_appearance.weapon_item_id > 0) {
-			CItem* cfg = m_game.get_item_config(state.m_appearance.weapon_item_id);
+			CItem* cfg = hb::client::get_item_config(&m_game, state.m_appearance.weapon_item_id);
 			if (cfg) is_bow = (cfg->m_related_skill == archery_skill);
 		}
 		int pose = is_bow ? 7 : 6;

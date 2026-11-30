@@ -776,6 +776,15 @@
     <ClInclude Include="screenshot.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="client_items.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="entity_updates.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="client_magic.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="client_npc_config.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1309,6 +1318,15 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="screenshot.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_items.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="entity_updates.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_magic.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="client_npc_config.cpp">

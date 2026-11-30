@@ -88,13 +88,13 @@ void copyright_notice::draw(hb::shared::render::IRenderer& renderer, bool show_c
 	}
 }
 
+void draw_version(CGame* game)
+{
+	const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
+	const hb::shared::render::screen_extent extent = game->m_Renderer->get_screen_extent();
+	const int x = static_cast<int>(extent.x) + 12;
+	const int y = static_cast<int>(extent.y + extent.height) - 12 - 14;
+	hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
+}
 
-	void draw_version(CGame* game)
-	{
-		const std::string text = std::format("client {}", hb::shared::version::version_string(hb::shared::version::component::client));
-		const hb::shared::render::screen_extent extent = game->m_Renderer->get_screen_extent();
-		const int x = static_cast<int>(extent.x) + 12;
-		const int y = static_cast<int>(extent.y + extent.height) - 12 - 14;
-		hb::shared::text::draw_text(GameFont::Default, x, y, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDisabled).with_alpha(0.8f));
-	}
 } // namespace hb::client

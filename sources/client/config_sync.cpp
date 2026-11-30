@@ -2,6 +2,8 @@
 #include "client_log_channels.h"
 #include "client_skills.h"
 #include "game.h"
+#include "client_items.h"
+#include "client_magic.h"
 #include "map_names.h"
 #include "client_npc_config.h"
 #include "game_mode_manager.h"
@@ -128,8 +130,9 @@ namespace hb::client
 		return true;
 	}
 
-	bool ensure_config_loaded(CGame* game, int type)
+	bool ensure_config_loaded(CGame* game, ConfigCacheType config)
 	{
+		const int type = static_cast<int>(config);
 		bool loaded = false;
 		switch (type) {
 		case 0: // Items
@@ -194,12 +197,12 @@ namespace hb::client
 		case 0:
 			return LocalCacheManager::get().replay_from_cache(cacheType,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_item_config(p, s);
+					return hb::client::cache_process_item_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 		case 1:
 			return LocalCacheManager::get().replay_from_cache(cacheType,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_magic_config(p, s);
+					return hb::client::cache_process_magic_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 		case 2:
 			return LocalCacheManager::get().replay_from_cache(cacheType,

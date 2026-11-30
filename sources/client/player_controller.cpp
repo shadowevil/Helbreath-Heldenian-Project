@@ -1,4 +1,8 @@
 #include "game.h"
+#include "action/action_handlers.h"
+#include "action/action_controller.h"
+#include "client_items.h"
+#include "magic_casting_system.h"
 #include "client_npc_config.h"
 #include "player_controller.h"
 #include "map_data.h"
@@ -180,7 +184,7 @@ namespace hb::client
 			{
 				target_object_id = focused.m_object_id;
 			}
-			game->send_cast_magic(static_cast<int16_t>(indexX), static_cast<int16_t>(indexY),
+			hb::client::send_cast_magic(game, static_cast<int16_t>(indexX), static_cast<int16_t>(indexY),
 				static_cast<int16_t>(game->on_game()->m_point_command_type - 100), target_object_id);
 		}
 		else if ((game->on_game()->m_point_command_type >= 0) && (game->on_game()->m_point_command_type < 50))
@@ -194,7 +198,7 @@ namespace hb::client
 				game->send_game_packet(pkt);
 			}
 
-			CItem* cfg_pt = game->get_item_config(game->m_player->m_item_list[game->on_game()->m_point_command_type]->m_id_num);
+			CItem* cfg_pt = hb::client::get_item_config(game, game->m_player->m_item_list[game->on_game()->m_point_command_type]->m_id_num);
 			if (cfg_pt && cfg_pt->get_item_type() == hb::shared::item::item_type::tool)
 				game->on_game()->m_skill_using_status = true;
 		}
@@ -490,7 +494,7 @@ namespace hb::client
 				if (game->m_player->m_player_dir == move_dir) return true;
 				hb::client::clear_skill_using_status(game);
 				game->m_player->m_player_dir = move_dir;
-				game->send_motion(Type::stop, game->m_player->m_player_dir);
+				hb::client::action::send_motion(game, Type::stop, game->m_player->m_player_dir);
 
 				game->m_map_data->set_owner(game->m_player->m_player_object_id, game->m_player->m_player_x, game->m_player->m_player_y, game->m_player->m_player_type, game->m_player->m_player_dir,
 					game->m_player->m_playerAppearance,
@@ -608,7 +612,7 @@ namespace hb::client
 					}
 					return;
 				}
-				if (is_step(game->m_player->m_Controller.get_command())) { game->process_motion_commands(action_type); return; }
+				if (is_step(game->m_player->m_Controller.get_command())) { hb::client::action::process_motion_commands(game, action_type); return; }
 				return;
 			}
 			break;
@@ -631,7 +635,7 @@ namespace hb::client
 				}
 				CursorTarget::set_prev_position(mouse_x, mouse_y);
 
-				if (is_step(game->m_player->m_Controller.get_command())) { game->process_motion_commands(action_type); return; }
+				if (is_step(game->m_player->m_Controller.get_command())) { hb::client::action::process_motion_commands(game, action_type); return; }
 				return;
 			}
 			if (left_button == 0) {
@@ -724,7 +728,7 @@ namespace hb::client
 				if (move_dir != 0 && game->m_player->m_player_dir != move_dir)
 				{
 					game->m_player->m_player_dir = move_dir;
-					game->send_motion(Type::stop, move_dir);
+					hb::client::action::send_motion(game, Type::stop, move_dir);
 					game->m_map_data->set_owner(game->m_player->m_player_object_id, game->m_player->m_player_x, game->m_player->m_player_y,
 						game->m_player->m_player_type, move_dir, game->m_player->m_playerAppearance,
 						game->m_player->m_playerStatus, game->m_player->m_player_name, Type::stop, 0, 0, 0, 0, 10);
@@ -741,7 +745,7 @@ namespace hb::client
 		if (game->m_player->m_damage_move != 0)
 		{
 			game->m_player->m_Controller.set_command(Type::DamageMove);
-			game->process_motion_commands(action_type); return;
+			hb::client::action::process_motion_commands(game, action_type); return;
 		}
 
 		if ((game->m_map_data->is_teleport_loc(game->m_player->m_player_x, game->m_player->m_player_y) == true) && (game->m_player->m_Controller.get_command_count() == 0)
@@ -757,6 +761,6 @@ namespace hb::client
 			if (process_right_click(game, mouse_x, mouse_y, tile_x, tile_y, current_time, action_type)) return;
 		}
 
-		game->process_motion_commands(action_type);
+		hb::client::action::process_motion_commands(game, action_type);
 	}
 }

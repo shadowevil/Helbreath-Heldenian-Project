@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "local_cache_manager.h"
+
 #include <cstdint>
 
 class CGame;
@@ -20,10 +22,10 @@ namespace hb::client
 	/// <tags>attribute types, prefix, secondary, config, cache, protocol</tags>
 	bool cache_process_attribute_types(CGame* game, char* data, uint32_t msg_size);
 
-	/// <summary>Returns whether a config type (0 items, 1 magic, 2 skills, 3 npcs, 4 maps) has entries; if not, steps its recovery: replay the local cache, then ask the server, then give up to the connection-lost screen after a timeout.</summary>
+	/// <summary>Returns whether a config type (items, magic, skills, npcs or maps) has entries; if not, steps its recovery: replay the local cache, then ask the server, then give up to the connection-lost screen after a timeout.</summary>
 	/// <tags>config, cache replay, retry, server request, timeout</tags>
 	/// <remarks>Each call advances one retry level and returns false until the entries are present.</remarks>
-	bool ensure_config_loaded(CGame* game, int type);
+	bool ensure_config_loaded(CGame* game, ConfigCacheType config);
 
 	/// <summary>Replays the local cache of a config type (0 items, 1 magic, 2 skills, 3 npcs, 4 maps); returns whether it succeeded.</summary>
 	/// <tags>config, cache replay</tags>

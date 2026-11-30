@@ -2,6 +2,7 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "client_items.h"
 #include "panel_kit.h"
 #include "client_npc_config.h"
 #include "action/action_handlers.h"
@@ -184,7 +185,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 
 				if ((ret == true) && (item_id != 0) && m_game->m_item_config_list[item_id] != 0)
 				{
-					auto ground_draw = m_game->get_item_draw(m_game->m_item_config_list[item_id]->m_display_id, item_atlas::ground, m_game->m_item_config_list[item_id]->sprite_is_female());
+					auto ground_draw = hb::client::get_item_draw(m_game, m_game->m_item_config_list[item_id]->m_display_id, item_atlas::ground, m_game->m_item_config_list[item_id]->sprite_is_female());
 
 					auto rect = ground_draw.sprite->GetFrameRect(ground_draw.frame);
 					int cx = ix + (TILE_SIZE - rect.width) / 2 - (TILE_SIZE / 2);

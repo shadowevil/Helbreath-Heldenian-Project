@@ -630,3 +630,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: event list, top message, NPC names and types, map name cache, text buttons and the version line moved out of game.cpp; the config and login forwards on CGame are gone (HH-0351).
 - Server: a failed character delete or enter-game is answered instead of ignored, and four log lines escape the name (HH-0380).
 - Server: unknown-message warnings are capped per client (HH-0367); the dead apocalypse ender (HH-0366) and four uncalled handlers (HH-0370) are gone.
+- Client: magic, crusade, entity update, item and motion handling moved out of game.cpp to their subsystems (HH-0351).

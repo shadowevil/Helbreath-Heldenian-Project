@@ -1,5 +1,6 @@
 #include "dialog_box_item_drop.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "packet_send_helpers.h"
@@ -20,7 +21,7 @@ DialogBox_ItemDrop::DialogBox_ItemDrop(CGame* game)
 
 void DialogBox_ItemDrop::on_draw()
 {
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	std::string txt;
@@ -84,7 +85,7 @@ bool DialogBox_ItemDrop::on_click()
 	if (mouse_in(btn_yes))
 	{
 		m_mode = 3;
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if (cfg)
 		{
 			auto pkt = hb::net::make_common_request<hb::net::PacketRequestItemAmount>(CommonType::ItemDrop);

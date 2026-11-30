@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "build_item_manager.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "inventory_manager.h"
 #include "item_name_formatter.h"
@@ -19,6 +20,9 @@
 #include <format>
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <memory>
+#include <utility>
 #include "item_sprite_metadata.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
@@ -40,9 +44,9 @@ namespace NetworkMessageHandlers {
 
 		auto bounds_of = [game](short id, hb::shared::sprite::BoundRect& out) -> bool
 		{
-			CItem* cfg = game->get_item_config(id);
+			CItem* cfg = hb::client::get_item_config(game, id);
 			if (cfg == nullptr) return false;
-			auto draw = game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+			auto draw = hb::client::get_item_draw(game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 			if (draw.sprite == nullptr) return false;
 			draw.sprite->CalculateBounds(origin, origin, draw.frame);
 			out = draw.sprite->GetBoundRect();
@@ -131,7 +135,7 @@ namespace NetworkMessageHandlers {
 	/// <returns>The slot that took the stack, or -1 when the item is not stackable or none holds it.</returns>
 	static int merge_received_stack(CGame* game, const hb::net::PacketItemInstance& instance)
 	{
-		CItem* cfg = game->get_item_config(instance.item_id);
+		CItem* cfg = hb::client::get_item_config(game, instance.item_id);
 		if (!cfg || !cfg->is_stackable()) return -1;
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
@@ -190,7 +194,7 @@ namespace NetworkMessageHandlers {
 		audio_manager::get().play_game_sound(sound_type::effect, 20, 0);
 
 		// Each copy takes its own slot (no stack merge).
-		CItem* cfg = game->get_item_config(pkt->item.item_id);
+		CItem* cfg = hb::client::get_item_config(game, pkt->item.item_id);
 		int created = 0;
 		for (int n = 0; n < pkt->item_count; n++)
 		{
@@ -289,7 +293,7 @@ namespace NetworkMessageHandlers {
 
 		auto itemInfo3 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 
-		CItem* cfg = game->get_item_config(game->m_player->m_item_list[item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, itemInfo3.name.c_str());
@@ -389,7 +393,7 @@ namespace NetworkMessageHandlers {
 
 		memcpy(name, pkt->name, sizeof(pkt->name));
 
-		CItem* cfg = game->get_item_config(game->m_player->m_item_list[item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 		const char* item_name = cfg ? cfg->m_name : "Unknown";
 
 		if (game->m_is_item_equipped[item_index] == true) {
@@ -608,7 +612,7 @@ namespace NetworkMessageHandlers {
 		if (!game->m_player->m_item_list[item_index]) return;
 		const auto amount = static_cast<int>(pkt->amount);
 
-		CItem* cfg = game->get_item_config(game->m_player->m_item_list[item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 		txt = std::format(NOTIFYMSG_THROW_ITEM1, amount, cfg ? cfg->m_name : "Unknown");
 
 		event_list_manager::get().add_event(txt.c_str(), 10);
@@ -631,7 +635,7 @@ namespace NetworkMessageHandlers {
 
 		memcpy(name, pkt->name, sizeof(pkt->name));
 
-		CItem* cfg = game->get_item_config(game->m_player->m_item_list[item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, cfg ? cfg->m_name : "Unknown", name);
 		else txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED2, amount, cfg ? cfg->m_name : "Unknown", name);
 		event_list_manager::get().add_event(txt.c_str(), 10);
@@ -642,7 +646,7 @@ namespace NetworkMessageHandlers {
 	/// <remarks>The max durability and the old "performance" (special_effect_value2 + 100) come from the client's item config and the instance, not the wire.</remarks>
 	static void fill_exchange_slot(CGame* game, DialogBox_Exchange::ExchangeSlot& slot, const hb::net::PacketNotifyExchangeOffer& offer)
 	{
-		CItem* cfg = game->get_item_config(offer.item.item_id);
+		CItem* cfg = hb::client::get_item_config(game, offer.item.item_id);
 		slot.v1 = 0; // occupied marker (was sprite)
 		slot.v2 = 0; // unused (was sprite_frame)
 		slot.v3 = offer.amount;
@@ -894,5 +898,193 @@ namespace NetworkMessageHandlers {
 	{
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SellOrRepair);
 	}
-}
 
+	void init_item_list(CGame* game, char* packet_data, uint32_t msg_size)
+	{
+		int angel_value = 0;
+		uint16_t total_items = 0;
+
+		const auto* header = hb::net::PacketCast<hb::net::PacketResponseItemListHeader>(packet_data, msg_size);
+		if (!header) return;
+		total_items = header->item_count;
+
+		const std::size_t bank_offset = sizeof(hb::net::PacketResponseItemListHeader)
+			+ std::size_t{total_items} * sizeof(hb::net::PacketItemListEntry);
+		if (total_items > hb::shared::limits::MaxItems || msg_size < bank_offset) return;
+		const auto* bank_check = hb::net::PacketCast<hb::net::PacketResponseBankItemListHeader>(packet_data + bank_offset, msg_size - bank_offset);
+		if (!bank_check || bank_check->bank_item_count > hb::shared::limits::MaxBankItems) return;
+		const std::size_t mastery_offset = bank_offset + sizeof(hb::net::PacketResponseBankItemListHeader)
+			+ std::size_t{bank_check->bank_item_count} * sizeof(hb::net::PacketBankListEntry);
+		if (msg_size < mastery_offset + sizeof(hb::net::PacketResponseMasteryData)) return;
+
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+			game->m_item_order[i] = -1;
+
+		for (int i = 0; i < DEF_MAXITEMEQUIPPOS; i++)
+			game->m_item_equipment_status[i] = -1;
+
+		inventory_manager::get().unlock_all();
+
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+			if (game->m_player->m_item_list[i] != 0)
+			{
+				game->m_player->m_item_list[i].reset();
+			}
+
+		for (int i = 0; i < hb::shared::limits::MaxBankItems; i++)
+			if (game->m_player->m_bank_list[i] != 0)
+			{
+				game->m_player->m_bank_list[i].reset();
+			}
+
+		const auto* itemEntries = reinterpret_cast<const hb::net::PacketItemListEntry*>(header + 1);
+		for (int i = 0; i < total_items; i++)
+		{
+			const auto& entry = itemEntries[i];
+			game->m_player->m_item_list[i] = std::make_unique<CItem>();
+			game->m_player->m_item_list[i]->m_id_num = entry.item.item_id;
+			game->m_player->m_item_list[i]->m_instance.count = entry.item.count;
+			game->m_player->m_item_list[i]->m_x = 40;
+			game->m_player->m_item_list[i]->m_y = 30;
+			if (entry.is_equipped == 0) game->m_is_item_equipped[i] = false;
+			else game->m_is_item_equipped[i] = true;
+			CItem* cfg = hb::client::get_item_config(game, entry.item.item_id);
+			if (game->m_is_item_equipped[i] == true && cfg)
+			{
+				game->m_item_equipment_status[cfg->m_equip_pos] = i;
+			}
+			game->m_player->m_item_list[i]->m_instance.cur_durability = entry.item.cur_durability;
+			game->m_player->m_item_list[i]->m_instance.item_color = entry.item.item_color;
+			game->m_player->m_item_list[i]->m_instance.special_effect_value1 = entry.item.special_effect_value1;
+			game->m_player->m_item_list[i]->m_instance.special_effect_value2 = entry.item.special_effect_value2;
+			game->m_player->m_item_list[i]->load_attributes_from(entry.item);
+			game->m_item_order[i] = i;
+			// An equipped angelic pendant adds its enchant bonus to its stat
+			if (cfg && (cfg->get_item_type() == hb::shared::item::item_type::equipment)
+				&& (game->m_is_item_equipped[i] == true)
+				&& (cfg->get_equip_pos() >= EquipPos::LeftFinger))
+			{
+				angel_value = game->m_player->m_item_list[i]->m_instance.enchant_bonus;
+				if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantSTR)
+					game->m_player->m_angelic_str = 1 + angel_value;
+				else if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantDEX)
+					game->m_player->m_angelic_dex = 1 + angel_value;
+				else if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantINT)
+					game->m_player->m_angelic_int = 1 + angel_value;
+				else if (game->m_player->m_item_list[i]->m_id_num == hb::shared::item::ItemId::AngelicPendantMAG)
+					game->m_player->m_angelic_mag = 1 + angel_value;
+			}
+		}
+
+		const auto* bank_header = reinterpret_cast<const hb::net::PacketResponseBankItemListHeader*>(itemEntries + total_items);
+		total_items = bank_header->bank_item_count;
+
+		for (int i = 0; i < hb::shared::limits::MaxBankItems; i++)
+			if (game->m_player->m_bank_list[i] != 0)
+			{
+				game->m_player->m_bank_list[i].reset();
+			}
+
+		const auto* bankEntries = reinterpret_cast<const hb::net::PacketBankListEntry*>(bank_header + 1);
+		for (int i = 0; i < total_items; i++)
+		{
+			const auto& entry = bankEntries[i];
+			game->m_player->m_bank_list[i] = std::make_unique<CItem>();
+			game->m_player->m_bank_list[i]->m_id_num = entry.item.item_id;
+			game->m_player->m_bank_list[i]->m_instance.count = entry.item.count;
+			game->m_player->m_bank_list[i]->m_x = 40;
+			game->m_player->m_bank_list[i]->m_y = 30;
+			game->m_player->m_bank_list[i]->m_instance.cur_durability = entry.item.cur_durability;
+			game->m_player->m_bank_list[i]->m_instance.item_color = entry.item.item_color;
+			game->m_player->m_bank_list[i]->m_instance.special_effect_value1 = entry.item.special_effect_value1;
+			game->m_player->m_bank_list[i]->m_instance.special_effect_value2 = entry.item.special_effect_value2;
+			game->m_player->m_bank_list[i]->load_attributes_from(entry.item);
+		}
+
+		const auto* mastery = reinterpret_cast<const hb::net::PacketResponseMasteryData*>(bankEntries + total_items);
+
+		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++)
+			game->m_player->m_magic_mastery[i] = mastery->magic_mastery[i];
+
+		for (int i = 0; i < hb::shared::limits::MaxSkillType; i++)
+		{
+			game->m_player->m_skill_mastery[i] = static_cast<unsigned char>(mastery->skill_mastery[i]);
+			if (game->m_skill_cfg_list[i] != 0)
+				game->m_skill_cfg_list[i]->m_level = static_cast<int>(mastery->skill_mastery[i]);
+		}
+
+		int nItems = 0, nBank = 0, nMagic = 0, nSkills = 0;
+		for (int i = 0; i < hb::shared::limits::MaxItems; i++) if (game->m_player->m_item_list[i]) nItems++;
+		for (int i = 0; i < hb::shared::limits::MaxBankItems; i++) if (game->m_player->m_bank_list[i]) nBank++;
+		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) if (game->m_player->m_magic_mastery[i] != 0) nMagic++;
+		for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) if (game->m_player->m_skill_mastery[i] != 0) nSkills++;
+	}
+
+	void retrieve_item_handler(CGame* game, char* data, uint32_t msg_size)
+	{
+		std::string txt;
+
+		char bank_item_index, item_index;
+		int j;
+		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+		if (!header) return;
+		if (header->msg_type != MsgType::Reject)
+		{
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseRetrieveItem>(data, msg_size);
+			if (!pkt) return;
+			bank_item_index = static_cast<char>(pkt->bank_index);
+			item_index = static_cast<char>(pkt->item_index);
+
+			if (game->m_player->m_bank_list[bank_item_index] != 0) {
+				auto itemInfo = item_name_formatter::get().format(game->m_player->m_bank_list[bank_item_index].get());
+
+				txt = std::format(RETIEVE_ITEM_HANDLER4, itemInfo.name.c_str());//""You took out %s."
+				event_list_manager::get().add_event(txt.c_str(), 10);
+
+				CItem* cfg_bank = hb::client::get_item_config(game, game->m_player->m_bank_list[bank_item_index]->m_id_num);
+				bool stackable = cfg_bank && (cfg_bank->is_stackable());
+
+				if (stackable && game->m_player->m_item_list[item_index] != 0)
+				{
+					game->m_player->m_bank_list[bank_item_index].reset();
+				}
+				else
+				{
+					if (game->m_player->m_item_list[item_index] != 0) return;
+					short nX = 40;
+					short nY = 30;
+					NetworkMessageHandlers::find_free_inventory_spot(game, game->m_player->m_bank_list[bank_item_index]->m_id_num, nX, nY);
+					game->m_player->m_item_list[item_index] = std::move(game->m_player->m_bank_list[bank_item_index]);
+					game->m_player->m_item_list[item_index]->m_x = nX;
+					game->m_player->m_item_list[item_index]->m_y = nY;
+					{
+				hb::net::PacketRequestSetItemPos req{};
+				req.header.msg_id = MsgId::RequestSetItemPos;
+				req.header.msg_type = 0;
+				req.dir = static_cast<uint8_t>(item_index);
+				req.x = static_cast<int16_t>(nX);
+				req.y = static_cast<int16_t>(nY);
+				game->send_game_packet(req, false);
+			}
+
+					for (j = 0; j < hb::shared::limits::MaxItems; j++)
+						if (game->m_item_order[j] == -1)
+						{
+							game->m_item_order[j] = item_index;
+							break;
+						}
+					game->m_is_item_equipped[item_index] = false;
+					inventory_manager::get().unlock_item(item_index);
+				}
+				for (j = 0; j <= hb::shared::limits::MaxBankItems - 2; j++)
+				{
+					if ((game->m_player->m_bank_list[j + 1] != 0) && (game->m_player->m_bank_list[j] == 0))
+					{
+						game->m_player->m_bank_list[j] = std::move(game->m_player->m_bank_list[j + 1]);
+					}
+				}
+			}
+		}
+		game->get_dialog_box_manager().get_dialog_as<DialogBox_Bank>(DialogBoxId::Bank)->m_mode = DialogBox_Bank::mode::list;
+	}
+}

@@ -1,5 +1,6 @@
 #include "dialog_box_sell_or_repair.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "inventory_manager.h"
@@ -27,7 +28,7 @@ DialogBox_SellOrRepair::DialogBox_SellOrRepair(CGame* game)
 
 void DialogBox_SellOrRepair::on_draw()
 {
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX, sY;
 	uint32_t time = m_game->m_cur_time;
 	std::string txt;
@@ -53,8 +54,8 @@ void DialogBox_SellOrRepair::on_draw()
 
 		item_color = player().m_item_list[item_id]->m_instance.item_color;
 		{
-			CItem* sell_cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
-			auto sell_draw = m_game->get_item_draw(sell_cfg ? sell_cfg->m_display_id : 0, item_atlas::pack, sell_cfg ? sell_cfg->sprite_is_female() : false);
+			CItem* sell_cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
+			auto sell_draw = hb::client::get_item_draw(m_game, sell_cfg ? sell_cfg->m_display_id : 0, item_atlas::pack, sell_cfg ? sell_cfg->sprite_is_female() : false);
 			if (item_color == 0)
 				sell_draw.sprite->draw(sX + 62 + 15, sY + 84 + 30, sell_draw.frame);
 			else
@@ -89,8 +90,8 @@ void DialogBox_SellOrRepair::on_draw()
 		item_id = m_item_index;
 		item_color = player().m_item_list[item_id]->m_instance.item_color;
 		{
-			CItem* rep_cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
-			auto rep_draw = m_game->get_item_draw(rep_cfg ? rep_cfg->m_display_id : 0, item_atlas::pack, rep_cfg ? rep_cfg->sprite_is_female() : false);
+			CItem* rep_cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
+			auto rep_draw = hb::client::get_item_draw(m_game, rep_cfg ? rep_cfg->m_display_id : 0, item_atlas::pack, rep_cfg ? rep_cfg->sprite_is_female() : false);
 			if (item_color == 0)
 				rep_draw.sprite->draw(sX + 62 + 15, sY + 84 + 30, rep_draw.frame);
 			else
@@ -145,7 +146,7 @@ bool DialogBox_SellOrRepair::on_click()
 	switch (m_mode) {
 	case mode::sell:
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if (mouse_in(btn_confirm)) {
 			if (cfg)
 			{
@@ -167,7 +168,7 @@ bool DialogBox_SellOrRepair::on_click()
 
 	case mode::repair:
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[m_item_index]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
 		if (mouse_in(btn_confirm)) {
 			if (cfg)
 			{

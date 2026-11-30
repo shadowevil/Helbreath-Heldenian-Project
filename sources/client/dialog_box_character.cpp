@@ -2,6 +2,7 @@
 #include "config_manager.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "player.h"
@@ -113,10 +114,10 @@ static EquipPos FindHoverSlot(CGame* game, const EquipSlotLayout* slots, int slo
 		int itemIdx = equip_poi_status[ep];
 		if (itemIdx == -1) continue;
 
-		CItem* cfg = game->get_item_config(game->m_player->m_item_list[itemIdx]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[itemIdx]->m_id_num);
 		if (cfg == nullptr) continue;
 
-		auto draw = game->get_item_draw(cfg->m_display_id, item_atlas::equip, is_female);
+		auto draw = hb::client::get_item_draw(game, cfg->m_display_id, item_atlas::equip, is_female);
 		if (check_item_collision(draw.sprite,
 			sX + slots[i].offsetX, sY + slots[i].offsetY, draw.frame, mouse_x, mouse_y, item_hit_margin))
 		{
@@ -133,7 +134,7 @@ void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos
 	if (itemIdx == -1) return;
 
 	CItem* item = player().m_item_list[itemIdx].get();
-	CItem* cfg = m_game->get_item_config(item->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr) return;
 
 	char item_color = item->m_instance.item_color;
@@ -143,7 +144,7 @@ void DialogBox_Character::draw_equipped_item(hb::shared::item::EquipPos equipPos
 	const auto* palette = m_game->m_color_palette.data();
 
 	bool is_female = (spriteOffset == 40);
-	auto equip_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::equip, is_female);
+	auto equip_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::equip, is_female);
 	auto sprite = equip_draw.sprite;
 	int16_t frame = equip_draw.frame;
 
@@ -244,7 +245,7 @@ void DialogBox_Character::build_equip_status_array(char (&equip_poi_status)[DEF_
 	{
 		if (player().m_item_list[i] != nullptr && m_game->m_is_item_equipped[i])
 		{
-			CItem* cfg = m_game->get_item_config(player().m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[i]->m_id_num);
 			if (cfg != nullptr)
 				equip_poi_status[cfg->m_equip_pos] = i;
 		}
@@ -277,11 +278,11 @@ char DialogBox_Character::find_equip_item_at_point(short mouse_x, short mouse_y,
 		int itemIdx = equip_poi_status[ep];
 		if (itemIdx == -1) continue;
 
-		CItem* cfg = m_game->get_item_config(player().m_item_list[itemIdx]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[itemIdx]->m_id_num);
 		if (cfg == nullptr) continue;
 
 		bool is_female = (spriteOffset == 40);
-		auto draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::equip, is_female);
+		auto draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::equip, is_female);
 		if (check_item_collision(draw.sprite,
 			sX + slots[i].offsetX, sY + slots[i].offsetY, draw.frame, mouse_x, mouse_y, item_hit_margin))
 		{
@@ -296,7 +297,7 @@ void DialogBox_Character::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 	char collison = -1;
@@ -455,7 +456,7 @@ void DialogBox_Character::draw_female_character(short sX, short sY, short mouse_
 	bool skirt = false;
 	if (equip_poi_status[to_int(EquipPos::Leggings)] != -1)
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[equip_poi_status[to_int(EquipPos::Leggings)]]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[equip_poi_status[to_int(EquipPos::Leggings)]]->m_id_num);
 		if (cfg != nullptr && player().m_item_list[equip_poi_status[to_int(EquipPos::Leggings)]]->m_id_num == 479) // Skirt (W)
 			skirt = true;
 	}
@@ -520,7 +521,7 @@ bool DialogBox_Character::on_double_click()
 		return false;
 
 	CItem* item = player().m_item_list[item_id].get();
-	CItem* cfg = m_game->get_item_config(item->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr)
 		return false;
 

@@ -1,5 +1,6 @@
 ﻿#include "inventory_manager.h"
 #include "game.h"
+#include "client_items.h"
 #include "event_list_manager.h"
 #include "teleport_manager.h"
 #include "item_name_formatter.h"
@@ -62,7 +63,7 @@ int inventory_manager::calc_total_weight()
 	{
 		if (m_game->m_player->m_item_list[i] == nullptr) continue;
 		CItem* item = m_game->m_player->m_item_list[i].get();
-		CItem* cfg = m_game->get_item_config(item->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 		if (!cfg) continue;
 
 		int lp = item->get_light_percent();
@@ -161,7 +162,7 @@ void inventory_manager::unequip_slot(int equip_pos)
 	std::string G_cTxt;
 	if (m_game->m_item_equipment_status[equip_pos] < 0) return;
 	// Remove Angelic Stats
-	CItem* cfg_eq = m_game->get_item_config(m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]]->m_id_num);
+	CItem* cfg_eq = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[m_game->m_item_equipment_status[equip_pos]]->m_id_num);
 	if ((equip_pos >= 11)
 		&& (cfg_eq && cfg_eq->get_item_type() == hb::shared::item::item_type::equipment))
 	{
@@ -189,7 +190,7 @@ void inventory_manager::equip_item(int item_id)
 	std::string G_cTxt;
 	if (check_item_operation_enabled(item_id) == false) return;
 	if (m_game->m_is_item_equipped[item_id] == true) return;
-	CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[item_id]->m_id_num);
 	if (!cfg) return;
 	if (cfg->get_equip_pos() == EquipPos::None)
 	{
@@ -356,7 +357,7 @@ bool inventory_manager::has_item_with_sub_type(hb::shared::item::item_sub_type::
 {
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		if (m_game->m_player->m_item_list[i] != 0) {
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && cfg->get_item_sub_type() == sub_type) return true;
 		}
 
@@ -369,7 +370,7 @@ bool inventory_manager::is_item_on_hand()
 	for (i = 0; i < hb::shared::limits::MaxItems; i++)
 		if ((m_game->m_player->m_item_list[i] != 0) && (m_game->m_is_item_equipped[i] == true))
 		{
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && ((cfg->get_equip_pos() == EquipPos::LeftHand)
 				|| (cfg->get_equip_pos() == EquipPos::TwoHand)))
 				return true;
@@ -377,7 +378,7 @@ bool inventory_manager::is_item_on_hand()
 	for (i = 0; i < hb::shared::limits::MaxItems; i++)
 		if ((m_game->m_player->m_item_list[i] != 0) && (m_game->m_is_item_equipped[i] == true))
 		{
-			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			CItem* cfg = hb::client::get_item_config(m_game, m_game->m_player->m_item_list[i]->m_id_num);
 			if (cfg && cfg->get_equip_pos() == EquipPos::RightHand)
 			{
 				// Wands don't count as "item on hand" for combat

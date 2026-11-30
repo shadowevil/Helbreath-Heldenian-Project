@@ -1,6 +1,7 @@
 #include "combat_system.h"
 #include "player.h"
 #include "game.h"
+#include "client_items.h"
 #include "item/item.h"
 
 using namespace hb::shared::item;
@@ -26,7 +27,7 @@ int8_t combat_system::get_weapon_class() const
 	if (!m_player || !m_game) return weapon_class::none;
 	int16_t weapon_id = m_player->m_playerAppearance.weapon_item_id;
 	if (weapon_id <= 0) return weapon_class::none;
-	CItem* cfg = m_game->get_item_config(weapon_id);
+	CItem* cfg = hb::client::get_item_config(m_game, weapon_id);
 	if (!cfg) return weapon_class::none;
 	return cfg->get_weapon_class();
 }

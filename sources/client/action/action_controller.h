@@ -20,6 +20,10 @@
 #include <cstdint>
 #include <optional>
 
+#include "direction_helpers.h"
+
+class CGame;
+
 namespace hb::client::action
 {
 
@@ -86,7 +90,7 @@ public:
 	/// <tags>action lock, timing</tags>
 	void begin(int action, uint32_t now, const timing_status& status);
 
-	/// <summary>Every motion request, from CGame::send_motion only, before it is sent: gives it the next seq
+	/// <summary>Every motion request, from send_motion only, before it is sent: gives it the next seq
 	/// (wrapping freely) and joins the in-flight ring as its newest entry. Returns the seq.</summary>
 	/// <tags>in-flight, seq, motion request</tags>
 	/// <remarks>A send with in_flight_capacity unanswered evicts the oldest, whose reply is then stale.</remarks>
@@ -208,5 +212,27 @@ private:
 	/// <summary>idle, awaiting or hold, from the window and the hold.</summary>
 	void settle(uint32_t now);
 };
+
+// What a CommandMotion request carries past the shared base: the target for Attack and AttackMove, the spell for
+// Magic. Other actions leave it empty.
+struct motion_payload
+{
+	int16_t target_x = 0;
+	int16_t target_y = 0;
+	int16_t attack_type = 0;
+	uint16_t target_id = 0;
+	int16_t magic_type = 0;
+};
+
+/// <summary>The one path for a CommandMotion request: records it in the action controller's in-flight ring, which gives it its seq, and sends it from the player's tile.</summary>
+/// <tags>motion, network, command, action controller, seq</tags>
+/// <remarks>HH-0134. Call it before the player's tile is moved for a step.</remarks>
+void send_motion(CGame* game, uint16_t action, hb::shared::direction::direction dir, const motion_payload& payload);
+inline void send_motion(CGame* game, uint16_t action, hb::shared::direction::direction dir) { send_motion(game, action, dir, motion_payload{}); }
+
+/// <summary>Sends a predicted step (Move, Run or DamageMove): faces dir, sends it, moves the player onto the next tile and locks for the step.</summary>
+/// <tags>motion, step, prediction, move, run</tags>
+/// <remarks>The caller has already decided the step may be taken.</remarks>
+void send_step(CGame* game, uint16_t action, hb::shared::direction::direction dir);
 
 } // namespace hb::client::action

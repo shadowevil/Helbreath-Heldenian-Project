@@ -2,6 +2,7 @@
 #include "cursor_target.h"
 #include "dialog_box_manufacture.h"
 #include "game.h"
+#include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
 #include "inventory_manager.h"
@@ -66,7 +67,7 @@ DialogBox_Inventory::DialogBox_Inventory(CGame* game)
 
 hb::client::kit_point DialogBox_Inventory::item_place(const CItem& item, const CItem& cfg) const
 {
-	const auto draw = m_game->get_item_draw(cfg.m_display_id, item_atlas::pack, cfg.sprite_is_female());
+	const auto draw = hb::client::get_item_draw(m_game, cfg.m_display_id, item_atlas::pack, cfg.sprite_is_female());
 	const hb::shared::sprite::SpriteRect r = draw.sprite->GetFrameRect(draw.frame);
 	// A picture larger than the art would keep its left and top edge
 	const int x = std::max(std::min(ITEM_OFFSET_X + item.m_x, bag_art.w - r.pivotX - r.width), -r.pivotX);
@@ -76,7 +77,7 @@ hb::client::kit_point DialogBox_Inventory::item_place(const CItem& item, const C
 
 void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int baseX, int baseY)
 {
-	CItem* cfg = m_game->get_item_config(item->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 	if (cfg == nullptr) return;
 
 	char item_color = item->m_instance.item_color;
@@ -85,7 +86,7 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	const hb::client::kit_point place = item_place(*item, *cfg);
 	int drawX = baseX + place.x;
 	int drawY = baseY + place.y;
-	auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+	auto inv_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 	auto sprite = inv_draw.sprite;
 	int16_t frame = inv_draw.frame;
 	uint32_t time = m_game->m_cur_time;
@@ -127,7 +128,7 @@ void DialogBox_Inventory::on_draw()
 {
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	if (!hb::client::ensure_config_loaded(m_game, static_cast<int>(ConfigCacheType::Items))) return;
+	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
 
@@ -207,7 +208,7 @@ bool DialogBox_Inventory::on_click()
 			{
 				CItem* item = player().m_item_list[i].get();
 				if (item == nullptr) continue;
-				CItem* cfg = m_game->get_item_config(item->m_id_num);
+				CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 				if (cfg != nullptr &&
 				    cfg->get_item_type() == hb::shared::item::item_type::tool &&
 				    item->m_id_num == 236 &&
@@ -245,7 +246,7 @@ bool DialogBox_Inventory::on_double_click()
 
 	inventory_manager::get().set_item_order(0, item_id);
 
-	CItem* cfg = m_game->get_item_config(player().m_item_list[item_id]->m_id_num);
+	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[item_id]->m_id_num);
 	if (cfg == nullptr) return false;
 
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[item_id].get());
@@ -465,13 +466,13 @@ PressResult DialogBox_Inventory::on_press()
 		CItem* item = player().m_item_list[item_id].get();
 		if (item == nullptr) continue;
 
-		CItem* cfg = m_game->get_item_config(item->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, item->m_id_num);
 		if (cfg == nullptr) continue;
 
 		if (inventory_manager::get().is_locked(item_id)) continue;
 		if (m_game->m_is_item_equipped[item_id]) continue;
 
-		auto inv_draw = m_game->get_item_draw(cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
+		auto inv_draw = hb::client::get_item_draw(m_game, cfg->m_display_id, item_atlas::pack, cfg->sprite_is_female());
 		const hb::client::kit_point place = item_place(*item, *cfg);
 		int itemDrawX = sX + place.x;
 		int itemDrawY = sY + place.y;
@@ -493,7 +494,7 @@ PressResult DialogBox_Inventory::on_press()
 					player().m_item_list[m_game->on_game()->m_point_command_type] != nullptr &&
 					m_game->on_game()->m_point_command_type != item_id)
 				{
-					CItem* point_cfg = m_game->get_item_config(player().m_item_list[m_game->on_game()->m_point_command_type]->m_id_num);
+					CItem* point_cfg = hb::client::get_item_config(m_game, player().m_item_list[m_game->on_game()->m_point_command_type]->m_id_num);
 					if (point_cfg != nullptr &&
 						point_cfg->get_item_sub_type() == hb::shared::item::item_sub_type::target)
 					{
@@ -540,7 +541,7 @@ bool DialogBox_Inventory::on_item_drop()
 
 	// Put back where its picture was: the stored position stays, though the picture may be drawn off it
 	const CItem& dropped = *player().m_item_list[selected_id];
-	if (const CItem* dropped_cfg = m_game->get_item_config(dropped.m_id_num))
+	if (const CItem* dropped_cfg = hb::client::get_item_config(m_game, dropped.m_id_num))
 	{
 		const hb::client::kit_point place = item_place(dropped, *dropped_cfg);
 		if (dX + ITEM_OFFSET_X == place.x && dY + ITEM_OFFSET_Y == place.y)
@@ -597,7 +598,7 @@ bool DialogBox_Inventory::on_item_drop()
 	// If item was equipped, unequip it — server will send Notify::ItemReleased with message + sound
 	if (m_game->m_is_item_equipped[selected_id])
 	{
-		CItem* cfg = m_game->get_item_config(player().m_item_list[selected_id]->m_id_num);
+		CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[selected_id]->m_id_num);
 		if (cfg == nullptr) return false;
 
 		if (cfg->get_equip_pos() >= EquipPos::LeftFinger &&
