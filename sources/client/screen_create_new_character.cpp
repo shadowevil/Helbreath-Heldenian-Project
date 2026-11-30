@@ -535,8 +535,7 @@ void Screen_CreateNewCharacter::on_render()
     m_game->m_entity_state.m_appearance.underwear_type = nc.under_col;
     m_game->m_entity_state.m_appearance.hair_style = nc.hair_style;
     m_game->m_entity_state.m_appearance.hair_color = nc.hair_col;
-    m_game->m_entity_state.m_name.fill('\0');
-    hb::client::write_fixed_text(m_game->m_entity_state.m_name, nc.player_name);
+    m_game->m_entity_state.set_name(nc.player_name);
     m_game->m_entity_state.m_action = Type::Move;
     m_game->m_entity_state.m_frame = m_game->m_menu_frame;
 

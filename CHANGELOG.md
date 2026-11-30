@@ -657,3 +657,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: C string calls replaced by std::string and bounded packet text; two chat buffers that long text could overflow are gone (HH-0337).
 - Server: client and NPC type index tests no longer let one value past the end, and a party client test works (HH-0398).
 - Server: client_common_handler moved out of game.cpp and split into named functions (HH-0356).
+- Client: the last C string calls replaced; entity and target names are std::string (HH-0337).

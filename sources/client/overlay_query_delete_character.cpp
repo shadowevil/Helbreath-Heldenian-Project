@@ -1,6 +1,7 @@
 // overlay_query_delete_character.cpp: "Delete Character" confirmation overlay
 
 #include "overlay_query_delete_character.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "panel_kit.h"
 #include "login_session.h"
@@ -39,10 +40,10 @@ void Overlay_QueryDeleteCharacter::on_initialize()
         hb::net::DeleteCharacterRequest req{};
         req.header.msg_id = MsgId::RequestDeleteCharacter;
         req.header.msg_type = static_cast<uint16_t>(m_game->m_enter_game_type);
-        std::snprintf(req.character_name, sizeof(req.character_name), "%s", m_game->m_char_list[m_game->m_enter_game_type - 1]->m_name.c_str());
-        std::snprintf(req.account_name, sizeof(req.account_name), "%s", m_game->m_account_name.c_str());
-        std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
-        std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
+        hb::client::write_fixed_text(req.character_name, m_game->m_char_list[m_game->m_enter_game_type - 1]->m_name);
+        hb::client::write_fixed_text(req.account_name, m_game->m_account_name);
+        hb::client::write_fixed_text(req.password, m_game->m_account_password);
+        hb::client::write_fixed_text(req.world_name, m_game->m_world_server_name);
         hb::client::set_pending_login_packet(m_game, req);
 
         m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);

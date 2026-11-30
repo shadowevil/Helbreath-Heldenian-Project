@@ -61,7 +61,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_stop(int indexX, int indexY,
 		m_screen->draw_angel(40 + (state.m_dir - 1), sX + 20, sY - 20, state.m_frame % 4, time);
 		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
@@ -116,7 +116,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_move(int indexX, int indexY,
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		hb::client::check_active_aura2(&m_game, fix_x, fix_y, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
@@ -169,7 +169,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_run(int indexX, int indexY, 
 		m_screen->draw_angel(40 + (state.m_dir - 1), fix_x + 20, fix_y - 20, state.m_frame % 4, time);
 		hb::client::check_active_aura2(&m_game, fix_x, fix_y, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
@@ -252,7 +252,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack(int indexX, int index
 		m_screen->draw_angel(state.m_dir - 1, sX + 20, sY - 20, state.m_frame % 8, time);
 		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
@@ -395,7 +395,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_attack_move(int indexX, int 
 					hb::shared::sprite::DrawParams::tinted_alpha(126, 192, 242, 0.7f));
 		}
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX + dx, sY + dy);
 	}
@@ -467,7 +467,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_magic(int indexX, int indexY
 		m_screen->draw_angel(32 + (state.m_dir - 1), sX + 20, sY - 20, state.m_frame % 16, time);
 		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
@@ -511,7 +511,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_get_item(int indexX, int ind
 		m_screen->draw_angel(40 + (state.m_dir - 1), sX + 20, sY - 20, state.m_frame % 4, time);
 		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
@@ -571,7 +571,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage(int indexX, int index
 		m_screen->draw_angel(16 + (state.m_dir - 1), sX + 20, sY - 20, frame % 4, time);
 		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
@@ -638,7 +638,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_damage_move(int indexX, int 
 		m_screen->draw_angel(16 + (state.m_dir - 1), fix_x + 20, fix_y - 20, frame % 4, time);
 		hb::client::check_active_aura2(&m_game, fix_x, fix_y, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, fix_x, fix_y);
 	}
@@ -696,7 +696,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dying(int indexX, int indexY
 		m_screen->draw_angel(24 + (state.m_dir - 1), sX + 20, sY - 20, originalFrame, time);
 		hb::client::check_active_aura2(&m_game, sX, sY, time, state.m_owner_type);
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}
@@ -745,7 +745,7 @@ hb::shared::sprite::BoundRect CPlayerRenderer::draw_dead(int indexX, int indexY,
 				hb::shared::sprite::DrawParams::tinted_alpha(fade, fade, fade, alpha));
 		}
 	}
-	else if (state.m_name[0] != '\0')
+	else if (!state.m_name.empty())
 	{
 		RenderHelpers::draw_name(*m_screen, state, sX, sY);
 	}

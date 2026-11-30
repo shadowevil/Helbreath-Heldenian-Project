@@ -8,7 +8,7 @@
 #include "dialog_box_ids.h"
 #include "dialog_box_fishing.h"
 #include "audio_manager.h"
-#include <cstdio>
+#include <string>
 
 void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 {

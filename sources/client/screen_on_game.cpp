@@ -1237,11 +1237,10 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     dropDlg->m_drop_y = m_game->m_mcy;
                     dropDlg->m_drop_target_type = owner_type;
                     dropDlg->m_drop_target_id = m_game->m_comm_object_id;
-                    std::memset(dropDlg->m_target_name, 0, sizeof(dropDlg->m_target_name));
                     if (owner_type < 10)
-                        std::snprintf(dropDlg->m_target_name, sizeof(dropDlg->m_target_name), "%s", name.c_str());
+                        dropDlg->m_target_name = name;
                     else
-                        std::snprintf(dropDlg->m_target_name, sizeof(dropDlg->m_target_name), "%s", hb::client::get_npc_config_name_by_id(m_game, npc_config_id));
+                        dropDlg->m_target_name = hb::client::get_npc_config_name_by_id(m_game, npc_config_id);
                 }
                 else if (dropDlg)
                 {
@@ -1249,7 +1248,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                     dropDlg->m_drop_y = 0;
                     dropDlg->m_drop_target_type = 0;
                     dropDlg->m_drop_target_id = 0;
-                    std::memset(dropDlg->m_target_name, 0, sizeof(dropDlg->m_target_name));
+                    dropDlg->m_target_name.clear();
                 }
                 m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_id, static_cast<int64_t>(m_game->m_player->m_item_list[item_id]->m_instance.count), 0);
             }
@@ -1349,7 +1348,7 @@ void Screen_OnGame::item_drop_external_screen(char item_id, short mouse_x, short
                 dropDlg2->m_drop_y = 0;
                 dropDlg2->m_drop_target_type = 0;
                 dropDlg2->m_drop_target_id = 0;
-                std::memset(dropDlg2->m_target_name, 0, sizeof(dropDlg2->m_target_name));
+                dropDlg2->m_target_name.clear();
             }
             m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, item_id, static_cast<int64_t>(m_game->m_player->m_item_list[item_id]->m_instance.count), 0);
         }

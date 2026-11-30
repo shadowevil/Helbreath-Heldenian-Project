@@ -641,10 +641,10 @@ void Screen_OnGame::hotkey_whisper_target()
 		tempid = std::format("/to {}", sender);
 		hb::client::send_chat_message(m_game, tempid.c_str());
 	}
-	else if (m_game->m_entity_state.is_player() && (m_game->m_entity_state.m_name[0] != '\0') && (m_ilusion_owner_h == 0)
+	else if (m_game->m_entity_state.is_player() && (!m_game->m_entity_state.m_name.empty()) && (m_ilusion_owner_h == 0)
 		&& ((m_is_crusade_mode == false) || !IsHostile(m_game->m_entity_state.m_status.relationship)))
 	{
-		tempid = std::format("/to {}", m_game->m_entity_state.m_name.data());
+		tempid = std::format("/to {}", m_game->m_entity_state.m_name);
 		hb::client::send_chat_message(m_game, tempid.c_str());
 	}
 	else

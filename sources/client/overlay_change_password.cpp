@@ -1,6 +1,7 @@
 // overlay_change_password.cpp: Password change overlay
 
 #include "overlay_change_password.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "panel_kit.h"
 #include "game_mode_manager.h"
@@ -147,10 +148,10 @@ void Overlay_ChangePassword::handle_submit()
     hb::net::ChangePasswordRequest req{};
     req.header.msg_id = MsgId::RequestChangePassword;
     req.header.msg_type = 0;
-    std::snprintf(req.account_name, sizeof(req.account_name), "%s", account_name.c_str());
-    std::snprintf(req.password, sizeof(req.password), "%s", tb_old->text().c_str());
-    std::snprintf(req.new_password, sizeof(req.new_password), "%s", tb_new->text().c_str());
-    std::snprintf(req.new_password_confirm, sizeof(req.new_password_confirm), "%s", tb_conf->text().c_str());
+    hb::client::write_fixed_text(req.account_name, account_name);
+    hb::client::write_fixed_text(req.password, tb_old->text());
+    hb::client::write_fixed_text(req.new_password, tb_new->text());
+    hb::client::write_fixed_text(req.new_password_confirm, tb_conf->text());
 
     auto* p = reinterpret_cast<char*>(&req);
     m_game->m_pending_login_packet.assign(p, p + sizeof(req));

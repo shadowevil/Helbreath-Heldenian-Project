@@ -3,8 +3,9 @@
 #pragma once
 
 #include <cstdint>
-#include <array>
-#include <cstring>
+#include <cstddef>
+#include <string>
+#include <string_view>
 
 #include "appearance.h"
 #include "player_status_data.h"
@@ -13,7 +14,7 @@
 
 using hb::shared::direction::direction;
 
-constexpr int ENTITY_NAME_LENGTH = 12;
+constexpr std::size_t entity_name_max_length = 11;
 
 class CEntityRenderState
 {
@@ -30,7 +31,7 @@ public:
         m_action = 0;
         m_dir = direction{};
         m_frame = 0;
-        m_name.fill('\0');
+        m_name.clear();
         m_chat_index = 0;
         m_move_offset_x = 0;
         m_move_offset_y = 0;
@@ -40,7 +41,8 @@ public:
         m_effect_frame = 0;
     }
 
-    const char* get_name() const { return m_name.data(); }
+    /// <summary>Sets the entity's name, cut to entity_name_max_length characters.</summary>
+    void set_name(std::string_view name) { m_name = name.substr(0, entity_name_max_length); }
 
     //------------------------------------------------------------------
     // Entity Type Helpers
@@ -67,7 +69,7 @@ public:
     direction m_dir;           // Facing direction (1-8)
     int8_t m_frame;            // Current animation frame
 
-    std::array<char, ENTITY_NAME_LENGTH> m_name;  // Entity name
+    std::string m_name;  // Entity name (set_name)
     int m_chat_index;           // Index into chat message array (0 = no message)
 
     int m_move_offset_x;         // Pixel offset during movement (was _tmp_dx)

@@ -2,6 +2,7 @@
 
 #include "screen_select_character.h"
 #include "screen_on_game.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "number_format.h"
 #include "copyright_notice.h"
@@ -419,13 +420,13 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
         for (int i = 0; i < m_game->m_total_char; i++) {
             const auto& entry = entries[i];
             m_game->m_char_list[i] = std::make_unique<CCharInfo>();
-            m_game->m_char_list[i]->m_name.assign(entry.name, strnlen(entry.name, sizeof(entry.name)));
+            m_game->m_char_list[i]->m_name = hb::client::read_fixed_text(entry.name);
             m_game->m_char_list[i]->m_appearance = entry.appearance;
             m_game->m_char_list[i]->m_sex = entry.sex;
             m_game->m_char_list[i]->m_skin_color = entry.skin;
             m_game->m_char_list[i]->m_level = entry.level;
             m_game->m_char_list[i]->m_exp = entry.exp;
-            m_game->m_char_list[i]->m_map_name.assign(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
+            m_game->m_char_list[i]->m_map_name = hb::client::read_fixed_text(entry.map_name);
         }
         show_log_result(m_game, hb::client::login_return::select_character, hb::client::login_message::character_deleted);
         return true;
@@ -435,7 +436,7 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
     {
         const auto* pkt = hb::net::PacketCast<hb::net::PacketLogEnterGameConfirm>(data, msg_size);
         if (!pkt) return true;
-        m_game->m_game_server_name.assign(pkt->game_server_name, strnlen(pkt->game_server_name, sizeof(pkt->game_server_name)));
+        m_game->m_game_server_name = hb::client::read_fixed_text(pkt->game_server_name);
         GameModeManager::set_screen<Screen_OnGame>();
         return true;
     }
@@ -540,8 +541,7 @@ void Screen_SelectCharacter::render_character_previews()
             m_game->m_entity_state.m_dir = m_game->m_menu_dir;
             m_game->m_entity_state.m_appearance = m_game->m_char_list[i]->m_appearance;
 
-            m_game->m_entity_state.m_name.fill('\0');
-            std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", m_game->m_char_list[i]->m_name.c_str());
+            m_game->m_entity_state.set_name(m_game->m_char_list[i]->m_name);
 
             m_game->m_entity_state.m_action = Type::Move;
             m_game->m_entity_state.m_frame = m_game->m_menu_frame;

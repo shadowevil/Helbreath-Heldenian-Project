@@ -28,5 +28,5 @@ public:
 	int m_drop_y{};
 	int m_drop_target_type{};
 	int m_drop_target_id{};
-	char m_target_name[32]{};
+	std::string m_target_name;
 };

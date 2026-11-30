@@ -331,10 +331,10 @@ void apply_direction_override(CEntityRenderState& state)
 // -----------------------------------------------------------------------
 void draw_name(Screen_OnGame& screen, const CEntityRenderState& state, int sX, int sY)
 {
-	if (state.m_name[0] != '\0')
+	if (!state.m_name.empty())
 	{
 		if (state.is_player())
-			screen.draw_object_name(sX, sY, state.m_name.data(), state.m_status, state.m_object_id);
+			screen.draw_object_name(sX, sY, state.m_name.c_str(), state.m_status, state.m_object_id);
 		else
 			screen.draw_npc_name(sX, sY, state.m_owner_type, state.m_status, state.m_npc_config_id);
 	}

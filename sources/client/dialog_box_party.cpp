@@ -5,6 +5,7 @@
 #include "packet_send_helpers.h"
 
 #include "lan_eng.h"
+#include <cstddef>
 #include <string_view>
 #include <format>
 #include <string>
