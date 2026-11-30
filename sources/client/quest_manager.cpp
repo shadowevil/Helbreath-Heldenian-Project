@@ -83,7 +83,7 @@ void quest_manager::handle_quest_reward(char* data, uint32_t msg_size)
 
 		const auto add_line = [&](const std::string& text)
 		{
-			m_game->on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.empty() ? "  " : text.c_str(), 0);
+			m_game->on_game()->m_msg_text_list2[index] = text.empty() ? std::string("  ") : text;
 			index++;
 		};
 		add_line({});

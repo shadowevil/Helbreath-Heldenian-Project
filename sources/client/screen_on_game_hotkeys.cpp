@@ -626,17 +626,15 @@ void Screen_OnGame::hotkey_whisper_target()
 	rb = hb::shared::input::is_mouse_button_down(MouseButton::Right) ? 1 : 0;
 	if (get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) == true && (mouse_x >= sX + 20) && (mouse_x <= sX + 360) && (mouse_y >= sY + 35) && (mouse_y <= sY + 139))
 	{
-		char buff[64];
 		int i = (139 - mouse_y + sY) / 13;
 		int msg_idx = i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position;
-		CMsg* chat_msg = ChatManager::get().get_message(msg_idx);
+		const chat_line* chat_msg = ChatManager::get().get_message(msg_idx);
 		if (chat_msg == nullptr) return;
-		if (chat_msg->m_pMsg[0] == ' ') { i++; chat_msg = ChatManager::get().get_message(i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position); }
+		if (chat_msg->text.starts_with(' ')) { i++; chat_msg = ChatManager::get().get_message(i + get_dialog_box_manager().get_dialog_as<DialogBox_ChatHistory>(DialogBoxId::ChatHistory)->m_scroll_position); }
 		if (chat_msg == nullptr) return;
-		std::snprintf(buff, sizeof(buff), "%s", chat_msg->m_pMsg);
-		char* sep = std::strchr(buff, ':');
-		if (sep) *sep = '\0';
-		tempid = std::format("/to {}", buff);
+		std::string_view sender = std::string_view(chat_msg->text).substr(0, 63);
+		sender = sender.substr(0, sender.find(':'));
+		tempid = std::format("/to {}", sender);
 		m_game->send_chat_message(tempid.c_str());
 	}
 	else if (m_game->m_entity_state.is_player() && (m_game->m_entity_state.m_name[0] != '\0') && (m_ilusion_owner_h == 0)

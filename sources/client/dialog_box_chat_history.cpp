@@ -99,21 +99,21 @@ void DialogBox_ChatHistory::draw_chat_messages(short sX, short sY)
 	{
 		int index = i + view;
 		if (index < 0 || index >= game_limits::max_chat_scroll_msgs) continue;
-		CMsg* chat_msg = ChatManager::get().get_message(index);
+		const chat_line* chat_msg = ChatManager::get().get_message(index);
 		if (chat_msg != nullptr)
 		{
 			int y_pos = sY + 127 - i * 13;
-			char* pMsg = chat_msg->m_pMsg;
+			const std::string& text = chat_msg->text;
 
-			switch (chat_msg->m_time)
+			switch (chat_msg->type)
 			{
-			case 0:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite)); break; // Normal
-			case 1:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIGuildGreen)); break; // Green
-			case 2:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat)); break; // Red
-			case 3:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat)); break; // Blue
-			case 4:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat)); break; // Yellow
-			case 10: hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat)); break; // Light green
-			case 20: hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, pMsg, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat)); break; // Gray
+			case 0:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite)); break; // Normal
+			case 1:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIGuildGreen)); break; // Green
+			case 2:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat)); break; // Red
+			case 3:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat)); break; // Blue
+			case 4:  hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat)); break; // Yellow
+			case 10: hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat)); break; // Light green
+			case 20: hb::shared::text::draw_text(GameFont::Default, sX + 25, y_pos, text.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat)); break; // Gray
 			}
 		}
 	}

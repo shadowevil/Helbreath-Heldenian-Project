@@ -308,7 +308,6 @@
     <ClInclude Include="magic.h" />
     <ClInclude Include="map_data.h" />
     <ClInclude Include="misc.h" />
-    <ClInclude Include="chat_msg.h" />
     <ClInclude Include="chat_manager.h" />
     <ClInclude Include="item_name_formatter.h" />
     <ClInclude Include="item_tooltip.h" />

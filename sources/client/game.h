@@ -13,6 +13,8 @@
 #include <vector>
 #include <sstream>
 #include <array>
+#include <string>
+#include <string_view>
 #include <format>
 #include <unordered_map>
 
@@ -38,7 +40,7 @@
 #include "sprite_id.h"
 #include "cursor_art.h"
 #include "misc.h"
-#include "chat_msg.h"
+#include "common_types.h"
 #include "effect.h"
 #include "map_data.h"
 #include "action_id.h"
@@ -229,7 +231,7 @@ public:
 	void npc_talk_handler(char* packet_data, uint32_t msg_size);
 	void set_camera_shaking_effect(short dist, int mul = 0);
 	void clear_skill_using_status();
-	bool check_ex_id(const char* name);
+	bool check_ex_id(std::string_view name);
 	bool check_local_chat_command(const char* pMsg);
 	char get_official_map_name(const char* map_name, char* name);
 	char get_hardcoded_map_index(const char* map_name, char* name);
@@ -439,10 +441,12 @@ public:
 	std::unique_ptr<effect_manager> m_effect_manager;
 	std::array<std::unique_ptr<CMagic>, hb::shared::limits::MaxMagicType> m_magic_cfg_list;
 	std::array<std::unique_ptr<CSkill>, hb::shared::limits::MaxSkillType> m_skill_cfg_list;
-	std::unique_ptr<CMsg> m_ex_id;
+	std::string m_ex_id;
 
 	std::array<std::unique_ptr<CCharInfo>, 4> m_char_list;
-	std::array<std::unique_ptr<CMsg>, game_limits::max_game_msgs> m_game_msg_list;
+	/// <summary>Game message table loaded from contents/gamemsglist.txt; an empty entry is unset.</summary>
+	/// <tags>game messages, text, contents</tags>
+	std::array<std::string, game_limits::max_game_msgs> m_game_msg_list;
 
 
 	std::vector<char> m_pending_login_packet;

@@ -20,7 +20,8 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include "chat_msg.h"
+#include <array>
+#include "common_types.h"
 #include "game_constants.h"
 #include "global_def.h"
 #include "net_constants.h"
@@ -121,9 +122,12 @@ public:
     int m_draw_flag = 0;
     bool m_is_crusade_mode = false;
     uint32_t m_env_effect_time = 0;
-    std::array<std::unique_ptr<CMsg>, game_limits::max_text_dlg_lines> m_msg_text_list;
-    std::array<std::unique_ptr<CMsg>, game_limits::max_text_dlg_lines> m_msg_text_list2;
-    std::array<std::unique_ptr<CMsg>, game_limits::max_text_dlg_lines> m_agree_msg_text_list;
+    /// <summary>Text-dialog lines (Text dialog); an empty line is unset, blank lines are stored as " ".</summary>
+    /// <tags>text dialog, lines, contents</tags>
+    std::array<std::string, game_limits::max_text_dlg_lines> m_msg_text_list;
+    /// <summary>NPC-talk dialog lines; an empty line is unset, blank lines are stored as "  ".</summary>
+    /// <tags>npc talk, quest, lines, contents</tags>
+    std::array<std::string, game_limits::max_text_dlg_lines> m_msg_text_list2;
     int m_logout_count = -1;
     uint32_t m_logout_count_time = 0;
     struct {

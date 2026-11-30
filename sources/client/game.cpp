@@ -2387,7 +2387,7 @@ void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
 	name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
 	msg_type = static_cast<char>(pkt->chat_type);
 
-	if (check_ex_id(name.c_str()) == true) return;
+	if (check_ex_id(name) == true) return;
 
 	// The text follows the header, bounded by the message: one without its NUL is cut at its end.
 	const char* chat_text = packet_data + sizeof(hb::net::PacketChatRelayHeader);
@@ -2767,8 +2767,7 @@ void CGame::load_text_dlg_contents(int type)
 {
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (on_game()->m_msg_text_list[i] != 0)
-			on_game()->m_msg_text_list[i].reset();
+		on_game()->m_msg_text_list[i].clear();
 	}
 
 	std::string fileName = std::format("contents/contents{}.txt", type);
@@ -2782,7 +2781,7 @@ void CGame::load_text_dlg_contents(int type)
 	{
 		if (!line.empty())
 		{
-			on_game()->m_msg_text_list[index] = std::make_unique<CMsg>(0, line.c_str(), 0);
+			on_game()->m_msg_text_list[index] = line;
 			index++;
 		}
 	}
@@ -2792,8 +2791,7 @@ int CGame::load_text_dlg_contents2(int type)
 {
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (on_game()->m_msg_text_list2[i] != 0)
-			on_game()->m_msg_text_list2[i].reset();
+		on_game()->m_msg_text_list2[i].clear();
 	}
 
 	std::string fileName = std::format("contents/contents{}.txt", type);
@@ -2807,7 +2805,7 @@ int CGame::load_text_dlg_contents2(int type)
 	{
 		if (!line.empty())
 		{
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, line.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = line;
 			index++;
 		}
 	}
@@ -2818,8 +2816,7 @@ void CGame::load_game_msg_text_contents()
 {
 	for (int i = 0; i < game_limits::max_game_msgs; i++)
 	{
-		if (m_game_msg_list[i] != 0)
-			m_game_msg_list[i].reset();
+		m_game_msg_list[i].clear();
 	}
 
 	std::ifstream file("contents/gamemsglist.txt");
@@ -2835,7 +2832,7 @@ void CGame::load_game_msg_text_contents()
 		if (end > start)
 		{
 			std::string token = content.substr(start, end - start);
-			m_game_msg_list[index] = std::make_unique<CMsg>(0, token.c_str(), 0);
+			m_game_msg_list[index] = token;
 			index++;
 		}
 		start = end + 1;
@@ -2845,7 +2842,7 @@ void CGame::load_game_msg_text_contents()
 		std::string token = content.substr(start);
 		if (!token.empty())
 		{
-			m_game_msg_list[index] = std::make_unique<CMsg>(0, token.c_str(), 0);
+			m_game_msg_list[index] = token;
 		}
 	}
 }
@@ -3010,16 +3007,16 @@ void CGame::meteor_strike_coming(int code)
 {
 	switch (code) {
 	case 1: //
-		set_top_msg(m_game_msg_list[0]->m_pMsg, 5);
+		set_top_msg(m_game_msg_list[0].c_str(), 5);
 		break;
 	case 2: //
-		set_top_msg(m_game_msg_list[10]->m_pMsg, 10);
+		set_top_msg(m_game_msg_list[10].c_str(), 10);
 		break;
 	case 3: //
-		set_top_msg(m_game_msg_list[91]->m_pMsg, 5);
+		set_top_msg(m_game_msg_list[91].c_str(), 5);
 		break;
 	case 4: //
-		set_top_msg(m_game_msg_list[11]->m_pMsg, 10);
+		set_top_msg(m_game_msg_list[11].c_str(), 10);
 		break;
 	}
 }
@@ -3037,19 +3034,19 @@ void CGame::cannot_construct(int code)
 	std::string G_cTxt;
 	switch (code) {
 	case 1: //
-		set_top_msg(m_game_msg_list[18]->m_pMsg, 5);
+		set_top_msg(m_game_msg_list[18].c_str(), 5);
 		break;
 
 	case 2: //
-		G_cTxt = std::format("{} XY({}, {})", m_game_msg_list[19]->m_pMsg, m_player->m_construct_loc_x, m_player->m_construct_loc_y);
+		G_cTxt = std::format("{} XY({}, {})", m_game_msg_list[19], m_player->m_construct_loc_x, m_player->m_construct_loc_y);
 		set_top_msg(G_cTxt.c_str(), 5);
 		break;
 
 	case 3: //
-		set_top_msg(m_game_msg_list[20]->m_pMsg, 5);
+		set_top_msg(m_game_msg_list[20].c_str(), 5);
 		break;
 	case 4: //
-		set_top_msg(m_game_msg_list[20]->m_pMsg, 5);
+		set_top_msg(m_game_msg_list[20].c_str(), 5);
 		break;
 
 	}
@@ -3093,30 +3090,27 @@ std::string CGame::format_comma_number(uint64_t value)
 
 void CGame::crusade_contribution_result(int war_contribution)
 {
-	char temp[120]{};
 	get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (on_game()->m_msg_text_list[i] != 0)
-			on_game()->m_msg_text_list[i].reset();
+		on_game()->m_msg_text_list[i].clear();
 	}
 	if (war_contribution > 0)
 	{
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
 		audio_manager::get().play_game_sound(sound_type::character, 21, 0, 0);
 		audio_manager::get().play_game_sound(sound_type::character, 22, 0, 0);
-		on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[22]->m_pMsg, 0); // Congratulations! Your nation
-		on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[23]->m_pMsg, 0); // was victory in the battle!
-		on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, m_game_msg_list[24]->m_pMsg, 0); // As a victorious citizen
-		on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[25]->m_pMsg, 0); // You will receive
-		on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[26]->m_pMsg, 0); // a prize
-		on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[27]->m_pMsg, 0); // Experience point of the battle contribution:
-		std::snprintf(temp, sizeof(temp), "+%d exp Points!", war_contribution);
-		on_game()->m_msg_text_list[8] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[0] = m_game_msg_list[22]; // Congratulations! Your nation
+		on_game()->m_msg_text_list[1] = m_game_msg_list[23]; // was victory in the battle!
+		on_game()->m_msg_text_list[2] = " ";
+		on_game()->m_msg_text_list[3] = m_game_msg_list[24]; // As a victorious citizen
+		on_game()->m_msg_text_list[4] = m_game_msg_list[25]; // You will receive
+		on_game()->m_msg_text_list[5] = m_game_msg_list[26]; // a prize
+		on_game()->m_msg_text_list[6] = " ";
+		on_game()->m_msg_text_list[7] = m_game_msg_list[27]; // Experience point of the battle contribution:
+		on_game()->m_msg_text_list[8] = std::format("+{} exp Points!", war_contribution);
 		for (int i = 9; i < 18; i++)
-			on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[i] = " ";
 
 	}
 	else if (war_contribution < 0)
@@ -3124,31 +3118,31 @@ void CGame::crusade_contribution_result(int war_contribution)
 		audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
 		audio_manager::get().play_game_sound(sound_type::character, 12, 0, 0);
 		audio_manager::get().play_game_sound(sound_type::character, 13, 0, 0);
-		on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[28]->m_pMsg, 0); // Unfortunately! Your country
-		on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[29]->m_pMsg, 0); // have lost the all out war.
-		on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, m_game_msg_list[30]->m_pMsg, 0); // As a losser citizen;
-		on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[31]->m_pMsg, 0); // the prize that accomplishes
-		on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[32]->m_pMsg, 0); // will not be given.
-		on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[33]->m_pMsg, 0); // I hope you to win
-		on_game()->m_msg_text_list[8] = std::make_unique<CMsg>(0, m_game_msg_list[34]->m_pMsg, 0); // in the next battle
+		on_game()->m_msg_text_list[0] = m_game_msg_list[28]; // Unfortunately! Your country
+		on_game()->m_msg_text_list[1] = m_game_msg_list[29]; // have lost the all out war.
+		on_game()->m_msg_text_list[2] = " ";
+		on_game()->m_msg_text_list[3] = m_game_msg_list[30]; // As a losser citizen;
+		on_game()->m_msg_text_list[4] = m_game_msg_list[31]; // the prize that accomplishes
+		on_game()->m_msg_text_list[5] = m_game_msg_list[32]; // will not be given.
+		on_game()->m_msg_text_list[6] = " ";
+		on_game()->m_msg_text_list[7] = m_game_msg_list[33]; // I hope you to win
+		on_game()->m_msg_text_list[8] = m_game_msg_list[34]; // in the next battle
 		for (int i = 9; i < 18; i++)
-			on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[i] = " ";
 	}
 	else if (war_contribution == 0)
 	{
 		audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-		on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[50]->m_pMsg, 0); // The battle that you have participated
-		on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[51]->m_pMsg, 0); // is already finished;
-		on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[52]->m_pMsg, 0); //
-		on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
-		on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[53]->m_pMsg, 0); // You must connect after finishing
-		on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[54]->m_pMsg, 0); // the previous and before starting
-		on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, m_game_msg_list[55]->m_pMsg, 0); // the next battle so you can receive
-		on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[56]->m_pMsg, 0); // the prize
+		on_game()->m_msg_text_list[0] = m_game_msg_list[50]; // The battle that you have participated
+		on_game()->m_msg_text_list[1] = m_game_msg_list[51]; // is already finished;
+		on_game()->m_msg_text_list[2] = m_game_msg_list[52]; //
+		on_game()->m_msg_text_list[3] = " ";
+		on_game()->m_msg_text_list[4] = m_game_msg_list[53]; // You must connect after finishing
+		on_game()->m_msg_text_list[5] = m_game_msg_list[54]; // the previous and before starting
+		on_game()->m_msg_text_list[6] = m_game_msg_list[55]; // the next battle so you can receive
+		on_game()->m_msg_text_list[7] = m_game_msg_list[56]; // the prize
 		for (int i = 8; i < 18; i++)
-			on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[i] = " ";
 	}
 	get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 0, 0, 0);
 }
@@ -3159,8 +3153,7 @@ void CGame::crusade_war_result(int winner_side)
 	get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (on_game()->m_msg_text_list[i] != 0)
-			on_game()->m_msg_text_list[i].reset();
+		on_game()->m_msg_text_list[i].clear();
 	}
 	if (m_player->m_citizen == false) player_side = 0;
 	else if (m_player->m_aresden == true) player_side = 1;
@@ -3170,40 +3163,40 @@ void CGame::crusade_war_result(int winner_side)
 		switch (winner_side) {
 		case 0:
 			audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-			on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-			on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[36]->m_pMsg, 0); // There was a draw in the
-			on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[37]->m_pMsg, 0); // battle
-			on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+			on_game()->m_msg_text_list[1] = m_game_msg_list[36]; // There was a draw in the
+			on_game()->m_msg_text_list[2] = m_game_msg_list[37]; // battle
+			on_game()->m_msg_text_list[3] = " ";
 			break;
 		case 1:
 			audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-			on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-			on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[38]->m_pMsg, 0); // Aresden was victorious
-			on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[39]->m_pMsg, 0); // and put an end to the war
-			on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+			on_game()->m_msg_text_list[1] = m_game_msg_list[38]; // Aresden was victorious
+			on_game()->m_msg_text_list[2] = m_game_msg_list[39]; // and put an end to the war
+			on_game()->m_msg_text_list[3] = " ";
 			break;
 		case 2:
 			audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-			on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-			on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[40]->m_pMsg, 0); // Elvine was victorious
-			on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[41]->m_pMsg, 0); // and put an end to the war
-			on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+			on_game()->m_msg_text_list[1] = m_game_msg_list[40]; // Elvine was victorious
+			on_game()->m_msg_text_list[2] = m_game_msg_list[41]; // and put an end to the war
+			on_game()->m_msg_text_list[3] = " ";
 			break;
 		}
 		for (int i = 4; i < 18; i++)
-			on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[i] = " ";
 	}
 	else
 	{
 		if (winner_side == 0)
 		{
 			audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-			on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-			on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[36]->m_pMsg, 0); // There was a draw in the
-			on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[37]->m_pMsg, 0); // battle
-			on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
+			on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+			on_game()->m_msg_text_list[1] = m_game_msg_list[36]; // There was a draw in the
+			on_game()->m_msg_text_list[2] = m_game_msg_list[37]; // battle
+			on_game()->m_msg_text_list[3] = " ";
 			for (int i = 4; i < 18; i++)
-				on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+				on_game()->m_msg_text_list[i] = " ";
 		}
 		else
 		{
@@ -3214,28 +3207,28 @@ void CGame::crusade_war_result(int winner_side)
 				audio_manager::get().play_game_sound(sound_type::character, 22, 0, 0);
 				switch (winner_side) {
 				case 1:
-					on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!;
-					on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[38]->m_pMsg, 0); // Aresden was victorious;
-					on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[39]->m_pMsg, 0); // and put an end to the war
-					on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
-					on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[42]->m_pMsg, 0); // Congratulations!
-					on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[43]->m_pMsg, 0); // As a victorious citizen
-					on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, m_game_msg_list[44]->m_pMsg, 0); // You will receive
-					on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[45]->m_pMsg, 0); // a prize
+					on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!;
+					on_game()->m_msg_text_list[1] = m_game_msg_list[38]; // Aresden was victorious;
+					on_game()->m_msg_text_list[2] = m_game_msg_list[39]; // and put an end to the war
+					on_game()->m_msg_text_list[3] = " ";
+					on_game()->m_msg_text_list[4] = m_game_msg_list[42]; // Congratulations!
+					on_game()->m_msg_text_list[5] = m_game_msg_list[43]; // As a victorious citizen
+					on_game()->m_msg_text_list[6] = m_game_msg_list[44]; // You will receive
+					on_game()->m_msg_text_list[7] = m_game_msg_list[45]; // a prize
 					break;
 				case 2:
-					on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-					on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[40]->m_pMsg, 0); // Elvine was victorious
-					on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[41]->m_pMsg, 0); // and put an end to the war
-					on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
-					on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[42]->m_pMsg, 0); // Congratulations!
-					on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[43]->m_pMsg, 0); // As a victorious citizen
-					on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, m_game_msg_list[44]->m_pMsg, 0); // You will receive
-					on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[45]->m_pMsg, 0); // a prize
+					on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+					on_game()->m_msg_text_list[1] = m_game_msg_list[40]; // Elvine was victorious
+					on_game()->m_msg_text_list[2] = m_game_msg_list[41]; // and put an end to the war
+					on_game()->m_msg_text_list[3] = " ";
+					on_game()->m_msg_text_list[4] = m_game_msg_list[42]; // Congratulations!
+					on_game()->m_msg_text_list[5] = m_game_msg_list[43]; // As a victorious citizen
+					on_game()->m_msg_text_list[6] = m_game_msg_list[44]; // You will receive
+					on_game()->m_msg_text_list[7] = m_game_msg_list[45]; // a prize
 					break;
 				}
 				for (int i = 8; i < 18; i++)
-					on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[i] = " ";
 			}
 			else if (winner_side != player_side)
 			{
@@ -3244,28 +3237,28 @@ void CGame::crusade_war_result(int winner_side)
 				audio_manager::get().play_game_sound(sound_type::character, 13, 0, 0);
 				switch (winner_side) {
 				case 1:
-					on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-					on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[38]->m_pMsg, 0); // Aresden was victorious;
-					on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[39]->m_pMsg, 0); // and put an end to the war
-					on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
-					on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[46]->m_pMsg, 0); // Unfortunately,
-					on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[47]->m_pMsg, 0); // As a losser citizen
-					on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, m_game_msg_list[48]->m_pMsg, 0); // the prize that accomplishes
-					on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[49]->m_pMsg, 0); // will not be given.
+					on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+					on_game()->m_msg_text_list[1] = m_game_msg_list[38]; // Aresden was victorious;
+					on_game()->m_msg_text_list[2] = m_game_msg_list[39]; // and put an end to the war
+					on_game()->m_msg_text_list[3] = " ";
+					on_game()->m_msg_text_list[4] = m_game_msg_list[46]; // Unfortunately,
+					on_game()->m_msg_text_list[5] = m_game_msg_list[47]; // As a losser citizen
+					on_game()->m_msg_text_list[6] = m_game_msg_list[48]; // the prize that accomplishes
+					on_game()->m_msg_text_list[7] = m_game_msg_list[49]; // will not be given.
 					break;
 				case 2:
-					on_game()->m_msg_text_list[0] = std::make_unique<CMsg>(0, m_game_msg_list[35]->m_pMsg, 0); // All out war finished!
-					on_game()->m_msg_text_list[1] = std::make_unique<CMsg>(0, m_game_msg_list[40]->m_pMsg, 0); // Elvine was victorious
-					on_game()->m_msg_text_list[2] = std::make_unique<CMsg>(0, m_game_msg_list[41]->m_pMsg, 0); // and put an end to the war
-					on_game()->m_msg_text_list[3] = std::make_unique<CMsg>(0, " ", 0);
-					on_game()->m_msg_text_list[4] = std::make_unique<CMsg>(0, m_game_msg_list[46]->m_pMsg, 0); // Unfortunately,
-					on_game()->m_msg_text_list[5] = std::make_unique<CMsg>(0, m_game_msg_list[47]->m_pMsg, 0); // As a losser citizen
-					on_game()->m_msg_text_list[6] = std::make_unique<CMsg>(0, m_game_msg_list[48]->m_pMsg, 0); // the prize that accomplishes
-					on_game()->m_msg_text_list[7] = std::make_unique<CMsg>(0, m_game_msg_list[49]->m_pMsg, 0); // will not be given.
+					on_game()->m_msg_text_list[0] = m_game_msg_list[35]; // All out war finished!
+					on_game()->m_msg_text_list[1] = m_game_msg_list[40]; // Elvine was victorious
+					on_game()->m_msg_text_list[2] = m_game_msg_list[41]; // and put an end to the war
+					on_game()->m_msg_text_list[3] = " ";
+					on_game()->m_msg_text_list[4] = m_game_msg_list[46]; // Unfortunately,
+					on_game()->m_msg_text_list[5] = m_game_msg_list[47]; // As a losser citizen
+					on_game()->m_msg_text_list[6] = m_game_msg_list[48]; // the prize that accomplishes
+					on_game()->m_msg_text_list[7] = m_game_msg_list[49]; // will not be given.
 					break;
 				}
 				for (int i = 8; i < 18; i++)
-					on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[i] = " ";
 			}
 		}
 	}
@@ -3383,14 +3376,11 @@ uint32_t CGame::get_level_exp(int level)
 	return hb::shared::calc::level_exp(m_formula_engine, hb::shared::calc::level{(double)level});
 }
 
-bool CGame::check_ex_id(const char* name)
+bool CGame::check_ex_id(std::string_view name)
 {
-	if (m_ex_id == 0) return false;
+	if (m_ex_id.empty()) return false;
 	if (m_player->m_player_name == name) return false;
-	std::string txt;
-	txt = m_ex_id->m_pMsg;
-	if (memcmp(txt.c_str(), name, 10) == 0) return true;
-	else return false;
+	return std::string_view(m_ex_id).substr(0, 10) == name.substr(0, 10);
 }
 
 bool CGame::item_drop_history(short item_id)
@@ -4266,104 +4256,104 @@ void CGame::npc_talk_handler(char* packet_data, uint32_t msg_size)
 	if ((npc_type >= 1) && (npc_type <= 100))
 	{
 		index = get_dialog_box_manager().get_dialog_as<DialogBox_NpcTalk>(DialogBoxId::NpcTalk)->m_text_line_count;
-		on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
+		on_game()->m_msg_text_list2[index] = "  ";
 		index++;
 		question_type = 0;
 		switch (npc_type) {
 		case 1: //Monster Hunt
 			std::snprintf(temp, hb::shared::limits::NpcNameLen, "%s", get_npc_config_name_by_id(target_type));
 			text = std::format(NPC_TALK_HANDLER16, target_count, temp);
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = text;
 			index++;
 
 			if (memcmp(target_name, "NONE", 4) == 0) {
 				text = NPC_TALK_HANDLER17;//"
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}
 			else {
 				std::memset(temp, 0, sizeof(temp));
 				get_official_map_name(target_name, temp);
 				text = std::format(NPC_TALK_HANDLER18, temp);//"Map : %s"
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 
 				if (target_x != 0) {
 					text = std::format(NPC_TALK_HANDLER19, target_x, target_y, target_range);//"Position: %d,%d within %d blocks"
-					on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+					on_game()->m_msg_text_list2[index] = text;
 					index++;
 				}
 
 				text = std::format(NPC_TALK_HANDLER20, contribution);//"
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}
 			question_type = 1;
 			break;
 
 		case 7: //
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, NPC_TALK_HANDLER21, 0);
+			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER21;
 			index++;
 
 			if (memcmp(target_name, "NONE", 4) == 0) {
 				text = NPC_TALK_HANDLER22;
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}
 			else {
 				std::memset(temp, 0, sizeof(temp));
 				get_official_map_name(target_name, temp);
 				text = std::format(NPC_TALK_HANDLER23, temp);
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 
 				if (target_x != 0) {
 					text = std::format(NPC_TALK_HANDLER24, target_x, target_y, target_range);
-					on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+					on_game()->m_msg_text_list2[index] = text;
 					index++;
 				}
 
 				text = std::format(NPC_TALK_HANDLER25, contribution);
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}
 			question_type = 1;
 			break;
 
 		case hb::shared::owner::Slime: // Crusade
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, NPC_TALK_HANDLER26, 0);
+			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER26;
 			index++;
 
 			text = NPC_TALK_HANDLER27;//"
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = text;
 			index++;
 
 			text = NPC_TALK_HANDLER28;//"
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = text;
 			index++;
 
 			text = NPC_TALK_HANDLER29;//"
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = text;
 			index++;
 
 			text = NPC_TALK_HANDLER30;//"
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = text;
 			index++;
 
 			text = " ";
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+			on_game()->m_msg_text_list2[index] = text;
 			index++;
 
 			if (memcmp(target_name, "NONE", 4) == 0) {
 				text = NPC_TALK_HANDLER31;//"
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}
 			else {
 				std::memset(temp, 0, sizeof(temp));
 				get_official_map_name(target_name, temp);
 				text = std::format(NPC_TALK_HANDLER32, temp);//"
-				on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, text.c_str(), 0);
+				on_game()->m_msg_text_list2[index] = text;
 				index++;
 			}
 			question_type = 2;
@@ -4372,22 +4362,22 @@ void CGame::npc_talk_handler(char* packet_data, uint32_t msg_size)
 
 		switch (question_type) {
 		case 1:
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
+			on_game()->m_msg_text_list2[index] = "  ";
 			index++;
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, NPC_TALK_HANDLER33, 0);//"
+			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER33;//"
 			index++;
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, NPC_TALK_HANDLER34, 0);//"
+			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER34;//"
 			index++;
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
+			on_game()->m_msg_text_list2[index] = "  ";
 			index++;
 			break;
 
 		case 2:
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
+			on_game()->m_msg_text_list2[index] = "  ";
 			index++;
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, NPC_TALK_HANDLER35, 0);//"
+			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER35;//"
 			index++;
-			on_game()->m_msg_text_list2[index] = std::make_unique<CMsg>(0, "  ", 0);
+			on_game()->m_msg_text_list2[index] = "  ";
 			index++;
 			break;
 
@@ -6310,60 +6300,53 @@ void CGame::entity_test_release_all()
 void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)
 {
 	int text_index = 0;
-	char temp[120]{};
 
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (on_game()->m_msg_text_list[i] != 0)
-			on_game()->m_msg_text_list[i].reset();
+		on_game()->m_msg_text_list[i].clear();
 	}
 
 	for (int i = 0; i < 92; i++)
-		if (m_game_msg_list[i] == 0) return;
+		if (m_game_msg_list[i].empty()) return;
 
 	if (strcmp(map_name, "aresden") == 0)
 	{
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[2]->m_pMsg, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[3]->m_pMsg, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, " ", 0);
+		on_game()->m_msg_text_list[text_index++] = m_game_msg_list[2];
+		on_game()->m_msg_text_list[text_index++] = m_game_msg_list[3];
+		on_game()->m_msg_text_list[text_index++] = " ";
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[4]->m_pMsg, ares_crusade_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[4], ares_crusade_points);
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[5]->m_pMsg, elv_crusade_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[5], elv_crusade_points);
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[6]->m_pMsg, ares_industry_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[6], ares_industry_points);
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[58]->m_pMsg, elv_industry_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, " ", 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[58], elv_industry_points);
+		on_game()->m_msg_text_list[text_index++] = " ";
 
-		std::snprintf(temp, sizeof(temp), "%s %d %d %d %d", NOTIFY_MSG_STRUCTURE_HP, ares_crusade_casualties, ares_industry_casualties, elv_crusade_casualties, elv_industry_casualties);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, " ", 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {} {} {} {}", NOTIFY_MSG_STRUCTURE_HP, ares_crusade_casualties, ares_industry_casualties, elv_crusade_casualties, elv_industry_casualties);
+		on_game()->m_msg_text_list[text_index++] = " ";
 
 		if (elv_crusade_points == 0) {
 			if ((m_player->m_citizen == true) && (m_player->m_aresden == false))
 			{
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[59]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[60]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[61]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[62]->m_pMsg, 0);
-				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[59];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[60];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[61];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[62];
+				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 			}
 			else if ((m_player->m_citizen == true) && (m_player->m_aresden == true))
 			{
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[69]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[70]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[71]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[72]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[73]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[74]->m_pMsg, 0);
-				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[69];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[70];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[71];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[72];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[73];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[74];
+				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 			}
 			else audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 		}
@@ -6376,25 +6359,25 @@ void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, in
 					audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 21, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 22, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[63]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[64]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[65]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[63];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[64];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[65];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else if ((m_player->m_citizen == true) && (m_player->m_aresden == true))
 				{
 					audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 12, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 13, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[75]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[76]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[77]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[78]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[79]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[80]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[81]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[82]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[75];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[76];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[77];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[78];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[79];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[80];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[81];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[82];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
@@ -6403,23 +6386,23 @@ void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, in
 				if ((m_player->m_citizen == true) && (m_player->m_aresden == false))
 				{
 					audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[66]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[67]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[68]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[66];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[67];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[68];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else if ((m_player->m_citizen == true) && (m_player->m_aresden == true))
 				{
 					audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[83]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[84]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[85]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[86]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[87]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[88]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[89]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[90]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[83];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[84];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[85];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[86];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[87];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[88];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[89];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[90];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
@@ -6427,47 +6410,42 @@ void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, in
 	}
 	else if (strcmp(map_name, "elvine") == 0)
 	{
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[7]->m_pMsg, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[8]->m_pMsg, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, " ", 0);
+		on_game()->m_msg_text_list[text_index++] = m_game_msg_list[7];
+		on_game()->m_msg_text_list[text_index++] = m_game_msg_list[8];
+		on_game()->m_msg_text_list[text_index++] = " ";
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[4]->m_pMsg, ares_crusade_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[4], ares_crusade_points);
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[5]->m_pMsg, elv_crusade_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[5], elv_crusade_points);
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[6]->m_pMsg, ares_industry_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[6], ares_industry_points);
 
-		std::snprintf(temp, sizeof(temp), "%s %d", m_game_msg_list[58]->m_pMsg, elv_industry_points);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, " ", 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {}", m_game_msg_list[58], elv_industry_points);
+		on_game()->m_msg_text_list[text_index++] = " ";
 
-		std::snprintf(temp, sizeof(temp), "%s %d %d %d %d", NOTIFY_MSG_STRUCTURE_HP, ares_crusade_casualties, ares_industry_casualties, elv_crusade_casualties, elv_industry_casualties);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, temp, 0);
-		on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, " ", 0);
+		on_game()->m_msg_text_list[text_index++] = std::format("{} {} {} {} {}", NOTIFY_MSG_STRUCTURE_HP, ares_crusade_casualties, ares_industry_casualties, elv_crusade_casualties, elv_industry_casualties);
+		on_game()->m_msg_text_list[text_index++] = " ";
 
 		if (elv_crusade_points == 0) {
 			if ((m_player->m_citizen == true) && (m_player->m_aresden == true))
 			{
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[59]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[60]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[61]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[62]->m_pMsg, 0);
-				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[59];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[60];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[61];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[62];
+				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 			}
 			else if ((m_player->m_citizen == true) && (m_player->m_aresden == false))
 			{
 				audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[69]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[70]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[71]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[72]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[73]->m_pMsg, 0);
-				on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[74]->m_pMsg, 0);
-				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[69];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[70];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[71];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[72];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[73];
+				on_game()->m_msg_text_list[text_index++] = m_game_msg_list[74];
+				for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 			}
 			else audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 		}
@@ -6479,25 +6457,25 @@ void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, in
 					audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 21, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 22, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[63]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[64]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[65]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[63];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[64];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[65];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else if ((m_player->m_citizen == true) && (m_player->m_aresden == false))
 				{
 					audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 12, 0, 0);
 					audio_manager::get().play_game_sound(sound_type::character, 13, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[75]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[76]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[77]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[78]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[79]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[80]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[81]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[82]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[75];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[76];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[77];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[78];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[79];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[80];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[81];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[82];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}
@@ -6506,23 +6484,23 @@ void CGame::grand_magic_result(const char* map_name, int ares_crusade_points, in
 				if ((m_player->m_citizen == true) && (m_player->m_aresden == true))
 				{
 					audio_manager::get().play_game_sound(sound_type::effect, 23, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[66]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[67]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[68]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[66];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[67];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[68];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else if ((m_player->m_citizen == true) && (m_player->m_aresden == false))
 				{
 					audio_manager::get().play_game_sound(sound_type::effect, 24, 0, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[83]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[84]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[85]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[86]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[87]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[88]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[89]->m_pMsg, 0);
-					on_game()->m_msg_text_list[text_index++] = std::make_unique<CMsg>(0, m_game_msg_list[90]->m_pMsg, 0);
-					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = std::make_unique<CMsg>(0, " ", 0);
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[83];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[84];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[85];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[86];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[87];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[88];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[89];
+					on_game()->m_msg_text_list[text_index++] = m_game_msg_list[90];
+					for (int i = text_index; i < 18; i++) on_game()->m_msg_text_list[i] = " ";
 				}
 				else audio_manager::get().play_game_sound(sound_type::effect, 25, 0, 0);
 			}

@@ -20,7 +20,7 @@ int DialogBox_Text::get_total_lines() const
 	int total_lines = 0;
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (m_game->on_game()->m_msg_text_list[i] != nullptr)
+		if (!m_game->on_game()->m_msg_text_list[i].empty())
 			total_lines++;
 	}
 	return total_lines;
@@ -56,27 +56,27 @@ void DialogBox_Text::on_draw()
 	short view = m_scroll_view;
 	for (int i = 0; i < 17; i++)
 	{
-		if ((i + view) < game_limits::max_text_dlg_lines && m_game->on_game()->m_msg_text_list[i + view] != nullptr)
+		if ((i + view) < game_limits::max_text_dlg_lines && !m_game->on_game()->m_msg_text_list[i + view].empty())
 		{
-			char* pMsg = m_game->on_game()->m_msg_text_list[i + view]->m_pMsg;
+			const std::string& line = m_game->on_game()->m_msg_text_list[i + view];
 			if (config_manager::get().is_dialog_transparency_enabled() == false)
 			{
-				switch (pMsg[0])
+				switch (line.front())
 				{
 				case '_':
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg + 1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str() + 1, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 					break;
 				case ';':
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg + 1, hb::client::dialog_text::style(hb::client::dialog_text::role::body), hb::shared::text::Align::TopCenter);
+					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str() + 1, hb::client::dialog_text::style(hb::client::dialog_text::role::body), hb::shared::text::Align::TopCenter);
 					break;
 				default:
-					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
+					hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
 					break;
 				}
 			}
 			else
 			{
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, pMsg, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+				hb::shared::text::draw_text_aligned(GameFont::Default, sX + 24, sY + 50 + i * 13, sX + 236 - (sX + 24), 15, line.c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
 			}
 		}
 	}

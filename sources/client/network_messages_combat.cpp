@@ -150,10 +150,10 @@ namespace NetworkMessageHandlers {
 		std::string name(pkt->killer_name, strnlen(pkt->killer_name, sizeof(pkt->killer_name)));
 		war_contribution = pkt->war_contribution;
 
-		if (war_contribution > game->m_player->m_war_contribution && game->m_game_msg_list[21])
+		if (war_contribution > game->m_player->m_war_contribution && !game->m_game_msg_list[21].empty())
 		{
 			std::string warBuf;
-			warBuf = std::format("{} +{}!", game->m_game_msg_list[21]->m_pMsg, war_contribution - game->m_player->m_war_contribution);
+			warBuf = std::format("{} +{}!", game->m_game_msg_list[21], war_contribution - game->m_player->m_war_contribution);
 			game->set_top_msg(warBuf.c_str(), 5);
 		}
 		else if (war_contribution < game->m_player->m_war_contribution)

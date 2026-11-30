@@ -24,7 +24,7 @@ int DialogBox_NpcTalk::get_total_lines() const
 	int total_lines = 0;
 	for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
 	{
-		if (m_game->on_game()->m_msg_text_list2[i] != nullptr)
+		if (!m_game->on_game()->m_msg_text_list2[i].empty())
 			total_lines++;
 	}
 	return total_lines;
@@ -87,10 +87,10 @@ void DialogBox_NpcTalk::draw_text_content(short sX, short sY)
 
 	for (int i = 0; i < 17; i++)
 	{
-		if ((i < game_limits::max_text_dlg_lines) && (m_game->on_game()->m_msg_text_list2[i + view] != nullptr))
+		if ((i < game_limits::max_text_dlg_lines) && (!m_game->on_game()->m_msg_text_list2[i + view].empty()))
 		{
 			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 57 + i * 15, sX + size_x - sX, 15,
-				m_game->on_game()->m_msg_text_list2[i + view]->m_pMsg, hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
+				m_game->on_game()->m_msg_text_list2[i + view].c_str(), hb::client::dialog_text::style(hb::client::dialog_text::role::label), hb::shared::text::Align::TopCenter);
 		}
 	}
 }

@@ -593,3 +593,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Shields and armour upgraded with the Merien stone keep their extra durability after a relog (HH-0310).
 - The Santa Costumes and the Crafting Vessel are sold only in December; the months are a live server.json setting, shops.seasonal_stock (HH-0325).
 - Server notice messages are held as strings; the old CMsg class is gone (HH-0330).
+- The client CMsg chat and message class is gone; chat and the Text dialog hold their lines as strings (HH-0331).

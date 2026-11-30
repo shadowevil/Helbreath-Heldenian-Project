@@ -450,11 +450,11 @@ bool DialogBox_Commander::on_click()
 		{
 			if (teleport_manager::get().get_loc_x() == -1)
 			{
-				if (m_game->m_game_msg_list[15]) m_game->set_top_msg(m_game->m_game_msg_list[15]->m_pMsg, 5);
+				if (!m_game->m_game_msg_list[15].empty()) m_game->set_top_msg(m_game->m_game_msg_list[15].c_str(), 5);
 			}
 			else if (m_game->m_map_name == teleport_manager::get().get_map_name())
 			{
-				if (m_game->m_game_msg_list[16]) m_game->set_top_msg(m_game->m_game_msg_list[16]->m_pMsg, 5);
+				if (!m_game->m_game_msg_list[16].empty()) m_game->set_top_msg(m_game->m_game_msg_list[16].c_str(), 5);
 			}
 			else
 			{

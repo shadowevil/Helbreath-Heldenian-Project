@@ -126,9 +126,6 @@
     <ClInclude Include="event_list_manager.h">
       <Filter>Managers</Filter>
     </ClInclude>
-    <ClInclude Include="chat_msg.h">
-      <Filter>Chat</Filter>
-    </ClInclude>
     <ClInclude Include="chat_manager.h">
       <Filter>Chat</Filter>
     </ClInclude>

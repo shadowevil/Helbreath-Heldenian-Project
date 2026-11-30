@@ -155,14 +155,8 @@ void Screen_OnGame::on_initialize()
 
     for (int i = 0; i < game_limits::max_text_dlg_lines; i++)
     {
-        if (m_msg_text_list[i] != 0)
-            m_msg_text_list[i].reset();
-
-        if (m_msg_text_list2[i] != 0)
-            m_msg_text_list2[i].reset();
-
-        if (m_agree_msg_text_list[i] != 0)
-            m_agree_msg_text_list[i].reset();
+        m_msg_text_list[i].clear();
+        m_msg_text_list2[i].clear();
     }
 
     m_logout_count = -1;

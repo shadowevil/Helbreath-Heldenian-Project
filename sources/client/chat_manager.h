@@ -2,9 +2,17 @@
 
 #include <cstdint>
 #include <array>
-#include <memory>
+#include <string>
+#include <string_view>
 #include "game_constants.h"
-#include "chat_msg.h"
+
+/// <summary>One line of the chat scroll history: the text and its chat type (colour).</summary>
+/// <tags>chat, history, message</tags>
+struct chat_line
+{
+	std::string text;
+	char type = 0;
+};
 
 class ChatManager
 {
@@ -14,11 +22,11 @@ public:
 	void initialize();
 	void shutdown();
 
-	void add_message(char* msg, char type);
+	void add_message(std::string_view msg, char type);
 	void clear_messages();
-	CMsg* get_message(int index) const;
+	const chat_line* get_message(int index) const;
 
-	void add_whisper_target(const char* name);
+	void add_whisper_target(std::string_view name);
 	void clear_whispers();
 	const char* get_whisper_target_name(int index) const;
 	bool has_whisper_target(int index) const;
@@ -38,11 +46,13 @@ private:
 	ChatManager(const ChatManager&) = delete;
 	ChatManager& operator=(const ChatManager&) = delete;
 
-	// Message scroll list (index 0 = most recent)
-	std::array<std::unique_ptr<CMsg>, game_limits::max_chat_scroll_msgs> m_messages;
+	// Message scroll list (index 0 = most recent); slots [0, m_message_count) are set
+	std::array<chat_line, game_limits::max_chat_scroll_msgs> m_messages;
+	int m_message_count = 0;
 
-	// Whisper target names (index 0 = most recent)
-	std::array<std::unique_ptr<CMsg>, game_limits::max_whisper_msgs> m_whisper_targets;
+	// Whisper target names (index 0 = most recent); slots [0, m_whisper_count) are set
+	std::array<std::string, game_limits::max_whisper_msgs> m_whisper_targets;
+	int m_whisper_count = 0;
 	char m_whisper_index = 0;
 
 	bool m_whisper_enabled = true;

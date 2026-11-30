@@ -1,5 +1,6 @@
 #include "chat_manager.h"
-#include <cstring>
+#include <algorithm>
+#include <utility>
 
 ChatManager& ChatManager::get()
 {
@@ -22,88 +23,60 @@ void ChatManager::shutdown()
 	clear_whispers();
 }
 
-void ChatManager::add_message(char* msg, char type)
+void ChatManager::add_message(std::string_view msg, char type)
 {
-	if (m_messages[game_limits::max_chat_scroll_msgs - 1] != nullptr)
-	{
-		m_messages[game_limits::max_chat_scroll_msgs - 1].reset();
-	}
-	for (int i = game_limits::max_chat_scroll_msgs - 2; i >= 0; i--)
-	{
-		m_messages[i + 1] = std::move(m_messages[i]);
-	}
-	m_messages[0] = std::make_unique<CMsg>(1, msg, type);
+	std::move_backward(m_messages.begin(), m_messages.end() - 1, m_messages.end());
+	m_messages[0] = chat_line{ std::string(msg), type };
+	m_message_count = std::min(m_message_count + 1, game_limits::max_chat_scroll_msgs);
 }
 
 void ChatManager::clear_messages()
 {
-	for (auto& msg : m_messages) msg.reset();
+	m_messages.fill(chat_line{});
+	m_message_count = 0;
 }
 
-CMsg* ChatManager::get_message(int index) const
+const chat_line* ChatManager::get_message(int index) const
 {
-	if (index < 0 || index >= game_limits::max_chat_scroll_msgs) return nullptr;
-	return m_messages[index].get();
+	if (index < 0 || index >= m_message_count) return nullptr;
+	return &m_messages[index];
 }
 
-void ChatManager::add_whisper_target(const char* name)
+void ChatManager::add_whisper_target(std::string_view name)
 {
-	if (m_whisper_targets[game_limits::max_whisper_msgs - 1] != nullptr)
-	{
-		m_whisper_targets[game_limits::max_whisper_msgs - 1].reset();
-	}
-	for (int i = game_limits::max_whisper_msgs - 2; i >= 0; i--)
-	{
-		m_whisper_targets[i + 1] = std::move(m_whisper_targets[i]);
-	}
-	m_whisper_targets[0] = std::make_unique<CMsg>(0, name, 0);
+	std::move_backward(m_whisper_targets.begin(), m_whisper_targets.end() - 1, m_whisper_targets.end());
+	m_whisper_targets[0] = name;
+	m_whisper_count = std::min(m_whisper_count + 1, game_limits::max_whisper_msgs);
 	m_whisper_index = 0;
 }
 
 void ChatManager::clear_whispers()
 {
-	for (auto& msg : m_whisper_targets) msg.reset();
+	m_whisper_targets.fill(std::string{});
+	m_whisper_count = 0;
 }
 
 const char* ChatManager::get_whisper_target_name(int index) const
 {
-	if (index < 0 || index >= game_limits::max_whisper_msgs) return nullptr;
-	if (!m_whisper_targets[index]) return nullptr;
-	return m_whisper_targets[index]->m_pMsg;
+	if (index < 0 || index >= m_whisper_count) return nullptr;
+	return m_whisper_targets[index].c_str();
 }
 
 bool ChatManager::has_whisper_target(int index) const
 {
-	if (index < 0 || index >= game_limits::max_whisper_msgs) return false;
-	return m_whisper_targets[index] != nullptr;
+	return index >= 0 && index < m_whisper_count;
 }
 
 void ChatManager::cycle_whisper_up()
 {
-	int max_index = 0;
-	for (int i = game_limits::max_whisper_msgs - 1; i >= 0; i--)
-	{
-		if (m_whisper_targets[i] != nullptr)
-		{
-			max_index = i;
-			break;
-		}
-	}
+	const int max_index = m_whisper_count > 0 ? m_whisper_count - 1 : 0;
 	m_whisper_index++;
 	if (m_whisper_index > max_index) m_whisper_index = 0;
 }
 
 void ChatManager::cycle_whisper_down()
 {
-	int max_index = 0;
-	for (int i = game_limits::max_whisper_msgs - 1; i >= 0; i--)
-	{
-		if (m_whisper_targets[i] != nullptr)
-		{
-			max_index = i;
-			break;
-		}
-	}
+	const int max_index = m_whisper_count > 0 ? m_whisper_count - 1 : 0;
 	m_whisper_index--;
 	if (m_whisper_index < 0) m_whisper_index = max_index;
 }
