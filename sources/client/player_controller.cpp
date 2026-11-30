@@ -52,8 +52,7 @@ CPlayerController::CPlayerController()
 
 void CPlayerController::reset()
 {
-	m_dest_x = 0;
-	m_dest_y = 0;
+	clear_destination();
 	m_command = 0;
 	m_action.reset();
 	m_prev_move_x = -1;
@@ -712,8 +711,10 @@ namespace hb::client
 					}
 					// A bow's walk-in keeps its target while the button is still down on it, so a click that outlasts its
 					// first frame still stops at range
-					if (game->m_player->m_Controller.stops_in_cast_range() && (game->m_mcx != 0) && (game->m_mcy != 0))
-						game->m_player->m_Controller.set_destination_in_cast_range(game->m_mcx, game->m_mcy);
+					const uint16_t walk_target_id = game->m_player->m_Controller.get_walk_target_id();
+					if (game->m_player->m_Controller.stops_in_cast_range() && (walk_target_id != 0)
+						&& (CursorTarget::GetFocusedObject().m_object_id == walk_target_id))
+						game->m_player->m_Controller.set_destination(game->m_mcx, game->m_mcy, true, walk_target_id);
 					else
 						game->m_player->m_Controller.set_destination(tile_x, tile_y);
 					game->m_player->m_Controller.action().reset_retries();

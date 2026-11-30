@@ -1,7 +1,10 @@
 #pragma once
 #include "dialog_box.h"
+#include <cstdint>
 #include <string>
 #include <string_view>
+
+class CItem;
 
 class DialogBox_NpcActionQuery : public IDialogBox
 {
@@ -29,6 +32,34 @@ private:
 	void DrawMode6_Gail(short sX, short sY);
 
 	void draw_highlighted_text(short sX, short sY, std::string_view text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2);
+
+	/// <summary>True when the mouse is inside the rectangle, in px from the dialog's corner, edges not included.</summary>
+	/// <tags>npc menu, hit test</tags>
+	bool mouse_on_link(int left, int right, int top, int bottom) const;
+	bool click_npc_menu();
+	bool click_give_to_player();
+	bool click_sell_to_shop();
+	bool click_deposit_to_warehouse();
+	bool click_talk_to_npc();
+	bool click_shop_with_sell();
+	bool click_gail();
+	/// <summary>Opens the NPC's dialog (m_item_index is its id) and closes this one.</summary>
+	/// <tags>npc menu, shop</tags>
+	void open_shop();
+	/// <summary>Asks the server to talk to the NPC and shows message in the event list.</summary>
+	/// <tags>npc menu, talk request</tags>
+	void talk_to(std::string_view message);
+	/// <summary>Talks to the NPC the menu stands for; does nothing for a dialog id without a talker.</summary>
+	/// <tags>npc menu, talk request</tags>
+	void talk_to_shop_npc();
+	void talk_to_keeper();
+	void send_give_item(uint16_t command);
+	/// <summary>Sends the give or exchange request when the target is within 4 tiles, else shows too_far; closes the dialog.</summary>
+	/// <tags>give item, exchange, request</tags>
+	void give_to_player(CItem* cfg, uint16_t command, std::string_view too_far);
+	void sell_item(CItem* cfg);
+	void repair_item(CItem* cfg);
+	void deposit_item(CItem* cfg);
 
 public:
 	enum class mode : uint8_t

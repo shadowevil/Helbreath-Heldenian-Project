@@ -135,14 +135,7 @@ static void apply_intent(CGame& game, const intent& intent, short dest_x, short 
 	{
 		action_type = static_cast<uint16_t>(intent.attack_type);
 	}
-	if (intent.stop_in_cast_range)
-	{
-		controller.set_destination_in_cast_range(dest_x, dest_y);
-	}
-	else
-	{
-		controller.set_destination(dest_x, dest_y);
-	}
+	controller.set_destination(dest_x, dest_y, intent.stop_in_cast_range, intent.stop_in_cast_range ? game.m_comm_object_id : uint16_t{0});
 	controller.action().reset_retries(); // a new move or attack command
 	if (intent.plan_turn)
 	{

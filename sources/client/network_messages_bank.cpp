@@ -6,6 +6,7 @@
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_bank.h"
+#include "log.h"
 #include <cstring>
 #include <cstdio>
 #include <format>
@@ -44,6 +45,10 @@ namespace NetworkMessageHandlers {
 			// Update existing bank item in-place (e.g., hero item sex swap)
 			game->m_player->m_bank_list[index]->m_id_num = pkt->item.item_id;
 			apply_item_instance(*game->m_player->m_bank_list[index], pkt->item);
+		}
+		else
+		{
+			hb::logger::warn("Bank deposit: bank slot {} is occupied here, item {} is not shown", index, pkt->item.item_id);
 		}
 	}
 

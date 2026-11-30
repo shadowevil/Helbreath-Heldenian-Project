@@ -695,3 +695,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: item colours are unsigned everywhere and a missing colour id no longer creates one; the last palette sites converted (HH-0458).
 - Client and server: a party holds 8 members, leader included, as 2.20 (HH-0489).
 - Client: the party name list is emptied on create, disband, clear and leaving (HH-0504).
+- Client: NPC query dialog functions split (HH-0410), bow walk-in follow-up (HH-0463), a bank list mismatch is logged (HH-0495), and the login refusal reasons 9 to 11 exist (HH-0372).
