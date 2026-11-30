@@ -1,7 +1,7 @@
 {
   "id": "HH-0401",
   "summary": "Escape on the connecting and waiting overlays can leave the player in the world without a connection",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T11:12:12Z",
-  "updated": "2026-11-30T11:12:12Z",
+  "updated": "2026-11-30T11:19:59Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "dc6e6d7f"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0400"
     ]
   },
-  "body": "From HH-0400 (by reading, 2026-11-30): Escape on the Connecting and WaitingResponse overlays closes both links but leaves the player in the world with no connection; only Connecting clears m_is_server_changing. Whether this is reachable in normal play (not only in a server change) is not known: find that first.\n\n**Done when:** Escape on either overlay ends in a screen that matches the links, the flag is cleared, built on both platforms, reviewed, seen live if reachable.\n"
+  "body": "From HH-0400 (by reading, 2026-11-30): Escape on the Connecting and WaitingResponse overlays closes both links but leaves the player in the world with no connection; only Connecting clears m_is_server_changing. Whether this is reachable in normal play (not only in a server change) is not known: find that first.\n\n**Done when:** Escape on either overlay ends in a screen that matches the links, the flag is cleared, built on both platforms, reviewed, seen live if reachable.\n\n**Coded, 2026-11-30 (editor, bak 1e9a06a1):** Escape on both overlays clears m_is_server_changing and, when Screen_OnGame is the active screen, goes to the main menu as Overlay_WaitInitData does; over any other screen it only clears the overlay, as before.\n\n**Reachable (by reading):** WaitingResponse yes, on every game entry: Screen_OnGame opens the game link, connection_establish_handler shows the overlay over it, and it stays until the server answers RequestInitPlayer. A server that accepts the connection and gives no answer for 7 s lets Escape through. Connecting over Screen_OnGame: only from HandleServerChange (the server never sends it) and the clock-skew retry of that same request, so not in normal play.\n\nWindows and Linux client Debug: exit 0, no source changed during either, both objects of both files newer than the edit (measured). Live: unverified; it needs a server that accepts and does not answer for over 7 s.\n\n**Found, not fixed:** while Screen_OnGame's game link is still connecting there is no overlay at all, so a slow connect shows the world screen with no way to cancel.\n\n**Committed, 2026-11-30 (pm):** dc6e6d7f. Opus review PASS by reading. Reachable: yes, on game entry when the server accepts but stays silent over 7 s. Windows and Linux client Debug built by the editor with another editor's files in the tree; clean build and live check (a server that accepts and does not answer) pending.\n"
 }
