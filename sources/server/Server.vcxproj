@@ -183,6 +183,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="db\player_store.h" />
+    <ClInclude Include="db\text_copy.h" />
     <ClInclude Include="operator_store.h" />
     <ClInclude Include="action_id_server.h" />
     <ClInclude Include="build_item.h" />

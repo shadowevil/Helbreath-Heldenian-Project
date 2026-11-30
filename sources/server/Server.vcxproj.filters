@@ -60,6 +60,9 @@
     <ClInclude Include="db\player_store.h">
       <Filter>Database</Filter>
     </ClInclude>
+    <ClInclude Include="db\text_copy.h">
+      <Filter>Database</Filter>
+    </ClInclude>
     <ClInclude Include="operator_store.h">
       <Filter>Database</Filter>
     </ClInclude>
