@@ -113,8 +113,6 @@ public:
 	DialogBoxManager& get_dialog_box_manager();
 	Screen_OnGame* on_game();
 
-	void connect_to_game_server();
-
 	// --- application overrides ---
 	bool on_initialize() override;
 	bool on_start() override;
@@ -136,9 +134,6 @@ public:
 	std::unique_ptr<hb::client::agent_bridge> m_agent_bridge;
 #endif
 
-	void read_settings();
-	void write_settings();
-
 	/// <summary>Loads the panel kit (sprites/panelkit) and the HUD kit (sprites/hudkit).</summary>
 	/// <tags>panel kit, hud kit, ui, loading</tags>
 	/// <returns>False, logged, when either is missing or bad.</returns>
@@ -150,16 +145,13 @@ public:
 	hb::client::panel_kit& get_panel_kit();
 	hb::client::copyright_notice& get_copyright_notice();   // the front-end screens' copyright lines (HH-0088)
 	hb::client::hud_kit& get_hud_kit();
-	std::string format_comma_number(uint64_t value);
 
 	void on_update();   // Logic update: audio, timers, network, game state
-	void update_alt_enter();   // Alt+Enter: windowed <-> the saved fullscreen mode, on every screen
 	bool m_alt_enter_latched = false;   // the chord is held: its Enter stays hidden from the screens
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
-	void on_log_socket_event();  // dispatches the login link's events from the network thread
 	void on_timer();
 #ifdef DEF_CLAUDE_TESTING
 	// Debug hooks on the EntityUpdates path (HH-0207 T6, HH-0237), driven by the bridge command entity_test.
@@ -182,22 +174,16 @@ public:
 	};
 	entity_test_hooks m_entity_test;
 #endif
-	void game_recv_msg_handler(uint32_t msg_size, char * data);
 	// Routes through the active Screen_OnGame
 	floating_text_manager& get_floating_text();
 	// --- Packet transport API (caller constructs packet, CGame owns the wire) ---
-	bool send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
-
 	template<typename PacketT>
 	bool send_game_packet(const PacketT& pkt, bool encrypt = true)
 	{
-		return send_game_packet_impl(pkt, sizeof(PacketT), encrypt);
+		return hb::client::send_game_packet_impl(this, pkt, sizeof(PacketT), encrypt);
 	}
 
 	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
-	bool check_send_result(int result);
-	void on_game_socket_event();  // dispatches the game link's events from the network thread
-	void dispatch_link_events(ServerType server);
 	void handle_key_down(KeyCode key);
 	// Platform specifics (passed from main, used in on_initialize)
 	hb::shared::types::NativeInstance m_native_instance;

@@ -1,4 +1,6 @@
 #include "config_manager.h"
+#include "audio_manager.h"
+#include "game.h"
 #include "global_def.h"
 #include "json.hpp"
 #include "minimap.h"
@@ -694,5 +696,55 @@ void config_manager::set_minimap_zoom_level(int level)
 		m_minimap_zoom_level = level;
 		m_dirty = true;
 		save();
+	}
+}
+
+namespace hb::client
+{
+	void read_settings(CGame* game)
+	{
+		config_manager::get().initialize();
+		config_manager::get().load();
+
+		game->m_magic_short_cut = config_manager::get().get_magic_shortcut();
+		game->m_recent_short_cut = config_manager::get().get_recent_shortcut();
+		for (int i = 0; i < 5; i++)
+		{
+			game->m_short_cut[i] = config_manager::get().get_shortcut(i);
+		}
+		game->m_short_cut[5] = -1; // 6th slot unused
+
+		audio_manager::get().set_master_volume(config_manager::get().get_master_volume());
+		audio_manager::get().set_sound_volume(config_manager::get().get_sound_volume());
+		audio_manager::get().set_music_volume(config_manager::get().get_music_volume());
+		audio_manager::get().set_ambient_volume(config_manager::get().get_ambient_volume());
+		audio_manager::get().set_ui_volume(config_manager::get().get_ui_volume());
+		audio_manager::get().set_master_enabled(config_manager::get().is_master_enabled());
+		audio_manager::get().set_sound_enabled(config_manager::get().is_sound_enabled());
+		audio_manager::get().set_music_enabled(config_manager::get().is_music_enabled());
+		audio_manager::get().set_ambient_enabled(config_manager::get().is_ambient_enabled());
+		audio_manager::get().set_ui_enabled(config_manager::get().is_ui_enabled());
+	}
+
+	void write_settings(CGame* game)
+	{
+		config_manager::get().set_magic_shortcut(game->m_magic_short_cut);
+		for (int i = 0; i < 5; i++)
+		{
+			config_manager::get().set_shortcut(i, game->m_short_cut[i]);
+		}
+
+		config_manager::get().set_master_volume(audio_manager::get().get_master_volume());
+		config_manager::get().set_sound_volume(audio_manager::get().get_sound_volume());
+		config_manager::get().set_music_volume(audio_manager::get().get_music_volume());
+		config_manager::get().set_ambient_volume(audio_manager::get().get_ambient_volume());
+		config_manager::get().set_ui_volume(audio_manager::get().get_ui_volume());
+		config_manager::get().set_master_enabled(audio_manager::get().is_master_enabled());
+		config_manager::get().set_sound_enabled(audio_manager::get().is_sound_enabled());
+		config_manager::get().set_music_enabled(audio_manager::get().is_music_enabled());
+		config_manager::get().set_ambient_enabled(audio_manager::get().is_ambient_enabled());
+		config_manager::get().set_ui_enabled(audio_manager::get().is_ui_enabled());
+
+		config_manager::get().save();
 	}
 }

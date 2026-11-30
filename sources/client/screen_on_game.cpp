@@ -5,6 +5,7 @@
 #include "build_flags.h"
 #include "player.h"
 #include "game.h"
+#include "net_link.h"
 #include "client_items.h"
 #include "client_npc_config.h"
 #include "event_list_manager.h"
@@ -233,7 +234,7 @@ void Screen_OnGame::on_initialize()
 
     // Connect to the game server. The player and dialog boxes are ready to
     // handle any responses the server sends back.
-    m_game->connect_to_game_server();
+    hb::client::connect_to_game_server(m_game);
 }
 
 void Screen_OnGame::on_uninitialize()
@@ -515,7 +516,7 @@ void Screen_OnGame::on_update()
     }
     if (m_logout_count == 0) {
         m_logout_count = -1;
-        m_game->write_settings();
+        hb::client::write_settings(m_game);
         m_game->game_link().close();
         audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
         audio_manager::get().stop_sound(sound_type::effect, 38);

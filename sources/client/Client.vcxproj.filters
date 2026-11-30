@@ -776,6 +776,12 @@
     <ClInclude Include="screenshot.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="window_state.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="number_format.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="client_items.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -1318,6 +1324,12 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="screenshot.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="window_state.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="number_format.cpp">
       <Filter>Core</Filter>
     </ClCompile>
     <ClCompile Include="client_items.cpp">

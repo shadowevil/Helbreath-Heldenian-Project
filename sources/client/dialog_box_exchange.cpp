@@ -4,6 +4,7 @@
 #include "dialog_box_item_drop_amount.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "number_format.h"
 #include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -202,7 +203,7 @@ void DialogBox_Exchange::draw_item_info(short sX, short sY, short size_x, short 
 
 		if (m_slots[item_index].v3 != 1) {
 			if (m_slots[item_index].v3 > 1) {
-				txt2 = m_game->format_comma_number(m_slots[item_index].v3);
+				txt2 = hb::client::format_comma_number(m_slots[item_index].v3);
 			}
 			else {
 				txt2 = std::format(DRAW_DIALOGBOX_EXCHANGE2, m_slots[item_index].v3);

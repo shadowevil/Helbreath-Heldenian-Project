@@ -1,11 +1,18 @@
 // net_link.cpp: the client's network thread and its server links (HH-0150). Design notes: net_link.h.
 
 #include "net_link.h"
+#include "agent_journal.h"
 #include "common_types.h"
+#include "game.h"
+#include "game_timer.h"
+#include "login_session.h"
+#include "network_message_manager.h"
+#include "window.h"
 #include "net_constants.h"
 #include "log.h"
 #include <chrono>
 #include <exception>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <utility>
@@ -543,6 +550,110 @@ void net_service::post_resume(std::shared_ptr<net_connection> connection)
 	{
 		connection->resume_read();
 	});
+}
+
+/// <summary>Dispatches what the network thread has read for one link, in arrival order, within a budget per update.</summary>
+/// <tags>network, packet, connection, network thread</tags>
+/// <remarks>HH-0150. Connected runs connection_establish_handler, a packet its message handler, and closed (an error
+/// or the server hanging up) loses the connection. Stops once a handler closes or replaces the link, since the events
+/// still queued then belong to no live connection.</remarks>
+static void dispatch_link_events(CGame* game, ServerType server)
+{
+	constexpr int max_packets_per_update = 120;
+	constexpr uint32_t max_time_ms = 3;
+
+	const bool is_game = (server == ServerType::Game);
+	hb::client::net_link& link = is_game ? game->game_link() : game->login_link();
+	const uint32_t generation = link.generation();
+	const uint32_t start_time = GameClock::get_time_ms();
+	int processed = 0;
+
+	hb::client::net_event event;
+	while (link.generation() == generation && processed < max_packets_per_update
+		&& GameClock::get_time_ms() - start_time <= max_time_ms && link.pop(event))
+	{
+		switch (event.type)
+		{
+		case hb::client::net_event::kind::connected:
+			NetworkMessageHandlers::connection_establish_handler(game, static_cast<char>(server));
+			break;
+
+		case hb::client::net_event::kind::closed:
+			if (event.code == sock::Event::SocketClosed)
+			{
+				hb::logger::log("{} server closed the connection", is_game ? "Game" : "Login");
+			}
+			else
+			{
+				hb::logger::error("{} socket error: event {}, os error {}", is_game ? "Game" : "Login", event.code, event.os_error);
+			}
+			game->change_game_mode(GameMode::ConnectionLost);
+			link.close();
+			return;
+
+		case hb::client::net_event::kind::packet:
+		{
+			game->m_last_net_recv_time = event.recv_time_ms;   // when it arrived, not now: ping and time sync read it
+			char* data = reinterpret_cast<char*>(event.packet.data.data());
+			const auto size = static_cast<uint32_t>(event.packet.size());
+			if (is_game)
+			{
+				game->m_time = GameClock::get_time_ms();
+				NetworkMessageHandlers::game_recv_msg_handler(game, size, data);
+			}
+			else
+			{
+				hb::client::log_recv_msg_handler(game, data, size);
+			}
+			processed++;
+			break;
+		}
+		}
+	}
+}
+
+void on_game_socket_event(CGame* game)
+{
+	dispatch_link_events(game, ServerType::Game);
+}
+
+void on_log_socket_event(CGame* game)
+{
+	dispatch_link_events(game, ServerType::Log);
+}
+
+bool check_send_result(CGame* game, int result)
+{
+	switch (result) {
+	case sock::Event::SocketClosed:
+	case sock::Event::SocketError:
+	case sock::Event::QueueFull:
+		game->change_game_mode(GameMode::ConnectionLost);
+		game->game_link().close();
+		return false;
+
+	case sock::Event::CriticalError:
+		game->game_link().close();
+		hb::shared::render::Window::close();
+		return false;
+	}
+	return true;
+}
+
+bool send_game_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t size, bool encrypt)
+{
+	if (!game->game_link().is_open()) return false;
+	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
+	int result = game->game_link().send(reinterpret_cast<const char*>(&pkt), size, static_cast<char>(key));
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_note_packet("packet_out", "game", &pkt, size);
+#endif
+	return check_send_result(game, result);
+}
+
+void connect_to_game_server(CGame* game)
+{
+	game->game_link().open(game->m_log_server_addr, game->m_game_server_port);
 }
 
 } // namespace hb::client

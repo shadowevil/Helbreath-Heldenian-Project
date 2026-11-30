@@ -3,6 +3,7 @@
 #include "cursor_target.h"
 #include "player.h"
 #include "game.h"
+#include "net_link.h"
 #include "panel_kit.h"
 #include "event_list_manager.h"
 #include "game_fonts.h"
@@ -739,7 +740,7 @@ void IDialogBox::add_event_list(std::string_view txt, char color, bool dup_allow
 
 bool IDialogBox::send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt)
 {
-	return m_game->send_game_packet_impl(pkt, size, encrypt);
+	return hb::client::send_game_packet_impl(m_game, pkt, size, encrypt);
 }
 
 void IDialogBox::set_default_rect(short sX, short sY, short size_x, short size_y)

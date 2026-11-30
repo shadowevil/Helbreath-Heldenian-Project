@@ -4,6 +4,7 @@
 #ifdef DEF_CLAUDE_TESTING
 
 #include "game.h"
+#include "net_link.h"
 #include "action/action_controller.h"
 #include "entity_updates.h"
 #include "magic_casting_system.h"
@@ -3760,7 +3761,7 @@ namespace hb::client
 					const auto pkt = hb::net::make_cast_magic(
 						static_cast<int16_t>(target_x), static_cast<int16_t>(target_y), static_cast<int16_t>(magic),
 						static_cast<uint16_t>(target_id));
-					active_game.send_game_packet_impl(pkt, sizeof(pkt) - 1, false);
+					hb::client::send_game_packet_impl(&active_game, pkt, sizeof(pkt) - 1, false);
 				}
 				else
 				{
@@ -3876,7 +3877,7 @@ namespace hb::client
 				// a step one byte short of PacketCommandMotion: refused before the server reads it, so no seq is taken
 				const auto pkt = hb::net::make_motion(run ? hb::shared::action::Type::Run : hb::shared::action::Type::Move,
 					0, player.m_player_x, player.m_player_y, static_cast<uint8_t>(move_dir));
-				active_game.send_game_packet_impl(pkt, sizeof(pkt) - 1);
+				hb::client::send_game_packet_impl(&active_game, pkt, sizeof(pkt) - 1);
 				result["sent_bytes"] = static_cast<int>(sizeof(pkt)) - 1;
 			}
 			else

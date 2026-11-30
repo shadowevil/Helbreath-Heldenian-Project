@@ -2,6 +2,7 @@
 #include "config_manager.h"
 #include "cursor_target.h"
 #include "game.h"
+#include "number_format.h"
 #include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -358,8 +359,8 @@ void DialogBox_Character::on_draw()
 	};
 
 	put_value(hb::client::character_dialog::row_id::level, std::format("{}", player().m_level));
-	put_value(hb::client::character_dialog::row_id::exp, m_game->format_comma_number(player().m_exp));
-	put_value(hb::client::character_dialog::row_id::next_exp, m_game->format_comma_number(hb::client::get_level_exp(m_game, player().m_level + 1)));
+	put_value(hb::client::character_dialog::row_id::exp, hb::client::format_comma_number(player().m_exp));
+	put_value(hb::client::character_dialog::row_id::next_exp, hb::client::format_comma_number(hb::client::get_level_exp(m_game, player().m_level + 1)));
 
 	int max_hp = hb::shared::calc::max_hp(m_game->m_formula_engine,
 		hb::shared::calc::vit{(double)player().m_vit}, hb::shared::calc::level{(double)player().m_level},

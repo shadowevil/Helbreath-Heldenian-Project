@@ -1,8 +1,7 @@
 #include "game.h"
-#include "client_items.h"
+#include "net_link.h"
+#include "window_state.h"
 #include "entity_updates.h"
-#include "client_magic.h"
-#include "client_npc_config.h"
 #include "dialog_text_content.h"
 #include "game_constants.h"
 #include "common_types.h"
@@ -43,13 +42,8 @@
 #include "item_name_formatter.h"
 #include "combat_system.h"
 #include "inventory_manager.h"
-#include "map_names.h"
 #include "screenshot.h"
 #include "sprite_residency.h"
-#include "network_message_manager.h"
-#include "client_skills.h"
-#include "config_sync.h"
-#include "login_session.h"
 #include "magic_casting_system.h"
 #include "build_item_manager.h"
 #include "shop_manager.h"
@@ -85,14 +79,11 @@
 #include "overlay_connection_lost.h"
 #include "overlay_wait_init_data.h"
 
-// Dialog boxes
-#include "dialog_box_sys_menu.h"
 #include "agent_bridge.h"
 #include "agent_journal.h"
 #include "client_log_observer.h"
 
 using namespace hb::shared::net;
-namespace sock = hb::shared::net::socket;
 using namespace hb::shared::action;
 using namespace hb::shared::direction;
 
@@ -100,59 +91,12 @@ using namespace hb::shared::item;
 using namespace hb::client::config;
 using namespace hb::client::sprite_id;
 
-void CGame::read_settings()
-{
-	config_manager::get().initialize();
-	config_manager::get().load();
-
-	m_magic_short_cut = config_manager::get().get_magic_shortcut();
-	m_recent_short_cut = config_manager::get().get_recent_shortcut();
-	for (int i = 0; i < 5; i++)
-	{
-		m_short_cut[i] = config_manager::get().get_shortcut(i);
-	}
-	m_short_cut[5] = -1; // 6th slot unused
-
-	audio_manager::get().set_master_volume(config_manager::get().get_master_volume());
-	audio_manager::get().set_sound_volume(config_manager::get().get_sound_volume());
-	audio_manager::get().set_music_volume(config_manager::get().get_music_volume());
-	audio_manager::get().set_ambient_volume(config_manager::get().get_ambient_volume());
-	audio_manager::get().set_ui_volume(config_manager::get().get_ui_volume());
-	audio_manager::get().set_master_enabled(config_manager::get().is_master_enabled());
-	audio_manager::get().set_sound_enabled(config_manager::get().is_sound_enabled());
-	audio_manager::get().set_music_enabled(config_manager::get().is_music_enabled());
-	audio_manager::get().set_ambient_enabled(config_manager::get().is_ambient_enabled());
-	audio_manager::get().set_ui_enabled(config_manager::get().is_ui_enabled());
-}
-
-void CGame::write_settings()
-{
-	config_manager::get().set_magic_shortcut(m_magic_short_cut);
-	for (int i = 0; i < 5; i++)
-	{
-		config_manager::get().set_shortcut(i, m_short_cut[i]);
-	}
-
-	config_manager::get().set_master_volume(audio_manager::get().get_master_volume());
-	config_manager::get().set_sound_volume(audio_manager::get().get_sound_volume());
-	config_manager::get().set_music_volume(audio_manager::get().get_music_volume());
-	config_manager::get().set_ambient_volume(audio_manager::get().get_ambient_volume());
-	config_manager::get().set_ui_volume(audio_manager::get().get_ui_volume());
-	config_manager::get().set_master_enabled(audio_manager::get().is_master_enabled());
-	config_manager::get().set_sound_enabled(audio_manager::get().is_sound_enabled());
-	config_manager::get().set_music_enabled(audio_manager::get().is_music_enabled());
-	config_manager::get().set_ambient_enabled(audio_manager::get().is_ambient_enabled());
-	config_manager::get().set_ui_enabled(audio_manager::get().is_ui_enabled());
-
-	config_manager::get().save();
-}
-
 CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resource_id)
 	: m_native_instance(native_instance)
 	, m_icon_resource_id(icon_resource_id)
 {
 	m_Renderer = nullptr;
-	read_settings();
+	hb::client::read_settings(this);
 
 	m_max_stats = 0;
 	m_max_level = hb::shared::limits::PlayerMaxLevel;
@@ -367,7 +311,7 @@ void CGame::on_uninitialize()
 	m_agent_bridge.reset(); // closes the listener before the game it reads is torn down
 	hb::logger::set_observer(nullptr, nullptr); // the journal and the logger outlive CGame: stop observing before teardown
 #endif
-	write_settings();
+	hb::client::write_settings(this);
 	change_game_mode(GameMode::Null);
 	m_net.shutdown();   // close both links (their queued sends flushed) and join the network thread
 
@@ -522,7 +466,6 @@ bool CGame::on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 }
 
 
-
 /// <summary>Logic update, run every iteration and decoupled from the frame rate: audio, timers, network and game state transitions.</summary>
 /// <tags>update, loop, network, timers</tags>
 void CGame::on_update()
@@ -544,8 +487,8 @@ void CGame::on_update()
 	if (m_game_timer.check_and_reset()) {
 		on_timer();
 	}
-	on_game_socket_event();
-	on_log_socket_event();
+	hb::client::on_game_socket_event(this);
+	hb::client::on_log_socket_event(this);
 
 	GameModeManager::update();
 
@@ -553,69 +496,11 @@ void CGame::on_update()
 
 	hb::client::update_holiday_tiles(this);
 
-	update_alt_enter();
+	hb::client::update_alt_enter(this);
 	FrameTiming::begin_profile(ProfileStage::update);
 	GameModeManager::update_screens();
 	FrameTiming::end_profile(ProfileStage::update);
 
-}
-
-/// <summary>Alt+Enter flips windowed to the last fullscreen mode (borderless when none).</summary>
-/// <tags>window, fullscreen, alt enter, display mode</tags>
-/// <remarks>The player's own act, so nothing is kept-or-reverted: the result is saved at once. Not while the system
-/// menu's keep-or-revert popup asks. The Enter is hidden from the screens until it is released so it opens no chat
-/// and submits no form.</remarks>
-void CGame::update_alt_enter()
-{
-	namespace render = hb::shared::render;
-	auto* input = hb::shared::input::get();
-	auto* window = render::Window::get();
-	if (!input || !window)
-		return;
-
-	if (m_alt_enter_latched)
-	{
-		if (!input->is_key_down(KeyCode::Enter))
-		{
-			m_alt_enter_latched = false;
-			GameModeManager::set_input_swallowed(false);
-		}
-		return;
-	}
-	if (!input->is_key_pressed(KeyCode::Enter) || !input->is_alt_down())
-		return;
-
-	m_alt_enter_latched = true;
-	GameModeManager::set_input_swallowed(true);
-
-	// the dialog boxes live in the in-game screen only
-	auto* game_screen = GameModeManager::get_active_screen_as<Screen_OnGame>();
-	const auto* sys_menu = game_screen ? game_screen->get_dialog_box_manager().get_dialog_as<DialogBox_SysMenu>(DialogBoxId::SystemMenu) : nullptr;
-	if (sys_menu && sys_menu->is_display_confirm_active())
-		return;
-
-	const render::display_settings saved = config_manager::get().get_display_settings();
-	render::display_settings request = window->get_display_settings();
-	if (render::is_fullscreen(request.mode))
-	{
-		request.mode = render::window_mode::windowed;
-	}
-	else
-	{
-		request.mode = config_manager::get().get_last_fullscreen_mode();
-		if (!window->is_window_mode_supported(request.mode))
-			request.mode = render::window_mode::borderless_fullscreen;
-	}
-	// the saved size is the one a windowed or exclusive window opens at
-	request.width = saved.width;
-	request.height = saved.height;
-	window->apply_display_settings(request);
-	input->set_window_active(true);
-
-	render::display_settings effective = window->get_display_settings();
-	effective.width = saved.width;
-	effective.height = saved.height;
-	config_manager::get().set_display_settings(effective);
 }
 
 /// <summary>Draws one frame: clears the backbuffer, draws the screens, the fade overlays and the cursor, takes any pending screenshot and presents.</summary>
@@ -690,106 +575,6 @@ void CGame::on_render()
 }
 
 
-void CGame::on_game_socket_event()
-{
-	dispatch_link_events(ServerType::Game);
-}
-
-void CGame::on_log_socket_event()
-{
-	dispatch_link_events(ServerType::Log);
-}
-
-/// <summary>Dispatches what the network thread has read for one link, in arrival order, within a budget per update.</summary>
-/// <tags>network, packet, connection, network thread</tags>
-/// <remarks>HH-0150. Connected runs connection_establish_handler, a packet its message handler, and closed (an error
-/// or the server hanging up) loses the connection. Stops once a handler closes or replaces the link, since the events
-/// still queued then belong to no live connection.</remarks>
-void CGame::dispatch_link_events(ServerType server)
-{
-	constexpr int max_packets_per_update = 120;
-	constexpr uint32_t max_time_ms = 3;
-
-	const bool is_game = (server == ServerType::Game);
-	hb::client::net_link& link = is_game ? game_link() : login_link();
-	const uint32_t generation = link.generation();
-	const uint32_t start_time = GameClock::get_time_ms();
-	int processed = 0;
-
-	hb::client::net_event event;
-	while (link.generation() == generation && processed < max_packets_per_update
-		&& GameClock::get_time_ms() - start_time <= max_time_ms && link.pop(event))
-	{
-		switch (event.type)
-		{
-		case hb::client::net_event::kind::connected:
-			NetworkMessageHandlers::connection_establish_handler(this, static_cast<char>(server));
-			break;
-
-		case hb::client::net_event::kind::closed:
-			if (event.code == sock::Event::SocketClosed)
-			{
-				hb::logger::log("{} server closed the connection", is_game ? "Game" : "Login");
-			}
-			else
-			{
-				hb::logger::error("{} socket error: event {}, os error {}", is_game ? "Game" : "Login", event.code, event.os_error);
-			}
-			change_game_mode(GameMode::ConnectionLost);
-			link.close();
-			return;
-
-		case hb::client::net_event::kind::packet:
-		{
-			m_last_net_recv_time = event.recv_time_ms;   // when it arrived, not now: ping and time sync read it
-			char* data = reinterpret_cast<char*>(event.packet.data.data());
-			const auto size = static_cast<uint32_t>(event.packet.size());
-			if (is_game)
-			{
-				m_time = GameClock::get_time_ms();
-				game_recv_msg_handler(size, data);
-			}
-			else
-			{
-				hb::client::log_recv_msg_handler(this, data, size);
-			}
-			processed++;
-			break;
-		}
-		}
-	}
-}
-
-
-bool CGame::check_send_result(int result)
-{
-	switch (result) {
-	case sock::Event::SocketClosed:
-	case sock::Event::SocketError:
-	case sock::Event::QueueFull:
-		change_game_mode(GameMode::ConnectionLost);
-		game_link().close();
-		return false;
-
-	case sock::Event::CriticalError:
-		game_link().close();
-		hb::shared::render::Window::close();
-		return false;
-	}
-	return true;
-}
-
-bool CGame::send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt)
-{
-	if (!game_link().is_open()) return false;
-	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
-	int result = game_link().send(reinterpret_cast<const char*>(&pkt), size, static_cast<char>(key));
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_out", "game", &pkt, size);
-#endif
-	return check_send_result(result);
-}
-
 bool CGame::send_game_packet_raw(const char* data, uint32_t size, bool encrypt)
 {
 	if (!game_link().is_open()) return false;
@@ -798,326 +583,9 @@ bool CGame::send_game_packet_raw(const char* data, uint32_t size, bool encrypt)
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_note_packet("packet_out", "game", data, size);
 #endif
-	return check_send_result(result);
+	return hb::client::check_send_result(this, result);
 }
 
-
-void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
-{
-	// A message shorter than its header (an empty body included) is ignored (HH-0210).
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;
-	m_last_net_msg_id = header->msg_id;
-	m_last_net_msg_time = GameClock::get_time_ms();
-	m_last_net_msg_size = msg_size;
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_in", "game", data, msg_size);
-#endif
-
-	IGameScreen* screen = GameModeManager::get_active_screen();
-	if (screen && screen->on_game_msg(header->msg_id, header->msg_type, data, msg_size))
-		return;
-
-	switch (header->msg_id) {
-	case MSGID_RESPONSE_CONFIGCACHESTATUS:
-	{
-		const auto* cachePkt = hb::net::PacketCast<hb::net::PacketResponseConfigCacheStatus>(data, msg_size);
-		if (!cachePkt) break;
-
-		struct ReplayCtx { CGame* game; };
-		ReplayCtx ctx{ this };
-		bool need_items = false, need_magic = false, need_skills = false, need_npcs = false;
-
-		// Entries left from a previous login would make the replay verification report false positives
-		for (auto& item : m_item_config_list) item.reset();
-		for (auto& magic : m_magic_cfg_list) magic.reset();
-		for (auto& skill : m_skill_cfg_list) skill.reset();
-
-		if (cachePkt->itemCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Items,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_item_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_items = false;
-			if (replay_ok) {
-				for (int i = 1; i < 5000; i++) { if (m_item_config_list[i]) { has_items = true; break; } }
-			}
-			if (replay_ok && has_items) {
-				m_config_retry[0] = ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Items);
-				m_config_retry[0] = ConfigRetryLevel::ServerRequested;
-				need_items = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Items);
-			m_config_retry[0] = ConfigRetryLevel::ServerRequested;
-			need_items = true;
-		}
-
-		if (cachePkt->magicCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Magic,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_magic_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_magic = false;
-			if (replay_ok) {
-				for (int i = 0; i < hb::shared::limits::MaxMagicType; i++) { if (m_magic_cfg_list[i]) { has_magic = true; break; } }
-			}
-			if (replay_ok && has_magic) {
-				m_config_retry[1] = ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Magic);
-				m_config_retry[1] = ConfigRetryLevel::ServerRequested;
-				need_magic = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Magic);
-			m_config_retry[1] = ConfigRetryLevel::ServerRequested;
-			need_magic = true;
-		}
-
-		if (cachePkt->skillCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Skills,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_skill_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_skills = false;
-			if (replay_ok) {
-				for (int i = 0; i < hb::shared::limits::MaxSkillType; i++) { if (m_skill_cfg_list[i]) { has_skills = true; break; } }
-			}
-			if (replay_ok && has_skills) {
-				m_config_retry[2] = ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Skills);
-				m_config_retry[2] = ConfigRetryLevel::ServerRequested;
-				need_skills = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Skills);
-			m_config_retry[2] = ConfigRetryLevel::ServerRequested;
-			need_skills = true;
-		}
-
-		if (cachePkt->npcCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Npcs,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_npc_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			bool has_npcs = false;
-			if (replay_ok) {
-				for (int i = 0; i < hb::shared::limits::MaxNpcConfigs; i++) { if (m_npc_config_list[i].valid) { has_npcs = true; break; } }
-			}
-			if (replay_ok && has_npcs) {
-				m_config_retry[3] = ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Npcs);
-				m_config_retry[3] = ConfigRetryLevel::ServerRequested;
-				need_npcs = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Npcs);
-			m_config_retry[3] = ConfigRetryLevel::ServerRequested;
-			need_npcs = true;
-		}
-
-		bool need_maps = false;
-		m_map_display_names.clear();
-		if (cachePkt->mapCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Maps,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::map_names::cache_process_map_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (replay_ok && !m_map_display_names.empty()) {
-				m_config_retry[4] = ConfigRetryLevel::None;
-			}
-			else {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::Maps);
-				m_config_retry[4] = ConfigRetryLevel::ServerRequested;
-				need_maps = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Maps);
-			m_config_retry[4] = ConfigRetryLevel::ServerRequested;
-			need_maps = true;
-		}
-
-		bool need_balance = false;
-		if (cachePkt->balanceCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::BalanceConfig,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_balance_config(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (!replay_ok || m_formula_engine.formula_count() == 0) {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
-				need_balance = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
-			need_balance = true;
-		}
-
-		bool need_color_palette = false;
-		if (cachePkt->colorPaletteCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::ColorPalette,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_color_palette(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (!replay_ok || !m_color_palette_loaded) {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
-				need_color_palette = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
-			need_color_palette = true;
-		}
-
-		bool need_attribute_types = false;
-		if (cachePkt->attributeTypeCacheValid) {
-			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::AttributeTypes,
-				[](char* p, uint32_t s, void* c) -> bool {
-					return hb::client::cache_process_attribute_types(static_cast<ReplayCtx*>(c)->game, p, s);
-				}, &ctx);
-			if (!replay_ok || !m_attribute_types_loaded) {
-				LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
-				need_attribute_types = true;
-			}
-		}
-		else {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
-			need_attribute_types = true;
-		}
-
-		if (need_items || need_magic || need_skills || need_npcs || need_maps || need_balance || need_color_palette || need_attribute_types) {
-			hb::client::request_configs_from_server(this, need_items, need_magic, need_skills, need_npcs, need_maps, need_balance, need_color_palette, need_attribute_types);
-			m_config_request_time = GameClock::get_time_ms();
-		}
-		else {
-			m_configs_ready = true;
-			if (m_init_data_ready) {
-				GameModeManager::clear_overlay();
-			}
-		}
-	}
-	break;
-
-	case MsgId::NotifyConfigReload:
-	{
-		const auto* reloadPkt = hb::net::PacketCast<hb::net::PacketNotifyConfigReload>(data, msg_size);
-		if (!reloadPkt) break;
-
-		if (reloadPkt->reloadItems)
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Items);
-		if (reloadPkt->reloadMagic)
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Magic);
-		if (reloadPkt->reloadSkills)
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Skills);
-		if (reloadPkt->reloadNpcs) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Npcs);
-			m_npc_config_list.fill({});
-			m_npc_configs_received = 0;
-		}
-		if (reloadPkt->reloadMaps) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::Maps);
-			m_map_display_names.clear();
-		}
-		if (reloadPkt->reloadBalance) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::BalanceConfig);
-			m_formula_engine.clear();
-		}
-		if (reloadPkt->reloadColorPalette) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::ColorPalette);
-			m_color_palette_loaded = false;
-		}
-		if (reloadPkt->reloadAttributeTypes) {
-			LocalCacheManager::get().reset_accumulator(ConfigCacheType::AttributeTypes);
-			m_attribute_types_loaded = false;
-		}
-
-		hb::client::set_top_msg(this, "Administration kicked off a config reload, some lag may occur.", 5);
-	}
-	break;
-
-	case MsgId::ItemConfigContents:
-		hb::client::cache_process_item_config(this, data, msg_size);
-		m_config_retry[0] = ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(this);
-		break;
-	case MsgId::MagicConfigContents:
-		hb::client::cache_process_magic_config(this, data, msg_size);
-		m_config_retry[1] = ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(this);
-		break;
-	case MsgId::SkillConfigContents:
-		hb::client::cache_process_skill_config(this, data, msg_size);
-		m_config_retry[2] = ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(this);
-		break;
-	case MsgId::NpcConfigContents:
-		hb::client::cache_process_npc_config(this, data, msg_size);
-		m_config_retry[3] = ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(this);
-		break;
-	case MsgId::MapConfigContents:
-		hb::client::map_names::cache_process_map_config(this, data, msg_size);
-		m_config_retry[4] = ConfigRetryLevel::None;
-		hb::client::check_configs_ready_and_enter_game(this);
-		break;
-	case MsgId::BalanceConfigContents:
-		hb::client::cache_process_balance_config(this, data, msg_size);
-		break;
-	case MsgId::ColorPaletteConfigContents:
-		hb::client::cache_process_color_palette(this, data, msg_size);
-		hb::client::check_configs_ready_and_enter_game(this);
-		break;
-	case MsgId::AttributeTypeConfigContents:
-		hb::client::cache_process_attribute_types(this, data, msg_size);
-		break;
-	case MsgId::ResponseInitPlayer:
-		NetworkMessageHandlers::init_player_response_handler(this, data, msg_size);
-		break;
-
-	case MsgId::ResponseInitData:
-		NetworkMessageHandlers::init_data_response_handler(this, data, msg_size);
-		break;
-
-	case MsgId::CommandCheckConnection:
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCheckConnection>(data, msg_size);
-		if (!pkt) return;
-		uint32_t recv_time = m_last_net_recv_time;   // this packet's arrival, stamped on the network thread
-		if (recv_time == 0) recv_time = GameClock::get_time_ms();
-		if (recv_time >= pkt->time_ms)
-		{
-			m_latency_ms = static_cast<int>(recv_time - pkt->time_ms);
-		}
-	}
-	break;
-
-	case MsgId::ResponseServerTime:
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseServerTime>(data, msg_size);
-		if (!pkt) return;
-		uint32_t recv_time = m_last_net_recv_time;   // the same receive stamp the ping uses
-		if (recv_time == 0) recv_time = GameClock::get_time_ms();
-		const uint32_t sent_time = pkt->token;
-		const uint64_t server_unix_ms = pkt->server_unix_ms;
-		m_server_clock.on_sample(server_unix_ms, sent_time, recv_time);
-	}
-	break;
-	}
-}
 
 void CGame::on_timer()
 {
@@ -1363,29 +831,6 @@ floating_text_manager& CGame::get_floating_text()
 {
 	auto* screen = get_active_screen_as<Screen_OnGame>();
 	return screen->get_floating_text();
-}
-
-void CGame::connect_to_game_server()
-{
-	game_link().open(m_log_server_addr, m_game_server_port);
-}
-
-std::string CGame::format_comma_number(uint64_t value)
-{
-	auto numStr = std::format("{}", value);
-#ifdef DEF_COMMA_GOLD
-	std::string result;
-	int len = static_cast<int>(numStr.length());
-	for (int i = 0; i < len; i++)
-	{
-		if (i > 0 && (len - i) % 3 == 0)
-			result += ',';
-		result += numStr[i];
-	}
-	return result;
-#else
-	return numStr;
-#endif
 }
 
 void CGame::handle_key_up(KeyCode _key)

@@ -28,6 +28,10 @@
 #include <thread>
 #include <vector>
 
+class CGame;
+
+namespace hb::net { struct packet_base; }
+
 namespace hb::client
 {
 
@@ -143,5 +147,25 @@ private:
 	bool m_death_logged = false;    // main thread
 	bool m_stopped = false;         // main thread
 };
+
+/// <summary>Dispatches the game link's events from the network thread.</summary>
+/// <tags>network, game server, network thread</tags>
+void on_game_socket_event(CGame* game);
+
+/// <summary>Dispatches the login link's events from the network thread.</summary>
+/// <tags>network, login server, network thread</tags>
+void on_log_socket_event(CGame* game);
+
+/// <summary>Returns whether a send on the game link went out; otherwise closes the link, and loses the connection or, on a critical error, closes the window.</summary>
+/// <tags>network, send, connection lost</tags>
+bool check_send_result(CGame* game, int result);
+
+/// <summary>Sends a packet on the game link, under a random key when encrypt is set. False when the link is closed or the send failed.</summary>
+/// <tags>network, send, packet</tags>
+bool send_game_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
+
+/// <summary>Opens the game link to the server address and port the login gave.</summary>
+/// <tags>network, connection, game server</tags>
+void connect_to_game_server(CGame* game);
 
 } // namespace hb::client

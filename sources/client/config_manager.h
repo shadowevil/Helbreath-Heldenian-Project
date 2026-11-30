@@ -3,6 +3,8 @@
 #include "display_settings.h"
 #include <cstdint>
 
+class CGame;
+
 static const int MAX_SHORTCUTS = 5;
 static const int MAX_MAGIC_SLOT = 100;
 static const int MAX_SHORTCUT_SLOT = 200;
@@ -179,3 +181,14 @@ private:
 	bool m_load_failed = false;      // the file existed but did not parse
 	bool m_backup_pending = false;   // copy it to <file>.bak before the first save overwrites it
 };
+
+namespace hb::client
+{
+	/// <summary>Loads settings.json and applies its shortcuts and audio settings to the game.</summary>
+	/// <tags>settings, shortcuts, audio, startup</tags>
+	void read_settings(CGame* game);
+
+	/// <summary>Takes the game's shortcuts and audio settings into the settings and saves settings.json.</summary>
+	/// <tags>settings, shortcuts, audio, save</tags>
+	void write_settings(CGame* game);
+}

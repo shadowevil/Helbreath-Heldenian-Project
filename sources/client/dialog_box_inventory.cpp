@@ -2,6 +2,7 @@
 #include "cursor_target.h"
 #include "dialog_box_manufacture.h"
 #include "game.h"
+#include "number_format.h"
 #include "client_items.h"
 #include "local_cache_manager.h"
 #include "config_sync.h"
@@ -121,7 +122,7 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 	if (cfg->is_stackable())
 	{
 		std::string countBuf;
-		countBuf = m_game->format_comma_number(item->m_instance.count);
+		countBuf = hb::client::format_comma_number(item->m_instance.count);
 		// Moved left when it would reach past the bag's edge (a big stack at the right); 3 px for the bold and shadow
 		const int count_w = hb::shared::text::measure_drawn_width(GameFont::Default, countBuf);
 		const int count_x = std::min(drawX + COUNT_OFFSET_X - ITEM_OFFSET_X, baseX + bag_art.w - 3 - count_w);

@@ -642,3 +642,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: a shop reply for another shop is ignored and an empty shop does not stay open (HH-0358); new bag items avoid pictures as shown (HH-0377).
 - Server: direction tables are constexpr and the socket poll is declared once (HH-0355).
 - Client: event list and stat value helpers take string_view (HH-0335).
+- Client: settings, socket events, packet sending, number format and window state moved out of CGame to their subsystems (HH-0356).
