@@ -390,13 +390,10 @@ void DialogBoxManager::enable_dialog_box(int box_id, int type, int64_t v1, int v
 
 	bring_to_front(box_id);
 #ifdef DEF_CLAUDE_TESTING
-	if (agent_opened)
+	hb::client::journal_record(hb::client::journal_channel::ui_window, agent_opened ? "window_opened" : "window_updated", [&](hb::client::journal_fields& fields)
 	{
-		hb::client::journal_record(hb::client::journal_channel::ui_window, "window_opened", [&](hb::client::journal_fields& fields)
-		{
-			fields.add("name", agent_dialog_name(dlg->get_id())).add("dialog_id", box_id);
-		});
-	}
+		fields.add("name", agent_dialog_name(dlg->get_id())).add("dialog_id", box_id);
+	});
 #endif
 }
 
@@ -476,6 +473,15 @@ void DialogBoxManager::reset_all_for_map_change()
 	for (auto& [id, dlg] : m_dialogs)
 	{
 		if (!dlg) continue;
+#ifdef DEF_CLAUDE_TESTING
+		if (dlg->is_enabled())
+		{
+			hb::client::journal_record(hb::client::journal_channel::ui_window, "window_closed", [&](hb::client::journal_fields& fields)
+			{
+				fields.add("name", agent_dialog_name(dlg->get_id())).add("dialog_id", static_cast<int>(id));
+			});
+		}
+#endif
 		dlg->set_enabled(false);
 		dlg->m_is_scroll_selected = false;
 	}

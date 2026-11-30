@@ -130,7 +130,8 @@ PressResult DialogBox_Text::on_press()
 
 bool DialogBox_Text::on_enable(int type, int64_t v1, int v2, const char* string)
 {
-	if (is_enabled()) return true;
+	// A typed request replaces the contents of an open dialog (crusade start text over the login text); type 0 keeps it
+	if (is_enabled() && type == 0) return true;
 	switch (type) {
 	case 0:
 		m_mode = 0;

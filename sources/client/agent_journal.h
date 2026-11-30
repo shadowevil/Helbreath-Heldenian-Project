@@ -63,7 +63,7 @@ namespace hb::client
 		chat_message,     // chat_line (a broadcast arrived, own lines included), chat_send (the input line sent)
 		ui_screen,        // screen_changed, and the one-off readiness markers: screen_active (the fade-in ended),
 		                  // first_frame_presented (first present after a change), world_ready (the spawn frame ended)
-		ui_window,        // window_opened, window_closed (via close / dismissed / esc), click_consumed
+		ui_window,        // window_opened, window_updated (re-enabled while open), window_closed (close / dismissed / esc / map change), click_consumed
 		ui_button,        // button_activated
 		client_warnings,  // sound_refused, log_line (warning), and future recoverable client faults
 		client_errors,    // log_line (error), and future hard client faults
