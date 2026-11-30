@@ -663,3 +663,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: skill, party, member and NPC indexes are tested before use (HH-0414).
 - Server: crusade meteor strikes hit the strike points again; destroyed points are restored for the next crusade (HH-0415).
 - Client: dialog text parameters, name tables and small returns are string_view; three packet texts are read bounded (HH-0413).
+- Client: arrow, hit and footprint effects no longer read past the height table or divide by zero; NPC arrows had read far past it (HH-0417).
+- Client: effect updates and area spells split into small named functions (HH-0405).

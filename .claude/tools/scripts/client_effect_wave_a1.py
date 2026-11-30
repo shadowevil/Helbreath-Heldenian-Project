@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 C = ROOT / 'sources' / 'client'
 base, mode = sys.argv[1], sys.argv[2]
-assert mode in ('--dry-run', '--verify', '--apply')
+assert len(sys.argv) == 3 and mode in ('--dry-run', '--verify', '--apply')
 
 
 def head(f):
@@ -784,11 +784,11 @@ for f, s in NEW.items():
 if mode == '--verify':
     print(state)
     sys.exit(any(x != 'same' for _, x in state))
+if mode == '--apply':
+    subprocess.run([sys.executable, str(ROOT / '.claude' / 'tools' / 'bak.py'), 'guard', '--force'] + [str(C / f) for f in OUT], check=True)
 for f in OUT:
     n = list(difflib.unified_diff(head(f).split('\n'), NEW[f].split('\n'), lineterm='', n=0))
     print('%s: +%d -%d, %d lines' % (f, sum(l.startswith('+') for l in n) - 1, sum(l.startswith('-') for l in n) - 1, NEW[f].count('\n')))
-    if mode == '--dry-run' and len(sys.argv) > 3:
-        Path(sys.argv[3], f).write_bytes(OUT[f])
     if mode == '--apply':
         (C / f).write_bytes(OUT[f])
         assert (C / f).read_bytes() == OUT[f]
