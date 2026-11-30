@@ -30,5 +30,5 @@
 
 - Date: 2026-11-30.
 - Quote: "We want fake bold to be semi-bold while bold being real bold" (after the 1.8x look: "how come we aren't using the semi-fake bold as before? Seems all UI text is now using tahoma bold").
-- Decided: the fake bold reads as a semi-bold; text that is bold uses a real bold face. Amends d-050. Confirmed by the user ("Correct"): the HP/MP/SP numbers stay real bold and the top bar stays thin.
+- Decided: the fake bold reads as a semi-bold; text that is bold uses a real bold face. Amends d-050. Confirmed by the user ("Correct"): the HP/MP/SP numbers stay real bold and the top bar stays thin. Weight: "If bold is 2x the original then semi-bold should be 1.5x original".
 - Recorded in: HH-0521.
