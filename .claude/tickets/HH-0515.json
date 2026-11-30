@@ -1,0 +1,24 @@
+{
+  "id": "HH-0515",
+  "summary": "C:/Program Files/Git/come on an offline player reports success and does nothing",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:26:44Z",
+  "updated": "2026-11-30T19:26:44Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0505"
+    ]
+  },
+  "body": "From the HH-0505 design review (by reading, 2026-11-30): /come on an offline player writes with a plain INSERT (game_cmd_come.cpp:70, db/player_store.cpp:660), which meets the key and writes nothing, while the command reports success.\n\n**Done when:** the command updates the row or says it cannot act on an offline player, built on both platforms, reviewed, tried live.\n"
+}
