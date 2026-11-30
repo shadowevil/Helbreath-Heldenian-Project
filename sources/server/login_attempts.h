@@ -1,5 +1,7 @@
 #pragma once
 
+#include "refusal_log.h"
+
 #include <chrono>
 #include <cstddef>
 #include <string>
@@ -25,7 +27,7 @@ inline constexpr std::size_t max_addresses = 4096;
 /// <tags>login, security, rate limit</tags>
 /// <remarks>
 /// Asking never spends: the caller spends only what should count, so a database failure costs nothing. A full map refuses
-/// nobody: it forgets the address nearest to a full allowance. Not thread safe: the game thread handles every login message.
+/// nobody: it forgets the address nearest to a full allowance, with a capped security line. Not thread safe: the game thread handles every login message.
 /// </remarks>
 class address_allowance
 {
@@ -50,6 +52,8 @@ private:
 
 	// When each address is back at its full burst. Every unit spent moves it one refill later.
 	std::unordered_map<std::string, time_point> m_full_at;
+
+	hb::server::refusal_log_limiter m_full_log;
 };
 
 } // namespace hb::server::login_attempts

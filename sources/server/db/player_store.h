@@ -195,6 +195,7 @@ enum class row_lookup
 };
 
 /// <summary>Reads the account's record; names compare without case. outData is written only when found.</summary>
+/// <remarks>A row without a password hash or salt is a failure: no password can match it.</remarks>
 [[nodiscard]] row_lookup find_account(hb::server::db::player_db* db, std::string_view account_name, account_record& outData);
 /// <summary>find_account without its reason: false for a missing account and for a database failure alike.</summary>
 bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData);
@@ -245,7 +246,9 @@ std::optional<std::string> resolve_character_to_account(std::string_view charact
 /// <remarks>Callers outside db/: cmd_set_admin.cpp, game_cmd_block.cpp, game_cmd_come.cpp, game_cmd_goto.cpp.</remarks>
 bool resolve_character_to_account(std::string_view character_name, char* outAccountName, size_t accountNameSize);
 
-/// <summary>True when a character of that name exists in any account; names compare without case.</summary>
+/// <summary>Whether a character of that name exists in any account. Names compare without case.</summary>
+[[nodiscard]] row_lookup find_character_name(std::string_view character_name);
+/// <summary>find_character_name without its reason: false for a free name and for a database failure alike.</summary>
 bool character_name_exists_globally(std::string_view character_name);
 /// <summary>Whether an account of that name exists; reads nothing else of it. Names compare without case.</summary>
 [[nodiscard]] row_lookup find_account_name(std::string_view account_name);

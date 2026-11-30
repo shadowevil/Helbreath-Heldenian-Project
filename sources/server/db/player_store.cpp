@@ -1,5 +1,7 @@
 #include "player_store.h"
 
+#include <chrono>
+#include <format>
 #include <span>
 #include <optional>
 #include <string>
@@ -10,6 +12,7 @@
 #include "../client.h"
 #include "net_constants.h"
 #include "log.h"
+#include "../refusal_log.h"
 #include "../time_utils.h"
 #include "text_copy.h"
 
@@ -48,6 +51,46 @@ namespace hb::server::db::player_store_detail
 		stmt.reset();
 		return found;
 	}
+
+	/// <summary>Logs a failed lookup, capped: anyone who may try a login can force one while the database is broken.</summary>
+	static void log_lookup_failure(std::string_view lookup, std::string_view reason)
+	{
+		static hb::server::refusal_log_limiter limiter;
+		const hb::server::refusal_log_limiter::verdict logged = limiter.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::error("player db: {} further lookup failure(s) not logged", logged.suppressed);
+		}
+		if (logged.log)
+		{
+			hb::logger::error("player db: {} failed: {}", lookup, reason);
+		}
+	}
+
+	/// <summary>Whether the query with one text parameter has a row; the database's error is logged when it fails.</summary>
+	static row_lookup find_row(std::string_view sql, std::string_view value)
+	{
+		player_db* db = open_player_database();
+		if (db == nullptr)
+		{
+			return row_lookup::failed;
+		}
+		if (value.empty())
+		{
+			return row_lookup::missing;
+		}
+
+		auto stmt = db->prepare(sql);
+		const int step = (stmt && bind_text_ok(*stmt, 1, value)) ? stmt->step() : player_error;
+		switch (step)
+		{
+		case player_row: return row_lookup::found;
+		case player_done: return row_lookup::missing;
+		default:
+			log_lookup_failure("name lookup", db->last_error());
+			return row_lookup::failed;
+		}
+	}
 }
 
 using namespace hb::server::db::player_store_detail;
@@ -66,12 +109,20 @@ row_lookup find_account(hb::server::db::player_db* db, std::string_view account_
 	auto stmt = db->prepare(sql);
 	if (!stmt || !bind_text_ok(*stmt, 1, account_name))
 	{
+		log_lookup_failure("account lookup", db->last_error());
 		return row_lookup::failed;
 	}
 
 	const int step = stmt->step();
 	if (step == player_row)
 	{
+		// No password can match such a row, so it is not a wrong password
+		if (stmt->column_string(1).empty() || stmt->column_string(2).empty())
+		{
+			log_lookup_failure("account lookup", std::format("account '{}' has no password hash or salt", hb::server::escape_log_text(stmt->column_string(0))));
+			return row_lookup::failed;
+		}
+
 		outData = {};
 		copy_text(outData.name, stmt->column_string(0));
 		copy_text(outData.password_hash, stmt->column_string(1));
@@ -83,7 +134,12 @@ row_lookup find_account(hb::server::db::player_db* db, std::string_view account_
 		return row_lookup::found;
 	}
 
-	return (step == player_done) ? row_lookup::missing : row_lookup::failed;
+	if (step == player_done)
+	{
+		return row_lookup::missing;
+	}
+	log_lookup_failure("account lookup", db->last_error());
+	return row_lookup::failed;
 }
 
 bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData)
@@ -1579,35 +1635,19 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	return true;
 }
 
+row_lookup find_character_name(std::string_view character_name)
+{
+	return find_row("SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name);
+}
+
 bool character_name_exists_globally(std::string_view character_name)
 {
-	return query_one_text("SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name).has_value();
+	return find_character_name(character_name) == row_lookup::found;
 }
 
 row_lookup find_account_name(std::string_view account_name)
 {
-	player_db* db = open_player_database();
-	if (db == nullptr)
-	{
-		return row_lookup::failed;
-	}
-	if (account_name.empty())
-	{
-		return row_lookup::missing;
-	}
-
-	auto stmt = db->prepare("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1");
-	if (!stmt || !bind_text_ok(*stmt, 1, account_name))
-	{
-		return row_lookup::failed;
-	}
-
-	switch (stmt->step())
-	{
-	case player_row: return row_lookup::found;
-	case player_done: return row_lookup::missing;
-	default: return row_lookup::failed;
-	}
+	return find_row("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name);
 }
 
 bool account_name_exists(std::string_view account_name)
