@@ -679,3 +679,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Both: bank slots are 16-bit on the wire (protocol 6); the cap is configurable up to 2000, 120 by default, and the server enforces it before the item leaves the bag (HH-0390).
 - Client: the crusade map dialogs share one base, the city hall dialog its repeated drawing (HH-0410).
 - Server: notification texts stop at their terminator, so memory after a name is no longer sent (HH-0439, first part).
+- Server: the config caches are sent only to a client that has logged in (HH-0440).

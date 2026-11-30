@@ -1278,9 +1278,10 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 /// <summary>Caps the init-player refusal warnings a peer can force on the game port.</summary>
 static hb::server::refusal_log_limiter init_player_refusal_log;
 
-// The messages a game connection may send before init data has been sent (HH-0281): the login sequence itself,
-// the keepalive and clock requests the client sends in every mode, and the config re-request. Every other
-// message waits for the session state request_init_data_handler sets.
+// The messages a game connection may send before init data has been sent (HH-0281): the login sequence itself
+// and the keepalive and clock requests the client sends in every mode. Every other message waits for the session
+// state request_init_data_handler sets, RequestConfigData included: it sends every data cache, and the client asks
+// only after the cache status that handler sends (HH-0440).
 bool allowed_before_init_data(std::uint32_t msg_id)
 {
 	switch (msg_id)
@@ -1289,7 +1290,6 @@ bool allowed_before_init_data(std::uint32_t msg_id)
 	case MsgId::RequestInitData:
 	case MsgId::CommandCheckConnection:
 	case MsgId::RequestServerTime:
-	case MsgId::RequestConfigData:
 		return true;
 	default:
 		return false;
