@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string_view>
 
 class DialogBox_Commander : public IDialogBox
 {
@@ -24,6 +25,47 @@ public:
 	int m_selected_faction{};
 
 private:
+	// The status map's size on screen and the size of the map it shows, in tiles (0 = not known)
+	struct map_view
+	{
+		short size_x;
+		short size_y;
+		short map_x;
+		short map_y;
+	};
+
+	void draw_main(short sX, short sY);
+	void draw_set_tp(short sX, short sY);
+	void draw_use_tp(short sX, short sY);
+	void draw_summon(short sX, short sY);
+	void draw_summon_icons(short sX, short sY);
+	void draw_summon_hover_aresden(short sX, short sY);
+	void draw_summon_hover_elvine(short sX, short sY);
+	void draw_summon_text(short sX, short sY);
+	void draw_set_construct(short sX, short sY);
+	void draw_map(short sX, short sY);
+	map_view status_map_view() const;
+	/// <summary>Returns the place on the status map of a tile, in px from the map's corner.</summary>
+	/// <tags>crusade, status map</tags>
+	static hb::client::kit_point to_map(const map_view& view, int x, int y);
+	void draw_map_markers(short sX, short sY, const map_view& view);
+	void draw_structure(short sX, short sY, const map_view& view, int i);
+	void draw_map_readout(short sX, short sY, const map_view& view);
+	void draw_button_hover(int x, int y, int frame, std::string_view hint);
+	/// <summary>Draws a war unit's hints, and its lit button when the player has its cost in construction points.</summary>
+	/// <tags>crusade, war unit, tooltip</tags>
+	void draw_unit_hover(int x, int y, int frame, int cost, std::string_view name, std::string_view detail);
+
+	void click_main();
+	void click_set_tp();
+	void click_use_tp();
+	void click_summon();
+	void click_set_construct();
+	void open_help(int text_id);
+	/// <summary>Asks the server for the unit when the mouse is in its button and the player has its cost, and closes the dialog.</summary>
+	/// <tags>crusade, war unit, summon request</tags>
+	void click_unit(const ui_rect& area, int cost, int16_t unit_type);
+
 	// Toolbar buttons (mode 0)
 	static constexpr ui_rect btn_set_tp{20, 340, 47, 53};
 	static constexpr ui_rect btn_use_tp{70, 340, 47, 53};
