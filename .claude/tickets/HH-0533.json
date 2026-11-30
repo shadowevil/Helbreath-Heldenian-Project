@@ -1,7 +1,7 @@
 {
   "id": "HH-0533",
   "summary": "List the duplicate items and remove the ones the user approves",
-  "status": "in_progress",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "database",
   "target_patch": "next",
@@ -11,14 +11,17 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:00:03Z",
-  "updated": "2026-11-30T21:18:06Z",
+  "updated": "2026-11-30T21:24:37Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0531"
+    ],
+    "blocked_by": [
+      "HH-0538"
     ]
   },
-  "body": "**User, 2026-11-30 (d-114):** \"However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed\". Purity already lives on the item instance (`special_effect_value2`); no item id stands for a purity (by reading). What is not known: which item ids are duplicates of another (same name or the same data), what each is for, whether players can own them and what refers to them.\n\n**Done when:** a list of the duplicate items with what differs and what refers to each is in front of the user, and the ones the user approves are removed with stored copies moved to the kept id; reviewed; seen live.\n\nSource: user, 2026-11-30.\n\n**List, 2026-11-30 (measured over the 545 rows; by one agent, not reviewed):** identical rows under two ids, none with a sidecar reference unless named: 6 Kight Dagger / 7 Dirk; 102 Green Fish / 571 Green Carp (571 is fished); 714 / 732 Dark Mage Magic Staff (\"(W)\", both without a gender); Dark Knight / Dark Mage hauberk 706/711 and 724/729, leggings 708/713 and 726/731. Identical rows with different roles: 88/89 guild tickets (keep). No item id is a purity level. Families of ids that differ by level or one value (weapons +1/+2, necklaces, wands, dyes, arena tickets) are a design decision, not a cleanup. Not checked: player databases, map_item_events. Some ItemId constants do not match the seed (724, 725, 753, 879-881).\n\n**Waits for the user:** remove the seven duplicates (7 or 6, 102, 732, 711, 729, 713, 731)?\n\n**User, 2026-11-30:** \"yes remove the duplicates\": all seven go (7, 102, 732, 711, 729, 713, 731); 6, 571, 714, 706, 724, 708, 726 stay.\n"
+  "body": "**User, 2026-11-30 (d-114):** \"However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed\". Purity already lives on the item instance (`special_effect_value2`); no item id stands for a purity (by reading). What is not known: which item ids are duplicates of another (same name or the same data), what each is for, whether players can own them and what refers to them.\n\n**Done when:** a list of the duplicate items with what differs and what refers to each is in front of the user, and the ones the user approves are removed with stored copies moved to the kept id; reviewed; seen live.\n\nSource: user, 2026-11-30.\n\n**List, 2026-11-30 (measured over the 545 rows; by one agent, not reviewed):** identical rows under two ids, none with a sidecar reference unless named: 6 Kight Dagger / 7 Dirk; 102 Green Fish / 571 Green Carp (571 is fished); 714 / 732 Dark Mage Magic Staff (\"(W)\", both without a gender); Dark Knight / Dark Mage hauberk 706/711 and 724/729, leggings 708/713 and 726/731. Identical rows with different roles: 88/89 guild tickets (keep). No item id is a purity level. Families of ids that differ by level or one value (weapons +1/+2, necklaces, wands, dyes, arena tickets) are a design decision, not a cleanup. Not checked: player databases, map_item_events. Some ItemId constants do not match the seed (724, 725, 753, 879-881).\n\n**Waits for the user:** remove the seven duplicates (7 or 6, 102, 732, 711, 729, 713, 731)?\n\n**User, 2026-11-30:** \"yes remove the duplicates\": all seven go (7, 102, 732, 711, 729, 713, 731); 6, 571, 714, 706, 724, 708, 726 stay.\n\n**Plan, 2026-11-30:** all seven pairs are equal in the data (re-measured). 7 and 102 are safe to remove. 732 is not a duplicate in use: it has a damage bonus and an upgrade that 714 has not. 711, 729, 713 and 731 are 2.20's Dark Mage pieces: moving them renames what the player sees. Stored items live in character_items, character_bank_items (and maybe quest_reward_type); copy: one row with id 7, none of the others. Order: unknown ids survive first (blocking ticket), then a map at load, then the rows go in the same deploy. Back to the user for 732 and the Dark Mage pieces.\n"
 }

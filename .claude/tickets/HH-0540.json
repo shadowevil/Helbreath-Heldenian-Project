@@ -1,0 +1,24 @@
+{
+  "id": "HH-0540",
+  "summary": "Magic staff 732 and 738 get the Berserk wand's damage bonus",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T21:24:36Z",
+  "updated": "2026-11-30T21:24:36Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0533"
+    ]
+  },
+  "body": "`combat_manager.cpp:362` gives 732 and 738 +20% damage and `:2373` +1; the comment calls them BerserkWand, but in the seed the Berserk wands are 861/862 and 3.82 names 861 so. Neither original has a 732 bonus by id (by reading, HH-0533 plan, 2026-11-30). 714, equal to 732 in every column, has none.\n\n**Done when:** what 2.20 and 3.82 give the Berserk wands is read, and the bonus sits on the items that have it there; the user is told before any item gets weaker; both platforms, reviewed.\n\nSource: HH-0533 plan, 2026-11-30.\n"
+}

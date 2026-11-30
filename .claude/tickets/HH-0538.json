@@ -1,0 +1,24 @@
+{
+  "id": "HH-0538",
+  "summary": "A stored item whose id is unknown is deleted at the next save",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T21:24:34Z",
+  "updated": "2026-11-30T21:24:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0533"
+    ]
+  },
+  "body": "A stored item id with no item config is logged and skipped at load, then deleted at the next save, in the bag and the bank (by reading, HH-0533 plan, 2026-11-30). An old backup, a wrong seed or a removed row destroys players' items.\n\n**Done when:** an unknown id survives load and save unchanged (the raw row kept and written back) or the login is refused with nothing written; bag and bank, slot and equip positions included; both platforms, reviewed, tested with a seed that lacks an id.\n\nSource: HH-0533 plan, 2026-11-30.\n"
+}
