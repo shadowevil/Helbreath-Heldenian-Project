@@ -11,6 +11,7 @@
 - d-080 No banner or tombstone comments; descriptions as `/// <summary>` XML doc comments. Before writing or cleaning comments.
 - d-081 Wire structs: PascalCase struct names, snake_case fields (not Hungarian). Before adding a packet struct.
 - d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers; no snprintf, memset or ZeroMemory. Before writing or touching any text handling.
+- d-090 CGame and game.cpp are not a catch-all: each function lives in the header and source of its subsystem. Before adding a function to CGame or game.cpp.
 
 ## d-009 Files and folders are snake_case
 
@@ -67,3 +68,10 @@
 - Decided: text is held as `std::string` (owning) or `std::string_view` (non-owning), not `char*` or `char[]`. C string manipulation (`strcpy`, `strcat`, `sprintf`, `strtok`, `strlen`, `memcpy`/`memset` on text and the like) moves to `std::string` operations, `std::format` and `std::string_view`. No member or global acts as a shared scratch or generic message holder (`m_msg` and the like): text is built where it is used and passed as a value or view. Exception: fixed-size `char` fields inside packed wire structs (d-081) and on-disk records stay as they are; code copies them into and out of strings at the boundary.
 - Refined the same day: "Also std::snprintf - and no memsets or ZeroMemory type functions". `std::snprintf` is a C string function too (use `std::format`), and no `memset`, `ZeroMemory`, `SecureZeroMemory`, `bzero` or similar is used for any object, text or not: initialise with `{}` / default member initialisers, reset with `= {}` or `.fill()`/`std::fill`, and clear strings with `.clear()`.
 - Recorded in: HH-0329, HH-0332.
+
+## d-090 CGame is not a catch-all; code lives with its subsystem
+
+- Date: 2026-11-29.
+- Quote: "It also seems like CGame class seems to be the catch all for general functions - things need to be categorized into header files properly. `void hb::client::journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)` - this is an example of something that doesn't belong in CGame or the game.cpp".
+- Decided: a function goes in the header and source file of the subsystem it serves (journal, chat, items, network messages and so on), as a free function in that subsystem's namespace or a member of its own class; CGame (client) and game.cpp keep only what is the game object's own job. The existing catch-all contents are moved out by subsystem; new code is never added there for convenience. The server's `game.cpp` follows the same rule.
+- Recorded in: HH-0333.

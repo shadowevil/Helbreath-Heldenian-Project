@@ -1,0 +1,24 @@
+{
+  "id": "HH-0333",
+  "summary": "CGame and game.cpp are a catch-all: move functions to their subsystems (d-090)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:33:12Z",
+  "updated": "2026-11-30T01:33:12Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0332"
+    ]
+  },
+  "body": "User ruling d-090, 2026-11-29: \"It also seems like CGame class seems to be the catch all for general functions - things need to be categorized into header files properly. `void hb::client::journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)` - this is an example of something that doesn't belong in CGame or the game.cpp\".\n\nMeasured 2026-11-29: client game.cpp 6,646 lines, game.h 614; server game.cpp 12,926 lines, game.h 861. Example: hb::client::journal_note_packet is declared in agent_journal.h:474 but defined in client game.cpp:890.\n\nPlan: a read-only inventory classifies every function and member in client CGame/game.cpp and server game.cpp/CGame by subsystem, then this task gets one sub-task per subsystem move (Mode 1 per move; each builds on both platforms and is reviewed; no logic change, checked with git diff).\n\n**Done when:** every function is in its subsystem's files, CGame and game.cpp keep only the game object's own job, and both platforms build.\n\nSource: user, 2026-11-29.\n"
+}
