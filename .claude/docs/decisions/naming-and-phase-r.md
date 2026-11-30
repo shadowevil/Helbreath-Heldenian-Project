@@ -13,6 +13,7 @@
 - d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers; no snprintf, memset or ZeroMemory. Before writing or touching any text handling.
 - d-090 CGame and game.cpp are not a catch-all: each function lives in the header and source of its subsystem. Before adding a function to CGame or game.cpp.
 - d-091 Long functions and large switches are split into small named functions; case bodies hold no inline logic. Before writing or growing a long function or switch.
+- d-092 No unnamed (anonymous) namespaces; helpers live in their subsystem's named namespace and files. Before writing a file-local helper.
 
 ## d-009 Files and folders are snake_case
 
@@ -84,3 +85,10 @@
 - Decided: a switch over message ids, types or modes only dispatches: each case calls one small named function (or the switch becomes a lookup table of handlers) in that subsystem's files (d-090). Case bodies do not hold inline logic. Example: client `game_recv_msg_handler` (game.cpp, 316 lines, 14 cases, one case about 190 lines inline, measured 2026-11-29).
 - Refined the same day: "`on_timer` This function could also be broken up into well defined functions so that there is no guess as to what the code is doing". The rule covers any long function, not only switches: a long function becomes a short sequence of calls to named functions, each doing one job its name states. Examples: client `CGame::on_timer` (game.cpp, 72 lines) and server `CGame::on_timer` (game.cpp, 158 lines), measured 2026-11-29.
 - Recorded in: HH-0346.
+
+## d-092 Unnamed namespaces are banned
+
+- Date: 2026-11-29.
+- Quote: "namespaces with no namespace should be banned from use. line 1873 in game.cpp - there doesn't seem to be a reason for this to be there" (client game.cpp:1873 wraps `map_data_fits`, a map-data bounds check, in `namespace { }`).
+- Decided: no `namespace { ... }` in first-party code. A helper goes in the named namespace of the subsystem it serves (`hb::<client|server|shared>::<subsystem>`) and in that subsystem's files (d-090), declared in its header when more than one file uses it. Measured 2026-11-29: 105 unnamed namespaces in 80 first-party files.
+- Recorded in: HH-0347.

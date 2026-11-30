@@ -1,0 +1,24 @@
+{
+  "id": "HH-0347",
+  "summary": "Ban unnamed namespaces: move helpers into named subsystem namespaces (d-092)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:43:57Z",
+  "updated": "2026-11-30T01:43:57Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0333"
+    ]
+  },
+  "body": "User ruling d-092, 2026-11-29: \"namespaces with no namespace should be banned from use. line 1873 in game.cpp - there doesn't seem to be a reason for this to be there\". Client game.cpp:1873 wraps map_data_fits (map-data bounds check) in namespace { }; it belongs with map data (map_data.cpp, d-090).\n\nMeasured 2026-11-29: 105 unnamed namespaces in 80 first-party files (client, server, shared, sfml_engine, ccontrols; asio and vendor excluded). Most per file: client agent_bridge.cpp 9, client game.cpp 5, server game.cpp 5, client dialog_box.cpp 3, client map_data.cpp 3, server war_manager.cpp 3.\n\nPlan: per subsystem, move each helper into the subsystem's named namespace (hb::<side>::<subsystem>), in its files, declared in its header when shared; no logic change. game.cpp sites go with the HH-0333 waves.\n\n**Done when:** no unnamed namespace remains in first-party code and both platforms build.\n\nSource: user, 2026-11-29.\n"
+}

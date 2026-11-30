@@ -73,7 +73,7 @@ SDL's standard; index and sidecars `.claude/docs/versioning.md` (read before any
 - **Tabs**, **Allman** braces. **No prefixes** (`weather_manager`, not `CWeatherManager`; `renderer`, not `IRenderer`).
 - **Members** `m_snake_case`; struct data members omit `m_`. **Constants** `constexpr snake_case`, no new `#define` constants.
 - **Enums:** namespace-wrapped unscoped (`attack_type::normal`); `enum class` only when implicit conversion is undesirable.
-- **Namespaces** `hb::<shared|client|server>::snake_case`. **Headers** `#pragma once`, no `using namespace`. **Null** is `nullptr` only.
+- **Namespaces** `hb::<shared|client|server>::snake_case`; no unnamed namespaces (d-092). **Headers** `#pragma once`, no `using namespace`. **Null** is `nullptr` only.
 - **Code lives with its subsystem** (d-090): never add a general function to CGame or `game.cpp`; give it its subsystem's header.
 - **Ownership:** `std::unique_ptr` only; raw pointers non-owning; prefer `&`. **Errors:** exceptions for critical failures, `bool` for recoverable, no `goto`.
 - **Wire protocol structs** (d-081): PascalCase struct names (`PacketNotifyKilled`), `snake_case` fields without `m_`, packed between `HB_PACK_BEGIN`/`HB_PACK_END` with a `static_assert` on the size.
