@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:52Z",
-  "updated": "2026-11-30T16:44:20Z",
+  "updated": "2026-11-30T19:04:01Z",
   "links": {
     "commits": [
-      "93e334ba"
+      "93e334ba",
+      "c4463492"
     ],
     "files": [],
     "tickets": [],
@@ -22,7 +23,7 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A1: clamp to the spell range. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Ruled, 2026-11-30 (d-103):** \"The bow range should be synced with magic range\". One shared range for both, used by the server's bow test, magic_manager's aim and the client's bow aim; today's spell range is 12 columns each side, 9 rows up, 8 down (magic_manager.cpp:401). Replaces the 13 x 10 and 14 x 11 limits.\n\n**Committed, 2026-11-30 (pm):** 93e334ba, with HH-0463, HH-0491 and HH-0446 as one set. Reviews PASS. Linux server and client exit 0 on a snapshot of 5ba102b9 (server log: clock skew); Windows Debug and Release exit 0 on the shared tree (80 unexplained warnings once in Debug). Clean build, the two headers' project lines and the live list pending.\n",
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A1: clamp to the spell range. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Ruled, 2026-11-30 (d-103):** \"The bow range should be synced with magic range\". One shared range for both, used by the server's bow test, magic_manager's aim and the client's bow aim; today's spell range is 12 columns each side, 9 rows up, 8 down (magic_manager.cpp:401). Replaces the 13 x 10 and 14 x 11 limits.\n\n**Committed, 2026-11-30 (pm):** 93e334ba, with HH-0463, HH-0491 and HH-0446 as one set. Reviews PASS. Linux server and client exit 0 on a snapshot of 5ba102b9 (server log: clock skew); Windows Debug and Release exit 0 on the shared tree (80 unexplained warnings once in Debug). Clean build, the two headers' project lines and the live list pending.\n\n**Committed, 2026-11-30 (pm):** c4463492. Bow follow-up. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot). Live walk-in pending.\n",
   "comments": [
     {
       "author": "server",
