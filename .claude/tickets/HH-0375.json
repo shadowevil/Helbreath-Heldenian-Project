@@ -1,0 +1,24 @@
+{
+  "id": "HH-0375",
+  "summary": "Map dialog: marker coordinates can pass the parchment's edge",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:04:45Z",
+  "updated": "2026-11-30T04:04:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0328"
+    ]
+  },
+  "body": "dialog_box_map.cpp keeps its own layout; a marker's coordinate text near the right edge can draw past the parchment (d-082).\n\n**Done when:** the text stays inside the parchment and readable, seen live.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n"
+}

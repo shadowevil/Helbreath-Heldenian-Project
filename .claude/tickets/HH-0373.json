@@ -1,0 +1,24 @@
+{
+  "id": "HH-0373",
+  "summary": "Constructor dialog: 12-byte map name buffer takes up to 21 bytes (stack overflow)",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:04:45Z",
+  "updated": "2026-11-30T04:04:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0328"
+    ]
+  },
+  "body": "dialog_box_constructor.cpp has char map_name[12], while get_official_map_name writes up to 21 bytes, so any longer map name overflows the stack. Check every other caller of get_official_map_name.\n\n**Done when:** get_official_map_name returns text by value (std::string, d-089), no caller passes a smaller buffer, both platforms build, reviewed.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n"
+}

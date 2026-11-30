@@ -1,0 +1,24 @@
+{
+  "id": "HH-0374",
+  "summary": "Dark Knight Full-Helm: worn frame lies outside the character dialog",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:04:45Z",
+  "updated": "2026-11-30T04:04:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0328"
+    ]
+  },
+  "body": "Both sexes: by the manifest and slot offsets the worn frame is at x -56..-5, left of the dialog. HH-0328's clip hides it completely; before, it drew off the dialog. Compare the frame and the slot offset with 3.82 first (measure, HH match rule).\n\n**Done when:** the helm draws on the doll as in 3.82, seen live.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n"
+}
