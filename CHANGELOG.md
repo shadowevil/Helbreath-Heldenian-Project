@@ -658,3 +658,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: client and NPC type index tests no longer let one value past the end, and a party client test works (HH-0398).
 - Server: client_common_handler moved out of game.cpp and split into named functions (HH-0356).
 - Client: the last C string calls replaced; entity and target names are std::string (HH-0337).
+- Client: effect creation, effect lights and weather split into small named functions (HH-0405).

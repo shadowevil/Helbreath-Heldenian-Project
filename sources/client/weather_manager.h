@@ -58,6 +58,12 @@ private:
 	weather_manager(const weather_manager&) = delete;
 	weather_manager& operator=(const weather_manager&) = delete;
 
+	short active_particle_count() const;
+	void draw_rain();
+	void draw_snow();
+	void update_rain();
+	void update_snow();
+
 	// Particle state
 	std::array<weather_particle, game_limits::max_weather_objects> m_particles{};
 
