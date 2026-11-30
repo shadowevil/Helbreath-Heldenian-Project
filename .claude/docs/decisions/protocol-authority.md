@@ -164,6 +164,7 @@
 - Date: 2026-11-30.
 - Quote: "The bow range should be synced with magic range" (replying to a bow limit of 14 by 11 tiles).
 - Decided: bows and spells share one range value; changing it changes both.
+- Also decided: an out-of-range bow click walks nearer ("That sounds solid to me").
 - Recorded in: HH-0463.
 
 ## d-104 Bows with the poison prefix poison
