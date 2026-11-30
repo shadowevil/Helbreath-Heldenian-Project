@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include "crusade_map.h"
 
 class DialogBox_Soldier : public IDialogBox
 {
@@ -19,6 +20,18 @@ public:
 	mode m_mode{mode::overview};
 
 private:
+	void draw_overview(short sX, short sY);
+	void draw_teleport(short sX, short sY);
+	void draw_map(short sX, short sY);
+	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
+	void draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i);
+	void draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view);
+	void draw_button(const ui_rect& area, int x, int y, int hover_frame, int frame);
+
+	void click_overview();
+	void click_teleport();
+	void open_help(int text_id);
+
 	static constexpr ui_rect btn_left{20, 340, 47, 53};
 	static constexpr ui_rect btn_right{244, 340, 47, 53};
 	static constexpr ui_rect btn_middle{194, 340, 47, 53};

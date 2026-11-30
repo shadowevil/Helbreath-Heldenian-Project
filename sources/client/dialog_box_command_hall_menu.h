@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string_view>
 
 class DialogBox_CommandHallMenu : public IDialogBox
 {
@@ -22,6 +23,27 @@ public:
 	mode m_mode{mode::main_menu};
 
 private:
+	void draw_main_menu(short sX, short sY, short size_x);
+	void draw_teleport(short sX, short sY, short size_x);
+	void draw_hire_soldier(short sX, short sY, short size_x);
+	void draw_take_flag(short sX, short sY, short size_x);
+	void draw_tutelary_angel(short sX, short sY, short size_x);
+	/// <summary>Draws a menu link, lit under the mouse.</summary>
+	/// <tags>command hall, menu link</tags>
+	void draw_link(const ui_rect& area, short sX, int y, short size_x, std::string_view text);
+	/// <summary>Draws a soldier's link, greyed out during a crusade or without its cost in summon points.</summary>
+	/// <tags>command hall, hire, menu link</tags>
+	void draw_hire(const ui_rect& area, short sX, int y, short size_x, int cost, std::string_view text);
+	void draw_angel(const ui_rect& area, short sX, int y, short size_x, std::string_view text);
+
+	bool click_main_menu();
+	bool click_teleport();
+	void click_hire_soldier();
+	void click_take_flag();
+	void click_tutelary_angel();
+	void click_hire(const ui_rect& area, int cost);
+	void click_angel(const ui_rect& area, uint8_t angel_id);
+
 	// Menu link rows (shared X range, 25px row spacing)
 	static constexpr ui_rect link_1{36, 71, 184, 24};
 	static constexpr ui_rect link_2{36, 96, 184, 24};

@@ -285,6 +285,7 @@
     <ClInclude Include="dialog_box_exchange.h" />
     <ClInclude Include="dialog_box_party.h" />
     <ClInclude Include="dialog_box_quest.h" />
+    <ClInclude Include="crusade_map.h" />
     <ClInclude Include="dialog_box_commander.h" />
     <ClInclude Include="dialog_box_constructor.h" />
     <ClInclude Include="dialog_box_soldier.h" />
@@ -295,6 +296,7 @@
     <ClInclude Include="dialog_box_command_hall_menu.h" />
     <ClInclude Include="dialog_box_sell_or_repair.h" />
     <ClInclude Include="dialog_box_manufacture.h" />
+    <ClInclude Include="effect_body_height.h" />
     <ClInclude Include="effect_manager.h" />
     <ClInclude Include="entity_motion.h" />
     <ClInclude Include="net_link.h" />

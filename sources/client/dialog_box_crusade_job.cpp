@@ -103,54 +103,63 @@ bool DialogBox_CrusadeJob::on_click()
 {
 	switch (m_mode)
 	{
-	case mode::select_job:
-		if (!player().m_citizen)
-		{
-			disable_dialog_box(DialogBoxId::CrusadeJob);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
+	case mode::select_job: return click_select_job();
+	case mode::confirm: return click_confirm();
+	}
 
-		if (mouse_in(link_job_1))
-		{
-			{
-				auto pkt = hb::net::make_common_request<hb::net::PacketRequestCrusadeDuty>(CommonType::RequestSelectCrusadeDuty);
-				pkt.duty = 1;
-				m_game->send_game_packet(pkt);
-			}
-			disable_dialog_box(DialogBoxId::CrusadeJob);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
+	return false;
+}
 
-		if (mouse_in(btn_help))
-		{
-			m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
-			m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 813, 0, 0);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
-		}
-		break;
+bool DialogBox_CrusadeJob::click_select_job()
+{
+	if (!player().m_citizen)
+	{
+		disable_dialog_box(DialogBoxId::CrusadeJob);
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
 
-	case mode::confirm:
-		if (mouse_in(link_details()))
+	if (mouse_in(link_job_1))
+	{
 		{
-			switch (player().m_crusade_duty)
-			{
-			case 1: m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 803, 0, 0); break;
-			case 2: m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 805, 0, 0); break;
-			case 3: m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 808, 0, 0); break;
-			}
-			return true;
+			auto pkt = hb::net::make_common_request<hb::net::PacketRequestCrusadeDuty>(CommonType::RequestSelectCrusadeDuty);
+			pkt.duty = 1;
+			m_game->send_game_packet(pkt);
 		}
+		disable_dialog_box(DialogBoxId::CrusadeJob);
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
 
-		if (mouse_in(btn_ok))
+	if (mouse_in(btn_help))
+	{
+		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Text);
+		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 813, 0, 0);
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
+	}
+
+	return false;
+}
+
+bool DialogBox_CrusadeJob::click_confirm()
+{
+	if (mouse_in(link_details()))
+	{
+		switch (player().m_crusade_duty)
 		{
-			disable_dialog_box(DialogBoxId::CrusadeJob);
-			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-			return true;
+		case 1: m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 803, 0, 0); break;
+		case 2: m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 805, 0, 0); break;
+		case 3: m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 808, 0, 0); break;
 		}
-		break;
+		return true;
+	}
+
+	if (mouse_in(btn_ok))
+	{
+		disable_dialog_box(DialogBoxId::CrusadeJob);
+		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
+		return true;
 	}
 
 	return false;

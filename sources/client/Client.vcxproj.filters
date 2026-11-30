@@ -204,6 +204,9 @@
     <ClInclude Include="dialog_box_city_hall_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="crusade_map.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="dialog_box_commander.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
@@ -328,6 +331,9 @@
       <Filter>DialogBox</Filter>
     </ClInclude>
     <ClInclude Include="effect.h">
+      <Filter>Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="effect_body_height.h">
       <Filter>Effects</Filter>
     </ClInclude>
     <ClInclude Include="effect_manager.h">

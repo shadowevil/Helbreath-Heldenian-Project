@@ -50,89 +50,54 @@ void DialogBox_CityHallMenu::on_draw()
 
 void DialogBox_CityHallMenu::DrawMode0_MainMenu(short sX, short sY, short size_x)
 {
-	if (player().m_citizen == false)
-	{
-		if (mouse_in(link_citizenship))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 70, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU1, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 70, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU1, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 70, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU1, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
-	if (player().m_reward_gold > 0)
-	{
-		if (mouse_in(link_reward_gold))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU4, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU4, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU4, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
-	if ((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10))
-	{
-		if (mouse_in(link_hero_items))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 120, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU8, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 120, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU8, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 120, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU8, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
-	if (m_game->on_game()->m_quest.quest_type != 0)
-	{
-		if (mouse_in(link_cancel_quest))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 145, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU11, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 145, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU11, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 145, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU11, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
+	draw_menu_link(player().m_citizen == false, link_citizenship, sX, sY + 70, size_x, DRAW_DIALOGBOX_CITYHALL_MENU1);
+	draw_menu_link(player().m_reward_gold > 0, link_reward_gold, sX, sY + 95, size_x, DRAW_DIALOGBOX_CITYHALL_MENU4);
+	draw_menu_link((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), link_hero_items, sX, sY + 120, size_x, DRAW_DIALOGBOX_CITYHALL_MENU8);
+	draw_menu_link(m_game->on_game()->m_quest.quest_type != 0, link_cancel_quest, sX, sY + 145, size_x, DRAW_DIALOGBOX_CITYHALL_MENU11);
 
 	if ((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0))
 	{
 		if (player().m_hunter == true)
 		{
-			if (mouse_in(link_change_playmode))
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-			else
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
+			draw_link(link_change_playmode, sX, sY + 170, size_x, DRAW_DIALOGBOX_CITYHALL_MENU56);
 		}
 		else if (player().m_level < 100)
 		{
-			if (mouse_in(link_change_playmode))
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-			else
-				hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
+			draw_link(link_change_playmode, sX, sY + 170, size_x, DRAW_DIALOGBOX_CITYHALL_MENU56);
 		}
 		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
+			draw_line(sX, sY + 170, size_x, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::role::disabled);
 	}
 	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 170, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
+		draw_line(sX, sY + 170, size_x, DRAW_DIALOGBOX_CITYHALL_MENU56, hb::client::dialog_text::role::disabled);
 
-	if ((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0))
+	draw_menu_link((m_game->on_game()->m_is_crusade_mode == false) && player().m_citizen && (player().m_pk_count == 0), link_teleport, sX, sY + 195, size_x, DRAW_DIALOGBOX_CITYHALL_MENU69);
+	draw_menu_link(m_game->on_game()->m_is_crusade_mode && player().m_citizen, link_crusade_role, sX, sY + 220, size_x, DRAW_DIALOGBOX_CITYHALL_MENU14);
+
+	draw_line(sX, sY + 270, size_x, DRAW_DIALOGBOX_CITYHALL_MENU17, hb::client::dialog_text::role::value);
+}
+
+void DialogBox_CityHallMenu::draw_line(short sX, int y, short size_x, std::string_view text, hb::client::dialog_text::role::type role)
+{
+	hb::shared::text::draw_text_aligned(GameFont::Default, sX, y, (sX + size_x) - (sX), 15, text, hb::client::dialog_text::style(role), hb::shared::text::Align::TopCenter);
+}
+
+void DialogBox_CityHallMenu::draw_link(const ui_rect& area, short sX, int y, short size_x, std::string_view text)
+{
+	if (mouse_in(area))
+		draw_line(sX, y, size_x, text, hb::client::dialog_text::role::button_hover);
+	else
+		draw_line(sX, y, size_x, text, hb::client::dialog_text::role::button);
+}
+
+void DialogBox_CityHallMenu::draw_menu_link(bool enabled, const ui_rect& area, short sX, int y, short size_x, std::string_view text)
+{
+	if (enabled)
 	{
-		if (mouse_in(link_teleport))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 195, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 195, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
+		draw_link(area, sX, y, size_x, text);
 	}
 	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 195, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU69, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
-	if (m_game->on_game()->m_is_crusade_mode && player().m_citizen)
-	{
-		if (mouse_in(link_crusade_role))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 220, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU14, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 220, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU14, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 220, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU14, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
-	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 270, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU17, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+		draw_line(sX, y, size_x, text, hb::client::dialog_text::role::disabled);
 }
 
 void DialogBox_CityHallMenu::DrawMode1_CitizenshipWarning(short sX, short sY, short size_x)
@@ -216,86 +181,37 @@ void DialogBox_CityHallMenu::DrawMode5_RewardGold(short sX, short sY, short size
 
 void DialogBox_CityHallMenu::DrawMode7_HeroItems(short sX, short sY, short size_x)
 {
-	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
-	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 60, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU46, hb::client::dialog_text::style(hb::client::dialog_text::role::value), hb::shared::text::Align::TopCenter);
+	draw_line(sX, sY + 60, size_x, DRAW_DIALOGBOX_CITYHALL_MENU46, hb::client::dialog_text::role::value);
 
 	// Hero's Cape (EK 300)
-	if (player().m_enemy_kill_count >= 300)
-	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 95) && (mouse_y < sY + 110))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU47, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU47, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 95, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU47, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
+	draw_hero_item(player().m_enemy_kill_count >= 300, sX, sY, size_x, 95, 110, DRAW_DIALOGBOX_CITYHALL_MENU47);
 	// Hero's Helm (EK 150 - Contrib 20)
-	if ((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 20))
-	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 125) && (mouse_y < sY + 140))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 125, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU48, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 125, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU48, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 125, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU48, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
+	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 20), sX, sY, size_x, 125, 140, DRAW_DIALOGBOX_CITYHALL_MENU48);
 	// Hero's Cap (EK 100 - Contrib 20)
-	if ((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 20))
-	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 155) && (mouse_y < sY + 170))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 155, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU49, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 155, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU49, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 155, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU49, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
+	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 20), sX, sY, size_x, 155, 170, DRAW_DIALOGBOX_CITYHALL_MENU49);
 	// Hero's Armor (EK 300 - Contrib 30)
-	if ((player().m_enemy_kill_count >= 300) && (player().m_contribution >= 30))
-	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 185) && (mouse_y < sY + 200))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 185, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU50, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 185, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU50, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 185, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU50, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
+	draw_hero_item((player().m_enemy_kill_count >= 300) && (player().m_contribution >= 30), sX, sY, size_x, 185, 200, DRAW_DIALOGBOX_CITYHALL_MENU50);
 	// Hero's Robe (EK 200 - Contrib 20)
-	if ((player().m_enemy_kill_count >= 200) && (player().m_contribution >= 20))
-	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 215) && (mouse_y < sY + 230))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 215, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU51, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 215, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU51, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 215, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU51, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
+	draw_hero_item((player().m_enemy_kill_count >= 200) && (player().m_contribution >= 20), sX, sY, size_x, 215, 230, DRAW_DIALOGBOX_CITYHALL_MENU51);
 	// Hero's Hauberk (EK 100 - Contrib 10)
-	if ((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10))
-	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 245) && (mouse_y < sY + 260))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 245, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU52, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
-		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 245, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU52, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
-	}
-	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 245, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU52, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
-
+	draw_hero_item((player().m_enemy_kill_count >= 100) && (player().m_contribution >= 10), sX, sY, size_x, 245, 260, DRAW_DIALOGBOX_CITYHALL_MENU52);
 	// Hero's Leggings (EK 150 - Contrib 15)
-	if ((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 15))
+	draw_hero_item((player().m_enemy_kill_count >= 150) && (player().m_contribution >= 15), sX, sY, size_x, 275, 290, DRAW_DIALOGBOX_CITYHALL_MENU53);
+}
+
+void DialogBox_CityHallMenu::draw_hero_item(bool enabled, short sX, short sY, short size_x, int top, int bottom, std::string_view text)
+{
+	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
+	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
+	if (enabled)
 	{
-		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + 275) && (mouse_y < sY + 290))
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU53, hb::client::dialog_text::style(hb::client::dialog_text::role::button_hover), hb::shared::text::Align::TopCenter);
+		if ((mouse_x > sX + 35) && (mouse_x < sX + 220) && (mouse_y > sY + top) && (mouse_y < sY + bottom))
+			draw_line(sX, sY + top, size_x, text, hb::client::dialog_text::role::button_hover);
 		else
-			hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU53, hb::client::dialog_text::style(hb::client::dialog_text::role::button), hb::shared::text::Align::TopCenter);
+			draw_line(sX, sY + top, size_x, text, hb::client::dialog_text::role::button);
 	}
 	else
-		hb::shared::text::draw_text_aligned(GameFont::Default, sX, sY + 275, (sX + size_x) - (sX), 15, DRAW_DIALOGBOX_CITYHALL_MENU53, hb::client::dialog_text::style(hb::client::dialog_text::role::disabled), hb::shared::text::Align::TopCenter);
+		draw_line(sX, sY + top, size_x, text, hb::client::dialog_text::role::disabled);
 }
 
 void DialogBox_CityHallMenu::DrawMode8_CancelQuest(short sX, short sY, short size_x)
@@ -555,12 +471,25 @@ bool DialogBox_CityHallMenu::on_click_mode5(short sX, short sY)
 
 bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 {
+	if (m_game->m_cur_focus < 1 || m_game->m_char_list[m_game->m_cur_focus - 1] == nullptr)
+		return false;
+
+	if (click_hero_cape(sX, sY)) return true;
+	if (click_hero_item(sX, sY, 125, 140, 403, DRAW_DIALOGBOX_CITYHALL_MENU48)) return true;
+	if (click_hero_item(sX, sY, 155, 170, 407, DRAW_DIALOGBOX_CITYHALL_MENU49)) return true;
+	if (click_hero_item(sX, sY, 185, 200, 411, DRAW_DIALOGBOX_CITYHALL_MENU50)) return true;
+	if (click_hero_item(sX, sY, 215, 230, 415, DRAW_DIALOGBOX_CITYHALL_MENU51)) return true;
+	if (click_hero_item(sX, sY, 245, 260, 419, DRAW_DIALOGBOX_CITYHALL_MENU52)) return true;
+	if (click_hero_item(sX, sY, 275, 290, 423, DRAW_DIALOGBOX_CITYHALL_MENU53)) return true;
+
+	return false;
+}
+
+bool DialogBox_CityHallMenu::click_hero_cape(short sX, short sY)
+{
 	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
 	int req_hero_item_id = 0;
-
-	if (m_game->m_cur_focus < 1 || m_game->m_char_list[m_game->m_cur_focus - 1] == nullptr)
-		return false;
 
 	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 95) && (mouse_y <= sY + 110))
 	{
@@ -573,78 +502,22 @@ bool DialogBox_CityHallMenu::on_click_mode7(short sX, short sY)
 		return true;
 	}
 
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 125) && (mouse_y <= sY + 140))
-	{
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 403;
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 404;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 405;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 406;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU48;
-		m_mode = mode::hero_item_confirm;
-		m_hero_item_id = req_hero_item_id;
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		return true;
-	}
+	return false;
+}
 
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 155) && (mouse_y <= sY + 170))
-	{
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 407;
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 408;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 409;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 410;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU49;
-		m_mode = mode::hero_item_confirm;
-		m_hero_item_id = req_hero_item_id;
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		return true;
-	}
+bool DialogBox_CityHallMenu::click_hero_item(short sX, short sY, int top, int bottom, int first_id, std::string_view name)
+{
+	short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
+	short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
+	int req_hero_item_id = 0;
 
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 185) && (mouse_y <= sY + 200))
+	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + top) && (mouse_y <= sY + bottom))
 	{
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 411;
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 412;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 413;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 414;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU50;
-		m_mode = mode::hero_item_confirm;
-		m_hero_item_id = req_hero_item_id;
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		return true;
-	}
-
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 215) && (mouse_y <= sY + 230))
-	{
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 415;
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 416;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 417;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 418;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU51;
-		m_mode = mode::hero_item_confirm;
-		m_hero_item_id = req_hero_item_id;
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		return true;
-	}
-
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 245) && (mouse_y <= sY + 260))
-	{
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 419;
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 420;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 421;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 422;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU52;
-		m_mode = mode::hero_item_confirm;
-		m_hero_item_id = req_hero_item_id;
-		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-		return true;
-	}
-
-	if ((mouse_x >= sX + 35) && (mouse_x <= sX + 220) && (mouse_y >= sY + 275) && (mouse_y <= sY + 290))
-	{
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 423;
-		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 424;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = 425;
-		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = 426;
-		m_cTakeHeroItemName = DRAW_DIALOGBOX_CITYHALL_MENU53;
+		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = first_id;
+		if ((player().m_aresden == true) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = first_id + 1;
+		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 1)) req_hero_item_id = first_id + 2;
+		if ((player().m_aresden == false) && (m_game->m_char_list[m_game->m_cur_focus - 1]->m_sex == 2)) req_hero_item_id = first_id + 3;
+		m_cTakeHeroItemName = name;
 		m_mode = mode::hero_item_confirm;
 		m_hero_item_id = req_hero_item_id;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

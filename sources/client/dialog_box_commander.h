@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include "crusade_map.h"
 #include <string_view>
 
 class DialogBox_Commander : public IDialogBox
@@ -25,15 +26,6 @@ public:
 	int m_selected_faction{};
 
 private:
-	// The status map's size on screen and the size of the map it shows, in tiles (0 = not known)
-	struct map_view
-	{
-		short size_x;
-		short size_y;
-		short map_x;
-		short map_y;
-	};
-
 	void draw_main(short sX, short sY);
 	void draw_set_tp(short sX, short sY);
 	void draw_use_tp(short sX, short sY);
@@ -44,13 +36,9 @@ private:
 	void draw_summon_text(short sX, short sY);
 	void draw_set_construct(short sX, short sY);
 	void draw_map(short sX, short sY);
-	map_view status_map_view() const;
-	/// <summary>Returns the place on the status map of a tile, in px from the map's corner.</summary>
-	/// <tags>crusade, status map</tags>
-	static hb::client::kit_point to_map(const map_view& view, int x, int y);
-	void draw_map_markers(short sX, short sY, const map_view& view);
-	void draw_structure(short sX, short sY, const map_view& view, int i);
-	void draw_map_readout(short sX, short sY, const map_view& view);
+	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
+	void draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i);
+	void draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view);
 	void draw_button_hover(int x, int y, int frame, std::string_view hint);
 	/// <summary>Draws a war unit's hints, and its lit button when the player has its cost in construction points.</summary>
 	/// <tags>crusade, war unit, tooltip</tags>

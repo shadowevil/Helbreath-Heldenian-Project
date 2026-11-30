@@ -24,6 +24,8 @@ public:
 private:
 	void draw_mode_select_job(short sX, short sY);
 	void draw_mode_confirm(short sX, short sY);
+	bool click_select_job();
+	bool click_confirm();
 
 	static constexpr ui_rect link_job_1{25, 151, 220, 13};
 	static constexpr ui_rect link_job_2{25, 176, 220, 13};

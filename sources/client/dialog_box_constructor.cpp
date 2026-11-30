@@ -132,51 +132,9 @@ void DialogBox_Constructor::draw_teleport(short sX, short sY)
 		draw_mouse_hint(DRAW_DIALOGBOX_CONSTRUCTOR22);
 }
 
-DialogBox_Constructor::map_view DialogBox_Constructor::status_map_view() const
-{
-	map_view view;
-	view.size_x = 0;
-	view.size_y = 0;
-	view.map_x = 0;
-	view.map_y = 0;
-	if (m_game->m_status_map_name == "aresden")
-	{
-		view.size_x = 250;
-		view.size_y = 250;
-	}
-	else if (m_game->m_status_map_name == "elvine")
-	{
-		view.size_x = 250;
-		view.size_y = 250;
-	}
-	else if (m_game->m_status_map_name == "middleland")
-	{
-		view.size_x = 279;
-		view.size_y = 280;
-		view.map_x = 524;
-		view.map_y = 524;
-	}
-	return view;
-}
-
-hb::client::kit_point DialogBox_Constructor::to_map(const map_view& view, int x, int y)
-{
-	double v1, v2, v3;
-	int tX, tY;
-	v1 = static_cast<double>(view.map_x);
-	v2 = static_cast<double>(x);
-	v3 = (v2 * static_cast<double>(view.size_x)) / v1;
-	tX = static_cast<int>(v3);
-	v1 = static_cast<double>(view.map_y);
-	v2 = static_cast<double>(y);
-	v3 = (v2 * static_cast<double>(view.size_y)) / v1;
-	tY = static_cast<int>(v3);
-	return {tX, tY};
-}
-
 void DialogBox_Constructor::draw_map(short sX, short sY)
 {
-	const map_view view = status_map_view();
+	const hb::client::crusade_map::map_view view = hb::client::crusade_map::status_map_view(m_game->m_status_map_name);
 	if (view.size_x != 0)
 	{
 		draw_map_markers(sX, sY, view);
@@ -187,7 +145,7 @@ void DialogBox_Constructor::draw_map(short sX, short sY)
 	}
 }
 
-void DialogBox_Constructor::draw_map_markers(short sX, short sY, const map_view& view)
+void DialogBox_Constructor::draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view)
 {
 	clip_content(sX, sY, kit_layout::crusade_map);   // the markers
 	for (int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
@@ -197,24 +155,24 @@ void DialogBox_Constructor::draw_map_markers(short sX, short sY, const map_view&
 		}
 	if (teleport_manager::get().get_loc_x() != -1)
 	{
-		const hb::client::kit_point at = to_map(view, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
+		const hb::client::kit_point at = hb::client::crusade_map::to_map(view, teleport_manager::get().get_loc_x(), teleport_manager::get().get_loc_y());
 		draw_new_dialog_box(InterfaceNdCrusade, sX + at.x + 15, sY + at.y + 60, 42, false, true);
 	}
 	if ((m_mode != mode::teleport) && (player().m_construct_loc_x != -1))
 	{
-		const hb::client::kit_point at = to_map(view, player().m_construct_loc_x, player().m_construct_loc_y);
+		const hb::client::kit_point at = hb::client::crusade_map::to_map(view, player().m_construct_loc_x, player().m_construct_loc_y);
 		draw_new_dialog_box(InterfaceNdCrusade, sX + at.x + 15, sY + at.y + 60, 41, false, true);
 	}
 	if (m_game->m_map_name == "middleland")
 	{
-		const hb::client::kit_point at = to_map(view, player().m_player_x, player().m_player_y);
+		const hb::client::kit_point at = hb::client::crusade_map::to_map(view, player().m_player_x, player().m_player_y);
 		draw_new_dialog_box(InterfaceNdCrusade, sX + at.x + 15, sY + at.y + 60, 43);
 	}
 }
 
-void DialogBox_Constructor::draw_structure(short sX, short sY, const map_view& view, int i)
+void DialogBox_Constructor::draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i)
 {
-	const hb::client::kit_point at = to_map(view, m_game->on_game()->m_crusade_structure_info[i].x, m_game->on_game()->m_crusade_structure_info[i].y);
+	const hb::client::kit_point at = hb::client::crusade_map::to_map(view, m_game->on_game()->m_crusade_structure_info[i].x, m_game->on_game()->m_crusade_structure_info[i].y);
 	switch (m_game->on_game()->m_crusade_structure_info[i].type) {
 	case 42:
 		draw_new_dialog_box(InterfaceNdCrusade, sX + at.x + 15, sY + at.y + 60, 40);
@@ -222,7 +180,7 @@ void DialogBox_Constructor::draw_structure(short sX, short sY, const map_view& v
 	}
 }
 
-void DialogBox_Constructor::draw_map_readout(short sX, short sY, const map_view& view)
+void DialogBox_Constructor::draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view)
 {
 	const short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
 	const short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());

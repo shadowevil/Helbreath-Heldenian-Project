@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include "dialog_box.h"
+#include <string>
+#include <string_view>
 
 class DialogBox_CityHallMenu : public IDialogBox
 {
@@ -47,6 +49,21 @@ private:
 	void DrawMode9_ChangePlayMode(short sX, short sY, short size_x);
 	void DrawMode10_TeleportMenu(short sX, short sY, short size_x);
 	void DrawMode11_HeroItemConfirm(short sX, short sY, short size_x);
+	/// <summary>Draws one centred line of the menu.</summary>
+	/// <tags>city hall, text line</tags>
+	void draw_line(short sX, int y, short size_x, std::string_view text, hb::client::dialog_text::role::type role);
+	void draw_link(const ui_rect& area, short sX, int y, short size_x, std::string_view text);
+	/// <summary>Draws a menu link, lit under the mouse and greyed out when not enabled.</summary>
+	/// <tags>city hall, menu link</tags>
+	void draw_menu_link(bool enabled, const ui_rect& area, short sX, int y, short size_x, std::string_view text);
+	/// <summary>Draws a hero item's row, lit under the mouse and greyed out when not enabled; top and bottom are its hit rows.</summary>
+	/// <tags>city hall, hero item</tags>
+	void draw_hero_item(bool enabled, short sX, short sY, short size_x, int top, int bottom, std::string_view text);
+	bool click_hero_cape(short sX, short sY);
+	/// <summary>Opens the confirm page for the item when its row is clicked. Four ids in a row: Aresden male and female, Elvine male and female.</summary>
+	/// <tags>city hall, hero item</tags>
+	bool click_hero_item(short sX, short sY, int top, int bottom, int first_id, std::string_view name);
+
 
 	bool on_click_mode0(short sX, short sY);
 	bool on_click_mode1(short sX, short sY);

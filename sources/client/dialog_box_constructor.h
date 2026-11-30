@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include "crusade_map.h"
 
 class DialogBox_Constructor : public IDialogBox
 {
@@ -21,26 +22,13 @@ public:
 	mode m_mode{mode::main};
 
 private:
-	// The status map's size on screen and the size of the map it shows, in tiles (0 = not known)
-	struct map_view
-	{
-		short size_x;
-		short size_y;
-		short map_x;
-		short map_y;
-	};
-
 	void draw_main(short sX, short sY);
 	void draw_select_building(short sX, short sY);
 	void draw_teleport(short sX, short sY);
 	void draw_map(short sX, short sY);
-	map_view status_map_view() const;
-	/// <summary>Returns the place on the status map of a tile, in px from the map's corner.</summary>
-	/// <tags>crusade, status map</tags>
-	static hb::client::kit_point to_map(const map_view& view, int x, int y);
-	void draw_map_markers(short sX, short sY, const map_view& view);
-	void draw_structure(short sX, short sY, const map_view& view, int i);
-	void draw_map_readout(short sX, short sY, const map_view& view);
+	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
+	void draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i);
+	void draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view);
 	void draw_button(const ui_rect& area, int x, int y, int hover_frame, int frame);
 
 	void click_main();
