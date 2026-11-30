@@ -1,0 +1,24 @@
+{
+  "id": "HH-0385",
+  "summary": "set_top_msg dereferences on_game() without a null check",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:03:15Z",
+  "updated": "2026-11-30T07:03:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0351"
+    ]
+  },
+  "body": "game.cpp:1234 calls set_top_msg on a config reload with no screen check, and set_top_msg dereferences on_game(), which is null unless Screen_OnGame is active (HH-0351 review, by reading; the same before the move). HandleServerConfigUpdate is guarded by m_player. Fix: return early when on_game() is null.\n\n**Done when:** a config reload outside the game screen cannot crash the client; built on both platforms, reviewed, seen live.\n"
+}
