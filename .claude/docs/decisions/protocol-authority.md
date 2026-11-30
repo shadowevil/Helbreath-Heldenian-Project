@@ -121,4 +121,6 @@
   - Caps the server owns reach the client as a cached lookup, so they can change on a running server.
   - The same holds for base data: a packet carries an id and the dynamic data only.
   - Base data is sent as a cache upon login and checked on enter world.
+  - Items and colours are essential at login: "Since we display items on the character, sending the items and colors are essential".
+  - Missing colour data draws the sprite uncoloured: "Fall back of not drawing any coloring if missing."
 - Recorded in: HH-0432.
