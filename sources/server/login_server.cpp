@@ -36,7 +36,7 @@ namespace sock = hb::shared::net::socket;
 extern char	G_cData50000[50000];
 extern class CGame* G_pGame;
 
-namespace
+namespace hb::server::login
 {
 	namespace version = hb::shared::version;
 
@@ -150,7 +150,7 @@ hb::server::db::player_db* OpenAccountDatabaseIfExists(std::string_view account_
 
 void LoginServer::refuse_short_request(int h, std::string_view what, std::size_t msg_size, std::size_t expected)
 {
-	const hb::server::refusal_log_limiter::verdict logged = short_request_log.note(std::chrono::steady_clock::now());
+	const hb::server::refusal_log_limiter::verdict logged = hb::server::login::short_request_log.note(std::chrono::steady_clock::now());
 	if (logged.suppressed > 0)
 	{
 		hb::logger::warn<hb::log_channel::security>("{} further short login message(s) not logged", logged.suppressed);
@@ -172,11 +172,11 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 	if (G_pGame->_lclients[h] == 0)
 		return;
 
-	version_refusal refusal;
-	const auto* req = admit_versioned_request<hb::net::LoginRequest>(data, msg_size, refusal);
+	hb::server::login::version_refusal refusal;
+	const auto* req = hb::server::login::admit_versioned_request<hb::net::LoginRequest>(data, msg_size, refusal);
 	if (!req)
 	{
-		refuse_version(*this, h, "login", refusal);
+		hb::server::login::refuse_version(*this, h, "login", refusal);
 		return;
 	}
 
@@ -979,11 +979,11 @@ void LoginServer::send_color_palette(int h)
 
 void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 {
-	version_refusal refusal;
-	const auto* req = admit_versioned_request<hb::net::PacketRequestEnterGame>(data, msg_size, refusal);
+	hb::server::login::version_refusal refusal;
+	const auto* req = hb::server::login::admit_versioned_request<hb::net::PacketRequestEnterGame>(data, msg_size, refusal);
 	if (!req)
 	{
-		refuse_version(*this, h, "enter-game", refusal);
+		hb::server::login::refuse_version(*this, h, "enter-game", refusal);
 		return;
 	}
 

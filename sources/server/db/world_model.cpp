@@ -12,7 +12,7 @@
 
 namespace hb::server::db
 {
-	namespace
+	namespace world_model_def
 	{
 		/// <summary>Builds the whole world model: the gamedata.db tables first, then the mapinfo.db tables.</summary>
 		schemata::Model build()
@@ -653,7 +653,7 @@ namespace hb::server::db
 
 	const schemata::Model& world_model()
 	{
-		static const schemata::Model model = build();
+		static const schemata::Model model = world_model_def::build();
 		return model;
 	}
 

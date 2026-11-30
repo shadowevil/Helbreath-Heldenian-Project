@@ -15,7 +15,7 @@
 
 namespace hb::server::db
 {
-	namespace
+	namespace player_schema
 	{
 		// The collation alias of every account and character name column.
 		const std::string name_collation = "nocase";
@@ -212,11 +212,11 @@ namespace hb::server::db
 			model.add_table(environment_stamp_table());
 			return model;
 		}
-	}
+	} // namespace player_schema
 
 	const schemata::Model& player_model()
 	{
-		static const schemata::Model model = build();
+		static const schemata::Model model = player_schema::build();
 		return model;
 	}
 

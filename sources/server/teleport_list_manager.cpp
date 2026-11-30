@@ -19,62 +19,59 @@
 
 namespace hb::server
 {
-	namespace
+	namespace net_msg = hb::shared::net;
+	namespace sock = hb::shared::net::socket;
+
+	// The client keeps this many list entries (teleport_manager::m_list) and drops the rest.
+	constexpr std::size_t max_listed = 20;
+
+	// The refusal reasons the client shows (RESPONSE_CHARGED_TELEPORT1..7).
+	namespace reason
 	{
-		namespace net_msg = hb::shared::net;
-		namespace sock = hb::shared::net::socket;
+		constexpr int16_t level = 1;
+		constexpr int16_t hunter = 2;
+		constexpr int16_t neutral = 3;
+		constexpr int16_t criminal = 4;
+		constexpr int16_t side = 5;
+		constexpr int16_t gold = 6;
+		// 3.82's code for an entry only the last Heldenian's winners may buy
+		constexpr int16_t heldenian = 7;
+	}
 
-		// The client keeps this many list entries (teleport_manager::m_list) and drops the rest.
-		constexpr std::size_t max_listed = 20;
+	constexpr char side_neutral = 0;
+	constexpr char side_aresden = 1;
+	constexpr char side_elvine = 2;
 
-		// The refusal reasons the client shows (RESPONSE_CHARGED_TELEPORT1..7).
-		namespace reason
+	std::string_view fixed_text(const char* text, std::size_t max)
+	{
+		return std::string_view(text, strnlen(text, max));
+	}
+
+	bool parse_side(std::string_view text, teleport_side::type& side)
+	{
+		static constexpr std::array<std::pair<std::string_view, teleport_side::type>, 5> names{{
+			{"aresden", teleport_side::aresden},
+			{"elvine", teleport_side::elvine},
+			{"both", teleport_side::both},
+			{"all", teleport_side::all},
+			{"heldenian", teleport_side::heldenian},
+		}};
+		for (const auto& [name, value] : names)
 		{
-			constexpr int16_t level = 1;
-			constexpr int16_t hunter = 2;
-			constexpr int16_t neutral = 3;
-			constexpr int16_t criminal = 4;
-			constexpr int16_t side = 5;
-			constexpr int16_t gold = 6;
-			// 3.82's code for an entry only the last Heldenian's winners may buy
-			constexpr int16_t heldenian = 7;
-		}
-
-		constexpr char side_neutral = 0;
-		constexpr char side_aresden = 1;
-		constexpr char side_elvine = 2;
-
-		std::string_view fixed_text(const char* text, std::size_t max)
-		{
-			return std::string_view(text, strnlen(text, max));
-		}
-
-		bool parse_side(std::string_view text, teleport_side::type& side)
-		{
-			static constexpr std::array<std::pair<std::string_view, teleport_side::type>, 5> names{{
-				{"aresden", teleport_side::aresden},
-				{"elvine", teleport_side::elvine},
-				{"both", teleport_side::both},
-				{"all", teleport_side::all},
-				{"heldenian", teleport_side::heldenian},
-			}};
-			for (const auto& [name, value] : names)
+			if (name == text)
 			{
-				if (name == text)
-				{
-					side = value;
-					return true;
-				}
+				side = value;
+				return true;
 			}
-			return false;
 		}
+		return false;
+	}
 
-		std::string column_string(const hb::server::db::content_statement& stmt, int column)
-		{
-			const unsigned char* text = stmt.column_text(column);
-			return text != nullptr ? std::string(reinterpret_cast<const char*>(text)) : std::string();
-		}
-	} // namespace
+	std::string column_string(const hb::server::db::content_statement& stmt, int column)
+	{
+		const unsigned char* text = stmt.column_text(column);
+		return text != nullptr ? std::string(reinterpret_cast<const char*>(text)) : std::string();
+	}
 
 	bool teleport_list_manager::load(hb::server::db::content_source& db)
 	{

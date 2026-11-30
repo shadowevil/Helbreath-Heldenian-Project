@@ -35,7 +35,7 @@ void QuestManager::cleanup_arrays()
 		if (m_quest_config_list[i] != 0) delete m_quest_config_list[i];
 }
 
-namespace
+namespace hb::server::quest
 {
 	/// <summary>The talk code of an NPC type, the "who" the client once sent: 1-6 for the town officers and keepers, the type itself for the guard, unicorn and the quest NPCs. 0 for an NPC that does not talk.</summary>
 	/// <tags>npc, talk, quest</tags>
@@ -71,7 +71,7 @@ void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 	// The NPC is the one the client names, in view; what it says is read from its type (the client once claimed it).
 	const int npc_h = hb::server::packet_guard::find_request_npc(*m_game, client_h, npc_object_id, true, "Npc talk");
 	if (npc_h < 0) return;
-	const int who = npc_talk_code(m_game->m_npc_list[npc_h]->m_type);
+	const int who = hb::server::quest::npc_talk_code(m_game->m_npc_list[npc_h]->m_type);
 	if (who == 0) {
 		hb::server::packet_guard::log_target_refusal(*m_game, client_h, "Npc talk", "npc does not talk", npc_object_id);
 		return;

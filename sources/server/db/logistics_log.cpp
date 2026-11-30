@@ -15,7 +15,7 @@
 
 namespace hb::server::db
 {
-	namespace
+	namespace logistics_log
 	{
 		using steady = std::chrono::steady_clock;
 
@@ -235,7 +235,7 @@ namespace hb::server::db
 				hb::logger::error("logistics: purge of {} failed: {}", writer().file, failure.what());
 			}
 		}
-	}
+	} // namespace logistics_log
 
 	std::string_view chat_key(chat_kind kind)
 	{
@@ -291,14 +291,14 @@ namespace hb::server::db
 	void record_chat(chat_kind kind, std::string_view from, std::string_view to, std::string_view map,
 		std::string_view message)
 	{
-		chat_row row{unix_now(), kind, std::string(from), std::string(to), std::string(map), std::string(message)};
-		row_queue& q = queue();
+		logistics_log::chat_row row{logistics_log::unix_now(), kind, std::string(from), std::string(to), std::string(map), std::string(message)};
+		logistics_log::row_queue& q = logistics_log::queue();
 		std::lock_guard lock(q.mutex);
 		if (!q.accepting)
 		{
 			return;
 		}
-		if (is_full(q))
+		if (logistics_log::is_full(q))
 		{
 			++q.dropped_chat;
 			return;
@@ -313,14 +313,14 @@ namespace hb::server::db
 		{
 			level = hb::logger::level::log;
 		}
-		audit_row row{unix_now(), channel, level, std::string(message)};
-		row_queue& q = queue();
+		logistics_log::audit_row row{logistics_log::unix_now(), channel, level, std::string(message)};
+		logistics_log::row_queue& q = logistics_log::queue();
 		std::lock_guard lock(q.mutex);
 		if (!q.accepting)
 		{
 			return false;
 		}
-		if (is_full(q))
+		if (logistics_log::is_full(q))
 		{
 			// audit lines outrank chat: the newest queued chat line makes room
 			if (q.chat.empty())
@@ -336,51 +336,51 @@ namespace hb::server::db
 
 	void set_logistics_connection(schemata::driver::Connection* connection, std::string path)
 	{
-		writer().connection = connection;
-		writer().file = std::move(path);
+		logistics_log::writer().connection = connection;
+		logistics_log::writer().file = std::move(path);
 		// the first maintain_logistics() writes and purges at once
-		writer().next_write = {};
-		writer().next_purge = {};
-		row_queue& q = queue();
+		logistics_log::writer().next_write = {};
+		logistics_log::writer().next_purge = {};
+		logistics_log::row_queue& q = logistics_log::queue();
 		std::lock_guard lock(q.mutex);
 		q.accepting = connection != nullptr;
 	}
 
 	void set_logistics_retention_days(int days)
 	{
-		writer().retention_days = days;
+		logistics_log::writer().retention_days = days;
 	}
 
 	void maintain_logistics()
 	{
-		if (writer().connection == nullptr)
+		if (logistics_log::writer().connection == nullptr)
 		{
 			return;
 		}
-		const steady::time_point now = steady::now();
-		if (now >= writer().next_write)
+		const logistics_log::steady::time_point now = logistics_log::steady::now();
+		if (now >= logistics_log::writer().next_write)
 		{
-			write_queue();
-			writer().next_write = now + write_interval;
+			logistics_log::write_queue();
+			logistics_log::writer().next_write = now + logistics_log::write_interval;
 		}
-		if (now >= writer().next_purge)
+		if (now >= logistics_log::writer().next_purge)
 		{
-			purge(now);
+			logistics_log::purge(now);
 		}
 	}
 
 	std::optional<std::vector<std::string>> recent_chat_lines(int count)
 	{
 		std::vector<std::string> lines;
-		if (writer().connection == nullptr)
+		if (logistics_log::writer().connection == nullptr)
 		{
 			hb::logger::error("logistics: chat log requested while no logistics connection is set");
 			return std::nullopt;
 		}
-		write_queue();
+		logistics_log::write_queue();
 		try
 		{
-			const auto statement = writer().connection->prepare(std::format(
+			const auto statement = logistics_log::writer().connection->prepare(std::format(
 				"SELECT sent_at, channel, from_character, to_character, map, message FROM "
 				"(SELECT * FROM {} ORDER BY id DESC LIMIT ?) ORDER BY id",
 				chat_messages_table));
@@ -404,12 +404,12 @@ namespace hb::server::db
 				{
 					line += " (" + statement->get_string(4) + ")";
 				}
-				lines.push_back(printable(line + ": " + statement->get_string(5)));
+				lines.push_back(logistics_log::printable(line + ": " + statement->get_string(5)));
 			}
 		}
 		catch (const std::exception& failure)
 		{
-			hb::logger::error("logistics: cannot read the chat log from {}: {}", writer().file, failure.what());
+			hb::logger::error("logistics: cannot read the chat log from {}: {}", logistics_log::writer().file, failure.what());
 			return std::nullopt;
 		}
 		return lines;
@@ -419,13 +419,13 @@ namespace hb::server::db
 	{
 		// stop queueing first: what is logged from here on (the shutdown lines) goes to server.log
 		{
-			row_queue& q = queue();
+			logistics_log::row_queue& q = logistics_log::queue();
 			std::lock_guard lock(q.mutex);
 			q.accepting = false;
 		}
-		if (writer().connection != nullptr)
+		if (logistics_log::writer().connection != nullptr)
 		{
-			write_queue();
+			logistics_log::write_queue();
 		}
 		set_logistics_connection(nullptr, {});
 	}

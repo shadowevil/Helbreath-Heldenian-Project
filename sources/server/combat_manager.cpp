@@ -1678,7 +1678,7 @@ EntityRelationship CombatManager::get_player_relationship(int owner_h, int viewe
 	return EntityRelationship::Neutral;
 }
 
-namespace
+namespace hb::server::combat
 {
 	// StormBringer: a long sword with its own normal swing (type 5) and critical (type 30), as the client picks them (client/combat_system.cpp get_attack_type).
 	constexpr int storm_bringer_id = 845;
@@ -1700,7 +1700,7 @@ namespace
 		return npc_type == owner::Wyvern || npc_type == owner::FireWyvern || npc_type == owner::Abaddon
 			|| npc_type == owner::Gate;
 	}
-}
+} // namespace hb::server::combat
 
 /// <summary>Replaces the player's attack type with one the server accepts for its weapon and mastery, falling back to a plain swing.</summary>
 /// <tags>attack type, critical, stormbringer</tags>
@@ -1710,7 +1710,7 @@ void CombatManager::check_attack_type(int client_h, short* spType)
 	CClient* client = m_game->m_client_list[client_h];
 	if (client == nullptr) return;
 	const auto wc = client->get_equipped_weapon_class();
-	const bool storm_bringer = equipped_weapon_id(*client) == storm_bringer_id;
+	const bool storm_bringer = hb::server::combat::equipped_weapon_id(*client) == hb::server::combat::storm_bringer_id;
 	// A critical needs a count left, full mastery of its skill and a weapon of its class.
 	const auto critical_allowed = [&](int skill, bool weapon_fits)
 	{
@@ -1812,7 +1812,7 @@ bool CombatManager::in_swing_reach(int client_h, short type, short dX, short dY,
 	}
 	// The client's 2-tile rule for big targets, keyed on the NPC on the target tile.
 	if (owner_type == hb::shared::owner_class::Npc && owner > 0 && owner < MaxNpcs && m_game->m_npc_list[owner] != nullptr
-		&& is_large_target(m_game->m_npc_list[owner]->m_type))
+		&& hb::server::combat::is_large_target(m_game->m_npc_list[owner]->m_type))
 	{
 		reach = std::max(reach, 2);
 	}

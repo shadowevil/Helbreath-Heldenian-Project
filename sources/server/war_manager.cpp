@@ -49,7 +49,7 @@ using namespace hb::server::skill;
 
 extern char G_cData50000[50000];
 
-namespace
+namespace hb::server::war
 {
 
 // War NPC kinds by npc_type. sided: one config row per side (1 Aresden, 2 Elvine);
@@ -262,7 +262,7 @@ void WarManager::create_crusade_structures()
 						case 40:
 						case 41:
 						case 42:
-							npc_config_id = war_npc_config_id(*m_game, m_game->m_crusade_structures[i].type, structure_side);
+							npc_config_id = hb::server::war::war_npc_config_id(*m_game, m_game->m_crusade_structures[i].type, structure_side);
 							break;
 						}
 
@@ -361,7 +361,7 @@ void WarManager::sync_middleland_map_info()
 	}
 }
 
-namespace
+namespace hb::server::war
 {
 	// The crusade duties (m_crusade_duty); 0 is none, the value every crusade start, end and login resets to.
 	namespace crusade_duty
@@ -374,7 +374,7 @@ namespace
 
 	// The construction points a commander starts with (2.20 v2.19).
 	constexpr int commander_construction_points = 3000;
-}
+} // namespace hb::server::war
 
 /// <summary>Handles a client's request to take a crusade duty (soldier, constructor or commander); HH-0276.</summary>
 /// <tags>crusade, duty, commander</tags>
@@ -384,7 +384,7 @@ void WarManager::select_crusade_duty_handler(int client_h, int duty)
 	CClient* client = m_game->m_client_list[client_h];
 	if (client == nullptr) return;
 
-	if (duty < crusade_duty::soldier || duty > crusade_duty::commander)
+	if (duty < hb::server::war::crusade_duty::soldier || duty > hb::server::war::crusade_duty::commander)
 	{
 		const hb::server::refusal_log_limiter::verdict logged =
 			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
@@ -408,10 +408,10 @@ void WarManager::select_crusade_duty_handler(int client_h, int duty)
 
 	// The grant keeps its 3.82 terms (the last winner's side, no crusade id yet). With the test above a crusade id of
 	// 0 never reaches it in a crusade, so the grant cannot fire today; HH-0263 decides it with the guild rebuild.
-	if (m_game->m_last_crusade_winner == client->m_side && client->m_crusade_guid == 0 && duty == crusade_duty::commander
-		&& client->m_crusade_duty == crusade_duty::none)
+	if (m_game->m_last_crusade_winner == client->m_side && client->m_crusade_guid == 0 && duty == hb::server::war::crusade_duty::commander
+		&& client->m_crusade_duty == hb::server::war::crusade_duty::none)
 	{
-		client->m_construction_point = commander_construction_points;
+		client->m_construction_point = hb::server::war::commander_construction_points;
 	}
 	client->m_crusade_duty = duty;
 
@@ -552,14 +552,14 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 				}
 			}
 
-		if (is_war_side(m_game->m_client_list[client_h]->m_side) == false)
+		if (hb::server::war::is_war_side(m_game->m_client_list[client_h]->m_side) == false)
 		{
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 			return false;
 		}
 		int npc_config_id = -1;
 		if ((type >= 1) && (type <= 4))
-			npc_config_id = war_npc_config_id(*m_game, kit_npc_types[type - 1], m_game->m_client_list[client_h]->m_side);
+			npc_config_id = hb::server::war::war_npc_config_id(*m_game, hb::server::war::kit_npc_types[type - 1], m_game->m_client_list[client_h]->m_side);
 
 		std::memset(name, 0, sizeof(name));
 		std::snprintf(name, sizeof(name), "XX%d", naming_value);
@@ -1055,9 +1055,9 @@ void WarManager::request_summon_war_unit_handler(int client_h, short type, char 
 			// One lookup by (type, side). A unit whose row is on the other side (GHK, TK, BG) or
 			// is neutral still spawns on the summoner's side: change_side overrides the row's side.
 			const int summoner_side = m_game->m_client_list[client_h]->m_side;
-			const char spawn_side = is_war_side(summoner_side) ? static_cast<char>(summoner_side) : static_cast<char>(-1);
+			const char spawn_side = hb::server::war::is_war_side(summoner_side) ? static_cast<char>(summoner_side) : static_cast<char>(-1);
 			int npc_config_id = -1;
-			if (is_summonable_war_npc(type)) npc_config_id = war_npc_config_id(*m_game, type, summoner_side);
+			if (hb::server::war::is_summonable_war_npc(type)) npc_config_id = hb::server::war::war_npc_config_id(*m_game, type, summoner_side);
 			if (npc_config_id == -1)
 			{
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
@@ -1282,7 +1282,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							dX = m_game->m_map_list[x]->m_heldenian_gate_door[i].x;
 							dY = m_game->m_map_list[x]->m_heldenian_gate_door[i].y;
 							// Gate of the winner's side; with no winner (0 or -1) the Elvine gate row spawns neutral.
-							const bool has_winner = is_war_side(m_game->m_last_heldenian_winner);
+							const bool has_winner = hb::server::war::is_war_side(m_game->m_last_heldenian_winner);
 							side = has_winner ? m_game->m_last_heldenian_winner : static_cast<char>(0);
 							int npc_config_id = m_game->find_npc_config_id(91, has_winner ? side : static_cast<char>(2));
 							if (npc_config_id == -1)
@@ -1453,7 +1453,7 @@ void WarManager::remove_heldenian_npc(int npc_h)
 
 }
 
-namespace
+namespace hb::server::war
 {
 	// Caps the heldenian-teleport refusal warnings an unauthenticated peer can force on the game port.
 	hb::server::refusal_log_limiter heldenian_teleport_refusal_log;
@@ -1470,7 +1470,7 @@ void WarManager::request_heldenian_teleport(int client_h, char* data, size_t msg
 	// The teleport list answers for a loaded character; a connection that never completed init player has none.
 	if (!m_game->m_client_list[client_h]->m_is_init_complete)
 	{
-		const hb::server::refusal_log_limiter::verdict logged = heldenian_teleport_refusal_log.note(std::chrono::steady_clock::now());
+		const hb::server::refusal_log_limiter::verdict logged = hb::server::war::heldenian_teleport_refusal_log.note(std::chrono::steady_clock::now());
 		if (logged.suppressed > 0)
 			hb::logger::warn<log_channel::security>("{} further heldenian-teleport refusal(s) not logged", logged.suppressed);
 		if (logged.log)

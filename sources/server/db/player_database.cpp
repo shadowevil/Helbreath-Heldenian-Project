@@ -13,12 +13,12 @@
 
 namespace hb::server::db
 {
-	namespace
+	namespace player_database_detail
 	{
 		// Set and cleared by the main thread around database_set's lifetime.
 		std::string g_path;
 		std::unique_ptr<player_db> g_db;
-	}
+	} // namespace player_database_detail
 
 	player_stmt::player_stmt(std::unique_ptr<schemata::driver::Statement> statement, player_db& db)
 		: m_statement(std::move(statement)), m_db(&db)
@@ -258,22 +258,22 @@ namespace hb::server::db
 
 	void set_player_connection(schemata::driver::Connection* connection, std::string path)
 	{
-		g_path = connection != nullptr ? std::move(path) : std::string();
-		g_db = connection != nullptr ? std::make_unique<player_db>(*connection) : nullptr;
+		player_database_detail::g_path = connection != nullptr ? std::move(path) : std::string();
+		player_database_detail::g_db = connection != nullptr ? std::make_unique<player_db>(*connection) : nullptr;
 	}
 
 	const std::string& player_database_file()
 	{
-		return g_path;
+		return player_database_detail::g_path;
 	}
 
 	player_db* open_player_database()
 	{
-		if (g_db == nullptr)
+		if (player_database_detail::g_db == nullptr)
 		{
 			hb::logger::error("database: the player database is not open");
 		}
-		return g_db.get();
+		return player_database_detail::g_db.get();
 	}
 
 } // namespace hb::server::db

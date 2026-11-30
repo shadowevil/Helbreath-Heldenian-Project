@@ -15,490 +15,487 @@
 
 namespace hb::server::config
 {
-	namespace
+	using nlohmann::json;
+	using settings::key_spec;
+	using settings::key_table;
+	using settings::record_field;
+	using settings::reload_class;
+	using settings::value_kind;
+
+	const std::filesystem::path base_file = "server.json";
+	const std::filesystem::path local_file = "server.local.json";
+	const std::filesystem::path legacy_file = "server_config.json"; // before HH-0145; read once by the import
+	// Written after the import: while it exists the legacy file is never imported again, even when
+	// server.local.json is deleted. Delete the marker to import once more.
+	const std::filesystem::path import_marker_file = "server.local.json.imported";
+
+	constexpr reload_class live = reload_class::live;
+	constexpr reload_class restart = reload_class::restart;
+
+	constexpr std::array<std::string_view, 4> database_keys = {"gamedata", "player", "world", "logistics"};
+
+	key_spec integer_key(std::string path, int fallback, double low, double high, std::string unit, reload_class reload,
+		std::string description)
 	{
-		using nlohmann::json;
-		using settings::key_spec;
-		using settings::key_table;
-		using settings::record_field;
-		using settings::reload_class;
-		using settings::value_kind;
+		key_spec spec;
+		spec.path = std::move(path);
+		spec.kind = value_kind::integer;
+		spec.fallback = fallback;
+		spec.low = low;
+		spec.high = high;
+		spec.unit = std::move(unit);
+		spec.reload = reload;
+		spec.description = std::move(description);
+		return spec;
+	}
 
-		const std::filesystem::path base_file = "server.json";
-		const std::filesystem::path local_file = "server.local.json";
-		const std::filesystem::path legacy_file = "server_config.json"; // before HH-0145; read once by the import
-		// Written after the import: while it exists the legacy file is never imported again, even when
-		// server.local.json is deleted. Delete the marker to import once more.
-		const std::filesystem::path import_marker_file = "server.local.json.imported";
+	key_spec number_key(std::string path, double fallback, double low, double high, std::string description)
+	{
+		key_spec spec = integer_key(std::move(path), 0, low, high, {}, live, std::move(description));
+		spec.kind = value_kind::number;
+		spec.fallback = fallback;
+		return spec;
+	}
 
-		constexpr reload_class live = reload_class::live;
-		constexpr reload_class restart = reload_class::restart;
+	key_spec text_key(std::string path, std::string fallback, reload_class reload, std::string description,
+		std::vector<std::string> choices = {}, std::size_t max_length = 0)
+	{
+		key_spec spec;
+		spec.path = std::move(path);
+		spec.kind = value_kind::text;
+		spec.fallback = std::move(fallback);
+		spec.reload = reload;
+		spec.description = std::move(description);
+		spec.choices = std::move(choices);
+		spec.max_length = max_length;
+		return spec;
+	}
 
-		constexpr std::array<std::string_view, 4> database_keys = {"gamedata", "player", "world", "logistics"};
+	key_spec list_key(std::string path, json fallback, std::vector<record_field> fields, std::size_t max_entries,
+		std::string description)
+	{
+		key_spec spec;
+		spec.path = std::move(path);
+		spec.kind = value_kind::record_list;
+		spec.fallback = std::move(fallback);
+		spec.fields = std::move(fields);
+		spec.max_entries = max_entries;
+		spec.reload = live;
+		spec.description = std::move(description);
+		return spec;
+	}
 
-		key_spec integer_key(std::string path, int fallback, double low, double high, std::string unit, reload_class reload,
-			std::string description)
+	std::vector<key_spec> server_keys()
+	{
+		constexpr double ms_day = 86400000.0;
+		constexpr double ms_hour = 3600000.0;
+		const record_field day{"day", 0, 6};
+		const auto hour = [](std::string name) { return record_field{std::move(name), 0, 23}; };
+		const auto minute = [](std::string name) { return record_field{std::move(name), 0, 59}; };
+		const auto month = [](std::string name) { return record_field{std::move(name), 1, 12}; };
+
+		std::vector<key_spec> keys = {
+			number_key("drop_rates.primary", 1.0, 0, 100, "Primary item drop rate multiplier (1.0 = normal)."),
+			number_key("drop_rates.gold", 1.0, 0, 100, "Gold drop rate multiplier (1.0 = normal)."),
+			number_key("drop_rates.secondary", 1.0, 0, 100, "Secondary item drop rate multiplier (1.0 = normal)."),
+			integer_key("drop_rates.rep_modifier", 5, 0, 127, {}, live, "Reputation drop modifier."),
+
+			integer_key("timing.client_timeout_ms", 30000, 1000, ms_hour, "ms", live, "A silent client is dropped after this long."),
+			integer_key("timing.stamina_regen_ms", 10000, 100, ms_hour, "ms", live, "Stamina regeneration interval."),
+			integer_key("timing.poison_damage_ms", 8000, 100, ms_hour, "ms", live, "Poison damage interval."),
+			integer_key("timing.health_regen_ms", 15000, 100, ms_hour, "ms", live, "Health regeneration interval."),
+			integer_key("timing.mana_regen_ms", 15000, 100, ms_hour, "ms", live, "Mana regeneration interval."),
+			integer_key("timing.hunger_consume_ms", 60000, 1000, ms_hour, "ms", live, "Hunger interval."),
+			integer_key("timing.summon_duration_ms", 300000, 1000, ms_day, "ms", live, "How long a summoned creature lasts."),
+			integer_key("timing.autosave_ms", 600000, 10000, ms_day, "ms", live, "Character autosave interval."),
+			integer_key("timing.lag_protection_ms", 7000, 0, 600000, "ms", live, "Lag protection window."),
+
+			text_key("combat.enemy_kill_mode", "deathmatch", live, "Enemy kill counting rule.", {"deathmatch", "classic"}),
+			integer_key("combat.enemy_kill_adjust", 1, 0, 1000, {}, live, "Enemy kill count adjustment."),
+			integer_key("combat.slate_success_rate", 25, 0, 100, "percent", live, "Slate success chance."),
+			integer_key("combat.min_hit_ratio", 15, 0, 100, "percent", live, "Lowest hit chance; at most max_hit_ratio."),
+			integer_key("combat.max_hit_ratio", 99, 0, 100, "percent", live, "Highest hit chance."),
+
+			integer_key("character.base_stat_value", 10, 1, 1000, {}, live, "Every stat's starting value; at most max_stat_value."),
+			integer_key("character.max_creation_stat_value", 4, 0, 1000, {}, live, "Most points one stat takes at creation."),
+			integer_key("character.creation_stat_points", 10, 0, 1000, {}, live, "Points to spend at character creation."),
+			integer_key("character.levelup_stat_gain", 3, 0, 100, {}, live, "Stat points gained per level."),
+			integer_key("character.max_level", 180, 1, max_level_cap, {}, live, "Highest level (the experience table's limit)."),
+			integer_key("character.max_stat_value", 200, 1, 32767, {}, live, "Highest value of one stat."),
+			integer_key("character.starting_luck", 10, 0, 1000, {}, live, "Luck of a new character (applies to characters created after a reload)."),
+
+			integer_key("gameplay.nighttime_duration", 30, 0, 60, "minutes past the hour", live, "Night falls at this minute of each hour."),
+			integer_key("gameplay.grand_magic_mana_cost", 15, 0, 100000, {}, live, "Mana a grand magic costs."),
+			integer_key("gameplay.max_construction_points", 30000, 0, 100000000, {}, live, "Construction point cap."),
+			integer_key("gameplay.max_summon_points", 30000, 0, 100000000, {}, live, "Summon point cap."),
+			integer_key("gameplay.max_war_contribution", 200000, 0, 2000000000, {}, live, "War contribution cap."),
+			integer_key("gameplay.max_bank_items", 200, 1, 1000, {}, live, "Bank slots per character (capacity 1000)."),
+
+			integer_key("events.raid_schedule.monday", 3, -1, 1440, "minutes", live, "Force-recall time on Monday (-1 = none)."),
+			integer_key("events.raid_schedule.tuesday", 3, -1, 1440, "minutes", live, "Force-recall time on Tuesday (-1 = none)."),
+			integer_key("events.raid_schedule.wednesday", 3, -1, 1440, "minutes", live, "Force-recall time on Wednesday (-1 = none)."),
+			integer_key("events.raid_schedule.thursday", 3, -1, 1440, "minutes", live, "Force-recall time on Thursday (-1 = none)."),
+			integer_key("events.raid_schedule.friday", 30, -1, 1440, "minutes", live, "Force-recall time on Friday (-1 = none)."),
+			integer_key("events.raid_schedule.saturday", 45, -1, 1440, "minutes", live, "Force-recall time on Saturday (-1 = none)."),
+			integer_key("events.raid_schedule.sunday", 60, -1, 1440, "minutes", live, "Force-recall time on Sunday (-1 = none)."),
+			list_key("events.crusade", json::array({{{"day", 1}, {"hour", 1}, {"minute", 1}}}),
+				{day, hour("hour"), minute("minute")}, max_crusade_starts,
+				"Crusade starts, server local time; day 0 = Sunday."),
+			list_key("events.apocalypse",
+				json::array({{{"day", 6}, {"start_hour", 1}, {"start_minute", 1}, {"end_hour", 23}, {"end_minute", 1}}}),
+				{day, hour("start_hour"), minute("start_minute"), hour("end_hour"), minute("end_minute")},
+				max_apocalypse_windows, "Apocalypse windows, server local time; day 0 = Sunday, closing the same day."),
+
+			// the default is d-088's December stock
+			list_key("shops.seasonal_stock",
+				json::array({{{"item_id", 770}, {"first_month", 12}, {"last_month", 12}},
+					{{"item_id", 771}, {"first_month", 12}, {"last_month", 12}},
+					{{"item_id", 1107}, {"first_month", 12}, {"last_month", 12}}}),
+				{{"item_id", 1, max_seasonal_item_id}, month("first_month"), month("last_month")}, max_seasonal_stock,
+				"Items the shops sell only in these months, server local date; 1 = January, a window may wrap past December. An item not listed is sold all year."),
+
+			integer_key("logistics.retention_days", 7, 1, 3650, "days", live,
+				"Chat and audit rows in logistics.db older than this are purged (at boot, then hourly)."),
+
+			integer_key("notices.interval_ms", 80000, 1000, ms_day, "ms", live, "Time between rotating notices."),
+			text_key("notices.rotating_file", "notices/notice.txt", restart,
+				"Rotating notices: one 'notify_msg = text' line each; two or more are needed to rotate."),
+			text_key("notices.login_announcement_file", "notices/noticement.txt", live,
+				"Text sent to each player at login; no file, no announcement."),
+
+			// the lengths are CGame's buffers (m_realm_name[32], m_*_listen_ip[16]) less the terminator
+			text_key("realm.name", "Apocalypse", restart, "Realm name.", {}, 31),
+			text_key("realm.login_listen_ip", "0.0.0.0", restart, "Address the login server listens on.", {}, 15),
+			integer_key("realm.login_listen_port", 2500, 1, 65535, {}, restart, "Port the login server listens on."),
+			text_key("realm.game_listen_ip", "0.0.0.0", restart, "Address the game server listens on.", {}, 15),
+			integer_key("realm.game_listen_port", 9907, 1, 65535, {}, restart, "Port the game server listens on."),
+		};
+		for (std::string_view kind : database_keys)
 		{
-			key_spec spec;
-			spec.path = std::move(path);
-			spec.kind = value_kind::integer;
-			spec.fallback = fallback;
-			spec.low = low;
-			spec.high = high;
-			spec.unit = std::move(unit);
-			spec.reload = reload;
-			spec.description = std::move(description);
-			return spec;
+			keys.push_back(text_key(std::format("paths.databases.{}", kind), std::format("db/{}.db", kind), restart,
+				std::format("The {} database file (Schemata, HH-0143).", kind)));
 		}
+		return keys;
+	}
 
-		key_spec number_key(std::string path, double fallback, double low, double high, std::string description)
+	const key_table& table()
+	{
+		static const key_table instance(server_keys(), {
+			{"events", "Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here)."},
+			{"shops", "Shop stock sold only in some months (d-088)."},
+			{"logistics", "The chat and audit logs in logistics.db (HH-0148)."},
+			{"notices", "Notice texts stay files; paths are relative to the server folder."},
+			{"realm", "The realm's name and sockets: read once at boot."},
+			{"paths", "Files the server opens at boot."},
+		}, {
+			// the pre-HH-0145 server_config.json layout and the gamedata.db table the schedule came from
+			{"raid_schedule", "'events.raid_schedule'"},
+			{"event_schedule", "'events.crusade' and 'events.apocalypse'"},
+		});
+		return instance;
+	}
+
+	const std::vector<std::string>& template_header()
+	{
+		static const std::vector<std::string> header = {
+			"Helbreath server configuration: the tracked template (staged/server/server.json), replaced on deploy.",
+			"Do not edit it on a server. Put changes in server.local.json beside it: its keys lie over these.",
+			"Comments like these are allowed. A wrong type or an out-of-range value refuses the whole file.",
+			"[live] keys change with the console command 'reload config'; [needs a restart] keys at the next start.",
+		};
+		return header;
+	}
+
+	/// <summary>Returns the config file names joined for a log line, e.g. server.json + server.local.json.</summary>
+	std::string joined_names(const std::vector<std::string>& files)
+	{
+		std::string names;
+		for (const std::string& name : files)
+			names += names.empty() ? name : " + " + name;
+		return names;
+	}
+
+	/// <summary>Returns a path as one comparable file: absolute against the working directory, normalized, forward slashes.</summary>
+	/// <remarks>Where the platform's paths use a backslash (Windows), the file systems the server runs on (NTFS, FAT) ignore case, so the text is lower-cased there; Linux file systems are case-sensitive and keep it. The test is the standard library's own separator, not a platform macro or API.</remarks>
+	std::string comparable_path(std::string_view file)
+	{
+		std::error_code code;
+		std::filesystem::path full = std::filesystem::absolute(std::filesystem::path(file), code);
+		if (code)
+			full = std::filesystem::path(file);
+		std::string text = full.lexically_normal().generic_string();
+		if constexpr (std::filesystem::path::preferred_separator == '\\')
 		{
-			key_spec spec = integer_key(std::move(path), 0, low, high, {}, live, std::move(description));
-			spec.kind = value_kind::number;
-			spec.fallback = fallback;
-			return spec;
+			std::transform(text.begin(), text.end(), text.begin(),
+				[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 		}
+		return text;
+	}
 
-		key_spec text_key(std::string path, std::string fallback, reload_class reload, std::string description,
-			std::vector<std::string> choices = {}, std::size_t max_length = 0)
+	/// <summary>Checks the rules between keys that the per-key ranges cannot say; source names the files the merged document came from.</summary>
+	void check_relations(const json& document, std::string_view source, std::vector<std::string>& faults)
+	{
+		const auto at = [&document](std::string_view path) { return key_table::value_at(document, path)->get<int>(); };
+		if (at("combat.min_hit_ratio") > at("combat.max_hit_ratio"))
+			faults.push_back(std::format("{}: 'combat.min_hit_ratio' is above 'combat.max_hit_ratio'", source));
+		if (at("character.base_stat_value") > at("character.max_stat_value"))
+			faults.push_back(std::format("{}: 'character.base_stat_value' is above 'character.max_stat_value'", source));
+
+		// The four database files are distinct, and none is a legacy store: the generated gamedata.db / mapinfo.db,
+		// or the per-account files player.db replaced (HH-0146), kept untouched until the user retires them.
+		constexpr std::array<std::string_view, 2> legacy_stores = {"gamedata.db", "mapinfo.db"};
+		const std::string account_store = comparable_path("accounts") + "/";
+		for (std::size_t i = 0; i < database_keys.size(); ++i)
 		{
-			key_spec spec;
-			spec.path = std::move(path);
-			spec.kind = value_kind::text;
-			spec.fallback = std::move(fallback);
-			spec.reload = reload;
-			spec.description = std::move(description);
-			spec.choices = std::move(choices);
-			spec.max_length = max_length;
-			return spec;
-		}
-
-		key_spec list_key(std::string path, json fallback, std::vector<record_field> fields, std::size_t max_entries,
-			std::string description)
-		{
-			key_spec spec;
-			spec.path = std::move(path);
-			spec.kind = value_kind::record_list;
-			spec.fallback = std::move(fallback);
-			spec.fields = std::move(fields);
-			spec.max_entries = max_entries;
-			spec.reload = live;
-			spec.description = std::move(description);
-			return spec;
-		}
-
-		std::vector<key_spec> server_keys()
-		{
-			constexpr double ms_day = 86400000.0;
-			constexpr double ms_hour = 3600000.0;
-			const record_field day{"day", 0, 6};
-			const auto hour = [](std::string name) { return record_field{std::move(name), 0, 23}; };
-			const auto minute = [](std::string name) { return record_field{std::move(name), 0, 59}; };
-			const auto month = [](std::string name) { return record_field{std::move(name), 1, 12}; };
-
-			std::vector<key_spec> keys = {
-				number_key("drop_rates.primary", 1.0, 0, 100, "Primary item drop rate multiplier (1.0 = normal)."),
-				number_key("drop_rates.gold", 1.0, 0, 100, "Gold drop rate multiplier (1.0 = normal)."),
-				number_key("drop_rates.secondary", 1.0, 0, 100, "Secondary item drop rate multiplier (1.0 = normal)."),
-				integer_key("drop_rates.rep_modifier", 5, 0, 127, {}, live, "Reputation drop modifier."),
-
-				integer_key("timing.client_timeout_ms", 30000, 1000, ms_hour, "ms", live, "A silent client is dropped after this long."),
-				integer_key("timing.stamina_regen_ms", 10000, 100, ms_hour, "ms", live, "Stamina regeneration interval."),
-				integer_key("timing.poison_damage_ms", 8000, 100, ms_hour, "ms", live, "Poison damage interval."),
-				integer_key("timing.health_regen_ms", 15000, 100, ms_hour, "ms", live, "Health regeneration interval."),
-				integer_key("timing.mana_regen_ms", 15000, 100, ms_hour, "ms", live, "Mana regeneration interval."),
-				integer_key("timing.hunger_consume_ms", 60000, 1000, ms_hour, "ms", live, "Hunger interval."),
-				integer_key("timing.summon_duration_ms", 300000, 1000, ms_day, "ms", live, "How long a summoned creature lasts."),
-				integer_key("timing.autosave_ms", 600000, 10000, ms_day, "ms", live, "Character autosave interval."),
-				integer_key("timing.lag_protection_ms", 7000, 0, 600000, "ms", live, "Lag protection window."),
-
-				text_key("combat.enemy_kill_mode", "deathmatch", live, "Enemy kill counting rule.", {"deathmatch", "classic"}),
-				integer_key("combat.enemy_kill_adjust", 1, 0, 1000, {}, live, "Enemy kill count adjustment."),
-				integer_key("combat.slate_success_rate", 25, 0, 100, "percent", live, "Slate success chance."),
-				integer_key("combat.min_hit_ratio", 15, 0, 100, "percent", live, "Lowest hit chance; at most max_hit_ratio."),
-				integer_key("combat.max_hit_ratio", 99, 0, 100, "percent", live, "Highest hit chance."),
-
-				integer_key("character.base_stat_value", 10, 1, 1000, {}, live, "Every stat's starting value; at most max_stat_value."),
-				integer_key("character.max_creation_stat_value", 4, 0, 1000, {}, live, "Most points one stat takes at creation."),
-				integer_key("character.creation_stat_points", 10, 0, 1000, {}, live, "Points to spend at character creation."),
-				integer_key("character.levelup_stat_gain", 3, 0, 100, {}, live, "Stat points gained per level."),
-				integer_key("character.max_level", 180, 1, max_level_cap, {}, live, "Highest level (the experience table's limit)."),
-				integer_key("character.max_stat_value", 200, 1, 32767, {}, live, "Highest value of one stat."),
-				integer_key("character.starting_luck", 10, 0, 1000, {}, live, "Luck of a new character (applies to characters created after a reload)."),
-
-				integer_key("gameplay.nighttime_duration", 30, 0, 60, "minutes past the hour", live, "Night falls at this minute of each hour."),
-				integer_key("gameplay.grand_magic_mana_cost", 15, 0, 100000, {}, live, "Mana a grand magic costs."),
-				integer_key("gameplay.max_construction_points", 30000, 0, 100000000, {}, live, "Construction point cap."),
-				integer_key("gameplay.max_summon_points", 30000, 0, 100000000, {}, live, "Summon point cap."),
-				integer_key("gameplay.max_war_contribution", 200000, 0, 2000000000, {}, live, "War contribution cap."),
-				integer_key("gameplay.max_bank_items", 200, 1, 1000, {}, live, "Bank slots per character (capacity 1000)."),
-
-				integer_key("events.raid_schedule.monday", 3, -1, 1440, "minutes", live, "Force-recall time on Monday (-1 = none)."),
-				integer_key("events.raid_schedule.tuesday", 3, -1, 1440, "minutes", live, "Force-recall time on Tuesday (-1 = none)."),
-				integer_key("events.raid_schedule.wednesday", 3, -1, 1440, "minutes", live, "Force-recall time on Wednesday (-1 = none)."),
-				integer_key("events.raid_schedule.thursday", 3, -1, 1440, "minutes", live, "Force-recall time on Thursday (-1 = none)."),
-				integer_key("events.raid_schedule.friday", 30, -1, 1440, "minutes", live, "Force-recall time on Friday (-1 = none)."),
-				integer_key("events.raid_schedule.saturday", 45, -1, 1440, "minutes", live, "Force-recall time on Saturday (-1 = none)."),
-				integer_key("events.raid_schedule.sunday", 60, -1, 1440, "minutes", live, "Force-recall time on Sunday (-1 = none)."),
-				list_key("events.crusade", json::array({{{"day", 1}, {"hour", 1}, {"minute", 1}}}),
-					{day, hour("hour"), minute("minute")}, max_crusade_starts,
-					"Crusade starts, server local time; day 0 = Sunday."),
-				list_key("events.apocalypse",
-					json::array({{{"day", 6}, {"start_hour", 1}, {"start_minute", 1}, {"end_hour", 23}, {"end_minute", 1}}}),
-					{day, hour("start_hour"), minute("start_minute"), hour("end_hour"), minute("end_minute")},
-					max_apocalypse_windows, "Apocalypse windows, server local time; day 0 = Sunday, closing the same day."),
-
-				// the default is d-088's December stock
-				list_key("shops.seasonal_stock",
-					json::array({{{"item_id", 770}, {"first_month", 12}, {"last_month", 12}},
-						{{"item_id", 771}, {"first_month", 12}, {"last_month", 12}},
-						{{"item_id", 1107}, {"first_month", 12}, {"last_month", 12}}}),
-					{{"item_id", 1, max_seasonal_item_id}, month("first_month"), month("last_month")}, max_seasonal_stock,
-					"Items the shops sell only in these months, server local date; 1 = January, a window may wrap past December. An item not listed is sold all year."),
-
-				integer_key("logistics.retention_days", 7, 1, 3650, "days", live,
-					"Chat and audit rows in logistics.db older than this are purged (at boot, then hourly)."),
-
-				integer_key("notices.interval_ms", 80000, 1000, ms_day, "ms", live, "Time between rotating notices."),
-				text_key("notices.rotating_file", "notices/notice.txt", restart,
-					"Rotating notices: one 'notify_msg = text' line each; two or more are needed to rotate."),
-				text_key("notices.login_announcement_file", "notices/noticement.txt", live,
-					"Text sent to each player at login; no file, no announcement."),
-
-				// the lengths are CGame's buffers (m_realm_name[32], m_*_listen_ip[16]) less the terminator
-				text_key("realm.name", "Apocalypse", restart, "Realm name.", {}, 31),
-				text_key("realm.login_listen_ip", "0.0.0.0", restart, "Address the login server listens on.", {}, 15),
-				integer_key("realm.login_listen_port", 2500, 1, 65535, {}, restart, "Port the login server listens on."),
-				text_key("realm.game_listen_ip", "0.0.0.0", restart, "Address the game server listens on.", {}, 15),
-				integer_key("realm.game_listen_port", 9907, 1, 65535, {}, restart, "Port the game server listens on."),
-			};
-			for (std::string_view kind : database_keys)
+			const std::string key = std::format("paths.databases.{}", database_keys[i]);
+			const std::string file = key_table::value_at(document, key)->get<std::string>();
+			if (file.empty())
 			{
-				keys.push_back(text_key(std::format("paths.databases.{}", kind), std::format("db/{}.db", kind), restart,
-					std::format("The {} database file (Schemata, HH-0143).", kind)));
+				faults.push_back(std::format("{}: '{}' is empty", source, key));
+				continue;
 			}
-			return keys;
+			const std::string full = comparable_path(file);
+			for (std::size_t j = i + 1; j < database_keys.size(); ++j)
+			{
+				const std::string other = std::format("paths.databases.{}", database_keys[j]);
+				if (full == comparable_path(key_table::value_at(document, other)->get<std::string>()))
+					faults.push_back(std::format("{}: '{}' and '{}' name the same file", source, key, other));
+			}
+			for (std::string_view legacy : legacy_stores)
+			{
+				if (full == comparable_path(legacy))
+					faults.push_back(std::format("{}: '{}' names the legacy store {}", source, key, legacy));
+			}
+			if (full.starts_with(account_store))
+				faults.push_back(std::format("{}: '{}' is inside the account store accounts/", source, key));
 		}
+	}
 
-		const key_table& table()
+	server_config to_values(const json& document)
+	{
+		const auto at = [&document](std::string_view path) -> const json& { return *key_table::value_at(document, path); };
+		const auto number = [&at](std::string_view path) { return at(path).get<int>(); };
+		const auto text = [&at](std::string_view path) { return at(path).get<std::string>(); };
+
+		server_config cfg;
+		cfg.drop_rates.primary = at("drop_rates.primary").get<float>();
+		cfg.drop_rates.gold = at("drop_rates.gold").get<float>();
+		cfg.drop_rates.secondary = at("drop_rates.secondary").get<float>();
+		cfg.drop_rates.rep_modifier = number("drop_rates.rep_modifier");
+
+		cfg.timing.client_timeout_ms = number("timing.client_timeout_ms");
+		cfg.timing.stamina_regen_ms = number("timing.stamina_regen_ms");
+		cfg.timing.poison_damage_ms = number("timing.poison_damage_ms");
+		cfg.timing.health_regen_ms = number("timing.health_regen_ms");
+		cfg.timing.mana_regen_ms = number("timing.mana_regen_ms");
+		cfg.timing.hunger_consume_ms = number("timing.hunger_consume_ms");
+		cfg.timing.summon_duration_ms = number("timing.summon_duration_ms");
+		cfg.timing.autosave_ms = number("timing.autosave_ms");
+		cfg.timing.lag_protection_ms = number("timing.lag_protection_ms");
+
+		cfg.combat.enemy_kill_mode = text("combat.enemy_kill_mode");
+		cfg.combat.enemy_kill_adjust = number("combat.enemy_kill_adjust");
+		cfg.combat.slate_success_rate = number("combat.slate_success_rate");
+		cfg.combat.min_hit_ratio = number("combat.min_hit_ratio");
+		cfg.combat.max_hit_ratio = number("combat.max_hit_ratio");
+
+		cfg.character.base_stat_value = number("character.base_stat_value");
+		cfg.character.max_creation_stat_value = number("character.max_creation_stat_value");
+		cfg.character.creation_stat_points = number("character.creation_stat_points");
+		cfg.character.levelup_stat_gain = number("character.levelup_stat_gain");
+		cfg.character.max_level = number("character.max_level");
+		cfg.character.max_stat_value = number("character.max_stat_value");
+		cfg.character.starting_luck = number("character.starting_luck");
+
+		cfg.gameplay.nighttime_duration = number("gameplay.nighttime_duration");
+		cfg.gameplay.grand_magic_mana_cost = number("gameplay.grand_magic_mana_cost");
+		cfg.gameplay.max_construction_points = number("gameplay.max_construction_points");
+		cfg.gameplay.max_summon_points = number("gameplay.max_summon_points");
+		cfg.gameplay.max_war_contribution = number("gameplay.max_war_contribution");
+		cfg.gameplay.max_bank_items = number("gameplay.max_bank_items");
+
+		auto& raid = cfg.events.raid_schedule;
+		raid.monday = static_cast<short>(number("events.raid_schedule.monday"));
+		raid.tuesday = static_cast<short>(number("events.raid_schedule.tuesday"));
+		raid.wednesday = static_cast<short>(number("events.raid_schedule.wednesday"));
+		raid.thursday = static_cast<short>(number("events.raid_schedule.thursday"));
+		raid.friday = static_cast<short>(number("events.raid_schedule.friday"));
+		raid.saturday = static_cast<short>(number("events.raid_schedule.saturday"));
+		raid.sunday = static_cast<short>(number("events.raid_schedule.sunday"));
+		for (const json& entry : at("events.crusade"))
 		{
-			static const key_table instance(server_keys(), {
-				{"events", "Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here)."},
-				{"shops", "Shop stock sold only in some months (d-088)."},
-				{"logistics", "The chat and audit logs in logistics.db (HH-0148)."},
-				{"notices", "Notice texts stay files; paths are relative to the server folder."},
-				{"realm", "The realm's name and sockets: read once at boot."},
-				{"paths", "Files the server opens at boot."},
-			}, {
-				// the pre-HH-0145 server_config.json layout and the gamedata.db table the schedule came from
-				{"raid_schedule", "'events.raid_schedule'"},
-				{"event_schedule", "'events.crusade' and 'events.apocalypse'"},
-			});
-			return instance;
+			cfg.events.crusade.push_back({entry["day"].get<int>(), entry["hour"].get<int>(), entry["minute"].get<int>()});
 		}
-
-		const std::vector<std::string>& template_header()
+		for (const json& entry : at("events.apocalypse"))
 		{
-			static const std::vector<std::string> header = {
-				"Helbreath server configuration: the tracked template (staged/server/server.json), replaced on deploy.",
-				"Do not edit it on a server. Put changes in server.local.json beside it: its keys lie over these.",
-				"Comments like these are allowed. A wrong type or an out-of-range value refuses the whole file.",
-				"[live] keys change with the console command 'reload config'; [needs a restart] keys at the next start.",
-			};
-			return header;
+			cfg.events.apocalypse.push_back({entry["day"].get<int>(), entry["start_hour"].get<int>(),
+				entry["start_minute"].get<int>(), entry["end_hour"].get<int>(), entry["end_minute"].get<int>()});
 		}
-
-		/// <summary>Returns the config file names joined for a log line, e.g. server.json + server.local.json.</summary>
-		std::string joined_names(const std::vector<std::string>& files)
+		for (const json& entry : at("shops.seasonal_stock"))
 		{
-			std::string names;
-			for (const std::string& name : files)
-				names += names.empty() ? name : " + " + name;
-			return names;
+			cfg.shops.seasonal_stock.push_back({entry["item_id"].get<int>(), entry["first_month"].get<int>(),
+				entry["last_month"].get<int>()});
 		}
 
-		/// <summary>Returns a path as one comparable file: absolute against the working directory, normalized, forward slashes.</summary>
-		/// <remarks>Where the platform's paths use a backslash (Windows), the file systems the server runs on (NTFS, FAT) ignore case, so the text is lower-cased there; Linux file systems are case-sensitive and keep it. The test is the standard library's own separator, not a platform macro or API.</remarks>
-		std::string comparable_path(std::string_view file)
+		cfg.logistics.retention_days = number("logistics.retention_days");
+
+		cfg.notices.interval_ms = number("notices.interval_ms");
+		cfg.notices.rotating_file = text("notices.rotating_file");
+		cfg.notices.login_announcement_file = text("notices.login_announcement_file");
+
+		cfg.realm.name = text("realm.name");
+		cfg.realm.login_listen_ip = text("realm.login_listen_ip");
+		cfg.realm.login_listen_port = number("realm.login_listen_port");
+		cfg.realm.game_listen_ip = text("realm.game_listen_ip");
+		cfg.realm.game_listen_port = number("realm.game_listen_port");
+
+		for (std::size_t i = 0; i < database_keys.size(); ++i)
+			cfg.paths.databases[i] = text(std::format("paths.databases.{}", database_keys[i]));
+		return cfg;
+	}
+
+	/// <summary>Loads base and local files and checks the relations; logs the unknown keys.</summary>
+	settings::candidate load_files()
+	{
+		const std::array files = {base_file, local_file};
+		settings::candidate loaded = settings::load_candidate(table(), files);
+		for (const std::string& note : loaded.unknown)
+			hb::logger::warn("config: {}", note);
+		for (const std::string& note : loaded.notes)
+			hb::logger::log("config: {}", note);
+		if (loaded.faults.empty())
+			check_relations(loaded.document, joined_names(loaded.files), loaded.faults);
+		return loaded;
+	}
+
+	bool write_template()
+	{
+		std::string error;
+		if (!settings::write_text_atomic(base_file, table().commented_template(template_header()), error))
+		{
+			hb::logger::error("config: cannot write the template {}: {}", base_file.generic_string(), error);
+			return false;
+		}
+		hb::logger::warn("config: {} was missing - wrote the commented defaults", base_file.generic_string());
+		return true;
+	}
+
+	/// <summary>Returns the legacy file's path for a table key.</summary>
+	/// <remarks>Every key kept its path except the raid schedule, now under events.</remarks>
+	std::string legacy_path_of(std::string_view path)
+	{
+		constexpr std::string_view moved = "events.raid_schedule.";
+		if (path.starts_with(moved))
+			return std::format("raid_schedule.{}", path.substr(moved.size()));
+		return std::string(path);
+	}
+
+	void collect_leaves(const json& object, const std::string& prefix, std::vector<std::string>& out)
+	{
+		for (auto it = object.begin(); it != object.end(); ++it)
+		{
+			const std::string path = prefix + it.key();
+			if (it.value().is_object())
+				collect_leaves(it.value(), path + ".", out);
+			else if (!it.value().is_null())
+				out.push_back(path);
+		}
+	}
+
+	/// <summary>Imports the legacy server_config.json once: the values that differ from the template, plus the legacy notice files when present, are written to server.local.json.</summary>
+	/// <tags>legacy import</tags>
+	/// <remarks>One-time import (HH-0145). The legacy file is never changed.</remarks>
+	bool import_legacy(const json& base_document)
+	{
+		std::ifstream stream(legacy_file, std::ios::binary);
+		json legacy;
+		try
+		{
+			legacy = json::parse(stream, nullptr, true, true);
+		}
+		catch (const std::exception& error)
+		{
+			hb::logger::error("config REFUSED: {} cannot be imported (not valid JSON - {}). Fix or move it, then start "
+				"again.", legacy_file.generic_string(), error.what());
+			return false;
+		}
+		if (!legacy.is_object())
+		{
+			hb::logger::error("config REFUSED: {} cannot be imported (it does not hold one object)",
+				legacy_file.generic_string());
+			return false;
+		}
+
+		json local = json::object();
+		std::vector<std::string> carried;
+		std::vector<std::string> legacy_leaves;
+		collect_leaves(legacy, {}, legacy_leaves);
+		std::vector<std::string> mapped;
+		for (const key_spec& spec : table().keys())
+		{
+			const std::string old_path = legacy_path_of(spec.path);
+			const json* old_value = key_table::value_at(legacy, old_path);
+			if (old_value == nullptr || old_value->is_null())
+				continue;
+			mapped.push_back(old_path);
+			if (*old_value != *key_table::value_at(base_document, spec.path))
+			{
+				key_table::set_value(local, spec.path, *old_value);
+				carried.push_back(std::format("{} = {}", spec.path, key_table::shown_value(spec, *old_value)));
+			}
+		}
+		// the notice files were read from gameconfigs/ before; keep a server's own texts where they are
+		const std::array<std::pair<std::string_view, std::string_view>, 2> legacy_notices = {{
+			{"notices.rotating_file", "gameconfigs/notice.txt"},
+			{"notices.login_announcement_file", "gameconfigs/noticement.txt"},
+		}};
+		for (const auto& [path, old_file] : legacy_notices)
 		{
 			std::error_code code;
-			std::filesystem::path full = std::filesystem::absolute(std::filesystem::path(file), code);
-			if (code)
-				full = std::filesystem::path(file);
-			std::string text = full.lexically_normal().generic_string();
-			if constexpr (std::filesystem::path::preferred_separator == '\\')
+			if (std::filesystem::exists(old_file, code))
 			{
-				std::transform(text.begin(), text.end(), text.begin(),
-					[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-			}
-			return text;
-		}
-
-		/// <summary>Checks the rules between keys that the per-key ranges cannot say; source names the files the merged document came from.</summary>
-		void check_relations(const json& document, std::string_view source, std::vector<std::string>& faults)
-		{
-			const auto at = [&document](std::string_view path) { return key_table::value_at(document, path)->get<int>(); };
-			if (at("combat.min_hit_ratio") > at("combat.max_hit_ratio"))
-				faults.push_back(std::format("{}: 'combat.min_hit_ratio' is above 'combat.max_hit_ratio'", source));
-			if (at("character.base_stat_value") > at("character.max_stat_value"))
-				faults.push_back(std::format("{}: 'character.base_stat_value' is above 'character.max_stat_value'", source));
-
-			// The four database files are distinct, and none is a legacy store: the generated gamedata.db / mapinfo.db,
-			// or the per-account files player.db replaced (HH-0146), kept untouched until the user retires them.
-			constexpr std::array<std::string_view, 2> legacy_stores = {"gamedata.db", "mapinfo.db"};
-			const std::string account_store = comparable_path("accounts") + "/";
-			for (std::size_t i = 0; i < database_keys.size(); ++i)
-			{
-				const std::string key = std::format("paths.databases.{}", database_keys[i]);
-				const std::string file = key_table::value_at(document, key)->get<std::string>();
-				if (file.empty())
-				{
-					faults.push_back(std::format("{}: '{}' is empty", source, key));
-					continue;
-				}
-				const std::string full = comparable_path(file);
-				for (std::size_t j = i + 1; j < database_keys.size(); ++j)
-				{
-					const std::string other = std::format("paths.databases.{}", database_keys[j]);
-					if (full == comparable_path(key_table::value_at(document, other)->get<std::string>()))
-						faults.push_back(std::format("{}: '{}' and '{}' name the same file", source, key, other));
-				}
-				for (std::string_view legacy : legacy_stores)
-				{
-					if (full == comparable_path(legacy))
-						faults.push_back(std::format("{}: '{}' names the legacy store {}", source, key, legacy));
-				}
-				if (full.starts_with(account_store))
-					faults.push_back(std::format("{}: '{}' is inside the account store accounts/", source, key));
+				key_table::set_value(local, path, std::string(old_file));
+				carried.push_back(std::format("{} = \"{}\"", path, old_file));
 			}
 		}
 
-		server_config to_values(const json& document)
+		const std::string header = std::format(
+			"// Local overrides of server.json: only the keys this server changes. Untracked; deploy never touches it.\n"
+			"// Imported once from {} (HH-0145); that file is no longer read and was left as it was.\n",
+			legacy_file.generic_string());
+		std::string error;
+		if (!settings::write_text_atomic(local_file, header + local.dump(1, '\t') + "\n", error))
 		{
-			const auto at = [&document](std::string_view path) -> const json& { return *key_table::value_at(document, path); };
-			const auto number = [&at](std::string_view path) { return at(path).get<int>(); };
-			const auto text = [&at](std::string_view path) { return at(path).get<std::string>(); };
-
-			server_config cfg;
-			cfg.drop_rates.primary = at("drop_rates.primary").get<float>();
-			cfg.drop_rates.gold = at("drop_rates.gold").get<float>();
-			cfg.drop_rates.secondary = at("drop_rates.secondary").get<float>();
-			cfg.drop_rates.rep_modifier = number("drop_rates.rep_modifier");
-
-			cfg.timing.client_timeout_ms = number("timing.client_timeout_ms");
-			cfg.timing.stamina_regen_ms = number("timing.stamina_regen_ms");
-			cfg.timing.poison_damage_ms = number("timing.poison_damage_ms");
-			cfg.timing.health_regen_ms = number("timing.health_regen_ms");
-			cfg.timing.mana_regen_ms = number("timing.mana_regen_ms");
-			cfg.timing.hunger_consume_ms = number("timing.hunger_consume_ms");
-			cfg.timing.summon_duration_ms = number("timing.summon_duration_ms");
-			cfg.timing.autosave_ms = number("timing.autosave_ms");
-			cfg.timing.lag_protection_ms = number("timing.lag_protection_ms");
-
-			cfg.combat.enemy_kill_mode = text("combat.enemy_kill_mode");
-			cfg.combat.enemy_kill_adjust = number("combat.enemy_kill_adjust");
-			cfg.combat.slate_success_rate = number("combat.slate_success_rate");
-			cfg.combat.min_hit_ratio = number("combat.min_hit_ratio");
-			cfg.combat.max_hit_ratio = number("combat.max_hit_ratio");
-
-			cfg.character.base_stat_value = number("character.base_stat_value");
-			cfg.character.max_creation_stat_value = number("character.max_creation_stat_value");
-			cfg.character.creation_stat_points = number("character.creation_stat_points");
-			cfg.character.levelup_stat_gain = number("character.levelup_stat_gain");
-			cfg.character.max_level = number("character.max_level");
-			cfg.character.max_stat_value = number("character.max_stat_value");
-			cfg.character.starting_luck = number("character.starting_luck");
-
-			cfg.gameplay.nighttime_duration = number("gameplay.nighttime_duration");
-			cfg.gameplay.grand_magic_mana_cost = number("gameplay.grand_magic_mana_cost");
-			cfg.gameplay.max_construction_points = number("gameplay.max_construction_points");
-			cfg.gameplay.max_summon_points = number("gameplay.max_summon_points");
-			cfg.gameplay.max_war_contribution = number("gameplay.max_war_contribution");
-			cfg.gameplay.max_bank_items = number("gameplay.max_bank_items");
-
-			auto& raid = cfg.events.raid_schedule;
-			raid.monday = static_cast<short>(number("events.raid_schedule.monday"));
-			raid.tuesday = static_cast<short>(number("events.raid_schedule.tuesday"));
-			raid.wednesday = static_cast<short>(number("events.raid_schedule.wednesday"));
-			raid.thursday = static_cast<short>(number("events.raid_schedule.thursday"));
-			raid.friday = static_cast<short>(number("events.raid_schedule.friday"));
-			raid.saturday = static_cast<short>(number("events.raid_schedule.saturday"));
-			raid.sunday = static_cast<short>(number("events.raid_schedule.sunday"));
-			for (const json& entry : at("events.crusade"))
-			{
-				cfg.events.crusade.push_back({entry["day"].get<int>(), entry["hour"].get<int>(), entry["minute"].get<int>()});
-			}
-			for (const json& entry : at("events.apocalypse"))
-			{
-				cfg.events.apocalypse.push_back({entry["day"].get<int>(), entry["start_hour"].get<int>(),
-					entry["start_minute"].get<int>(), entry["end_hour"].get<int>(), entry["end_minute"].get<int>()});
-			}
-			for (const json& entry : at("shops.seasonal_stock"))
-			{
-				cfg.shops.seasonal_stock.push_back({entry["item_id"].get<int>(), entry["first_month"].get<int>(),
-					entry["last_month"].get<int>()});
-			}
-
-			cfg.logistics.retention_days = number("logistics.retention_days");
-
-			cfg.notices.interval_ms = number("notices.interval_ms");
-			cfg.notices.rotating_file = text("notices.rotating_file");
-			cfg.notices.login_announcement_file = text("notices.login_announcement_file");
-
-			cfg.realm.name = text("realm.name");
-			cfg.realm.login_listen_ip = text("realm.login_listen_ip");
-			cfg.realm.login_listen_port = number("realm.login_listen_port");
-			cfg.realm.game_listen_ip = text("realm.game_listen_ip");
-			cfg.realm.game_listen_port = number("realm.game_listen_port");
-
-			for (std::size_t i = 0; i < database_keys.size(); ++i)
-				cfg.paths.databases[i] = text(std::format("paths.databases.{}", database_keys[i]));
-			return cfg;
+			hb::logger::error("config REFUSED: cannot write {}: {}", local_file.generic_string(), error);
+			return false;
 		}
-
-		/// <summary>Loads base and local files and checks the relations; logs the unknown keys.</summary>
-		settings::candidate load_files()
+		const std::string marker = std::format("{} was imported into {} (HH-0145). While this file exists it is "
+			"not imported again; delete this file to import it once more.\n", legacy_file.generic_string(),
+			local_file.generic_string());
+		if (!settings::write_text_atomic(import_marker_file, marker, error))
 		{
-			const std::array files = {base_file, local_file};
-			settings::candidate loaded = settings::load_candidate(table(), files);
-			for (const std::string& note : loaded.unknown)
-				hb::logger::warn("config: {}", note);
-			for (const std::string& note : loaded.notes)
-				hb::logger::log("config: {}", note);
-			if (loaded.faults.empty())
-				check_relations(loaded.document, joined_names(loaded.files), loaded.faults);
-			return loaded;
+			hb::logger::error("config REFUSED: cannot write {}: {}", import_marker_file.generic_string(), error);
+			return false;
 		}
-
-		bool write_template()
+		hb::logger::warn("config: imported {} into {} ({} value(s) differ from the template)",
+			legacy_file.generic_string(), local_file.generic_string(), carried.size());
+		for (const std::string& line : carried)
+			hb::logger::log("config: imported {}", line);
+		for (const std::string& leaf : legacy_leaves)
 		{
-			std::string error;
-			if (!settings::write_text_atomic(base_file, table().commented_template(template_header()), error))
-			{
-				hb::logger::error("config: cannot write the template {}: {}", base_file.generic_string(), error);
-				return false;
-			}
-			hb::logger::warn("config: {} was missing - wrote the commented defaults", base_file.generic_string());
-			return true;
-		}
-
-		/// <summary>Returns the legacy file's path for a table key.</summary>
-		/// <remarks>Every key kept its path except the raid schedule, now under events.</remarks>
-		std::string legacy_path_of(std::string_view path)
-		{
-			constexpr std::string_view moved = "events.raid_schedule.";
-			if (path.starts_with(moved))
-				return std::format("raid_schedule.{}", path.substr(moved.size()));
-			return std::string(path);
-		}
-
-		void collect_leaves(const json& object, const std::string& prefix, std::vector<std::string>& out)
-		{
-			for (auto it = object.begin(); it != object.end(); ++it)
-			{
-				const std::string path = prefix + it.key();
-				if (it.value().is_object())
-					collect_leaves(it.value(), path + ".", out);
-				else if (!it.value().is_null())
-					out.push_back(path);
-			}
-		}
-
-		/// <summary>Imports the legacy server_config.json once: the values that differ from the template, plus the legacy notice files when present, are written to server.local.json.</summary>
-		/// <tags>legacy import</tags>
-		/// <remarks>One-time import (HH-0145). The legacy file is never changed.</remarks>
-		bool import_legacy(const json& base_document)
-		{
-			std::ifstream stream(legacy_file, std::ios::binary);
-			json legacy;
-			try
-			{
-				legacy = json::parse(stream, nullptr, true, true);
-			}
-			catch (const std::exception& error)
-			{
-				hb::logger::error("config REFUSED: {} cannot be imported (not valid JSON - {}). Fix or move it, then start "
-					"again.", legacy_file.generic_string(), error.what());
-				return false;
-			}
-			if (!legacy.is_object())
-			{
-				hb::logger::error("config REFUSED: {} cannot be imported (it does not hold one object)",
+			if (std::find(mapped.begin(), mapped.end(), leaf) == mapped.end())
+				hb::logger::warn("config: not imported '{}' from {} - nothing reads it any more", leaf,
 					legacy_file.generic_string());
-				return false;
-			}
-
-			json local = json::object();
-			std::vector<std::string> carried;
-			std::vector<std::string> legacy_leaves;
-			collect_leaves(legacy, {}, legacy_leaves);
-			std::vector<std::string> mapped;
-			for (const key_spec& spec : table().keys())
-			{
-				const std::string old_path = legacy_path_of(spec.path);
-				const json* old_value = key_table::value_at(legacy, old_path);
-				if (old_value == nullptr || old_value->is_null())
-					continue;
-				mapped.push_back(old_path);
-				if (*old_value != *key_table::value_at(base_document, spec.path))
-				{
-					key_table::set_value(local, spec.path, *old_value);
-					carried.push_back(std::format("{} = {}", spec.path, key_table::shown_value(spec, *old_value)));
-				}
-			}
-			// the notice files were read from gameconfigs/ before; keep a server's own texts where they are
-			const std::array<std::pair<std::string_view, std::string_view>, 2> legacy_notices = {{
-				{"notices.rotating_file", "gameconfigs/notice.txt"},
-				{"notices.login_announcement_file", "gameconfigs/noticement.txt"},
-			}};
-			for (const auto& [path, old_file] : legacy_notices)
-			{
-				std::error_code code;
-				if (std::filesystem::exists(old_file, code))
-				{
-					key_table::set_value(local, path, std::string(old_file));
-					carried.push_back(std::format("{} = \"{}\"", path, old_file));
-				}
-			}
-
-			const std::string header = std::format(
-				"// Local overrides of server.json: only the keys this server changes. Untracked; deploy never touches it.\n"
-				"// Imported once from {} (HH-0145); that file is no longer read and was left as it was.\n",
-				legacy_file.generic_string());
-			std::string error;
-			if (!settings::write_text_atomic(local_file, header + local.dump(1, '\t') + "\n", error))
-			{
-				hb::logger::error("config REFUSED: cannot write {}: {}", local_file.generic_string(), error);
-				return false;
-			}
-			const std::string marker = std::format("{} was imported into {} (HH-0145). While this file exists it is "
-				"not imported again; delete this file to import it once more.\n", legacy_file.generic_string(),
-				local_file.generic_string());
-			if (!settings::write_text_atomic(import_marker_file, marker, error))
-			{
-				hb::logger::error("config REFUSED: cannot write {}: {}", import_marker_file.generic_string(), error);
-				return false;
-			}
-			hb::logger::warn("config: imported {} into {} ({} value(s) differ from the template)",
-				legacy_file.generic_string(), local_file.generic_string(), carried.size());
-			for (const std::string& line : carried)
-				hb::logger::log("config: imported {}", line);
-			for (const std::string& leaf : legacy_leaves)
-			{
-				if (std::find(mapped.begin(), mapped.end(), leaf) == mapped.end())
-					hb::logger::warn("config: not imported '{}' from {} - nothing reads it any more", leaf,
-						legacy_file.generic_string());
-			}
-			return true;
 		}
+		return true;
+	}
 
-		void log_refusal(const settings::candidate& loaded, std::string_view consequence)
-		{
-			for (const std::string& fault : loaded.faults)
-				hb::logger::error("config REFUSED: {}", fault);
-			hb::logger::error("config REFUSED: {} fault(s) - {}", loaded.faults.size(), consequence);
-		}
-	} // namespace
+	void log_refusal(const settings::candidate& loaded, std::string_view consequence)
+	{
+		for (const std::string& fault : loaded.faults)
+			hb::logger::error("config REFUSED: {}", fault);
+		hb::logger::error("config REFUSED: {} fault(s) - {}", loaded.faults.size(), consequence);
+	}
 
 	std::optional<loaded_server_config> load_server_config_at_boot()
 	{

@@ -10,7 +10,7 @@
 using namespace hb::server::config;
 using namespace hb::server::db;
 
-namespace
+namespace hb::server::operator_store
 {
 	/// <summary>Starts a save: opens a transaction and empties the table, or returns false with nothing left open.</summary>
 	/// <remarks>The table name is spliced into the SQL: pass only a fixed internal table name, never caller or player input.</remarks>
@@ -32,7 +32,7 @@ namespace
 	{
 		return stmt.bind_text(index, value) == player_ok;
 	}
-}
+} // namespace hb::server::operator_store
 
 bool load_banned_list_config(hb::server::db::player_db* db, CGame* game)
 {
@@ -74,7 +74,7 @@ bool save_admin_config(hb::server::db::player_db* db, const CGame* game)
 		return false;
 	}
 
-	if (!begin_replace(db, "admins"))
+	if (!hb::server::operator_store::begin_replace(db, "admins"))
 	{
 		return false;
 	}
@@ -93,9 +93,9 @@ bool save_admin_config(hb::server::db::player_db* db, const CGame* game)
 			continue;
 		}
 		stmt->reset();
-		if (!bind_text(*stmt, 1, game->m_admin_list[i].m_account_name) ||
-			!bind_text(*stmt, 2, game->m_admin_list[i].m_char_name) ||
-			!bind_text(*stmt, 3, game->m_admin_list[i].approved_ip) ||
+		if (!hb::server::operator_store::bind_text(*stmt, 1, game->m_admin_list[i].m_account_name) ||
+			!hb::server::operator_store::bind_text(*stmt, 2, game->m_admin_list[i].m_char_name) ||
+			!hb::server::operator_store::bind_text(*stmt, 3, game->m_admin_list[i].approved_ip) ||
 			stmt->bind_int(4, game->m_admin_list[i].m_admin_level) != player_ok ||
 			stmt->step() != player_done)
 		{
@@ -157,7 +157,7 @@ bool save_command_permissions(hb::server::db::player_db* db, const CGame* game)
 		return false;
 	}
 
-	if (!begin_replace(db, "admin_command_permissions"))
+	if (!hb::server::operator_store::begin_replace(db, "admin_command_permissions"))
 	{
 		return false;
 	}
@@ -233,7 +233,7 @@ bool add_banned_ip(hb::server::db::player_db* db, const char* ip_address)
 		hb::logger::error("SQLite: banned IP insert prepare failed: {}", db->last_error());
 		return false;
 	}
-	const bool ok = bind_text(*stmt, 1, ip_address) && stmt->step() == player_done;
+	const bool ok = hb::server::operator_store::bind_text(*stmt, 1, ip_address) && stmt->step() == player_done;
 	if (!ok)
 	{
 		hb::logger::error("SQLite: banned IP insert failed: {}", db->last_error());

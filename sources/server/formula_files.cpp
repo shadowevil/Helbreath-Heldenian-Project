@@ -16,108 +16,105 @@
 
 namespace hb::server
 {
-	namespace
+	struct formula_entry
 	{
-		struct formula_entry
-		{
-			std::string expression;
-			std::string description;
-			std::string file;
-		};
+		std::string expression;
+		std::string description;
+		std::string file;
+	};
 
-		using json = nlohmann::json;
+	using json = nlohmann::json;
 
-		/// <summary>Checks one formula value ({ expression, description }); returns an empty string when it is valid, else the fault.</summary>
-		std::string check_formula(const json& value)
+	/// <summary>Checks one formula value ({ expression, description }); returns an empty string when it is valid, else the fault.</summary>
+	std::string check_formula(const json& value)
+	{
+		if (!value.is_object())
+			return "must be an object with an \"expression\"";
+		for (const auto& [key, field] : value.items())
 		{
-			if (!value.is_object())
-				return "must be an object with an \"expression\"";
-			for (const auto& [key, field] : value.items())
+			if (key != "expression" && key != "description")
+				return "has an unknown key \"" + key + "\"";
+			if (!field.is_string())
+				return "\"" + key + "\" must be a string";
+		}
+		const auto expression = value.find("expression");
+		if (expression == value.end() || expression->get_ref<const std::string&>().empty())
+			return "has no \"expression\"";
+		return {};
+	}
+
+	/// <summary>Adds one file's formulas to the map; false after logging each fault in it.</summary>
+	bool read_formula_file(const std::filesystem::path& file, std::map<std::string, formula_entry>& formulas)
+	{
+		const std::string name = file.filename().string();
+		std::ifstream stream(file, std::ios::binary);
+		if (!stream)
+		{
+			hb::logger::error("formulas: {}: the file cannot be read", name);
+			return false;
+		}
+		const std::string bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+
+		// nlohmann keeps the last of two equal keys; the parse callback sees every formula id as it is read
+		std::set<std::string> ids;
+		std::string repeated;
+		json document;
+		try
+		{
+			const json::parser_callback_t note_ids = [&](int depth, json::parse_event_t event, json& parsed)
 			{
-				if (key != "expression" && key != "description")
-					return "has an unknown key \"" + key + "\"";
-				if (!field.is_string())
-					return "\"" + key + "\" must be a string";
-			}
-			const auto expression = value.find("expression");
-			if (expression == value.end() || expression->get_ref<const std::string&>().empty())
-				return "has no \"expression\"";
-			return {};
+				if (event == json::parse_event_t::key && depth == 1 && !ids.insert(parsed.get<std::string>()).second
+					&& repeated.empty())
+					repeated = parsed.get<std::string>();
+				return true;
+			};
+			// allow_exceptions=true, ignore_comments=true, as server.json is read
+			document = json::parse(bytes, note_ids, true, true);
+		}
+		catch (const std::exception& failure)
+		{
+			hb::logger::error("formulas: {}: not valid JSON - {}", name, failure.what());
+			return false;
+		}
+		if (!repeated.empty())
+		{
+			hb::logger::error("formulas: {}: formula '{}' is defined twice", name, repeated);
+			return false;
+		}
+		if (!document.is_object() || document.empty())
+		{
+			hb::logger::error("formulas: {}: the file must be an object of formulas (id -> {{ \"expression\": ... }})",
+				name);
+			return false;
 		}
 
-		/// <summary>Adds one file's formulas to the map; false after logging each fault in it.</summary>
-		bool read_formula_file(const std::filesystem::path& file, std::map<std::string, formula_entry>& formulas)
+		bool ok = true;
+		for (const auto& [id, value] : document.items())
 		{
-			const std::string name = file.filename().string();
-			std::ifstream stream(file, std::ios::binary);
-			if (!stream)
+			if (id.empty())
 			{
-				hb::logger::error("formulas: {}: the file cannot be read", name);
-				return false;
+				hb::logger::error("formulas: {}: a formula has an empty id", name);
+				ok = false;
+				continue;
 			}
-			const std::string bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-
-			// nlohmann keeps the last of two equal keys; the parse callback sees every formula id as it is read
-			std::set<std::string> ids;
-			std::string repeated;
-			json document;
-			try
+			const std::string fault = check_formula(value);
+			if (!fault.empty())
 			{
-				const json::parser_callback_t note_ids = [&](int depth, json::parse_event_t event, json& parsed)
-				{
-					if (event == json::parse_event_t::key && depth == 1 && !ids.insert(parsed.get<std::string>()).second
-						&& repeated.empty())
-						repeated = parsed.get<std::string>();
-					return true;
-				};
-				// allow_exceptions=true, ignore_comments=true, as server.json is read
-				document = json::parse(bytes, note_ids, true, true);
+				hb::logger::error("formulas: {}: formula '{}' {}", name, id, fault);
+				ok = false;
+				continue;
 			}
-			catch (const std::exception& failure)
+			const auto earlier = formulas.find(id);
+			if (earlier != formulas.end())
 			{
-				hb::logger::error("formulas: {}: not valid JSON - {}", name, failure.what());
-				return false;
+				hb::logger::error("formulas: {}: formula '{}' is already defined in {}", name, id, earlier->second.file);
+				ok = false;
+				continue;
 			}
-			if (!repeated.empty())
-			{
-				hb::logger::error("formulas: {}: formula '{}' is defined twice", name, repeated);
-				return false;
-			}
-			if (!document.is_object() || document.empty())
-			{
-				hb::logger::error("formulas: {}: the file must be an object of formulas (id -> {{ \"expression\": ... }})",
-					name);
-				return false;
-			}
-
-			bool ok = true;
-			for (const auto& [id, value] : document.items())
-			{
-				if (id.empty())
-				{
-					hb::logger::error("formulas: {}: a formula has an empty id", name);
-					ok = false;
-					continue;
-				}
-				const std::string fault = check_formula(value);
-				if (!fault.empty())
-				{
-					hb::logger::error("formulas: {}: formula '{}' {}", name, id, fault);
-					ok = false;
-					continue;
-				}
-				const auto earlier = formulas.find(id);
-				if (earlier != formulas.end())
-				{
-					hb::logger::error("formulas: {}: formula '{}' is already defined in {}", name, id, earlier->second.file);
-					ok = false;
-					continue;
-				}
-				formulas.emplace(id, formula_entry{ value.at("expression").get<std::string>(),
-					value.value("description", std::string()), name });
-			}
-			return ok;
+			formulas.emplace(id, formula_entry{ value.at("expression").get<std::string>(),
+				value.value("description", std::string()), name });
 		}
+		return ok;
 	}
 
 	bool load_formula_files(const std::filesystem::path& folder, hb::shared::formula_engine& engine)

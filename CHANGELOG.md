@@ -622,3 +622,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: password boxes no longer copy or cut to the clipboard (HH-0383) and no longer skip a character that does not fit while taking later ones (HH-0382).
 - Client and SFML engine: the draw and measure API takes std::string_view (HH-0334).
 - Server: map data composition, special events, notices, player session, config reload, lottery and angel items and map queries moved out of game.cpp into their own files (HH-0353).
+- Server and shared: unnamed namespaces in 17 files became their subsystem's namespaces (HH-0347, second batch).

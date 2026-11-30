@@ -22,7 +22,7 @@
 
 namespace hb::server::db
 {
-	namespace
+	namespace gamedata_schema
 	{
 		schemata::Model build()
 		{
@@ -172,11 +172,11 @@ namespace hb::server::db
 					marker.generic_string());
 			}
 		}
-	}
+	} // namespace gamedata_schema
 
 	const schemata::Model& gamedata_model()
 	{
-		static const schemata::Model model = build();
+		static const schemata::Model model = gamedata_schema::build();
 		return model;
 	}
 
@@ -188,7 +188,7 @@ namespace hb::server::db
 			{
 				return false;
 			}
-			import_war_files(connection, war_files);
+			gamedata_schema::import_war_files(connection, war_files);
 			return true;
 		}
 		catch (const std::exception& failure)

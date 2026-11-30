@@ -11,105 +11,102 @@
 
 namespace hb::server::config::settings
 {
-	namespace
+	constexpr char path_separator = '.';
+	constexpr int indent_width = 1;
+	constexpr char indent_char = '\t';
+	constexpr std::string_view secret_placeholder = "<redacted>";
+
+	[[nodiscard]] bool has_low(double low) { return low > -no_bound; }
+	[[nodiscard]] bool has_high(double high) { return high < no_bound; }
+
+	/// <summary>A bound as a person writes it: 100000, not 1e+05.</summary>
+	[[nodiscard]] std::string bound_text(double bound)
 	{
-		constexpr char path_separator = '.';
-		constexpr int indent_width = 1;
-		constexpr char indent_char = '\t';
-		constexpr std::string_view secret_placeholder = "<redacted>";
+		return bound == std::floor(bound) ? std::format("{:.0f}", bound) : std::format("{}", bound);
+	}
 
-		[[nodiscard]] bool has_low(double low) { return low > -no_bound; }
-		[[nodiscard]] bool has_high(double high) { return high < no_bound; }
+	/// <summary>"0 to 1", "1 or more", "up to 5"; empty when there is no bound.</summary>
+	[[nodiscard]] std::string range_text(double low, double high)
+	{
+		if (has_low(low) && has_high(high))
+			return std::format("{} to {}", bound_text(low), bound_text(high));
+		if (has_low(low))
+			return std::format("{} or more", bound_text(low));
+		if (has_high(high))
+			return std::format("up to {}", bound_text(high));
+		return {};
+	}
 
-		/// <summary>A bound as a person writes it: 100000, not 1e+05.</summary>
-		[[nodiscard]] std::string bound_text(double bound)
+	/// <summary>Why `number` is outside [low, high]; empty when it is inside.</summary>
+	[[nodiscard]] std::string range_fault(double number, double low, double high)
+	{
+		if (!std::isfinite(number))
+			return "is not a finite number";
+		if ((has_low(low) && number < low) || (has_high(high) && number > high))
+			return std::format("is outside the range ({})", range_text(low, high));
+		return {};
+	}
+
+	[[nodiscard]] std::vector<std::string> split_path(std::string_view path)
+	{
+		std::vector<std::string> parts;
+		std::size_t start = 0;
+		while (true)
 		{
-			return bound == std::floor(bound) ? std::format("{:.0f}", bound) : std::format("{}", bound);
-		}
-
-		/// <summary>"0 to 1", "1 or more", "up to 5"; empty when there is no bound.</summary>
-		[[nodiscard]] std::string range_text(double low, double high)
-		{
-			if (has_low(low) && has_high(high))
-				return std::format("{} to {}", bound_text(low), bound_text(high));
-			if (has_low(low))
-				return std::format("{} or more", bound_text(low));
-			if (has_high(high))
-				return std::format("up to {}", bound_text(high));
-			return {};
-		}
-
-		/// <summary>Why `number` is outside [low, high]; empty when it is inside.</summary>
-		[[nodiscard]] std::string range_fault(double number, double low, double high)
-		{
-			if (!std::isfinite(number))
-				return "is not a finite number";
-			if ((has_low(low) && number < low) || (has_high(high) && number > high))
-				return std::format("is outside the range ({})", range_text(low, high));
-			return {};
-		}
-
-		[[nodiscard]] std::vector<std::string> split_path(std::string_view path)
-		{
-			std::vector<std::string> parts;
-			std::size_t start = 0;
-			while (true)
+			const std::size_t end = path.find(path_separator, start);
+			if (end == std::string_view::npos)
 			{
-				const std::size_t end = path.find(path_separator, start);
-				if (end == std::string_view::npos)
-				{
-					parts.emplace_back(path.substr(start));
-					return parts;
-				}
-				parts.emplace_back(path.substr(start, end - start));
-				start = end + 1;
+				parts.emplace_back(path.substr(start));
+				return parts;
 			}
+			parts.emplace_back(path.substr(start, end - start));
+			start = end + 1;
 		}
+	}
 
-		[[nodiscard]] std::optional<std::string> read_bytes(const std::filesystem::path& file)
-		{
-			std::ifstream stream(file, std::ios::binary);
-			if (!stream)
-				return std::nullopt;
-			std::ostringstream text;
-			text << stream.rdbuf();
-			if (stream.bad())
-				return std::nullopt;
-			return text.str();
-		}
+	[[nodiscard]] std::optional<std::string> read_bytes(const std::filesystem::path& file)
+	{
+		std::ifstream stream(file, std::ios::binary);
+		if (!stream)
+			return std::nullopt;
+		std::ostringstream text;
+		text << stream.rdbuf();
+		if (stream.bad())
+			return std::nullopt;
+		return text.str();
+	}
 
-		[[nodiscard]] std::string comment_of(const key_spec& spec)
+	[[nodiscard]] std::string comment_of(const key_spec& spec)
+	{
+		std::string text = spec.description;
+		if (!spec.unit.empty())
+			text += std::format(" Unit: {}.", spec.unit);
+		const std::string range = range_text(spec.low, spec.high);
+		if (!range.empty())
+			text += std::format(" Range: {}.", range);
+		if (!spec.choices.empty())
 		{
-			std::string text = spec.description;
-			if (!spec.unit.empty())
-				text += std::format(" Unit: {}.", spec.unit);
-			const std::string range = range_text(spec.low, spec.high);
-			if (!range.empty())
-				text += std::format(" Range: {}.", range);
-			if (!spec.choices.empty())
-			{
-				std::string choices;
-				for (const std::string& choice : spec.choices)
-					choices += choices.empty() ? std::format("\"{}\"", choice) : std::format(", \"{}\"", choice);
-				text += std::format(" One of: {}.", choices);
-			}
-			if (spec.max_length > 0)
-				text += std::format(" At most {} characters.", spec.max_length);
-			if (spec.kind == value_kind::record_list)
-			{
-				std::string fields;
-				for (const record_field& field : spec.fields)
-				{
-					const std::string field_range = range_text(field.low, field.high);
-					const std::string item = field_range.empty() ? field.name
-						: std::format("{} ({})", field.name, field_range);
-					fields += fields.empty() ? item : ", " + item;
-				}
-				text += std::format(" Each entry: {}. At most {} entries.", fields, spec.max_entries);
-			}
-			return std::format("{} {}", text, key_table::reload_tag(spec));
+			std::string choices;
+			for (const std::string& choice : spec.choices)
+				choices += choices.empty() ? std::format("\"{}\"", choice) : std::format(", \"{}\"", choice);
+			text += std::format(" One of: {}.", choices);
 		}
-	} // namespace
+		if (spec.max_length > 0)
+			text += std::format(" At most {} characters.", spec.max_length);
+		if (spec.kind == value_kind::record_list)
+		{
+			std::string fields;
+			for (const record_field& field : spec.fields)
+			{
+				const std::string field_range = range_text(field.low, field.high);
+				const std::string item = field_range.empty() ? field.name
+					: std::format("{} ({})", field.name, field_range);
+				fields += fields.empty() ? item : ", " + item;
+			}
+			text += std::format(" Each entry: {}. At most {} entries.", fields, spec.max_entries);
+		}
+		return std::format("{} {}", text, key_table::reload_tag(spec));
+	}
 
 	key_table::key_table(std::vector<key_spec> keys, std::vector<block_note> notes, std::vector<moved_key> moved)
 		: m_keys(std::move(keys)), m_notes(std::move(notes)), m_moved(std::move(moved))

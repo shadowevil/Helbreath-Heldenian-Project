@@ -10,6 +10,9 @@
 namespace hb::shared
 {
 
+namespace formula
+{
+
 // ============================================================================
 // Tokenizer
 // ============================================================================
@@ -255,6 +258,8 @@ bool read_val(const uint8_t*& ptr, size_t& remaining, T& out)
 	return true;
 }
 
+} // namespace formula
+
 // ============================================================================
 // formula_engine implementation
 // ============================================================================
@@ -270,8 +275,8 @@ bool formula_engine::add_formula(const std::string& id, const std::string& expre
 {
 	try
 	{
-		auto tokens = tokenize(expression);
-		expression_parser parser(tokens);
+		auto tokens = formula::tokenize(expression);
+		formula::expression_parser parser(tokens);
 		auto root = parser.parse();
 
 		parsed_formula f;
@@ -791,26 +796,26 @@ std::vector<uint8_t> formula_engine::serialize() const
 	std::vector<uint8_t> buf;
 	buf.reserve(4096);
 
-	write_val(buf, static_cast<uint8_t>(2));
+	formula::write_val(buf, static_cast<uint8_t>(2));
 
-	write_val(buf, static_cast<uint32_t>(m_formulas.size()));
+	formula::write_val(buf, static_cast<uint32_t>(m_formulas.size()));
 	for (const auto& [id, f] : m_formulas)
 	{
-		write_string(buf, f.formula_id);
-		write_string(buf, f.expression);
-		write_string(buf, f.description);
+		formula::write_string(buf, f.formula_id);
+		formula::write_string(buf, f.expression);
+		formula::write_string(buf, f.description);
 	}
 
-	write_val(buf, static_cast<uint32_t>(m_scaling_profiles.size()));
+	formula::write_val(buf, static_cast<uint32_t>(m_scaling_profiles.size()));
 	for (const auto& [id, profile] : m_scaling_profiles)
 	{
-		write_string(buf, profile.profile_id);
-		write_val(buf, static_cast<uint16_t>(profile.brackets.size()));
+		formula::write_string(buf, profile.profile_id);
+		formula::write_val(buf, static_cast<uint16_t>(profile.brackets.size()));
 		for (const auto& bracket : profile.brackets)
 		{
-			write_val(buf, static_cast<int32_t>(bracket.bracket_min));
-			write_val(buf, static_cast<int32_t>(bracket.bracket_max));
-			write_val(buf, bracket.multiplier);
+			formula::write_val(buf, static_cast<int32_t>(bracket.bracket_min));
+			formula::write_val(buf, static_cast<int32_t>(bracket.bracket_max));
+			formula::write_val(buf, bracket.multiplier);
 		}
 	}
 
@@ -825,41 +830,41 @@ bool formula_engine::deserialize(const uint8_t* data, size_t size)
 	size_t remaining = size;
 
 	uint8_t version = 0;
-	if (!read_val(ptr, remaining, version)) return false;
+	if (!formula::read_val(ptr, remaining, version)) return false;
 	if (version != 2) return false;
 
 	uint32_t formula_count = 0;
-	if (!read_val(ptr, remaining, formula_count)) return false;
+	if (!formula::read_val(ptr, remaining, formula_count)) return false;
 
 	for (uint32_t i = 0; i < formula_count; ++i)
 	{
 		std::string id, expr, desc;
-		if (!read_string(ptr, remaining, id)) return false;
-		if (!read_string(ptr, remaining, expr)) return false;
-		if (!read_string(ptr, remaining, desc)) return false;
+		if (!formula::read_string(ptr, remaining, id)) return false;
+		if (!formula::read_string(ptr, remaining, expr)) return false;
+		if (!formula::read_string(ptr, remaining, desc)) return false;
 
 		if (!add_formula(id, expr, desc))
 			return false;
 	}
 
 	uint32_t profile_count = 0;
-	if (!read_val(ptr, remaining, profile_count)) return false;
+	if (!formula::read_val(ptr, remaining, profile_count)) return false;
 
 	for (uint32_t i = 0; i < profile_count; ++i)
 	{
 		scaling_profile profile;
-		if (!read_string(ptr, remaining, profile.profile_id)) return false;
+		if (!formula::read_string(ptr, remaining, profile.profile_id)) return false;
 
 		uint16_t bracket_count = 0;
-		if (!read_val(ptr, remaining, bracket_count)) return false;
+		if (!formula::read_val(ptr, remaining, bracket_count)) return false;
 
 		profile.brackets.resize(bracket_count);
 		for (uint16_t b = 0; b < bracket_count; ++b)
 		{
 			int32_t bmin = 0, bmax = 0;
-			if (!read_val(ptr, remaining, bmin)) return false;
-			if (!read_val(ptr, remaining, bmax)) return false;
-			if (!read_val(ptr, remaining, profile.brackets[b].multiplier)) return false;
+			if (!formula::read_val(ptr, remaining, bmin)) return false;
+			if (!formula::read_val(ptr, remaining, bmax)) return false;
+			if (!formula::read_val(ptr, remaining, profile.brackets[b].multiplier)) return false;
 			profile.brackets[b].bracket_min = bmin;
 			profile.brackets[b].bracket_max = bmax;
 		}

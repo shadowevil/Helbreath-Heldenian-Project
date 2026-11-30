@@ -34,12 +34,12 @@ bool send_or_drop(CGame& game, int client_h, char* data, std::size_t size)
 	}
 }
 
-// Blocks are frequent in normal play and a client can force a desync reject at will: debug on the main channel,
-// not the security audit, capped across all players (debug lines are not filtered by level).
-hb::server::refusal_log_limiter reject_log;
-
+/// <summary>Logs one rejected motion on the debug channel, capped across all players.</summary>
+/// <tags>motion, refusal log</tags>
+/// <remarks>Blocks are frequent in normal play and a client can force a desync reject at will: debug on the main channel, not the security audit (debug lines are not filtered by level).</remarks>
 void log_reject(const CClient& client, act::motion_reject::type reason)
 {
+	static hb::server::refusal_log_limiter reject_log;
 	const hb::server::refusal_log_limiter::verdict logged = reject_log.note(std::chrono::steady_clock::now());
 	if (logged.suppressed > 0)
 	{

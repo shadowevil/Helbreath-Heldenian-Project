@@ -15,7 +15,7 @@
 
 namespace hb::server::db
 {
-	namespace
+	namespace logistics_schema
 	{
 		/// <summary>Builds a column IN ('a', 'b', ...) check expression.</summary>
 		template<std::size_t N>
@@ -66,11 +66,11 @@ namespace hb::server::db
 			model.add_table(environment_stamp_table());
 			return model;
 		}
-	}
+	} // namespace logistics_schema
 
 	const schemata::Model& logistics_model()
 	{
-		static const schemata::Model model = build();
+		static const schemata::Model model = logistics_schema::build();
 		return model;
 	}
 
