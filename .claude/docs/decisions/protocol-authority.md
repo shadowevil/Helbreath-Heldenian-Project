@@ -19,6 +19,7 @@
 - d-101 The party cap is 8, as in 2.20. Before changing party size.
 - d-102 Heldenian start points, storm blade reach, crafting tools. Before changing any of them.
 - d-103 Bow range is the magic range. Before changing either.
+- d-104 Poison-prefix bows poison, as 3.82. Before changing bow prefixes.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -164,3 +165,10 @@
 - Quote: "The bow range should be synced with magic range" (replying to a bow limit of 14 by 11 tiles).
 - Decided: bows and spells share one range value; changing it changes both.
 - Recorded in: HH-0463.
+
+## d-104 Bows with the poison prefix poison
+
+- Date: 2026-11-30.
+- Quote: "Yes, as in 3.82" (answering whether bows with the poison prefix should poison).
+- Decided: they poison, as in 3.82.
+- Recorded in: HH-0494.
