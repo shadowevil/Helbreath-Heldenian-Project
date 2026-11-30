@@ -1,0 +1,24 @@
+{
+  "id": "HH-0438",
+  "summary": "The aura renderer reads the height table unbounded",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T13:16:00Z",
+  "updated": "2026-11-30T13:16:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0417"
+    ]
+  },
+  "body": "aura_renderer.cpp:24, 27 and 51 read attacker_height without a bound (confirmed in review, not reached by the seed; a row above 91 or a bad player type off the wire would).\n\n**Done when:** it shares body_height, built on both platforms, reviewed.\n"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0437",
+  "summary": "Triple energy bolt's sound uses a distance left by another effect or never set",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T13:16:00Z",
+  "updated": "2026-11-30T13:16:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0405"
+    ]
+  },
+  "body": "Confirmed in the HH-0405 part 2 review (by reading): effect_update reads dist uninitialised for TRIPLE_ENERGY_BOLT when no earlier effect that step measured it (spell 47 is seeded): a wrong volume or a missing sound, formally undefined behaviour. Older than HH-0405.\n\n**Done when:** the target is measured first, built on both platforms, reviewed.\n"
+}
