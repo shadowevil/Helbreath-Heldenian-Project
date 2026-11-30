@@ -1,0 +1,29 @@
+{
+  "id": "HH-0491",
+  "summary": "One shared attack reach: the storm blade's extra tile is added by the server only",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3,
+    9,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:32:32Z",
+  "updated": "2026-11-30T14:32:32Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ],
+    "relates_to": [
+      "HH-0463"
+    ]
+  },
+  "body": "User, 2026-11-30 (d-102): \"As long as we can make sure they stay in sync and the extra tile is an addition on the server side only\".\n\nToday both sides hard-code their own numbers: the client 3 (super and storm blade) and 5 (storm blade critical) in sources/client/action/intent_resolver.cpp:51-53, the server 4 for types 5 and 22, 5 for 30, 3 for 23, 2 for 24, 26, 27 in combat_manager.cpp in_swing_reach. Nothing keeps them equal.\n\nShape: one reach value per attack type in shared code, which the client uses as it is; the server takes the same value and adds one named server-only tile for the storm blade's normal swing (type 5). Every other type that differs today (22: server 4, client 3) is compared with 2.20 and 3.82 first and reported, not changed silently. Compiled shared data fits here: prediction reads it (d-100, action timings stay compiled).\n\n**Done when:** no reach number is written twice, changing the shared value moves both sides, the extra tile exists only in server code, a test or static_assert shows it, behaviour otherwise unchanged, built on both platforms, reviewed, seen live.\n"
+}
