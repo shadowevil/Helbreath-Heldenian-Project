@@ -1,0 +1,24 @@
+{
+  "id": "HH-0416",
+  "summary": "Tester commands use the client again after calls that can delete it",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:03:01Z",
+  "updated": "2026-11-30T12:03:01Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0356"
+    ]
+  },
+  "body": "From HH-0356's client_common_handler review (by reading, 2026-11-30; reachability not verified): the tester functions use m_client_list[client_h] again after calls that can send (add_client_item_list, validate_equipped_items and others); some item_manager paths call delete_client when a send fails, so the pointer is then null. Only tester_set_level tests again. The same pattern elsewhere in the server is not swept.\n\n**Done when:** each tester function re-tests after a call that can delete the client (or the delete is deferred), other handlers are swept for the pattern, built on both platforms, reviewed.\n"
+}
