@@ -298,15 +298,10 @@ public:
 	
 	
 
-	void remove_client_short_cut(int client_h);
-	bool add_client_short_cut(int client_h);
 
 	
 
 
-	int  get_max_hp(int client_h);
-	int  get_max_mp(int client_h);
-	int  get_max_sp(int client_h);
 	
 	
 
@@ -317,10 +312,6 @@ public:
 	int get_exp_level(uint32_t exp);
 	void restore_player_rating(int client_h);
 	void calc_exp_stock(int client_h);
-	void restore_player_characteristics(int client_h);
-	int calc_total_weight(int client_h);
-	int get_follower_number(short owner_h, char owner_type);
-	int calc_max_load(int client_h);
 	void request_civil_right_handler(int client_h, char * data);
 	bool check_limited_user(int client_h);
 	void level_up_settings_handler(int client_h, char * data, size_t msg_size);
@@ -330,18 +321,11 @@ public:
 	bool check_level_up(int client_h);
 	uint32_t get_level_exp(int level);
 	void quit();
-	void release_follow_mode(short owner_h, char owner_type);
 	void request_teleport_handler(int client_h, const char * data, const char * map_name = 0, int dX = -1, int dY = -1);
 	void request_teleport_auth_handler(int client_h, const char * data);
 	void on_start_game_signal();
-	/// <summary>Sums throw rolls of a die numbered 1 to range; 0 when range is 0.</summary>
-	/// <tags>random, probability, damage roll</tags>
-	uint32_t dice(uint32_t iThrow, uint32_t range);
-	bool init_npc_attr(class CNpc * npc, int npc_config_id, short sClass, char sa);
-	int find_npc_config_id(short npc_type, char side) const;
 	void send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char * string, uint32_t v4 = 0, uint32_t v5 = 0, uint32_t v6 = 0, uint32_t v7 = 0, uint32_t v8 = 0, uint32_t v9 = 0, const char * string2 = 0);
 
-	void broadcast_server_message(const char* message);
 
 	
 	void client_common_handler(int client_h, char* data, std::size_t msg_size);
@@ -349,11 +333,7 @@ public:
 	void msg_process();
 	/// <param name="connection_id">The sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180).</param>
 	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key, std::uint64_t connection_id = 0);
-	direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
-	void npc_process();
 	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
-	int create_new_npc(int npc_config_id, char * name, char * map_name, short sClass, char sa, char move_type, int * offset_x, int * offset_y, char * waypoint_list, hb::shared::geometry::GameRectangle * area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned = false, bool firm_berserk = false, bool is_master = false, bool bypass_mob_limit = false);
-	int spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index);
 	bool get_is_string_is_number(char * str);
 	/// <summary>Runs the game logic tick; EventLoop calls it directly every 300ms.</summary>
 	/// <tags>game loop, tick, event loop</tags>
@@ -364,20 +344,6 @@ public:
 	/// <tags>timer, periodic events, event loop</tags>
 	/// <remarks>game_process is not run from here; EventLoop calls it every 300ms.</remarks>
 	void on_timer(char type);
-	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);
-	/// <summary>EventCommon Magic (PacketEventMagicEffect) to the clients that see the caster's tile: a spell visual from sX, sY to dX, dY.</summary>
-	/// <tags>magic, spell, effect, event</tags>
-	/// <remarks>effect_type is the magic id + 100 (10 for the scan visual); caster_type the caster's owner type.</remarks>
-	void send_magic_effect_event(char map_index, short sX, short sY, short dX, short dY, short effect_type, short caster_type);
-	void send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4 = 0);
-	void send_ground_item_event(uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
-	void send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index);
-	/// <summary>One entity event (a Type:: action, or MsgType::Confirm / Reject for enter and leave view) to the clients near the owner, as EntityUpdates entries (entity_stream::publish).</summary>
-	/// <tags>entity stream</tags>
-	void send_event_to_near_client_type_a(short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3);
-	/// <summary>Sends every client's open EntityUpdates batch; once per main-loop pass (wmain), after everything that publishes.</summary>
-	/// <tags>entity stream</tags>
-	void flush_entity_batches();
 	void delete_client(int client_h, bool save, bool notify, bool count_logout = true, bool force_close_conn = false);
 
 	// Login-to-game handoff. request_enter_game (behind the version gate, after the password verified and

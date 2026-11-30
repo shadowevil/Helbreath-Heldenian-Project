@@ -7,6 +7,7 @@
 #include "game.h"  // For hb::server::config::MaxNpcs
 
 struct DropTable;
+namespace hb::server::db { class content_source; }
 
 class CEntityManager
 {
@@ -150,6 +151,22 @@ public:
 
     /// <summary>Sets the game instance used for callbacks; the manager is ready once the game and the map list are both set.</summary>
     void set_game(class CGame* game);
+
+    int create_new_npc(int npc_config_id, char * name, char * map_name, short sClass, char sa, char move_type, int * offset_x, int * offset_y, char * waypoint_list, hb::shared::geometry::GameRectangle * area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned = false, bool firm_berserk = false, bool is_master = false, bool bypass_mob_limit = false);
+
+    int spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index);
+
+    void npc_process();
+
+    hb::shared::direction::direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
+
+    int find_npc_config_id(short npc_type, char side) const;
+
+    bool init_npc_attr(class CNpc * npc, int npc_config_id, short sClass, char sa);
+
+    void release_follow_mode(short owner_h, char owner_type);
+
+    int get_follower_number(short owner_h, char owner_type);
 
 private:
     // ========================================================================

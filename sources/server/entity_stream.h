@@ -21,6 +21,7 @@
 
 class CGame;
 class CClient;
+class CItem;
 
 namespace hb::server::entity_stream
 {
@@ -111,5 +112,31 @@ void mark_known(CClient& viewer, int viewer_h, action::entity_ref subject);
 /// <tags>batching, main loop, send</tags>
 /// <remarks>Send failures are logged, never acted on: a dead socket is cleaned up by its own read path.</remarks>
 void flush(CGame& game);
+
+} // namespace hb::server::entity_stream
+
+namespace hb::server::entity_stream
+{
+
+/// <summary>One entity event (a Type:: action, or MsgType::Confirm / Reject for enter and leave view) to the clients near the owner, as EntityUpdates entries (entity_stream::publish).</summary>
+/// <tags>entity stream</tags>
+void send_event_to_near_client_type_a(CGame& game, short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3);
+
+/// <summary>Sends every client's open EntityUpdates batch; once per main-loop pass (wmain), after everything that publishes.</summary>
+/// <tags>entity stream</tags>
+void flush_entity_batches(CGame& game);
+
+void send_event_to_near_client_type_b(CGame& game, uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4 = 0);
+
+/// <summary>EventCommon Magic (PacketEventMagicEffect) to the clients that see the caster's tile: a spell visual from sX, sY to dX, dY.</summary>
+/// <tags>magic, spell, effect, event</tags>
+/// <remarks>effect_type is the magic id + 100 (10 for the scan visual); caster_type the caster's owner type.</remarks>
+void send_magic_effect_event(CGame& game, char map_index, short sX, short sY, short dX, short dY, short effect_type, short caster_type);
+
+void send_event_to_near_client_type_b(CGame& game, uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4 = 0);
+
+void send_ground_item_event(CGame& game, uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
+
+void send_dynamic_object_event(CGame& game, uint16_t msg_type, char map_index, short sX, short sY, short type, short index);
 
 } // namespace hb::server::entity_stream

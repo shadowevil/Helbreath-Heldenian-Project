@@ -12,6 +12,8 @@
 #include "db/world_loaders.h"
 #include "db/world_content.h"
 #include "log.h"
+#include "random_util.h"
+#include "entity_stream.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -365,7 +367,7 @@ void SkillManager::clear_skill_using_status(int client_h)
 			fX = m_game->m_client_list[client_h]->m_x + _tmp_cCorpseX[m_game->m_client_list[client_h]->m_dir];
 			fY = m_game->m_client_list[client_h]->m_y + _tmp_cCorpseY[m_game->m_client_list[client_h]->m_dir];
 			if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_moveable(fX, fY, 0) == false) {
-				m_game->m_client_list[client_h]->m_dir = static_cast<direction>(m_game->dice(1, 8));
+				m_game->m_client_list[client_h]->m_dir = static_cast<direction>(hb::server::random_util::dice(1, 8));
 				fX = m_game->m_client_list[client_h]->m_x + _tmp_cCorpseX[m_game->m_client_list[client_h]->m_dir];
 				fY = m_game->m_client_list[client_h]->m_y + _tmp_cCorpseY[m_game->m_client_list[client_h]->m_dir];
 				if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_moveable(fX, fY, 0) == false) {
@@ -401,7 +403,7 @@ void SkillManager::use_skill_handler(int client_h, int v1)
 	if (m_game->m_client_list[client_h]->m_skill_using_status[v1]) return;
 
 	player_skill_level = m_game->m_client_list[client_h]->m_skill_mastery[v1];
-	result = m_game->dice(1, 100);
+	result = hb::server::random_util::dice(1, 100);
 
 	if (result > player_skill_level) {
 		m_game->send_notify_msg(0, client_h, Notify::SkillUsingEnd, 0, 0, 0, 0);
@@ -451,7 +453,7 @@ void SkillManager::use_skill_handler(int client_h, int v1)
 			calculate_ssn_skill_index(client_h, v1, 1);
 
 			attacker_weapon = 1;
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::Dying, 0, attacker_weapon, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::Dying, 0, attacker_weapon, 0);
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->clear_owner(14, client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_dead_owner(client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 			break;

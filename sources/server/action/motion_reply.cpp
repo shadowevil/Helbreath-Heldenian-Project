@@ -11,6 +11,7 @@
 #include "entity/owner_class.h"
 #include "packet/shared_packets.h"
 #include "log.h"
+#include "../entity_stream.h"
 
 namespace hb::server::action::motion_reply
 {
@@ -87,7 +88,7 @@ bool reject_step(CGame& game, int client_h, std::uint16_t seq, act::motion_rejec
 	{
 		return false;
 	}
-	game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, act::Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, act::Type::NullAction, 0, 0, 0);
 	return true;
 }
 

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "log.h"
+#include "random_util.h"
 using namespace hb::server::map;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
@@ -881,7 +882,7 @@ void get_map_initial_point(CGame& game, int map_index, short* pX, short* pY, cha
 	if (total_point == 0) return;
 	int index = 0;
 	if ((player_location != 0) && (memcmp(player_location, "NONE", 4) != 0))
-		index = game.dice(1, total_point) - 1;
+		index = hb::server::random_util::dice(1, total_point) - 1;
 
 	*pX = static_cast<short>(list[index].x);
 	*pY = static_cast<short>(list[index].y);

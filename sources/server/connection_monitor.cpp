@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <tuple>
+#include "entity_stream.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -88,7 +89,7 @@ void check_client_response_time(CGame& game)
 				bool now_afk = (time - game.m_client_list[i]->m_afk_activity_time) > AFK_TIMEOUT_MS;
 				if (was_afk != now_afk) {
 					game.m_client_list[i]->m_status.afk = now_afk;
-					game.send_event_to_near_client_type_a(i, hb::shared::owner_class::Player,
+					hb::server::entity_stream::send_event_to_near_client_type_a(game, i, hb::shared::owner_class::Player,
 						Type::NullAction, 0, 0, 0);
 				}
 
@@ -156,7 +157,7 @@ void check_client_response_time(CGame& game)
 						game.m_client_list[i]->m_is_special_ability_enabled = false;
 						game.m_client_list[i]->m_special_ability_time = SpecialAbilityTimeSec;
 						game.m_client_list[i]->m_appearance.effect_type = 0;
-						game.send_event_to_near_client_type_a(i, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(game, i, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 					}
 				}
 

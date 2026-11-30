@@ -5,6 +5,7 @@
 #include "map.h"
 #include "packet/shared_packets.h"
 #include "time_utils.h"
+#include "random_util.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -56,17 +57,17 @@ void weather_processor(CGame& game)
 					game.m_map_list[i]->m_weather_status = 0;
 			}
 			else {
-				if (game.dice(1, 300) == 13) {
-					game.m_map_list[i]->m_weather_status = static_cast<char>(game.dice(1, 3)); //This looks better or else we only get snow :(
+				if (hb::server::random_util::dice(1, 300) == 13) {
+					game.m_map_list[i]->m_weather_status = static_cast<char>(hb::server::random_util::dice(1, 3)); //This looks better or else we only get snow :(
 					game.m_map_list[i]->m_weather_start_time = time;
-					game.m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * game.dice(1, 7);
+					game.m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * hb::server::random_util::dice(1, 7);
 				}
 			}
 
 			if (game.m_map_list[i]->m_is_snow_enabled) {
-				game.m_map_list[i]->m_weather_status = static_cast<char>(game.dice(1, 3) + 3);
+				game.m_map_list[i]->m_weather_status = static_cast<char>(hb::server::random_util::dice(1, 3) + 3);
 				game.m_map_list[i]->m_weather_start_time = time;
-				game.m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * game.dice(1, 7);
+				game.m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * hb::server::random_util::dice(1, 7);
 			}
 
 			if (prev_mode != game.m_map_list[i]->m_weather_status) {

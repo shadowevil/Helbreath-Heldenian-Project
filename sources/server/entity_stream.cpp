@@ -15,6 +15,9 @@
 #include <optional>
 #include <span>
 #include "map_data_compose.h"
+#include "net_messages.h"
+#include "net_constants.h"
+#include "item.h"
 
 namespace shared_net = hb::shared::net;
 namespace sentinel = hb::shared::action::Sentinel;
@@ -557,6 +560,211 @@ void flush(CGame& game)
 		log_send_failure(viewer_h, viewer->m_socket->close_batch());
 	}
 	game.m_entity_batch_dirty.clear();
+}
+
+} // namespace hb::server::entity_stream
+
+namespace hb::server::entity_stream
+{
+
+using namespace hb::shared::net;
+using namespace hb::server::net;
+using namespace hb::server::config;
+using namespace hb::shared::action;
+using namespace hb::shared::direction;
+using namespace hb::shared::item;
+
+void send_event_to_near_client_type_a(CGame& game, short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3)
+{
+	hb::server::entity_stream::publish(game, {owner_h, owner_type}, {msg_type, v1, v2, v3});
+}
+
+void flush_entity_batches(CGame& game)
+{
+	hb::server::entity_stream::flush(game);
+}
+
+void send_event_to_near_client_type_b(CGame& game, uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4)
+{
+	int ret, short_cut_index;
+	bool flag;
+
+	if (game.m_client_shortcut[0] == 0) return;
+
+	bool has_nearby_clients = false;
+	short_cut_index = 0;
+	while (game.m_client_shortcut[short_cut_index] != 0) {
+		int i = game.m_client_shortcut[short_cut_index];
+		if ((game.m_client_list[i] != 0) &&
+			(game.m_client_list[i]->m_map_index == map_index) &&
+			(game.m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
+			(game.m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
+			(game.m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
+			(game.m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
+			has_nearby_clients = true;
+			break;
+		}
+		short_cut_index++;
+	}
+
+	// TEMPORARILY DISABLED FOR TESTING - Early exit if no clients in range
+	if (false && !has_nearby_clients) return;
+
+	hb::net::PacketEventNearTypeBShort pkt{};
+	pkt.header.msg_id = msg_id;
+	pkt.header.msg_type = msg_type;
+	pkt.x = sX;
+	pkt.y = sY;
+	pkt.v1 = v1;
+	pkt.v2 = v2;
+	pkt.v3 = v3;
+	pkt.v4 = v4;
+
+	flag = true;
+	short_cut_index = 0;
+	while (flag) {
+		int i = game.m_client_shortcut[short_cut_index];
+		short_cut_index++;
+		if (i == 0) flag = false;
+
+		if ((flag) && (game.m_client_list[i] != 0)) {
+			if ((game.m_client_list[i]->m_map_index == map_index) &&
+				(game.m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
+				(game.m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
+				(game.m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
+				(game.m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
+
+				ret = game.m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+			}
+		}
+	}
+}
+
+void send_magic_effect_event(CGame& game, char map_index, short sX, short sY, short dX, short dY, short effect_type, short caster_type)
+{
+	hb::net::PacketEventMagicEffect pkt{};
+	pkt.header.msg_id = MsgId::EventCommon;
+	pkt.header.msg_type = CommonEvent::Magic;
+	pkt.x = sX;
+	pkt.y = sY;
+	pkt.dest_x = dX;
+	pkt.dest_y = dY;
+	pkt.effect_type = effect_type;
+	pkt.caster_type = caster_type;
+
+	for (int short_cut_index = 0; game.m_client_shortcut[short_cut_index] != 0; short_cut_index++) {
+		const int i = game.m_client_shortcut[short_cut_index];
+		if ((game.m_client_list[i] != 0) &&
+			(game.m_client_list[i]->m_map_index == map_index) &&
+			(game.m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
+			(game.m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
+			(game.m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
+			(game.m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
+			game.m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+	}
+}
+
+void send_event_to_near_client_type_b(CGame& game, uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4)
+{
+	int ret, short_cut_index;
+	bool flag;
+
+	hb::net::PacketEventNearTypeBDword pkt{};
+	pkt.header.msg_id = msg_id;
+	pkt.header.msg_type = msg_type;
+	pkt.x = sX;
+	pkt.y = sY;
+	pkt.v1 = v1;
+	pkt.v2 = v2;
+	pkt.v3 = v3;
+	pkt.v4 = v4;
+
+	flag = true;
+	short_cut_index = 0;
+	while (flag) {
+		int i = game.m_client_shortcut[short_cut_index];
+		short_cut_index++;
+		if (i == 0) flag = false;
+
+		if ((flag) && (game.m_client_list[i] != 0)) {
+			if ((game.m_client_list[i]->m_map_index == map_index) &&
+				(game.m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
+				(game.m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
+				(game.m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
+				(game.m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
+
+				ret = game.m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+			}
+		}
+	}
+}
+
+void send_ground_item_event(CGame& game, uint16_t msg_type, char map_index, short sX, short sY, const CItem* item)
+{
+	int short_cut_index;
+	bool flag;
+
+	hb::net::PacketEventGroundItem pkt{};
+	pkt.header.msg_id = MsgId::EventCommon;
+	pkt.header.msg_type = msg_type;
+	pkt.x = sX;
+	pkt.y = sY;
+
+	if (item != nullptr)
+	{
+		pkt.item_id = item->m_id_num;
+		pkt.count = CItem::count_to_v2(item->m_instance.count);
+		pkt.item_color = item->m_instance.item_color;
+		pkt.touch_effect_type = item->m_instance.touch_effect_type;
+		pkt.touch_effect_value1 = item->m_instance.touch_effect_value1;
+		pkt.touch_effect_value2 = item->m_instance.touch_effect_value2;
+		pkt.touch_effect_value3 = item->m_instance.touch_effect_value3;
+		pkt.special_effect_value1 = item->m_instance.special_effect_value1;
+		pkt.special_effect_value2 = item->m_instance.special_effect_value2;
+		pkt.special_effect_value3 = item->m_instance.special_effect_value3;
+		pkt.cur_durability = item->m_instance.cur_durability;
+		item->copy_attributes_to(pkt);
+	}
+
+	flag = true;
+	short_cut_index = 0;
+	while (flag)
+	{
+		int i = game.m_client_shortcut[short_cut_index];
+		short_cut_index++;
+		if (i == 0) flag = false;
+
+		if ((flag) && (game.m_client_list[i] != 0))
+		{
+			if (hb::server::entity_stream::holds_tile(*game.m_client_list[i], map_index, sX, sY))
+			{
+				game.m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+			}
+		}
+	}
+}
+
+void send_dynamic_object_event(CGame& game, uint16_t msg_type, char map_index, short sX, short sY, short type, short index)
+{
+	hb::net::PacketEventDynamicObject pkt{};
+	pkt.header.msg_id = MsgId::DynamicObject;
+	pkt.header.msg_type = msg_type;
+	pkt.x = sX;
+	pkt.y = sY;
+	pkt.object_id = static_cast<uint16_t>(index);
+	pkt.type = type;
+
+	int short_cut_index = 0;
+	while (game.m_client_shortcut[short_cut_index] != 0)
+	{
+		const int i = game.m_client_shortcut[short_cut_index];
+		short_cut_index++;
+		if ((game.m_client_list[i] != 0) && hb::server::entity_stream::holds_tile(*game.m_client_list[i], map_index, sX, sY))
+		{
+			game.m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
+		}
+	}
 }
 
 } // namespace hb::server::entity_stream

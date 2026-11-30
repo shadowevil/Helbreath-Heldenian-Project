@@ -7,6 +7,7 @@
 #include "action/health.h"
 #include "string_compat.h"
 #include <cstring>
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -114,7 +115,7 @@ void request_restart_handler(CGame& game, int client_h)
 		}
 
 		game.m_client_list[client_h]->m_is_killed = false;
-		health::set(game, health::player(client_h), game.get_max_hp(client_h), hp_cause::revive);
+		health::set(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h), hp_cause::revive);
 		game.m_client_list[client_h]->m_hunger_status = 100;
 
 		std::memset(tmp_map, 0, sizeof(tmp_map));
@@ -152,9 +153,9 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 	hb::logger::log("Resurrect Player! {}", game.m_client_list[client_h]->m_char_name);
 
 	game.m_client_list[client_h]->m_is_killed = false;
-	health::set(game, health::player(client_h), game.get_max_hp(client_h) / 2, hp_cause::revive);
-	game.m_client_list[client_h]->m_mp = game.get_max_mp(client_h);
-	game.m_client_list[client_h]->m_sp = game.get_max_sp(client_h);
+	health::set(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h) / 2, hp_cause::revive);
+	game.m_client_list[client_h]->m_mp = hb::server::player_stats::get_max_mp(game, client_h);
+	game.m_client_list[client_h]->m_sp = hb::server::player_stats::get_max_sp(game, client_h);
 	game.send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 	game.m_client_list[client_h]->m_hunger_status = 100;
 

@@ -17,6 +17,7 @@
 #include <cstring>
 #include <string_view>
 #include <utility>
+#include "player_stats.h"
 
 namespace hb::server
 {
@@ -307,7 +308,7 @@ namespace hb::server
 		{
 			m_game.m_item_manager->set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold,
 				gold - static_cast<uint64_t>(entry->cost));
-			m_game.calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(m_game, client_h);
 			// v1.4 (2.20): the gold goes to the player's town funds; m_city_status holds neutral, aresden, elvine.
 			if (client->m_side >= side_neutral && client->m_side <= side_elvine)
 				m_game.m_city_status[static_cast<int>(client->m_side)].funds += entry->cost;

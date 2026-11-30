@@ -296,7 +296,7 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 		return;
 	}
 
-	game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 	hb::server::entity_stream::reconcile_viewer(game, client_h);
 
 	if ((memcmp(game.m_client_list[client_h]->m_location, "are", 3) == 0) &&

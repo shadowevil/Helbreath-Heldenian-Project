@@ -5,6 +5,7 @@
 #include "item_manager.h"
 #include "delay_event.h"
 #include "packet/shared_packets.h"
+#include "entity_stream.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -149,7 +150,7 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 
 			if (ev.m_effect_type == hb::shared::magic::Polymorph) {
 				m_game->m_client_list[ev.m_target_handle]->m_type = m_game->m_client_list[ev.m_target_handle]->m_original_type;
-				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, ev.m_target_handle, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			}
 
 			if (ev.m_effect_type == hb::shared::magic::Ice)
@@ -169,7 +170,7 @@ void DelayEventManager::run_event(const CDelayEvent& ev)
 
 			if (ev.m_effect_type == hb::shared::magic::Polymorph) {
 				m_game->m_npc_list[ev.m_target_handle]->m_type = m_game->m_npc_list[ev.m_target_handle]->m_original_type;
-				m_game->send_event_to_near_client_type_a(ev.m_target_handle, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, ev.m_target_handle, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 			}
 
 			if (ev.m_effect_type == hb::shared::magic::Ice)

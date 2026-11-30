@@ -21,6 +21,7 @@
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include "common_types.h"
+#include "player_stats.h"
 
 namespace hb::server::config
 {
@@ -808,9 +809,9 @@ void reprocess_online_player(CGame& game, int client_h)
 	p->m_levelup_pool = (p->m_level - 1) * game.m_levelup_stat_gain - (stats - game.m_base_stat_total);
 	if (p->m_levelup_pool < 0) p->m_levelup_pool = 0;
 
-	int max_hp = game.get_max_hp(client_h);
-	int max_mp = game.get_max_mp(client_h);
-	int max_sp = game.get_max_sp(client_h);
+	int max_hp = hb::server::player_stats::get_max_hp(game, client_h);
+	int max_mp = hb::server::player_stats::get_max_mp(game, client_h);
+	int max_sp = hb::server::player_stats::get_max_sp(game, client_h);
 	health::limit_to(game, health::player(client_h), max_hp);
 	if (p->m_mp > max_mp) p->m_mp = max_mp;
 	if (p->m_sp > max_sp) p->m_sp = max_sp;

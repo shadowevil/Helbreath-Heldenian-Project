@@ -34,6 +34,7 @@
 #include "../quest_manager.h"
 #include "../map_data_compose.h"
 #include "../entity_stream.h"
+#include "../random_util.h"
 
 using hb::log_channel;
 
@@ -458,7 +459,7 @@ int client_motion_move_handler(CGame& game, int client_h, uint16_t seq, short sX
 
 			}
 			else {
-				damage = game.dice(2, 4);
+				damage = hb::server::random_util::dice(2, 4);
 
 				health::apply_delta(game, health::player(client_h), -damage, {}, hp_cause::spike);
 			}

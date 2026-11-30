@@ -7,6 +7,8 @@
 #include "action_id.h"
 #include "time_utils.h"
 #include <cstring>
+#include "random_util.h"
+#include "entity_stream.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -30,7 +32,7 @@ void special_event_handler(CGame& game)
 	if (time - game.m_special_event_time > SpecialEventTime) game.m_special_event_time = time;
 	game.m_is_special_event_time = true;
 
-	switch (game.dice(1, 180)) {
+	switch (hb::server::random_util::dice(1, 180)) {
 	case 98: game.m_special_event_type = 2; break; // 30 1 1/30
 	default: game.m_special_event_type = 1; break;
 	}
@@ -46,7 +48,7 @@ char get_special_ability(CGame& game, int kind_sa)
 		// Wyvern, Fire-Wyvern, Barlog, Tentocle, Centaurus, Giant-Lizard, Minotaurus,
 		// Abaddon, Claw-Turtle, Giant-Cray-Fish, Giant-Plant, MasterMage-Orc, Nizie,
 		// Tigerworm
-		switch (game.dice(1, 2)) {
+		switch (hb::server::random_util::dice(1, 2)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
 		}
@@ -54,7 +56,7 @@ char get_special_ability(CGame& game, int kind_sa)
 
 	case 2:
 		// Giant-Ant, Cat, Giant-Frog, 
-		switch (game.dice(1, 3)) {
+		switch (hb::server::random_util::dice(1, 3)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
 		case 3: sa = 5; break; // Poisonous
@@ -63,7 +65,7 @@ char get_special_ability(CGame& game, int kind_sa)
 
 	case 3:
 		// Zombie, Scorpion, Amphis, Troll, Dark-Elf
-		switch (game.dice(1, 4)) {
+		switch (hb::server::random_util::dice(1, 4)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
 		case 3: sa = 5; break; // Poisonous
@@ -72,7 +74,7 @@ char get_special_ability(CGame& game, int kind_sa)
 		break;
 
 	case 4:
-		switch (game.dice(1, 3)) {
+		switch (hb::server::random_util::dice(1, 3)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
 		case 3: sa = 7; break; // Explosive
@@ -81,7 +83,7 @@ char get_special_ability(CGame& game, int kind_sa)
 
 	case 5:
 		// Stone-Golem, Clay-Golem, Beholder, Cannibal-Plant, Rudolph, DireBoar
-		switch (game.dice(1, 4)) {
+		switch (hb::server::random_util::dice(1, 4)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
 		case 3: sa = 7; break; // Explosive
@@ -90,7 +92,7 @@ char get_special_ability(CGame& game, int kind_sa)
 		break;
 
 	case 6:
-		switch (game.dice(1, 3)) {
+		switch (hb::server::random_util::dice(1, 3)) {
 		case 1: sa = 3; break; // Anti-Physical Damage
 		case 2: sa = 4; break; // Anti-Magic Damage
 		case 3: sa = 5; break; // Poisonous
@@ -99,7 +101,7 @@ char get_special_ability(CGame& game, int kind_sa)
 
 	case 7:
 		// Orc-Mage, Unicorn
-		switch (game.dice(1, 3)) {
+		switch (hb::server::random_util::dice(1, 3)) {
 		case 1: sa = 1; break; // Clairvoyant
 		case 2: sa = 2; break; // Distruction of Magic Protection
 		case 3: sa = 4; break; // Anti-Magic Damage
@@ -109,7 +111,7 @@ char get_special_ability(CGame& game, int kind_sa)
 	case 8:
 		// Frost, Ice-Golem, Ettin, Gagoyle, Demon, Liche, Hellbound, Cyclops, 
 		// Skeleton
-		switch (game.dice(1, 5)) {
+		switch (hb::server::random_util::dice(1, 5)) {
 		case 1: sa = 1; break; // Clairvoyant
 		case 2: sa = 2; break; // Distruction of Magic Protection
 		case 3: sa = 4; break; // Anti-Magic Damage
@@ -119,7 +121,7 @@ char get_special_ability(CGame& game, int kind_sa)
 		break;
 
 	case 9:
-		sa = static_cast<char>(game.dice(1, 8)); // All abilities available
+		sa = static_cast<char>(hb::server::random_util::dice(1, 8)); // All abilities available
 		break;
 	}
 
@@ -199,7 +201,7 @@ void activate_special_ability_handler(CGame& game, int client_h)
 	}
 
 	game.send_notify_msg(0, client_h, Notify::SpecialAbilityStatus, 1, game.m_client_list[client_h]->m_special_ability_type, game.m_client_list[client_h]->m_special_ability_last_sec, 0);
-	game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 } // namespace hb::server::special_event

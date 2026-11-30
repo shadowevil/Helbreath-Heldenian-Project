@@ -7,6 +7,7 @@
 #include "owner_type.h"
 #include "packet/shared_packets.h"
 #include <cstdlib>
+#include "random_util.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -176,7 +177,7 @@ int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int
 					return -5;
 				}
 				else if (m_game->m_client_list[client_h]->m_quest_reward_type == -2) {
-					exp = m_game->dice(1, (10 * m_game->m_client_list[client_h]->m_level));
+					exp = hb::server::random_util::dice(1, (10 * m_game->m_client_list[client_h]->m_level));
 					exp = exp * m_game->m_client_list[client_h]->m_quest_reward_amount;
 
 					const int contribution_change = m_quest_config_list[m_game->m_client_list[client_h]->m_quest]->m_contribution;
@@ -303,9 +304,9 @@ int QuestManager::search_for_quest(int client_h, int who, int* quest_type, int* 
 		}
 
 	if (index == 0) return -1;
-	quest = (m_game->dice(1, index)) - 1;
+	quest = (hb::server::random_util::dice(1, index)) - 1;
 	quest_index = quest_list[quest];
-	reward = m_game->dice(1, 3);
+	reward = hb::server::random_util::dice(1, 3);
 	*mode = m_quest_config_list[quest_index]->m_response_mode;
 	*reward_type = m_quest_config_list[quest_index]->m_reward_type[reward];
 	*reward_amount = m_quest_config_list[quest_index]->m_reward_amount[reward];

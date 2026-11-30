@@ -6,6 +6,7 @@
 #include "map.h"
 #include "login_server.h"
 #include "packet/shared_packets.h"
+#include "entity_stream.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -29,7 +30,7 @@ void toggle_combat_mode_handler(CGame& game, int client_h)
 		game.m_client_list[client_h]->m_appearance.is_walking = false;
 	}
 
-	game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
 }
 
@@ -67,7 +68,7 @@ void request_change_play_mode(CGame& game, int client_h)
 		else game.m_client_list[client_h]->m_is_player_civil = true;
 
 		game.send_notify_msg(0, client_h, Notify::ChangePlayMode, 0, 0, 0, game.m_client_list[client_h]->m_location);
-		game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, 100, 0, 0, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, 100, 0, 0, 0);
 	}
 
 	g_login->local_save_player_data(client_h);
@@ -146,7 +147,7 @@ void force_change_play_mode(CGame& game, int client_h, bool notify)
 
 	if (notify) {
 		game.send_notify_msg(0, client_h, Notify::ChangePlayMode, 0, 0, 0, game.m_client_list[client_h]->m_location);
-		game.send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	}
 }
 

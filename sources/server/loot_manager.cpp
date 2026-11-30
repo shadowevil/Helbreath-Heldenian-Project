@@ -6,6 +6,9 @@
 #include "item.h"
 #include "log.h"
 #include "server_log_channels.h"
+#include "random_util.h"
+#include "entity_stream.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 
@@ -31,8 +34,8 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 
 	m_game->m_combat_manager->pk_log(PkLog::ByPk, attacker_h, victum_h, 0);
 
-	v1 = m_game->dice((m_game->m_client_list[victum_h]->m_level / 2) + 1, 50);
-	v2 = m_game->dice((m_game->m_client_list[attacker_h]->m_level / 2) + 1, 50);
+	v1 = hb::server::random_util::dice((m_game->m_client_list[victum_h]->m_level / 2) + 1, 50);
+	v2 = hb::server::random_util::dice((m_game->m_client_list[attacker_h]->m_level / 2) + 1, 50);
 
 	m_game->m_client_list[attacker_h]->m_exp -= v1;
 	m_game->m_client_list[attacker_h]->m_exp -= v2;
@@ -40,7 +43,7 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 
 	m_game->send_notify_msg(0, attacker_h, Notify::PkPenalty, 0, 0, 0, 0);
 
-	m_game->send_event_to_near_client_type_a(attacker_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, attacker_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
 
 	m_game->m_city_status[m_game->m_client_list[attacker_h]->m_side].crimes++;
@@ -132,7 +135,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 				m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 			}
 		}
-		m_game->m_client_list[attacker_h]->m_reward_gold += m_game->dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+		m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
 		if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 			m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 		if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -146,7 +149,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 	}
 	else {
 		{
-			reward_exp = (m_game->dice(3, (3 * m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp))) + m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)) / 3;
+			reward_exp = (hb::server::random_util::dice(3, (3 * m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp))) + m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)) / 3;
 
 			if (m_game->m_is_crusade_mode) {
 				m_game->m_client_list[attacker_h]->m_exp += (reward_exp / 3) * 4;
@@ -172,7 +175,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 				}
-				m_game->m_client_list[attacker_h]->m_reward_gold += m_game->dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
 				if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 					m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 				if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -190,7 +193,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 				}
-				m_game->m_client_list[attacker_h]->m_reward_gold += m_game->dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
 				if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 					m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 				if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -232,7 +235,7 @@ void LootManager::apply_combat_killed_penalty(int client_h, int penalty_level, b
 			m_game->m_combat_manager->pk_log(PkLog::ReduceCriminal, 0, client_h, 0);
 		}
 
-		exp = m_game->dice(1, (5 * penalty_level * m_game->m_client_list[client_h]->m_level));
+		exp = hb::server::random_util::dice(1, (5 * penalty_level * m_game->m_client_list[client_h]->m_level));
 
 		if (m_game->m_client_list[client_h]->m_is_neutral) exp = exp / 3;
 
@@ -303,7 +306,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 			}
 
 		if (remain_item == 0) return;
-		item_index = item_index_list[m_game->dice(1, remain_item) - 1];
+		item_index = item_index_list[hb::server::random_util::dice(1, remain_item) - 1];
 
 		if ((m_game->m_client_list[client_h]->m_item_list[item_index]->get_touch_effect_type() != TouchEffectType::None) &&
 			(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 == m_game->m_client_list[client_h]->m_char_id_num1) &&
@@ -322,7 +325,7 @@ void LootManager::penalty_item_drop(int client_h, int total, bool is_s_aattacked
 			(is_s_aattacked == false)) {
 		}
 
-		else if ((m_game->m_client_list[client_h]->m_is_lucky_effect) && (m_game->dice(1, 10) == 5)) {
+		else if ((m_game->m_client_list[client_h]->m_is_lucky_effect) && (hb::server::random_util::dice(1, 10) == 5)) {
 		}
 
 		else m_game->m_item_manager->drop_item_handler(client_h, item_index, -1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_name, false);
@@ -338,7 +341,7 @@ void LootManager::get_reward_money_handler(int client_h)
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
 
-	weight_left = m_game->calc_max_load(client_h) - m_game->calc_total_weight(client_h);
+	weight_left = hb::server::player_stats::calc_max_load(*m_game, client_h) - hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 	if (weight_left <= 0) return;
 	weight_left = weight_left / 2;

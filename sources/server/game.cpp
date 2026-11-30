@@ -86,6 +86,9 @@
 #include "server_config.h"
 #include "action/action_handlers.h"
 #include "init_data.h"
+#include "random_util.h"
+#include "event_broadcast.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 
@@ -823,7 +826,7 @@ bool CGame::init()
 
 				if (load_map_config(configDb, m_map_list[i]->m_name, m_map_list[i])) {
 					m_map_list[i]->setup_no_attack_area();
-					spawn_map_npcs_from_database(configDb, i);
+					m_entity_manager->spawn_map_npcs_from_database(configDb, i);
 				}
 				else {
 					hb::logger::warn("- Failed to load map config for: {}", m_map_list[i]->m_name);
@@ -1678,7 +1681,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 		m_fishing_manager->release_fish_engagement(client_h);
 
 		if (notify)
-			send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
 		m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 
@@ -1778,7 +1781,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 		if (memcmp(m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
 			std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
 			if (m_client_list[client_h]->m_side == 0) {
-				switch (dice(1, 2)) {
+				switch (hb::server::random_util::dice(1, 2)) {
 				case 1:
 					memcpy(m_client_list[client_h]->m_map_name, "aresden", 7);
 					break;
@@ -1854,17 +1857,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 	delete m_client_list[client_h];
 	m_client_list[client_h] = 0;
 
-	remove_client_short_cut(client_h);
-}
-
-void CGame::send_event_to_near_client_type_a(short owner_h, char owner_type, uint16_t msg_type, int v1, short v2, short v3)
-{
-	hb::server::entity_stream::publish(*this, {owner_h, owner_type}, {msg_type, v1, v2, v3});
-}
-
-void CGame::flush_entity_batches()
-{
-	hb::server::entity_stream::flush(*this);
+	hb::server::player_stats::remove_client_short_cut(*this, client_h);
 }
 
 /// <summary>Re-applies the Merien stone durability bonus to a loaded non-custom shield or armor, on top of the durability the item already has (config max plus any prefix bonus, as it was when the upgrade ran): one +15% step per upgrade level (enchant_bonus, capped at the upgrade's maximum), each truncated to a short exactly as ItemManager::request_item_upgrade_handler compounds it in-session, and the result clamped to a short. The final max is stored in special_effect_value1, as the upgrade does. Items the upgrade refuses, other kinds, and level 0 are left alone (HH-0310).</summary>
@@ -2289,7 +2282,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 		return;
 	}
 
-	restore_player_characteristics(client_h);
+	hb::server::player_stats::restore_player_characteristics(*this, client_h);
 
 	{
 		int* stats[] = {
@@ -2326,7 +2319,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 	m_client_list[client_h]->m_next_level_exp = m_level_exp_table[m_client_list[client_h]->m_level + 1];
 
 	m_item_manager->calc_total_item_effect(client_h, -1, true); //false
-	calc_total_weight(client_h);
+	hb::server::player_stats::calc_total_weight(*this, client_h);
 
 	total_points = 0;
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
@@ -2393,7 +2386,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 
 void CGame::game_process()
 {
-	npc_process();
+	m_entity_manager->npc_process();
 	msg_process();
 	hb::server::force_recall::force_recall_process(*this);
 }
@@ -2405,183 +2398,6 @@ bool CGame::get_is_string_is_number(char* str)
 		if ((str[i] != '-') && ((str[i] < (char)'0') || (str[i] > (char)'9'))) return false;
 
 	return true;
-}
-
-int CGame::create_new_npc(int npc_config_id, char* name, char* map_name, short sClass, char sa, char move_type, int* offset_x, int* offset_y, char* waypoint_list, hb::shared::geometry::GameRectangle* area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned, bool firm_berserk, bool is_master, bool bypass_mob_limit)
-{
-	if (m_entity_manager == 0)
-		return false;
-
-	return (m_entity_manager->create_entity(
-		npc_config_id, name, map_name, sClass, sa, move_type,
-		offset_x, offset_y, waypoint_list, area, spot_mob_index, change_side,
-		hide_gen_mode, is_summoned, firm_berserk, is_master, bypass_mob_limit) > 0);
-}
-
-int CGame::spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index)
-{
-	if (!db || m_map_list[map_index] == nullptr)
-		return 0;
-
-	const char* sql =
-		"SELECT npc_config_id, move_type, waypoint_list, name_prefix"
-		" FROM map_npcs WHERE map_name = ? COLLATE NOCASE;";
-
-	auto stmt = db.prepare(sql);
-	if (!stmt) {
-		return 0;
-	}
-
-	stmt->bind_text(1, m_map_list[map_index]->m_name);
-
-	int npcCount = 0;
-	char npc_waypoint_index[12];
-	char name_prefix;
-	char npc_move_type;
-	char name[8];
-	int naming_value;
-
-	while (stmt->step()) {
-		int npc_config_id = stmt->column_int(0);
-		if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes || m_npc_config_list[npc_config_id] == nullptr) {
-			hb::logger::log("Invalid npc_config_id {} in map_npcs for map {}", npc_config_id, m_map_list[map_index]->m_name);
-			continue;
-		}
-
-		npc_move_type = static_cast<char>(stmt->column_int(1));
-
-		std::memset(npc_waypoint_index, 0, sizeof(npc_waypoint_index));
-		const char* waypointList = reinterpret_cast<const char*>(stmt->column_text(2));
-		if (waypointList != nullptr && strlen(waypointList) > 0) {
-			char waypointCopy[64];
-			std::snprintf(waypointCopy, sizeof(waypointCopy), "%s", waypointList);
-
-			char* token = strtok(waypointCopy, ",");
-			int wpIndex = 0;
-			while (token != nullptr && wpIndex < 10) {
-				npc_waypoint_index[wpIndex] = static_cast<char>(atoi(token));
-				token = strtok(nullptr, ",");
-				wpIndex++;
-			}
-		}
-
-		const char* prefix = reinterpret_cast<const char*>(stmt->column_text(3));
-		name_prefix = (prefix != nullptr && strlen(prefix) > 0) ? prefix[0] : '_';
-
-		naming_value = m_map_list[map_index]->get_empty_naming_value();
-		if (naming_value == -1) {
-			continue;
-		}
-
-		std::memset(name, 0, sizeof(name));
-		std::snprintf(name, sizeof(name), "XX%d", naming_value);
-		name[0] = name_prefix;
-		name[1] = static_cast<char>(map_index + 65);
-
-		if (create_new_npc(npc_config_id, name, m_map_list[map_index]->m_name, 0, 0, npc_move_type, 0, 0, npc_waypoint_index, 0, 0, -1, false) == false) {
-			m_map_list[map_index]->set_naming_value_empty(naming_value);
-			hb::logger::warn("- Failed to spawn static NPC (config_id={}) for map: {}", npc_config_id, m_map_list[map_index]->m_name);
-		}
-		else {
-			npcCount++;
-		}
-	}
-
-	stmt.reset();
-
-	return npcCount;
-}
-
-void CGame::npc_process()
-{
-	if (m_entity_manager == nullptr)
-		return;
-
-	// Run the NPC pass only on 300 ms boundaries, as 3.82 did; int32 diff is wrap-safe
-	const uint32_t now = GameClock::GetTimeMS();
-	if (static_cast<int32_t>(now - m_next_npc_process_time) < 0)
-		return;
-
-	constexpr uint32_t interval = hb::server::config::npc_process_interval_ms;
-	m_next_npc_process_time += interval;
-	// After a stall, resume from now instead of replaying missed passes
-	if (static_cast<int32_t>(now - m_next_npc_process_time) >= 0)
-		m_next_npc_process_time = now + interval;
-
-	m_entity_manager->process_entities();
-}
-
-void CGame::broadcast_server_message(const char* message)
-{
-	if (message == nullptr || message[0] == '\0')
-		return;
-
-	// A chat relay (PacketChatRelayHeader) from "Server", chat type 10, then the message and its terminator
-	constexpr size_t chat_header_size = sizeof(hb::net::PacketChatRelayHeader);
-	char pkt[256];
-	std::memset(pkt, 0, sizeof(pkt));
-
-	size_t msgLen = std::strlen(message);
-	if (msgLen > sizeof(pkt) - chat_header_size - 1) msgLen = sizeof(pkt) - chat_header_size - 1;
-
-	auto& chatPkt = *reinterpret_cast<hb::net::PacketChatRelayHeader*>(pkt);
-	chatPkt.header.msg_id = MsgId::CommandChatMsg;
-	chatPkt.header.msg_type = 0;
-	std::memcpy(chatPkt.name, "Server", 6);
-	chatPkt.chat_type = 10;
-
-	std::memcpy(pkt + chat_header_size, message, msgLen);
-	pkt[chat_header_size + msgLen] = '\0';
-
-	uint32_t size = static_cast<uint32_t>(chat_header_size + msgLen + 1);
-
-	for(int i = 1; i < MaxClients; i++)
-	{
-		if (m_client_list[i] != nullptr && m_client_list[i]->m_is_init_complete)
-			m_client_list[i]->m_socket->send_msg(pkt, size);
-	}
-
-	hb::server::db::record_chat(hb::server::db::chat_kind::server_broadcast, "Server", {}, {}, message);
-}
-
-direction CGame::get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int* error_acc)
-{
-	direction dir, tmp_dir;
-	int   aX, aY, dX, dY;
-	int   res_x, res_y;
-
-	if ((sX == dstX) && (sY == dstY)) return direction{};
-
-	dX = sX;
-	dY = sY;
-
-	if ((abs(dX - dstX) <= 1) && (abs(dY - dstY) <= 1)) {
-		res_x = dstX;
-		res_y = dstY;
-	}
-	else CMisc::GetPoint(dX, dY, dstX, dstY, &res_x, &res_y, error_acc);
-
-	dir = CMisc::get_next_move_dir(dX, dY, res_x, res_y);
-
-	if (turn == 0)
-		for(int i = dir; i <= dir + 7; i++) {
-			tmp_dir = static_cast<direction>(i);
-			if (tmp_dir > 8) tmp_dir = static_cast<direction>(tmp_dir - 8);
-			aX = _tmp_cTmpDirX[tmp_dir];
-			aY = _tmp_cTmpDirY[tmp_dir];
-			if (m_map_list[map_index]->get_moveable(dX + aX, dY + aY)) return tmp_dir;
-		}
-
-	if (turn == 1)
-		for(int i = dir; i >= dir - 7; i--) {
-			tmp_dir = static_cast<direction>(i);
-			if (tmp_dir < 1) tmp_dir = static_cast<direction>(tmp_dir + 8);
-			aX = _tmp_cTmpDirX[tmp_dir];
-			aY = _tmp_cTmpDirY[tmp_dir];
-			if (m_map_list[map_index]->get_moveable(dX + aX, dY + aY)) return tmp_dir;
-		}
-
-	return direction{};
 }
 
 namespace
@@ -3202,12 +3018,12 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 			send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0,
 				"Stats have been reset. Some spells may require higher Intelligence to cast.");
 			send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
-			calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*this, client_h);
 
 			m_item_manager->validate_equipped_items(client_h);
-			health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::restore);
-			p->m_mp = get_max_mp(client_h);
-			p->m_sp = get_max_sp(client_h);
+			health::set(*this, health::player(client_h), hb::server::player_stats::get_max_hp(*this, client_h), hp_cause::restore);
+			p->m_mp = hb::server::player_stats::get_max_mp(*this, client_h);
+			p->m_sp = hb::server::player_stats::get_max_sp(*this, client_h);
 			send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 			send_notify_msg(0, client_h, Notify::LevelUp, 0, 0, 0, 0);
 			send_notify_msg(0, client_h, Notify::Exp, 0, 0, 0, 0);
@@ -3255,7 +3071,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 			int added = 0;
 			if (m_item_manager->init_item_attr(gold_item.get(), hb::shared::item::ItemId::Gold))
 			{
-				const int free_load = calc_max_load(client_h) - m_client_list[client_h]->m_cur_weight_load;
+				const int free_load = hb::server::player_stats::calc_max_load(*this, client_h) - m_client_list[client_h]->m_cur_weight_load;
 				int low = 0;
 				int high = 1000000;
 				while (low < high)
@@ -3358,9 +3174,9 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 				m_client_list[client_h]->m_levelup_pool = 0;
 
 			// Clamp HP/MP/SP — check_character_data() kicks if HP > max
-			health::limit_to(*this, health::player(client_h), get_max_hp(client_h));
-			m_client_list[client_h]->m_mp = std::min(m_client_list[client_h]->m_mp, get_max_mp(client_h));
-			m_client_list[client_h]->m_sp = std::min(m_client_list[client_h]->m_sp, get_max_sp(client_h));
+			health::limit_to(*this, health::player(client_h), hb::server::player_stats::get_max_hp(*this, client_h));
+			m_client_list[client_h]->m_mp = std::min(m_client_list[client_h]->m_mp, hb::server::player_stats::get_max_mp(*this, client_h));
+			m_client_list[client_h]->m_sp = std::min(m_client_list[client_h]->m_sp, hb::server::player_stats::get_max_sp(*this, client_h));
 			send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 
 			// Match natural level-up notification order (check_level_up)
@@ -3572,189 +3388,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 
 
 
-void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, short v4)
-{
-	int ret, short_cut_index;
-	bool flag;
-
-	if (m_client_shortcut[0] == 0) return;
-
-	bool has_nearby_clients = false;
-	short_cut_index = 0;
-	while (m_client_shortcut[short_cut_index] != 0) {
-		int i = m_client_shortcut[short_cut_index];
-		if ((m_client_list[i] != 0) &&
-			(m_client_list[i]->m_map_index == map_index) &&
-			(m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
-			(m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
-			(m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
-			(m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
-			has_nearby_clients = true;
-			break;
-		}
-		short_cut_index++;
-	}
-
-	// TEMPORARILY DISABLED FOR TESTING - Early exit if no clients in range
-	if (false && !has_nearby_clients) return;
-
-	hb::net::PacketEventNearTypeBShort pkt{};
-	pkt.header.msg_id = msg_id;
-	pkt.header.msg_type = msg_type;
-	pkt.x = sX;
-	pkt.y = sY;
-	pkt.v1 = v1;
-	pkt.v2 = v2;
-	pkt.v3 = v3;
-	pkt.v4 = v4;
-
-	flag = true;
-	short_cut_index = 0;
-	while (flag) {
-		int i = m_client_shortcut[short_cut_index];
-		short_cut_index++;
-		if (i == 0) flag = false;
-
-		if ((flag) && (m_client_list[i] != 0)) {
-			if ((m_client_list[i]->m_map_index == map_index) &&
-				(m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
-				(m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
-				(m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
-				(m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
-
-				ret = m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
-		}
-	}
-}
-
-void CGame::send_magic_effect_event(char map_index, short sX, short sY, short dX, short dY, short effect_type, short caster_type)
-{
-	hb::net::PacketEventMagicEffect pkt{};
-	pkt.header.msg_id = MsgId::EventCommon;
-	pkt.header.msg_type = CommonEvent::Magic;
-	pkt.x = sX;
-	pkt.y = sY;
-	pkt.dest_x = dX;
-	pkt.dest_y = dY;
-	pkt.effect_type = effect_type;
-	pkt.caster_type = caster_type;
-
-	for (int short_cut_index = 0; m_client_shortcut[short_cut_index] != 0; short_cut_index++) {
-		const int i = m_client_shortcut[short_cut_index];
-		if ((m_client_list[i] != 0) &&
-			(m_client_list[i]->m_map_index == map_index) &&
-			(m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
-			(m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
-			(m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
-			(m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
-			m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-	}
-}
-
-void CGame::send_event_to_near_client_type_b(uint32_t msg_id, uint16_t msg_type, char map_index, short sX, short sY, short v1, short v2, short v3, uint32_t v4)
-{
-	int ret, short_cut_index;
-	bool flag;
-
-	hb::net::PacketEventNearTypeBDword pkt{};
-	pkt.header.msg_id = msg_id;
-	pkt.header.msg_type = msg_type;
-	pkt.x = sX;
-	pkt.y = sY;
-	pkt.v1 = v1;
-	pkt.v2 = v2;
-	pkt.v3 = v3;
-	pkt.v4 = v4;
-
-	flag = true;
-	short_cut_index = 0;
-	while (flag) {
-		int i = m_client_shortcut[short_cut_index];
-		short_cut_index++;
-		if (i == 0) flag = false;
-
-		if ((flag) && (m_client_list[i] != 0)) {
-			if ((m_client_list[i]->m_map_index == map_index) &&
-				(m_client_list[i]->m_x >= sX - hb::shared::view::CenterX) &&
-				(m_client_list[i]->m_x <= sX + hb::shared::view::CenterX) &&
-				(m_client_list[i]->m_y >= sY - (hb::shared::view::CenterY + 1)) &&
-				(m_client_list[i]->m_y <= sY + (hb::shared::view::CenterY + 1))) {
-
-				ret = m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
-		}
-	}
-}
-
-void CGame::send_ground_item_event(uint16_t msg_type, char map_index, short sX, short sY, const CItem* item)
-{
-	int short_cut_index;
-	bool flag;
-
-	hb::net::PacketEventGroundItem pkt{};
-	pkt.header.msg_id = MsgId::EventCommon;
-	pkt.header.msg_type = msg_type;
-	pkt.x = sX;
-	pkt.y = sY;
-
-	if (item != nullptr)
-	{
-		pkt.item_id = item->m_id_num;
-		pkt.count = CItem::count_to_v2(item->m_instance.count);
-		pkt.item_color = item->m_instance.item_color;
-		pkt.touch_effect_type = item->m_instance.touch_effect_type;
-		pkt.touch_effect_value1 = item->m_instance.touch_effect_value1;
-		pkt.touch_effect_value2 = item->m_instance.touch_effect_value2;
-		pkt.touch_effect_value3 = item->m_instance.touch_effect_value3;
-		pkt.special_effect_value1 = item->m_instance.special_effect_value1;
-		pkt.special_effect_value2 = item->m_instance.special_effect_value2;
-		pkt.special_effect_value3 = item->m_instance.special_effect_value3;
-		pkt.cur_durability = item->m_instance.cur_durability;
-		item->copy_attributes_to(pkt);
-	}
-
-	flag = true;
-	short_cut_index = 0;
-	while (flag)
-	{
-		int i = m_client_shortcut[short_cut_index];
-		short_cut_index++;
-		if (i == 0) flag = false;
-
-		if ((flag) && (m_client_list[i] != 0))
-		{
-			if (hb::server::entity_stream::holds_tile(*m_client_list[i], map_index, sX, sY))
-			{
-				m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-			}
-		}
-	}
-}
-
 // A dynamic object appearing (Confirm) or leaving (Reject) on a tile. It goes to every client that can hold the tile.
-void CGame::send_dynamic_object_event(uint16_t msg_type, char map_index, short sX, short sY, short type, short index)
-{
-	hb::net::PacketEventDynamicObject pkt{};
-	pkt.header.msg_id = MsgId::DynamicObject;
-	pkt.header.msg_type = msg_type;
-	pkt.x = sX;
-	pkt.y = sY;
-	pkt.object_id = static_cast<uint16_t>(index);
-	pkt.type = type;
-
-	int short_cut_index = 0;
-	while (m_client_shortcut[short_cut_index] != 0)
-	{
-		const int i = m_client_shortcut[short_cut_index];
-		short_cut_index++;
-		if ((m_client_list[i] != 0) && hb::server::entity_stream::holds_tile(*m_client_list[i], map_index, sX, sY))
-		{
-			m_client_list[i]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-		}
-	}
-}
 
 
 void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)
@@ -4895,200 +4529,6 @@ void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1
 	}
 }
 
-/// <summary>Returns the npc_id of the one config row with this npc_type (and this side, unless side is -1).</summary>
-/// <tags>war, npc</tags>
-/// <remarks>No row, or more than one, returns -1 with a warning.</remarks>
-int CGame::find_npc_config_id(short npc_type, char side) const
-{
-	int found = -1;
-	int matches = 0;
-	for (int i = 0; i < MaxNpcTypes; i++)
-	{
-		const CNpc* config = m_npc_config_list[i];
-		if (config == nullptr) continue;
-		if (config->m_type != npc_type) continue;
-		if (side != -1 && config->m_side != side) continue;
-		if (matches == 0) found = i;
-		matches++;
-	}
-	if (matches != 1)
-	{
-		hb::logger::warn("NPC config lookup: type {} side {} matched {} rows, expected 1", static_cast<int>(npc_type), static_cast<int>(side), matches);
-		return -1;
-	}
-	return found;
-}
-
-bool CGame::init_npc_attr(class CNpc* npc, int npc_config_id, short sClass, char sa)
-{
-	int temp;
-	double v1, v2, v3;
-
-	if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes || m_npc_config_list[npc_config_id] == 0) {
-		return false;
-	}
-
-	{
-		int config_idx = npc_config_id;
-				npc->m_npc_config_id = static_cast<short>(npc_config_id);
-
-				std::memset(npc->m_npc_name, 0, sizeof(npc->m_npc_name));
-				memcpy(npc->m_npc_name, m_npc_config_list[config_idx]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
-
-				npc->m_type = m_npc_config_list[config_idx]->m_type;
-
-				int hp_range = m_npc_config_list[config_idx]->m_hp_max - m_npc_config_list[config_idx]->m_hp_min;
-				if (hp_range > 0)
-					npc->m_hp = dice(1, hp_range) + m_npc_config_list[config_idx]->m_hp_min;
-				else
-					npc->m_hp = m_npc_config_list[config_idx]->m_hp_min;
-				if (npc->m_hp <= 0) npc->m_hp = 1;
-
-				npc->m_max_hp = npc->m_hp;
-
-				npc->m_exp_dice_min = m_npc_config_list[config_idx]->m_exp_dice_min;
-				npc->m_exp_dice_max = m_npc_config_list[config_idx]->m_exp_dice_max;
-				npc->m_gold_dice_min = m_npc_config_list[config_idx]->m_gold_dice_min;
-				npc->m_gold_dice_max = m_npc_config_list[config_idx]->m_gold_dice_max;
-				npc->m_drop_table_id = m_npc_config_list[config_idx]->m_drop_table_id;
-				npc->m_exp = (dice(1, (m_npc_config_list[config_idx]->m_exp_dice_max - m_npc_config_list[config_idx]->m_exp_dice_min)) + m_npc_config_list[config_idx]->m_exp_dice_min);
-
-				npc->m_hp_min = m_npc_config_list[config_idx]->m_hp_min;
-				npc->m_hp_max = m_npc_config_list[config_idx]->m_hp_max;
-				npc->m_hold_resist = m_npc_config_list[config_idx]->m_hold_resist;
-				npc->m_defense_ratio = m_npc_config_list[config_idx]->m_defense_ratio;
-				npc->m_hit_ratio = m_npc_config_list[config_idx]->m_hit_ratio;
-				npc->m_min_bravery = m_npc_config_list[config_idx]->m_min_bravery;
-				npc->m_min_damage = m_npc_config_list[config_idx]->m_min_damage;
-				npc->m_max_damage = m_npc_config_list[config_idx]->m_max_damage;
-				npc->m_size = m_npc_config_list[config_idx]->m_size;
-				npc->m_side = m_npc_config_list[config_idx]->m_side;
-				npc->m_action_limit = m_npc_config_list[config_idx]->m_action_limit;
-				npc->m_action_time = m_npc_config_list[config_idx]->m_action_time;
-				npc->m_regen_time = m_npc_config_list[config_idx]->m_regen_time;
-				npc->m_resist_magic = m_npc_config_list[config_idx]->m_resist_magic;
-				npc->m_magic_level = m_npc_config_list[config_idx]->m_magic_level;
-				npc->m_max_mana = m_npc_config_list[config_idx]->m_max_mana; // v1.4
-				npc->m_mana = m_npc_config_list[config_idx]->m_max_mana;
-				npc->m_chat_msg_presence = m_npc_config_list[config_idx]->m_chat_msg_presence;
-				npc->m_day_of_week_limit = m_npc_config_list[config_idx]->m_day_of_week_limit;
-				npc->m_target_search_range = m_npc_config_list[config_idx]->m_target_search_range;
-
-				switch (sClass) {
-				case 43:
-				case 44:
-				case 45:
-				case 46:
-				case 47:
-					npc->m_attack_strategy = AttackAI::Normal;
-					break;
-
-				default:
-					npc->m_attack_strategy = dice(1, 10);
-					break;
-				}
-
-				npc->m_ai_level = dice(1, 3);
-				npc->m_abs_damage = m_npc_config_list[config_idx]->m_abs_damage;
-				npc->m_magic_hit_ratio = m_npc_config_list[config_idx]->m_magic_hit_ratio;
-				npc->m_attack_range = m_npc_config_list[config_idx]->m_attack_range;
-				npc->m_special_ability = sa;
-				npc->m_build_count = m_npc_config_list[config_idx]->m_min_bravery;
-
-				switch (npc->m_special_ability) {
-				case 1:
-					v2 = (double)npc->m_exp;
-					v3 = 25.0f / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-
-				case 2:
-					v2 = (double)npc->m_exp;
-					v3 = 30.0f / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-
-				case 3: // Absorbing Physical Damage
-					if (npc->m_abs_damage > 0) {
-						npc->m_special_ability = 0;
-						sa = 0;
-					}
-					else {
-						temp = 20 + dice(1, 60);
-						npc->m_abs_damage -= temp;
-						if (npc->m_abs_damage < -90) npc->m_abs_damage = -90;
-					}
-
-					v2 = (double)npc->m_exp;
-					v3 = (double)abs(npc->m_abs_damage) / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-
-				case 4: // Absorbing Magical Damage
-					if (npc->m_abs_damage < 0) {
-						npc->m_special_ability = 0;
-						sa = 0;
-					}
-					else {
-						temp = 20 + dice(1, 60);
-						npc->m_abs_damage += temp;
-						if (npc->m_abs_damage > 90) npc->m_abs_damage = 90;
-					}
-
-					v2 = (double)npc->m_exp;
-					v3 = (double)(npc->m_abs_damage) / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-
-				case 5:
-					v2 = (double)npc->m_exp;
-					v3 = 15.0f / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-
-				case 6:
-				case 7:
-					v2 = (double)npc->m_exp;
-					v3 = 20.0f / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-
-				case 8:
-					v2 = (double)npc->m_exp;
-					v3 = 25.0f / 100.0f;
-					v1 = v2 * v3;
-					npc->m_exp += (uint32_t)v1;
-					break;
-				}
-
-				npc->m_no_die_remain_exp = (npc->m_exp) - (npc->m_exp / 3);
-
-				npc->m_status.angel_percent = static_cast<uint8_t>(sa);
-
-				npc->m_status.attack_delay = static_cast<uint8_t>(sClass);
-
-		return true;
-	}
-}
-
-uint32_t CGame::dice(uint32_t iThrow, uint32_t range)
-{
-	uint32_t ret;
-
-	if (range <= 0) return 0;
-	ret = 0;
-	for (uint32_t i = 1; i <= iThrow; i++) {
-		ret += (rand() % range) + 1;
-	}
-	return ret;
-}
-
 
 void CGame::request_teleport_handler(int client_h, const char* data, const char* map_name, int dX, int dY)
 {
@@ -5146,7 +4586,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		m_client_list[client_h]->m_x,
 		m_client_list[client_h]->m_y);
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
 	sX = m_client_list[client_h]->m_x;
 	sY = m_client_list[client_h]->m_y;
@@ -5437,7 +4877,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		return;
 	}
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 	hb::server::entity_stream::reconcile_viewer(*this, client_h);
 
 	if ((memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) &&
@@ -5581,21 +5021,6 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 
 	send_notify_msg(0, client_h, Notify::Hunger, m_client_list[client_h]->m_hunger_status, 0, 0, 0);
 	send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
-}
-
-void CGame::release_follow_mode(short owner_h, char owner_type)
-{
-	
-
-	for(int i = 0; i < MaxNpcs; i++)
-		if ((i != owner_h) && (m_npc_list[i] != 0)) {
-			if ((m_npc_list[i]->m_move_type == MoveType::Follow) &&
-				(m_npc_list[i]->m_follow_owner_index == owner_h) &&
-				(m_npc_list[i]->m_follow_owner_type == owner_type)) {
-
-				m_npc_list[i]->m_move_type = MoveType::RandomWaypoint;
-			}
-		}
 }
 
 void CGame::quit()
@@ -5766,9 +5191,9 @@ void CGame::state_change_handler(int client_h, char* data, size_t msg_size)
 	m_client_list[client_h]->m_mag -= mag;
 	m_client_list[client_h]->m_charisma -= cChar;
 
-	health::set(*this, health::player(client_h), get_max_hp(client_h), hp_cause::restore);
-	m_client_list[client_h]->m_mp = get_max_mp(client_h);
-	m_client_list[client_h]->m_sp = get_max_sp(client_h);
+	health::set(*this, health::player(client_h), hb::server::player_stats::get_max_hp(*this, client_h), hp_cause::restore);
+	m_client_list[client_h]->m_mp = hb::server::player_stats::get_max_mp(*this, client_h);
+	m_client_list[client_h]->m_sp = hb::server::player_stats::get_max_sp(*this, client_h);
 	send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 
 	send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
@@ -6040,407 +5465,10 @@ void CGame::request_civil_right_handler(int client_h, char* data)
 		delete_client(client_h, true, true);
 		return;
 	}
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 
-
-int CGame::calc_max_load(int client_h)
-{
-	if (m_client_list[client_h] == 0) return 0;
-
-	return hb::shared::calc::max_load(m_formula_engine,
-		hb::shared::calc::str{(double)m_client_list[client_h]->m_str},
-		hb::shared::calc::angelic_str{(double)m_client_list[client_h]->m_angelic_str},
-		hb::shared::calc::level{(double)m_client_list[client_h]->m_level})
-		* hb::shared::balance::weight_units_per_stone;
-}
-
-int CGame::get_follower_number(short owner_h, char owner_type)
-{
-	int total;
-
-	total = 0;
-
-	for(int i = 1; i < MaxNpcs; i++)
-		if ((m_npc_list[i] != 0) && (m_npc_list[i]->m_move_type == MoveType::Follow)) {
-
-			if ((m_npc_list[i]->m_follow_owner_index == owner_h) && (m_npc_list[i]->m_follow_owner_type == owner_type))
-				total++;
-		}
-
-	return total;
-}
-
-int CGame::calc_total_weight(int client_h)
-{
-	int weight;
-	short item_index;
-
-	if (m_client_list[client_h] == 0) return 0;
-
-	m_client_list[client_h]->m_alter_item_drop_index = -1;
-	for (item_index = 0; item_index < hb::shared::limits::MaxItems; item_index++)
-		if (m_client_list[client_h]->m_item_list[item_index] != 0) {
-			switch (m_client_list[client_h]->m_item_list[item_index]->get_item_effect_type()) {
-			case ItemEffectType::AlterItemDrop:
-				if (m_client_list[client_h]->m_item_list[item_index]->m_instance.cur_durability > 0) {
-					m_client_list[client_h]->m_alter_item_drop_index = item_index;
-				}
-				break;
-			}
-		}
-
-	weight = 0;
-	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-		if (m_client_list[client_h]->m_item_list[i] != 0) {
-
-			weight += m_item_manager->get_item_weight(m_client_list[client_h]->m_item_list[i], static_cast<int>(m_client_list[client_h]->m_item_list[i]->m_instance.count));
-		}
-
-	m_client_list[client_h]->m_cur_weight_load = weight;
-
-	return weight;
-}
-
-void CGame::restore_player_characteristics(int client_h)
-{
-	int str, dex, iInt, vit, mag, charisma;
-	int original_point, cur_point, verify_point, to_be_restored_point;
-	int max, iA, iB;
-	bool flag;
-	return;
-	if (m_client_list[client_h] == 0) return;
-
-	str = m_client_list[client_h]->m_str;
-	dex = m_client_list[client_h]->m_dex;
-	iInt = m_client_list[client_h]->m_int;
-	vit = m_client_list[client_h]->m_vit;
-	mag = m_client_list[client_h]->m_mag;
-	charisma = m_client_list[client_h]->m_charisma;
-
-	cur_point = m_client_list[client_h]->m_str + m_client_list[client_h]->m_int +
-		m_client_list[client_h]->m_vit + m_client_list[client_h]->m_dex +
-		m_client_list[client_h]->m_mag + m_client_list[client_h]->m_charisma;
-
-	original_point = (m_client_list[client_h]->m_level - 1) * m_levelup_stat_gain + m_base_stat_total;
-
-	to_be_restored_point = original_point - cur_point;
-
-	if (to_be_restored_point == 0) return;
-
-	if (to_be_restored_point > 0) {
-		while (1) {
-			flag = false;
-
-			if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_str < m_base_stat_value)) {
-				m_client_list[client_h]->m_str++;
-				to_be_restored_point--;
-				flag = true;
-			}
-			if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_mag < m_base_stat_value)) {
-				m_client_list[client_h]->m_mag++;
-				to_be_restored_point--;
-				flag = true;
-			}
-			if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_int < m_base_stat_value)) {
-				m_client_list[client_h]->m_int++;
-				to_be_restored_point--;
-				flag = true;
-			}
-			if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_dex < m_base_stat_value)) {
-				m_client_list[client_h]->m_dex++;
-				to_be_restored_point--;
-				flag = true;
-			}
-			if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_vit < m_base_stat_value)) {
-				m_client_list[client_h]->m_vit++;
-				to_be_restored_point--;
-				flag = true;
-			}
-			if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_charisma < m_base_stat_value)) {
-				m_client_list[client_h]->m_charisma++;
-				to_be_restored_point--;
-				flag = true;
-			}
-
-			if (flag == false)          break;
-			if (to_be_restored_point <= 0) break;
-		}
-
-		max = m_client_list[client_h]->m_skill_mastery[5];
-
-		if (m_client_list[client_h]->m_str < (max / 2)) {
-
-			while (1) {
-				if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_str < (max / 2))) {
-					m_client_list[client_h]->m_str++;
-					to_be_restored_point--;
-				}
-
-				if (m_client_list[client_h]->m_str == (max / 2)) break;
-				if (to_be_restored_point <= 0) break;
-			}
-		}
-
-		iA = m_client_list[client_h]->m_skill_mastery[7];
-		iB = m_client_list[client_h]->m_skill_mastery[8];
-		if (iA > iB)
-			max = iA;
-		else max = iB;
-		iA = m_client_list[client_h]->m_skill_mastery[9];
-		if (iA > max) max = iA;
-		iA = m_client_list[client_h]->m_skill_mastery[6];
-		if (iA > max) max = iA;
-
-		if (m_client_list[client_h]->m_dex < (max / 2)) {
-
-			while (1) {
-				if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_dex < (max / 2))) {
-					m_client_list[client_h]->m_dex++;
-					to_be_restored_point--;
-				}
-
-				if (m_client_list[client_h]->m_dex == (max / 2)) break;
-				if (to_be_restored_point <= 0) break;
-			}
-		}
-
-		max = m_client_list[client_h]->m_skill_mastery[19];
-
-		if (m_client_list[client_h]->m_int < (max / 2)) {
-
-			while (1) {
-				if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_int < (max / 2))) {
-					m_client_list[client_h]->m_int++;
-					to_be_restored_point--;
-				}
-
-				if (m_client_list[client_h]->m_int == (max / 2)) break;
-				if (to_be_restored_point <= 0) break;
-			}
-		}
-
-		iA = m_client_list[client_h]->m_skill_mastery[3];
-		iB = m_client_list[client_h]->m_skill_mastery[4];
-		if (iA > iB)
-			max = iA;
-		else max = iB;
-
-		if (m_client_list[client_h]->m_mag < (max / 2)) {
-
-			while (1) {
-				if ((to_be_restored_point > 0) && (m_client_list[client_h]->m_mag < (max / 2))) {
-					m_client_list[client_h]->m_mag++;
-					to_be_restored_point--;
-				}
-
-				if (m_client_list[client_h]->m_mag == (max / 2)) break;
-				if (to_be_restored_point <= 0) break;
-			}
-		}
-
-		while (to_be_restored_point != 0) {
-			switch (dice(1, 6)) {
-			case 1:
-				if (m_client_list[client_h]->m_str < CharPointLimit) {
-					m_client_list[client_h]->m_str++;
-					to_be_restored_point--;
-				}
-				break;
-			case 2:
-				if (m_client_list[client_h]->m_vit < CharPointLimit) {
-					m_client_list[client_h]->m_vit++;
-					to_be_restored_point--;
-				}
-				break;
-			case 3:
-				if (m_client_list[client_h]->m_dex < CharPointLimit) {
-					m_client_list[client_h]->m_dex++;
-					to_be_restored_point--;
-				}
-				break;
-			case 4:
-				if (m_client_list[client_h]->m_mag < CharPointLimit) {
-					m_client_list[client_h]->m_mag++;
-					to_be_restored_point--;
-				}
-				break;
-			case 5:
-				if (m_client_list[client_h]->m_int < CharPointLimit) {
-					m_client_list[client_h]->m_int++;
-					to_be_restored_point--;
-				}
-				break;
-			case 6:
-				if (m_client_list[client_h]->m_charisma < CharPointLimit) {
-					m_client_list[client_h]->m_charisma++;
-					to_be_restored_point--;
-				}
-				break;
-			}
-		}
-
-		verify_point = m_client_list[client_h]->m_str + m_client_list[client_h]->m_int +
-			m_client_list[client_h]->m_vit + m_client_list[client_h]->m_dex +
-			m_client_list[client_h]->m_mag + m_client_list[client_h]->m_charisma;
-
-		if (verify_point != original_point) {
-			hb::logger::log("Stat restoration (minor) failed: player={} ({}/{})", m_client_list[client_h]->m_char_name, verify_point, original_point);
-
-			m_client_list[client_h]->m_str = str;
-			m_client_list[client_h]->m_dex = dex;
-			m_client_list[client_h]->m_int = iInt;
-			m_client_list[client_h]->m_vit = vit;
-			m_client_list[client_h]->m_mag = mag;
-			m_client_list[client_h]->m_charisma = charisma;
-		}
-		else {
-			hb::logger::log("Stat restoration (minor) succeeded: player={} ({}/{})", m_client_list[client_h]->m_char_name, verify_point, original_point);
-		}
-	}
-	else {
-
-		while (1) {
-			flag = false;
-			if (m_client_list[client_h]->m_str > CharPointLimit) {
-				flag = true;
-				m_client_list[client_h]->m_str--;
-				to_be_restored_point++;
-			}
-
-			if (m_client_list[client_h]->m_dex > CharPointLimit) {
-				flag = true;
-				m_client_list[client_h]->m_dex--;
-				to_be_restored_point++;
-			}
-
-			if (m_client_list[client_h]->m_vit > CharPointLimit) {
-				flag = true;
-				m_client_list[client_h]->m_vit--;
-				to_be_restored_point++;
-			}
-
-			if (m_client_list[client_h]->m_int > CharPointLimit) {
-				flag = true;
-				m_client_list[client_h]->m_int--;
-				to_be_restored_point++;
-			}
-
-			if (m_client_list[client_h]->m_mag > CharPointLimit) {
-				flag = true;
-				m_client_list[client_h]->m_mag--;
-				to_be_restored_point++;
-			}
-
-			if (m_client_list[client_h]->m_charisma > CharPointLimit) {
-				flag = true;
-				m_client_list[client_h]->m_charisma--;
-				to_be_restored_point++;
-			}
-
-			if (flag == false)	break;
-			if (to_be_restored_point >= 0) break;
-		}
-
-		if (to_be_restored_point < 0) {
-			while (to_be_restored_point != 0) {
-				switch (dice(1, 6)) {
-				case 1:
-					if (m_client_list[client_h]->m_str > m_base_stat_value) {
-						m_client_list[client_h]->m_str--;
-						to_be_restored_point++;
-					}
-					break;
-				case 2:
-					if (m_client_list[client_h]->m_vit > m_base_stat_value) {
-						m_client_list[client_h]->m_vit--;
-						to_be_restored_point++;
-					}
-					break;
-				case 3:
-					if (m_client_list[client_h]->m_dex > m_base_stat_value) {
-						m_client_list[client_h]->m_dex--;
-						to_be_restored_point++;
-					}
-					break;
-				case 4:
-					if (m_client_list[client_h]->m_mag > m_base_stat_value) {
-						m_client_list[client_h]->m_mag--;
-						to_be_restored_point++;
-					}
-					break;
-				case 5:
-					if (m_client_list[client_h]->m_int > m_base_stat_value) {
-						m_client_list[client_h]->m_int--;
-						to_be_restored_point++;
-					}
-					break;
-				case 6:
-					if (m_client_list[client_h]->m_charisma > m_base_stat_value) {
-						m_client_list[client_h]->m_charisma--;
-						to_be_restored_point++;
-					}
-					break;
-				}
-			}
-		}
-		else {
-			while (to_be_restored_point != 0) {
-				switch (dice(1, 6)) {
-				case 1:
-					if (m_client_list[client_h]->m_str < CharPointLimit) {
-						m_client_list[client_h]->m_str++;
-						to_be_restored_point--;
-					}
-					break;
-				case 2:
-					if (m_client_list[client_h]->m_vit < CharPointLimit) {
-						m_client_list[client_h]->m_vit++;
-						to_be_restored_point--;
-					}
-					break;
-				case 3:
-					if (m_client_list[client_h]->m_dex < CharPointLimit) {
-						m_client_list[client_h]->m_dex++;
-						to_be_restored_point--;
-					}
-					break;
-				case 4:
-					if (m_client_list[client_h]->m_mag < CharPointLimit) {
-						m_client_list[client_h]->m_mag++;
-						to_be_restored_point--;
-					}
-					break;
-				case 5:
-					if (m_client_list[client_h]->m_int < CharPointLimit) {
-						m_client_list[client_h]->m_int++;
-						to_be_restored_point--;
-					}
-					break;
-				case 6:
-					if (m_client_list[client_h]->m_charisma < CharPointLimit) {
-						m_client_list[client_h]->m_charisma++;
-						to_be_restored_point--;
-					}
-					break;
-				}
-			}
-		}
-
-		verify_point = m_client_list[client_h]->m_str + m_client_list[client_h]->m_int +
-			m_client_list[client_h]->m_vit + m_client_list[client_h]->m_dex +
-			m_client_list[client_h]->m_mag + m_client_list[client_h]->m_charisma;
-
-		if (verify_point != original_point) {
-			hb::logger::log("Stat restoration (overflow) failed: player={} ({}/{})", m_client_list[client_h]->m_char_name, verify_point, original_point);
-
-		}
-		else {
-			hb::logger::log("Stat restoration (overflow) succeeded: player={} ({}/{})", m_client_list[client_h]->m_char_name, verify_point, original_point);
-		}
-	}
-}
 
 void CGame::calc_exp_stock(int client_h)
 {
@@ -6538,44 +5566,6 @@ bool CGame::on_close()
 
 
 
-int CGame::get_max_hp(int client_h)
-{
-	if (m_client_list[client_h] == 0) return 0;
-
-	int ret = hb::shared::calc::max_hp(m_formula_engine,
-		hb::shared::calc::vit{(double)m_client_list[client_h]->m_vit},
-		hb::shared::calc::level{(double)m_client_list[client_h]->m_level},
-		hb::shared::calc::str{(double)m_client_list[client_h]->m_str},
-		hb::shared::calc::angelic_str{(double)m_client_list[client_h]->m_angelic_str});
-
-	if (m_client_list[client_h]->m_side_effect_max_hp_down != 0)
-		ret = ret - (ret / m_client_list[client_h]->m_side_effect_max_hp_down);
-
-	return ret;
-}
-
-int CGame::get_max_mp(int client_h)
-{
-	if (m_client_list[client_h] == 0) return 0;
-
-	return hb::shared::calc::max_mp(m_formula_engine,
-		hb::shared::calc::mag{(double)m_client_list[client_h]->m_mag},
-		hb::shared::calc::angelic_mag{(double)m_client_list[client_h]->m_angelic_mag},
-		hb::shared::calc::level{(double)m_client_list[client_h]->m_level},
-		hb::shared::calc::intel{(double)m_client_list[client_h]->m_int},
-		hb::shared::calc::angelic_int{(double)m_client_list[client_h]->m_angelic_int});
-}
-
-int CGame::get_max_sp(int client_h)
-{
-	if (m_client_list[client_h] == 0) return 0;
-
-	return hb::shared::calc::max_sp(m_formula_engine,
-		hb::shared::calc::str{(double)m_client_list[client_h]->m_str},
-		hb::shared::calc::angelic_str{(double)m_client_list[client_h]->m_angelic_str},
-		hb::shared::calc::level{(double)m_client_list[client_h]->m_level});
-}
-
 
 LoginClient::~LoginClient()
 {
@@ -6583,39 +5573,6 @@ LoginClient::~LoginClient()
 		delete sock;
 }
 
-
-bool CGame::add_client_short_cut(int client_h)
-{
-	
-
-	for(int i = 0; i < MaxClients; i++)
-		if (m_client_shortcut[i] == client_h) return false;
-
-	for(int i = 0; i < MaxClients; i++)
-		if (m_client_shortcut[i] == 0) {
-			m_client_shortcut[i] = client_h;
-			return true;
-		}
-
-	return false;
-}
-
-void CGame::remove_client_short_cut(int client_h)
-{
-	
-
-	for(int i = 0; i < MaxClients + 1; i++)
-		if (m_client_shortcut[i] == client_h) {
-			m_client_shortcut[i] = 0;
-			break;
-		}
-
-	for(int i = 0; i < MaxClients; i++)
-		if ((m_client_shortcut[i] == 0) && (m_client_shortcut[i + 1] != 0)) {
-			m_client_shortcut[i] = m_client_shortcut[i + 1];
-			m_client_shortcut[i + 1] = 0;
-		}
-}
 
 
 int CGame::find_admin_by_account(const char* account_name)
@@ -6687,7 +5644,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 	m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 	m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(13, client_h, hb::shared::owner_class::Player,
 		m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
 	m_client_list[client_h]->m_x = dest_x;
 	m_client_list[client_h]->m_y = dest_y;
@@ -6753,7 +5710,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 		return false;
 	}
 
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, MsgType::Confirm, 0, 0, 0);
 	hb::server::entity_stream::reconcile_viewer(*this, client_h);
 
 	return true;
@@ -7133,25 +6090,25 @@ bool CGame::check_character_data(int client_h)
 		}
 	}
 
-	if ((m_client_list[client_h]->m_hp > get_max_hp(client_h)) ) {
+	if ((m_client_list[client_h]->m_hp > hb::server::player_stats::get_max_hp(*this, client_h)) ) {
 		try
 		{
 			if (m_client_list[client_h]->m_item_list[(m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)])] != 0) {
 				if ((m_client_list[client_h]->m_item_list[(m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)])]->m_id_num == 492) || (m_client_list[client_h]->m_item_list[(m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)])]->m_id_num == 491)) {
-					if (m_client_list[client_h]->m_hp > (4 * (get_max_hp(client_h) / 5))) {
+					if (m_client_list[client_h]->m_hp > (4 * (hb::server::player_stats::get_max_hp(*this, client_h) / 5))) {
 
 					}
 				}
 			}
 			else if (m_client_list[client_h]->m_item_list[(m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)])] != 0) {
 				if ((m_client_list[client_h]->m_item_list[(m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)])]->m_id_num == 490)) {
-					if (m_client_list[client_h]->m_hp > (4 * (get_max_hp(client_h) / 5))) {
+					if (m_client_list[client_h]->m_hp > (4 * (hb::server::player_stats::get_max_hp(*this, client_h) / 5))) {
 
 					}
 				}
 			}
 			else {
-				hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) HP: current/maximum ({}/{}).", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_hp, get_max_hp(client_h));
+				hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) HP: current/maximum ({}/{}).", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_hp, hb::server::player_stats::get_max_hp(*this, client_h));
 				return false;
 			}
 		}
@@ -7161,10 +6118,10 @@ bool CGame::check_character_data(int client_h)
 		}
 	}
 
-	if ((m_client_list[client_h]->m_mp > get_max_mp(client_h)) ) {
+	if ((m_client_list[client_h]->m_mp > hb::server::player_stats::get_max_mp(*this, client_h)) ) {
 		try
 		{
-			hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) MP: current/maximum ({}/{}).", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_mp, get_max_mp(client_h));
+			hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) MP: current/maximum ({}/{}).", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_mp, hb::server::player_stats::get_max_mp(*this, client_h));
 			return false;
 		}
 		catch (...)
@@ -7173,10 +6130,10 @@ bool CGame::check_character_data(int client_h)
 		}
 	}
 
-	if ((m_client_list[client_h]->m_sp > get_max_sp(client_h)) ) {
+	if ((m_client_list[client_h]->m_sp > hb::server::player_stats::get_max_sp(*this, client_h)) ) {
 		try
 		{
-			hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) SP: current/maximum ({}/{}).", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_sp, get_max_sp(client_h));
+			hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) SP: current/maximum ({}/{}).", m_client_list[client_h]->m_ip_address, m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_sp, hb::server::player_stats::get_max_sp(*this, client_h));
 			return false;
 		}
 		catch (...)

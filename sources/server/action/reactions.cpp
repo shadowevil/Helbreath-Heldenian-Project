@@ -6,6 +6,8 @@
 #include "../npc.h"
 #include "entity/owner_class.h"
 #include "game/action/action_def.h"
+#include "../random_util.h"
+#include "../player_stats.h"
 
 namespace hb::server::action
 {
@@ -74,12 +76,12 @@ void grant_damage_charges(const damaged& e)
 		tmp1 = (double)game.m_client_list[target_h]->m_add_trans_mana;
 		tmp2 = (double)iAP_SM;
 		tmp3 = (tmp1 / 100.0f) * tmp2;
-		temp = game.get_max_mp(target_h);
+		temp = hb::server::player_stats::get_max_mp(game, target_h);
 		game.m_client_list[target_h]->m_mp += (int)tmp3;
 		if (game.m_client_list[target_h]->m_mp > temp) game.m_client_list[target_h]->m_mp = temp;
 	}
 	if (game.m_client_list[target_h]->m_add_charge_critical > 0) {
-		if (game.dice(1, 100) <= static_cast<uint32_t>(game.m_client_list[target_h]->m_add_charge_critical)) {
+		if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(game.m_client_list[target_h]->m_add_charge_critical)) {
 			max_super_attack = (game.m_client_list[target_h]->m_level / 10);
 			if (game.m_client_list[target_h]->m_super_attack_left < max_super_attack) game.m_client_list[target_h]->m_super_attack_left++;
 			game.send_notify_msg(0, target_h, hb::shared::net::Notify::SuperAttackLeft, 0, 0, 0, 0);
@@ -129,7 +131,7 @@ void npc_retaliate(const hit& e)
 		|| (game.m_npc_list[target_h]->m_type == 51);
 
 	if (!skip_counter) {
-		if (game.dice(1, 3) == 2) {
+		if (hb::server::random_util::dice(1, 3) == 2) {
 			if (game.m_npc_list[target_h]->m_behavior == Behavior::Attack) {
 				tX = tY = 0;
 				switch (game.m_npc_list[target_h]->m_target_type) {

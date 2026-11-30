@@ -29,6 +29,7 @@
 
 #include <optional>
 #include <string>
+#include "entity_stream.h"
 
 using namespace hb::server::config;
 using hb::log_channel;
@@ -304,7 +305,7 @@ int main(int argc, char** argv)
 
 		// Last in the pass: every entity update the pass made (game_process, console commands) leaves in one
 		// EntityUpdates message per client (HH-0207)
-		G_pGame->flush_entity_batches();
+		hb::server::entity_stream::flush_entity_batches(*G_pGame);
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}

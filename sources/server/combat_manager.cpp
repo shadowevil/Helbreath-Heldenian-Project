@@ -24,6 +24,9 @@
 #include "action/reactions.h"
 #include "log.h"
 #include "server_log_channels.h"
+#include "random_util.h"
+#include "entity_stream.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 
@@ -203,7 +206,7 @@ void CombatManager::client_killed_handler(int client_h, int attacker_h, char att
 		attacker_weapon = to_int(m_game->m_client_list[attacker_h]->get_equipped_weapon_class());
 	}
 	else attacker_weapon = 1;
-	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::Dying, damage, attacker_weapon, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::Dying, damage, attacker_weapon, 0);
 	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->clear_owner(12, client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_dead_owner(client_h, hb::shared::owner_class::Player, m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y);
 	if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_type == smap::MapType::NoPenaltyNoReward) return;
@@ -344,7 +347,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		(m_game->m_map_list[m_game->m_client_list[attacker_h]->m_map_index]->m_is_heldenian_map == 1) && (m_game->m_heldenian_initiated)) return;
 
 	time = GameClock::GetTimeMS();
-	damage = m_game->dice(v1, v2) + v3;
+	damage = hb::server::random_util::dice(v1, v2) + v3;
 	if (damage <= 0) damage = 0;
 
 	switch (attacker_type) {
@@ -443,7 +446,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 			if (now - m_game->m_client_list[target_h]->m_last_gm_immune_notify_time > 2000)
 			{
 				m_game->m_client_list[target_h]->m_last_gm_immune_notify_time = now;
-				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
 			}
 			return;
 		}
@@ -563,12 +566,12 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 		}
 
 		if (target_type == hb::shared::owner_class::Player) {
-			damage -= (m_game->dice(1, m_game->m_client_list[target_h]->m_vit / 10) - 1);
+			damage -= (hb::server::random_util::dice(1, m_game->m_client_list[target_h]->m_vit / 10) - 1);
 			if (damage <= 0) damage = 0;
 		}
 
 		if ((m_game->m_client_list[target_h]->m_is_lucky_effect) &&
-			(m_game->dice(1, 10) == 5) && (m_game->m_client_list[target_h]->m_hp <= damage)) {
+			(hb::server::random_util::dice(1, 10) == 5) && (m_game->m_client_list[target_h]->m_hp <= damage)) {
 			damage = m_game->m_client_list[target_h]->m_hp - 1;
 		}
 
@@ -595,13 +598,13 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 					tmp2 = (double)damage;
 					tmp3 = (tmp1 / 100.0f) * tmp2 + 1.0f;
 
-					temp = m_game->get_max_mp(target_h);
+					temp = hb::server::player_stats::get_max_mp(*m_game, target_h);
 					m_game->m_client_list[target_h]->m_mp += (int)tmp3;
 					if (m_game->m_client_list[target_h]->m_mp > temp) m_game->m_client_list[target_h]->m_mp = temp;
 				}
 
 				if (m_game->m_client_list[target_h]->m_add_charge_critical > 0) {
-					if (m_game->dice(1, 100) <= static_cast<uint32_t>(m_game->m_client_list[target_h]->m_add_charge_critical)) {
+					if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(m_game->m_client_list[target_h]->m_add_charge_critical)) {
 						max_super_attack = (m_game->m_client_list[target_h]->m_level / 10);
 						if (m_game->m_client_list[target_h]->m_super_attack_left < max_super_attack) m_game->m_client_list[target_h]->m_super_attack_left++;
 						m_game->send_notify_msg(0, target_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
@@ -609,7 +612,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 				}
 
 				m_game->send_notify_msg(0, target_h, Notify::Hp, 0, 0, 0, 0);
-				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, target_h, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 
 				if (m_game->m_client_list[target_h]->m_skill_using_status[19] != true) {
 					m_game->m_map_list[m_game->m_client_list[target_h]->m_map_index]->clear_owner(0, target_h, hb::shared::owner_class::Player, m_game->m_client_list[target_h]->m_x, m_game->m_client_list[target_h]->m_y);
@@ -662,7 +665,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 			dY = m_game->m_npc_list[target_h]->m_y + _tmp_cTmpDirY[damage_move_dir];
 
 			if (m_game->m_map_list[m_game->m_npc_list[target_h]->m_map_index]->get_moveable(dX, dY, 0) == false) {
-				damage_move_dir = static_cast<direction>(m_game->dice(1, 8));
+				damage_move_dir = static_cast<direction>(hb::server::random_util::dice(1, 8));
 				dX = m_game->m_npc_list[target_h]->m_x + _tmp_cTmpDirX[damage_move_dir];
 				dY = m_game->m_npc_list[target_h]->m_y + _tmp_cTmpDirY[damage_move_dir];
 				if (m_game->m_map_list[m_game->m_npc_list[target_h]->m_map_index]->get_moveable(dX, dY, 0) == false) return;
@@ -674,7 +677,7 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 			dY = m_game->m_npc_list[target_h]->m_y + _tmp_cTmpDirY[damage_move_dir];
 
 			if (m_game->m_map_list[m_game->m_npc_list[target_h]->m_map_index]->get_moveable(dX, dY, 0) == false) {
-				damage_move_dir = static_cast<direction>(m_game->dice(1, 8));
+				damage_move_dir = static_cast<direction>(hb::server::random_util::dice(1, 8));
 				dX = m_game->m_npc_list[target_h]->m_x + _tmp_cTmpDirX[damage_move_dir];
 				dY = m_game->m_npc_list[target_h]->m_y + _tmp_cTmpDirY[damage_move_dir];
 
@@ -735,9 +738,9 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 				break;
 			}
 
-			m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, target_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 
-			if ((m_game->dice(1, 3) == 2) && (m_game->m_npc_list[target_h]->m_action_limit == 0)) {
+			if ((hb::server::random_util::dice(1, 3) == 2) && (m_game->m_npc_list[target_h]->m_action_limit == 0)) {
 				if ((attacker_type == hb::shared::owner_class::Npc) &&
 					(m_game->m_npc_list[attacker_h]->m_type == m_game->m_npc_list[target_h]->m_type) &&
 					(m_game->m_npc_list[attacker_h]->m_side == m_game->m_npc_list[target_h]->m_side)) return;
@@ -836,7 +839,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 	tgt_x = 0;
 	tgt_y = 0;
 
-	damage = m_game->dice(v1, v2) + v3;
+	damage = hb::server::random_util::dice(v1, v2) + v3;
 	if (damage <= 0) damage = 0;
 
 	party_id = 0;
@@ -904,7 +907,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 			if (now - m_game->m_client_list[target_h]->m_last_gm_immune_notify_time > 2000)
 			{
 				m_game->m_client_list[target_h]->m_last_gm_immune_notify_time = now;
-				m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
 			}
 			return;
 		}
@@ -1022,7 +1025,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 		}
 
 		if (target_type == hb::shared::owner_class::Player) {
-			damage -= (m_game->dice(1, m_game->m_client_list[target_h]->m_vit / 10) - 1);
+			damage -= (hb::server::random_util::dice(1, m_game->m_client_list[target_h]->m_vit / 10) - 1);
 			if (damage <= 0) damage = 0;
 		}
 
@@ -1030,7 +1033,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 			damage = damage / 2;
 
 		if ((m_game->m_client_list[target_h]->m_is_lucky_effect) &&
-			(m_game->dice(1, 10) == 5) && (m_game->m_client_list[target_h]->m_hp <= damage)) {
+			(hb::server::random_util::dice(1, 10) == 5) && (m_game->m_client_list[target_h]->m_hp <= damage)) {
 			damage = m_game->m_client_list[target_h]->m_hp - 1;
 		}
 
@@ -1054,13 +1057,13 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 					tmp2 = (double)damage;
 					tmp3 = (tmp1 / 100.0f) * tmp2 + 1.0f;
 
-					temp = m_game->get_max_mp(target_h);
+					temp = hb::server::player_stats::get_max_mp(*m_game, target_h);
 					m_game->m_client_list[target_h]->m_mp += (int)tmp3;
 					if (m_game->m_client_list[target_h]->m_mp > temp) m_game->m_client_list[target_h]->m_mp = temp;
 				}
 
 				if (m_game->m_client_list[target_h]->m_add_charge_critical > 0) {
-					if (m_game->dice(1, 100) <= static_cast<uint32_t>(m_game->m_client_list[target_h]->m_add_charge_critical)) {
+					if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(m_game->m_client_list[target_h]->m_add_charge_critical)) {
 						max_super_attack = (m_game->m_client_list[target_h]->m_level / 10);
 						if (m_game->m_client_list[target_h]->m_super_attack_left < max_super_attack) m_game->m_client_list[target_h]->m_super_attack_left++;
 						m_game->send_notify_msg(0, target_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
@@ -1096,7 +1099,7 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 				}
 				else {
 					m_game->send_notify_msg(0, target_h, Notify::Hp, 0, 0, 0, 0);
-					m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
+					hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, target_h, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 				}
 
 				if (m_game->m_client_list[target_h]->m_skill_using_status[19] != true) {
@@ -1172,9 +1175,9 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 				break;
 			}
 
-			m_game->send_event_to_near_client_type_a(target_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, target_h, hb::shared::owner_class::Npc, Type::Damage, damage, 0, 0);
 
-			if ((m_game->dice(1, 3) == 2) && (m_game->m_npc_list[target_h]->m_action_limit == 0)) {
+			if ((hb::server::random_util::dice(1, 3) == 2) && (m_game->m_npc_list[target_h]->m_action_limit == 0)) {
 
 				if ((attacker_type == hb::shared::owner_class::Npc) &&
 					(m_game->m_npc_list[attacker_h]->m_type == m_game->m_npc_list[target_h]->m_type) &&
@@ -1263,7 +1266,7 @@ void CombatManager::effect_hp_up_spot(short attacker_h, char attacker_type, shor
 	if (attacker_type == hb::shared::owner_class::Player)
 		if (m_game->m_client_list[attacker_h] == 0) return;
 
-	hp = m_game->dice(v1, v2) + v3;
+	hp = hb::server::random_util::dice(v1, v2) + v3;
 
 	switch (target_type) {
 	case hb::shared::owner_class::Player:
@@ -1300,7 +1303,7 @@ void CombatManager::effect_sp_down_spot(short attacker_h, char attacker_type, sh
 	if (attacker_type == hb::shared::owner_class::Player)
 		if (m_game->m_client_list[attacker_h] == 0) return;
 
-	sp = m_game->dice(v1, v2) + v3;
+	sp = hb::server::random_util::dice(v1, v2) + v3;
 
 	switch (target_type) {
 	case hb::shared::owner_class::Player:
@@ -1333,7 +1336,7 @@ void CombatManager::effect_sp_up_spot(short attacker_h, char attacker_type, shor
 	if (attacker_type == hb::shared::owner_class::Player)
 		if (m_game->m_client_list[attacker_h] == 0) return;
 
-	sp = m_game->dice(v1, v2) + v3;
+	sp = hb::server::random_util::dice(v1, v2) + v3;
 
 	switch (target_type) {
 	case hb::shared::owner_class::Player:
@@ -1410,7 +1413,7 @@ bool CombatManager::check_resisting_magic_success(direction attacker_dir, short 
 	if (dest_hit_ratio > m_game->m_maximum_hit_ratio) dest_hit_ratio = m_game->m_maximum_hit_ratio;
 	if (dest_hit_ratio >= 100) return false;
 
-	result = m_game->dice(1, 100);
+	result = hb::server::random_util::dice(1, 100);
 	if (result <= dest_hit_ratio) return false;
 
 	if (target_type == hb::shared::owner_class::Player)
@@ -1444,7 +1447,7 @@ bool CombatManager::check_resisting_ice_success(direction attacker_dir, short ta
 
 	if (target_ice_resist_ratio < 10) target_ice_resist_ratio = 10;
 
-	result = m_game->dice(1, 100 + hit_ratio);
+	result = hb::server::random_util::dice(1, 100 + hit_ratio);
 	if (result <= target_ice_resist_ratio) return true;
 
 	return false;
@@ -1492,8 +1495,8 @@ bool CombatManager::analyze_criminal_action(int client_h, short dX, short dY, bo
 
 				tX = (int)m_game->m_client_list[client_h]->m_x;
 				tY = (int)m_game->m_client_list[client_h]->m_y;
-				int npc_config_id = (guard_side == -1) ? -1 : m_game->find_npc_config_id(hb::shared::owner::Guard, guard_side);
-				if (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Random,
+				int npc_config_id = (guard_side == -1) ? -1 : m_game->m_entity_manager->find_npc_config_id(hb::shared::owner::Guard, guard_side);
+				if (m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Random,
 					&tX, &tY, npc_waypoint, 0, 0, -1, false, true) == false) {
 					m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
 				}
@@ -1555,7 +1558,7 @@ void CombatManager::poison_effect(int client_h, int v1)
 
 	poison_level = m_game->m_client_list[client_h]->m_poison_level;
 
-	damage = m_game->dice(1, poison_level);
+	damage = hb::server::random_util::dice(1, poison_level);
 
 	prev_hp = m_game->m_client_list[client_h]->m_hp;
 	health::apply_delta(*m_game, health::player(client_h), -damage, {}, hp_cause::poison, {.floor = 1});
@@ -1570,7 +1573,7 @@ void CombatManager::poison_effect(int client_h, int v1)
 
 	prob = m_game->m_client_list[client_h]->m_skill_mastery[23] - 10 + m_game->m_client_list[client_h]->m_add_poison_resistance;
 	if (prob <= 10) prob = 10;
-	if (m_game->dice(1, 100) <= static_cast<uint32_t>(prob)) {
+	if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(prob)) {
 		m_game->m_client_list[client_h]->m_is_poisoned = false;
 		m_game->m_status_effect_manager->set_poison_flag(client_h, hb::shared::owner_class::Player, false);
 		m_game->send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Poison, 0, 0, 0);
@@ -1594,7 +1597,7 @@ bool CombatManager::check_resisting_poison_success(short owner_h, char owner_typ
 		break;
 	}
 
-	result = m_game->dice(1, 100);
+	result = hb::server::random_util::dice(1, 100);
 	if (result >= resist)
 		return false;
 
@@ -1835,7 +1838,7 @@ void CombatManager::check_fire_bluring(char map_index, int sX, int sY)
 				if (item != nullptr) delete item;
 				m_game->m_dynamic_object_manager->add_dynamic_object_list(0, 0, dynamic_object::Fire, map_index, ix, iy, 6000);
 
-				m_game->send_ground_item_event(CommonEvent::SetItem, map_index, ix, iy, remain);
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::SetItem, map_index, ix, iy, remain);
 				break;
 			}
 			}
@@ -2108,10 +2111,10 @@ bool CombatManager::calculate_durability_decrement(short target_h, short attacke
 	}
 	if ((attacker_type == hb::shared::owner_class::Player) && (target_type == hb::shared::owner_class::Player) && (m_game->m_client_list[attacker_h]->m_using_weapon_skill == 14) && (hammer_chance == 100)) {
 		if (m_game->m_client_list[target_h]->m_item_list[armor_type]->m_durability < 2000) {
-			hammer_chance = m_game->dice(6, (m_game->m_client_list[target_h]->m_item_list[armor_type]->m_durability - m_game->m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability));
+			hammer_chance = hb::server::random_util::dice(6, (m_game->m_client_list[target_h]->m_item_list[armor_type]->m_durability - m_game->m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability));
 		}
 		else {
-			hammer_chance = m_game->dice(4, (m_game->m_client_list[target_h]->m_item_list[armor_type]->m_durability - m_game->m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability));
+			hammer_chance = hb::server::random_util::dice(4, (m_game->m_client_list[target_h]->m_item_list[armor_type]->m_durability - m_game->m_client_list[target_h]->m_item_list[armor_type]->m_instance.cur_durability));
 		}
 		if (wc == weapon_class::hammer) {
 			item_index = m_game->m_client_list[attacker_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
@@ -2199,7 +2202,7 @@ uint32_t CombatManager::calculate_attack_effect(short target_h, char target_type
 
 	attack_base_damage(c);
 
-	c.result = m_game->dice(1, 100);
+	c.result = hb::server::random_util::dice(1, 100);
 
 	if (c.result <= c.dest_hit_ratio) {
 		if (!attack_landed_bonuses(c)) return 0;
@@ -2265,7 +2268,7 @@ bool CombatManager::attack_attacker(attack_context& c)
 		c.attacker_side = m_game->m_client_list[c.attacker_h]->m_side;
 
 		if (c.wc == weapon_class::none) {
-			c.iAP_SM = c.iAP_L = m_game->dice(1, ((m_game->m_client_list[c.attacker_h]->m_str + m_game->m_client_list[c.attacker_h]->m_angelic_str) / 12));
+			c.iAP_SM = c.iAP_L = hb::server::random_util::dice(1, ((m_game->m_client_list[c.attacker_h]->m_str + m_game->m_client_list[c.attacker_h]->m_angelic_str) / 12));
 			if (c.iAP_SM <= 0) c.iAP_SM = 1;
 			if (c.iAP_L <= 0) c.iAP_L = 1;
 			c.attacker_hit_ratio = m_game->m_client_list[c.attacker_h]->m_hit_ratio + m_game->m_client_list[c.attacker_h]->m_skill_mastery[5];
@@ -2273,8 +2276,8 @@ bool CombatManager::attack_attacker(attack_context& c)
 
 		}
 		else if (c.wc != weapon_class::bow) {
-			c.iAP_SM = m_game->dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_sm, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_sm);
-			c.iAP_L = m_game->dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_l, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_l);
+			c.iAP_SM = hb::server::random_util::dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_sm, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_sm);
+			c.iAP_L = hb::server::random_util::dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_l, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_l);
 
 			c.iAP_SM += m_game->m_client_list[c.attacker_h]->m_attack_bonus_sm;
 			c.iAP_L += m_game->m_client_list[c.attacker_h]->m_attack_bonus_l;
@@ -2296,8 +2299,8 @@ bool CombatManager::attack_attacker(attack_context& c)
 			c.iAP_L = (int)(c.tmp3 + 0.5f);
 		}
 		else if (c.wc == weapon_class::bow) {
-			c.iAP_SM = m_game->dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_sm, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_sm);
-			c.iAP_L = m_game->dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_l, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_l);
+			c.iAP_SM = hb::server::random_util::dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_sm, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_sm);
+			c.iAP_L = hb::server::random_util::dice(m_game->m_client_list[c.attacker_h]->m_attack_dice_throw_l, m_game->m_client_list[c.attacker_h]->m_attack_dice_range_l);
 
 			c.iAP_SM += m_game->m_client_list[c.attacker_h]->m_attack_bonus_sm;
 			c.iAP_L += m_game->m_client_list[c.attacker_h]->m_attack_bonus_l;
@@ -2305,8 +2308,8 @@ bool CombatManager::attack_attacker(attack_context& c)
 			c.attacker_hit_ratio = m_game->m_client_list[c.attacker_h]->m_hit_ratio;
 			c.normal_missile_attack = true;
 
-			c.iAP_SM += m_game->dice(1, ((m_game->m_client_list[c.attacker_h]->m_str + m_game->m_client_list[c.attacker_h]->m_angelic_str) / 20));
-			c.iAP_L += m_game->dice(1, ((m_game->m_client_list[c.attacker_h]->m_str + m_game->m_client_list[c.attacker_h]->m_angelic_str) / 20));
+			c.iAP_SM += hb::server::random_util::dice(1, ((m_game->m_client_list[c.attacker_h]->m_str + m_game->m_client_list[c.attacker_h]->m_angelic_str) / 20));
+			c.iAP_L += hb::server::random_util::dice(1, ((m_game->m_client_list[c.attacker_h]->m_str + m_game->m_client_list[c.attacker_h]->m_angelic_str) / 20));
 		}
 
 		c.attacker_hit_ratio += 50;
@@ -2524,7 +2527,7 @@ bool CombatManager::attack_target(attack_context& c)
 			if (now - m_game->m_client_list[c.target_h]->m_last_gm_immune_notify_time > 2000)
 			{
 				m_game->m_client_list[c.target_h]->m_last_gm_immune_notify_time = now;
-				m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::DamageImmune, 0, 0);
 			}
 			return false;
 		}
@@ -2597,7 +2600,7 @@ bool CombatManager::attack_target(attack_context& c)
 					switch (m_game->m_npc_list[c.target_h]->m_build_count) {
 					case 1:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 0;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						switch (m_game->m_npc_list[c.target_h]->m_type) {
 						case 36: c.construction_point = 700; c.war_contribution = 700; break;
 						case 37: c.construction_point = 700; c.war_contribution = 700; break;
@@ -2613,11 +2616,11 @@ bool CombatManager::attack_target(attack_context& c)
 						break;
 					case 5:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 1;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						break;
 					case 10:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 2;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						break;
 					}
 					break;
@@ -2639,7 +2642,7 @@ bool CombatManager::attack_target(attack_context& c)
 					switch (m_game->m_npc_list[c.target_h]->m_build_count) {
 					case 1:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 3;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 1);
 						if (m_game->m_entity_manager != NULL)
@@ -2647,13 +2650,13 @@ bool CombatManager::attack_target(attack_context& c)
 						return false;
 					case 8:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 3;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 0);
 						break;
 					case 18:
 						m_game->m_npc_list[c.target_h]->m_appearance.special_frame = 2;
-						m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+						hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 						m_game->m_skill_manager->calculate_ssn_skill_index(c.attacker_h, 2, c.farming_skill <= c.crop_skill + 10);
 						m_game->m_status_effect_manager->check_farming_action(c.attacker_h, c.target_h, 0);
 						break;
@@ -2745,7 +2748,7 @@ bool CombatManager::attack_hit_chance(attack_context& c)
 					}
 					else {
 						m_game->send_notify_msg(0, c.attacker_h, Notify::set_item_count, m_game->m_client_list[c.attacker_h]->m_arrow_index, m_game->m_client_list[c.attacker_h]->m_item_list[m_game->m_client_list[c.attacker_h]->m_arrow_index]->m_instance.count, false, 0);
-						m_game->calc_total_weight(c.attacker_h);
+						hb::server::player_stats::calc_total_weight(*m_game, c.attacker_h);
 					}
 
 					// Poison arrows apply poison (same as weapon poison prefix, sa=61)
@@ -2813,8 +2816,8 @@ void CombatManager::attack_base_damage(attack_context& c)
 	}
 
 	if (c.target_type == hb::shared::owner_class::Player) {
-		c.iAP_SM -= (m_game->dice(1, m_game->m_client_list[c.target_h]->m_vit / 10) - 1);
-		c.iAP_L -= (m_game->dice(1, m_game->m_client_list[c.target_h]->m_vit / 10) - 1);
+		c.iAP_SM -= (hb::server::random_util::dice(1, m_game->m_client_list[c.target_h]->m_vit / 10) - 1);
+		c.iAP_L -= (hb::server::random_util::dice(1, m_game->m_client_list[c.target_h]->m_vit / 10) - 1);
 	}
 
 	if (c.attacker_type == hb::shared::owner_class::Player) {
@@ -2833,7 +2836,7 @@ bool CombatManager::attack_landed_bonuses(attack_context& c)
 {
 	if (c.attacker_type == hb::shared::owner_class::Player) {
 
-		if (((m_game->m_client_list[c.attacker_h]->m_hunger_status <= 10) || (m_game->m_client_list[c.attacker_h]->m_sp <= 0)) && (m_game->dice(1, 10) == 5)) return false;
+		if (((m_game->m_client_list[c.attacker_h]->m_hunger_status <= 10) || (m_game->m_client_list[c.attacker_h]->m_sp <= 0)) && (hb::server::random_util::dice(1, 10) == 5)) return false;
 		m_game->m_client_list[c.attacker_h]->m_combo_attack_count++;
 		if (m_game->m_client_list[c.attacker_h]->m_combo_attack_count < 0) m_game->m_client_list[c.attacker_h]->m_combo_attack_count = 0;
 		if (m_game->m_client_list[c.attacker_h]->m_combo_attack_count > 4) m_game->m_client_list[c.attacker_h]->m_combo_attack_count = 1;
@@ -2920,7 +2923,7 @@ bool CombatManager::attack_strike_player(attack_context& c)
 		attack_target_ability(c);
 
 		if ((m_game->m_client_list[c.target_h]->m_is_lucky_effect) &&
-			(m_game->dice(1, 10) == 5) && (m_game->m_client_list[c.target_h]->m_hp <= c.iAP_SM)) {
+			(hb::server::random_util::dice(1, 10) == 5) && (m_game->m_client_list[c.target_h]->m_hp <= c.iAP_SM)) {
 			c.iAP_SM = m_game->m_client_list[c.target_h]->m_hp - 1;
 		}
 
@@ -2943,7 +2946,7 @@ void CombatManager::attack_absorb_player(attack_context& c)
 {
 	c.iAP_Abs_Armor = 0;
 	c.iAP_Abs_Shield = 0;
-	c.temp = m_game->dice(1, 10000);
+	c.temp = hb::server::random_util::dice(1, 10000);
 	if ((c.temp >= 1) && (c.temp < 5000))           c.hit_point = 1;
 	else if ((c.temp >= 5000) && (c.temp < 7500))   c.hit_point = 2;
 	else if ((c.temp >= 7500) && (c.temp < 9000))   c.hit_point = 3;
@@ -3000,7 +3003,7 @@ void CombatManager::attack_absorb_player(attack_context& c)
 	}
 
 	if (m_game->m_client_list[c.target_h]->m_damage_absorption_shield > 0) {
-		if (m_game->dice(1, 100) <= (m_game->m_client_list[c.target_h]->m_skill_mastery[11])) {
+		if (hb::server::random_util::dice(1, 100) <= (m_game->m_client_list[c.target_h]->m_skill_mastery[11])) {
 			m_game->m_skill_manager->calculate_ssn_skill_index(c.target_h, 11, 1);
 			if (m_game->m_client_list[c.target_h]->m_damage_absorption_shield >= 80)
 				c.tmp1 = 80.0f;
@@ -3063,7 +3066,7 @@ void CombatManager::attack_attacker_ability(attack_context& c)
 			break;
 		case 5:
 			health::apply_delta(*m_game, health::player(c.attacker_h), c.iAP_SM, health::player(c.target_h), hp_cause::life_drain,
-				{.max = m_game->get_max_hp(c.attacker_h)});
+				{.max = hb::server::player_stats::get_max_hp(*m_game, c.attacker_h)});
 			m_game->send_notify_msg(0, c.attacker_h, Notify::Hp, 0, 0, 0, 0);
 			break;
 		}
@@ -3249,8 +3252,8 @@ void CombatManager::attack_flinch_player(attack_context& c)
 		}
 		else prob = 1;
 
-		if (m_game->dice(1, 10000) >= static_cast<uint32_t>(prob))
-			m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Player, Type::Damage, c.iAP_SM, c.attacker_weapon, 0);
+		if (hb::server::random_util::dice(1, 10000) >= static_cast<uint32_t>(prob))
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Player, Type::Damage, c.iAP_SM, c.attacker_weapon, 0);
 	}
 }
 
@@ -3362,7 +3365,7 @@ void CombatManager::attack_damage_npc(attack_context& c)
 		c.damage = (int)c.tmp2;
 		if (c.damage < 0) c.damage = 1;
 		else if ((m_game->m_npc_list[c.target_h]->m_type == 31) && (c.attacker_type == 1) && (m_game->m_client_list[c.attacker_h] != 0) && (m_game->m_client_list[c.attacker_h]->m_special_ability_type == 7))
-			c.damage += m_game->dice(3, 2);
+			c.damage += hb::server::random_util::dice(3, 2);
 	}
 }
 
@@ -3401,7 +3404,7 @@ bool CombatManager::attack_outcome_npc(attack_context& c)
 	else {
 		// The NPC's counter-attack already ran: the hit listener npc_retaliate (reactions.cpp).
 
-		if ((m_game->dice(1, 3) == 2) && (m_game->m_npc_list[c.target_h]->m_action_limit == 0))
+		if ((hb::server::random_util::dice(1, 3) == 2) && (m_game->m_npc_list[c.target_h]->m_action_limit == 0))
 			m_game->m_npc_list[c.target_h]->m_time = c.time;
 
 		if (!attack_flinch_npc(c)) return false;
@@ -3443,7 +3446,7 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 			c.dY = m_game->m_npc_list[c.target_h]->m_y + _tmp_cTmpDirY[c.damage_move_dir];
 
 			if (m_game->m_map_list[m_game->m_npc_list[c.target_h]->m_map_index]->get_moveable(c.dX, c.dY, 0) == false) {
-				c.damage_move_dir = static_cast<direction>(m_game->dice(1, 8));
+				c.damage_move_dir = static_cast<direction>(hb::server::random_util::dice(1, 8));
 				c.dX = m_game->m_npc_list[c.target_h]->m_x + _tmp_cTmpDirX[c.damage_move_dir];
 				c.dY = m_game->m_npc_list[c.target_h]->m_y + _tmp_cTmpDirY[c.damage_move_dir];
 
@@ -3456,7 +3459,7 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 			c.dY = m_game->m_npc_list[c.target_h]->m_y + _tmp_cTmpDirY[c.damage_move_dir];
 
 			if (m_game->m_map_list[m_game->m_npc_list[c.target_h]->m_map_index]->get_moveable(c.dX, c.dY, 0) == false) {
-				c.damage_move_dir = static_cast<direction>(m_game->dice(1, 8));
+				c.damage_move_dir = static_cast<direction>(hb::server::random_util::dice(1, 8));
 				c.dX = m_game->m_npc_list[c.target_h]->m_x + _tmp_cTmpDirX[c.damage_move_dir];
 				c.dY = m_game->m_npc_list[c.target_h]->m_y + _tmp_cTmpDirY[c.damage_move_dir];
 				if (m_game->m_map_list[m_game->m_npc_list[c.target_h]->m_map_index]->get_moveable(c.dX, c.dY, 0) == false) break;
@@ -3489,7 +3492,7 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 		} while (false);
 	}
 	else {
-		m_game->send_event_to_near_client_type_a(c.target_h, hb::shared::owner_class::Npc, Type::Damage, c.damage, c.attacker_weapon, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.target_h, hb::shared::owner_class::Npc, Type::Damage, c.damage, c.attacker_weapon, 0);
 	}
 	return true;
 }
@@ -3503,7 +3506,7 @@ void CombatManager::attack_release_hold_npc(attack_context& c)
 		m_game->m_delay_event_manager->remove_from_delay_event_list(c.target_h, hb::shared::owner_class::Npc, hb::shared::magic::HoldObject);
 	}
 	else if (m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] == 2) {
-		if (m_game->m_npc_list[c.target_h]->m_hold_resist > 0 && m_game->dice(1, 100) <= static_cast<uint32_t>(m_game->m_npc_list[c.target_h]->m_hold_resist)) {
+		if (m_game->m_npc_list[c.target_h]->m_hold_resist > 0 && hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(m_game->m_npc_list[c.target_h]->m_hold_resist)) {
 			m_game->m_npc_list[c.target_h]->m_magic_effect_status[hb::shared::magic::HoldObject] = 0;
 			m_game->m_delay_event_manager->remove_from_delay_event_list(c.target_h, hb::shared::owner_class::Npc, hb::shared::magic::HoldObject);
 		}
@@ -3562,8 +3565,8 @@ void CombatManager::attack_wear_weapon(attack_context& c)
 					m_game->m_item_manager->calculate_ssn_item_index(c.attacker_h, c.weapon_index, 1);
 				else {
 					if (m_game->m_client_list[c.attacker_h]->m_hp <= 3)
-						m_game->m_item_manager->calculate_ssn_item_index(c.attacker_h, c.weapon_index, m_game->dice(1, c.killed_dice) * 2);
-					else m_game->m_item_manager->calculate_ssn_item_index(c.attacker_h, c.weapon_index, m_game->dice(1, c.killed_dice));
+						m_game->m_item_manager->calculate_ssn_item_index(c.attacker_h, c.weapon_index, hb::server::random_util::dice(1, c.killed_dice) * 2);
+					else m_game->m_item_manager->calculate_ssn_item_index(c.attacker_h, c.weapon_index, hb::server::random_util::dice(1, c.killed_dice));
 				}
 			}
 
@@ -3573,9 +3576,9 @@ void CombatManager::attack_wear_weapon(attack_context& c)
 				if (c.wc != weapon_class::none && c.wc != weapon_class::bow) {
 					switch (m_game->m_map_list[m_game->m_client_list[c.attacker_h]->m_map_index]->m_weather_status) {
 					case 0:	break;
-					case 1:	if (m_game->dice(1, 3) == 1) c.wep_life_off++; break;
-					case 2:	if (m_game->dice(1, 2) == 1) c.wep_life_off += m_game->dice(1, 2); break;
-					case 3:	if (m_game->dice(1, 2) == 1) c.wep_life_off += m_game->dice(1, 3); break;
+					case 1:	if (hb::server::random_util::dice(1, 3) == 1) c.wep_life_off++; break;
+					case 2:	if (hb::server::random_util::dice(1, 2) == 1) c.wep_life_off += hb::server::random_util::dice(1, 2); break;
+					case 3:	if (hb::server::random_util::dice(1, 2) == 1) c.wep_life_off += hb::server::random_util::dice(1, 3); break;
 					}
 				}
 

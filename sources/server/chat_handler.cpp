@@ -13,6 +13,7 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include "time_utils.h"
+#include "random_util.h"
 
 using hb::log_channel;
 using namespace hb::shared::net;
@@ -149,12 +150,12 @@ void chat_msg_handler(CGame& game, int client_h, char* data, size_t msg_size)
 		break;
 	}
 
-	if ((game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse] == 1) && (game.dice(1, 3) != 2)) {
+	if ((game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse] == 1) && (hb::server::random_util::dice(1, 3) != 2)) {
 		cp = message;
 
 		while (*cp != 0) {
 			if ((cp[0] != 0) && (cp[0] != ' ') && (cp[1] != 0) && (cp[1] != ' ')) {
-				switch (game.dice(1, 3)) {
+				switch (hb::server::random_util::dice(1, 3)) {
 				case 1:	memcpy(cp, "¿ö", 2); break;
 				case 2:	memcpy(cp, "¿ì", 2); break;
 				case 3:	memcpy(cp, "¿ù", 2); break;

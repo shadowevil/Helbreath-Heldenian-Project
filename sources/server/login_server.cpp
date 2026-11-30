@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <random>
 #include <span>
+#include "player_stats.h"
 using namespace std;
 
 #include "shared_calculations.h"
@@ -1148,7 +1149,7 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 		if (game.m_client_list[i] == 0) {
 
 			game.m_client_list[i] = new class CClient(G_pIOPool->get_context());
-			game.add_client_short_cut(i);
+			hb::server::player_stats::add_client_short_cut(game, i);
 			game.m_client_list[i]->m_sp_time = game.m_client_list[i]->m_mp_time =
 				game.m_client_list[i]->m_hp_time = game.m_client_list[i]->m_auto_save_time =
 				game.m_client_list[i]->m_time = game.m_client_list[i]->m_hunger_time = game.m_client_list[i]->m_exp_stock_time =
@@ -1199,7 +1200,7 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 			if (close_conn) {
 				delete game.m_client_list[a];
 				game.m_client_list[a] = 0;
-				game.remove_client_short_cut(a);
+				hb::server::player_stats::remove_client_short_cut(game, a);
 				return false;
 			}
 

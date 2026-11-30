@@ -10,6 +10,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include "random_util.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -94,7 +95,7 @@ void notice_handler(CGame& game)
 		game.m_notice_time += notice_interval;
 		if (time - game.m_notice_time > notice_interval) game.m_notice_time = time;
 		do {
-			msg_index = game.dice(1, game.m_total_notice_msg) - 1;
+			msg_index = hb::server::random_util::dice(1, game.m_total_notice_msg) - 1;
 		} while (msg_index == game.m_prev_send_notice_msg);
 
 		game.m_prev_send_notice_msg = msg_index;

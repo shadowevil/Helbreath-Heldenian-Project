@@ -36,6 +36,9 @@
 #include <format>
 #include <vector>
 #include <cstdlib>
+#include "random_util.h"
+#include "entity_stream.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::direction;
@@ -420,7 +423,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 		else
 			item_log(ItemLogAction::Drop, client_h, (int)-1, item, true);
 
-		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 		m_game->send_notify_msg(0, client_h, Notify::DropItemFinCountChanged, item_index, amount, 0, 0);
@@ -447,7 +450,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 			else
 				item_log(ItemLogAction::Drop, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index], true);
 
-			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 				m_game->m_client_list[client_h]->m_item_list[item_index]);
 		}
@@ -460,7 +463,7 @@ void ItemManager::drop_item_handler(int client_h, short item_index, int amount, 
 		m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 	}
 
-	m_game->calc_total_weight(client_h);
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 }
 
 int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY, direction dir)
@@ -511,7 +514,7 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 				return 0;
 			}
 
-			m_game->send_ground_item_event(CommonEvent::SetItem,
+			hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::SetItem,
 				m_game->m_client_list[client_h]->m_map_index, sX, sY, remain);
 		}
 		else
@@ -541,11 +544,11 @@ bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req)
 	if (item == 0) return false;
 
 	if (item->is_stackable()) {
-		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, static_cast<int>(item->m_instance.count))) > m_game->calc_max_load(client_h))
+		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, static_cast<int>(item->m_instance.count))) > hb::server::player_stats::calc_max_load(*m_game, client_h))
 			return false;
 	}
 	else {
-		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, 1)) > m_game->calc_max_load(client_h))
+		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, 1)) > hb::server::player_stats::calc_max_load(*m_game, client_h))
 			return false;
 	}
 
@@ -556,7 +559,7 @@ bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req)
 				m_game->m_client_list[client_h]->m_item_list[i]->m_instance.count += item->m_instance.count;
 				*del_req = 1;
 
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				return true;
 			}
@@ -574,7 +577,7 @@ bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req)
 			if (item->get_item_sub_type() == hb::shared::item::item_sub_type::ammo)
 				m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 
-			m_game->calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 			return true;
 		}
@@ -599,7 +602,7 @@ int ItemManager::add_client_bulk_item_list(int client_h, const char* item_name, 
 			break;
 		}
 
-		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, 1)) > m_game->calc_max_load(client_h))
+		if ((m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, 1)) > hb::server::player_stats::calc_max_load(*m_game, client_h))
 		{
 			delete item;
 			break;
@@ -613,7 +616,7 @@ int ItemManager::add_client_bulk_item_list(int client_h, const char* item_name, 
 				m_game->m_client_list[client_h]->m_item_list[j] = item;
 				m_game->m_client_list[client_h]->m_item_pos_list[j].x = 40;
 				m_game->m_client_list[client_h]->m_item_pos_list[j].y = 30;
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 				if (first_item == nullptr) first_item = item;
 				created++;
 				added = true;
@@ -878,7 +881,7 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 	hero_armor_type = check_hero_item_equipped(client_h);
 	if (hero_armor_type != 0x0FFFFFFFF) m_game->m_client_list[client_h]->m_hero_armour_bonus = hero_armor_type;
 
-	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	calc_total_item_effect(client_h, item_index, notify);
 	validate_equipped_items(client_h);
 	return true;
@@ -1047,7 +1050,7 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 				if (erase_req == 1) delete item;
 
 				gold_weight = set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, gold_count - temp_price);
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				m_game->m_city_status[m_game->m_client_list[client_h]->m_side].funds += temp_price;
 
@@ -1064,7 +1067,7 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 			{
 				delete item;
 
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 
@@ -1188,7 +1191,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 				item_log(ItemLogAction::Drop, client_h, 0, item);
 
-				m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 				{
@@ -1219,7 +1222,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 					item_log(ItemLogAction::Drop, client_h, 0, item);
 
-					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 				}
 			}
@@ -1228,7 +1231,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 				set_item_count(client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.count);
 				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
 				delete item;
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 				return;
 			}
 		}
@@ -1266,7 +1269,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 						m_game->m_client_list[client_h]->m_item_list[item_index]);
 					item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 						m_game->m_client_list[client_h]->m_item_list[item_index]);
 
@@ -1300,7 +1303,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 					item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-					m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+					hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 						m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 						m_game->m_client_list[client_h]->m_item_list[item_index]);
 				}
@@ -1312,7 +1315,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 				item_log(ItemLogAction::Drop, client_h, 0, m_game->m_client_list[client_h]->m_item_list[item_index]);
 
-				m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 					m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y,
 					m_game->m_client_list[client_h]->m_item_list[item_index]);
 
@@ -1320,7 +1323,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 			}
 			else {
 				m_game->send_notify_msg(0, client_h, Notify::CannotGiveItem, item_index, amount, 0, char_name);
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 				return;
 			}
 		}
@@ -1336,7 +1339,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 		m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 	}
 
-	m_game->calc_total_weight(client_h);
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 }
 
 int ItemManager::set_item_count(int client_h, int item_index, uint64_t count)
@@ -1473,7 +1476,7 @@ void ItemManager::release_item_handler(int client_h, short item_index, bool noti
 	m_game->m_client_list[client_h]->m_item_equipment_status[to_int(equip_pos)] = -1;
 
 	if (notice)
-		m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 
 	calc_total_item_effect(client_h, item_index, true);
 }
@@ -1504,7 +1507,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 	else {
 		item_weight = get_item_weight(m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index], static_cast<int>(m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_instance.count));
 
-		if ((item_weight + m_game->m_client_list[client_h]->m_cur_weight_load) > m_game->calc_max_load(client_h)) {
+		if ((item_weight + m_game->m_client_list[client_h]->m_cur_weight_load) > hb::server::player_stats::calc_max_load(*m_game, client_h)) {
 			ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 			switch (ret) {
 			case sock::Event::QueueFull:
@@ -1541,7 +1544,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					pkt.bank_index = bank_item_index;
 					pkt.item_index = static_cast<int8_t>(i);
 
-					m_game->calc_total_weight(client_h);
+					hb::server::player_stats::calc_total_weight(*m_game, client_h);
 					m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 
 					ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
@@ -1584,7 +1587,7 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 					pktConfirm.bank_index = bank_item_index;
 					pktConfirm.item_index = static_cast<int8_t>(i);
 
-					m_game->calc_total_weight(client_h);
+					hb::server::player_stats::calc_total_weight(*m_game, client_h);
 					m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 
 					ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pktConfirm), sizeof(pktConfirm));
@@ -1635,7 +1638,7 @@ bool ItemManager::set_item_to_bank_item(int client_h, short item_index)
 			item = m_game->m_client_list[client_h]->m_item_in_bank_list[i];
 			m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
 
-			m_game->calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 			ret = send_item_banked(client_h, i, item, true);
 			switch (ret) {
@@ -1806,7 +1809,7 @@ void ItemManager::item_deplete_handler(int client_h, short item_index, bool is_u
 
 	m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 
-	m_game->calc_total_weight(client_h);
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 }
 
 void ItemManager::use_item_handler(int client_h, short item_index, short dX, short dY, short dest_item_id)
@@ -1860,8 +1863,8 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			break;
 
 		case ItemEffectType::Lottery:
-			temp_short = m_game->dice(1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1);
-			if (temp_short == m_game->dice(1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1)) {
+			temp_short = hb::server::random_util::dice(1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1);
+			if (temp_short == hb::server::random_util::dice(1, m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1)) {
 
 			}
 			else {
@@ -1914,7 +1917,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			}
 			break;
 		case ItemEffectType::HP:
-			max = m_game->get_max_hp(client_h);
+			max = hb::server::player_stats::get_max_hp(*m_game, client_h);
 			if (m_game->m_client_list[client_h]->m_hp < max) {
 
 				if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value1 == 0) {
@@ -1928,7 +1931,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					v3 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value3;
 				}
 
-				health::apply_delta(*m_game, health::player(client_h), static_cast<int>(m_game->dice(v1, v2) + v3), {}, hp_cause::potion,
+				health::apply_delta(*m_game, health::player(client_h), static_cast<int>(hb::server::random_util::dice(v1, v2) + v3), {}, hp_cause::potion,
 					{.max = max, .floor = 1});
 
 				effect_result = 1;
@@ -1936,7 +1939,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			break;
 
 		case ItemEffectType::MP:
-			max = m_game->get_max_mp(client_h);
+			max = hb::server::player_stats::get_max_mp(*m_game, client_h);
 
 			if (m_game->m_client_list[client_h]->m_mp < max) {
 
@@ -1952,7 +1955,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					v3 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value3;
 				}
 
-				m_game->m_client_list[client_h]->m_mp += (m_game->dice(v1, v2) + v3);
+				m_game->m_client_list[client_h]->m_mp += (hb::server::random_util::dice(v1, v2) + v3);
 				if (m_game->m_client_list[client_h]->m_mp > max)
 					m_game->m_client_list[client_h]->m_mp = max;
 
@@ -1962,7 +1965,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 		case ItemEffectType::CritKomm:
 			break;
 		case ItemEffectType::SP:
-			max = m_game->get_max_sp(client_h);
+			max = hb::server::player_stats::get_max_sp(*m_game, client_h);
 
 			if (m_game->m_client_list[client_h]->m_sp < max) {
 
@@ -1977,7 +1980,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					v3 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value3;
 				}
 
-				m_game->m_client_list[client_h]->m_sp += (m_game->dice(v1, v2) + v3);
+				m_game->m_client_list[client_h]->m_sp += (hb::server::random_util::dice(v1, v2) + v3);
 				if (m_game->m_client_list[client_h]->m_sp > max)
 					m_game->m_client_list[client_h]->m_sp = max;
 
@@ -1997,11 +2000,11 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			v2 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
 			v3 = m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value3;
 
-			m_game->m_client_list[client_h]->m_hp_stock += m_game->dice(v1, v2) + v3;
+			m_game->m_client_list[client_h]->m_hp_stock += hb::server::random_util::dice(v1, v2) + v3;
 			if (m_game->m_client_list[client_h]->m_hp_stock < 0)   m_game->m_client_list[client_h]->m_hp_stock = 0;
 			if (m_game->m_client_list[client_h]->m_hp_stock > 500) m_game->m_client_list[client_h]->m_hp_stock = 500;
 
-			m_game->m_client_list[client_h]->m_hunger_status += m_game->dice(v1, v2) + v3;
+			m_game->m_client_list[client_h]->m_hunger_status += hb::server::random_util::dice(v1, v2) + v3;
 			if (m_game->m_client_list[client_h]->m_hunger_status > 100) m_game->m_client_list[client_h]->m_hunger_status = 100;
 			if (m_game->m_client_list[client_h]->m_hunger_status < 0)   m_game->m_client_list[client_h]->m_hunger_status = 0;
 			m_game->send_notify_msg(0, client_h, Notify::Hunger, m_game->m_client_list[client_h]->m_hunger_status, 0, 0, 0);
@@ -2239,7 +2242,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			}
 			}
 
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			break;
 		}
 		item_deplete_handler(client_h, item_index, true);
@@ -2397,7 +2400,7 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 
 	if (owner_skill == 0) return 0;
 
-	result = m_game->dice(1, 105);
+	result = hb::server::random_util::dice(1, 105);
 	if (owner_skill <= result)	return 0;
 
 	if (m_game->m_map_list[map_index]->get_is_water(dX, dY) == false) return 0;
@@ -2437,7 +2440,7 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 
 			if (is_fish) {
 				m_game->m_fishing_manager->send_fish_success(owner_h);
-				m_game->m_client_list[owner_h]->m_exp_stock += m_game->dice(1, 2);
+				m_game->m_client_list[owner_h]->m_exp_stock += hb::server::random_util::dice(1, 2);
 			}
 
 			item = new CItem;
@@ -2445,7 +2448,7 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 			if (init_item_attr(item, item_name)) {
 				m_game->m_map_list[map_index]->set_item(lX, lY, item);
 
-				m_game->send_ground_item_event(CommonEvent::ItemDrop, map_index, lX, lY, item);
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, map_index, lX, lY, item);
 			}
 		}
 		break;
@@ -2482,7 +2485,7 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uin
 		return;
 	}
 
-	m_game->calc_total_weight(client_h);
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 	m_pGold = new CItem;
 	init_item_attr(m_pGold, hb::shared::item::ItemId::Gold);
@@ -2606,7 +2609,7 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uin
 			if (price <= 0) price = 1;
 			if (price > 1000000) price = 1000000;
 
-			if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(m_pGold, price) > m_game->calc_max_load(client_h)) {
+			if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(m_pGold, price) > hb::server::player_stats::calc_max_load(*m_game, client_h)) {
 				m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 4, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
 			}
 			else m_game->send_notify_msg(0, client_h, Notify::SellItemPrice, item_id, remain_life, price, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name, num);
@@ -2620,7 +2623,7 @@ void ItemManager::req_sell_item_handler(int client_h, char item_id, int num, uin
 			if (price <= 0) price = 1;
 			if (price > 1000000) price = 1000000;
 
-			if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(m_pGold, price) > m_game->calc_max_load(client_h)) {
+			if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(m_pGold, price) > hb::server::player_stats::calc_max_load(*m_game, client_h)) {
 				m_game->send_notify_msg(0, client_h, Notify::CannotSellItem, item_id, 4, 0, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name);
 			}
 			else m_game->send_notify_msg(0, client_h, Notify::SellItemPrice, item_id, 0, price, m_game->m_client_list[client_h]->m_item_list[item_id]->m_name, num);
@@ -2657,7 +2660,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 
 	if (m_game->m_client_list[client_h]->m_item_list[item_id]->m_sell_price == 0) return;
 
-	m_game->calc_total_weight(client_h);
+	hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 	neutral = false;
 	if (memcmp(m_game->m_client_list[client_h]->m_location, "NONE", 4) == 0) neutral = true;
@@ -2809,7 +2812,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 		ret = send_item_notify_msg(client_h, Notify::ItemObtained, item_gold, 0);
 		if (erase_req == 1) delete item_gold;
 
-		m_game->calc_total_weight(client_h);
+		hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 		switch (ret) {
 		case sock::Event::QueueFull:
@@ -2824,10 +2827,10 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 			m_game->m_client_list[client_h]->m_y, item_gold);
 
-		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item_gold);
 
-		m_game->calc_total_weight(client_h);
+		hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 		ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 
@@ -2947,7 +2950,7 @@ void ItemManager::req_repair_item_cofirm_handler(int client_h, char item_id)
 
 			gold_weight = set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, gold_count - price);
 
-			m_game->calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 			m_game->m_city_status[m_game->m_client_list[client_h]->m_side].funds += price;
 		}
@@ -3438,9 +3441,9 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 	}
 
 	m_game->m_client_list[client_h]->m_defense_ratio += m_game->m_client_list[client_h]->m_angelic_dex * 2;
-	health::limit_to(*m_game, health::player(client_h), m_game->get_max_hp(client_h));
-	if (m_game->m_client_list[client_h]->m_mp > m_game->get_max_mp(client_h)) m_game->m_client_list[client_h]->m_mp = m_game->get_max_mp(client_h);
-	if (m_game->m_client_list[client_h]->m_sp > m_game->get_max_sp(client_h)) m_game->m_client_list[client_h]->m_sp = m_game->get_max_sp(client_h);
+	health::limit_to(*m_game, health::player(client_h), hb::server::player_stats::get_max_hp(*m_game, client_h));
+	if (m_game->m_client_list[client_h]->m_mp > hb::server::player_stats::get_max_mp(*m_game, client_h)) m_game->m_client_list[client_h]->m_mp = hb::server::player_stats::get_max_mp(*m_game, client_h);
+	if (m_game->m_client_list[client_h]->m_sp > hb::server::player_stats::get_max_sp(*m_game, client_h)) m_game->m_client_list[client_h]->m_sp = hb::server::player_stats::get_max_sp(*m_game, client_h);
 	m_game->send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
 
 	if ((prev_sa_type != 0) && (m_game->m_client_list[client_h]->m_special_ability_type == 0) && (notify)) {
@@ -3449,7 +3452,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 			m_game->m_client_list[client_h]->m_is_special_ability_enabled = false;
 			m_game->m_client_list[client_h]->m_special_ability_time = SpecialAbilityTimeSec;
 			m_game->m_client_list[client_h]->m_appearance.effect_type = 0;
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		}
 	}
 
@@ -3460,7 +3463,7 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 			m_game->m_client_list[client_h]->m_is_special_ability_enabled = false;
 			m_game->m_client_list[client_h]->m_special_ability_time = SpecialAbilityTimeSec;
 			m_game->m_client_list[client_h]->m_appearance.effect_type = 0;
-			m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 		}
 	}
 }
@@ -3479,7 +3482,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 			m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1,
 			0, client_h);
 		if (ret) {
-			m_game->get_exp(client_h, (m_game->dice(m_game->m_client_list[client_h]->m_level, 10)));
+			m_game->get_exp(client_h, (hb::server::random_util::dice(m_game->m_client_list[client_h]->m_level, 10)));
 		}
 		else {
 			m_game->send_notify_msg(0, client_h, Notify::NotFlagSpot, 0, 0, 0, 0);
@@ -3648,7 +3651,7 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 				ret = send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
 				if (erase_req == 1) delete item;
 
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				switch (ret) {
 				case sock::Event::QueueFull:
@@ -3666,7 +3669,7 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 			{
 				delete item;
 
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 
@@ -3737,7 +3740,7 @@ void ItemManager::check_unique_item_equipment(int client_h)
 				else {
 					m_game->send_notify_msg(0, client_h, Notify::ItemReleased, m_game->m_client_list[client_h]->m_item_list[i]->m_equip_pos, i, 0, 0);
 					release_item_handler(client_h, i, true);
-					damage = m_game->dice(10, 10);
+					damage = hb::server::random_util::dice(10, 10);
 					health::apply_delta(*m_game, health::player(client_h), -damage, {}, hp_cause::item_curse);
 					if (m_game->m_client_list[client_h]->m_hp <= 0) {
 						m_game->m_combat_manager->client_killed_handler(client_h, 0, 0, damage);
@@ -3883,8 +3886,8 @@ void ItemManager::confirm_exchange_item(int client_h)
 						return;
 					}
 
-					weight_left_a = m_game->calc_max_load(client_h) - m_game->calc_total_weight(client_h);
-					weight_left_b = m_game->calc_max_load(ex_h) - m_game->calc_total_weight(ex_h);
+					weight_left_a = hb::server::player_stats::calc_max_load(*m_game, client_h) - hb::server::player_stats::calc_total_weight(*m_game, client_h);
+					weight_left_b = hb::server::player_stats::calc_max_load(*m_game, ex_h) - hb::server::player_stats::calc_total_weight(*m_game, ex_h);
 
 					item_weight_a = 0;
 					for(int i = 0; i < m_game->m_client_list[client_h]->exchange_count; i++) {
@@ -4006,8 +4009,8 @@ void ItemManager::confirm_exchange_item(int client_h)
 					m_game->send_notify_msg(0, client_h, Notify::ExchangeItemComplete, 0, 0, 0, 0);
 					m_game->send_notify_msg(0, ex_h, Notify::ExchangeItemComplete, 0, 0, 0, 0);
 
-					m_game->calc_total_weight(client_h);
-					m_game->calc_total_weight(ex_h);
+					hb::server::player_stats::calc_total_weight(*m_game, client_h);
+					hb::server::player_stats::calc_total_weight(*m_game, ex_h);
 					return;
 				}
 			}
@@ -4045,7 +4048,7 @@ bool ItemManager::add_item(int client_h, CItem* item, char mode)
 			m_game->m_client_list[client_h]->m_y,
 			item);
 
-		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 
 		ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
@@ -4120,7 +4123,7 @@ bool ItemManager::check_item_receive_condition(int client_h, CItem* item)
 
 	if (m_game->m_client_list[client_h] == 0) return false;
 
-	if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, static_cast<int>(item->m_instance.count)) > m_game->calc_max_load(client_h))
+	if (m_game->m_client_list[client_h]->m_cur_weight_load + get_item_weight(item, static_cast<int>(item->m_instance.count)) > hb::server::player_stats::calc_max_load(*m_game, client_h))
 		return false;
 
 	for(int i = 0; i < hb::shared::limits::MaxItems; i++)
@@ -4168,7 +4171,7 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 
 
 	player_skill_level = m_game->m_client_list[client_h]->m_skill_mastery[13];
-	result = m_game->dice(1, 100);
+	result = hb::server::random_util::dice(1, 100);
 
 	if (result > player_skill_level) {
 		m_game->send_notify_msg(0, client_h, Notify::BuildItemFail, 0, 0, 0, 0);
@@ -4245,11 +4248,11 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 				item->m_instance.custom_made = 1;
 
 				if (item->get_item_type() == hb::shared::item::item_type::material) {
-					temp = m_game->dice(1, (player_skill_level / 2) + 1) - 1;
+					temp = hb::server::random_util::dice(1, (player_skill_level / 2) + 1) - 1;
 					item->m_instance.special_effect_value2 = (player_skill_level / 2) + temp;
 					item->set_touch_effect_type(TouchEffectType::ID);
-					item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
-					item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
+					item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));
+					item->m_instance.touch_effect_value2 = static_cast<short>(hb::server::random_util::dice(1, 100000));
 					item->m_instance.touch_effect_value3 = static_cast<short>(GameClock::GetTimeMS());
 
 				}
@@ -4283,8 +4286,8 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 					w_temp += (int)v1;
 
 					item->set_touch_effect_type(TouchEffectType::ID);
-					item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
-					item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
+					item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));
+					item->m_instance.touch_effect_value2 = static_cast<short>(hb::server::random_util::dice(1, 100000));
 					item->m_instance.touch_effect_value3 = static_cast<short>(GameClock::GetTimeMS());
 
 					if (w_temp <= 0)
@@ -4323,7 +4326,7 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 				if (m_game->m_build_item_list[i]->m_max_skill > m_game->m_client_list[client_h]->m_skill_mastery[13])
 					m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 13, 1);
 
-				m_game->get_exp(client_h, m_game->dice(1, (m_game->m_build_item_list[i]->m_skill_limit / 4))); //m_game->m_client_list[client_h]->m_exp_stock += m_game->dice(1, (m_game->m_build_item_list[i]->m_skill_limit/4));
+				m_game->get_exp(client_h, hb::server::random_util::dice(1, (m_game->m_build_item_list[i]->m_skill_limit / 4))); //m_game->m_client_list[client_h]->m_exp_stock += m_game->dice(1, (m_game->m_build_item_list[i]->m_skill_limit/4));
 
 				return;
 			}
@@ -4933,7 +4936,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 	const auto* pkt = m_game->packet_or_refuse<hb::net::PacketRequestItemSlots>(client_h, data, msg_size);
 	if (!pkt) return;
 
-	if (m_game->dice(1, 100) < static_cast<uint32_t>(m_game->m_slate_success_rate)) is_slate_present = true;
+	if (hb::server::random_util::dice(1, 100) < static_cast<uint32_t>(m_game->m_slate_success_rate)) is_slate_present = true;
 
 	try {
 		for(int i = 0; i < 4; i++) {
@@ -4987,7 +4990,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 
 	item = new CItem;
 
-	int i = m_game->dice(1, 1000);
+	int i = hb::server::random_util::dice(1, 1000);
 
 	if (i < 50) { // Hp slate
 		slate_type = 1;
@@ -5018,8 +5021,8 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 	}
 	else {
 		item->set_touch_effect_type(TouchEffectType::ID);
-		item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
-		item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
+		item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));
+		item->m_instance.touch_effect_value2 = static_cast<short>(hb::server::random_util::dice(1, 100000));
 		item->m_instance.touch_effect_value3 = (short)GameClock::GetTimeMS();
 
 		item_log(ItemLogAction::get, client_h, -1, item);
@@ -5040,7 +5043,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 		}
 		else {
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
-			m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+			hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 				m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 			ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 
@@ -5091,7 +5094,7 @@ void ItemManager::set_slate_flag(int client_h, short type, bool flag)
 		}
 	}
 
-	m_game->send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 }
 
 void ItemManager::clear_exchange_status(int to_h)
@@ -5304,7 +5307,7 @@ bool ItemManager::check_is_item_upgrade_success(int client_h, int item_index, in
 	if (bonus) prob *= 2;
 
 	prob *= 100;
-	result = m_game->dice(1, 10000);
+	result = hb::server::random_util::dice(1, 10000);
 
 	if (prob >= result) {
 		item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
@@ -5486,7 +5489,7 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 3, 0, 0, 0);
 				return;
 			}
-			int dice_pta = m_game->dice(1, 100);
+			int dice_pta = hb::server::random_util::dice(1, 100);
 			if (dice_pta <= 70)
 			{
 				m_game->m_client_list[client_h]->m_gizon_item_upgrade_left -= item_upgrade;
@@ -6217,7 +6220,7 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 				return false;
 			}
 
-			int npc_config_id = m_game->find_npc_config_id(hb::shared::owner::Crops, -1);
+			int npc_config_id = m_game->m_entity_manager->find_npc_config_id(hb::shared::owner::Crops, -1);
 			if (npc_config_id == -1) {
 				hb::logger::warn("Agriculture: no NPC config of type {} ('{}')", static_cast<int>(hb::shared::owner::Crops), npc_name);
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
@@ -6232,7 +6235,7 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 			tX = dX;
 			tY = dY;
 
-			ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Random, &tX, &tY, npc_waypoint_index, 0, 0, 0, false, true);
+			ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Random, &tX, &tY, npc_waypoint_index, 0, 0, 0, false, true);
 			if (ret == false) {
 				hb::logger::warn("Agriculture: create_new_npc failed for '{}' at ({},{})", npc_name, tX, tY);
 				m_game->m_map_list[map_index]->set_naming_value_empty(naming_value);
@@ -6258,7 +6261,7 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 				default: m_game->m_npc_list[owner_h]->m_crop_skill = 100; break;
 				}
 				m_game->m_npc_list[owner_h]->m_appearance.special_frame = 1;
-				m_game->send_event_to_near_client_type_a(owner_h, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
+				hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, owner_h, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
 				hb::logger::log("Agriculture: skill={} type={} plant={} at ({},{}) total={}", static_cast<int>(m_game->m_npc_list[owner_h]->m_crop_skill), static_cast<int>(m_game->m_npc_list[owner_h]->m_crop_type), npc_name, tX, tY, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_agriculture);
 				return true;
 			}
@@ -6364,7 +6367,7 @@ void ItemManager::request_repair_all_items_confirm_handler(int client_h)
 		// the quote is spent: a second confirm without a new quote repairs and charges nothing
 		m_game->m_client_list[client_h]->total_item_repair = 0;
 		set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, get_item_count_by_id(client_h, hb::shared::item::ItemId::Gold) - totalPrice);
-		m_game->calc_total_weight(client_h);
+		hb::server::player_stats::calc_total_weight(*m_game, client_h);
 	}
 }
 
@@ -6373,7 +6376,7 @@ void ItemManager::lotery_handler(int client_h)
 	CItem* item;
 	int     item_id;
 	if (m_game->m_client_list[client_h] == 0) return;
-	switch (m_game->dice(1, 17)) {
+	switch (hb::server::random_util::dice(1, 17)) {
 	case 1:item_id = 656; break; // XelimaStone
 	case 2:item_id = 657; break; // MerienStone
 	case 3:item_id = 650; break; // ZemstoneOfSacrifice
@@ -6393,7 +6396,7 @@ void ItemManager::lotery_handler(int client_h)
 	case 17:item_id = 970; break; // CritCandy
 	}
 
-	if (m_game->dice(1, 120) <= 3) item_id = 650;//ZemstoneOfSacrifice
+	if (hb::server::random_util::dice(1, 120) <= 3) item_id = 650;//ZemstoneOfSacrifice
 
 	item = new CItem;
 	if (m_game->m_item_manager->init_item_attr(item, item_id) == false) {
@@ -6402,7 +6405,7 @@ void ItemManager::lotery_handler(int client_h)
 	else {
 		m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(m_game->m_client_list[client_h]->m_x,
 			m_game->m_client_list[client_h]->m_y, item);
-		m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
+		hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[client_h]->m_map_index,
 			m_game->m_client_list[client_h]->m_x, m_game->m_client_list[client_h]->m_y, item);
 	}
 
@@ -6466,7 +6469,7 @@ void ItemManager::get_angel_handler(int client_h, char* data, size_t msg_size)
 			ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
 			if (erase_req == 1) delete item;
 
-			m_game->calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 			switch (ret) {
 			case sock::Event::QueueFull:
@@ -6483,7 +6486,7 @@ void ItemManager::get_angel_handler(int client_h, char* data, size_t msg_size)
 		{
 			delete item;
 
-			m_game->calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 			ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 

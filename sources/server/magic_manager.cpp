@@ -19,6 +19,9 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include "action/health.h"
+#include "random_util.h"
+#include "entity_stream.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 
@@ -369,7 +372,7 @@ void MagicManager::player_magic_finish(player_cast_context& c)
 
 	m_game->send_notify_msg(0, c.client_h, Notify::Mp, 0, 0, 0, 0);
 
-	m_game->send_magic_effect_event(m_game->m_client_list[c.client_h]->m_map_index,
+	hb::server::entity_stream::send_magic_effect_event(*m_game, m_game->m_client_list[c.client_h]->m_map_index,
 		m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, (c.type + 100), m_game->m_client_list[c.client_h]->m_type);
 }
 
@@ -498,7 +501,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	}
 
 	if ((m_game->m_client_list[c.client_h]->m_status.inhibition_casting) && (c.item_effect != true)) {
-		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
 
@@ -517,7 +520,7 @@ bool MagicManager::player_magic_gate(player_cast_context& c)
 	}
 
 	if (m_game->m_client_list[c.client_h]->m_inhibition) {
-		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
 
@@ -613,15 +616,15 @@ void MagicManager::player_magic_mana_cost(player_cast_context& c)
 bool MagicManager::player_magic_fail_rolls(player_cast_context& c)
 {
 	if (c.result < 100) {
-		c.dice_res = m_game->dice(1, 100);
+		c.dice_res = hb::server::random_util::dice(1, 100);
 		if (c.result < c.dice_res) {
-			m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 			return false;
 		}
 	}
 
-	if (((m_game->m_client_list[c.client_h]->m_hunger_status <= 10) || (m_game->m_client_list[c.client_h]->m_sp <= 0)) && (m_game->dice(1, 1000) <= 100)) {
-		m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
+	if (((m_game->m_client_list[c.client_h]->m_hunger_status <= 10) || (m_game->m_client_list[c.client_h]->m_sp <= 0)) && (hb::server::random_util::dice(1, 1000) <= 100)) {
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::Damage, Sentinel::MagicFailed, -1, 0);
 		return false;
 	}
 
@@ -785,7 +788,7 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 			m_game->m_client_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_client_list[c.owner_h]->m_original_type = m_game->m_client_list[c.owner_h]->m_type;
 			m_game->m_client_list[c.owner_h]->m_type = 18;
-			m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 			break;
 
 		case hb::shared::owner_class::Npc:
@@ -794,7 +797,7 @@ bool MagicManager::player_magic_polymorph(player_cast_context& c)
 			m_game->m_npc_list[c.owner_h]->m_magic_effect_status[hb::shared::magic::Polymorph] = (char)m_game->m_magic_config_list[c.type]->m_value_4;
 			m_game->m_npc_list[c.owner_h]->m_original_type = m_game->m_npc_list[c.owner_h]->m_type;
 			m_game->m_npc_list[c.owner_h]->m_type = 18;
-			m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
+			hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.owner_h, hb::shared::owner_class::Npc, Type::NullAction, 0, 0, 0);
 			break;
 		}
 
@@ -870,7 +873,7 @@ void MagicManager::player_magic_cancellation(player_cast_context& c)
 		m_game->m_delay_event_manager->register_delay_event(sdelay::Type::MagicRelease, hb::shared::magic::Confuse, c.time + (m_game->m_magic_config_list[c.type]->m_last_time),
 			c.owner_h, c.owner_type, 0, 0, 0, m_game->m_magic_config_list[c.type]->m_value_4, 0, 0);
 
-		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.owner_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 	}
 }
 
@@ -1960,7 +1963,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_owner(&c.owner_h, &c.owner_type, c.dX, c.dY);
 		if ((c.owner_h == 0) || (c.owner_type != hb::shared::owner_class::Player)) return true;
 
-		c.followers_num = m_game->get_follower_number(c.owner_h, c.owner_type);
+		c.followers_num = m_game->m_entity_manager->get_follower_number(c.owner_h, c.owner_type);
 		if (c.followers_num >= (m_game->m_client_list[c.client_h]->m_skill_mastery[4] / 20))
 		{
 			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
@@ -1987,7 +1990,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		if (total_weight <= 0)
 			return true;
 
-		int roll = m_game->dice(1, total_weight);
+		int roll = hb::server::random_util::dice(1, total_weight);
 		int cumulative = 0;
 		int selected_npc_id = -1;
 		for (const auto& entry : m_game->m_summon_thresholds)
@@ -2011,7 +2014,7 @@ bool MagicManager::player_magic_summon(player_cast_context& c)
 		c.name[0] = '_';
 		c.name[1] = m_game->m_client_list[c.client_h]->m_map_index + 65;
 
-		if (m_game->create_new_npc(selected_npc_id, c.name, m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, 0, 0, MoveType::Random, &c.dX, &c.dY, c.npc_waypoint, 0, 0, m_game->m_client_list[c.client_h]->m_side, false, true) == false)
+		if (m_game->m_entity_manager->create_new_npc(selected_npc_id, c.name, m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->m_name, 0, 0, MoveType::Random, &c.dX, &c.dY, c.npc_waypoint, 0, 0, m_game->m_client_list[c.client_h]->m_side, false, true) == false)
 		{
 			m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->set_naming_value_empty(c.naming_value);
 			m_game->send_notify_msg(0, c.client_h, Notify::NoticeMsg, 0, 0, 0,
@@ -2045,7 +2048,7 @@ bool MagicManager::player_magic_create(player_cast_context& c)
 
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
 	case 1:
-		if (m_game->dice(1, 2) == 1)
+		if (hb::server::random_util::dice(1, 2) == 1)
 			std::snprintf(c.item_name, sizeof(c.item_name), "Meat");
 		else std::snprintf(c.item_name, sizeof(c.item_name), "Baguette");
 		break;
@@ -2054,15 +2057,15 @@ bool MagicManager::player_magic_create(player_cast_context& c)
 	m_game->m_item_manager->init_item_attr(c.item, c.item_name);
 
 	c.item->set_touch_effect_type(TouchEffectType::ID);
-	c.item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
-	c.item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
+	c.item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));
+	c.item->m_instance.touch_effect_value2 = static_cast<short>(hb::server::random_util::dice(1, 100000));
 	c.item->m_instance.touch_effect_value3 = (short)GameClock::GetTimeMS();
 
 	m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->set_item(c.dX, c.dY, c.item);
 
 	m_game->m_item_manager->item_log(ItemLogAction::Drop, c.client_h, (int)-1, c.item);
 
-	m_game->send_ground_item_event(CommonEvent::ItemDrop, m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, c.item);
+	hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, c.item);
 	return true;
 }
 
@@ -2144,7 +2147,7 @@ bool MagicManager::player_magic_scan(player_cast_context& c)
 			m_game->show_client_msg(c.client_h, c.scan_message);
 			break;
 		}
-		m_game->send_magic_effect_event(m_game->m_client_list[c.client_h]->m_map_index,
+		hb::server::entity_stream::send_magic_effect_event(*m_game, m_game->m_client_list[c.client_h]->m_map_index,
 			m_game->m_client_list[c.client_h]->m_x, m_game->m_client_list[c.client_h]->m_y, c.dX, c.dY, 10, 10);
 	}
 	return true;
@@ -2380,7 +2383,7 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 					return false;
 				}
 
-				m_game->send_ground_item_event(CommonEvent::SetItem,
+				hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::SetItem,
 					m_game->m_client_list[c.client_h]->m_map_index, c.dX, c.dY, remain);
 			}
 			else
@@ -2616,12 +2619,12 @@ bool MagicManager::player_magic_resurrection(player_cast_context& c)
 		if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_is_killed == false) { player_magic_finish(c); return false; }
 		m_game->m_client_list[c.owner_h]->m_is_killed = false;
-		health::set(*m_game, health::player(c.owner_h), m_game->get_max_hp(c.owner_h) / 2, hp_cause::revive);
+		health::set(*m_game, health::player(c.owner_h), hb::server::player_stats::get_max_hp(*m_game, c.owner_h) / 2, hp_cause::revive);
 		m_game->send_notify_msg(0, c.owner_h, Notify::Hp, 0, 0, 0, 0);
 		// Make Player stand up. (Currently, by a fake damage). 
 		m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->clear_dead_owner(c.dX, c.dY);
 		m_game->m_map_list[m_game->m_client_list[c.owner_h]->m_map_index]->set_owner(c.owner_h, hb::shared::owner_class::Player, c.dX, c.dY);
-		m_game->send_event_to_near_client_type_a(c.owner_h, hb::shared::owner_class::Player, Type::Damage, 0, 0, 0);
+		hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.owner_h, hb::shared::owner_class::Player, Type::Damage, 0, 0, 0);
 		m_game->send_notify_msg(0, c.owner_h, Notify::Hp, 0, 0, 0, 0);
 		break;
 	case hb::shared::owner_class::Npc:
@@ -2719,7 +2722,7 @@ bool MagicManager::player_magic_delayed(player_cast_context& c)
 
 					m_game->m_client_list[c.client_h]->m_appearance.effect_type = 4;
 					m_game->send_notify_msg(0, c.client_h, Notify::SpecialAbilityStatus, 1, m_game->m_client_list[c.client_h]->m_special_ability_type, m_game->m_client_list[c.client_h]->m_special_ability_last_sec, 0);
-					m_game->send_event_to_near_client_type_a(c.client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
+					hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, c.client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
 				}
 			}
 		}
@@ -2759,7 +2762,7 @@ void MagicManager::request_study_magic_handler(int client_h, const char* name, b
 
 			if (is_purchase) m_game->m_item_manager->set_item_count_by_id(client_h, hb::shared::item::ItemId::Gold, gold_count - cost);
 
-			m_game->calc_total_weight(client_h);
+			hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 			m_game->m_client_list[client_h]->m_magic_mastery[ret] = 1;
 

@@ -31,6 +31,9 @@
 #include <string_view>
 #include <cstdlib>
 #include <iterator>
+#include "random_util.h"
+#include "entity_stream.h"
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 
@@ -114,9 +117,9 @@ int war_npc_config_id(CGame& game, int npc_type, int side)
 	for (const war_npc_kind& kind : war_npc_kinds)
 	{
 		if (kind.npc_type != npc_type) continue;
-		if (kind.sided == false) return game.find_npc_config_id(kind.npc_type, -1);
+		if (kind.sided == false) return game.m_entity_manager->find_npc_config_id(kind.npc_type, -1);
 		if (is_war_side(side) == false) return -1;
-		return game.find_npc_config_id(kind.npc_type, static_cast<char>(side));
+		return game.m_entity_manager->find_npc_config_id(kind.npc_type, static_cast<char>(side));
 	}
 	return -1;
 }
@@ -268,7 +271,7 @@ void WarManager::create_crusade_structures()
 
 						tX = (int)m_game->m_crusade_structures[i].x;
 						tY = (int)m_game->m_crusade_structures[i].y;
-						if ((npc_config_id == -1) || (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[z]->m_name, 0, 0, MoveType::Random,
+						if ((npc_config_id == -1) || (m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[z]->m_name, 0, 0, MoveType::Random,
 							&tX, &tY, npc_way_point, 0, 0, -1, false) == false))
 						{
 							m_game->m_map_list[z]->set_naming_value_empty(naming_value);
@@ -570,7 +573,7 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 
 		tX = (int)dX;
 		tY = (int)dY;
-		if ((npc_config_id == -1) || (m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, (rand() % 9),
+		if ((npc_config_id == -1) || (m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, (rand() % 9),
 			MoveType::Random, &tX, &tY, npc_waypoint, 0, 0, -1, false, false) == false))
 		{
 			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
@@ -668,10 +671,10 @@ void WarManager::meteor_strike_handler(int map_index)
 				}
 				else {
 					m_game->m_meteor_strike_result.structure_damage_amount += (2 - total_esg);
-					effect = m_game->dice(1, 5) - 1;
+					effect = hb::server::random_util::dice(1, 5) - 1;
 					m_game->m_dynamic_object_manager->add_dynamic_object_list(0, hb::shared::owner_class::PlayerIndirect, dynamic_object::Fire2, map_index,
-						static_cast<short>(m_game->m_map_list[map_index]->m_strike_point[target_index].effect_x[effect] + (m_game->dice(1, 3) - 2)),
-						static_cast<short>(m_game->m_map_list[map_index]->m_strike_point[target_index].effect_y[effect] + (m_game->dice(1, 3) - 2)),
+						static_cast<short>(m_game->m_map_list[map_index]->m_strike_point[target_index].effect_x[effect] + (hb::server::random_util::dice(1, 3) - 2)),
+						static_cast<short>(m_game->m_map_list[map_index]->m_strike_point[target_index].effect_y[effect] + (hb::server::random_util::dice(1, 3) - 2)),
 						60 * 1000 * 50);
 				}
 			}
@@ -793,9 +796,9 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 	for(int i = 1; i < MaxClients; i++)
 		if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_side != 0) && (m_game->m_client_list[i]->m_map_index == map_index)) {
 			if (m_game->m_client_list[i]->m_level < 80)
-				damage = m_game->m_client_list[i]->m_level + m_game->dice(1, 10);
-			else damage = m_game->m_client_list[i]->m_level * 2 + m_game->dice(1, 10);
-			damage = m_game->dice(1, m_game->m_client_list[i]->m_level) + m_game->m_client_list[i]->m_level;
+				damage = m_game->m_client_list[i]->m_level + hb::server::random_util::dice(1, 10);
+			else damage = m_game->m_client_list[i]->m_level * 2 + hb::server::random_util::dice(1, 10);
+			damage = hb::server::random_util::dice(1, m_game->m_client_list[i]->m_level) + m_game->m_client_list[i]->m_level;
 			if (damage > 255) damage = 255;
 
 			if (m_game->m_client_list[i]->m_magic_effect_status[hb::shared::magic::Protect] == 2) { //magic cut in half
@@ -815,7 +818,7 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 			else {
 				if (damage > 0) {
 					m_game->send_notify_msg(0, i, Notify::Hp, 0, 0, 0, 0);
-					m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
+					hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, i, hb::shared::owner_class::Player, Type::Damage, damage, 0, 0);
 
 					if (m_game->m_client_list[i]->m_skill_using_status[19] != true) {
 						m_game->m_map_list[m_game->m_client_list[i]->m_map_index]->clear_owner(0, i, hb::shared::owner_class::Player, m_game->m_client_list[i]->m_x, m_game->m_client_list[i]->m_y);
@@ -1126,10 +1129,10 @@ void WarManager::request_summon_war_unit_handler(int client_h, short type, char 
 			}
 
 			if (mode == 0) {
-				ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Follow, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
+				ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Follow, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
 				if (m_game->m_entity_manager != 0) m_game->m_entity_manager->set_npc_follow_mode(name, m_game->m_client_list[client_h]->m_char_name, hb::shared::owner_class::Player);
 			}
-			else ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Guard, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
+			else ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_name, 0, 0, MoveType::Guard, &tX, &tY, npc_way_point, 0, 0, spawn_side, false, false, false, false);
 
 			if (ret == false) {
 				m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_naming_value_empty(naming_value);
@@ -1246,7 +1249,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							dX = m_game->m_map_list[x]->m_heldenian_tower[i].x;
 							dY = m_game->m_map_list[x]->m_heldenian_tower[i].y;
 							side = m_game->m_map_list[x]->m_heldenian_tower[i].side;
-							int npc_config_id = m_game->find_npc_config_id(m_game->m_map_list[x]->m_heldenian_tower[i].type_id, side);
+							int npc_config_id = m_game->m_entity_manager->find_npc_config_id(m_game->m_map_list[x]->m_heldenian_tower[i].type_id, side);
 							if (npc_config_id == -1)
 							{
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
@@ -1256,7 +1259,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							std::snprintf(name, sizeof(name), "XX%d", naming_value);
 							name[0] = 95;
 							name[1] = static_cast<char>(i + 65);
-							ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, (rand() % 3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
+							ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, (rand() % 3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
 							if (ret == 0) {
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
@@ -1284,7 +1287,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							// Gate of the winner's side; with no winner (0 or -1) the Elvine gate row spawns neutral.
 							const bool has_winner = hb::server::war::is_war_side(m_game->m_last_heldenian_winner);
 							side = has_winner ? m_game->m_last_heldenian_winner : static_cast<char>(0);
-							int npc_config_id = m_game->find_npc_config_id(91, has_winner ? side : static_cast<char>(2));
+							int npc_config_id = m_game->m_entity_manager->find_npc_config_id(91, has_winner ? side : static_cast<char>(2));
 							if (npc_config_id == -1)
 							{
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
@@ -1294,7 +1297,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							std::snprintf(name, sizeof(name), "XX%d", naming_value);
 							name[0] = 95;
 							name[1] = static_cast<char>(i + 65);
-							ret = m_game->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, (rand() % 3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
+							ret = m_game->m_entity_manager->create_new_npc(npc_config_id, name, m_game->m_map_list[x]->m_name, (rand() % 3), 0, MoveType::Random, &dX, &dY, npc_waypoint_index, 0, 0, side, false, false, false, true, false);
 							if (ret == 0) {
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
@@ -1440,11 +1443,11 @@ void WarManager::remove_heldenian_npc(int npc_h)
 	m_game->m_npc_list[npc_h]->m_regen_time = 0;
 	m_game->m_map_list[m_game->m_npc_list[npc_h]->m_map_index]->m_total_alive_object--;
 
-	m_game->release_follow_mode(npc_h, hb::shared::owner_class::Npc);
+	m_game->m_entity_manager->release_follow_mode(npc_h, hb::shared::owner_class::Npc);
 	m_game->m_npc_list[npc_h]->m_target_index = 0;
 	m_game->m_npc_list[npc_h]->m_target_type = 0;
 
-	m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, Type::Dying, 0, 1, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, npc_h, hb::shared::owner_class::Npc, Type::Dying, 0, 1, 0);
 	m_game->m_map_list[m_game->m_npc_list[npc_h]->m_map_index]->clear_owner(10, npc_h, hb::shared::owner_class::Npc, m_game->m_npc_list[npc_h]->m_x, m_game->m_npc_list[npc_h]->m_y);
 	m_game->m_map_list[m_game->m_npc_list[npc_h]->m_map_index]->set_dead_owner(npc_h, hb::shared::owner_class::Npc, m_game->m_npc_list[npc_h]->m_x, m_game->m_npc_list[npc_h]->m_y);
 	m_game->m_npc_list[npc_h]->m_behavior = 4;
@@ -1647,7 +1650,7 @@ void WarManager::remove_occupy_flags(int map_index)
 			dynamic_object_index = m_game->m_map_list[map_index]->m_occupy_flag[i]->m_dynamic_object_index;
 			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) return;
 
-			m_game->send_dynamic_object_event(MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index,
+			hb::server::entity_stream::send_dynamic_object_event(*m_game, MsgType::Reject, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_map_index,
 				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_x, m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_y,
 				m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index]->m_type, dynamic_object_index);
 
@@ -1711,12 +1714,12 @@ void WarManager::energy_sphere_processor()
 
 	if (m_game->m_middleland_map_index < 0) return;
 	if (m_game->m_map_list[m_game->m_middleland_map_index] == 0) return;
-	if (m_game->dice(1, 2000) != 123) return;
+	if (hb::server::random_util::dice(1, 2000) != 123) return;
 	if (m_game->m_total_game_server_clients < 500) return;
 
 	if (m_game->m_map_list[m_game->m_middleland_map_index]->m_cur_energy_sphere_goal_point_index >= 0) return;
 
-	c_index = m_game->dice(1, m_game->m_map_list[m_game->m_middleland_map_index]->m_total_energy_sphere_creation_point);
+	c_index = hb::server::random_util::dice(1, m_game->m_map_list[m_game->m_middleland_map_index]->m_total_energy_sphere_creation_point);
 
 	if (m_game->m_map_list[m_game->m_middleland_map_index]->m_energy_sphere_creation_list[c_index].type == 0) return;
 
@@ -1732,19 +1735,19 @@ void WarManager::energy_sphere_processor()
 		cName_Internal[0] = '_';
 		cName_Internal[1] = m_game->m_middleland_map_index + 65;
 
-		int npc_config_id = m_game->find_npc_config_id(hb::shared::owner::EnergySphere, -1);
+		int npc_config_id = m_game->m_entity_manager->find_npc_config_id(hb::shared::owner::EnergySphere, -1);
 		if (npc_config_id == -1)
 		{
 			m_game->m_map_list[m_game->m_middleland_map_index]->set_naming_value_empty(naming_value);
 			return;
 		}
-		if ((m_game->create_new_npc(npc_config_id, cName_Internal, m_game->m_map_list[m_game->m_middleland_map_index]->m_name, (rand() % 5), sa, MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, false)) == false) {
+		if ((m_game->m_entity_manager->create_new_npc(npc_config_id, cName_Internal, m_game->m_map_list[m_game->m_middleland_map_index]->m_name, (rand() % 5), sa, MoveType::Random, &pX, &pY, waypoint, 0, 0, -1, false, false, false)) == false) {
 			m_game->m_map_list[m_game->m_middleland_map_index]->set_naming_value_empty(naming_value);
 			return;
 		}
 	}
 
-	temp = m_game->dice(1, m_game->m_map_list[m_game->m_middleland_map_index]->m_total_energy_sphere_goal_point);
+	temp = hb::server::random_util::dice(1, m_game->m_map_list[m_game->m_middleland_map_index]->m_total_energy_sphere_goal_point);
 	if (m_game->m_map_list[m_game->m_middleland_map_index]->m_energy_sphere_goal_list[temp].result == 0) return;
 
 	m_game->m_map_list[m_game->m_middleland_map_index]->m_cur_energy_sphere_goal_point_index = temp;
@@ -1917,7 +1920,7 @@ void WarManager::get_occupy_flag_handler(int client_h)
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
 				if (erase_req == 1) delete item;
 
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				switch (ret) {
 				case sock::Event::QueueFull:
@@ -1934,7 +1937,7 @@ void WarManager::get_occupy_flag_handler(int client_h)
 			{
 				delete item;
 
-				m_game->calc_total_weight(client_h);
+				hb::server::player_stats::calc_total_weight(*m_game, client_h);
 
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 

@@ -3,6 +3,7 @@
 #include "npc.h"
 #include <cstring>
 #include <cstdio>
+#include "entity_manager.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -41,7 +42,7 @@ bool GameCmdSpawn::execute(CGame* game, int client_h, const char* args)
 		int tX = game->m_client_list[client_h]->m_x;
 		int tY = game->m_client_list[client_h]->m_y;
 
-		if (game->create_new_npc(npc_id, unique_name, map_name, 0, 0, hb::server::npc::MoveType::Random,
+		if (game->m_entity_manager->create_new_npc(npc_id, unique_name, map_name, 0, 0, hb::server::npc::MoveType::Random,
 			&tX, &tY, nullptr, nullptr, 0, -1, false, false, false, false, true))
 		{
 			spawned++;

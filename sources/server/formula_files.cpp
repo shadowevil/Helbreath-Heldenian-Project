@@ -18,6 +18,7 @@
 #include "action/health.h"
 #include "db/world_content.h"
 #include "db/world_loaders.h"
+#include "player_stats.h"
 
 namespace hb::server
 {
@@ -217,9 +218,9 @@ bool reload_formulas(CGame& game)
 		if (game.m_client_list[i] == nullptr) continue;
 		if (!game.m_client_list[i]->m_is_init_complete) continue;
 
-		int max_hp = game.get_max_hp(i);
-		int max_mp = game.get_max_mp(i);
-		int max_sp = game.get_max_sp(i);
+		int max_hp = hb::server::player_stats::get_max_hp(game, i);
+		int max_mp = hb::server::player_stats::get_max_mp(game, i);
+		int max_sp = hb::server::player_stats::get_max_sp(game, i);
 
 		health::limit_to(game, health::player(i), max_hp);
 		if (game.m_client_list[i]->m_mp > max_mp) game.m_client_list[i]->m_mp = max_mp;

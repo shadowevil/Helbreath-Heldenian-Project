@@ -17,6 +17,12 @@
 #include "action/health.h"
 #include "special_event.h"
 #include "map.h"
+#include "random_util.h"
+#include "entity_stream.h"
+#include "misc.h"
+#include "db/content_reader.h"
+#include <cstring>
+#include "player_stats.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -250,11 +256,11 @@ int CEntityManager::create_entity(
                 case 24: // Tom
                 case 25: // William
                 case 26: // Kennedy
-                    m_npc_list[i]->m_dir = static_cast<direction>(4 + m_game->dice(1, 3) - 1);
+                    m_npc_list[i]->m_dir = static_cast<direction>(4 + hb::server::random_util::dice(1, 3) - 1);
                     break;
 
                 default:
-                    m_npc_list[i]->m_dir = static_cast<direction>(m_game->dice(1, 8));
+                    m_npc_list[i]->m_dir = static_cast<direction>(hb::server::random_util::dice(1, 8));
                     break;
                 }
                 break;
@@ -311,7 +317,7 @@ int CEntityManager::create_entity(
 
             add_to_active_list(i);
 
-            m_game->send_event_to_near_client_type_a(i, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
+            hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, i, hb::shared::owner_class::Npc, MsgType::Confirm, 0, 0, 0);
             return i; // Return entity handle (SUCCESS)
         }
 
@@ -365,8 +371,8 @@ bool CEntityManager::find_spawn_position(int map_index, char move_type,
         break;
 
     case MoveType::RandomWaypoint:
-        out_x = (short)m_map_list[map_index]->m_waypoint_list[waypoint_list[m_game->dice(1, 10) - 1]].x;
-        out_y = (short)m_map_list[map_index]->m_waypoint_list[waypoint_list[m_game->dice(1, 10) - 1]].y;
+        out_x = (short)m_map_list[map_index]->m_waypoint_list[waypoint_list[hb::server::random_util::dice(1, 10) - 1]].x;
+        out_y = (short)m_map_list[map_index]->m_waypoint_list[waypoint_list[hb::server::random_util::dice(1, 10) - 1]].y;
         break;
 
     default:
@@ -575,7 +581,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 {
 	out_skip_ranged = false;
 
-	if ((m_npc_list[npc_h]->m_magic_level > 0) && (m_game->dice(1, 2) == 1) &&
+	if ((m_npc_list[npc_h]->m_magic_level > 0) && (hb::server::random_util::dice(1, 2) == 1) &&
 		(abs(sX - dX) <= 9) && (abs(sY - dY) <= 7)) {
 		int magic_type = -1;
 		switch (m_npc_list[npc_h]->m_magic_level) {
@@ -639,7 +645,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 
 		case 7: // Barlog, Fire-Wyvern, MasterMage-Orc, LightWarBeatle, GHK, GHKABS, TK, BG
 			// Sor, Gagoyle, Demon
-			if ((m_game->m_magic_config_list[70]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 5) == 3))
+			if ((m_game->m_magic_config_list[70]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 5) == 3))
 				magic_type = 70;
 			else if (m_game->m_magic_config_list[61]->m_value_1 <= m_npc_list[npc_h]->m_mana)
 				magic_type = 61;
@@ -652,7 +658,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 			break;
 
 		case 8: // Unicorn, Centaurus
-			if ((m_game->m_magic_config_list[35]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
+			if ((m_game->m_magic_config_list[35]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 				magic_type = 35;
 			else if (m_game->m_magic_config_list[60]->m_value_1 <= m_npc_list[npc_h]->m_mana)
 				magic_type = 60;
@@ -663,7 +669,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 			break;
 
 		case 9: // Tigerworm
-			if ((m_game->m_magic_config_list[74]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
+			if ((m_game->m_magic_config_list[74]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 				magic_type = 74; // Lightning-Strike
 			break;
 
@@ -674,14 +680,14 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 			break;
 
 		case 12: // Wyvern
-			if ((m_game->m_magic_config_list[91]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
+			if ((m_game->m_magic_config_list[91]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 				magic_type = 91; // Blizzard
 			else if (m_game->m_magic_config_list[63]->m_value_1 <= m_npc_list[npc_h]->m_mana)
 				magic_type = 63; // Mass-Chill-Wind
 			break;
 
 		case 13: // Abaddon
-			if ((m_game->m_magic_config_list[96]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
+			if ((m_game->m_magic_config_list[96]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 				magic_type = 96; // Earth Shock Wave
 			else if (m_game->m_magic_config_list[81]->m_value_1 <= m_npc_list[npc_h]->m_mana)
 				magic_type = 81; // Metoer Strike
@@ -728,7 +734,7 @@ bool CEntityManager::try_magic_attack(int npc_h, int target_h, char target_type,
 	}
 
 	// Negative magic level: limited spell set (43, 37, 0)
-	if (!out_skip_ranged && (m_npc_list[npc_h]->m_magic_level < 0) && (m_game->dice(1, 2) == 1) &&
+	if (!out_skip_ranged && (m_npc_list[npc_h]->m_magic_level < 0) && (hb::server::random_util::dice(1, 2) == 1) &&
 		(abs(sX - dX) <= 9) && (abs(sY - dY) <= 7)) {
 		int magic_type = -1;
 		if (m_game->m_magic_config_list[43]->m_value_1 <= m_npc_list[npc_h]->m_mana)
@@ -792,7 +798,7 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 			switch (target_type) {
 			case hb::shared::owner_class::Player:
 				if (m_game->m_client_list[target_h] != 0) {
-					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
+					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 						npc_magic_handler(npc_h, dX, dY, 57);
 					if ((m_game->m_client_list[target_h]->m_hp > 0) &&
 						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Player, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
@@ -809,7 +815,7 @@ bool CEntityManager::try_ranged_attack(int npc_h, int target_h, char target_type
 
 			case hb::shared::owner_class::Npc:
 				if (m_npc_list[target_h] != 0) {
-					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (m_game->dice(1, 3) == 2))
+					if ((m_game->m_magic_config_list[57]->m_value_1 <= m_npc_list[npc_h]->m_mana) && (hb::server::random_util::dice(1, 3) == 2))
 						npc_magic_handler(npc_h, dX, dY, 57);
 					if ((m_npc_list[target_h]->m_hp > 0) &&
 						(m_game->m_combat_manager->check_resisting_ice_success(static_cast<direction>(-1), target_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_magic_hit_ratio / 8) == false)) {
@@ -902,7 +908,7 @@ void CEntityManager::spawn_follower_mobs(int map_index, int npc_config_id, int t
 			cName_Slave[1] = map_index + 65;
 
 			char sa = 0;
-			if (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
+			if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
 				sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
 			}
 
@@ -960,7 +966,7 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
     m_map_list[map_index]->m_total_alive_object--;
 
     m_game->m_combat_manager->remove_from_target(entity_handle, hb::shared::owner_class::Npc);
-    m_game->release_follow_mode(entity_handle, hb::shared::owner_class::Npc);
+    release_follow_mode(entity_handle, hb::shared::owner_class::Npc);
 
     entity->m_target_index = 0;
     entity->m_target_type = 0;
@@ -976,7 +982,7 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
         attacker_weapon = 1;
     }
 
-    m_game->send_event_to_near_client_type_a(entity_handle, hb::shared::owner_class::Npc, Type::Dying, damage, attacker_weapon, 0);
+    hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, entity_handle, hb::shared::owner_class::Npc, Type::Dying, damage, attacker_weapon, 0);
 
     m_map_list[map_index]->clear_owner(10, entity_handle, hb::shared::owner_class::Npc, entity->m_x, entity->m_y);
     m_map_list[map_index]->set_dead_owner(entity_handle, hb::shared::owner_class::Npc, entity->m_x, entity->m_y);
@@ -1061,7 +1067,7 @@ void CEntityManager::process_entities()
             // 3.82 values in milliseconds; subtract only when it cannot wrap (uint32_t), then floor
             static constexpr uint32_t attack_reduction_ms[7] = { 0, 100, 200, 300, 400, 600, 700 };
             static constexpr uint32_t attack_floor_ms = 600;
-            const uint32_t reduction = attack_reduction_ms[m_game->dice(1, 7) - 1];
+            const uint32_t reduction = attack_reduction_ms[hb::server::random_util::dice(1, 7) - 1];
             const uint32_t base_time = m_npc_list[i]->m_action_time;
             action_time = (base_time > reduction + attack_floor_ms) ? (base_time - reduction) : attack_floor_ms;
         }
@@ -1083,7 +1089,7 @@ void CEntityManager::process_entities()
                 if ((time - m_npc_list[i]->m_mp_up_time) > MpUpTime) {
                     m_npc_list[i]->m_mp_up_time += MpUpTime;
                     if (time - m_npc_list[i]->m_mp_up_time > MpUpTime) m_npc_list[i]->m_mp_up_time = time;
-                    m_npc_list[i]->m_mana += m_game->dice(1, (m_npc_list[i]->m_max_mana / 5));
+                    m_npc_list[i]->m_mana += hb::server::random_util::dice(1, (m_npc_list[i]->m_max_mana / 5));
 
                     if (m_npc_list[i]->m_mana > m_npc_list[i]->m_max_mana)
                         m_npc_list[i]->m_mana = m_npc_list[i]->m_max_mana;
@@ -1098,7 +1104,7 @@ void CEntityManager::process_entities()
                     // Summoned NPCs do not regenerate, but their HP is still clamped (3.82).
                     int regen = 0;
                     if (m_npc_list[i]->m_is_summoned == false) {
-                        regen = m_game->dice(1, (m_npc_list[i]->m_hp_max - m_npc_list[i]->m_hp_min) / 2 + 5);
+                        regen = hb::server::random_util::dice(1, (m_npc_list[i]->m_hp_max - m_npc_list[i]->m_hp_min) / 2 + 5);
                     }
                     health::apply_delta(*m_game, health::npc(i), regen, {}, hp_cause::regen,
                         {.max = m_npc_list[i]->m_max_hp, .floor = 1});
@@ -1216,7 +1222,7 @@ void CEntityManager::npc_behavior_move(int npc_h)
 	target_search(npc_h, &target, &target_type);
 	if (target != 0) {
 		if (m_npc_list[npc_h]->m_action_time < 1000) {
-			if (m_game->dice(1, 3) == 3) {
+			if (hb::server::random_util::dice(1, 3) == 3) {
 				m_npc_list[npc_h]->m_behavior = Behavior::Attack;
 				m_npc_list[npc_h]->m_behavior_turn_count = 0;
 				m_npc_list[npc_h]->m_target_index = target;
@@ -1233,7 +1239,7 @@ void CEntityManager::npc_behavior_move(int npc_h)
 		}
 	}
 
-	if ((m_npc_list[npc_h]->m_is_master) && (m_game->dice(1, 3) == 2)) return;
+	if ((m_npc_list[npc_h]->m_is_master) && (hb::server::random_util::dice(1, 3) == 2)) return;
 
 	if (m_npc_list[npc_h]->m_move_type == MoveType::Follow) {
 		sX = m_npc_list[npc_h]->m_x;
@@ -1265,7 +1271,7 @@ void CEntityManager::npc_behavior_move(int npc_h)
 		else distance = abs(sY - dY);
 
 		if (distance >= 3) {
-			dir = m_game->get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
+			dir = get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
 			if (dir != 0) {
 				saction::npc_move(*m_game, npc_h, dir);
 			}
@@ -1273,12 +1279,12 @@ void CEntityManager::npc_behavior_move(int npc_h)
 	}
 	else
 	{
-		dir = m_game->get_next_move_dir(m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y,
+		dir = get_next_move_dir(m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y,
 			m_npc_list[npc_h]->m_dx, m_npc_list[npc_h]->m_dy,
 			m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
 
 		if (dir == 0) {
-			if (m_game->dice(1, 10) == 3) calc_next_waypoint_destination(npc_h);
+			if (hb::server::random_util::dice(1, 10) == 3) calc_next_waypoint_destination(npc_h);
 		}
 		else {
 			saction::npc_move(*m_game, npc_h, dir);
@@ -1463,7 +1469,7 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 		return;
 	}
 
-	if ((m_npc_list[npc_h]->m_hp <= 2) && (m_game->dice(1, m_npc_list[npc_h]->m_bravery) <= 3) &&
+	if ((m_npc_list[npc_h]->m_hp <= 2) && (hb::server::random_util::dice(1, m_npc_list[npc_h]->m_bravery) <= 3) &&
 		(m_npc_list[npc_h]->m_is_perm_attack_mode == false) &&
 		(m_npc_list[npc_h]->m_action_limit != 5)) {
 
@@ -1538,7 +1544,7 @@ void CEntityManager::npc_behavior_attack(int npc_h)
 		m_npc_list[npc_h]->m_attack_count = 0;
 
 		{
-			dir = m_game->get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
+			dir = get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
 			if (dir == 0) {
 				return;
 			}
@@ -1570,7 +1576,7 @@ void CEntityManager::npc_behavior_flee(int npc_h)
 		break;
 
 	default:
-		if (m_game->dice(1, 2) == 1) npc_request_assistance(npc_h);
+		if (hb::server::random_util::dice(1, 2) == 1) npc_request_assistance(npc_h);
 		break;
 	}
 
@@ -1579,7 +1585,7 @@ void CEntityManager::npc_behavior_flee(int npc_h)
 		m_npc_list[npc_h]->m_behavior = Behavior::Move;
 		m_npc_list[npc_h]->m_tmp_error = 0;
 		if (m_npc_list[npc_h]->m_hp <= 3) {
-			int regen = m_game->dice(1, (m_npc_list[npc_h]->m_hp_max - m_npc_list[npc_h]->m_hp_min) / 2 + 5);
+			int regen = hb::server::random_util::dice(1, (m_npc_list[npc_h]->m_hp_max - m_npc_list[npc_h]->m_hp_min) / 2 + 5);
 			health::apply_delta(*m_game, health::npc(npc_h), regen, {}, hp_cause::regen, {.floor = 1});
 		}
 		return;
@@ -1606,7 +1612,7 @@ void CEntityManager::npc_behavior_flee(int npc_h)
 	dX = sX - (dX - sX);
 	dY = sY - (dY - sY);
 
-	dir = m_game->get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
+	dir = get_next_move_dir(sX, sY, dX, dY, m_npc_list[npc_h]->m_map_index, m_npc_list[npc_h]->m_turn, &m_npc_list[npc_h]->m_tmp_error);
 	if (dir != 0) {
 		saction::npc_move(*m_game, npc_h, dir);
 	}
@@ -2281,7 +2287,7 @@ void CEntityManager::npc_magic_pay_and_show(npc_cast_context& c)
 	if (m_npc_list[c.npc_h]->m_mana < 0)
 		m_npc_list[c.npc_h]->m_mana = 0;
 
-	m_game->send_magic_effect_event(m_npc_list[c.npc_h]->m_map_index,
+	hb::server::entity_stream::send_magic_effect_event(*m_game, m_npc_list[c.npc_h]->m_map_index,
 		m_npc_list[c.npc_h]->m_x, m_npc_list[c.npc_h]->m_y, c.dX, c.dY, (c.type + 100), m_npc_list[c.npc_h]->m_type);
 }
 
@@ -2348,9 +2354,9 @@ bool CEntityManager::npc_behavior_mana_collector(int npc_h)
 				switch (owner_type) {
 				case hb::shared::owner_class::Player:
 					if (m_npc_list[npc_h]->m_side == m_game->m_client_list[owner_h]->m_side) {
-						max_mp = m_game->get_max_mp(owner_h);
+						max_mp = hb::server::player_stats::get_max_mp(*m_game, owner_h);
 						if (m_game->m_client_list[owner_h]->m_mp < max_mp) {
-							total = m_game->dice(1, (m_game->m_client_list[owner_h]->m_mag + m_game->m_client_list[owner_h]->m_angelic_mag));
+							total = hb::server::random_util::dice(1, (m_game->m_client_list[owner_h]->m_mag + m_game->m_client_list[owner_h]->m_angelic_mag));
 							if (m_game->m_client_list[owner_h]->m_add_mp != 0) {
 								v2 = (double)total;
 								v3 = (double)m_game->m_client_list[owner_h]->m_add_mp;
@@ -2575,7 +2581,7 @@ void CEntityManager::delete_npc_internal(int npc_h)
 
 	time = GameClock::GetTimeMS();
 
-	m_game->send_event_to_near_client_type_a(npc_h, hb::shared::owner_class::Npc, MsgType::Reject, 0, 0, 0);
+	hb::server::entity_stream::send_event_to_near_client_type_a(*m_game, npc_h, hb::shared::owner_class::Npc, MsgType::Reject, 0, 0, 0);
 	m_map_list[m_npc_list[npc_h]->m_map_index]->clear_owner(11, npc_h, hb::shared::owner_class::Npc, m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y);
 
 	std::memset(tmp, 0, sizeof(tmp));
@@ -2648,7 +2654,7 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 	uint32_t goldChance = ApplyDropMultiplier(BASE_GOLD_DROP_CHANCE, m_game->m_gold_drop_rate);
 
 	bool droppedGold = false;
-	if (m_game->dice(1, 10000) <= goldChance) {
+	if (hb::server::random_util::dice(1, 10000) <= goldChance) {
 		int minGold = static_cast<int>(m_npc_list[npc_h]->m_gold_dice_min);
 		int maxGold = static_cast<int>(m_npc_list[npc_h]->m_gold_dice_max);
 		if (minGold < 0) minGold = 0;
@@ -2656,7 +2662,7 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 		if (maxGold > 0) {
 			int amount = minGold;
 			if (maxGold > minGold) {
-				amount = m_game->dice(1, (maxGold - minGold)) + minGold;
+				amount = hb::server::random_util::dice(1, (maxGold - minGold)) + minGold;
 			}
 			if (amount > 0) {
 				if ((attacker_type == hb::shared::owner_class::Player) &&
@@ -2672,7 +2678,7 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 	}
 
 	if (!droppedGold && table != nullptr) {
-		if (m_game->dice(1, 10000) <= primaryChance) {
+		if (hb::server::random_util::dice(1, 10000) <= primaryChance) {
 			int min_count = 1;
 			int max_count = 1;
 			int item_id = roll_drop_table_item(table, 1, min_count, max_count);
@@ -2699,7 +2705,7 @@ void CEntityManager::npc_dead_item_generator(int npc_h, short attacker_h, char a
 		if (effectiveSecondary > 10000.0) effectiveSecondary = 10000.0;
 		if (effectiveSecondary < 0.0) effectiveSecondary = 0.0;
 
-		if (m_game->dice(1, 10000) <= static_cast<uint32_t>(effectiveSecondary)) {
+		if (hb::server::random_util::dice(1, 10000) <= static_cast<uint32_t>(effectiveSecondary)) {
 			int min_count = 1;
 			int max_count = 1;
 			int item_id = roll_drop_table_item(table, 2, min_count, max_count);
@@ -2720,7 +2726,7 @@ int CEntityManager::roll_drop_table_item(const DropTable* table, int tier, int& 
 	if (tier < 1 || tier > 2) return 0;
 	int total = table->total_weight[tier];
 	if (total <= 0) return 0;
-	int roll = m_game->dice(1, total);
+	int roll = hb::server::random_util::dice(1, total);
 	int cumulative = 0;
 	for (const auto& entry : table->tierEntries[tier]) {
 		cumulative += entry.weight;
@@ -2755,13 +2761,13 @@ bool CEntityManager::spawn_npc_drop_item(int npc_h, int item_id, int min_count, 
 		}
 		count = static_cast<uint32_t>(max_count);
 		if (max_count > min_count) {
-			count = static_cast<uint32_t>(m_game->dice(1, (max_count - min_count)) + min_count);
+			count = static_cast<uint32_t>(hb::server::random_util::dice(1, (max_count - min_count)) + min_count);
 		}
 	} else {
 		if (min_count <= 0) min_count = 1;
 		count = static_cast<uint32_t>(max_count);
 		if (max_count > min_count) {
-			count = static_cast<uint32_t>(m_game->dice(1, (max_count - min_count)) + min_count);
+			count = static_cast<uint32_t>(hb::server::random_util::dice(1, (max_count - min_count)) + min_count);
 		}
 	}
 	if (count == 0) {
@@ -2771,11 +2777,11 @@ bool CEntityManager::spawn_npc_drop_item(int npc_h, int item_id, int min_count, 
 	item->m_instance.count = count;
 	m_game->m_item_manager->generate_item_attributes(item);
 	item->set_touch_effect_type(TouchEffectType::ID);
-	item->m_instance.touch_effect_value1 = static_cast<short>(m_game->dice(1, 100000));
-	item->m_instance.touch_effect_value2 = static_cast<short>(m_game->dice(1, 100000));
+	item->m_instance.touch_effect_value1 = static_cast<short>(hb::server::random_util::dice(1, 100000));
+	item->m_instance.touch_effect_value2 = static_cast<short>(hb::server::random_util::dice(1, 100000));
 	item->m_instance.touch_effect_value3 = (short)GameClock::GetTimeMS();
 	m_map_list[m_npc_list[npc_h]->m_map_index]->set_item(m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, item);
-	m_game->send_ground_item_event(CommonEvent::ItemDrop, m_npc_list[npc_h]->m_map_index,
+	hb::server::entity_stream::send_ground_item_event(*m_game, CommonEvent::ItemDrop, m_npc_list[npc_h]->m_map_index,
 		m_npc_list[npc_h]->m_x, m_npc_list[npc_h]->m_y, item);
 	m_game->m_item_manager->item_log(ItemLogAction::NewGenDrop, 0, m_npc_list[npc_h]->m_npc_name, item);
 	return true;
@@ -2842,7 +2848,7 @@ bool CEntityManager::init_entity_attributes(CNpc* npc, int npc_config_id, short 
     if (m_game == nullptr)
         return false;
 
-    return m_game->init_npc_attr(npc, npc_config_id, sClass, sa);
+    return init_npc_attr(npc, npc_config_id, sClass, sa);
 }
 
 int CEntityManager::get_free_entity_slot() const
@@ -2947,7 +2953,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				firm_berserk = false;
 				is_special_event = false;
-				result = m_game->dice(1,100);
+				result = hb::server::random_util::dice(1,100);
 				switch (m_map_list[i]->m_random_mob_generator_level) {
 
 				case 1: // arefarm, elvfarm, aresden, elvine
@@ -2980,7 +2986,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 3:
 					if ((result >= 1) && (result < 20)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 3;  break;
 				case 2: result = 4;  break;
 						}
@@ -2989,14 +2995,14 @@ void CEntityManager::process_random_spawns(int map_index)
 						result = 30;
 					}
 					else if ((result >= 25) && (result < 50)) {
-						switch (m_game->dice(1,3)) {	
+						switch (hb::server::random_util::dice(1,3)) {	
 				case 1: result = 5;  break;
 				case 2: result = 6;  break;
 				case 3:	result = 7;  break;
 						}
 					}
 					else if ((result >= 50) && (result < 75)) {
-						switch (m_game->dice(1,7)) {
+						switch (hb::server::random_util::dice(1,7)) {
 				case 1:
 				case 2:	result = 8;  break;
 				case 3:	result = 11; break;
@@ -3007,7 +3013,7 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 75) && (result <= 100)) {
-						switch (m_game->dice(1,5)) {	
+						switch (hb::server::random_util::dice(1,5)) {	
 				case 1:
 				case 2: result = 9;  break;
 				case 3:	result = 13; break;
@@ -3019,19 +3025,19 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 4:
 					if ((result >= 1) && (result < 50)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1:	result = 2;  break;
 				case 2: result = 10; break;
 						}
 					}
 					else if ((result >= 50) && (result < 80)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 8;  break;
 				case 2: result = 11; break;
 						}
 					}
 					else if ((result >= 80) && (result <= 100)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 14; break;
 				case 2:	result = 9;  break;
 						}
@@ -3040,7 +3046,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 5:
 					if ((result >= 1) && (result < 30)) {
-						switch (m_game->dice(1,5)) {
+						switch (hb::server::random_util::dice(1,5)) {
 				case 1:
 				case 2: 
 				case 3:
@@ -3049,26 +3055,26 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 30) && (result < 60)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 3;  break;
 				case 2: result = 4;  break;
 						}
 					}
 					else if ((result >= 60) && (result < 80)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 5;  break;
 				case 2: result = 7;  break;
 						}
 					}
 					else if ((result >= 80) && (result < 95)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1:
 				case 2: result = 8;  break;
 				case 3:	result = 11; break;
 						}
 					}
 					else if ((result >= 95) && (result <= 100)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1: result = 11; break;
 				case 2: result = 14; break;
 				case 3: result = 9;  break;
@@ -3078,7 +3084,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 6: // huntzone3, huntzone4
 					if ((result >= 1) && (result < 60)) {
-						switch (m_game->dice(1,4)) {
+						switch (hb::server::random_util::dice(1,4)) {
 				case 1: result = 5;  break; // Skeleton
 				case 2:	result = 6;  break; // Orc-Mage
 				case 3: result = 12; break; // Cyclops
@@ -3086,7 +3092,7 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 60) && (result < 90)) {
-						switch (m_game->dice(1,5)) {
+						switch (hb::server::random_util::dice(1,5)) {
 				case 1:
 				case 2: result = 8;  break; // Stone-Golem
 				case 3:	result = 11; break; // Troll
@@ -3095,7 +3101,7 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 90) && (result <= 100)) {
-						switch (m_game->dice(1,9)) {
+						switch (hb::server::random_util::dice(1,9)) {
 				case 1:	result = 26; break;
 				case 2:	result = 9;  break;
 				case 3: result = 13; break;
@@ -3110,7 +3116,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 7: // areuni, elvuni
 					if ((result >= 1) && (result < 50)) {
-						switch (m_game->dice(1,5)) {
+						switch (hb::server::random_util::dice(1,5)) {
 						case 1: result = 3;  break; // Orc
 						case 2: result = 6;  break; // Orc-Mage
 						case 3: result = 10; break; // Amphis
@@ -3119,7 +3125,7 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 50) && (result < 85)) {
-						switch (m_game->dice(1,4)) {
+						switch (hb::server::random_util::dice(1,4)) {
 						case 1: result = 50; break; // Giant-Tree
 						case 2: 
 						case 3: result = 6;  break; // Orc-Mage
@@ -3127,11 +3133,11 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 85) && (result <= 100)) {
-						switch (m_game->dice(1,4)) {
+						switch (hb::server::random_util::dice(1,4)) {
 				case 1: result = 12;  break; // Troll
 				case 2:
 				case 3:
-					if (m_game->dice(1,100) < 3) 
+					if (hb::server::random_util::dice(1,100) < 3) 
 						result = 17; // Unicorn
 					else result = 12; // Troll
 					break;
@@ -3142,13 +3148,13 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 8:
 					if ((result >= 1) && (result < 70)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 						case 1:	result = 4;  break;
 						case 2: result = 5;  break;
 						}
 					}
 					else if ((result >= 70) && (result < 95)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 						case 1: result = 8;  break;
 						case 2: result = 11; break;
 						}
@@ -3160,20 +3166,20 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 9:
 					if ((result >= 1) && (result < 70)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1:	result = 4;  break;
 				case 2: result = 5;  break;
 						}
 					}
 					else if ((result >= 70) && (result < 95)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1: result = 8;  break;
 				case 2: result = 9;  break;
 				case 3: result = 13; break;
 						}
 					}
 					else if ((result >= 95) && (result <= 100)) {
-						switch (m_game->dice(1,6)) {
+						switch (hb::server::random_util::dice(1,6)) {
 				case 1: 
 				case 2: 
 				case 3: result = 9;  break;
@@ -3183,37 +3189,37 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 
-					if ((m_game->dice(1,3) == 1) && (result != 16)) firm_berserk = true;
+					if ((hb::server::random_util::dice(1,3) == 1) && (result != 16)) firm_berserk = true;
 					break;
 
 				case 10:
 					if ((result >= 1) && (result < 70)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1:	result = 9; break;
 				case 2: result = 5; break;
 				case 3: result = 8; break;
 						}
 					}
 					else if ((result >= 70) && (result < 95)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1:
 				case 2:	result = 13; break;
 				case 3: result = 14; break;
 						}
 					}
 					else if ((result >= 95) && (result <= 100)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1:
 				case 2: result = 14; break;
 				case 3: result = 15; break;
 						}
 					}
-					if ((m_game->dice(1,3) == 1) && (result != 16)) firm_berserk = true;
+					if ((hb::server::random_util::dice(1,3) == 1) && (result != 16)) firm_berserk = true;
 					break;
 
 				case 11:
 					if ((result >= 1) && (result < 30)) {
-						switch (m_game->dice(1,5)) {
+						switch (hb::server::random_util::dice(1,5)) {
 				case 1:
 				case 2: 
 				case 3:
@@ -3222,26 +3228,26 @@ void CEntityManager::process_random_spawns(int map_index)
 						}
 					}
 					else if ((result >= 30) && (result < 60)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 3; break;
 				case 2: result = 4; break;
 						}
 					}
 					else if ((result >= 60) && (result < 80)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 5; break;
 				case 2: result = 7; break;
 						}
 					}
 					else if ((result >= 80) && (result < 95)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1:
 				case 2: result = 10;  break;
 				case 3:	result = 11; break;
 						}
 					}
 					else if ((result >= 95) && (result <= 100)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1: result = 11; break;
 				case 2: result = 7; break;
 				case 3: result = 8; break;
@@ -3251,20 +3257,20 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 12:
 					if ((result >= 1) && (result < 50)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1:	result = 1 ; break;
 				case 2: result = 2 ; break;
 				case 3: result = 10; break;
 						}
 					}
 					else if ((result >= 50) && (result < 85)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 				case 1: result = 5; break;
 				case 2: result = 4; break;
 						}
 					}
 					else if ((result >= 85) && (result <= 100)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 				case 1: result = 8; break;
 				case 2: result = 11; break;
 				case 3: result = 26; break;
@@ -3276,25 +3282,25 @@ void CEntityManager::process_random_spawns(int map_index)
 					if ((result >= 1) && (result < 15)) {
 						result = 4;
 						firm_berserk = true;
-						total_mob = 4 - (m_game->dice(1,2) - 1);
+						total_mob = 4 - (hb::server::random_util::dice(1,2) - 1);
 						break;
 					}
 					else if ((result >= 15) && (result < 40)) {
 						result = 14;
 						firm_berserk = true;
-						total_mob = 4 - (m_game->dice(1,2) - 1);
+						total_mob = 4 - (hb::server::random_util::dice(1,2) - 1);
 						break;
 					}
 					else if ((result >= 40) && (result < 60)) {
 						result = 9;
 						firm_berserk = true;
-						total_mob = 4 - (m_game->dice(1,2) - 1);
+						total_mob = 4 - (hb::server::random_util::dice(1,2) - 1);
 						break;
 					}						
 					else if ((result >= 60) && (result < 75)) {
 						result = 13;
 						firm_berserk = true;
-						total_mob = 4 - (m_game->dice(1,2) - 1);
+						total_mob = 4 - (hb::server::random_util::dice(1,2) - 1);
 						break;
 					}
 					else if ((result >= 75) && (result < 95)) {
@@ -3315,7 +3321,7 @@ void CEntityManager::process_random_spawns(int map_index)
 					else if ((result >= 50) && (result < 70)) {
 						result = 22; // Beholder
 						firm_berserk = true;
-						total_mob = 4 - (m_game->dice(1,2) - 1);
+						total_mob = 4 - (hb::server::random_util::dice(1,2) - 1);
 					}
 					else if ((result >= 70) && (result < 90)) {
 						result = 32; // DireBoar
@@ -3344,7 +3350,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 16: // 2ndmiddle, huntzone1, huntzone2, 
 					if ((result >= 1) && (result < 40)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 						case 1:	result = 7;  break; // Scorpion
 						case 2: result = 2;  break; // Giant-Ant
 						case 3: result = 10; break; // Amphis
@@ -3354,13 +3360,13 @@ void CEntityManager::process_random_spawns(int map_index)
 						result = 30; // Rudolph
 					}
 					else if ((result >= 50) && (result < 85)) {
-						switch (m_game->dice(1,2)) {
+						switch (hb::server::random_util::dice(1,2)) {
 						case 1: result = 5;  break; // Skeleton
 						case 2: result = 4;  break; // Zombie
 						}
 					}
 					else if ((result >= 85) && (result <= 100)) {
-						switch (m_game->dice(1,3)) {
+						switch (hb::server::random_util::dice(1,3)) {
 						case 1: result = 8;  break; // Stone-Golem
 						case 2: result = 11; break; // Clay-Golem
 						case 3: result = 7;  break; // Scorpion
@@ -3370,7 +3376,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 				case 17:
 					if ((result >= 1) && (result < 30)) {
-						switch (m_game->dice(1,4)) {
+						switch (hb::server::random_util::dice(1,4)) {
 						case 1:	result = 22;  break; // Giant-Frog
 						case 2: result = 8;   break; // Stone-Golem
 						case 3: result = 24;  break; // Rabbit
@@ -3385,7 +3391,7 @@ void CEntityManager::process_random_spawns(int map_index)
 					}
 					else if ((result >= 70) && (result < 90)) {
 						result = 31;
-						if (m_game->dice(1,5) == 1) {
+						if (hb::server::random_util::dice(1,5) == 1) {
 							firm_berserk = true;
 						}
 					}
@@ -3502,7 +3508,7 @@ void CEntityManager::process_random_spawns(int map_index)
 				pX = 0;
 				pY = 0;
 
-				if ((m_game->m_is_special_event_time ) && (m_game->dice(1,10) == 3)) is_special_event = true;
+				if ((m_game->m_is_special_event_time ) && (hb::server::random_util::dice(1,10) == 3)) is_special_event = true;
 
 				if (is_special_event ) {
 					switch (m_game->m_special_event_type) {
@@ -3516,7 +3522,7 @@ void CEntityManager::process_random_spawns(int map_index)
 
 							if (m_game->m_is_crusade_mode ) {
 								if (strcmp(m_map_list[i]->m_name, "aresden") == 0)
-									switch(m_game->dice(1,6)) {
+									switch(hb::server::random_util::dice(1,6)) {
 									case 1: result = 20; break;
 									case 2: result = 53; break;
 									case 3: result = 55; break;
@@ -3525,7 +3531,7 @@ void CEntityManager::process_random_spawns(int map_index)
 									case 6: result = 61; break;
 								}
 								else if (strcmp(m_map_list[i]->m_name, "elvine") == 0)
-									switch(m_game->dice(1,6)) {
+									switch(hb::server::random_util::dice(1,6)) {
 									case 1: result = 19; break;
 									case 2: result = 52; break;
 									case 3: result = 54; break;
@@ -3538,13 +3544,13 @@ void CEntityManager::process_random_spawns(int map_index)
 						break;
 
 					case 2:
-						if (m_game->dice(1,3) == 2) {
+						if (hb::server::random_util::dice(1,3) == 2) {
 							if ((memcmp(m_map_list[i]->m_location_name, "aresden", 7)   == 0) ||
 								(memcmp(m_map_list[i]->m_location_name, "middled1n", 9) == 0) ||
 								(memcmp(m_map_list[i]->m_location_name, "arefarm", 7) == 0) ||
 								(memcmp(m_map_list[i]->m_location_name, "elvfarm", 7) == 0) ||
 								(memcmp(m_map_list[i]->m_location_name, "elvine", 6)    == 0)) {
-									if (m_game->dice(1,30) == 5) 
+									if (hb::server::random_util::dice(1,30) == 5) 
 										result = 16;
 									else result = 5;
 								}
@@ -3643,7 +3649,7 @@ void CEntityManager::process_random_spawns(int map_index)
 				}
 
 				char sa = 0;
-				if (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
+				if (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(prob_sa)) {
 					sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
 				}
 
@@ -3656,7 +3662,7 @@ void CEntityManager::process_random_spawns(int map_index)
 			}
 
 			if (mob_dice_sides > 0)
-				total_mob = m_game->dice(1, mob_dice_sides) - 1;
+				total_mob = hb::server::random_util::dice(1, mob_dice_sides) - 1;
 			else if (mob_dice_sides < 0)
 				total_mob = -mob_dice_sides;
 
@@ -3696,7 +3702,7 @@ void CEntityManager::process_random_spawns(int map_index)
 				case 30:
 				case 31:
 				case 32:
-					if (m_game->dice(1,5) == 1) total_mob = 0;
+					if (hb::server::random_util::dice(1,5) == 1) total_mob = 0;
 					break;
 
 				case 33:
@@ -3715,7 +3721,7 @@ void CEntityManager::process_random_spawns(int map_index)
 				case 47:
 				case 48:
 				case 49:
-					if (m_game->dice(1,5) != 1) total_mob = 0;
+					if (hb::server::random_util::dice(1,5) != 1) total_mob = 0;
 					break;
 				}
 			}
@@ -3775,7 +3781,7 @@ void CEntityManager::process_spot_spawns(int map_index)
             continue;
         }
 
-        if (m_game->dice(1, 3) != 2) continue;
+        if (hb::server::random_util::dice(1, 3) != 2) continue;
 
         naming_value = m_map_list[map_index]->get_empty_naming_value();
         if (naming_value == -1) continue;
@@ -3790,7 +3796,7 @@ void CEntityManager::process_spot_spawns(int map_index)
         cName_Master[1] = map_index + 65;
 
         sa = 0;
-        if (prob_sa > 0 && (m_game->dice(1, 100) <= static_cast<uint32_t>(prob_sa))) {
+        if (prob_sa > 0 && (hb::server::random_util::dice(1, 100) <= static_cast<uint32_t>(prob_sa))) {
             sa = hb::server::special_event::get_special_ability(*m_game, kind_sa);
         }
 
@@ -3846,4 +3852,361 @@ uint32_t CEntityManager::generate_entity_guid()
         m_next_guid = 1;
 
     return guid;
+}
+
+int CEntityManager::create_new_npc(int npc_config_id, char* name, char* map_name, short sClass, char sa, char move_type, int* offset_x, int* offset_y, char* waypoint_list, hb::shared::geometry::GameRectangle* area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned, bool firm_berserk, bool is_master, bool bypass_mob_limit)
+{
+	if (m_game->m_entity_manager == 0)
+		return false;
+
+	return (m_game->m_entity_manager->create_entity(
+		npc_config_id, name, map_name, sClass, sa, move_type,
+		offset_x, offset_y, waypoint_list, area, spot_mob_index, change_side,
+		hide_gen_mode, is_summoned, firm_berserk, is_master, bypass_mob_limit) > 0);
+}
+
+int CEntityManager::spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index)
+{
+	if (!db || m_game->m_map_list[map_index] == nullptr)
+		return 0;
+
+	const char* sql =
+		"SELECT npc_config_id, move_type, waypoint_list, name_prefix"
+		" FROM map_npcs WHERE map_name = ? COLLATE NOCASE;";
+
+	auto stmt = db.prepare(sql);
+	if (!stmt) {
+		return 0;
+	}
+
+	stmt->bind_text(1, m_game->m_map_list[map_index]->m_name);
+
+	int npcCount = 0;
+	char npc_waypoint_index[12];
+	char name_prefix;
+	char npc_move_type;
+	char name[8];
+	int naming_value;
+
+	while (stmt->step()) {
+		int npc_config_id = stmt->column_int(0);
+		if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes || m_game->m_npc_config_list[npc_config_id] == nullptr) {
+			hb::logger::log("Invalid npc_config_id {} in map_npcs for map {}", npc_config_id, m_game->m_map_list[map_index]->m_name);
+			continue;
+		}
+
+		npc_move_type = static_cast<char>(stmt->column_int(1));
+
+		std::memset(npc_waypoint_index, 0, sizeof(npc_waypoint_index));
+		const char* waypointList = reinterpret_cast<const char*>(stmt->column_text(2));
+		if (waypointList != nullptr && strlen(waypointList) > 0) {
+			char waypointCopy[64];
+			std::snprintf(waypointCopy, sizeof(waypointCopy), "%s", waypointList);
+
+			char* token = strtok(waypointCopy, ",");
+			int wpIndex = 0;
+			while (token != nullptr && wpIndex < 10) {
+				npc_waypoint_index[wpIndex] = static_cast<char>(atoi(token));
+				token = strtok(nullptr, ",");
+				wpIndex++;
+			}
+		}
+
+		const char* prefix = reinterpret_cast<const char*>(stmt->column_text(3));
+		name_prefix = (prefix != nullptr && strlen(prefix) > 0) ? prefix[0] : '_';
+
+		naming_value = m_game->m_map_list[map_index]->get_empty_naming_value();
+		if (naming_value == -1) {
+			continue;
+		}
+
+		std::memset(name, 0, sizeof(name));
+		std::snprintf(name, sizeof(name), "XX%d", naming_value);
+		name[0] = name_prefix;
+		name[1] = static_cast<char>(map_index + 65);
+
+		if (create_new_npc(npc_config_id, name, m_game->m_map_list[map_index]->m_name, 0, 0, npc_move_type, 0, 0, npc_waypoint_index, 0, 0, -1, false) == false) {
+			m_game->m_map_list[map_index]->set_naming_value_empty(naming_value);
+			hb::logger::warn("- Failed to spawn static NPC (config_id={}) for map: {}", npc_config_id, m_game->m_map_list[map_index]->m_name);
+		}
+		else {
+			npcCount++;
+		}
+	}
+
+	stmt.reset();
+
+	return npcCount;
+}
+
+void CEntityManager::npc_process()
+{
+	if (m_game->m_entity_manager == nullptr)
+		return;
+
+	// Run the NPC pass only on 300 ms boundaries, as 3.82 did; int32 diff is wrap-safe
+	const uint32_t now = GameClock::GetTimeMS();
+	if (static_cast<int32_t>(now - m_game->m_next_npc_process_time) < 0)
+		return;
+
+	constexpr uint32_t interval = hb::server::config::npc_process_interval_ms;
+	m_game->m_next_npc_process_time += interval;
+	// After a stall, resume from now instead of replaying missed passes
+	if (static_cast<int32_t>(now - m_game->m_next_npc_process_time) >= 0)
+		m_game->m_next_npc_process_time = now + interval;
+
+	m_game->m_entity_manager->process_entities();
+}
+
+direction CEntityManager::get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int* error_acc)
+{
+	direction dir, tmp_dir;
+	int   aX, aY, dX, dY;
+	int   res_x, res_y;
+
+	if ((sX == dstX) && (sY == dstY)) return direction{};
+
+	dX = sX;
+	dY = sY;
+
+	if ((abs(dX - dstX) <= 1) && (abs(dY - dstY) <= 1)) {
+		res_x = dstX;
+		res_y = dstY;
+	}
+	else CMisc::GetPoint(dX, dY, dstX, dstY, &res_x, &res_y, error_acc);
+
+	dir = CMisc::get_next_move_dir(dX, dY, res_x, res_y);
+
+	if (turn == 0)
+		for(int i = dir; i <= dir + 7; i++) {
+			tmp_dir = static_cast<direction>(i);
+			if (tmp_dir > 8) tmp_dir = static_cast<direction>(tmp_dir - 8);
+			aX = _tmp_cTmpDirX[tmp_dir];
+			aY = _tmp_cTmpDirY[tmp_dir];
+			if (m_game->m_map_list[map_index]->get_moveable(dX + aX, dY + aY)) return tmp_dir;
+		}
+
+	if (turn == 1)
+		for(int i = dir; i >= dir - 7; i--) {
+			tmp_dir = static_cast<direction>(i);
+			if (tmp_dir < 1) tmp_dir = static_cast<direction>(tmp_dir + 8);
+			aX = _tmp_cTmpDirX[tmp_dir];
+			aY = _tmp_cTmpDirY[tmp_dir];
+			if (m_game->m_map_list[map_index]->get_moveable(dX + aX, dY + aY)) return tmp_dir;
+		}
+
+	return direction{};
+}
+
+/// <summary>Returns the npc_id of the one config row with this npc_type (and this side, unless side is -1).</summary>
+/// <tags>war, npc</tags>
+/// <remarks>No row, or more than one, returns -1 with a warning.</remarks>
+int CEntityManager::find_npc_config_id(short npc_type, char side) const
+{
+	int found = -1;
+	int matches = 0;
+	for (int i = 0; i < MaxNpcTypes; i++)
+	{
+		const CNpc* config = m_game->m_npc_config_list[i];
+		if (config == nullptr) continue;
+		if (config->m_type != npc_type) continue;
+		if (side != -1 && config->m_side != side) continue;
+		if (matches == 0) found = i;
+		matches++;
+	}
+	if (matches != 1)
+	{
+		hb::logger::warn("NPC config lookup: type {} side {} matched {} rows, expected 1", static_cast<int>(npc_type), static_cast<int>(side), matches);
+		return -1;
+	}
+	return found;
+}
+
+bool CEntityManager::init_npc_attr(class CNpc* npc, int npc_config_id, short sClass, char sa)
+{
+	int temp;
+	double v1, v2, v3;
+
+	if (npc_config_id < 0 || npc_config_id >= MaxNpcTypes || m_game->m_npc_config_list[npc_config_id] == 0) {
+		return false;
+	}
+
+	{
+		int config_idx = npc_config_id;
+				npc->m_npc_config_id = static_cast<short>(npc_config_id);
+
+				std::memset(npc->m_npc_name, 0, sizeof(npc->m_npc_name));
+				memcpy(npc->m_npc_name, m_game->m_npc_config_list[config_idx]->m_npc_name, hb::shared::limits::NpcNameLen - 1);
+
+				npc->m_type = m_game->m_npc_config_list[config_idx]->m_type;
+
+				int hp_range = m_game->m_npc_config_list[config_idx]->m_hp_max - m_game->m_npc_config_list[config_idx]->m_hp_min;
+				if (hp_range > 0)
+					npc->m_hp = hb::server::random_util::dice(1, hp_range) + m_game->m_npc_config_list[config_idx]->m_hp_min;
+				else
+					npc->m_hp = m_game->m_npc_config_list[config_idx]->m_hp_min;
+				if (npc->m_hp <= 0) npc->m_hp = 1;
+
+				npc->m_max_hp = npc->m_hp;
+
+				npc->m_exp_dice_min = m_game->m_npc_config_list[config_idx]->m_exp_dice_min;
+				npc->m_exp_dice_max = m_game->m_npc_config_list[config_idx]->m_exp_dice_max;
+				npc->m_gold_dice_min = m_game->m_npc_config_list[config_idx]->m_gold_dice_min;
+				npc->m_gold_dice_max = m_game->m_npc_config_list[config_idx]->m_gold_dice_max;
+				npc->m_drop_table_id = m_game->m_npc_config_list[config_idx]->m_drop_table_id;
+				npc->m_exp = (hb::server::random_util::dice(1, (m_game->m_npc_config_list[config_idx]->m_exp_dice_max - m_game->m_npc_config_list[config_idx]->m_exp_dice_min)) + m_game->m_npc_config_list[config_idx]->m_exp_dice_min);
+
+				npc->m_hp_min = m_game->m_npc_config_list[config_idx]->m_hp_min;
+				npc->m_hp_max = m_game->m_npc_config_list[config_idx]->m_hp_max;
+				npc->m_hold_resist = m_game->m_npc_config_list[config_idx]->m_hold_resist;
+				npc->m_defense_ratio = m_game->m_npc_config_list[config_idx]->m_defense_ratio;
+				npc->m_hit_ratio = m_game->m_npc_config_list[config_idx]->m_hit_ratio;
+				npc->m_min_bravery = m_game->m_npc_config_list[config_idx]->m_min_bravery;
+				npc->m_min_damage = m_game->m_npc_config_list[config_idx]->m_min_damage;
+				npc->m_max_damage = m_game->m_npc_config_list[config_idx]->m_max_damage;
+				npc->m_size = m_game->m_npc_config_list[config_idx]->m_size;
+				npc->m_side = m_game->m_npc_config_list[config_idx]->m_side;
+				npc->m_action_limit = m_game->m_npc_config_list[config_idx]->m_action_limit;
+				npc->m_action_time = m_game->m_npc_config_list[config_idx]->m_action_time;
+				npc->m_regen_time = m_game->m_npc_config_list[config_idx]->m_regen_time;
+				npc->m_resist_magic = m_game->m_npc_config_list[config_idx]->m_resist_magic;
+				npc->m_magic_level = m_game->m_npc_config_list[config_idx]->m_magic_level;
+				npc->m_max_mana = m_game->m_npc_config_list[config_idx]->m_max_mana; // v1.4
+				npc->m_mana = m_game->m_npc_config_list[config_idx]->m_max_mana;
+				npc->m_chat_msg_presence = m_game->m_npc_config_list[config_idx]->m_chat_msg_presence;
+				npc->m_day_of_week_limit = m_game->m_npc_config_list[config_idx]->m_day_of_week_limit;
+				npc->m_target_search_range = m_game->m_npc_config_list[config_idx]->m_target_search_range;
+
+				switch (sClass) {
+				case 43:
+				case 44:
+				case 45:
+				case 46:
+				case 47:
+					npc->m_attack_strategy = AttackAI::Normal;
+					break;
+
+				default:
+					npc->m_attack_strategy = hb::server::random_util::dice(1, 10);
+					break;
+				}
+
+				npc->m_ai_level = hb::server::random_util::dice(1, 3);
+				npc->m_abs_damage = m_game->m_npc_config_list[config_idx]->m_abs_damage;
+				npc->m_magic_hit_ratio = m_game->m_npc_config_list[config_idx]->m_magic_hit_ratio;
+				npc->m_attack_range = m_game->m_npc_config_list[config_idx]->m_attack_range;
+				npc->m_special_ability = sa;
+				npc->m_build_count = m_game->m_npc_config_list[config_idx]->m_min_bravery;
+
+				switch (npc->m_special_ability) {
+				case 1:
+					v2 = (double)npc->m_exp;
+					v3 = 25.0f / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+
+				case 2:
+					v2 = (double)npc->m_exp;
+					v3 = 30.0f / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+
+				case 3: // Absorbing Physical Damage
+					if (npc->m_abs_damage > 0) {
+						npc->m_special_ability = 0;
+						sa = 0;
+					}
+					else {
+						temp = 20 + hb::server::random_util::dice(1, 60);
+						npc->m_abs_damage -= temp;
+						if (npc->m_abs_damage < -90) npc->m_abs_damage = -90;
+					}
+
+					v2 = (double)npc->m_exp;
+					v3 = (double)abs(npc->m_abs_damage) / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+
+				case 4: // Absorbing Magical Damage
+					if (npc->m_abs_damage < 0) {
+						npc->m_special_ability = 0;
+						sa = 0;
+					}
+					else {
+						temp = 20 + hb::server::random_util::dice(1, 60);
+						npc->m_abs_damage += temp;
+						if (npc->m_abs_damage > 90) npc->m_abs_damage = 90;
+					}
+
+					v2 = (double)npc->m_exp;
+					v3 = (double)(npc->m_abs_damage) / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+
+				case 5:
+					v2 = (double)npc->m_exp;
+					v3 = 15.0f / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+
+				case 6:
+				case 7:
+					v2 = (double)npc->m_exp;
+					v3 = 20.0f / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+
+				case 8:
+					v2 = (double)npc->m_exp;
+					v3 = 25.0f / 100.0f;
+					v1 = v2 * v3;
+					npc->m_exp += (uint32_t)v1;
+					break;
+				}
+
+				npc->m_no_die_remain_exp = (npc->m_exp) - (npc->m_exp / 3);
+
+				npc->m_status.angel_percent = static_cast<uint8_t>(sa);
+
+				npc->m_status.attack_delay = static_cast<uint8_t>(sClass);
+
+		return true;
+	}
+}
+
+void CEntityManager::release_follow_mode(short owner_h, char owner_type)
+{
+	
+
+	for(int i = 0; i < MaxNpcs; i++)
+		if ((i != owner_h) && (m_game->m_npc_list[i] != 0)) {
+			if ((m_game->m_npc_list[i]->m_move_type == MoveType::Follow) &&
+				(m_game->m_npc_list[i]->m_follow_owner_index == owner_h) &&
+				(m_game->m_npc_list[i]->m_follow_owner_type == owner_type)) {
+
+				m_game->m_npc_list[i]->m_move_type = MoveType::RandomWaypoint;
+			}
+		}
+}
+
+int CEntityManager::get_follower_number(short owner_h, char owner_type)
+{
+	int total;
+
+	total = 0;
+
+	for(int i = 1; i < MaxNpcs; i++)
+		if ((m_game->m_npc_list[i] != 0) && (m_game->m_npc_list[i]->m_move_type == MoveType::Follow)) {
+
+			if ((m_game->m_npc_list[i]->m_follow_owner_index == owner_h) && (m_game->m_npc_list[i]->m_follow_owner_type == owner_type))
+				total++;
+		}
+
+	return total;
 }
