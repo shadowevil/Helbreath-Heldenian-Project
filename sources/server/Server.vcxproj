@@ -249,6 +249,7 @@
     <ClInclude Include="map.h" />
     <ClInclude Include="message_index.h" />
     <ClInclude Include="mineral.h" />
+    <ClInclude Include="login_attempts.h" />
     <ClInclude Include="misc.h" />
     <ClInclude Include="network_msg.h" />
     <ClInclude Include="npc.h" />
@@ -351,6 +352,8 @@
     <ClInclude Include="..\dependencies\shared\game\action\action_def.h" />
     <ClInclude Include="..\dependencies\shared\game\action\action_timing.h" />
     <ClInclude Include="..\dependencies\shared\game\action\action_result.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h" />
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h" />
     <ClInclude Include="action\action_state.h" />
     <ClInclude Include="action\action_handlers.h" />
     <ClInclude Include="action\action_pipeline.h" />
@@ -443,6 +446,7 @@
     <ClCompile Include="server_config.cpp" />
     <ClCompile Include="db\map_loaders.cpp" />
     <ClCompile Include="login_server.cpp" />
+    <ClCompile Include="login_attempts.cpp" />
     <ClCompile Include="map.cpp" />
     <ClCompile Include="npc.cpp" />
     <ClCompile Include="party_manager.cpp" />

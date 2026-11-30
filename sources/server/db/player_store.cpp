@@ -52,11 +52,11 @@ namespace hb::server::db::player_store_detail
 
 using namespace hb::server::db::player_store_detail;
 
-bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData)
+row_lookup find_account(hb::server::db::player_db* db, std::string_view account_name, account_record& outData)
 {
 	if (db == nullptr)
 	{
-		return false;
+		return row_lookup::failed;
 	}
 
 	constexpr std::string_view sql =
@@ -64,14 +64,13 @@ bool load_account_record(hb::server::db::player_db* db, std::string_view account
 		"FROM accounts WHERE account_name = ? COLLATE NOCASE;";
 
 	auto stmt = db->prepare(sql);
-	if (!stmt)
+	if (!stmt || !bind_text_ok(*stmt, 1, account_name))
 	{
-		return false;
+		return row_lookup::failed;
 	}
 
-	bind_text_ok(*stmt, 1, account_name);
-	bool ok = false;
-	if (stmt->step() == player_row)
+	const int step = stmt->step();
+	if (step == player_row)
 	{
 		outData = {};
 		copy_text(outData.name, stmt->column_string(0));
@@ -81,11 +80,15 @@ bool load_account_record(hb::server::db::player_db* db, std::string_view account
 		copy_text(outData.created_at, stmt->column_string(4));
 		copy_text(outData.password_changed_at, stmt->column_string(5));
 		copy_text(outData.last_ip, stmt->column_string(6));
-		ok = true;
+		return row_lookup::found;
 	}
 
-	stmt.reset();
-	return ok;
+	return (step == player_done) ? row_lookup::missing : row_lookup::failed;
+}
+
+bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData)
+{
+	return find_account(db, account_name, outData) == row_lookup::found;
 }
 
 bool update_account_password(hb::server::db::player_db* db, std::string_view account_name, std::string_view passwordHash, std::string_view passwordSalt)
@@ -138,9 +141,13 @@ bool list_character_summaries(hb::server::db::player_db* db, std::string_view ac
 		return false;
 	}
 
-	bind_text_ok(*stmt, 1, account_name);
+	if (!bind_text_ok(*stmt, 1, account_name))
+	{
+		return false;
+	}
 	outChars.clear();
-	while (stmt->step() == player_row)
+	int step;
+	while ((step = stmt->step()) == player_row)
 	{
 		character_summary row = {};
 		copy_text(row.character_name, stmt->column_string(0));
@@ -157,6 +164,11 @@ bool list_character_summaries(hb::server::db::player_db* db, std::string_view ac
 	}
 
 	stmt.reset();
+	if (step != player_done)
+	{
+		outChars.clear();
+		return false;
+	}
 	return true;
 }
 
@@ -1572,9 +1584,35 @@ bool character_name_exists_globally(std::string_view character_name)
 	return query_one_text("SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name).has_value();
 }
 
+row_lookup find_account_name(std::string_view account_name)
+{
+	player_db* db = open_player_database();
+	if (db == nullptr)
+	{
+		return row_lookup::failed;
+	}
+	if (account_name.empty())
+	{
+		return row_lookup::missing;
+	}
+
+	auto stmt = db->prepare("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1");
+	if (!stmt || !bind_text_ok(*stmt, 1, account_name))
+	{
+		return row_lookup::failed;
+	}
+
+	switch (stmt->step())
+	{
+	case player_row: return row_lookup::found;
+	case player_done: return row_lookup::missing;
+	default: return row_lookup::failed;
+	}
+}
+
 bool account_name_exists(std::string_view account_name)
 {
-	return query_one_text("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name).has_value();
+	return find_account_name(account_name) == row_lookup::found;
 }
 
 bool load_block_list(hb::server::db::player_db* db, std::string_view account_name, std::vector<std::pair<std::string, std::string>>& outBlocks)

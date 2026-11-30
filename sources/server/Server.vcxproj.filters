@@ -251,6 +251,9 @@
     <ClInclude Include="mineral.h">
       <Filter>Data Types</Filter>
     </ClInclude>
+    <ClInclude Include="login_attempts.h">
+      <Filter>Networking</Filter>
+    </ClInclude>
     <ClInclude Include="misc.h">
       <Filter>Core</Filter>
     </ClInclude>
@@ -474,6 +477,12 @@
       <Filter>Shared\Game</Filter>
     </ClInclude>
     <ClInclude Include="..\dependencies\shared\game\action\action_result.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\attack_reach.h">
+      <Filter>Shared\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\action\cast_range.h">
       <Filter>Shared\Game</Filter>
     </ClInclude>
     <ClInclude Include="action\action_state.h">
@@ -721,6 +730,9 @@
       <Filter>Database</Filter>
     </ClCompile>
     <ClCompile Include="login_server.cpp">
+      <Filter>Networking</Filter>
+    </ClCompile>
+    <ClCompile Include="login_attempts.cpp">
       <Filter>Networking</Filter>
     </ClCompile>
     <ClCompile Include="map.cpp">

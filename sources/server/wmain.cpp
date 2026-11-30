@@ -64,11 +64,14 @@ static std::atomic<bool> s_shutdown_finished{false};
 
 static_assert(std::atomic<bool>::is_always_lock_free, "the stop flags are written from signal handlers");
 
-/// <summary>Sets s_shutdown_finished when main ends by any route, exceptions included; declared first in main so it is destroyed last.</summary>
-struct shutdown_finished_guard
+namespace hb::server::lifecycle
 {
-	~shutdown_finished_guard() { s_shutdown_finished = true; }
-};
+	/// <summary>Sets s_shutdown_finished when main returns or unwinds; declared first in main so it is destroyed last. An exception nobody catches ends the process without running it.</summary>
+	struct finished_guard
+	{
+		~finished_guard() { s_shutdown_finished = true; }
+	};
+}
 
 /// <summary>Asks the server to stop; a second request (a second Ctrl-C) changes nothing.</summary>
 /// <tags>shutdown, signals</tags>
@@ -199,9 +202,10 @@ static void install_signal_handlers()
 	std::signal(SIGINT, signal_handler);
 	std::signal(SIGTERM, signal_handler);
 #ifndef _WIN32
-	// nohup leaves SIGHUP ignored: keep that; a dying stdout reader must not kill the save with SIGPIPE
-	if (std::signal(SIGHUP, signal_handler) == SIG_IGN)
-		std::signal(SIGHUP, SIG_IGN);
+	// nohup leaves SIGHUP ignored: query it and keep that; a dying stdout reader must not kill the save with SIGPIPE
+	struct sigaction hup_current {};
+	if (sigaction(SIGHUP, nullptr, &hup_current) != 0 || hup_current.sa_handler != SIG_IGN)
+		std::signal(SIGHUP, signal_handler);
 	std::signal(SIGPIPE, SIG_IGN);
 #endif
 #ifdef _WIN32
@@ -421,7 +425,7 @@ int main(int argc, char** argv)
 	if (const std::optional<int> exit_code = handle_write_config_template(argc, argv))
 		return *exit_code;
 
-	const shutdown_finished_guard finished_guard;
+	const hb::server::lifecycle::finished_guard finished_guard;
 
 	install_signal_handlers();
 

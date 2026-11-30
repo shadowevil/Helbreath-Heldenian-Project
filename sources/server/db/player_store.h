@@ -186,8 +186,21 @@ struct equipped_item
 
 class CClient;
 
+/// <summary>What a query for one row came to: a database failure is never taken for a missing row.</summary>
+enum class row_lookup
+{
+	found,
+	missing,
+	failed,
+};
+
+/// <summary>Reads the account's record; names compare without case. outData is written only when found.</summary>
+[[nodiscard]] row_lookup find_account(hb::server::db::player_db* db, std::string_view account_name, account_record& outData);
+/// <summary>find_account without its reason: false for a missing account and for a database failure alike.</summary>
 bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData);
 bool update_account_password(hb::server::db::player_db* db, std::string_view account_name, std::string_view passwordHash, std::string_view passwordSalt);
+/// <summary>The account's characters, ordered by name.</summary>
+/// <returns>False on any database failure, a read error part way included (HH-0186).</returns>
 bool list_character_summaries(hb::server::db::player_db* db, std::string_view account_name, std::vector<character_summary>& outChars);
 bool load_character_state(hb::server::db::player_db* db, std::string_view character_name, character_state& outState);
 /// <summary>Loads the character's inventory rows, ordered by slot.</summary>
@@ -234,7 +247,9 @@ bool resolve_character_to_account(std::string_view character_name, char* outAcco
 
 /// <summary>True when a character of that name exists in any account; names compare without case.</summary>
 bool character_name_exists_globally(std::string_view character_name);
-/// <summary>True when an account of that name exists; names compare without case.</summary>
+/// <summary>Whether an account of that name exists; reads nothing else of it. Names compare without case.</summary>
+[[nodiscard]] row_lookup find_account_name(std::string_view account_name);
+/// <summary>find_account_name without its reason: false for a missing account and for a database failure alike.</summary>
 bool account_name_exists(std::string_view account_name);
 
 /// <summary>Counts of accounts and characters, and the accounts above the four-character limit.</summary>
