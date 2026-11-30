@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:58Z",
-  "updated": "2026-11-30T14:23:58Z",
+  "updated": "2026-11-30T18:54:44Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A20. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A20. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Note, 2026-11-30 (HH-0372 editor, by reading):** three uncapped log lines any peer can force by connecting, outside HH-0372 (failed logins): \"Client {}: login confirm code mismatch\", \"Login Connection Lost on Send\" and \"Client {}: connected from\", all in login_server.cpp. Cap them with this ticket; login_server.cpp gets capped_line and note_line with HH-0372.\n"
 }

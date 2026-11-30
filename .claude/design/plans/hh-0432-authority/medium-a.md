@@ -42,6 +42,7 @@ Ticket: *Server: majestic stat change neither heals nor runs while dead.*
 (a) Crusade quests 41 and 42 (assign_type 1, type 10, measured in `quest_configs.data.sql`) teleport to huntzone1/2 (336-343): talk once to the city hall officer in a crusade, then one 6-byte QuestAccepted per escape, from any map, in combat, after the crusade too, until relog.
 (b) After turning a quest in, accept it again without the officer: the reward is 0 but the contribution is paid again, past `contribution_limit` (20..1000 in the data, up to 15 per quest), still needing the kills each time.
 Change: clear `m_asked_quest` on accept, refuse, cancel, map change and completion; require the NPC in view; re-run the search limits.
+*Amended 2026-11-30 (PM, d-100: no limit may reach honest play):* no officer-in-view test. The accept holds at any distance on the map where the offer was made (the offer remembers its map, so a changed map clears it by that test), once, with the active-quest refusal, the search limits and the talk's own two tests (town matches the map, no player kills). A refused pending offer answers with a NoticeMsg line.
 Ticket: *Server: an offered quest is accepted once, at the NPC.*
 
 **A13 - Aimed items have no distance test. V**
