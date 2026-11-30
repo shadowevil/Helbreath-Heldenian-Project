@@ -13,6 +13,7 @@
 - d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
 - d-082 Dialog content is clipped to its content area by scissor rects, or held inside it by hard constraints. Before drawing dialog content.
+- d-105 Panel kit art: nearest when scaled down, smooth when scaled up. Before changing kit sampling.
 
 ## d-034 Text uses the classic drop shadow, rarely an outline
 
@@ -93,3 +94,10 @@
 - Decided: dialog content never draws outside its content area: it is drawn under a scissor rect for that area, or kept inside it by hard layout constraints.
 - Enforced by: project hook K1 (`.claude/hooks/clip_guard.py`, log-only), which flags a client edit that sets a clip area without restoring it.
 - Recorded in: HH-0323.
+
+## d-105 Panel kit art scales down by nearest, up by smooth
+
+- Date: 2026-11-30.
+- Quote: "So if we scale down from the art we should use nearest neighbor with half px over. If we scale up then we would use bilinear scaling/smooth scaling" (after the HH-0497 renders of the panel kit pieces).
+- Decided: a panel kit piece drawn smaller than its art is sampled nearest, at the alignment of the render's "half px over" row (the upper-left pixel of each group); drawn larger than its art, it is filtered smooth. An exception to d-050 for the panel kit; the HD art itself is still the only art (d-035).
+- Recorded in: HH-0497.
