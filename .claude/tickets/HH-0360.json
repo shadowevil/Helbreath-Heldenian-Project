@@ -1,0 +1,21 @@
+{
+  "id": "HH-0360",
+  "summary": "Two tester clients exited without a trace after activity nobody commanded",
+  "status": "user_review",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T02:17:45Z",
+  "updated": "2026-11-30T02:17:45Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Live round 30 (2026-11-29): two tester clients exited on their own. c1 (PID 40688, Bd5686) and c2 (PID 33004, Fx5127); server.log shows \"disconnected, async error=-127\" at 18:43:15 and 18:43:45. No crash dumps, no Application-log events, no error lines in either client log (measured by the tester). Before the exits the tester saw activity it never commanded: Bd5686 level 1 to 2, Dagger durability 300 to 294, a Big Health Potion picked up (audit 1379, 18:43:13); Fx5127 bag positions changed. Cause unknown: either somebody drove and closed the windows, or the clients exited without a trace.\n\nLeft over: Bd5686 is still in GM mode (/gm off was never sent).\n\n**Done when:** the user confirms whether they used those windows; if not, the exit is reproduced and its cause found. GM mode on Bd5686 is turned off.\n\nSource: live round 30 report, 2026-11-29.\n"
+}
