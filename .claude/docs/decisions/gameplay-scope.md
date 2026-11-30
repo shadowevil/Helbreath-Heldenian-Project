@@ -10,14 +10,9 @@
 - d-059 Monsters casting Blizzard pay the mana and deal its damage. Before changing NPC magic.
 - d-060 No elemental damage system; one general magic resist, poison and freeze only. Before adding element damage or resist.
 - d-065 Observer mode removed until it is rebuilt properly as its own feature. Before adding a spectator camera.
-- d-068 The 3.82 NPC content (war units 82-89, spawn entries 34-61, invasion mobs) stays; its lookups are fixed. Before removing 3.82 NPC content.
 - d-069 Bugs present in 2.20 too are fixed in our code, not kept as original behaviour. Before keeping a 2.20 quirk.
-- d-070 A summoned God's Hand Knight takes the summoner's side. Before changing war-unit sides.
-- d-071 Guild-dependent crusade duties wait for the guild rebuild. Before restoring commander or constructor.
-- d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.
 - d-083 Item prices are the 2.20 prices; a 3.82 price stays only where it is verified correct. Before changing item prices.
 - d-084 A fish point that is not on a water tile is removed. Before adding or moving fish points.
-- d-085 Crusade duties will require the right guild; the check waits for the guild rebuild. Before changing crusade duty selection.
 - d-086 Crafting gets an overhaul later; the Magin names are Magic. Before changing crafting recipes or gem names.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
@@ -79,40 +74,12 @@
 - Decided: the leftover observer mode is taken out of the client and the server. A correct observer mode is a later feature, designed fresh.
 - Recorded in: HH-0246.
 
-## d-068 The 3.82 NPC content stays and its lookups are fixed
-
-- Date: 2026-11-28.
-- Quote: "Keep all, fix lookups" (answering whether to keep the 3.82-only war units 82-89, the random-spawn entries 34-61 and the crusade invasion mobs XB..YY, all of which fail their NPC config lookup today).
-- Decided: these stay. Their lookups are repointed to the right npc_configs rows together with the 2.20 ones.
-- Recorded in: HH-0257.
-
 ## d-069 Fix our code; 2.20 bugs are not kept on purpose
 
 - Date: 2026-11-28.
 - Quote: "Don't worry about 2.20 only fix out code" (answering whether to keep the 2.20 `CGT-Aresen` typo that stopped Aresden construction kits building cannon towers).
 - Decided: a fault that is in the 2.20 code too is fixed in ours, not kept as original behaviour. Aresden kits build cannon towers.
 - Recorded in: HH-0257.
-
-## d-070 God's Hand Knight fights for the summoner's side
-
-- Date: 2026-11-28.
-- Quote: "Summoner's side" (answering how GHK and GHKABS, side 2 in the 3.82 config, should work when Aresden summons them).
-- Decided: a summoned GHK or GHKABS takes the commander's side, like the other war units.
-- Recorded in: HH-0257.
-
-## d-071 Crusade duties that need a guild wait for the guild rebuild
-
-- Date: 2026-11-28.
-- Quote: "Leave as is for now guilds are going to be rebuilt." (answering who may take Commander and Constructor duty, and so set the construct location, now that guilds are removed).
-- Decided: the guild construct location (HH-0263) and the duty-selection gate are not restored without guilds. They wait for the guild rebuild, and the war-structure summons 36-39 stay disabled until then.
-- Recorded in: HH-0263, HH-0264.
-
-## d-072 The 3.82 war units 82-89 stay unsummonable
-
-- Date: 2026-11-28.
-- Quote: "Keep disabled for now" (answering what the 3.82 war units 82-89 should cost; they cost 0 even in 3.82, so summoning them was a free exploit).
-- Decided: 82-89 stay non-summonable. Their rows stay (Heldenian towers 87 and 89 use them). A cost is decided when crusades are balanced.
-- Recorded in: HH-0264.
 
 ## d-083 Item prices are restored to 2.20
 
@@ -127,13 +94,6 @@
 - Quote: "if it's not a water tile, then remove the entry" (answering HH-0316: the elvine and aresden town fish points sit on the pond tile 367, which is not fishing water).
 - Decided: a fish point whose tile is not fishing water is removed from the data rather than moved or made water.
 - Recorded in: HH-0316.
-
-## d-085 Crusade duties will require the right guild, after the guild rebuild
-
-- Date: 2026-11-29.
-- Quote: "Correct guild will still be required but it will need to be deferred until the guild system is recreated" (answering HH-0312: the server accepts any crusade duty, so a forged packet makes a guildless player Commander).
-- Decided: the 2.20 guild check on duty selection is restored with the guild rebuild, not before; the saved patch `.claude/scratch/pm/hh0312/war_manager_duty_check.patch` is the starting point. Refines d-071.
-- Recorded in: HH-0312.
 
 ## d-086 Crafting overhaul deferred; Magin names are Magic
 
