@@ -1,0 +1,24 @@
+{
+  "id": "HH-0368",
+  "summary": "Client: chat_line namespace and include cleanup after HH-0331",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T03:12:33Z",
+  "updated": "2026-11-30T03:12:33Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0331"
+    ]
+  },
+  "body": "Left over from HH-0331 (32f22529), reported by its editor: chat_line is in the global namespace (standard: hb::client::); screen_on_game_hotkeys.cpp and dialog_box_text.cpp may rely on transitive <string_view>/<string> includes (unchecked); game.h and screen_on_game.h include common_types.h only because chat_msg.h did (need unconfirmed).\n\n**Done when:** chat_line is in hb::client, each file includes what it uses and nothing it does not, both platforms build, reviewed.\n\nSource: HH-0331 editor, 2026-11-29.\n"
+}
