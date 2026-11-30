@@ -1,7 +1,7 @@
 """HH-0316 (d-084): remove fish points that are not on fishing water, then renumber each map's points 0..n-1.
 
-A point is kept when the server could spawn a fish at it: at least one tile of its 3x3 jitter area is tile 19
-outside the edge band (fix_fish_points.MapData.spawnable). The loader stores points by point_index and counts them,
+A point is kept when its own tile is water (tile 19) and the server can spawn a fish at it (fix_fish_points.
+MapData.spawnable). The loader stores points by point_index and counts them,
 so the kept points are renumbered without gaps.
 
 Usage: remove_dry_fish_points.py --dry-run | (apply) | --verify
@@ -15,6 +15,10 @@ from fix_fish_points import SIDECAR, MapData
 LINE_RE = re.compile(
 	rb"INSERT INTO \"map_fish_points\" \(\"map_name\", \"point_index\", \"x\", \"y\"\) "
 	rb"VALUES \('([^']+)', (\d+), (\d+), (\d+)\);")
+
+
+def on_water(mapdata, x, y):
+	return mapdata.water[x + y * mapdata.sx] and mapdata.spawnable(x, y)
 
 
 def main():
@@ -44,7 +48,7 @@ def main():
 			per_map.setdefault(name, []).append((int(m.group(2)), int(m.group(3)), int(m.group(4))))
 		for name, pts in sorted(per_map.items()):
 			idx = sorted(p[0] for p in pts)
-			dry = sum(1 for _, x, y in pts if not data[name].spawnable(x, y))
+			dry = sum(1 for _, x, y in pts if not on_water(data[name], x, y))
 			gaps = idx != list(range(len(idx)))
 			print("%s: %d points, not on water %d, index gaps %s" % (name, len(pts), dry, gaps))
 			bad += dry + (1 if gaps else 0)
@@ -60,7 +64,7 @@ def main():
 			out.append(line)
 			continue
 		name, idx, x, y = m.group(1).decode(), int(m.group(2)), int(m.group(3)), int(m.group(4))
-		if not data[name].spawnable(x, y):
+		if not on_water(data[name], x, y):
 			removed.setdefault(name, []).append((idx, x, y))
 			continue
 		new_idx = next_index.get(name, 0)
