@@ -26,6 +26,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -68,14 +70,204 @@ bool claim_teleport_approval(CClient* client)
 	return false;
 }
 
-void request_teleport_handler(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
+/// <summary>Index of the loaded map with this name (the first 10 characters count), or -1.</summary>
+/// <tags>teleport, map</tags>
+static int find_loaded_map(const CGame& game, std::string_view name)
 {
-	char temp_map_name[21];
-	char dest_map_name[11], map_index, quest_remain;
-	direction dir;
-	short sX, sY, summon_points;
-	int ret, size, dest_x, dest_y, ex_h, map_side;
-	bool    ret_ok, is_locked_map_notify;
+	const std::string_view wanted = name.substr(0, sizeof(CMap::m_name) - 1);
+	for (int i = 0; i < MaxMaps; i++)
+	{
+		if (game.m_map_list[i] != nullptr && hb::server::wire_text(game.m_map_list[i]->m_name) == wanted)
+			return i;
+	}
+	return -1;
+}
+
+/// <summary>Where a teleport leads, found before anything about the player changes.</summary>
+/// <tags>teleport, destination</tags>
+struct teleport_destination
+{
+	enum kind : std::uint8_t
+	{
+		stay,          // no tile and no recall letter: the player is placed again where they stand
+		tile,          // a teleport tile: x, y and facing
+		initial_point, // a recall: one of the map's initial points
+		point,         // a named map: x, y
+	};
+
+	kind how = stay;
+	std::string map_name;
+	int x = -1;
+	int y = -1;
+	direction facing{};
+	bool locked = false; // the player is locked to a map and is told so
+};
+
+/// <summary>Whether the teleport came from the client's own RequestTeleport; the server's own calls pass a letter '0' to '3'.</summary>
+/// <tags>teleport, request</tags>
+static bool is_client_request(const char* data, const char* map_name)
+{
+	return map_name == nullptr && !(data[0] >= '0' && data[0] <= '3');
+}
+
+/// <summary>Finds the destination of a teleport: the tile under the player, else the recall letter or the named map.</summary>
+/// <tags>teleport, recall, locked map</tags>
+static teleport_destination resolve_destination(const CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
+{
+	const CClient& client = *game.m_client_list[client_h];
+	CMap& map = *game.m_map_list[client.m_map_index];
+	const std::string_view location = hb::server::wire_text(client.m_location);
+	const std::string_view locked_map = hb::server::wire_text(client.m_locked_map_name);
+	const bool is_locked = locked_map != "NONE" && client.m_locked_map_time > 0;
+
+	teleport_destination dest;
+	char tile_map_name[sizeof(CMap::m_name)]{};
+	int tile_x = -1;
+	int tile_y = -1;
+	direction tile_facing{};
+	bool on_tile = map.search_teleport_dest(client.m_x, client.m_y, tile_map_name, &tile_x, &tile_y, &tile_facing);
+
+	// For client-initiated tile teleports: if the player slightly overshot the
+	// teleport tile (walked through it), check the 8 adjacent tiles as a fallback.
+	// Force recall calls pass data[0] as '0'-'3'; client packets do not.
+	if (!on_tile && is_client_request(data, map_name))
+	{
+		static const short adj_dx[] = { 1, 1, 0, -1, -1, -1, 0, 1 };
+		static const short adj_dy[] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+		for (int adj = 0; adj < 8 && !on_tile; adj++)
+			on_tile = map.search_teleport_dest(client.m_x + adj_dx[adj], client.m_y + adj_dy[adj], tile_map_name, &tile_x, &tile_y, &tile_facing);
+	}
+
+	if (is_locked)
+	{
+		int map_side = hb::server::map::get_map_location_side(tile_map_name);
+		if (map_side > 3) map_side -= 2; // New 18/05/2004
+		dest.locked = map_side == 0 || client.m_side != map_side;
+	}
+
+	if (on_tile && map_name == nullptr)
+	{
+		dest.how = teleport_destination::tile;
+		dest.map_name = dest.locked ? locked_map : hb::server::wire_text(tile_map_name);
+		dest.x = dest.locked ? -1 : tile_x;
+		dest.y = dest.locked ? -1 : tile_y;
+		dest.facing = tile_facing;
+		return dest;
+	}
+
+	switch (data[0])
+	{
+	case '0':
+		dest.how = teleport_destination::initial_point;
+		if (location.starts_with("NONE"))
+			dest.map_name = "default";
+		else if (location.starts_with("arehunter"))
+			dest.map_name = "arefarm";
+		else if (location.starts_with("elvhunter"))
+			dest.map_name = "elvfarm";
+		else
+			dest.map_name = location;
+		break;
+
+	case '1':
+		dest.how = teleport_destination::initial_point;
+		if (location.starts_with("NONE"))
+			dest.map_name = "default";
+		else if (client.m_level > 80)
+			dest.map_name = location.starts_with("are") ? "aresden" : "elvine";
+		else
+			dest.map_name = location.starts_with("are") ? "arefarm" : "elvfarm";
+		break;
+
+	case '2':
+		dest.how = teleport_destination::point;
+		if (map_name != nullptr)
+			dest.map_name = map_name;
+		dest.x = is_locked ? -1 : dX;
+		dest.y = is_locked ? -1 : dY;
+		break;
+
+	default:
+		return dest;
+	}
+
+	if (is_locked)
+	{
+		dest.map_name = locked_map;
+		dest.locked = true;
+	}
+	return dest;
+}
+
+/// <summary>Moves the player's record to a resolved destination on a loaded map.</summary>
+/// <tags>teleport, destination</tags>
+static void move_to_destination(CGame& game, int client_h, const teleport_destination& dest, int map_index)
+{
+	CClient& client = *game.m_client_list[client_h];
+	if (dest.how == teleport_destination::initial_point)
+	{
+		hb::server::map::get_map_initial_point(game, map_index, &client.m_x, &client.m_y, client.m_location);
+	}
+	else
+	{
+		client.m_x = static_cast<short>(dest.x);
+		client.m_y = static_cast<short>(dest.y);
+	}
+	if (dest.how == teleport_destination::tile)
+		client.m_dir = dest.facing;
+	client.m_map_index = static_cast<char>(map_index);
+	hb::server::db::copy_text(client.m_map_name, hb::server::wire_text(game.m_map_list[map_index]->m_name));
+}
+
+/// <summary>Puts the player's map name back to the map they are on.</summary>
+/// <tags>teleport, refusal, revival</tags>
+/// <remarks>A revival writes its destination there before it asks, and a saved name that is not loaded locks the character out.</remarks>
+static void restore_map_name(CGame& game, int client_h)
+{
+	CClient& client = *game.m_client_list[client_h];
+	hb::server::db::copy_text(client.m_map_name, hb::server::wire_text(game.m_map_list[client.m_map_index]->m_name));
+}
+
+/// <summary>Logs a teleport refused because its map is not loaded, and keeps the player's map name on the map they are on.</summary>
+/// <tags>teleport, refusal, map not loaded</tags>
+/// <remarks>One server holds every map, so this is a data fault (HH-0502). 2.20 saved the character and handed it to another server.
+/// The log is capped per player, since a forced recall asks again on every tick.
+/// The map name goes back as in restore_map_name.</remarks>
+static void note_unloaded_map(CGame& game, int client_h, std::string_view wanted_map)
+{
+	CClient& client = *game.m_client_list[client_h];
+	restore_map_name(game, client_h);
+
+	const hb::server::refusal_log_limiter::verdict logged = client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+		hb::logger::warn<log_channel::security>("{} further refusal(s) not logged for player={}", logged.suppressed, hb::server::escape_log_text(client.m_char_name));
+	if (!logged.log)
+		return;
+	hb::logger::error<log_channel::security>("Teleport refused, map '{}' is not loaded: player={} map={} x={} y={}", hb::server::escape_log_text(wanted_map),
+		hb::server::escape_log_text(client.m_char_name), client.m_map_name, client.m_x, client.m_y);
+}
+
+/// <summary>Who asks for a teleport, which decides what a refusal does.</summary>
+/// <tags>teleport, refusal, revival, force recall</tags>
+namespace teleport_origin
+{
+	enum type : std::uint8_t
+	{
+		request,       // the player or a one-time event: told of a refusal
+		forced_recall, // a recall asked again on every tick: a refusal says nothing
+		revival,       // restart or resurrection: placed again even when refused, as the client shows the player dead
+	};
+}
+
+/// <summary>Teleports the player, or refuses and leaves everything as it was.</summary>
+/// <tags>teleport, recall, revival</tags>
+/// <remarks>A refused revival, and a refused RequestTeleport of the client (it waits on a black screen), still send the player the map they are on.</remarks>
+static void teleport_player(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY, teleport_origin::type origin)
+{
+	char quest_remain;
+	short summon_points;
+	int ret, size, ex_h;
+	bool is_recall_refused = false;
 	hb::time::local_time SysTime{};
 
 	if (game.m_client_list[client_h] == 0) return;
@@ -85,7 +277,9 @@ void request_teleport_handler(CGame& game, int client_h, const char* data, const
 	if ((game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_recall_impossible) &&
 		(game.m_client_list[client_h]->m_is_killed == false) && (game.m_is_apocalypse_mode) && (game.m_client_list[client_h]->m_hp > 0)) {
 		game.send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
-		return;
+		if (game.m_client_list[client_h] == nullptr || origin != teleport_origin::revival) return;
+		is_recall_refused = true;
+		restore_map_name(game, client_h);
 	}
 	if (!game.m_client_list[client_h]->m_is_gm_mode) {
 		if ((memcmp(game.m_client_list[client_h]->m_location, "elvine", 6) == 0)
@@ -101,7 +295,17 @@ void request_teleport_handler(CGame& game, int client_h, const char* data, const
 			&& (game.m_is_crusade_mode == false)) return;
 	}
 
-	is_locked_map_notify = false;
+	// The destination is settled before the trade, the summons or the tile change, so a refusal changes none of them.
+	const teleport_destination dest = is_recall_refused ? teleport_destination{} : resolve_destination(game, client_h, data, map_name, dX, dY);
+	const int dest_index = dest.how == teleport_destination::stay ? -1 : find_loaded_map(game, dest.map_name);
+	const bool is_map_refused = dest.how != teleport_destination::stay && dest_index == -1;
+	if (is_map_refused) {
+		note_unloaded_map(game, client_h, dest.map_name);
+		if (origin != teleport_origin::forced_recall)
+			game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
+		if (game.m_client_list[client_h] == nullptr) return;
+		if (origin != teleport_origin::revival && !is_client_request(data, map_name)) return;
+	}
 
 	if (game.m_client_list[client_h]->m_is_exchange_mode) {
 		ex_h = game.m_client_list[client_h]->m_exchange_h;
@@ -126,224 +330,7 @@ void request_teleport_handler(CGame& game, int client_h, const char* data, const
 
 	hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
 
-	sX = game.m_client_list[client_h]->m_x;
-	sY = game.m_client_list[client_h]->m_y;
-
-	std::memset(dest_map_name, 0, sizeof(dest_map_name));
-	ret_ok = game.m_map_list[game.m_client_list[client_h]->m_map_index]->search_teleport_dest(sX, sY, dest_map_name, &dest_x, &dest_y, &dir);
-
-	// For client-initiated tile teleports: if the player slightly overshot the
-	// teleport tile (walked through it), check the 8 adjacent tiles as a fallback.
-	// Force recall calls pass data[0] as '0'-'3'; client packets do not.
-	if (!ret_ok && map_name == 0 && !(data[0] >= '0' && data[0] <= '3')) {
-		static const short adj_dx[] = { 1, 1, 0, -1, -1, -1, 0, 1 };
-		static const short adj_dy[] = { 0, 1, 1, 1, 0, -1, -1, -1 };
-		for (int adj = 0; adj < 8; adj++) {
-			std::memset(dest_map_name, 0, sizeof(dest_map_name));
-			ret_ok = game.m_map_list[game.m_client_list[client_h]->m_map_index]->search_teleport_dest(
-				sX + adj_dx[adj], sY + adj_dy[adj], dest_map_name, &dest_x, &dest_y, &dir);
-			if (ret_ok) break;
-		}
-	}
-
-	if ((strcmp(game.m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (game.m_client_list[client_h]->m_locked_map_time > 0)) {
-		map_side = hb::server::map::get_map_location_side(dest_map_name);
-		if (map_side > 3) map_side -= 2; // New 18/05/2004
-		if ((map_side != 0) && (game.m_client_list[client_h]->m_side == map_side)) {
-		}
-		else {
-			dest_x = -1;
-			dest_y = -1;
-			is_locked_map_notify = true;
-			std::memset(dest_map_name, 0, sizeof(dest_map_name));
-			strcpy(dest_map_name, game.m_client_list[client_h]->m_locked_map_name);
-		}
-	}
-
-	if ((ret_ok) && (map_name == 0)) {
-		bool map_found = false;
-		for(int i = 0; i < MaxMaps; i++)
-			if (game.m_map_list[i] != 0) {
-				if (memcmp(game.m_map_list[i]->m_name, dest_map_name, 10) == 0) {
-					game.m_client_list[client_h]->m_x = dest_x;
-					game.m_client_list[client_h]->m_y = dest_y;
-					game.m_client_list[client_h]->m_dir = dir;
-					game.m_client_list[client_h]->m_map_index = i;
-					std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-					memcpy(game.m_client_list[client_h]->m_map_name, game.m_map_list[i]->m_name, 10);
-					map_found = true;
-					break;
-				}
-			}
-
-		if (!map_found) {
-			game.m_client_list[client_h]->m_x = dest_x;
-			game.m_client_list[client_h]->m_y = dest_y;
-			game.m_client_list[client_h]->m_dir = dir;
-			std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-			memcpy(game.m_client_list[client_h]->m_map_name, dest_map_name, 10);
-
-			game.send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
-				game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
-			game.m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
-
-			game.m_client_list[client_h]->m_is_on_server_change = true;
-			game.m_client_list[client_h]->m_is_on_waiting_process = true;
-			return;
-		}
-	}
-	else {
-		switch (data[0]) {
-		case '0':
-		{
-			std::memset(temp_map_name, 0, sizeof(temp_map_name));
-			if (memcmp(game.m_client_list[client_h]->m_location, "NONE", 4) == 0) {
-				strcpy(temp_map_name, "default");
-			}
-			else if (memcmp(game.m_client_list[client_h]->m_location, "arehunter", 9) == 0) {
-				strcpy(temp_map_name, "arefarm");
-			}
-			else if (memcmp(game.m_client_list[client_h]->m_location, "elvhunter", 9) == 0) {
-				strcpy(temp_map_name, "elvfarm");
-			}
-			else strcpy(temp_map_name, game.m_client_list[client_h]->m_location);
-
-			if ((strcmp(game.m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (game.m_client_list[client_h]->m_locked_map_time > 0)) {
-				is_locked_map_notify = true;
-				std::memset(temp_map_name, 0, sizeof(temp_map_name));
-				strcpy(temp_map_name, game.m_client_list[client_h]->m_locked_map_name);
-			}
-
-			bool map_found = false;
-			for(int i = 0; i < MaxMaps; i++)
-				if (game.m_map_list[i] != 0) {
-					if (memcmp(game.m_map_list[i]->m_name, temp_map_name, 10) == 0) {
-						hb::server::map::get_map_initial_point(game, i, &game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y, game.m_client_list[client_h]->m_location);
-
-						game.m_client_list[client_h]->m_map_index = i;
-						std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-						memcpy(game.m_client_list[client_h]->m_map_name, temp_map_name, 10);
-						map_found = true;
-						break;
-					}
-				}
-
-			if (!map_found) {
-				game.m_client_list[client_h]->m_x = -1;
-				game.m_client_list[client_h]->m_y = -1;	  // -1 InitialPoint .
-
-				std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-				memcpy(game.m_client_list[client_h]->m_map_name, temp_map_name, 10);
-
-				game.send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
-					game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
-				game.m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
-
-
-				game.m_client_list[client_h]->m_is_on_server_change = true;
-				game.m_client_list[client_h]->m_is_on_waiting_process = true;
-				return;
-			}
-			break;
-		}
-
-		case '1':
-		{
-
-			std::memset(temp_map_name, 0, sizeof(temp_map_name));
-			if (memcmp(game.m_client_list[client_h]->m_location, "NONE", 4) == 0) {
-				strcpy(temp_map_name, "default");
-			}
-			else {
-				if (game.m_client_list[client_h]->m_level > 80)
-					if (memcmp(game.m_client_list[client_h]->m_location, "are", 3) == 0)
-						strcpy(temp_map_name, "aresden");
-					else strcpy(temp_map_name, "elvine");
-				else {
-					if (memcmp(game.m_client_list[client_h]->m_location, "are", 3) == 0)
-						strcpy(temp_map_name, "arefarm");
-					else strcpy(temp_map_name, "elvfarm");
-				}
-			}
-			if ((strcmp(game.m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (game.m_client_list[client_h]->m_locked_map_time > 0)) {
-				is_locked_map_notify = true;
-				std::memset(temp_map_name, 0, sizeof(temp_map_name));
-				strcpy(temp_map_name, game.m_client_list[client_h]->m_locked_map_name);
-			}
-
-			bool map_found = false;
-			for(int i = 0; i < MaxMaps; i++)
-				if (game.m_map_list[i] != 0) {
-					if (memcmp(game.m_map_list[i]->m_name, temp_map_name, 10) == 0) {
-
-						hb::server::map::get_map_initial_point(game, i, &game.m_client_list[client_h]->m_x, &game.m_client_list[client_h]->m_y, game.m_client_list[client_h]->m_location);
-
-						game.m_client_list[client_h]->m_map_index = i;
-						std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-						memcpy(game.m_client_list[client_h]->m_map_name, game.m_map_list[i]->m_name, 10);
-						map_found = true;
-						break;
-					}
-				}
-
-			if (!map_found) {
-				game.m_client_list[client_h]->m_x = -1;
-				game.m_client_list[client_h]->m_y = -1;	  // -1 InitialPoint .
-
-				std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-				memcpy(game.m_client_list[client_h]->m_map_name, temp_map_name, 10);
-
-				game.send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
-					game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
-				game.m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
-
-				game.m_client_list[client_h]->m_is_on_server_change = true;
-				game.m_client_list[client_h]->m_is_on_waiting_process = true;
-				return;
-			}
-			break;
-		}
-
-		case '2':
-
-			if ((strcmp(game.m_client_list[client_h]->m_locked_map_name, "NONE") != 0) && (game.m_client_list[client_h]->m_locked_map_time > 0)) {
-				dX = -1;
-				dY = -1;
-				is_locked_map_notify = true;
-				std::memset(temp_map_name, 0, sizeof(temp_map_name));
-				strcpy(temp_map_name, game.m_client_list[client_h]->m_locked_map_name);
-			}
-			else {
-				std::memset(temp_map_name, 0, sizeof(temp_map_name));
-				strcpy(temp_map_name, map_name);
-			}
-
-			map_index = hb::server::map::get_map_index(game, temp_map_name);
-			if (map_index == -1) {
-				game.m_client_list[client_h]->m_x = dX; // -1;	  //   .
-				game.m_client_list[client_h]->m_y = dY; // -1;	  // -1 InitialPoint .
-
-				std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-				memcpy(game.m_client_list[client_h]->m_map_name, temp_map_name, 10);
-
-				game.send_notify_msg(0, client_h, Notify::MagicEffectOff, hb::shared::magic::Confuse,
-					game.m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse], 0, 0);
-				game.m_item_manager->set_slate_flag(client_h, SlateClearNotify, false);
-
-				game.m_client_list[client_h]->m_is_on_server_change = true;
-				game.m_client_list[client_h]->m_is_on_waiting_process = true;
-				return;
-			}
-
-			game.m_client_list[client_h]->m_x = dX;
-			game.m_client_list[client_h]->m_y = dY;
-			game.m_client_list[client_h]->m_map_index = map_index;
-
-			std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
-			memcpy(game.m_client_list[client_h]->m_map_name, game.m_map_list[map_index]->m_name, 10);
-			break;
-		}
-	}
+	if (dest_index != -1) move_to_destination(game, client_h, dest, dest_index);
 
 	hb::server::player_modes::set_playing_status(game, client_h);
 	game.m_client_list[client_h]->m_status.pk = (game.m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
@@ -351,7 +338,7 @@ void request_teleport_handler(CGame& game, int client_h, const char* data, const
 	game.m_client_list[client_h]->m_status.aresden = (game.m_client_list[client_h]->m_side == 1) ? 1 : 0;
 	game.m_client_list[client_h]->m_status.hunter = game.m_client_list[client_h]->m_is_player_civil ? 1 : 0;
 
-	if (is_locked_map_notify) game.send_notify_msg(0, client_h, Notify::LockedMap, game.m_client_list[client_h]->m_locked_map_time, 0, 0, game.m_client_list[client_h]->m_locked_map_name);
+	if (dest.locked && !is_map_refused) game.send_notify_msg(0, client_h, Notify::LockedMap, game.m_client_list[client_h]->m_locked_map_time, 0, 0, game.m_client_list[client_h]->m_locked_map_name);
 
 	hb::net::PacketWriter writer;
 	char initMapData[hb::shared::limits::MsgBufferSize + 1];
@@ -561,6 +548,21 @@ void request_teleport_handler(CGame& game, int client_h, const char* data, const
 	game.send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
 }
 
+void request_teleport_handler(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
+{
+	teleport_player(game, client_h, data, map_name, dX, dY, teleport_origin::request);
+}
+
+void force_recall_teleport(CGame& game, int client_h, const char* data, const char* map_name, int dX, int dY)
+{
+	teleport_player(game, client_h, data, map_name, dX, dY, teleport_origin::forced_recall);
+}
+
+void revival_teleport(CGame& game, int client_h, const char* map_name, int dX, int dY)
+{
+	teleport_player(game, client_h, "2   ", map_name, dX, dY, teleport_origin::revival);
+}
+
 /// <summary>Runs the tile teleport checks (player state, enemy town, force recall, tile, level) and records an approval for the RequestTeleport that follows.</summary>
 /// <tags>teleport, crusade, force recall</tags>
 void request_teleport_auth_handler(CGame& game, int client_h, const char* data)
@@ -647,8 +649,13 @@ void request_teleport_auth_handler(CGame& game, int client_h, const char* data)
 		}
 	}
 
-	// Destination map not on this server — still valid (server change), approve
-	if (dest_map_index >= 0 && !game.m_client_list[client_h]->m_is_gm_mode) {
+	if (dest_map_index < 0) {
+		note_unloaded_map(game, client_h, hb::server::wire_text(dest_map_name));
+		game.send_notify_msg(0, client_h, Notify::TeleportRejected, teleport_reject_reason::unavailable, 0, 0, 0);
+		return;
+	}
+
+	if (!game.m_client_list[client_h]->m_is_gm_mode) {
 		if (game.m_client_list[client_h]->m_level < game.m_map_list[dest_map_index]->m_level_requirement) {
 			char msg[128];
 			std::snprintf(msg, sizeof(msg), "You must be at least level %d to enter this area.",

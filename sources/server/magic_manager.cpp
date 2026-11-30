@@ -2623,6 +2623,7 @@ bool MagicManager::player_magic_resurrection(player_cast_context& c)
 		if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 		if (m_game->m_client_list[c.owner_h]->m_is_killed == false) { player_magic_finish(c); return false; }
 		m_game->m_client_list[c.owner_h]->m_is_killed = false;
+		m_game->m_client_list[c.owner_h]->m_skill_using_status[19] = false; // Pretend Corpse: death does not end it (HH-0507)
 		health::set(*m_game, health::player(c.owner_h), hb::server::player_stats::get_max_hp(*m_game, c.owner_h) / 2, hp_cause::revive);
 		m_game->send_notify_msg(0, c.owner_h, Notify::Hp, 0, 0, 0, 0);
 		// Make Player stand up. (Currently, by a fake damage). 

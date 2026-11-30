@@ -63,6 +63,17 @@ void force_disconnect_account(CGame& game, char* account_name, uint16_t count)
 		}
 }
 
+/// <summary>Ends Pretend Corpse for a player who is being revived.</summary>
+/// <tags>revival, pretend corpse, skill</tags>
+/// <remarks>Death does not end it, and a stand-up then finds the revived player on their own tile and disconnects them
+/// (action_pipeline.cpp).</remarks>
+static void end_pretend_corpse(CClient& client)
+{
+	constexpr int pretend_corpse_skill = 19;
+	client.m_skill_using_status[pretend_corpse_skill] = false;
+	client.m_skill_using_time_id[pretend_corpse_skill] = 0;
+}
+
 void request_restart_handler(CGame& game, int client_h)
 {
 	char  tmp_map[32];
@@ -124,12 +135,13 @@ void request_restart_handler(CGame& game, int client_h)
 		}
 
 		game.m_client_list[client_h]->m_is_killed = false;
+		end_pretend_corpse(*game.m_client_list[client_h]);
 		health::set(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h), hp_cause::revive);
 		game.m_client_list[client_h]->m_hunger_status = 100;
 
 		std::memset(tmp_map, 0, sizeof(tmp_map));
 		strcpy(tmp_map, game.m_client_list[client_h]->m_map_name);
-		hb::server::teleport_handler::request_teleport_handler(game, client_h, "2   ", tmp_map, -1, -1);
+		hb::server::teleport_handler::revival_teleport(game, client_h, tmp_map, -1, -1);
 	}
 }
 
@@ -162,6 +174,7 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 	hb::logger::log("Resurrect Player! {}", game.m_client_list[client_h]->m_char_name);
 
 	game.m_client_list[client_h]->m_is_killed = false;
+	end_pretend_corpse(*game.m_client_list[client_h]);
 	health::set(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h) / 2, hp_cause::revive);
 	game.m_client_list[client_h]->m_mp = hb::server::player_stats::get_max_mp(game, client_h);
 	game.m_client_list[client_h]->m_sp = hb::server::player_stats::get_max_sp(game, client_h);
@@ -170,7 +183,7 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 
 	game.m_client_list[client_h]->m_is_being_resurrected = false;
 
-	hb::server::teleport_handler::request_teleport_handler(game, client_h, "2   ", game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
+	hb::server::teleport_handler::revival_teleport(game, client_h, game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
 }
 
 void delete_client_leave_world(CGame& game, int client_h, bool notify)
