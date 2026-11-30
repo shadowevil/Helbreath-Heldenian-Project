@@ -15,6 +15,7 @@
 - d-070 A summoned God's Hand Knight takes the summoner's side. Before changing war-unit sides.
 - d-071 Guild-dependent crusade duties wait for the guild rebuild. Before restoring commander or constructor.
 - d-072 The 3.82 war units 82-89 stay unsummonable until given a cost. Before enabling a war-unit summon.
+- d-083 Item prices are the 2.20 prices; a 3.82 price stays only where it is verified correct. Before changing item prices.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
 
@@ -109,3 +110,10 @@
 - Quote: "Keep disabled for now" (answering what the 3.82 war units 82-89 should cost; they cost 0 even in 3.82, so summoning them was a free exploit).
 - Decided: 82-89 stay non-summonable. Their rows stay (Heldenian towers 87 and 89 use them). A cost is decided when crusades are balanced.
 - Recorded in: HH-0264.
+
+## d-083 Item prices are restored to 2.20
+
+- Date: 2026-11-29.
+- Quote: "Restore 2.20 prices as I presume the 3.82 prices will be wrong unless you can verify that they might be correct." (answering HH-0315: fish and 340 other items had sell_price 0, and 346 items differed from the old price column).
+- Decided: item prices come from the 2.20 item data; a 3.82 price is kept only where it can be verified correct.
+- Recorded in: HH-0315.
