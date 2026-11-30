@@ -1,7 +1,7 @@
 {
   "id": "HH-0316",
   "summary": "Ruling: town fish points sit on pond tile 367, which is not fishing water",
-  "status": "in_progress",
+  "status": "done",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T23:52:30Z",
-  "updated": "2026-11-30T00:43:31Z",
+  "updated": "2026-11-30T00:59:04Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "7ec59054"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0313"
     ]
   },
-  "body": "The town fish points of elvine (23 of 27) and aresden (25 of 29) sit on the city ponds, tile 367, which the server does not count as water (only tile 19, as 2.20; the points come from the old server data, made for 2.20-sized maps). The nearest tile-19 water is far from the towns (elvine up to 183 tiles, aresden up to 243), so moving the points there was rejected.\n\n**Question for you:** (a) treat the pond tile 367 as water for fishing (server map.cpp water check, and check that the client lets a player fish there), so the town ponds get fish; (b) move the town points to the far water; or (c) drop the town points.\n\n**Done when:** your choice is applied and fish spawn where you chose, checked live.\n\nSource: HH-0313 relocation dry run, 2026-11-29 (.claude/tools/scripts/fix_fish_points.py).\n\n**Applied, 2026-11-29 (d-084):** .claude/tools/scripts/remove_dry_fish_points.py removed 25 aresden and 23 elvine points (4 kept on each), renumbered 0..n-1; --verify OK on all six maps. 0001 regenerates once the server is stopped.\n"
+  "body": "The town fish points of elvine (23 of 27) and aresden (25 of 29) sit on the city ponds, tile 367, which the server does not count as water (only tile 19, as 2.20; the points come from the old server data, made for 2.20-sized maps). The nearest tile-19 water is far from the towns (elvine up to 183 tiles, aresden up to 243), so moving the points there was rejected.\n\n**Question for you:** (a) treat the pond tile 367 as water for fishing (server map.cpp water check, and check that the client lets a player fish there), so the town ponds get fish; (b) move the town points to the far water; or (c) drop the town points.\n\n**Done when:** your choice is applied and fish spawn where you chose, checked live.\n\nSource: HH-0313 relocation dry run, 2026-11-29 (.claude/tools/scripts/fix_fish_points.py).\n\n**Applied, 2026-11-29 (d-084):** .claude/tools/scripts/remove_dry_fish_points.py removed 25 aresden and 23 elvine points (4 kept on each), renumbered 0..n-1; --verify OK on all six maps. 0001 regenerates once the server is stopped.\n\n**Done, 2026-11-29 (pm):** 7ec59054. remove_dry_fish_points.py --verify OK on all six maps; 0001 regenerated.\n"
 }

@@ -1,7 +1,7 @@
 {
   "id": "HH-0315",
   "summary": "Ruling: item sell prices are 0 for fish and 340 other items",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T23:50:50Z",
-  "updated": "2026-11-30T00:49:31Z",
+  "updated": "2026-11-30T00:59:03Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "7ec59054"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0313"
     ]
   },
-  "body": "The fishing dialog shows 'Value: 0 Gold' because the server sends sell_price / 2 (fishing_manager.cpp:88, as 2.20) and items 570-577 (the fish) have sell_price 0 in sources/database/gamedata/items.data.sql. The old server data had RedCarp 1200, GreenCarp 1500, GoldCarp 3000, CrucianCarp 200, BlueSeaBream 2000, Salmon 800, RedSeaBream 2000, GrayMullet 500. sell_price 0 also makes an item unsellable (item_manager.cpp:960, 2473, 2636). Across the file 340 of 545 items have sell_price 0 and 346 differ from the old price column; whether that was deliberate is unknown.\n\n**Question for you:** restore the old prices for the fish (and the other fishing drops), restore the old price column for all items, or keep the current prices?\n\n**Done when:** your ruling is applied and the fishing dialog shows the fish value.\n\nSource: HH-0313 research, 2026-11-29.\n\n**Ruling, 2026-11-29 (d-083):** \"Restore 2.20 prices as I presume the 3.82 prices will be wrong unless you can verify that they might be correct.\"\n\n**Review PASS, 2026-11-29:** only sell_price changed (190 rows); 349/350 ids equal abs(cfg Price) by a fresh parse of the 2.03 cfgs at 7df00741 (245 a parse artefact, price equal); no stocked item has a negative original price. Source caveat: no official 2.20 item config exists; these are the 2.03 copies from the 2.20 server import. A negative price in 2.20 only kept an item off shop shelves (fish had negative prices and were still sold back), so abs() is kept: 183 such items now sell back at half. 195 items exist only in our data (3.82 additions, 157 at 0) and are left unchanged; list in .claude/scratch/editor/hh0315/oursonly.txt. Pre-existing: 770, 771, 1107 are stocked but priced 0. Lands with the next build_databases run.\n"
+  "body": "The fishing dialog shows 'Value: 0 Gold' because the server sends sell_price / 2 (fishing_manager.cpp:88, as 2.20) and items 570-577 (the fish) have sell_price 0 in sources/database/gamedata/items.data.sql. The old server data had RedCarp 1200, GreenCarp 1500, GoldCarp 3000, CrucianCarp 200, BlueSeaBream 2000, Salmon 800, RedSeaBream 2000, GrayMullet 500. sell_price 0 also makes an item unsellable (item_manager.cpp:960, 2473, 2636). Across the file 340 of 545 items have sell_price 0 and 346 differ from the old price column; whether that was deliberate is unknown.\n\n**Question for you:** restore the old prices for the fish (and the other fishing drops), restore the old price column for all items, or keep the current prices?\n\n**Done when:** your ruling is applied and the fishing dialog shows the fish value.\n\nSource: HH-0313 research, 2026-11-29.\n\n**Ruling, 2026-11-29 (d-083):** \"Restore 2.20 prices as I presume the 3.82 prices will be wrong unless you can verify that they might be correct.\"\n\n**Review PASS, 2026-11-29:** only sell_price changed (190 rows); 349/350 ids equal abs(cfg Price) by a fresh parse of the 2.03 cfgs at 7df00741 (245 a parse artefact, price equal); no stocked item has a negative original price. Source caveat: no official 2.20 item config exists; these are the 2.03 copies from the 2.20 server import. A negative price in 2.20 only kept an item off shop shelves (fish had negative prices and were still sold back), so abs() is kept: 183 such items now sell back at half. 195 items exist only in our data (3.82 additions, 157 at 0) and are left unchanged; list in .claude/scratch/editor/hh0315/oursonly.txt. Pre-existing: 770, 771, 1107 are stocked but priced 0. Lands with the next build_databases run.\n\n**Done, 2026-11-29 (pm):** 7ec59054. 190 prices restored from the original config; restore_item_prices_220.py --verify: 350 ids equal; 0001 regenerated.\n"
 }
