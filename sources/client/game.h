@@ -212,7 +212,6 @@ public:
 	void request_map_status(const char* map_name, int mode);
 	std::string format_comma_number(uint64_t value);
 
-	void set_ilusion_effect(int owner_h);
 	void noticement_handler(char* data, uint32_t msg_size);
 	CItem* get_item_config(int item_id) const;
 	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
@@ -230,7 +229,6 @@ public:
 	void update_holiday_tiles();  // Swap holiday tile variants based on current month
 
 	void npc_talk_handler(char* packet_data, uint32_t msg_size);
-	void set_camera_shaking_effect(short dist, int mul = 0);
 	void clear_skill_using_status();
 	bool check_ex_id(std::string_view name);
 	bool check_local_chat_command(const char* pMsg);
@@ -240,15 +238,12 @@ public:
 	void draw_version();
 	bool is_item_on_hand();
 	void dynamic_object_handler(char* data, uint32_t msg_size);
-	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
 	void load_text_dlg_contents(int type);
 	int  load_text_dlg_contents2(int type);
 	void retrieve_item_handler(char* data, uint32_t msg_size);
 	void civil_right_admission_handler(char* data, uint32_t msg_size);
-	void request_teleport_and_wait_data();
 	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
-	void common_event_handler(char* data, uint32_t msg_size);
 	void init_item_list(char* packet_data, uint32_t msg_size);
 	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
 	void chat_msg_handler(char* packet_data, uint32_t msg_size);

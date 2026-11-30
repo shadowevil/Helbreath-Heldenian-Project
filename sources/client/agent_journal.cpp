@@ -4,9 +4,11 @@
 
 #include "client_log_observer.h"
 #include "log_level.h"
+#include "packet/packet_headers.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <utility>
@@ -449,6 +451,22 @@ namespace hb::client
 	{
 		const std::lock_guard<std::mutex> guard(m_mutex);
 		return m_ring.size();
+	}
+
+	/// <summary>Records a net.packet journal event: the message id, type and size only, never a byte of the payload.</summary>
+	/// <tags>journal, network, packet, testing</tags>
+	/// <remarks>A login packet carries credentials. Observes only.</remarks>
+	void journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)
+	{
+		hb::client::journal_record(hb::client::journal_channel::net_packet, type, [&](hb::client::journal_fields& fields)
+		{
+			if (size >= sizeof(hb::net::PacketHeader))
+			{
+				const auto* header = static_cast<const hb::net::PacketHeader*>(data);
+				fields.add("msg_id", header->msg_id).add("msg_type", header->msg_type);
+			}
+			fields.add("size", size).add("link", link);
+		});
 	}
 
 } // namespace hb::client

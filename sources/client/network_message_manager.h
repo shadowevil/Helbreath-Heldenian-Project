@@ -47,4 +47,12 @@ namespace NetworkMessageHandlers
 	/// <tags>login, enter game, force login, protocol 5</tags>
 	/// <param name="connect_port">The port the request connects to; 0 means the normal login port.</param>
 	void queue_enter_game_request(CGame* game, bool force_login, int connect_port = 0);
+
+	/// <summary>Applies a common world event from the server: a ground item appearing or being dropped, or a magic effect.</summary>
+	/// <tags>event, ground item, magic effect, effect</tags>
+	void common_event_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Starts the illusion spell's effect on the local view: remembers the owner the player is shown as and copies that owner's appearance and status.</summary>
+	/// <tags>illusion, magic effect, appearance</tags>
+	void set_ilusion_effect(CGame* game, int owner_h);
 }

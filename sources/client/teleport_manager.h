@@ -49,6 +49,12 @@ public:
 	void set_requested(bool val) { m_is_requested = val; }
 
 	void request_auth(short player_x, short player_y);
+
+	/// <summary>Asks the server to authorise a teleport from the player's tile, stopping movement and clearing the cursor state while it waits.</summary>
+	/// <tags>teleport, authorisation, movement lock</tags>
+	/// <remarks>Stopping keeps the player from walking off the teleport tile while waiting for the server's approval.</remarks>
+	void request_teleport_and_wait_data();
+
 	void on_auth_approved();
 	void on_auth_rejected();
 	void on_map_loaded();

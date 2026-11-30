@@ -194,7 +194,7 @@ namespace NetworkMessageHandlers {
 
 			case 3:	// Illusion "Illusion magic casted, impossible to tell who is who!"
 				game->add_event_list(NOTIFYMSG_MAGICEFFECT_ON9, 10);
-				game->set_ilusion_effect(owner_h);
+				set_ilusion_effect(game, owner_h);
 				break;
 
 			case 4:	// IllusionMouvement "You are thrown into confusion, and you are flustered yourself." // snoopy

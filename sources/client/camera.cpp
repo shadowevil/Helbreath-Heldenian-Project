@@ -1,6 +1,7 @@
 // camera.cpp: Game camera/viewport management implementation
 
 #include "camera.h"
+#include "config_manager.h"
 
 CCamera::CCamera()
 {
@@ -112,4 +113,19 @@ bool CCamera::apply_shake()
         return true;
     }
     return false;
+}
+
+void CCamera::set_camera_shaking_effect(short dist, int mul)
+{
+	if (config_manager::get().is_reduced_motion_enabled()) return;
+
+	int degree = 5 - dist;
+	if (degree <= 0) degree = 0;
+	degree *= 2;
+
+	if (mul != 0) degree *= mul;
+
+	if (degree <= 2) return;
+
+	set_shake(degree);
 }

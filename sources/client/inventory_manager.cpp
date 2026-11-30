@@ -350,3 +350,14 @@ void inventory_manager::unlock_all()
 		if (auto* item = m_game->m_player->m_item_list[i].get())
 			item->m_locked = false;
 }
+
+bool inventory_manager::has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type)
+{
+	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
+		if (m_game->m_player->m_item_list[i] != 0) {
+			CItem* cfg = m_game->get_item_config(m_game->m_player->m_item_list[i]->m_id_num);
+			if (cfg && cfg->get_item_sub_type() == sub_type) return true;
+		}
+
+	return false;
+}

@@ -104,7 +104,6 @@
 #include "overlay_change_password.h"
 #include "overlay_version_not_match.h"
 #include "overlay_connection_lost.h"
-#include "overlay_msg.h"
 #include "overlay_wait_init_data.h"
 
 // Dialog boxes
@@ -881,24 +880,6 @@ bool CGame::check_send_result(int result)
 	}
 	return true;
 }
-
-#ifdef DEF_CLAUDE_TESTING
-/// <summary>Records a net.packet journal event: the message id, type and size only, never a byte of the payload.</summary>
-/// <tags>journal, network, packet, testing</tags>
-/// <remarks>A login packet carries credentials. Observes only.</remarks>
-void hb::client::journal_note_packet(const char* type, const char* link, const void* data, std::size_t size)
-{
-	hb::client::journal_record(hb::client::journal_channel::net_packet, type, [&](hb::client::journal_fields& fields)
-	{
-		if (size >= sizeof(hb::net::PacketHeader))
-		{
-			const auto* header = static_cast<const hb::net::PacketHeader*>(data);
-			fields.add("msg_id", header->msg_id).add("msg_type", header->msg_type);
-		}
-		fields.add("size", size).add("link", link);
-	});
-}
-#endif
 
 bool CGame::send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt)
 {
@@ -1822,41 +1803,6 @@ void CGame::on_timer()
 	}
 }
 
-void CGame::common_event_handler(char* data, uint32_t msg_size)
-{
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;
-	const uint16_t event_type = header->msg_type;
-
-	switch (event_type) {
-	case CommonEvent::ItemDrop:
-	case CommonEvent::SetItem:
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventGroundItem>(data, msg_size);
-		if (!pkt) return;
-		const short sX = pkt->x;
-		const short sY = pkt->y;
-		auto idata = hb::shared::item::item_instance_data::from_ground_item_packet(*pkt);
-		short item_id = pkt->item_id;
-		bool is_drop = (event_type == CommonEvent::ItemDrop);
-		if (is_drop && item_id == hb::shared::item::ItemId::Gold)
-			m_effect_manager->add_effect(EffectType::GOLD_DROP, sX, sY, 0, 0, 0);
-		m_map_data->set_item(sX, sY, item_id, idata, is_drop);
-	}
-	break;
-
-	case CommonEvent::Magic:
-	{
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketEventMagicEffect>(data, msg_size);
-		if (!pkt) return;
-		m_effect_manager->add_effect(static_cast<EffectType>(pkt->effect_type), pkt->x, pkt->y,
-			pkt->dest_x, pkt->dest_y, 0, static_cast<uint32_t>(pkt->caster_type));
-	}
-	break;
-
-	}
-}
-
 
 Screen_OnGame* CGame::on_game()
 {
@@ -2134,7 +2080,6 @@ void CGame::change_game_mode(GameMode mode)
 	{
 	case GameMode::ConnectionLost:  // Error - show immediately
 	case GameMode::VersionNotMatch: // Error - show immediately
-	case GameMode::Msg:             // Error/info - show immediately
 	case GameMode::Quit:            // Already fading out visually
 		instant = true;
 		break;
@@ -2217,9 +2162,6 @@ void CGame::change_game_mode(GameMode mode)
 		break;
 	case GameMode::ConnectionLost:
 		GameModeManager::set_overlay<Overlay_ConnectionLost>();
-		break;
-	case GameMode::Msg:
-		GameModeManager::set_overlay<Overlay_Msg>();
 		break;
 	case GameMode::WaitingInitData:
 		GameModeManager::set_overlay<Overlay_WaitInitData>();
@@ -2986,21 +2928,6 @@ void CGame::draw_new_dialog_box(char type, int sX, int sY, int frame, bool is_no
 	else m_sprite[type]->draw(sX, sY, frame, hb::shared::sprite::DrawParams::no_color_key());
 }
 
-void CGame::set_camera_shaking_effect(short dist, int mul)
-{
-	if (config_manager::get().is_reduced_motion_enabled()) return;
-
-	int degree = 5 - dist;
-	if (degree <= 0) degree = 0;
-	degree *= 2;
-
-	if (mul != 0) degree *= mul;
-
-	if (degree <= 2) return;
-
-	m_Camera.set_shake(degree);
-}
-
 void CGame::meteor_strike_coming(int code)
 {
 	switch (code) {
@@ -3316,17 +3243,6 @@ void CGame::civil_right_admission_handler(char* data, uint32_t msg_size)
 	}
 }
 
-
-bool CGame::has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type)
-{
-	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
-		if (m_player->m_item_list[i] != 0) {
-			CItem* cfg = get_item_config(m_player->m_item_list[i]->m_id_num);
-			if (cfg && cfg->get_item_sub_type() == sub_type) return true;
-		}
-
-	return false;
-}
 
 void CGame::dynamic_object_handler(char* data, uint32_t msg_size)
 {
@@ -3647,17 +3563,6 @@ void CGame::noticement_handler(char* data, uint32_t msg_size)
 	}
 	add_event_list("Press F1 for news and help.", 10);
 	get_dialog_box_manager().enable_dialog_box(DialogBoxId::Help, 0, 0, 0);
-}
-
-void CGame::set_ilusion_effect(int owner_h)
-{
-	direction dir;
-
-	on_game()->m_ilusion_owner_h = owner_h;
-
-	std::string nameBuf_IE;
-	m_map_data->get_owner_status_by_object_id(owner_h, &on_game()->m_ilusion_owner_type, &dir, &m_player->m_illusionAppearance, &m_player->m_illusionStatus, nameBuf_IE);
-	(void)nameBuf_IE; // Unused
 }
 
 /// <summary>Requests a screenshot, taken by on_render at the next rendered frame.</summary>
@@ -4973,7 +4878,7 @@ void CGame::command_processor(short mouse_x, short mouse_y, short tile_x, short 
 
 	if ((m_map_data->is_teleport_loc(m_player->m_player_x, m_player->m_player_y) == true) && (m_player->m_Controller.get_command_count() == 0)
 		&& !teleport_manager::get().is_rejected_tile(m_player->m_player_x, m_player->m_player_y))
-		request_teleport_and_wait_data();
+		teleport_manager::get().request_teleport_and_wait_data();
 
 	if (left_button != 0)
 	{
@@ -5577,7 +5482,7 @@ void CGame::execute_swing(uint16_t action_type)
 
 		if ((action_type == 2) || (action_type == 25))
 		{
-			if (has_item_with_sub_type(hb::shared::item::item_sub_type::ammo) == false)
+			if (inventory_manager::get().has_item_with_sub_type(hb::shared::item::item_sub_type::ammo) == false)
 				action_type = 0;
 		}
 		m_player->m_player_dir = move_dir;
@@ -5707,21 +5612,6 @@ void CGame::execute_cast(uint16_t /*action_type*/)
 		get_floating_text().add_notify_text(notify_text_type::magic_cast_name, text, GameClock::get_time_ms(),
 			m_player->m_player_object_id, m_map_data.get());
 	}
-}
-
-/// <summary>Asks the server to authorise a teleport from the player's tile, stopping movement and clearing the cursor state while it waits.</summary>
-/// <tags>teleport, authorisation, movement lock</tags>
-/// <remarks>Stopping keeps the player from walking off the teleport tile while waiting for the server's approval.</remarks>
-void CGame::request_teleport_and_wait_data()
-{
-	if (teleport_manager::get().is_requested()) return;
-	if (teleport_manager::get().is_active()) return;
-
-	m_player->m_Controller.set_command(Type::stop);
-	m_player->m_Controller.action().clear_in_flight();
-	CursorTarget::set_cursor_status(CursorStatus::Null);
-
-	teleport_manager::get().request_auth(m_player->m_player_x, m_player->m_player_y);
 }
 
 /// <summary>Applies the init-data reply that enters a map: resets the player's and the world's transient state, takes the player, map, weather and light from the packet, loads the map file, and reads the first map-data window.</summary>

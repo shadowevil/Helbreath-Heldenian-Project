@@ -440,9 +440,6 @@
     <ClInclude Include="overlay_log_res_msg.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
-    <ClInclude Include="overlay_msg.h">
-      <Filter>Screens\Overlays</Filter>
-    </ClInclude>
     <ClInclude Include="overlay_query_delete_character.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
@@ -1140,9 +1137,6 @@
       <Filter>Screens\Overlays</Filter>
     </ClCompile>
     <ClCompile Include="overlay_log_res_msg.cpp">
-      <Filter>Screens\Overlays</Filter>
-    </ClCompile>
-    <ClCompile Include="overlay_msg.cpp">
       <Filter>Screens\Overlays</Filter>
     </ClCompile>
     <ClCompile Include="overlay_query_delete_character.cpp">

@@ -430,7 +430,7 @@ void effect_manager::update_effects_impl()
 					}
 					else if (m_effect_list[i]->m_frame == 11)
 					{
-						m_game->set_camera_shaking_effect(m_effect_list[i]->m_value1, 2);
+						m_game->m_Camera.set_camera_shaking_effect(m_effect_list[i]->m_value1, 2);
 					}
 					break;
 

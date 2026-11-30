@@ -100,7 +100,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::ENERGY_BOLT_EXPLOSION:	 // Energy Bolt
@@ -116,7 +116,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 2, dist, lPan);
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::MAGIC_MISSILE_EXPLOSION: // Magic Missile Explosion
@@ -223,7 +223,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				if (abs_x > abs_y) dist = abs_x;
 				else dist = abs_y;
 				dist = dist / 32;
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::CRITICAL_STRIKE_1:
@@ -254,7 +254,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist * 2);
+				m_game->m_Camera.set_camera_shaking_effect(dist * 2);
 				break;
 
 			case EffectType::MASS_FIRE_STRIKE_CALLER3: // Mass-Fire-Strike (called 3 times)
@@ -270,7 +270,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::FOOTPRINT_RAIN: //
@@ -294,7 +294,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				m_effect_list[i]->m_error = 0;
 				m_effect_list[i]->m_max_frame = 0;
 				m_effect_list[i]->m_frame_time = 20;
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::MASS_MAGIC_MISSILE_AURA1: // Snoopy: Added for Mass Magic-Missile
@@ -309,7 +309,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist * 2);
+				m_game->m_Camera.set_camera_shaking_effect(dist * 2);
 				break;
 
 			case EffectType::MASS_MAGIC_MISSILE_AURA2: // Snoopy: Added for Mass Magic-Missile
@@ -324,7 +324,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::CHILL_WIND_IMPACT: //
@@ -389,7 +389,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				else dist = abs_y;
 				dist = dist / 32;
 				lPan = ((sX - m_game->m_Camera.get_x()) - x) * 30;
-				if ((rand() % 4) == 1) m_game->set_camera_shaking_effect(dist);
+				if ((rand() % 4) == 1) m_game->m_Camera.set_camera_shaking_effect(dist);
 				audio_manager::get().play_game_sound(sound_type::effect, 47, dist, lPan);
 				break;
 
@@ -476,7 +476,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist, 2);
+				m_game->m_Camera.set_camera_shaking_effect(dist, 2);
 				break;
 
 			case EffectType::METEOR_IMPACT: //
@@ -519,7 +519,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				dist = dist / 32;
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist, 2);
+				m_game->m_Camera.set_camera_shaking_effect(dist, 2);
 				break;
 
 			case EffectType::MS_FIRE_SMOKE: // Crusade's MS fire + smoke ?
@@ -578,7 +578,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				m_effect_list[i]->m_error = 0;
 				m_effect_list[i]->m_max_frame = 0;
 				m_effect_list[i]->m_frame_time = 20;
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::BLIZZARD_IMPACT: // Blizzard
@@ -592,7 +592,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				else dist = abs_y;
 				dist = dist / 32;
 				lPan = ((sX - m_game->m_Camera.get_x()) - x) * 30;
-				if ((rand() % 4) == 1) m_game->set_camera_shaking_effect(dist);
+				if ((rand() % 4) == 1) m_game->m_Camera.set_camera_shaking_effect(dist);
 				audio_manager::get().play_game_sound(sound_type::effect, 47, dist, lPan);
 				break;
 
@@ -648,7 +648,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				if (abs_x > abs_y) dist = abs_x;
 				else dist = abs_y;
 				dist = dist / 32;
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 
 			case EffectType::STORM_BLADE: //  Snoopy: Added (StormBlade)
@@ -773,7 +773,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 			case EffectType::TREMOR: // Tremor.
 				lPan = -(((m_game->m_Camera.get_x() / 32) + fixx) - sX) * fixpan;
 				audio_manager::get().play_game_sound(sound_type::effect, 4, dist, lPan);
-				m_game->set_camera_shaking_effect(dist, 2);
+				m_game->m_Camera.set_camera_shaking_effect(dist, 2);
 				add_effect_impl( EffectType::FOOTPRINT, dX * 32 + (rand() % 120) - 60, dY * 32 + (rand() % 80) - 40, 0, 0, 0, 0);
 				add_effect_impl( EffectType::FOOTPRINT, dX * 32 + (rand() % 120) - 60, dY * 32 + (rand() % 80) - 40, 0, 0, 0, 0);
 				add_effect_impl( EffectType::FOOTPRINT, dX * 32 + (rand() % 120) - 60, dY * 32 + (rand() % 80) - 40, 0, 0, 0, 0);
@@ -980,7 +980,7 @@ void effect_manager::add_effect_impl(EffectType type, int sX, int sY, int dX, in
 				m_effect_list[i]->m_error = 0;
 				m_effect_list[i]->m_max_frame = 30;
 				m_effect_list[i]->m_frame_time = 25;
-				m_game->set_camera_shaking_effect(dist);
+				m_game->m_Camera.set_camera_shaking_effect(dist);
 				break;
 			case EffectType::SHOTSTAR_FALL_1: //
 			case EffectType::SHOTSTAR_FALL_2: //

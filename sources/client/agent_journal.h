@@ -469,7 +469,7 @@ namespace hb::client
 	constexpr std::size_t journal_max_log_message = 1024;
 
 	/// <summary>net.packet event for a send or receive: the message id, type and size only, never a byte of
-	/// the payload (a login packet carries credentials). Defined in game.cpp; observes only.</summary>
+	/// the payload (a login packet carries credentials). Defined in agent_journal.cpp; observes only.</summary>
 	/// <tags>net packet, privacy</tags>
 	void journal_note_packet(const char* type, const char* link, const void* data, std::size_t size);
 

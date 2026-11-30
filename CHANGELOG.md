@@ -600,3 +600,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - The client's shared m_msg buffer is gone; login and account results use a typed value (HH-0336).
 - The server's unknown-message warning names the sender and no longer logs raw client bytes; each war tower kill logs its own side (HH-0362).
 - Server: leftover dead code removed (always-false block check, two unread walk and run timers, trailing commented calls) (HH-0361).
+- Client: six functions moved out of CGame to the journal, camera, teleport, network message and inventory files (HH-0348).
+- Client: the unreachable Overlay_Msg and its game mode are deleted (HH-0363).

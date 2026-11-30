@@ -226,5 +226,16 @@ namespace NetworkMessageHandlers {
 		game->on_game()->m_is_get_pointing_mode = false;
 		game->on_game()->m_point_command_type = -1;
 	}
+
+	void set_ilusion_effect(CGame* game, int owner_h)
+	{
+		direction dir;
+
+		game->on_game()->m_ilusion_owner_h = owner_h;
+
+		std::string nameBuf_IE;
+		game->m_map_data->get_owner_status_by_object_id(owner_h, &game->on_game()->m_ilusion_owner_type, &dir, &game->m_player->m_illusionAppearance, &game->m_player->m_illusionStatus, nameBuf_IE);
+		(void)nameBuf_IE; // Unused
+	}
 }
 

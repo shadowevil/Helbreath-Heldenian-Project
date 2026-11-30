@@ -77,6 +77,12 @@ public:
     /// <remarks>The next frame's snap_to replaces the jolt.</remarks>
     bool apply_shake();
 
+    /// <summary>Starts a camera shake sized by the distance of the cause, unless reduced motion is on.</summary>
+    /// <tags>shake, effect, reduced motion</tags>
+    /// <param name="dist">Distance in tiles from the effect; nearer is stronger.</param>
+    /// <param name="mul">Optional strength multiplier, 0 for none.</param>
+    void set_camera_shaking_effect(short dist, int mul = 0);
+
 private:
     // Exact world pixels (fractional while following a moving player)
     double m_position_x;

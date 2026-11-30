@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "item/item_enums.h"
+
 class CGame;
 
 class inventory_manager
@@ -14,6 +16,11 @@ public:
 	int calc_total_weight();
 	int get_total_item_count();
 	int get_bank_item_count();
+
+	/// <summary>Returns whether the player's pack holds an item whose config has the given sub type.</summary>
+	/// <tags>inventory, item sub type, ammo</tags>
+	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
+
 
 	void erase_item(int item_id);
 	bool check_item_operation_enabled(int item_id);

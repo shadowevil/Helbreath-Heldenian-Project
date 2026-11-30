@@ -393,7 +393,6 @@
     <ClInclude Include="overlay_change_password.h" />
     <ClInclude Include="overlay_version_not_match.h" />
     <ClInclude Include="overlay_connection_lost.h" />
-    <ClInclude Include="overlay_msg.h" />
     <ClInclude Include="overlay_wait_init_data.h" />
     <ClInclude Include="..\dependencies\shared\net\asio_socket.h" />
     <ClInclude Include="..\dependencies\shared\entity\action_id.h" />
@@ -549,7 +548,6 @@
     <ClCompile Include="overlay_change_password.cpp" />
     <ClCompile Include="overlay_version_not_match.cpp" />
     <ClCompile Include="overlay_connection_lost.cpp" />
-    <ClCompile Include="overlay_msg.cpp" />
     <ClCompile Include="overlay_wait_init_data.cpp" />
     <ClCompile Include="effect_manager.cpp" />
     <ClCompile Include="entity_motion.cpp" />

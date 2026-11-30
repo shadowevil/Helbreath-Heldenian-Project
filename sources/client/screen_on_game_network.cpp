@@ -32,7 +32,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::EventCommon:
-		m_game->common_event_handler(data, msg_size);
+		NetworkMessageHandlers::common_event_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::EntityUpdates:

@@ -1,6 +1,9 @@
 #include "teleport_manager.h"
 #include "game.h"
 #include "game_mode_manager.h"
+#include "cursor_target.h"
+#include "game/action/action_def.h"
+#include "player.h"
 #include "packet/packet_response.h"
 #include "packet/packet_helpers.h"
 #include "lan_eng.h"
@@ -9,6 +12,7 @@
 #include <cstddef>
 
 using namespace hb::shared::net;
+using namespace hb::shared::action;
 
 teleport_manager::teleport_manager() = default;
 teleport_manager::~teleport_manager() = default;
@@ -206,4 +210,19 @@ void teleport_manager::handle_heldenian_teleport_list(char* data, uint32_t msg_s
 {
 	// The same layout as the teleport list
 	handle_teleport_list(data, msg_size);
+}
+
+/// <summary>Asks the server to authorise a teleport from the player's tile, stopping movement and clearing the cursor state while it waits.</summary>
+/// <tags>teleport, authorisation, movement lock</tags>
+/// <remarks>Stopping keeps the player from walking off the teleport tile while waiting for the server's approval.</remarks>
+void teleport_manager::request_teleport_and_wait_data()
+{
+	if (teleport_manager::get().is_requested()) return;
+	if (teleport_manager::get().is_active()) return;
+
+	m_game->m_player->m_Controller.set_command(Type::stop);
+	m_game->m_player->m_Controller.action().clear_in_flight();
+	CursorTarget::set_cursor_status(CursorStatus::Null);
+
+	teleport_manager::get().request_auth(m_game->m_player->m_player_x, m_game->m_player->m_player_y);
 }
