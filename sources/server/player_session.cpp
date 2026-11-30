@@ -8,6 +8,7 @@
 #include "string_compat.h"
 #include <cstring>
 #include "player_stats.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -120,7 +121,7 @@ void request_restart_handler(CGame& game, int client_h)
 
 		std::memset(tmp_map, 0, sizeof(tmp_map));
 		strcpy(tmp_map, game.m_client_list[client_h]->m_map_name);
-		game.request_teleport_handler(client_h, "2   ", tmp_map, -1, -1);
+		hb::server::teleport_handler::request_teleport_handler(game, client_h, "2   ", tmp_map, -1, -1);
 	}
 }
 
@@ -161,7 +162,7 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 
 	game.m_client_list[client_h]->m_is_being_resurrected = false;
 
-	game.request_teleport_handler(client_h, "2   ", game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
+	hb::server::teleport_handler::request_teleport_handler(game, client_h, "2   ", game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
 }
 
 } // namespace hb::server::player_session

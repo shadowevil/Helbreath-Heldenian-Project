@@ -3,6 +3,7 @@
 #include "log.h"
 #include "server_log_channels.h"
 #include <cstdio>
+#include "player_persistence.h"
 
 using namespace hb::shared::net;
 
@@ -11,7 +12,7 @@ bool GameCmdSaveAll::execute(CGame* game, int client_h, const char* args)
 	if (game->m_client_list[client_h] == nullptr)
 		return true;
 
-	int count = game->save_all_players();
+	int count = hb::server::player_persistence::save_all_players(*game);
 
 	char buf[64];
 	std::snprintf(buf, sizeof(buf), "Saved %d player(s).", count);

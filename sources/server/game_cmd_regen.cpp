@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cstdio>
 #include "player_stats.h"
+#include "server_command.h"
 
 using namespace hb::shared::net;
 /// <summary>Restores HP, MP, SP and hunger to full for the named player, or for the GM when no name is given.</summary>
@@ -19,7 +20,7 @@ bool GameCmdRegen::execute(CGame* game, int client_h, const char* args)
 
 	if (args != nullptr && args[0] != '\0')
 	{
-		target_h = game->find_client_by_name(args);
+		target_h = hb::server::admin::find_client_by_name(*game, args);
 		if (target_h == 0)
 		{
 			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found.");

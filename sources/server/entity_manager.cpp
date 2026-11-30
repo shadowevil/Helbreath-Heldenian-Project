@@ -23,6 +23,7 @@
 #include "db/content_reader.h"
 #include <cstring>
 #include "player_stats.h"
+#include "player_progression.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -454,7 +455,7 @@ void CEntityManager::award_kill_experience(int entity_handle, short attacker_h, 
             if (exp > 10) exp = exp / 3;
         }
 
-        m_game->get_exp(attacker_h, exp, true);
+        hb::server::player_progression::get_exp(*m_game, attacker_h, exp, true);
 
         int quest_index = m_game->m_client_list[attacker_h]->m_quest;
         if (quest_index != 0 && m_game->m_quest_manager->m_quest_config_list[quest_index] != nullptr) {
@@ -3856,9 +3857,6 @@ uint32_t CEntityManager::generate_entity_guid()
 
 int CEntityManager::create_new_npc(int npc_config_id, char* name, char* map_name, short sClass, char sa, char move_type, int* offset_x, int* offset_y, char* waypoint_list, hb::shared::geometry::GameRectangle* area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned, bool firm_berserk, bool is_master, bool bypass_mob_limit)
 {
-	if (m_game->m_entity_manager == 0)
-		return false;
-
 	return (m_game->m_entity_manager->create_entity(
 		npc_config_id, name, map_name, sClass, sa, move_type,
 		offset_x, offset_y, waypoint_list, area, spot_mob_index, change_side,
@@ -3941,9 +3939,6 @@ int CEntityManager::spawn_map_npcs_from_database(hb::server::db::content_source&
 
 void CEntityManager::npc_process()
 {
-	if (m_game->m_entity_manager == nullptr)
-		return;
-
 	// Run the NPC pass only on 300 ms boundaries, as 3.82 did; int32 diff is wrap-safe
 	const uint32_t now = GameClock::GetTimeMS();
 	if (static_cast<int32_t>(now - m_game->m_next_npc_process_time) < 0)

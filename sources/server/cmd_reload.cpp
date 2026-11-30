@@ -9,6 +9,7 @@
 #include "string_compat.h"
 #include "config_reload.h"
 #include "formula_files.h"
+#include "config_distribution.h"
 
 void CmdReload::execute(CGame* game, const char* args)
 {
@@ -89,7 +90,7 @@ void CmdReload::execute(CGame* game, const char* args)
 	if (npcs)            hb::server::config_reload::reload_npc_configs(*game);
 	if (shops)           hb::server::config_reload::reload_shop_configs(*game);
 	if (colors)          hb::server::config_reload::reload_color_palette(*game);
-	if (attribute_types) game->reload_attribute_types();
+	if (attribute_types) hb::server::config_distribution::reload_attribute_types(*game);
 
 	if (items || magic || skills || npcs || formulas || colors || attribute_types)
 		hb::server::config_reload::push_config_reload_to_clients(*game, items, magic, skills, npcs, formulas, colors, attribute_types);

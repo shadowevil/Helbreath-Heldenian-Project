@@ -211,7 +211,7 @@ private:
         bool firm_berserk, int prob_sa, int kind_sa,
         const char* master_name, int pX, int pY);
 
-    /// <summary>Fills the NPC's attributes from its config row (through CGame::init_npc_attr); false when the game is not set.</summary>
+    /// <summary>Fills the NPC's attributes from its config row (through init_npc_attr); false when the game is not set.</summary>
     bool init_entity_attributes(CNpc* npc, int npc_config_id, short sClass, char sa);
 
     /// <summary>Returns the first free NPC slot (1-4999), or -1 when all are taken.</summary>

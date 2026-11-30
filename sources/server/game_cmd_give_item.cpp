@@ -5,6 +5,7 @@
 #include "item/item_enums.h"
 #include <cstring>
 #include <cstdio>
+#include "server_command.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -37,7 +38,7 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	int target_h = game->find_client_by_name(name);
+	int target_h = hb::server::admin::find_client_by_name(*game, name);
 	if (target_h == 0)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found or offline.");

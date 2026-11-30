@@ -6,6 +6,7 @@
 #include "object_id_range.h"
 #include "random_util.h"
 #include "entity_stream.h"
+#include "player_progression.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -281,20 +282,20 @@ void StatusEffectManager::check_farming_action(short attacker_h, short target_h,
 
 	crop_type = m_game->m_npc_list[target_h]->m_crop_type;
 	switch (crop_type) {
-	case 1: m_game->get_exp(attacker_h, hb::server::random_util::dice(3, 10)); item_id = 820; break; // WaterMelon
-	case 2: m_game->get_exp(attacker_h, hb::server::random_util::dice(3, 10)); item_id = 821; break; // Pumpkin
-	case 3: m_game->get_exp(attacker_h, hb::server::random_util::dice(4, 10)); item_id = 822; break; // Garlic
-	case 4: m_game->get_exp(attacker_h, hb::server::random_util::dice(4, 10)); item_id = 823; break; // Barley
-	case 5: m_game->get_exp(attacker_h, hb::server::random_util::dice(5, 10)); item_id = 824; break; // Carrot
-	case 6: m_game->get_exp(attacker_h, hb::server::random_util::dice(5, 10)); item_id = 825; break; // Radish
-	case 7: m_game->get_exp(attacker_h, hb::server::random_util::dice(6, 10)); item_id = 826; break; // Corn
-	case 8: m_game->get_exp(attacker_h, hb::server::random_util::dice(6, 10)); item_id = 827; break; // ChineseBellflower
-	case 9: m_game->get_exp(attacker_h, hb::server::random_util::dice(7, 10)); item_id = 828; break; // Melone
-	case 10: m_game->get_exp(attacker_h, hb::server::random_util::dice(7, 10)); item_id = 829; break; // Tommato
-	case 11: m_game->get_exp(attacker_h, hb::server::random_util::dice(8, 10)); item_id = 830; break; // Grapes
-	case 12: m_game->get_exp(attacker_h, hb::server::random_util::dice(8, 10)); item_id = 831; break; // BlueGrapes
-	case 13: m_game->get_exp(attacker_h, hb::server::random_util::dice(9, 10)); item_id = 832; break; // Mushroom
-	default: m_game->get_exp(attacker_h, hb::server::random_util::dice(10, 10)); item_id = 721; break; // Ginseng
+	case 1: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(3, 10)); item_id = 820; break; // WaterMelon
+	case 2: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(3, 10)); item_id = 821; break; // Pumpkin
+	case 3: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(4, 10)); item_id = 822; break; // Garlic
+	case 4: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(4, 10)); item_id = 823; break; // Barley
+	case 5: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(5, 10)); item_id = 824; break; // Carrot
+	case 6: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(5, 10)); item_id = 825; break; // Radish
+	case 7: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(6, 10)); item_id = 826; break; // Corn
+	case 8: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(6, 10)); item_id = 827; break; // ChineseBellflower
+	case 9: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(7, 10)); item_id = 828; break; // Melone
+	case 10: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(7, 10)); item_id = 829; break; // Tommato
+	case 11: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(8, 10)); item_id = 830; break; // Grapes
+	case 12: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(8, 10)); item_id = 831; break; // BlueGrapes
+	case 13: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(9, 10)); item_id = 832; break; // Mushroom
+	default: hb::server::player_progression::get_exp(*m_game, attacker_h, hb::server::random_util::dice(10, 10)); item_id = 721; break; // Ginseng
 
 	}
 

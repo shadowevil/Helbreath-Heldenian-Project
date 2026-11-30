@@ -28,6 +28,7 @@
 #include "object_id_range.h"
 #include "../time_utils.h"
 #include "../random_util.h"
+#include "../player_progression.h"
 
 namespace hb::server::action
 {
@@ -514,7 +515,7 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 	else game.m_mining_manager->check_mining_action(client_h, dX, dY);
 
 	if (exp != 0) {
-		game.get_exp(client_h, exp, true);
+		hb::server::player_progression::get_exp(game, client_h, exp, true);
 	}
 
 	return 1; // the action pipeline sends the MotionConfirm (none for AttackMove's swing)

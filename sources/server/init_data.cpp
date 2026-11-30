@@ -29,6 +29,8 @@
 #include "notice_manager.h"
 #include "notify_sender.h"
 #include "entity_stream.h"
+#include "config_distribution.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -118,11 +120,11 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	if (!item_cache_valid)    game.m_item_manager->send_client_item_configs(client_h);
 	if (!magic_cache_valid)   game.m_magic_manager->send_client_magic_configs(client_h);
 	if (!skill_cache_valid)   game.m_skill_manager->send_client_skill_configs(client_h);
-	if (!npc_cache_valid)     game.send_client_npc_configs(client_h);
-	if (!map_cache_valid)     game.send_client_map_configs(client_h);
-	if (!balance_cache_valid) game.send_client_balance_config(client_h);
-	if (!color_palette_cache_valid) game.send_client_color_palette(client_h);
-	if (!attribute_type_cache_valid) game.send_client_attribute_types(client_h);
+	if (!npc_cache_valid)     hb::server::config_distribution::send_client_npc_configs(game, client_h);
+	if (!map_cache_valid)     hb::server::config_distribution::send_client_map_configs(game, client_h);
+	if (!balance_cache_valid) hb::server::config_distribution::send_client_balance_config(game, client_h);
+	if (!color_palette_cache_valid) hb::server::config_distribution::send_client_color_palette(game, client_h);
+	if (!attribute_type_cache_valid) hb::server::config_distribution::send_client_attribute_types(game, client_h);
 
 	writer.Reset();
 	auto* char_pkt = writer.Append<hb::net::PacketResponsePlayerCharacterContents>();
@@ -452,7 +454,7 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	game.send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, game.m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
 	if ((game.m_is_apocalypse_mode) && (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_apocalypse_map)) {
-		game.request_teleport_handler(client_h, "1   ");
+		hb::server::teleport_handler::request_teleport_handler(game, client_h, "1   ");
 	}
 
 	if (game.m_is_apocalypse_mode) {

@@ -18,6 +18,7 @@
 #include <string_view>
 #include <utility>
 #include "player_stats.h"
+#include "teleport_handler.h"
 
 namespace hb::server
 {
@@ -316,7 +317,7 @@ namespace hb::server
 
 		// A server-made teleport: it calls the handler directly and so needs no RequestTeleportAuth approval
 		// (HH-0274, game.cpp's RequestTeleport case).
-		m_game.request_teleport_handler(client_h, "2   ", m_game.m_map_list[dest_index]->m_name, entry->dest_x,
+		hb::server::teleport_handler::request_teleport_handler(m_game, client_h, "2   ", m_game.m_map_list[dest_index]->m_name, entry->dest_x,
 			entry->dest_y);
 	}
 

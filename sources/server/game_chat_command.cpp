@@ -24,6 +24,7 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include "time_utils.h"
+#include "server_command.h"
 
 using namespace hb::shared::net;
 GameChatCommandManager& GameChatCommandManager::get()
@@ -72,7 +73,7 @@ bool GameChatCommandManager::process_command(int client_h, const char* message, 
 				while (*args == ' ' || *args == '\t')
 					args++;
 
-				int required_level = m_game->get_command_required_level(cmd->get_name());
+				int required_level = hb::server::admin::get_command_required_level(*m_game, cmd->get_name());
 
 				if (required_level > 0)
 				{

@@ -8,6 +8,7 @@
 #include "packet/shared_packets.h"
 #include <cstdlib>
 #include "random_util.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -336,7 +337,7 @@ void QuestManager::quest_accepted_handler(int client_h)
 		switch (m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_type) {
 		case 10:
 			clear_quest_status(client_h);
-			m_game->request_teleport_handler(client_h, "2   ", m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_target_name,
+			hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_target_name,
 				m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_x, m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_y);
 			return;
 		}

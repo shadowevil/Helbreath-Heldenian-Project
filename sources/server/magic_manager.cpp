@@ -22,6 +22,9 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_stats.h"
+#include "server_command.h"
+#include "config_distribution.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 
@@ -1947,7 +1950,7 @@ void MagicManager::player_magic_teleport(player_cast_context& c)
 	switch (m_game->m_magic_config_list[c.type]->m_value_4) {
 	case 1:
 		if ((c.owner_type == hb::shared::owner_class::Player) && (c.owner_h == c.client_h)) {
-			m_game->request_teleport_handler(c.client_h, "1   ");
+			hb::server::teleport_handler::request_teleport_handler(*m_game, c.client_h, "1   ");
 		}
 		break;
 	}
@@ -2138,13 +2141,13 @@ bool MagicManager::player_magic_scan(player_cast_context& c)
 		case hb::shared::owner_class::Player:
 			if (m_game->m_client_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 			std::snprintf(c.scan_message, sizeof(c.scan_message), " Player: %s HP:%d MP:%d.", m_game->m_client_list[c.owner_h]->m_char_name, m_game->m_client_list[c.owner_h]->m_hp, m_game->m_client_list[c.owner_h]->m_mp);
-			m_game->show_client_msg(c.client_h, c.scan_message);
+			hb::server::admin::show_client_msg(*m_game, c.client_h, c.scan_message);
 			break;
 
 		case hb::shared::owner_class::Npc:
 			if (m_game->m_npc_list[c.owner_h] == 0) { player_magic_finish(c); return false; }
 			std::snprintf(c.scan_message, sizeof(c.scan_message), " NPC: %s HP:%d MP:%d", m_game->m_npc_list[c.owner_h]->m_npc_name, m_game->m_npc_list[c.owner_h]->m_hp, m_game->m_npc_list[c.owner_h]->m_mana);
-			m_game->show_client_msg(c.client_h, c.scan_message);
+			hb::server::admin::show_client_msg(*m_game, c.client_h, c.scan_message);
 			break;
 		}
 		hb::server::entity_stream::send_magic_effect_event(*m_game, m_game->m_client_list[c.client_h]->m_map_index,
@@ -2893,6 +2896,6 @@ void MagicManager::reload_magic_configs()
 		return;
 	}
 
-	m_game->compute_config_hashes();
+	hb::server::config_distribution::compute_config_hashes(*m_game);
 	hb::logger::log("Magic configs reloaded successfully");
 }

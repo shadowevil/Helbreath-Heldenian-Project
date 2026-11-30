@@ -6,6 +6,7 @@
 #include "packet/shared_packets.h"
 #include "random_util.h"
 #include "entity_stream.h"
+#include "player_progression.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -264,7 +265,7 @@ void FishingManager::req_get_fish_this_time_handler(int client_h)
 	result = hb::server::random_util::dice(1, 100);
 	if (m_game->m_client_list[client_h]->m_fish_chance >= result) {
 
-		m_game->get_exp(client_h, hb::server::random_util::dice(m_fish[m_game->m_client_list[client_h]->m_allocated_fish]->m_difficulty, 5));
+		hb::server::player_progression::get_exp(*m_game, client_h, hb::server::random_util::dice(m_fish[m_game->m_client_list[client_h]->m_allocated_fish]->m_difficulty, 5));
 		m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 1, m_fish[m_game->m_client_list[client_h]->m_allocated_fish]->m_difficulty);
 
 		item = m_fish[m_game->m_client_list[client_h]->m_allocated_fish]->m_item;

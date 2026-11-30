@@ -27,6 +27,7 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_stats.h"
+#include "player_progression.h"
 
 using namespace hb::shared::net;
 
@@ -781,8 +782,8 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 						}
 
 						if (exp_gained)
-							m_game->get_exp(attacker_h, exp_gained, true);
-						else m_game->get_exp(attacker_h, (exp_gained / 2), true);
+							hb::server::player_progression::get_exp(*m_game, attacker_h, exp_gained, true);
+						else hb::server::player_progression::get_exp(*m_game, attacker_h, (exp_gained / 2), true);
 						m_game->m_npc_list[target_h]->m_no_die_remain_exp -= damage;
 					}
 					else {
@@ -807,8 +808,8 @@ void CombatManager::effect_damage_spot(short attacker_h, char attacker_type, sho
 						}
 
 						if (exp_gained)
-							m_game->get_exp(attacker_h, exp_gained, true);
-						else m_game->get_exp(attacker_h, (exp_gained / 2), true);
+							hb::server::player_progression::get_exp(*m_game, attacker_h, exp_gained, true);
+						else hb::server::player_progression::get_exp(*m_game, attacker_h, (exp_gained / 2), true);
 						m_game->m_npc_list[target_h]->m_no_die_remain_exp = 0;
 					}
 				}
@@ -1221,8 +1222,8 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 						}
 
 						if (exp)
-							m_game->get_exp(attacker_h, exp); //m_game->m_client_list[attacker_h]->m_exp_stock += exp;     //damage;
-						else m_game->get_exp(attacker_h, (exp / 2)); //m_game->m_client_list[attacker_h]->m_exp_stock += (exp/2); //(damage/2);
+							hb::server::player_progression::get_exp(*m_game, attacker_h, exp); //m_game->m_client_list[attacker_h]->m_exp_stock += exp;     //damage;
+						else hb::server::player_progression::get_exp(*m_game, attacker_h, (exp / 2)); //m_game->m_client_list[attacker_h]->m_exp_stock += (exp/2); //(damage/2);
 						m_game->m_npc_list[target_h]->m_no_die_remain_exp -= damage;
 					}
 					else {
@@ -1247,8 +1248,8 @@ void CombatManager::effect_damage_spot_damage_move(short attacker_h, char attack
 						}
 
 						if (exp)
-							m_game->get_exp(attacker_h, exp); //m_game->m_client_list[attacker_h]->m_exp_stock += exp;     //m_game->m_npc_list[target_h]->m_no_die_remain_exp;
-						else m_game->get_exp(attacker_h, (exp / 2)); //m_game->m_client_list[attacker_h]->m_exp_stock += (exp/2); //(m_game->m_npc_list[target_h]->m_no_die_remain_exp/2);
+							hb::server::player_progression::get_exp(*m_game, attacker_h, exp); //m_game->m_client_list[attacker_h]->m_exp_stock += exp;     //m_game->m_npc_list[target_h]->m_no_die_remain_exp;
+						else hb::server::player_progression::get_exp(*m_game, attacker_h, (exp / 2)); //m_game->m_client_list[attacker_h]->m_exp_stock += (exp/2); //(m_game->m_npc_list[target_h]->m_no_die_remain_exp/2);
 						m_game->m_npc_list[target_h]->m_no_die_remain_exp = 0;
 					}
 				}
@@ -3482,7 +3483,7 @@ bool CombatManager::attack_flinch_npc(attack_context& c)
 
 					if ((m_game->m_is_crusade_mode) && (c.exp > 10)) c.exp = 10;
 
-					m_game->get_exp(c.attacker_h, c.exp);
+					hb::server::player_progression::get_exp(*m_game, c.attacker_h, c.exp);
 
 					if (m_game->m_entity_manager != NULL)
 						m_game->m_entity_manager->delete_entity(c.target_h);

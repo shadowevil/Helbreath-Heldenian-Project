@@ -39,6 +39,9 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_stats.h"
+#include "player_progression.h"
+#include "config_distribution.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::direction;
@@ -2049,7 +2052,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 					m_game->send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
 					break;
 				}
-				m_game->request_teleport_handler(client_h, "1   ");
+				hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "1   ");
 				break;
 			}
 
@@ -2067,7 +2070,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 				case 1:
 					if (memcmp(m_game->m_client_list[client_h]->m_map_name, "bisle", 5) != 0) {
 						item_deplete_handler(client_h, item_index, true);
-						m_game->request_teleport_handler(client_h, "2   ", "bisle", -1, -1);
+						hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", "bisle", -1, -1);
 					}
 					break;
 				case 2: //lotery
@@ -2097,7 +2100,7 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 						std::snprintf(dest_map_name, sizeof(dest_map_name), "fightzone%c", '0' + (zoneNum % 10));
 						if (memcmp(m_game->m_client_list[client_h]->m_map_name, dest_map_name, 10) != 0) {
 							item_deplete_handler(client_h, item_index, true);
-							m_game->request_teleport_handler(client_h, "2   ", dest_map_name, -1, -1);
+							hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", dest_map_name, -1, -1);
 						}
 					}
 					break;
@@ -3482,7 +3485,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 			m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1,
 			0, client_h);
 		if (ret) {
-			m_game->get_exp(client_h, (hb::server::random_util::dice(m_game->m_client_list[client_h]->m_level, 10)));
+			hb::server::player_progression::get_exp(*m_game, client_h, (hb::server::random_util::dice(m_game->m_client_list[client_h]->m_level, 10)));
 		}
 		else {
 			m_game->send_notify_msg(0, client_h, Notify::NotFlagSpot, 0, 0, 0, 0);
@@ -4326,7 +4329,7 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 				if (m_game->m_build_item_list[i]->m_max_skill > m_game->m_client_list[client_h]->m_skill_mastery[13])
 					m_game->m_skill_manager->calculate_ssn_skill_index(client_h, 13, 1);
 
-				m_game->get_exp(client_h, hb::server::random_util::dice(1, (m_game->m_build_item_list[i]->m_skill_limit / 4))); //m_game->m_client_list[client_h]->m_exp_stock += m_game->dice(1, (m_game->m_build_item_list[i]->m_skill_limit/4));
+				hb::server::player_progression::get_exp(*m_game, client_h, hb::server::random_util::dice(1, (m_game->m_build_item_list[i]->m_skill_limit / 4))); //m_game->m_client_list[client_h]->m_exp_stock += m_game->dice(1, (m_game->m_build_item_list[i]->m_skill_limit/4));
 
 				return;
 			}
@@ -5343,8 +5346,8 @@ void ItemManager::reload_item_configs()
 		return;
 	}
 
-	m_game->build_magic_manual_index();
-	m_game->compute_config_hashes();
+	hb::server::config_distribution::build_magic_manual_index(*m_game);
+	hb::server::config_distribution::compute_config_hashes(*m_game);
 	hb::logger::log("Item configs reloaded successfully");
 }
 

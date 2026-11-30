@@ -19,6 +19,7 @@
 #include "db/world_content.h"
 #include "db/world_loaders.h"
 #include "player_stats.h"
+#include "config_distribution.h"
 
 namespace hb::server
 {
@@ -209,7 +210,7 @@ bool reload_formulas(CGame& game)
 	}
 
 	game.m_formula_engine = std::move(temp_engine);
-	game.compute_balance_hash();
+	hb::server::config_distribution::compute_balance_hash(game);
 
 	// Clamp all online players' resources to new maximums so stale values
 	// don't trigger the hack detection in check_character_data()

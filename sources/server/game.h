@@ -258,17 +258,13 @@ class CGame
 public:
 
 
-	bool send_client_npc_configs(int client_h);
-	bool send_client_map_configs(int client_h);
 
 	LoginClient* _lclients[hb::server::config::MaxClientLoginSock];
 
 
 
 
-	bool check_character_data(int client_h);
 
-	void reload_attribute_types();
 	/// <summary>Takes the config loaded at boot (wmain); init() applies it.</summary>
 	void adopt_server_config(hb::server::config::loaded_server_config loaded);
 	void apply_server_config(const hb::server::config::server_config& cfg);
@@ -294,7 +290,6 @@ public:
 
 
 	
-	void state_change_handler(int client_h, char * data, size_t msg_size);
 	
 	
 
@@ -308,21 +303,7 @@ public:
 	
 	bool on_close();
 	
-	int save_all_players();
-	int get_exp_level(uint32_t exp);
-	void restore_player_rating(int client_h);
-	void calc_exp_stock(int client_h);
-	void request_civil_right_handler(int client_h, char * data);
-	bool check_limited_user(int client_h);
-	void level_up_settings_handler(int client_h, char * data, size_t msg_size);
-	/// <summary>Levels the character up while its exp covers the next level: +1 level and the level-up stat points; at the maximum level it awards a majestic item-upgrade point instead.</summary>
-	/// <tags>level up, exp, majestic, traveler, civilian</tags>
-	/// <remarks>An unjoined traveler stops at level 19, and a civilian past level 100 is switched to combatant.</remarks>
-	bool check_level_up(int client_h);
-	uint32_t get_level_exp(int level);
 	void quit();
-	void request_teleport_handler(int client_h, const char * data, const char * map_name = 0, int dX = -1, int dY = -1);
-	void request_teleport_auth_handler(int client_h, const char * data);
 	void on_start_game_signal();
 	void send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char * string, uint32_t v4 = 0, uint32_t v5 = 0, uint32_t v6 = 0, uint32_t v7 = 0, uint32_t v8 = 0, uint32_t v9 = 0, const char * string2 = 0);
 
@@ -339,7 +320,6 @@ public:
 	/// <tags>game loop, tick, event loop</tags>
 	/// <remarks>Socket polling runs in EventLoop (wmain.cpp), not here, so it never blocks on the sockets.</remarks>
 	void game_process();
-	void init_player_data(int client_h, char * data, uint32_t size);
 	/// <summary>Handles the periodic timer events only (check_client_response_time, weather and the like).</summary>
 	/// <tags>timer, periodic events, event loop</tags>
 	/// <remarks>game_process is not run from here; EventLoop calls it every 300ms.</remarks>
@@ -377,7 +357,6 @@ public:
 
 	
 	
-	void get_exp(int client_h, uint32_t exp, bool is_attacker_own = false);
 
 
 
@@ -393,7 +372,6 @@ public:
 	char m_game_listen_ip[16];
 	int  m_game_listen_port;
 
-	bool load_player_data_from_db(int client_h);
 
 	class CClient * m_client_list[hb::server::config::MaxClients];
 	class CNpc   ** m_npc_list;  // Pointer to EntityManager's entity array (for backward compatibility)
@@ -438,16 +416,8 @@ public:
 	class CMagic  * m_magic_config_list[hb::shared::limits::MaxMagicType];
 	class CSkill  * m_skill_config_list[hb::shared::limits::MaxSkillType];
 	std::unordered_map<int, int> m_magic_to_manual_item; // magic_index → item_id
-	void build_magic_manual_index();
 
 	std::string m_config_hash[8];
-	void compute_config_hashes();
-	void compute_balance_hash();
-	void compute_color_palette_hash();
-	void compute_attribute_types_hash();
-	bool send_client_balance_config(int client_h);
-	bool send_client_color_palette(int client_h);
-	bool send_client_attribute_types(int client_h);
 
 	std::vector<color_palette_entry> m_color_palette;
 	std::vector<attribute_prefix_type_entry> m_attribute_prefix_types;
@@ -458,7 +428,6 @@ public:
 	uint8_t m_secondary_multiplier[16]{};
 	uint8_t m_secondary_min_value[16]{};
 	uint8_t m_secondary_max_value[16]{};
-	void build_multiplier_lookup();
 
 	class PartyManager* m_party_manager;
 
@@ -563,15 +532,9 @@ public:
 	AdminEntry m_admin_list[hb::server::config::MaxAdmins];
 	int m_admin_count = 0;
 
-	int find_admin_by_account(const char* account_name);
-	int find_admin_by_char_name(const char* charName);
-	bool is_client_admin(int client_h);
 
 	std::unordered_map<std::string, CommandPermission> m_command_permissions;
-	int get_command_required_level(const char* cmdName) const;
 
-	int find_client_by_name(const char* name) const;
-	bool gm_teleport_to(int client_h, const char* dest_map, short dest_x, short dest_y);
 
 	struct {
 		int day;
@@ -684,8 +647,6 @@ private:
 public:
 
 
-	void show_version(int client_h);
-	void show_client_msg(int client_h, char* pMsg);
 	
 
 

@@ -34,6 +34,8 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_stats.h"
+#include "player_progression.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 
@@ -1229,7 +1231,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 				if (m_game->m_client_list[i]->m_is_init_complete != true) break;
 				if (m_game->m_client_list[i]->m_map_index != x) break;
 				m_game->send_notify_msg(0, i, Notify::Unknown0BE8, 0, 0, 0, 0);
-				m_game->request_teleport_handler(i, "1   ", 0, -1, -1);
+				hb::server::teleport_handler::request_teleport_handler(*m_game, i, "1   ", 0, -1, -1);
 			}
 			for(int i = 0; i < MaxNpcs; i++) {
 				if (m_game->m_npc_list[i] == 0) break;
@@ -1619,10 +1621,10 @@ void WarManager::check_heldenian_result_calculation(int client_h)
 			v2 = (double)m_game->m_client_list[client_h]->m_exp;
 			v3 = (double)m_game->m_client_list[client_h]->m_war_contribution * 1.2f;
 			v1 = v2 + v3;
-			m_game->get_exp(client_h, (uint32_t)v1);
+			hb::server::player_progression::get_exp(*m_game, client_h, (uint32_t)v1);
 		}
 		else {
-			m_game->get_exp(client_h, (m_game->m_client_list[client_h]->m_war_contribution / 5));
+			hb::server::player_progression::get_exp(*m_game, client_h, (m_game->m_client_list[client_h]->m_war_contribution / 5));
 		}
 		m_game->m_client_list[client_h]->m_war_contribution = 0;
 		m_game->m_client_list[client_h]->m_heldenian_guid = 0;

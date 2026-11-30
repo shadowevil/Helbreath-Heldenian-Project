@@ -21,6 +21,9 @@
 #include <cstring>
 #include <tuple>
 #include "entity_stream.h"
+#include "player_progression.h"
+#include "player_persistence.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -98,7 +101,7 @@ void check_client_response_time(CGame& game)
 
 				game.m_regen_manager->process_client_tick(i, time);
 
-				if (game.check_character_data(i) == false) {
+				if (hb::server::player_persistence::check_character_data(game, i) == false) {
 					game.delete_client(i, true, true);
 					break;
 				}
@@ -113,7 +116,7 @@ void check_client_response_time(CGame& game)
 				if ((time - game.m_client_list[i]->m_exp_stock_time) > (uint32_t)ExpStockTime) {
 					game.m_client_list[i]->m_exp_stock_time += ExpStockTime;
 					if (time - game.m_client_list[i]->m_exp_stock_time > (uint32_t)ExpStockTime) game.m_client_list[i]->m_exp_stock_time = time;
-					game.calc_exp_stock(i);
+					hb::server::player_progression::calc_exp_stock(game, i);
 					game.m_item_manager->check_unique_item_equipment(i);
 					game.m_war_manager->check_crusade_result_calculation(i);
 					game.m_war_manager->check_heldenian_result_calculation(i);
@@ -125,8 +128,8 @@ void check_client_response_time(CGame& game)
 					uint32_t value_dw = static_cast<uint32_t>(value);
 					if (game.m_client_list[i]->m_auto_exp_amount < value_dw) {
 						if ((game.m_client_list[i]->m_exp + value_dw) < game.m_client_list[i]->m_next_level_exp) {
-							game.get_exp(i, value_dw, false);
-							game.calc_exp_stock(i);
+							hb::server::player_progression::get_exp(game, i, value_dw, false);
+							hb::server::player_progression::calc_exp_stock(game, i);
 						}
 					}
 
@@ -185,7 +188,7 @@ void check_client_response_time(CGame& game)
 						game.m_client_list[i]->m_is_war_location = false;
 
 						game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-						game.request_teleport_handler(i, "1   ");
+						hb::server::teleport_handler::request_teleport_handler(game, i, "1   ");
 					}
 				}
 
@@ -209,7 +212,7 @@ void check_client_response_time(CGame& game)
 				if (game.m_client_list[i] == 0) break;
 				if ((game.m_client_list[i]->m_level < game.m_map_list[game.m_client_list[i]->m_map_index]->m_level_requirement)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-					game.request_teleport_handler(i, "0   ");
+					hb::server::teleport_handler::request_teleport_handler(game, i, "0   ");
 				}
 
 				if (game.m_client_list[i] == 0) break;
@@ -217,10 +220,10 @@ void check_client_response_time(CGame& game)
 					(game.m_client_list[i]->m_level > game.m_map_list[game.m_client_list[i]->m_map_index]->m_upper_level_limit)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
 					if (game.m_client_list[i]->m_side == 1) {
-						game.request_teleport_handler(i, "2   ", "aresden", -1, -1);
+						hb::server::teleport_handler::request_teleport_handler(game, i, "2   ", "aresden", -1, -1);
 					}
 					else if (game.m_client_list[i]->m_side == 2) {
-						game.request_teleport_handler(i, "2   ", "elvine", -1, -1);
+						hb::server::teleport_handler::request_teleport_handler(game, i, "2   ", "elvine", -1, -1);
 					}
 				}
 
@@ -238,14 +241,14 @@ void check_client_response_time(CGame& game)
 				if ((game.m_map_list[game.m_client_list[i]->m_map_index]->m_is_apocalypse_map) &&
 					(game.m_is_apocalypse_mode == false))
 				{
-					game.request_teleport_handler(i, "1   ");
+					hb::server::teleport_handler::request_teleport_handler(game, i, "1   ");
 				}
 
 				if (game.m_client_list[i] == 0) break;
 				if (((memcmp(game.m_client_list[i]->m_location, "arehunter", 9) == 0) || (memcmp(game.m_client_list[i]->m_location, "elvhunter", 9) == 0)) &&
 					((strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "2ndmiddle") == 0) || (strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "middleland") == 0))) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-					game.request_teleport_handler(i, "1   ");
+					hb::server::teleport_handler::request_teleport_handler(game, i, "1   ");
 				}
 
 				if (game.m_is_apocalypse_mode) {
@@ -262,28 +265,28 @@ void check_client_response_time(CGame& game)
 						(game.m_client_list[i]->m_x == 89 && game.m_client_list[i]->m_y == 32) ||
 						(game.m_client_list[i]->m_x == 90 && game.m_client_list[i]->m_y == 31) ||
 						(game.m_client_list[i]->m_x == 90 && game.m_client_list[i]->m_y == 32))) {
-					game.request_teleport_handler(i, "2   ", "druncncity", -1, -1);
+					hb::server::teleport_handler::request_teleport_handler(game, i, "2   ", "druncncity", -1, -1);
 				}
 
 				if (game.m_client_list[i] == 0) break;
 				if ((memcmp(game.m_client_list[i]->m_location, "are", 3) == 0) &&
 					(strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "elvfarm") == 0)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-					game.request_teleport_handler(i, "0   ");
+					hb::server::teleport_handler::request_teleport_handler(game, i, "0   ");
 				}
 
 				if (game.m_client_list[i] == 0) break;
 				if ((memcmp(game.m_client_list[i]->m_location, "elv", 3) == 0) &&
 					(strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "arefarm") == 0)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-					game.request_teleport_handler(i, "0   ");
+					hb::server::teleport_handler::request_teleport_handler(game, i, "0   ");
 				}
 
 				if (game.m_client_list[i] == 0) break;
 				if ((strcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "middleland") == 0)
 					&& (strcmp(game.m_client_list[i]->m_location, "NONE") == 0)) {
 					game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-					game.request_teleport_handler(i, "0   ");
+					hb::server::teleport_handler::request_teleport_handler(game, i, "0   ");
 				}
 
 				if ((game.m_client_list[i]->m_in_recall_impossible_map)) {
@@ -292,7 +295,7 @@ void check_client_response_time(CGame& game)
 						game.m_client_list[i]->m_time_left_force_recall = 0;
 						game.m_client_list[i]->m_in_recall_impossible_map = false;
 						game.send_notify_msg(0, i, Notify::ToBeRecalled, 0, 0, 0, 0);
-						game.request_teleport_handler(i, "0   ");
+						hb::server::teleport_handler::request_teleport_handler(game, i, "0   ");
 					}
 				}
 

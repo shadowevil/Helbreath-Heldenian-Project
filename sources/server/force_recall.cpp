@@ -9,6 +9,7 @@
 #include "delay_event_manager.h"
 #include "status_effect_manager.h"
 #include <cstring>
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -135,10 +136,10 @@ void force_recall_process(CGame& game) {
 			if (game.m_client_list[i]->m_is_init_complete) {
 				map_side = hb::server::map::get_map_location_side(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name);
 				if ((memcmp(game.m_client_list[i]->m_location, "are", 3) == 0) && (map_side == 2) && (game.m_is_crusade_mode)) {
-					game.request_teleport_handler(i, "2   ", "aresden", -1, -1);
+					hb::server::teleport_handler::request_teleport_handler(game, i, "2   ", "aresden", -1, -1);
 				}
 				if ((memcmp(game.m_client_list[i]->m_location, "elv", 3) == 0) && (map_side == 1) && (game.m_is_crusade_mode)) {
-					game.request_teleport_handler(i, "2   ", "elvine", -1, -1);
+					hb::server::teleport_handler::request_teleport_handler(game, i, "2   ", "elvine", -1, -1);
 				}
 
 				if ((memcmp(game.m_map_list[game.m_client_list[i]->m_map_index]->m_name, "wrhus", 5) == 0)

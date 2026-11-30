@@ -3,6 +3,7 @@
 #include "db/player_store.h"
 #include <cstring>
 #include <cstdio>
+#include "server_command.h"
 
 using namespace hb::shared::net;
 /// <summary>Teleports the GM next to the named player: to the live position when the player is online, otherwise to the last-logout position stored in the player database.</summary>
@@ -18,10 +19,10 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	int target_h = game->find_client_by_name(args);
+	int target_h = hb::server::admin::find_client_by_name(*game, args);
 	if (target_h != 0 && game->m_client_list[target_h] != nullptr)
 	{
-		if (game->gm_teleport_to(client_h, game->m_client_list[target_h]->m_map_name,
+		if (hb::server::admin::gm_teleport_to(*game, client_h, game->m_client_list[target_h]->m_map_name,
 			game->m_client_list[target_h]->m_x, game->m_client_list[target_h]->m_y))
 		{
 			char buf[64];
@@ -59,7 +60,7 @@ bool GameCmdGoto::execute(CGame* game, int client_h, const char* args)
 		return true;
 	}
 
-	if (game->gm_teleport_to(client_h, state.map_name, static_cast<short>(state.map_x), static_cast<short>(state.map_y)))
+	if (hb::server::admin::gm_teleport_to(*game, client_h, state.map_name, static_cast<short>(state.map_x), static_cast<short>(state.map_y)))
 	{
 		char buf[64];
 		std::snprintf(buf, sizeof(buf), "Teleported to %s's last position (offline).", state.character_name);

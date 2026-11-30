@@ -10,6 +10,7 @@
 #include "db/world_loaders.h"
 #include "db/player_store.h"
 #include "packet/shared_packets.h"
+#include "config_distribution.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -64,7 +65,7 @@ void reload_npc_configs(CGame& game)
 		return;
 	}
 
-	game.compute_config_hashes();
+	hb::server::config_distribution::compute_config_hashes(game);
 	hb::logger::log("NPC configs reloaded successfully");
 }
 
@@ -123,10 +124,10 @@ void push_config_reload_to_clients(CGame& game, bool items, bool magic, bool ski
 			if (items)   game.m_item_manager->send_client_item_configs(i);
 			if (magic)   game.m_magic_manager->send_client_magic_configs(i);
 			if (skills)  game.m_skill_manager->send_client_skill_configs(i);
-			if (npcs)    game.send_client_npc_configs(i);
-			if (balance) game.send_client_balance_config(i);
-			if (colors)  game.send_client_color_palette(i);
-			if (attribute_types) game.send_client_attribute_types(i);
+			if (npcs)    hb::server::config_distribution::send_client_npc_configs(game, i);
+			if (balance) hb::server::config_distribution::send_client_balance_config(game, i);
+			if (colors)  hb::server::config_distribution::send_client_color_palette(game, i);
+			if (attribute_types) hb::server::config_distribution::send_client_attribute_types(game, i);
 			count++;
 		}
 	}
@@ -141,7 +142,7 @@ void reload_color_palette(CGame& game)
 
 	game.m_color_palette.clear();
 	load_color_palette(configDb, game.m_color_palette);
-	game.compute_color_palette_hash();
+	hb::server::config_distribution::compute_color_palette_hash(game);
 }
 
 } // namespace hb::server::config_reload

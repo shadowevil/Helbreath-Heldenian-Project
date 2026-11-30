@@ -9,6 +9,7 @@
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
+#include "player_persistence.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
@@ -69,7 +70,7 @@ void CmdShutdown::execute(CGame* game, const char* args)
 	hb::console::info("Initiating graceful shutdown...");
 	hb::logger::log<hb::log_channel::commands>("shutdown: initiated (delay={}s)", delay_seconds);
 
-	int count = game->save_all_players();
+	int count = hb::server::player_persistence::save_all_players(*game);
 	hb::console::success("Saved {} player(s)", count);
 
 	if (message != nullptr)

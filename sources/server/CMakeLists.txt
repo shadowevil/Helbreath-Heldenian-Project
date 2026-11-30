@@ -93,6 +93,10 @@ set(SERVER_SOURCES
     mining_manager.cpp
     notify_sender.cpp
     config_reload.cpp
+    teleport_handler.cpp
+    player_persistence.cpp
+    config_distribution.cpp
+    player_progression.cpp
     player_stats.cpp
     event_broadcast.cpp
     random_util.cpp

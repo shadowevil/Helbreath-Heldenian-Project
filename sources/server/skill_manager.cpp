@@ -14,6 +14,7 @@
 #include "log.h"
 #include "random_util.h"
 #include "entity_stream.h"
+#include "config_distribution.h"
 
 using namespace hb::shared::net;
 using namespace hb::shared::action;
@@ -624,7 +625,7 @@ void SkillManager::reload_skill_configs()
 		return;
 	}
 
-	m_game->compute_config_hashes();
+	hb::server::config_distribution::compute_config_hashes(*m_game);
 	hb::logger::log("Skill configs reloaded successfully");
 }
 

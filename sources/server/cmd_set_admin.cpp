@@ -9,6 +9,7 @@
 #include "server_log_channels.h"
 #include "string_compat.h"
 #include "entity_stream.h"
+#include "server_command.h"
 using namespace hb::server::config;
 
 /// <summary>Sets an online player's admin level and re-runs the visibility sets of both sides.</summary>
@@ -44,7 +45,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 	if (hb_stricmp(p, "resetip") == 0)
 	{
-		int idx = game->find_admin_by_char_name(char_name);
+		int idx = hb::server::admin::find_admin_by_char_name(*game, char_name);
 		if (idx == -1)
 		{
 			hb::console::error("Admin entry not found for character: {}", char_name);
@@ -100,7 +101,7 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 		return;
 	}
 
-	int existingAdminIdx = game->find_admin_by_account(account_name);
+	int existingAdminIdx = hb::server::admin::find_admin_by_account(*game, account_name);
 	if (existingAdminIdx != -1)
 	{
 		game->m_admin_list[existingAdminIdx].m_admin_level = admin_level;

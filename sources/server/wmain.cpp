@@ -30,6 +30,7 @@
 #include <optional>
 #include <string>
 #include "entity_stream.h"
+#include "player_persistence.h"
 
 using namespace hb::server::config;
 using hb::log_channel;
@@ -311,7 +312,7 @@ int main(int argc, char** argv)
 	}
 
 	hb::logger::log("Saving all player data before shutdown...");
-	int saved = G_pGame->save_all_players();
+	int saved = hb::server::player_persistence::save_all_players(*G_pGame);
 	hb::logger::log("Saved {} player(s)", saved);
 
 	G_pIOPool->stop();

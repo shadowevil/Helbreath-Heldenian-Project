@@ -3,6 +3,7 @@
 #include "db/player_store.h"
 #include <cstring>
 #include <cstdio>
+#include "server_command.h"
 
 using namespace hb::shared::net;
 bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
@@ -20,10 +21,10 @@ bool GameCmdCome::execute(CGame* game, int client_h, const char* args)
 	short gmX = game->m_client_list[client_h]->m_x;
 	short gmY = game->m_client_list[client_h]->m_y;
 
-	int target_h = game->find_client_by_name(args);
+	int target_h = hb::server::admin::find_client_by_name(*game, args);
 	if (target_h != 0 && game->m_client_list[target_h] != nullptr)
 	{
-		if (game->gm_teleport_to(target_h, gmMap, gmX, gmY))
+		if (hb::server::admin::gm_teleport_to(*game, target_h, gmMap, gmX, gmY))
 		{
 			game->send_notify_msg(0, target_h, Notify::NoticeMsg, 0, 0, 0, "You have been summoned by a GM.");
 

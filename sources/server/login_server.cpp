@@ -18,6 +18,8 @@
 #include <random>
 #include <span>
 #include "player_stats.h"
+#include "server_command.h"
+#include "player_persistence.h"
 using namespace std;
 
 #include "shared_calculations.h"
@@ -1392,7 +1394,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	game.m_client_list[client_h]->m_admin_index = -1;
 	game.m_client_list[client_h]->m_admin_level = 0;
 	game.m_client_list[client_h]->m_is_gm_mode = false;
-	int admin_idx = game.find_admin_by_account(account_name);
+	int admin_idx = hb::server::admin::find_admin_by_account(game, account_name);
 	if (admin_idx != -1 && hb_stricmp(game.m_admin_list[admin_idx].m_char_name, char_name) == 0)
 	{
 		if (strcmp(game.m_admin_list[admin_idx].approved_ip, "0.0.0.0") == 0)
@@ -1419,7 +1421,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 		}
 	}
 
-	game.init_player_data(client_h, 0, 0);
+	hb::server::player_persistence::init_player_data(game, client_h, 0, 0);
 }
 
 static std::string lowercase_copy(std::string_view text)

@@ -9,6 +9,8 @@
 #include "random_util.h"
 #include "entity_stream.h"
 #include "player_stats.h"
+#include "player_progression.h"
+#include "teleport_handler.h"
 
 using namespace hb::shared::net;
 
@@ -65,7 +67,7 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
 			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "arejail");
 			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
-			m_game->request_teleport_handler(attacker_h, "2   ", "arejail", -1, -1);
+			hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", "arejail", -1, -1);
 			return;
 		}
 	}
@@ -83,7 +85,7 @@ void LootManager::apply_pk_penalty(short attacker_h, short victum_h)
 			std::memset(m_game->m_client_list[attacker_h]->m_locked_map_name, 0, sizeof(m_game->m_client_list[attacker_h]->m_locked_map_name));
 			strcpy(m_game->m_client_list[attacker_h]->m_locked_map_name, "elvjail");
 			m_game->m_client_list[attacker_h]->m_locked_map_time = 60 * 3;
-			m_game->request_teleport_handler(attacker_h, "2   ", "elvjail", -1, -1);
+			hb::server::teleport_handler::request_teleport_handler(*m_game, attacker_h, "2   ", "elvjail", -1, -1);
 			return;
 		}
 	}
@@ -100,7 +102,7 @@ void LootManager::pk_kill_reward_handler(short attacker_h, short victum_h)
 
 	}
 	else {
-		m_game->m_client_list[attacker_h]->m_reward_gold += m_game->get_exp_level(m_game->m_client_list[victum_h]->m_exp) * 3;
+		m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[victum_h]->m_exp) * 3;
 
 		if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 			m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
@@ -125,7 +127,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 	iEK_Level = 30;
 	if (m_game->m_client_list[attacker_h]->m_level >= 80) iEK_Level = 80;
 	if (m_game->m_client_list[attacker_h]->m_level >= m_game->m_max_level) {
-		if (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
+		if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
 			if ((memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0)
 				&& (m_game->m_enemy_kill_mode == false)) {
 				m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
@@ -135,7 +137,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 				m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 			}
 		}
-		m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+		m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)));
 		if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 			m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 		if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -149,7 +151,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 	}
 	else {
 		{
-			reward_exp = (hb::server::random_util::dice(3, (3 * m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp))) + m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)) / 3;
+			reward_exp = (hb::server::random_util::dice(3, (3 * hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp))) + hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)) / 3;
 
 			if (m_game->m_is_crusade_mode) {
 				m_game->m_client_list[attacker_h]->m_exp += (reward_exp / 3) * 4;
@@ -167,7 +169,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 
 				m_game->send_notify_msg(0, attacker_h, Notify::ConstructionPoint, m_game->m_client_list[attacker_h]->m_construction_point, m_game->m_client_list[attacker_h]->m_war_contribution, 0, 0);
 
-				if (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
+				if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
 					if (memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0) {
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
@@ -175,7 +177,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 				}
-				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)));
 				if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 					m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 				if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -183,7 +185,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 			}
 			else {
 				m_game->m_client_list[attacker_h]->m_exp += reward_exp;
-				if (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
+				if (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp) >= iEK_Level) {
 					if ((memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_client_list[client_h]->m_map_name, 10) != 0)
 						&& (m_game->m_enemy_kill_mode == false)) {
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
@@ -193,7 +195,7 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 						m_game->m_client_list[attacker_h]->m_enemy_kill_count += m_game->m_enemy_kill_adjust;
 					}
 				}
-				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (m_game->get_exp_level(m_game->m_client_list[client_h]->m_exp)));
+				m_game->m_client_list[attacker_h]->m_reward_gold += hb::server::random_util::dice(1, (hb::server::player_progression::get_exp_level(*m_game, m_game->m_client_list[client_h]->m_exp)));
 				if (m_game->m_client_list[attacker_h]->m_reward_gold > MaxRewardGold)
 					m_game->m_client_list[attacker_h]->m_reward_gold = MaxRewardGold;
 				if (m_game->m_client_list[attacker_h]->m_reward_gold < 0)
@@ -203,10 +205,10 @@ void LootManager::enemy_kill_reward_handler(int attacker_h, int client_h)
 
 		m_game->send_notify_msg(0, attacker_h, Notify::EnemyKillReward, client_h, 0, 0, 0);
 
-		if (m_game->check_limited_user(attacker_h) == false) {
+		if (hb::server::player_progression::check_limited_user(*m_game, attacker_h) == false) {
 			m_game->send_notify_msg(0, attacker_h, Notify::Exp, 0, 0, 0, 0);
 		}
-		m_game->check_level_up(attacker_h);
+		hb::server::player_progression::check_level_up(*m_game, attacker_h);
 
 		m_game->m_city_status[m_game->m_client_list[attacker_h]->m_side].wins++;
 	}

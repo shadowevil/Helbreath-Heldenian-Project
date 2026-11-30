@@ -3,7 +3,7 @@
 // Owns viewer selection (who knows the subject or has it in interest), the per-viewer build (status relationship,
 // side filters, admin invisibility) and the one send point. Every update is an EntityUpdates entry
 // (packet/packet_entity.h) appended to the viewer's open batch; flush sends the batches once per main-loop pass.
-// CGame::send_event_to_near_client_type_a is a thin adapter over publish.
+// send_event_to_near_client_type_a is a thin adapter over publish.
 //
 // Streaming rule (HH-0248, d-067): each client has a known set of entity wire ids. The client holds exactly the
 // entities in its set: an entity enters the set when the client is sent its body (map data, an appear, a body entry)
@@ -137,6 +137,7 @@ void send_event_to_near_client_type_b(CGame& game, uint32_t msg_id, uint16_t msg
 
 void send_ground_item_event(CGame& game, uint16_t msg_type, char map_index, short sX, short sY, const CItem* item);
 
+/// <summary>A dynamic object appearing (Confirm) or leaving (Reject) on a tile: it goes to every client that can hold the tile.</summary>
 void send_dynamic_object_event(CGame& game, uint16_t msg_type, char map_index, short sX, short sY, short type, short index);
 
 } // namespace hb::server::entity_stream
