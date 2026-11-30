@@ -12,6 +12,7 @@
 - d-048 Black Chancery (Bitmap1) text keeps its 3.82 colouring, an exception to d-046. Before styling Bitmap1 text.
 - d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-064 Login panel fades in 100 ms after the screen switch (was 500 ms). Before changing fade timing.
+- d-082 Dialog content is clipped to its content area by scissor rects, or held inside it by hard constraints. Before drawing dialog content.
 
 ## d-034 Text uses the classic drop shadow, rarely an outline
 
@@ -84,3 +85,10 @@
 - Quote: "I would say move it to 100ms" (asked how the login panel should appear: it waited 500 ms, then faded over 200 ms).
 - Decided: the login panel's fade-in starts 100 ms after the screen switch (was 500 ms); the 200 ms fade stays.
 - Recorded in: HH-0242 (screen_login.cpp fade_delay_ms).
+
+## d-082 Dialog content is clipped to its content area
+
+- Date: 2026-11-29.
+- Quote: "We have to make sure we are using scissor rects to ensure clipping outside the content area doesn't happen or the dialog for content that should remain - or very hard constraints" (with a screenshot of the crusade job dialog, its text spilling over the inset edge).
+- Decided: dialog content never draws outside its content area: it is drawn under a scissor rect for that area, or kept inside it by hard layout constraints.
+- Recorded in: HH-0323.

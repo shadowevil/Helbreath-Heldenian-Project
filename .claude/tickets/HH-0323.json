@@ -1,0 +1,21 @@
+{
+  "id": "HH-0323",
+  "summary": "Dialog content spills outside its content area; clip with scissor rects",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:35:04Z",
+  "updated": "2026-11-30T00:35:04Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Dialog content can draw outside its content area: in the crusade job dialog (sources/client/dialog_box_crusade_job.cpp, as of 2026-11-29) text is centred between x+24 and x+246, and the first line ('Decides your assignments while portal war') is wider than that box, so it spills over the inset edge (user screenshot, 2026-11-29). The renderer already has a scissor (renderer::set_clip_area, sfml_renderer applies it as a view scissor).\n\nRule (user, 2026-11-29, d-082): dialog content is clipped to its content area with scissor rects, or kept inside it by hard constraints.\n\n**Done when:** every dialog's content is drawn under a scissor for its content area (set in one place, the dialog framework, not per dialog), text that does not fit is wrapped or clipped rather than spilling, the crusade job dialog's text sits inside its inset, and a sweep of the other dialogs shows no spill, checked live with screenshots.\n\nSource: user screenshot and instruction, 2026-11-29.\n"
+}
