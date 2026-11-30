@@ -54,5 +54,5 @@
 
 - Date: 2026-11-30.
 - Quote: "We want to try and live with the 2 button sizes we have. Large and regular".
-- Decided: buttons use the two existing sizes; a label that does not fit follows d-109's fallback, the button is not resized. Exception: the Select Character buttons keep the size they have on their painted screen (373x50 at 1920x1080), labels in real bold serif: "The size today is perfect using Bold". On the 133x36 (74x20 at 1.8x) Create and Cancel of the same mockup, bold: "This is the regular". On the 373x50 Select Character buttons, real bold serif: "This is the large" (207x28 UI units; not the kit's unused 176x24).
+- Decided: buttons use the two existing sizes; a label that does not fit follows d-109's fallback, the button is not resized. Exception: the Select Character buttons keep the size they have on their painted screen (373x50 at 1920x1080), labels in real bold serif: "The size today is perfect using Bold". On the 133x36 (74x20 at 1.8x) Create and Cancel of the same mockup, bold: "This is the regular". On the 373x50 Select Character buttons, real bold serif: "This is the large" (207x28 UI units; not the kit's unused 176x24). Scaling: "So if we scale it down to 800x600 - whatever that size is the same - then scaling up to whatever resolution ratio wise - it should be proportionate".
 - Recorded in: HH-0522.
