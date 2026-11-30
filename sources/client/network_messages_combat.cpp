@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "floating_text_manager.h"
 #include "event_list_manager.h"
 #include "build_flags.h"
@@ -13,7 +14,6 @@
 #endif // TESTER_ONLY
 #include "lan_eng.h"
 #include <cstdio>
-#include <cstring>
 #include <cmath>
 #include <format>
 #include <string>
@@ -39,7 +39,7 @@ namespace NetworkMessageHandlers {
 		hb::client::clear_skill_using_status(game);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;
-		const std::string attacker_name(pkt->attacker_name, strnlen(pkt->attacker_name, sizeof(pkt->attacker_name)));
+		const std::string attacker_name(hb::client::read_fixed_text(pkt->attacker_name));
 		if (!attacker_name.empty())
 			event_list_manager::get().add_event(std::format(NOTIFYMSG_KILLED2, attacker_name).c_str(), 10);
 		event_list_manager::get().add_event(NOTIFYMSG_KILLED1, 10);
@@ -56,7 +56,7 @@ namespace NetworkMessageHandlers {
 		if (!pkt) return;
 		p_kcount = pkt->pk_count;
 		level = pkt->victim_pk_count;
-		std::string name(pkt->victim_name, strnlen(pkt->victim_name, sizeof(pkt->victim_name)));
+		std::string name(hb::client::read_fixed_text(pkt->victim_name));
 		reward_gold = pkt->reward_gold;
 		exp = pkt->exp;
 		txt = std::format(NOTIFYMSG_PK_CAPTURED1, level, name, p_kcount);
@@ -150,7 +150,7 @@ namespace NetworkMessageHandlers {
 
 		exp = pkt->exp;
 		enemy_kill_count = static_cast<int>(pkt->kill_count);
-		std::string name(pkt->killer_name, strnlen(pkt->killer_name, sizeof(pkt->killer_name)));
+		std::string name(hb::client::read_fixed_text(pkt->killer_name));
 		war_contribution = pkt->war_contribution;
 
 		if (war_contribution > game->m_player->m_war_contribution && !game->m_game_msg_list[21].empty())

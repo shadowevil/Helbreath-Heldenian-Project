@@ -514,10 +514,10 @@ void Screen_OnGame::hotkey_whisper_cycle_up()
 	{
 		ChatManager::get().cycle_whisper_up();
 		int idx = ChatManager::get().get_whisper_index();
-		const char* name = ChatManager::get().get_whisper_target_name(idx);
+		const std::string* name = ChatManager::get().get_whisper_target_name(idx);
 		if (name != nullptr) {
 			text_input_manager::get().end_input();
-			m_game->m_chat_msg = std::format("/to {}", name);
+			m_game->m_chat_msg = std::format("/to {}", *name);
 			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 		}
@@ -531,10 +531,10 @@ void Screen_OnGame::hotkey_whisper_cycle_down()
 	{
 		ChatManager::get().cycle_whisper_down();
 		int idx = ChatManager::get().get_whisper_index();
-		const char* name = ChatManager::get().get_whisper_target_name(idx);
+		const std::string* name = ChatManager::get().get_whisper_target_name(idx);
 		if (name != nullptr) {
 			text_input_manager::get().end_input();
-			m_game->m_chat_msg = std::format("/to {}", name);
+			m_game->m_chat_msg = std::format("/to {}", *name);
 			text_input_manager::get().start_input(hb::client::chat_input_x(), CHAT_INPUT_Y(), CGame::ChatMsgMaxLen, m_game->m_chat_msg);
 			text_input_manager::get().set_chat_background(true);
 		}

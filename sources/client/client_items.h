@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <string_view>
 #include <cstdint>
 
 #include "sprite.h"
@@ -31,7 +32,7 @@ namespace hb::client
 
 	/// <summary>Returns the id of the first item config with this name, or 0 when there is none.</summary>
 	/// <tags>item, config, name</tags>
-	short find_item_id_by_name(CGame* game, const char* item_name);
+	short find_item_id_by_name(CGame* game, std::string_view item_name);
 
 	/// <summary>Records an item in the drop history; returns false when it was already there and the drop question is off.</summary>
 	/// <tags>item, drop, history</tags>

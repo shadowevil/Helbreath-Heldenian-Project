@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "login_version.h"
 #include "game_timer.h"
 #include "event_list_manager.h"
@@ -13,7 +14,6 @@
 #include "lan_eng.h"
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <cmath>
 #include <format>
 #include <string>
@@ -67,7 +67,7 @@ void HandleNoticeMsg(CGame* game, char* data, uint32_t msg_size)
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNoticeMsg>(data, msg_size);
 	if (!pkt) return;
 	// The text runs to its NUL or the message's end, whichever comes first (HH-0211).
-	const std::string text(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketNotifyNoticeMsg, text)));
+	const std::string text(hb::client::read_fixed_text({ pkt->text, msg_size - offsetof(hb::net::PacketNotifyNoticeMsg, text) }));
 	event_list_manager::get().add_event(text.c_str(), 10);
 }
 
@@ -97,7 +97,6 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 {
 	if (game->m_is_server_changing) return;
 
-	char world_server_addr[16]{};
 	int world_server_port;
 
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyServerChange>(data, msg_size);
@@ -106,8 +105,7 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 	game->m_is_server_changing = true;
 
 
-	game->m_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
-	memcpy(world_server_addr, pkt->log_server_addr, 15);
+	game->m_map_name = hb::client::read_fixed_text(pkt->map_name);
 	world_server_port = pkt->log_server_port;
 	game->game_link().close();
 	game->login_link().open(game->m_log_server_addr, world_server_port);
@@ -126,7 +124,7 @@ void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyChangePlayMode>(data, msg_size);
 	if (!pkt) return;
-	game->m_location.assign(pkt->location, strnlen(pkt->location, sizeof(pkt->location)));
+	game->m_location = hb::client::read_fixed_text(pkt->location);
 
 	if (game->m_location.starts_with("aresden"))
 	{
@@ -226,9 +224,9 @@ void connection_establish_handler(CGame* game, char where)
 		hb::net::PacketRequestPlayerBind req{};
 		req.header.msg_id = MsgId::RequestInitPlayer;
 		req.header.msg_type = 0;
-		std::snprintf(req.player, sizeof(req.player), "%s", game->m_selected_char_name.c_str());
-		std::snprintf(req.account, sizeof(req.account), "%s", game->m_account_name.c_str());
-		std::snprintf(req.password, sizeof(req.password), "%s", game->m_account_password.c_str());
+		hb::client::write_fixed_text(req.player, game->m_selected_char_name);
+		hb::client::write_fixed_text(req.account, game->m_account_name);
+		hb::client::write_fixed_text(req.password, game->m_account_password);
 		game->send_game_packet(req);
 		break;
 	}
@@ -259,7 +257,7 @@ void noticement_handler(CGame* game, char* data, uint32_t msg_size)
 			std::ofstream file("contents/contents1000.txt");
 			if (!file) return;
 			// The text runs to its NUL or the message's end, whichever comes first.
-			file << std::string_view(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text)));
+			file << hb::client::read_fixed_text({ pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text) });
 		}
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_x = 20;
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_y = 65;

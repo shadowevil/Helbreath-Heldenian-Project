@@ -1,4 +1,5 @@
 #include "game.h"
+#include "fixed_text.h"
 #include "login_session.h"
 #include "build_flags.h"
 #include "network_message_manager.h"
@@ -481,10 +482,10 @@ namespace NetworkMessageHandlers
 		hb::net::PacketRequestEnterGame req{};
 		req.header.msg_id = MsgId::request_enter_game;
 		req.header.msg_type = static_cast<uint16_t>(game->m_enter_game_type);
-		std::snprintf(req.character_name, sizeof(req.character_name), "%s", game->m_selected_char_name.c_str());
-		std::snprintf(req.account_name, sizeof(req.account_name), "%s", game->m_account_name.c_str());
-		std::snprintf(req.password, sizeof(req.password), "%s", game->m_account_password.c_str());
-		std::snprintf(req.world_name, sizeof(req.world_name), "%s", game->m_world_server_name.c_str());
+		hb::client::write_fixed_text(req.character_name, game->m_selected_char_name);
+		hb::client::write_fixed_text(req.account_name, game->m_account_name);
+		hb::client::write_fixed_text(req.password, game->m_account_password);
+		hb::client::write_fixed_text(req.world_name, game->m_world_server_name);
 		req.force_login = force_login ? 1 : 0;
 		hb::client::fill_login_version(req, game->m_build_window_offset);
 		hb::client::set_pending_login_packet(game, req, connect_port);

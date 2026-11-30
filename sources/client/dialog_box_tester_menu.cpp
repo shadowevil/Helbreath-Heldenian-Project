@@ -1,5 +1,6 @@
 // TESTER MENU — entire file is tester-only
 #include "build_flags.h"
+#include "fixed_text.h"
 #ifdef TESTER_ONLY
 #include "dialog_box_tester_menu.h"
 #include "game.h"
@@ -10,9 +11,9 @@
 
 #include "game_fonts.h"
 #include "text_lib_ext.h"
+#include <string_view>
 #include <algorithm>
 #include <format>
-#include <cstring>
 #include "input.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
@@ -159,10 +160,10 @@ void DialogBox_TesterMenu::draw_teleport_page(short sX, short sY, short size_x)
 				m_game->m_Renderer->draw_rect_filled(list_x, row_y, list_w, map_row_height - 1, hb::shared::render::Color(90, 75, 45, 180));
 			int y = row_y + (map_row_height - 15) / 2;
 			auto color = (idx == hovered) ? hb::client::dialog_text::role::selected : hb::client::dialog_text::role::body;
-			const char* label = m_maps[idx].name;
-			auto it = m_game->m_map_display_names.find(m_maps[idx].name);
+			std::string_view label = hb::client::read_fixed_text(m_maps[idx].name);
+			auto it = m_game->m_map_display_names.find(std::string(label));
 			if (it != m_game->m_map_display_names.end() && !it->second.empty())
-				label = it->second.c_str();
+				label = it->second;
 			put_aligned_string(list_x, list_x + list_w, y, label, color);
 		}
 	}
@@ -325,7 +326,7 @@ bool DialogBox_TesterMenu::on_click_teleport(short sX, short sY)
 			{
 				auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterAction);
 				pkt.v1 = 9;
-				std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_maps[clicked].name);
+				hb::client::write_fixed_text(pkt.text, hb::client::read_fixed_text(m_maps[clicked].name));
 				send_game_packet(pkt);
 			}
 			m_page = 0;
@@ -364,7 +365,7 @@ bool DialogBox_TesterMenu::on_click()
 void DialogBox_TesterMenu::receive_map_list(const hb::net::PacketNotifyTesterMapListResult* pkt)
 {
 	m_map_count = std::clamp(static_cast<int>(pkt->count), 0, 100);
-	std::memcpy(m_maps, pkt->entries, sizeof(m_maps));
+	std::ranges::copy(pkt->entries, m_maps);
 	m_map_scroll = 0;
 }
 

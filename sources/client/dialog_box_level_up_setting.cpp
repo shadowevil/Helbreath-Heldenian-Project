@@ -1,6 +1,7 @@
 #include "dialog_box_level_up_setting.h"
 #include "game.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <algorithm>
 #include <format>
 #include <string>
@@ -17,7 +18,7 @@ DialogBox_LevelUpSetting::DialogBox_LevelUpSetting(CGame* game)
 	m_can_close_on_right_click = false;
 }
 
-void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, const char* label,
+void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, std::string_view label,
                                             int current_stat, int pending_change, short mouse_x, short mouse_y,
                                             int arrow_y_offset, bool can_increase, bool can_decrease)
 {

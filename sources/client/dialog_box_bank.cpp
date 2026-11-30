@@ -311,7 +311,7 @@ bool DialogBox_Bank::on_item_drop()
 		dropDlg->m_drop_y = player().m_player_y + 1;
 		dropDlg->m_drop_target_type = 1002; // NPC
 		dropDlg->m_drop_target_id = give.item_index;
-		std::memset(dropDlg->m_target_name, 0, sizeof(dropDlg->m_target_name));
+		std::ranges::fill(dropDlg->m_target_name, '\0');
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::ItemDropExternal, give.item_index,
 			static_cast<int64_t>(player().m_item_list[give.item_index]->m_instance.count), 0);
 	}

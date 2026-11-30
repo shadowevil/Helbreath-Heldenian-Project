@@ -3,22 +3,21 @@
 #include "json.hpp"
 #include "log.h"
 
-#include <cstring>
+#include <string_view>
 #include <fstream>
 
 using json = nlohmann::json;
 
-equip_type::type equip_type::from_string(const char* str)
+equip_type::type equip_type::from_string(std::string_view str)
 {
-	if (!str) return equip_type::none;
-	if (strcmp(str, "weapon") == 0) return equip_type::weapon;
-	if (strcmp(str, "shield") == 0) return equip_type::shield;
-	if (strcmp(str, "armor") == 0) return equip_type::armor;
-	if (strcmp(str, "helm") == 0) return equip_type::helm;
-	if (strcmp(str, "pants") == 0) return equip_type::pants;
-	if (strcmp(str, "boots") == 0) return equip_type::boots;
-	if (strcmp(str, "mantle") == 0) return equip_type::mantle;
-	if (strcmp(str, "arm_armor") == 0) return equip_type::arm_armor;
+	if (str == "weapon") return equip_type::weapon;
+	if (str == "shield") return equip_type::shield;
+	if (str == "armor") return equip_type::armor;
+	if (str == "helm") return equip_type::helm;
+	if (str == "pants") return equip_type::pants;
+	if (str == "boots") return equip_type::boots;
+	if (str == "mantle") return equip_type::mantle;
+	if (str == "arm_armor") return equip_type::arm_armor;
 	return equip_type::none;
 }
 
@@ -64,7 +63,7 @@ bool item_sprite_manager::load(const std::string& json_path)
 		entry.id = obj["id"].get<int16_t>();
 
 		if (obj.contains("equip_type") && obj["equip_type"].is_string())
-			entry.equip_slot = equip_type::from_string(obj["equip_type"].get<std::string>().c_str());
+			entry.equip_slot = equip_type::from_string(obj["equip_type"].get<std::string>());
 
 		if (obj.contains("sprite_folder") && obj["sprite_folder"].is_string())
 		{

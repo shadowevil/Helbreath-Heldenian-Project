@@ -1,4 +1,5 @@
 #include "chat_manager.h"
+#include "fixed_text.h"
 #include "agent_journal.h"
 #include "chat_command_manager.h"
 #include "dialog_box_ids.h"
@@ -11,7 +12,6 @@
 #include "teleport_manager.h"
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 #include <format>
 #include <utility>
 
@@ -71,10 +71,10 @@ void ChatManager::clear_whispers()
 	m_whisper_count = 0;
 }
 
-const char* ChatManager::get_whisper_target_name(int index) const
+const std::string* ChatManager::get_whisper_target_name(int index) const
 {
 	if (index < 0 || index >= m_whisper_count) return nullptr;
-	return m_whisper_targets[index].c_str();
+	return &m_whisper_targets[index];
 }
 
 bool ChatManager::has_whisper_target(int index) const
@@ -96,10 +96,9 @@ void ChatManager::cycle_whisper_down()
 	if (m_whisper_index < 0) m_whisper_index = max_index;
 }
 
-bool hb::client::send_chat_message(CGame* game, const char* text)
+bool hb::client::send_chat_message(CGame* game, std::string_view text)
 {
 	if (teleport_manager::get().is_requested()) return false;
-	if (!text) return false;
 	if (ChatCommandManager::get().process_command(text)) return false;
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_record(hb::client::journal_channel::chat_message, "chat_send", [&](hb::client::journal_fields& fields)
@@ -112,11 +111,10 @@ bool hb::client::send_chat_message(CGame* game, const char* text)
 	req.header.msg_id = MsgId::CommandChatMsg;
 	req.header.msg_type = 0;
 
-	std::size_t text_len = std::strlen(text);
-	char message[300]{};
-	std::memcpy(message, &req, sizeof(req));
-	std::memcpy(message + sizeof(req), text, text_len + 1);
-	return hb::client::send_game_packet_raw(game, message, static_cast<uint32_t>(sizeof(req) + text_len + 1));
+	std::string message(reinterpret_cast<const char*>(&req), sizeof(req));
+	message.append(text);
+	message.push_back('\0');
+	return hb::client::send_game_packet_raw(game, message.data(), static_cast<uint32_t>(message.size()));
 }
 
 void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_size)
@@ -124,29 +122,28 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 	int object_id = 0, location = 0;
 	std::string text2;
 
-	char msg_type = 0, temp[100]{}, message[204]{}, text1[100]{};
+	char msg_type = 0;
 	std::string name;
 	uint32_t current_time = game->m_cur_time;
 	bool is_done = false;
 
 	std::string head_msg;
 
-	std::memset(text1, 0, sizeof(text1));
-	std::memset(message, 0, sizeof(message));
-
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketChatRelayHeader>(packet_data, msg_size);
 	if (!pkt) return;
 	object_id = static_cast<int>(pkt->header.msg_type);
 	name.clear();
-	name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
+	name = hb::client::read_fixed_text(pkt->name);
 	msg_type = static_cast<char>(pkt->chat_type);
 
 	if (check_ex_id(game, name) == true) return;
 
 	// The text follows the header, bounded by the message: one without its NUL is cut at its end.
-	const char* chat_text = packet_data + sizeof(hb::net::PacketChatRelayHeader);
-	const std::size_t chat_length = strnlen(chat_text, msg_size - sizeof(hb::net::PacketChatRelayHeader));
-	std::snprintf(temp, sizeof(temp), "%.*s", static_cast<int>(chat_length), chat_text);
+	const std::string_view chat_line = hb::client::read_fixed_text({ packet_data + sizeof(hb::net::PacketChatRelayHeader),
+		msg_size - sizeof(hb::net::PacketChatRelayHeader) });
+	// The history shows at most this much of the text
+	constexpr std::size_t max_history_length = 99;
+	std::string temp(chat_line.substr(0, max_history_length));
 
 	if ((msg_type == 0) || (msg_type == 2) || (msg_type == 3))
 	{
@@ -166,13 +163,13 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", temp);
 	});
 #endif
-	std::snprintf(message, sizeof(message), "%s: %s", name.c_str(), temp);
+	std::string message = std::format("{}: {}", name, temp);
 	game->m_Renderer->begin_text_batch();
 	is_done = false;
 	short check_byte = 0;
 	while (is_done == false)
 	{
-		int msgLen = static_cast<int>(strlen(message));
+		int msgLen = static_cast<int>(message.size());
 		location = game->m_Renderer->get_text_length(message, 305);
 
 		if (location >= msgLen)
@@ -187,19 +184,17 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 
 			if ((check_byte % 2) == 0)
 			{
-				std::memset(temp, 0, sizeof(temp));
-				memcpy(temp, message, location);
+				temp = message.substr(0, location);
 				ChatManager::get().add_message(temp, msg_type);
-				std::snprintf(temp, sizeof(temp), "%s", message + location);
-				std::snprintf(message, sizeof(message), " %s", temp);
+				temp = message.substr(location, max_history_length);
+				message = std::format(" {}", temp);
 			}
 			else
 			{
-				std::memset(temp, 0, sizeof(temp));
-				memcpy(temp, message, location + 1);
+				temp = message.substr(0, location + 1);
 				ChatManager::get().add_message(temp, msg_type);
-				std::snprintf(temp, sizeof(temp), "%s", message + location + 1);
-				std::snprintf(message, sizeof(message), " %s", temp);
+				temp = message.substr(location + 1, max_history_length);
+				message = std::format(" {}", temp);
 			}
 		}
 		else
@@ -214,7 +209,6 @@ void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_s
 
 	game->get_floating_text().remove_by_object_id(object_id);
 
-	const std::string_view chat_line(chat_text, chat_length);
 	int chat_slot = game->get_floating_text().add_chat_text(chat_line, current_time, object_id, game->m_map_data.get(), -10, -10);
 	if (chat_slot != 0 || msg_type == 20 || msg_type == 10) {
 		if ((msg_type != 0) && (game->get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {

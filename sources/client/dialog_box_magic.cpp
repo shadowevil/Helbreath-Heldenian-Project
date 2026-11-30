@@ -14,6 +14,7 @@
 #include "lan_eng.h"
 #include "weather_manager.h"
 #include "audio_manager.h"
+#include <algorithm>
 #include <format>
 #include <string>
 
@@ -52,7 +53,6 @@ void DialogBox_Magic::on_draw()
 	const bool dialogTrans = config_manager::get().is_dialog_transparency_enabled();
 	std::string mana;
 
-	char txt[120];
 	double v1, v2, v3, v4;
 	int result;
 	short level_magic;
@@ -99,8 +99,8 @@ void DialogBox_Magic::on_draw()
 	{
 		if ((player().m_magic_mastery[c_pivot + i] != 0) && (m_game->m_magic_cfg_list[c_pivot + i] != 0))
 		{
-			std::snprintf(txt, sizeof(txt), "%s", m_game->m_magic_cfg_list[c_pivot + i]->m_name.c_str());
-			CMisc::replace_string(txt, '-', ' ');
+			std::string txt = m_game->m_magic_cfg_list[c_pivot + i]->m_name;
+			std::ranges::replace(txt, '-', ' ');
 
 			mana_cost = magic_casting_system::get().get_mana_cost(c_pivot + i);
 			int int_req = m_game->m_magic_cfg_list[c_pivot + i]->m_value_2;

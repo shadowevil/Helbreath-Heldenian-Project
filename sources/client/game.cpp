@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <vector>
 #include <cstddef>
-#include <cstring>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -91,8 +90,8 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	m_item_drop = false;
 
 	// Initialize attribute multiplier fallbacks (hardcoded defaults matching original values)
-	std::memset(m_prefix_multiplier, 0, sizeof(m_prefix_multiplier));
-	std::memset(m_secondary_multiplier, 0, sizeof(m_secondary_multiplier));
+	std::ranges::fill(m_prefix_multiplier, uint8_t{ 0 });
+	std::ranges::fill(m_secondary_multiplier, uint8_t{ 0 });
 	m_prefix_multiplier[1] = 1; m_prefix_multiplier[2] = 5; m_prefix_multiplier[6] = 4;
 	m_prefix_multiplier[7] = 1; m_prefix_multiplier[8] = 7; m_prefix_multiplier[9] = 1;
 	m_prefix_multiplier[10] = 3; m_prefix_multiplier[11] = 1; m_prefix_multiplier[12] = 1;

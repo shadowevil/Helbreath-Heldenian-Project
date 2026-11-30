@@ -1,4 +1,5 @@
 ﻿#include "dialog_box_shop.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "client_items.h"
 #include "panel_kit.h"
@@ -11,6 +12,7 @@
 #include "item_sprite_metadata.h"
 #include "input.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <format>
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -56,7 +58,7 @@ void DialogBox_Shop::draw_item_list(short sX, short sY)
 	char lb = hb::shared::input::is_mouse_button_down(hb::shared::input::MouseButton::Left) ? 1 : 0;
     int total_lines = 0;
     double d1, d2, d3;
-    char temp[255];
+    std::string temp;
     int cost, discount_cost, discount_ratio;
     double tmp1, tmp2, tmp3;
 
@@ -119,7 +121,7 @@ void DialogBox_Shop::draw_item_list(short sX, short sY)
             if (cost < static_cast<int>(shop_manager::get().get_item_list()[i + m_scroll_offset]->m_sell_price / 2))
                 cost = static_cast<int>(shop_manager::get().get_item_list()[i + m_scroll_offset]->m_sell_price / 2) - 1;
 
-            std::snprintf(temp, sizeof(temp), "%6d", cost);
+            temp = std::format("{:6}", cost);
             if ((mouse_x >= sX + 20) && (mouse_x <= sX + 220) && (mouse_y >= sY + i * 18 + 65) && (mouse_y <= sY + i * 18 + 79))
                 put_aligned_string(sX + 148, sX + 260, sY + i * 18 + 65, temp, hb::client::dialog_text::role::selected);
             else put_aligned_string(sX + 148, sX + 260, sY + i * 18 + 65, temp, hb::client::dialog_text::role::body);
@@ -222,7 +224,6 @@ void DialogBox_Shop::draw_item_details(short sX, short sY, short mouse_x, short 
 
 void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool& flag_red_shown)
 {
-    char temp_buf[255];
     int temp;
 
     hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP9, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
@@ -235,7 +236,7 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
     int str_divisor = hb::shared::balance::swing_str_divisor;
     int wups = hb::shared::balance::weight_units_per_stone;
     temp = shop_manager::get().get_item_list()[item_index]->m_weight / wups;
-    std::snprintf(temp_buf, sizeof(temp_buf), ": %d(%d ~ %d)", shop_manager::get().get_item_list()[item_index]->m_swing_speed, temp, shop_manager::get().get_item_list()[item_index]->m_swing_speed * str_divisor);
+    const std::string temp_buf = std::format(": {}({} ~ {})", static_cast<int>(shop_manager::get().get_item_list()[item_index]->m_swing_speed), temp, shop_manager::get().get_item_list()[item_index]->m_swing_speed * str_divisor);
     put_string(sX + 140, sY + 160, temp_buf, hb::client::dialog_text::role::label);
 
     if ((shop_manager::get().get_item_list()[item_index]->m_weight / wups) > player().m_str) {
@@ -247,10 +248,8 @@ void DialogBox_Shop::draw_weapon_stats(short sX, short sY, int item_index, bool&
 
 void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool& flag_red_shown)
 {
-    char temp[255];
-
     hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
-    std::snprintf(temp, sizeof(temp), ": +%d%%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
+    const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
     put_string(sX + 140, sY + 145, temp, hb::client::dialog_text::role::label);
 
     int wups = hb::shared::balance::weight_units_per_stone;
@@ -263,10 +262,8 @@ void DialogBox_Shop::draw_shield_stats(short sX, short sY, int item_index, bool&
 
 void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& flag_stat_low, bool& flag_red_shown)
 {
-    char temp[255];
-
     hb::shared::text::draw_text(GameFont::Default, sX + 90, sY + 145, DRAW_DIALOGBOX_SHOP12, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
-    std::snprintf(temp, sizeof(temp), ": +%d%%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
+    const std::string temp = std::format(": +{}%", shop_manager::get().get_item_list()[item_index]->m_item_effect_value1);
     put_string(sX + 140, sY + 145, temp, hb::client::dialog_text::role::label);
     flag_stat_low = false;
 
@@ -347,12 +344,12 @@ void DialogBox_Shop::draw_armor_stats(short sX, short sY, int item_index, bool& 
         put_wrapped_string(sX + 25, sX + 240, sY + 258, DRAW_DIALOGBOX_SHOP21, hb::client::dialog_text::role::warning);
         flag_red_shown = true;
     }
-    else if ((strstr(shop_manager::get().get_item_list()[item_index]->m_name, "(M)") != 0)
+    else if ((hb::client::read_fixed_text(shop_manager::get().get_item_list()[item_index]->m_name).find("(M)") != std::string_view::npos)
         && (player().m_player_type > 3)) {
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP22, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
         flag_red_shown = true;
     }
-    else if ((strstr(shop_manager::get().get_item_list()[item_index]->m_name, "(W)") != 0)
+    else if ((hb::client::read_fixed_text(shop_manager::get().get_item_list()[item_index]->m_name).find("(W)") != std::string_view::npos)
         && (player().m_player_type <= 3)) {
         hb::shared::text::draw_text_aligned(GameFont::Default, sX + 25, sY + 258, (sX + 240) - (sX + 25), 15, DRAW_DIALOGBOX_SHOP23, hb::client::dialog_text::style(hb::client::dialog_text::role::warning), hb::shared::text::Align::TopCenter);
         flag_red_shown = true;
@@ -391,7 +388,6 @@ int DialogBox_Shop::get_max_quantity() const
 
 void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, short mouse_y, short z)
 {
-    char temp[16];
     int max_qty = get_max_quantity();
 
     // The kit's square + / - at the old frames' places (their placement offset is -6, -5)
@@ -416,11 +412,11 @@ void DialogBox_Shop::draw_quantity_selector(short sX, short sY, short mouse_x, s
     if (m_quantity < 1)
         m_quantity = 1;
 
-    std::snprintf(temp, sizeof(temp), "%04d", m_quantity);
+    const std::string temp = std::format("{:04}", m_quantity);
     constexpr int digit_x[] = {137, 151, 165, 179};
     for (int i = 0; i < 4; i++)
     {
-        char digit[2] = { temp[i], '\0' };
+        const std::string_view digit = std::string_view(temp).substr(i, 1);
         hb::shared::text::draw_text(GameFont::Default, sX + digit_x[i], sY + 227, digit, hb::client::dialog_text::style(hb::client::dialog_text::role::label));
     }
 

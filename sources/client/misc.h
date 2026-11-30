@@ -98,14 +98,6 @@ namespace CMisc
 		*error_acc = error;
 	}
 
-	static inline void replace_string(char * str, char cFrom, char to)
-	{
-		size_t len = strlen(str);
-		for (size_t i = 0; i < len; i++)
-		{	if (str[i] == cFrom) str[i] = to;
-		}
-	}
-
 	static inline direction calc_direction(short sX, short sY, short dX, short dY)
 	{
 		double tmp1, tmp2, tmp3;

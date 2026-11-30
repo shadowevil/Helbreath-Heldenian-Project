@@ -1,4 +1,5 @@
 #include "game.h"
+#include "fixed_text.h"
 #include "event_list_manager.h"
 #include "dialog_box_party.h"
 #include "network_message_manager.h"
@@ -6,8 +7,8 @@
 
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
+#include <string_view>
 #include <cstddef>
-#include <cstring>
 #include <cstdio>
 #include <algorithm>
 #include <format>
@@ -72,8 +73,7 @@ void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
 {
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPartyMember>(data, msg_size);
 	if (!pkt) return;
-	char txt[hb::shared::limits::CharNameLen + 1]{};
-	std::memcpy(txt, pkt->name, sizeof(pkt->name));
+	const std::string_view txt = hb::client::read_fixed_text(pkt->name);
 
 	switch (pkt->event) {
 	case party_event::member_joined:
@@ -84,7 +84,7 @@ void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
 			break;
 
 		case 1:
-			if (strcmp(txt, game->m_player->m_player_name.c_str()) == 0) {
+			if (txt == game->m_player->m_player_name) {
 				game->on_game()->m_party_status = 2;
 				game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::failed;
@@ -109,7 +109,7 @@ void HandlePartyMember(CGame* game, char* data, uint32_t msg_size)
 			break;
 
 		case 1:
-			if (strcmp(txt, game->m_player->m_player_name.c_str()) == 0) {
+			if (txt == game->m_player->m_player_name) {
 				game->on_game()->m_party_status = 0;
 				game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Party, 0, 0, 0);
 				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::withdrawn;
@@ -149,10 +149,8 @@ void HandleQueryJoinParty(CGame* game, char* data, uint32_t msg_size)
 	auto* party_dlg = game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party);
 	if (!party_dlg) return;
 	party_dlg->m_mode = DialogBox_Party::mode::invited;
-	std::memset(party_dlg->m_leader_name, 0, sizeof(party_dlg->m_leader_name));
 	// The name runs to its NUL or the message's end, whichever comes first (HH-0211).
-	const std::size_t name_length = strnlen(pkt->name, msg_size - offsetof(hb::net::PacketNotifyQueryJoinParty, name));
-	std::snprintf(party_dlg->m_leader_name, sizeof(party_dlg->m_leader_name), "%.*s", static_cast<int>(name_length), pkt->name);
+	party_dlg->m_leader_name = hb::client::read_fixed_text({ pkt->name, msg_size - offsetof(hb::net::PacketNotifyQueryJoinParty, name) }).substr(0, 31);
 }
 
 } // namespace NetworkMessageHandlers

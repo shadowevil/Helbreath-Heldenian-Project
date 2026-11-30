@@ -4,8 +4,8 @@
 #include "lan_eng.h"
 #include "net_constants.h"
 #include "player.h"
+#include <algorithm>
 #include <cstddef>
-#include <cstring>
 #include <format>
 #include <memory>
 #include <string>
@@ -31,11 +31,11 @@ namespace hb::client::chat_commands
 	class refuse_sender_command : public ChatCommand
 	{
 	public:
-		const char* get_name() const override { return "tooff"; }
+		std::string_view get_name() const override { return "tooff"; }
 
-		bool execute(CGame* game, const char* args) override
+		bool execute(CGame* game, std::string_view args) override
 		{
-			const std::string_view name = first_word(args != nullptr ? std::string_view(args) : std::string_view());
+			const std::string_view name = first_word(args);
 			if (name.empty()) return true;
 
 			if (name.length() > max_refused_name_length)
@@ -62,11 +62,11 @@ namespace hb::client::chat_commands
 	class accept_sender_command : public ChatCommand
 	{
 	public:
-		const char* get_name() const override { return "toon"; }
+		std::string_view get_name() const override { return "toon"; }
 
-		bool execute(CGame* game, const char* args) override
+		bool execute(CGame* game, std::string_view args) override
 		{
-			const std::string_view name = first_word(args != nullptr ? std::string_view(args) : std::string_view());
+			const std::string_view name = first_word(args);
 			if (name.empty()) return true;
 
 			if (name.length() > max_refused_name_length)
@@ -109,29 +109,23 @@ void ChatCommandManager::register_command(std::unique_ptr<ChatCommand> command)
 /// <tags>slash command, dispatch</tags>
 /// <remarks>The name must be followed by a space, tab or the end of the line, so "/foo" does not match "/foobar".
 /// The arguments passed on skip the whitespace after the name.</remarks>
-bool ChatCommandManager::process_command(const char* message)
+bool ChatCommandManager::process_command(std::string_view message)
 {
-	if (m_game == nullptr || message == nullptr)
+	if (m_game == nullptr || !message.starts_with('/'))
 		return false;
 
-	if (message[0] != '/')
-		return false;
-
-	const char* command = message + 1;
+	const std::string_view command = message.substr(1);
 
 	for (const auto& cmd : m_commands)
 	{
-		const char* cmdName = cmd->get_name();
-		size_t cmdLen = std::strlen(cmdName);
+		const std::string_view name = cmd->get_name();
 
-		if (std::strncmp(command, cmdName, cmdLen) == 0)
+		if (command.starts_with(name))
 		{
-			char nextChar = command[cmdLen];
-			if (nextChar == '\0' || nextChar == ' ' || nextChar == '\t')
+			std::string_view args = command.substr(name.size());
+			if (args.empty() || args.front() == ' ' || args.front() == '\t')
 			{
-				const char* args = command + cmdLen;
-				while (*args == ' ' || *args == '\t')
-					args++;
+				args.remove_prefix(std::min(args.find_first_not_of(" \t"), args.size()));
 
 				return cmd->execute(m_game, args);
 			}

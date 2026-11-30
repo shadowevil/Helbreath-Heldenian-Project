@@ -43,7 +43,7 @@ public:
 	/// <tags>map window, pivot, map edge, loaded</tags>
 	void set_pivot(short x, short y);
 	/// <summary>Reads a map data file. Returns false, leaving the map as it was, when the file cannot be opened, is shorter than its header's size needs, or names a size below 0 or past the tile array.</summary>
-	bool open_map_data_file(char * fn);
+	bool open_map_data_file(const std::string& fn);
 	void get_owner_status_by_object_id(uint16_t object_id, char * owner_type, direction * dir, hb::shared::entity::PlayerAppearance * appearance, hb::shared::entity::PlayerStatus * status, std::string& name);
 	void clear_dead_chat_msg(short sX, short sY);
 	void clear_chat_msg(short sX, short sY);

@@ -2,6 +2,7 @@
 #include "dialog_box.h"
 #include "net/net_constants.h"
 #include <string>
+#include <string_view>
 
 class DialogBox_Party : public IDialogBox
 {
@@ -30,12 +31,12 @@ public:
 	};
 
 	mode m_mode{mode::main_menu};
-	char m_leader_name[32]{};
+	std::string m_leader_name;
 
 	void reset_members();
-	bool add_member_name(const char* name);
+	bool add_member_name(std::string_view name);
 	void set_name_list(int count, const char* data, int name_len);
-	bool remove_member_name(const char* name);
+	bool remove_member_name(std::string_view name);
 	void clear_name_list();
 	bool is_party_member(const std::string& name) const;
 

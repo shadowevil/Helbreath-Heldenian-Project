@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "teleport_manager.h"
 #include "event_list_manager.h"
 #include "network_message_manager.h"
@@ -8,10 +9,10 @@
 #include "dialog_box_constructor.h"
 #include "dialog_box_manager.h"
 #include "packet_send_helpers.h"
+#include <string_view>
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <cmath>
 #include <format>
 #include <string>
@@ -25,7 +26,7 @@ namespace NetworkMessageHandlers {
 	static void crusade_contribution_result(CGame* game, int war_contribution);
 	static void crusade_war_result(CGame* game, int winner_side);
 	static void meteor_strike_coming(CGame* game, int code);
-	static void grand_magic_result(CGame* game, const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties);
+	static void grand_magic_result(CGame* game, std::string_view map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties);
 
 	void HandleCrusade(CGame* game, char* data, uint32_t msg_size)
 	{
@@ -90,8 +91,7 @@ namespace NetworkMessageHandlers {
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGrandMagicReport>(data, msg_size);
 		if (!pkt) return;
-		char txt[hb::shared::limits::MapNameLen + 1]{};
-		memcpy(txt, pkt->map_name, sizeof(pkt->map_name));
+		const std::string_view txt = hb::client::read_fixed_text(pkt->map_name);
 
 		// Only the strike points the server set are read; the rest stay 0.
 		int values[4]{};
@@ -200,18 +200,17 @@ namespace NetworkMessageHandlers {
 	void HandleEnergySphereGoalIn(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v2, v3;
-		char name[120]{};
 		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEnergySphereGoal>(data, msg_size);
 		if (!pkt) return;
 		v2 = pkt->side;
 		v3 = pkt->goal;
-		memcpy(name, pkt->name, sizeof(pkt->name));
+		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
 		if (v2 == v3)
 		{
 			audio_manager::get().play_game_sound(sound_type::effect, 24, 0);
-			if (strcmp(name, game->m_player->m_player_name.c_str()) == 0)
+			if (name == game->m_player->m_player_name)
 			{
 				event_list_manager::get().add_event(NOTIFY_MSG_HANDLER33, 10);
 				game->m_player->m_contribution = std::max(static_cast<int>(pkt->contribution), 0);
@@ -226,7 +225,7 @@ namespace NetworkMessageHandlers {
 		else
 		{
 			audio_manager::get().play_game_sound(sound_type::effect, 23, 0);
-			if (strcmp(name, game->m_player->m_player_name.c_str()) == 0)
+			if (name == game->m_player->m_player_name)
 			{
 				switch (game->m_player->m_player_type) {
 				case 1:
@@ -470,7 +469,7 @@ namespace NetworkMessageHandlers {
 
 	/// <summary>Builds the crusade result text for a map (aresden or elvine): each side's crusade and industry points and structure casualties, with a victory or defeat message and sound for citizens, then opens the text dialog.</summary>
 	/// <tags>crusade, grand magic, war result, aresden, elvine</tags>
-	static void grand_magic_result(CGame* game, const char* map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)
+	static void grand_magic_result(CGame* game, std::string_view map_name, int ares_crusade_points, int elv_crusade_points, int ares_industry_points, int elv_industry_points, int ares_crusade_casualties, int ares_industry_casualties, int elv_crusade_casualties, int elv_industry_casualties)
 	{
 		int text_index = 0;
 
@@ -482,7 +481,7 @@ namespace NetworkMessageHandlers {
 		for (int i = 0; i < 92; i++)
 			if (game->m_game_msg_list[i].empty()) return;
 
-		if (strcmp(map_name, "aresden") == 0)
+		if (map_name == "aresden")
 		{
 			game->on_game()->m_msg_text_list[text_index++] = game->m_game_msg_list[2];
 			game->on_game()->m_msg_text_list[text_index++] = game->m_game_msg_list[3];
@@ -581,7 +580,7 @@ namespace NetworkMessageHandlers {
 				}
 			}
 		}
-		else if (strcmp(map_name, "elvine") == 0)
+		else if (map_name == "elvine")
 		{
 			game->on_game()->m_msg_text_list[text_index++] = game->m_game_msg_list[7];
 			game->on_game()->m_msg_text_list[text_index++] = game->m_game_msg_list[8];
@@ -683,12 +682,12 @@ namespace NetworkMessageHandlers {
 		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 0, 0, 0);
 	}
 
-	void request_map_status(CGame* game, const char* map_name, int mode)
+	void request_map_status(CGame* game, std::string_view map_name, int mode)
 	{
 		if (mode != 3) return;
 
 		auto pkt = hb::net::make_common_request<hb::net::PacketRequestCrusadeMap>(CommonType::RequestMapStatus);
-		std::snprintf(pkt.map_name, sizeof(pkt.map_name), "%s", map_name);
+		hb::client::write_fixed_text(pkt.map_name, map_name);
 		game->send_game_packet(pkt);
 	}
 

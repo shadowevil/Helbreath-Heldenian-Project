@@ -1,5 +1,7 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
+#include <string_view>
 
 class DialogBox_NpcActionQuery : public IDialogBox
 {
@@ -16,7 +18,7 @@ public:
 	void enable_with_target(int mode, int64_t item_id, int owner_type,
 		int action_type, int object_id,
 		int target_x, int target_y,
-		const char* npc_name);
+		std::string_view npc_name);
 private:
 	void DrawMode0_NpcMenu(short sX, short sY);
 	void DrawMode1_GiveToPlayer(short sX, short sY);
@@ -26,7 +28,7 @@ private:
 	void DrawMode5_ShopWithSell(short sX, short sY);
 	void DrawMode6_Gail(short sX, short sY);
 
-	void draw_highlighted_text(short sX, short sY, const char* text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2);
+	void draw_highlighted_text(short sX, short sY, std::string_view text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2);
 
 public:
 	enum class mode : uint8_t
@@ -46,5 +48,5 @@ public:
 	int m_object_id{};
 	int m_target_x{};
 	int m_target_y{};
-	char m_npc_name[32]{};
+	std::string m_npc_name;
 };

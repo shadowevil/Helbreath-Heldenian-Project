@@ -1,4 +1,5 @@
 #include "client_items.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "item/item.h"
 #include "item_sprite_metadata.h"
@@ -7,10 +8,10 @@
 #include "packet/shared_packets.h"
 #include "sprite.h"
 
+#include <string_view>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <memory>
 
 namespace hb::client
@@ -52,7 +53,7 @@ namespace hb::client
 			CItem* item = game->m_item_config_list[itemId].get();
 
 			item->m_id_num = entry.itemId;
-			std::snprintf(item->m_name, sizeof(item->m_name), "%s", entry.name);
+			hb::client::write_fixed_text(item->m_name, hb::client::read_fixed_text(entry.name));
 			item->m_item_type = entry.itemType;
 			item->m_item_sub_type = entry.itemSubType;
 			item->m_equip_pos = entry.equipPos;
@@ -150,12 +151,12 @@ namespace hb::client
 		return ref;
 	}
 
-	short find_item_id_by_name(CGame* game, const char* item_name)
+	short find_item_id_by_name(CGame* game, std::string_view item_name)
 	{
-		if (item_name == nullptr) return 0;
+		item_name = item_name.substr(0, hb::shared::limits::ItemNameLen - 1);
 		for (int i = 1; i < 5000; i++) {
 			if (game->m_item_config_list[i] != nullptr &&
-				std::strncmp(game->m_item_config_list[i]->m_name, item_name, hb::shared::limits::ItemNameLen - 1) == 0) {
+				hb::client::read_fixed_text(game->m_item_config_list[i]->m_name).substr(0, hb::shared::limits::ItemNameLen - 1) == item_name) {
 				return static_cast<short>(i);
 			}
 		}

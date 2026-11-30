@@ -4,6 +4,7 @@
 #include "input.h"
 #include "screen_on_game.h"
 #include "audio_manager.h"
+#include <string_view>
 using namespace hb::client::sprite_id;
 
 DialogBox_Help::DialogBox_Help(CGame* game)
@@ -18,7 +19,7 @@ bool DialogBox_Help::is_mouse_over_item(short mouse_x, short mouse_y, short sX, 
 	       (mouse_y >= sY + 50 + 15 * item) && (mouse_y < sY + 50 + 15 * (item + 1));
 }
 
-void DialogBox_Help::draw_help_item(short sX, short size_x, short sY, int item, const char* text, bool highlight)
+void DialogBox_Help::draw_help_item(short sX, short size_x, short sY, int item, std::string_view text, bool highlight)
 {
 	if (highlight)
 		put_aligned_string(sX, sX + size_x, sY + 50 + 15 * item, text, hb::client::dialog_text::role::button_hover);

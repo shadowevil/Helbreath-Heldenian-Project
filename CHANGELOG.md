@@ -654,3 +654,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: Escape on the connecting and waiting overlays in game returns to the main menu (HH-0401).
 - Server: msg_process moved to msg_dispatch and split into client and login message functions (HH-0356).
 - Client: entering the game shows Connecting until the game link is up (HH-0404).
+- Client: C string calls replaced by std::string and bounded packet text; two chat buffers that long text could overflow are gone (HH-0337).

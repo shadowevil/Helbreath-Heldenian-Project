@@ -11,6 +11,7 @@
 #include "global_def.h"
 #include "text_lib_ext.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <format>
 #include <string>
 #include "input.h"
@@ -89,7 +90,7 @@ bool DialogBox_Fishing::on_enable(int type, int64_t v1, int v2, const char* stri
 	m_mode = type;
 	m_catch_chance = static_cast<int>(v1);
 	m_fish_count = v2;
-	if (string) std::snprintf(m_fish_name, sizeof(m_fish_name), "%s", string);
+	if (string) m_fish_name = std::string_view(string).substr(0, 31);
 	m_game->on_game()->m_skill_using_status = true;
 	return true;
 }

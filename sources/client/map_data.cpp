@@ -315,10 +315,9 @@ CMapData::~CMapData()
 {
 }
 
-bool CMapData::open_map_data_file(char* fn)
+bool CMapData::open_map_data_file(const std::string& fn)
 {
-	char header[260];
-	std::memset(header, 0, sizeof(header));
+	char header[260]{};
 	std::ifstream file(fn, std::ios::binary);
 	if (!file) return false;
 	file.read(header, 256);

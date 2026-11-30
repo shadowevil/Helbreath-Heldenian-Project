@@ -19,6 +19,8 @@
 #include "net_messages.h"
 #include "input.h"
 #include "packet/shared_packets.h"
+#include <string_view>
+#include <algorithm>
 #include <format>
 #include <string>
 #include <cstdlib>
@@ -559,10 +561,9 @@ void DialogBox_Manufacture::draw_manufacture_in_progress(short sX, short sY)
 	{
 		{
 			auto req = hb::net::make_common_request<hb::net::PacketRequestBuildItem>(CommonType::BuildItem);
-			const char* name = build_item_manager::get().get_display_list()[m_progress]->m_name.c_str();
-			std::size_t name_len = std::strlen(name);
-			if (name_len > sizeof(req.name)) name_len = sizeof(req.name);
-			std::memcpy(req.name, name, name_len);
+			// The field has no terminator of its own: a name as long as the field fills it
+			const std::string_view name = std::string_view(build_item_manager::get().get_display_list()[m_progress]->m_name).substr(0, sizeof(req.name));
+			std::ranges::copy(name, req.name);
 			req.item_ids[0] = static_cast<uint8_t>(m_slot_1);
 			req.item_ids[1] = static_cast<uint8_t>(m_slot_2);
 			req.item_ids[2] = static_cast<uint8_t>(m_slot_3);

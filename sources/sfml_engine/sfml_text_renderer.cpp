@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
@@ -305,24 +304,24 @@ sf::Text SFMLTextRenderer::make_run(const sf::Font& font, const sf::String& text
     return sf_text;
 }
 
-ink_box SFMLTextRenderer::measure_run(const char* text, const text_run& run) const
+ink_box SFMLTextRenderer::measure_run(std::string_view text, const text_run& run) const
 {
     const sf::Font* font = face_font(run.face);
-    if (!text || !font)
+    if (!font)
         return {};
-    const sf::FloatRect bounds = make_run(*font, text, run).getLocalBounds();
+    const sf::FloatRect bounds = make_run(*font, std::string(text), run).getLocalBounds();
     return {bounds.position.x, bounds.position.y, bounds.position.x + bounds.size.x, bounds.position.y + bounds.size.y};
 }
 
-void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
+void SFMLTextRenderer::draw_run(float x, float y, int dx, int dy, std::string_view text, const text_run& run,
                                 const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
 {
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     const sf::Font* font = face_font(run.face);
-    if (!text || !font || !target)
+    if (!font || !target)
         return;
 
-    sf::Text sf_text = make_run(*font, text, run);
+    sf::Text sf_text = make_run(*font, std::string(text), run);
     sf_text.setFillColor(sf::Color(color.r, color.g, color.b, color.a));
     const sf::RenderStates states(blend == hb::shared::render::BlendMode::Additive ? sf::BlendAdd : sf::BlendAlpha);
     // The whole-pixel part is snapped; the fractional part stays, so a faux-bold copy at +0.5 falls
@@ -359,9 +358,9 @@ bool rasterize_coverage(sf::Text& sf_text, int pad, sf::Image& image)
     return true;
 }
 
-sf::String utf8_string(const char* text)
+sf::String utf8_string(std::string_view text)
 {
-    return sf::String::fromUtf8(text, text + std::strlen(text));
+    return sf::String::fromUtf8(text.data(), text.data() + text.size());
 }
 
 /// <summary>One separable pass over a width x height plane of alpha: each sample becomes the maximum (dilate) or the
@@ -389,11 +388,11 @@ void filter_plane(std::vector<float>& plane, unsigned int width, unsigned int he
     plane.swap(out);
 }
 
-hb::shared::render::ITexture* SFMLTextRenderer::bake_run(const char* text, const text_run& run,
+hb::shared::render::ITexture* SFMLTextRenderer::bake_run(std::string_view text, const text_run& run,
                                                          const hb::shared::render::Color& color, int pad)
 {
     const sf::Font* font = face_font(run.face);
-    if (!text || *text == '\0' || !font)
+    if (text.empty() || !font)
         return nullptr;
 
     sf::Text sf_text = make_run(*font, utf8_string(text), run);
@@ -414,11 +413,11 @@ hb::shared::render::ITexture* SFMLTextRenderer::bake_run(const char* text, const
     return new SFMLTexture(image, true);
 }
 
-hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(const char* text, const text_run& run,
+hb::shared::render::ITexture* SFMLTextRenderer::bake_glow(std::string_view text, const text_run& run,
                                                           const hb::shared::render::Color& color, int dilate, float blur)
 {
     const sf::Font* font = face_font(run.face);
-    if (!text || *text == '\0' || !font)
+    if (text.empty() || !font)
         return nullptr;
 
     sf::Text sf_text = make_run(*font, utf8_string(text), run);

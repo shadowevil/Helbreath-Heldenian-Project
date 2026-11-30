@@ -1,4 +1,5 @@
 #include "screen_create_account.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "input.h"
@@ -297,9 +298,9 @@ void Screen_CreateAccount::submit_create_account()
     hb::net::CreateAccountRequest req{};
     req.header.msg_id = MsgId::RequestCreateNewAccount;
     req.header.msg_type = 0;
-    std::snprintf(req.account_name, sizeof(req.account_name), "%s", tb_name->text().c_str());
-    std::snprintf(req.password, sizeof(req.password), "%s", tb_pass->text().c_str());
-    std::snprintf(req.email, sizeof(req.email), "%s", tb_email->text().c_str());
+    hb::client::write_fixed_text(req.account_name, tb_name->text());
+    hb::client::write_fixed_text(req.password, tb_pass->text());
+    hb::client::write_fixed_text(req.email, tb_email->text());
 
     auto* p = reinterpret_cast<char*>(&req);
     m_game->m_pending_login_packet.assign(p, p + sizeof(req));

@@ -1,5 +1,6 @@
 
 #include "fishing_manager.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
@@ -8,7 +9,6 @@
 #include "dialog_box_fishing.h"
 #include "audio_manager.h"
 #include <cstdio>
-#include <cstring>
 
 void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 {
@@ -24,7 +24,6 @@ void fishing_manager::handle_fish_chance(char* data, uint32_t msg_size)
 void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 {
 	if (!m_game) return;
-	char name[hb::shared::limits::ItemNameLen]{};
 	uint16_t price;
 
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyEventFishMode>(data, msg_size);
@@ -32,10 +31,9 @@ void fishing_manager::handle_event_fish_mode(char* data, uint32_t msg_size)
 
 	price = pkt->price;
 
-	static_assert(sizeof(pkt->name) <= sizeof(name), "Packet name field exceeds local buffer");
-	memcpy(name, pkt->name, sizeof(pkt->name));
+	const std::string name(hb::client::read_fixed_text(pkt->name));
 
-	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name);
+	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Fishing, 0, 0, price, name.c_str());
 
 	event_list_manager::get().add_event(NOTIFYMSG_EVENTFISHMODE1, 10);
 }

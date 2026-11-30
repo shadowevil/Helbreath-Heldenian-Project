@@ -23,8 +23,8 @@ namespace hb::client
 {
 	/// <summary>Sends a typed chat line to the game server and returns whether it was sent.</summary>
 	/// <tags>chat, send, slash command, protocol</tags>
-	/// <remarks>A line that a registered local command handles (its execute returned true) is not sent; every other line, slash commands included, is sent. Nothing is sent, and false is returned, while a teleport request is pending or when text is null.</remarks>
-	bool send_chat_message(CGame* game, const char* text);
+	/// <remarks>A line that a registered local command handles (its execute returned true) is not sent; every other line, slash commands included, is sent. Nothing is sent, and false is returned, while a teleport request is pending.</remarks>
+	bool send_chat_message(CGame* game, std::string_view text);
 
 	/// <summary>Returns whether a chat sender is the one refused with /tooff (CGame::m_ex_id): the first 10 characters of the two names are compared, and the player's own name never matches.</summary>
 	/// <tags>chat, ex id, name</tags>
@@ -50,7 +50,7 @@ public:
 
 	void add_whisper_target(std::string_view name);
 	void clear_whispers();
-	const char* get_whisper_target_name(int index) const;
+	const std::string* get_whisper_target_name(int index) const;
 	bool has_whisper_target(int index) const;
 	int get_whisper_index() const { return m_whisper_index; }
 	void set_whisper_index(int index) { m_whisper_index = static_cast<char>(index); }

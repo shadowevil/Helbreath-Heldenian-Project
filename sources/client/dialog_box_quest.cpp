@@ -4,6 +4,7 @@
 #include "client_npc_config.h"
 #include "map_names.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <format>
 #include <string>
 #include "input.h"
@@ -24,7 +25,7 @@ void DialogBox_Quest::on_draw()
 	short size_x = m_size_x;
 	std::string txt;
 
-	char temp[21];
+	std::string_view temp;
 
 	draw_tall_frame(tall_frame::rivet, sX, sY, 4);   // "Quest"
 
@@ -46,12 +47,12 @@ void DialogBox_Quest::on_draw()
 			txt = std::format("Rest Monster : {}", m_game->on_game()->m_quest.current_count);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 20, txt.c_str(), hb::client::dialog_text::role::label);
 
-			std::memset(temp, 0, sizeof(temp));
+			temp = {};
 			switch (m_game->on_game()->m_quest.who) {
 			case 1:
 			case 2:
 			case 3: break;
-			case 4: std::snprintf(temp, sizeof(temp), "%s", "William"); break;
+			case 4: temp = "William"; break;
 			case 5:
 			case 6:
 			case 7: break;
@@ -59,7 +60,7 @@ void DialogBox_Quest::on_draw()
 			txt = std::format(DRAW_DIALOGBOX_QUEST5, temp);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 45, txt.c_str(), hb::client::dialog_text::role::label);
 
-			std::snprintf(temp, sizeof(temp), "%s", hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type));
+			temp = std::string_view(hb::client::get_npc_config_name_by_id(m_game, m_game->on_game()->m_quest.target_type)).substr(0, 20);
 			txt = std::format(NPC_TALK_HANDLER16, m_game->on_game()->m_quest.target_count, temp);
 			put_aligned_string(sX, sX + size_x, sY + 50 + 60, txt.c_str(), hb::client::dialog_text::role::label);
 
@@ -87,12 +88,12 @@ void DialogBox_Quest::on_draw()
 			else
 				put_aligned_string(sX, sX + size_x, sY + 50, DRAW_DIALOGBOX_QUEST27, hb::client::dialog_text::role::label);
 
-			std::memset(temp, 0, sizeof(temp));
+			temp = {};
 			switch (m_game->on_game()->m_quest.who) {
 			case 1:
 			case 2:
 			case 3: break;
-			case 4: std::snprintf(temp, sizeof(temp), "%s", "William"); break;
+			case 4: temp = "William"; break;
 			case 5:
 			case 6:
 			case 7: break;

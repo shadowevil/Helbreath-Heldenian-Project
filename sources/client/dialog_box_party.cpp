@@ -1,9 +1,11 @@
 #include "dialog_box_party.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "panel_kit.h"
 #include "packet_send_helpers.h"
 
 #include "lan_eng.h"
+#include <string_view>
 #include <format>
 #include <string>
 #include "input.h"
@@ -354,13 +356,13 @@ void DialogBox_Party::reset_members()
 		m_members[i].status = 0;
 }
 
-bool DialogBox_Party::add_member_name(const char* name)
+bool DialogBox_Party::add_member_name(std::string_view name)
 {
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{
 		if (m_name_list[i].name.empty())
 		{
-			m_name_list[i].name.assign(name, strnlen(name, hb::shared::limits::CharNameLen));
+			m_name_list[i].name = name.substr(0, hb::shared::limits::CharNameLen);
 			return true;
 		}
 	}
@@ -372,12 +374,12 @@ void DialogBox_Party::set_name_list(int count, const char* data, int name_len)
 	clear_name_list();
 	for (int i = 0; i < count && i < hb::shared::limits::MaxPartyMembers; i++)
 	{
-		m_name_list[i].name.assign(data, strnlen(data, name_len));
+		m_name_list[i].name = hb::client::read_fixed_text({ data, static_cast<std::size_t>(name_len) });
 		data += name_len;
 	}
 }
 
-bool DialogBox_Party::remove_member_name(const char* name)
+bool DialogBox_Party::remove_member_name(std::string_view name)
 {
 	for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
 	{

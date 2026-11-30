@@ -3,6 +3,7 @@
 #include "game_constants.h"
 #include "screen_on_game.h"
 
+#include <cstddef>
 #include <format>
 #include <fstream>
 #include <iterator>

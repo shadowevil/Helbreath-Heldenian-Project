@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "screen_on_game.h"
 #include "game_mode_manager.h"
 #include "event_list_manager.h"
@@ -15,7 +16,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <string_view>
 #include <cmath>
 #include <format>
@@ -41,23 +41,21 @@ namespace NetworkMessageHandlers {
 
 	void HandlePlayerNotOnGame(CGame* game, char* data, uint32_t msg_size)
 	{
-		char name[12]{};
 		std::string txt;
 		// The not-on-game reply is the 28-byte PlayerNotOnGame and carries only the name (HH-0211).
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyPlayerNotOnGame>(data, msg_size);
 		if (!pkt) return;
-		memcpy(name, pkt->name, sizeof(pkt->name));
+		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 		txt = std::format(NOTIFYMSG_PLAYER_STATUS3, name);
 		event_list_manager::get().add_event(txt.c_str(), 10);
 	}
 
 	void HandleWhisperMode(CGame* game, bool active, char* data, uint32_t msg_size)
 	{
-		char name[12]{};
 		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyWhisperMode>(data, msg_size);
 		if (!pkt) return;
-		memcpy(name, pkt->name, sizeof(pkt->name));
+		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 		if (active == true)
 		{
 			txt = std::format(NOTIFYMSG_WHISPERMODE1, name);
@@ -97,7 +95,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_pk_count = pkt->pk_count;
 		game->m_player->m_reward_gold = pkt->reward_gold;
 
-		game->m_location.assign(pkt->location, strnlen(pkt->location, sizeof(pkt->location)));
+		game->m_location = hb::client::read_fixed_text(pkt->location);
 		if (game->m_location.starts_with("aresden"))
 		{
 			game->m_player->m_aresden = true;
@@ -180,22 +178,14 @@ namespace NetworkMessageHandlers {
 		{
 			hb::net::PacketRequestInitDataHashes req{};
 			req.header.msg_id = MsgId::RequestInitData;
-			std::snprintf(req.itemConfigHash, sizeof(req.itemConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::Items).c_str());
-			std::snprintf(req.magicConfigHash, sizeof(req.magicConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::Magic).c_str());
-			std::snprintf(req.skillConfigHash, sizeof(req.skillConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::Skills).c_str());
-			std::snprintf(req.npcConfigHash, sizeof(req.npcConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::Npcs).c_str());
-			std::snprintf(req.mapConfigHash, sizeof(req.mapConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::Maps).c_str());
-			std::snprintf(req.balanceConfigHash, sizeof(req.balanceConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::BalanceConfig).c_str());
-			std::snprintf(req.colorPaletteConfigHash, sizeof(req.colorPaletteConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::ColorPalette).c_str());
-			std::snprintf(req.attributeTypeConfigHash, sizeof(req.attributeTypeConfigHash), "%s",
-				LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes).c_str());
+			hb::client::write_fixed_text(req.itemConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Items));
+			hb::client::write_fixed_text(req.magicConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Magic));
+			hb::client::write_fixed_text(req.skillConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Skills));
+			hb::client::write_fixed_text(req.npcConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Npcs));
+			hb::client::write_fixed_text(req.mapConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::Maps));
+			hb::client::write_fixed_text(req.balanceConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::BalanceConfig));
+			hb::client::write_fixed_text(req.colorPaletteConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::ColorPalette));
+			hb::client::write_fixed_text(req.attributeTypeConfigHash, LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes));
 			game->send_game_packet(req);
 			hb::client::change_game_mode(game, GameMode::WaitingInitData);
 		}
@@ -223,7 +213,7 @@ namespace NetworkMessageHandlers {
 			game->get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_success;
 			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, msg_size);
 			if (!pkt) return;
-			game->m_location.assign(pkt->location, strnlen(pkt->location, 10));
+			game->m_location = hb::client::read_fixed_text(pkt->location).substr(0, 10);
 			if (game->m_location.starts_with("aresden"))
 			{
 				game->m_player->m_aresden = true;

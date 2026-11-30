@@ -1,12 +1,13 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "floating_text_manager.h"
 #include "event_list_manager.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
 #include "dialog_box_skill.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <cstdio>
-#include <cstring>
 #include <cmath>
 #include <format>
 #include <string>
@@ -27,14 +28,14 @@ namespace NetworkMessageHandlers {
 
 	void HandleMagicStudyFail(CGame* game, char* data, uint32_t msg_size)
 	{
-		char magic_num, name[31]{}, fail_code;
+		char magic_num, fail_code;
 		std::string txt;
 		int cost, req_int;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMagicStudyFail>(data, msg_size);
 		if (!pkt) return;
 		fail_code = static_cast<char>(pkt->result);
 		magic_num = static_cast<char>(pkt->magic_id);
-		memcpy(name, pkt->magic_name, 30);
+		const std::string_view name = hb::client::read_fixed_text(pkt->magic_name);
 		cost = pkt->cost;
 		req_int = pkt->req_int;
 
@@ -54,14 +55,14 @@ namespace NetworkMessageHandlers {
 
 	void HandleMagicStudySuccess(CGame* game, char* data, uint32_t msg_size)
 	{
-		char magic_num, name[31]{};
+		char magic_num;
 		std::string txt;
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyMagicStudySuccess>(data, msg_size);
 		if (!pkt) return;
 		magic_num = static_cast<char>(pkt->magic_id);
 		if (magic_num < 0 || magic_num >= hb::shared::limits::MaxMagicType) return;
 		game->m_player->m_magic_mastery[magic_num] = 1;
-		memcpy(name, pkt->magic_name, 30);
+		const std::string_view name = hb::client::read_fixed_text(pkt->magic_name);
 		txt = std::format(NOTIFYMSG_MAGICSTUDY_SUCCESS1, name);
 		event_list_manager::get().add_event(txt.c_str(), 10);
 		audio_manager::get().play_game_sound(sound_type::effect, 23, 0);

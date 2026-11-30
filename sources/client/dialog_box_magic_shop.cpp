@@ -9,6 +9,7 @@
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "audio_manager.h"
+#include <algorithm>
 #include <format>
 #include <string>
 
@@ -78,15 +79,13 @@ void DialogBox_MagicShop::draw_spell_list(short sX, short sY)
 	int yloc = 0;
 	std::string mana;
 
-	char txt[120];
-
 	for (int i = 0; i < 9; i++)
 	{
 		if ((m_game->m_magic_cfg_list[c_pivot + i] != nullptr) &&
 			(m_game->m_magic_cfg_list[c_pivot + i]->m_is_visible))
 		{
-			std::snprintf(txt, sizeof(txt), "%s", m_game->m_magic_cfg_list[c_pivot + i]->m_name.c_str());
-			CMisc::replace_string(txt, '-', ' ');
+			std::string txt = m_game->m_magic_cfg_list[c_pivot + i]->m_name;
+			std::ranges::replace(txt, '-', ' ');
 
 			// The 3.82 colouring (d-048): learned dim, hovered white, the rest navy
 			hb::shared::render::Color color = hb::client::bitmap1_text::spell_name;

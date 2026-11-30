@@ -1,4 +1,5 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "build_item_manager.h"
 #include "client_items.h"
 #include "event_list_manager.h"
@@ -13,10 +14,10 @@
 #include "dialog_box_item_upgrade.h"
 #include "dialog_box_sell_or_repair.h"
 #include "dialog_box_exchange.h"
+#include <string_view>
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <cmath>
 #include <format>
 #include <string>
@@ -392,8 +393,6 @@ namespace NetworkMessageHandlers {
 		short  item_index;
 		std::string txt;
 
-		char name[hb::shared::limits::ItemNameLen]{};
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveItemFinEraseItem>(data, msg_size);
 		if (!pkt) return;
 		item_index = static_cast<short>(pkt->item_index);
@@ -401,10 +400,10 @@ namespace NetworkMessageHandlers {
 		if (!game->m_player->m_item_list[item_index]) return;
 		amount = static_cast<int>(pkt->amount);
 
-		memcpy(name, pkt->name, sizeof(pkt->name));
+		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
 		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
-		const char* item_name = cfg ? cfg->m_name : "Unknown";
+		const std::string_view item_name = cfg ? hb::client::read_fixed_text(cfg->m_name) : "Unknown";
 
 		if (game->m_is_item_equipped[item_index] == true) {
 			txt = std::format(ITEM_EQUIPMENT_RELEASED, item_name);
@@ -413,15 +412,15 @@ namespace NetworkMessageHandlers {
 			if (cfg) game->m_item_equipment_status[cfg->m_equip_pos] = -1;
 			game->m_is_item_equipped[item_index] = false;
 		}
-		if (name[0] == 0) txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM2, amount, item_name);
+		if (name.empty()) txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM2, amount, item_name);
 		else {
-			if (strcmp(name, "Howard") == 0)
+			if (name == "Howard")
 				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM3, amount, item_name);
-			else if (strcmp(name, "William") == 0)
+			else if (name == "William")
 				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM4, amount, item_name);
-			else if (strcmp(name, "Kennedy") == 0)
+			else if (name == "Kennedy")
 				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM5, amount, item_name);
-			else if (strcmp(name, "Tom") == 0)
+			else if (name == "Tom")
 				txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM7, amount, item_name);
 			else txt = std::format(NOTIFYMSG_GIVEITEMFIN_ERASEITEM8, amount, item_name, name);
 		}
@@ -570,14 +569,12 @@ namespace NetworkMessageHandlers {
 	{
 		std::string txt;
 
-		char name[hb::shared::limits::ItemNameLen]{};
-
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyGiveRefused>(data, msg_size);
 		if (!pkt) return;
 		const auto item_index = pkt->item_index;
 		if (item_index >= hb::shared::limits::MaxItems) return;
 		if (!game->m_player->m_item_list[item_index]) return;
-		memcpy(name, pkt->name, sizeof(pkt->name));
+		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
 		auto itemInfo8 = item_name_formatter::get().format(game->m_player->m_item_list[item_index].get());
 		txt = std::format(NOTIFYMSG_CANNOT_GIVE_ITEM2, itemInfo8.name.c_str(), name);
@@ -632,7 +629,6 @@ namespace NetworkMessageHandlers {
 	{
 		std::string txt;
 
-		char name[hb::shared::limits::ItemNameLen]{};
 		uint16_t item_index;
 		int amount;
 
@@ -643,7 +639,7 @@ namespace NetworkMessageHandlers {
 		if (!game->m_player->m_item_list[item_index]) return;
 		amount = static_cast<int>(pkt->amount);
 
-		memcpy(name, pkt->name, sizeof(pkt->name));
+		const std::string_view name = hb::client::read_fixed_text(pkt->name);
 
 		CItem* cfg = hb::client::get_item_config(game, game->m_player->m_item_list[item_index]->m_id_num);
 		if (amount == 1) txt = std::format(NOTIFYMSG_GIVEITEMFIN_COUNTCHANGED1, cfg ? cfg->m_name : "Unknown", name);
@@ -665,7 +661,7 @@ namespace NetworkMessageHandlers {
 		slot.v6 = cfg ? static_cast<int>(cfg->m_durability) : 0;
 		slot.v7 = static_cast<int>(offer.item.special_effect_value2) + 100;
 		slot.str1.assign(cfg ? cfg->m_name : "");
-		slot.str2.assign(offer.owner_name, strnlen(offer.owner_name, sizeof(offer.owner_name)));
+		slot.str2 = hb::client::read_fixed_text(offer.owner_name);
 		slot.item_id = offer.item.item_id;
 		slot.item_data = {};
 		slot.item_data.custom_made = offer.item.custom_made;

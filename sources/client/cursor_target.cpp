@@ -208,9 +208,9 @@ short CursorTarget::get_focused_map_y()
     return s_focusedObject.m_valid ? s_focusedObject.m_map_y : 0;
 }
 
-const char* CursorTarget::get_focused_name()
+const std::string& CursorTarget::get_focused_name()
 {
-    return s_focusedObject.m_name.c_str();
+    return s_focusedObject.m_name;
 }
 
 bool CursorTarget::is_over_ground_item()

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "fixed_text.h"
 #include "client_npc_config.h"
 #include "map_names.h"
 #include "screen_on_game.h"
@@ -7,8 +8,8 @@
 #include "lan_eng.h"
 #include "network_message_manager.h"
 #include "packet/shared_packets.h"
+#include <string_view>
 #include <cstdio>
-#include <cstring>
 #include <format>
 #include <string>
 
@@ -48,10 +49,6 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 {
 	std::string text;
 
-	char reward_name[hb::shared::limits::ItemNameLen]{};
-	char target_name[21]{};
-	char temp[21]{};
-
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNpcTalk>(packet_data, msg_size);
 	if (!pkt) return;
 
@@ -67,9 +64,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 	int question_type = 0;
 	int index = 0;
 
-	std::memset(reward_name, 0, sizeof(reward_name));
-	memcpy(reward_name, pkt->reward_name, hb::shared::limits::ItemNameLen - 1);
-	memcpy(target_name, pkt->target_name, 20);
+	const std::string_view target_name = hb::client::read_fixed_text(pkt->target_name).substr(0, 20);
 
 	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, response, npc_type, 0);
 
@@ -81,12 +76,12 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 		question_type = 0;
 		switch (npc_type) {
 		case 1: //Monster Hunt
-			std::snprintf(temp, hb::shared::limits::NpcNameLen, "%s", hb::client::get_npc_config_name_by_id(game, target_type));
-			text = std::format(NPC_TALK_HANDLER16, target_count, temp);
+			text = std::format(NPC_TALK_HANDLER16, target_count,
+				std::string_view(hb::client::get_npc_config_name_by_id(game, target_type)).substr(0, hb::shared::limits::NpcNameLen - 1));
 			game->on_game()->m_msg_text_list2[index] = text;
 			index++;
 
-			if (memcmp(target_name, "NONE", 4) == 0) {
+			if (target_name.starts_with("NONE")) {
 				text = NPC_TALK_HANDLER17;//"
 				game->on_game()->m_msg_text_list2[index] = text;
 				index++;
@@ -113,7 +108,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 			game->on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER21;
 			index++;
 
-			if (memcmp(target_name, "NONE", 4) == 0) {
+			if (target_name.starts_with("NONE")) {
 				text = NPC_TALK_HANDLER22;
 				game->on_game()->m_msg_text_list2[index] = text;
 				index++;
@@ -160,7 +155,7 @@ void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size)
 			game->on_game()->m_msg_text_list2[index] = text;
 			index++;
 
-			if (memcmp(target_name, "NONE", 4) == 0) {
+			if (target_name.starts_with("NONE")) {
 				text = NPC_TALK_HANDLER31;//"
 				game->on_game()->m_msg_text_list2[index] = text;
 				index++;

@@ -766,7 +766,7 @@ namespace hb::client
 			// the object under the pointer (CursorTarget's focus), as the cursor and the HUD see it
 			if (CursorTarget::has_focused_object())
 			{
-				result["target"] = {{"name", std::string(CursorTarget::get_focused_name())},
+				result["target"] = {{"name", CursorTarget::get_focused_name()},
 					{"x", CursorTarget::get_focused_map_x()}, {"y", CursorTarget::get_focused_map_y()}};
 			}
 			else

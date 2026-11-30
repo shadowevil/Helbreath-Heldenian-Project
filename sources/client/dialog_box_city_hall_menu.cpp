@@ -1,4 +1,5 @@
 ﻿#include "dialog_box_city_hall_menu.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "panel_kit.h"
 #include "teleport_manager.h"
@@ -472,7 +473,7 @@ bool DialogBox_CityHallMenu::on_click_mode0(short sX, short sY)
 			hb::net::PacketRequestName20 req{};
 			req.header.msg_id = MsgId::RequestTeleportList;
 			req.header.msg_type = 0;
-			std::snprintf(req.name, sizeof(req.name), "%s", "William");
+			hb::client::write_fixed_text(req.name, "William");
 			m_game->send_game_packet(req);
 		}
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);

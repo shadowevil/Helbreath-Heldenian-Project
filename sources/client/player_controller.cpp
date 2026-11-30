@@ -1,4 +1,5 @@
 #include "game.h"
+#include "fixed_text.h"
 #include "action/action_handlers.h"
 #include "action/action_controller.h"
 #include "client_items.h"
@@ -215,10 +216,10 @@ namespace hb::client
 			{
 				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_mode = DialogBox_Party::mode::join_requested;
 				audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
-				std::snprintf(game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_leader_name, sizeof(DialogBox_Party::m_leader_name), "%s", game->m_mc_name.c_str());
+				game->get_dialog_box_manager().get_dialog_as<DialogBox_Party>(DialogBoxId::Party)->m_leader_name = game->m_mc_name.substr(0, 31);
 				{
 					auto pkt = hb::net::make_common_request<hb::net::PacketRequestPartyInvite>(CommonType::RequestPartyInvite);
-					std::snprintf(pkt.name, sizeof(pkt.name), "%s", game->m_mc_name.c_str());
+					hb::client::write_fixed_text(pkt.name, game->m_mc_name);
 					game->send_game_packet(pkt);
 				}
 				return;

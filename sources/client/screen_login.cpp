@@ -1,6 +1,7 @@
 // screen_login.cpp: Login Screen Implementation
 
 #include "screen_login.h"
+#include "fixed_text.h"
 #include "screen_select_character.h"
 #include "overlay_log_res_msg.h"
 #include "game.h"
@@ -265,9 +266,9 @@ void Screen_Login::submit_login()
     hb::net::LoginRequest req{};
     req.header.msg_id = MsgId::request_login;
     req.header.msg_type = 0;
-    std::snprintf(req.account_name, sizeof(req.account_name), "%s", m_game->m_account_name.c_str());
-    std::snprintf(req.password, sizeof(req.password), "%s", m_game->m_account_password.c_str());
-    std::snprintf(req.world_name, sizeof(req.world_name), "%s", m_game->m_world_server_name.c_str());
+    hb::client::write_fixed_text(req.account_name, m_game->m_account_name);
+    hb::client::write_fixed_text(req.password, m_game->m_account_password);
+    hb::client::write_fixed_text(req.world_name, m_game->m_world_server_name);
     hb::client::fill_login_version(req, m_game->m_build_window_offset);
     hb::client::set_pending_login_packet(m_game, req);
 
@@ -304,13 +305,13 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t 
         {
             const auto& entry = entries[i];
             m_game->m_char_list[i] = std::make_unique<CCharInfo>();
-            m_game->m_char_list[i]->m_name.assign(entry.name, strnlen(entry.name, sizeof(entry.name)));
+            m_game->m_char_list[i]->m_name = hb::client::read_fixed_text(entry.name);
             m_game->m_char_list[i]->m_appearance = entry.appearance;
             m_game->m_char_list[i]->m_sex = entry.sex;
             m_game->m_char_list[i]->m_skin_color = entry.skin;
             m_game->m_char_list[i]->m_level = entry.level;
             m_game->m_char_list[i]->m_exp = entry.exp;
-            m_game->m_char_list[i]->m_map_name.assign(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
+            m_game->m_char_list[i]->m_map_name = hb::client::read_fixed_text(entry.map_name);
         }
         set_screen<Screen_SelectCharacter>();
         return true;

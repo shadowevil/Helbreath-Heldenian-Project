@@ -1,4 +1,5 @@
 #include "map_names.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "lan_eng.h"
 #include "local_cache_manager.h"
@@ -8,7 +9,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <string>
 #include <string_view>
 
@@ -17,7 +17,19 @@ namespace hb::client::map_names
 	/// <summary>The most bytes of a map name the client shows.</summary>
 	constexpr size_t max_name_length = 20;
 
-	const hardcoded_map* find_hardcoded_map(std::string_view map_name)
+	/// <summary>A map the client knows by name: the key the server sends, its display name and its index in the map picture sheet.</summary>
+	/// <tags>map name, map index, hardcoded maps</tags>
+	struct hardcoded_map
+	{
+		std::string_view key;
+		std::string_view name;
+		int8_t index;     // -1 when the map has no picture of its own
+	};
+
+	/// <summary>Finds a map in the client's hardcoded list.</summary>
+	/// <tags>map name, map index, hardcoded maps</tags>
+	/// <returns>The entry, or nullptr when the map is not in the list.</returns>
+	static const hardcoded_map* find_hardcoded_map(std::string_view map_name)
 	{
 		static constexpr std::array<hardcoded_map, 79> maps = {{
 			{ "middleland", GET_OFFICIAL_MAP_NAME28, 4 },	// Middleland
@@ -111,13 +123,13 @@ namespace hb::client::map_names
 		if (const hardcoded_map* map = find_hardcoded_map(map_name))
 		{
 			result.index = map->index;
-			result.name = std::string_view(map->name).substr(0, max_name_length);
+			result.name = map->name.substr(0, max_name_length);
 		}
 
 		auto it = game->m_map_display_names.find(std::string(map_name));
 		if (it != game->m_map_display_names.end() && !it->second.empty())
 		{
-			result.name = std::string_view(it->second.c_str()).substr(0, max_name_length);
+			result.name = std::string_view(it->second).substr(0, max_name_length);
 		}
 		return result;
 	}
@@ -145,8 +157,8 @@ namespace hb::client::map_names
 
 		for (uint16_t i = 0; i < mapCount; i++) {
 			const auto& entry = entries[i];
-			std::string map_name(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
-			std::string display_name(entry.display_name, strnlen(entry.display_name, sizeof(entry.display_name)));
+			std::string map_name(hb::client::read_fixed_text(entry.map_name));
+			std::string display_name(hb::client::read_fixed_text(entry.display_name));
 			if (!map_name.empty() && !display_name.empty()) {
 				game->m_map_display_names[map_name] = display_name;
 			}

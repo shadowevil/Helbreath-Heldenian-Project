@@ -88,6 +88,10 @@ struct ink_box
     float bottom = 0.0f;
 };
 
+/// <summary>The text renderer behind text_lib.</summary>
+/// <tags>text renderer, NUL contract</tags>
+/// <remarks>Every text parameter here, in IRenderer and in IBitmapFont is drawn whole: a NUL in it is not an end (text_lib cuts its
+/// text at the first NUL before it calls these, a direct caller passes none).</remarks>
 class ITextRenderer
 {
 public:
@@ -151,14 +155,14 @@ public:
     // linearly (a fractional origin blends between pixels) rather than nearest; the bundled font is
     // always smooth, for its faux bold.
     virtual int load_face(const char* path, bool smooth = true) { (void)path; (void)smooth; return -1; }
-    virtual ink_box measure_run(const char* text, const text_run& run) const { (void)text; (void)run; return {}; }
+    virtual ink_box measure_run(std::string_view text, const text_run& run) const { (void)text; (void)run; return {}; }
     /// <summary>The run with its origin at (x, y): the whole part snapped to an output pixel, the fractional part kept, so
     /// with a smooth face a +0.5 faux-bold copy blends between pixels. (dx, dy) moves a copy (a shadow or an emboss)
     /// by logical px from that snapped origin, as draw_text_offset does: a whole number of output pixels, round(d *
     /// scale), so every copy sits the same distance from the text at any UI scale. color.a is the opacity; additive
     /// adds the glyphs to the target.</summary>
     /// <tags>text sub-pixel, whole pixel snap, ttf run</tags>
-    virtual void draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
+    virtual void draw_run(float x, float y, int dx, int dy, std::string_view text, const text_run& run,
                           const hb::shared::render::Color& color,
                           hb::shared::render::BlendMode blend = hb::shared::render::BlendMode::Alpha)
     {
@@ -171,7 +175,7 @@ public:
     /// server bytes keep working): a baked label can carry any glyph its face has, e.g. the copyright sign as
     /// "\xC2\xA9".</summary>
     /// <tags>text baking, label texture, sprite label</tags>
-    virtual hb::shared::render::ITexture* bake_run(const char* text, const text_run& run,
+    virtual hb::shared::render::ITexture* bake_run(std::string_view text, const text_run& run,
                                                    const hb::shared::render::Color& color, int pad = 2)
     {
         (void)text; (void)run; (void)color; (void)pad;
@@ -183,7 +187,7 @@ public:
     /// pixels on every side, so it lines up with a bake_run of the same run at that pad. text is UTF-8, as for
     /// bake_run. nullptr when the face or text is unusable; the caller owns the texture.</summary>
     /// <tags>text glow, blur, dilate, labels</tags>
-    virtual hb::shared::render::ITexture* bake_glow(const char* text, const text_run& run,
+    virtual hb::shared::render::ITexture* bake_glow(std::string_view text, const text_run& run,
                                                     const hb::shared::render::Color& color, int dilate, float blur)
     {
         (void)text; (void)run; (void)color; (void)dilate; (void)blur;

@@ -17,6 +17,7 @@
 #include "lan_eng.h"
 #include "shared_calculations.h"
 #include "balance_constants.h"
+#include <algorithm>
 #include <format>
 #include <string>
 #include <iterator>
@@ -241,7 +242,7 @@ static void draw_kit_frame(const hb::client::kit_dialog& d)
 
 void DialogBox_Character::build_equip_status_array(char (&equip_poi_status)[DEF_MAXITEMEQUIPPOS]) const
 {
-	std::memset(equip_poi_status, -1, sizeof(equip_poi_status));
+	std::ranges::fill(equip_poi_status, static_cast<char>(-1));
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 	{
 		if (player().m_item_list[i] != nullptr && m_game->m_is_item_equipped[i])

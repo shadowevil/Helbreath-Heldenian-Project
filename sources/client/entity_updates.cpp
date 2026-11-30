@@ -1,4 +1,5 @@
 #include "entity_updates.h"
+#include "fixed_text.h"
 #include "action/action_handlers.h"
 #include "action/reconcile.h"
 #include "agent_journal.h"
@@ -26,7 +27,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <format>
 #include <string>
 #include <utility>
@@ -314,7 +314,7 @@ namespace hb::client
 				{
 					const auto& body = entry.player_body;
 					ev.owner_type = body.type;
-					ev.name.assign(body.name, strnlen(body.name, sizeof(body.name)));
+					ev.name = hb::client::read_fixed_text(body.name);
 					ev.appearance = body.appearance;
 					ev.status = body.status;
 					ev.location = body.dead;
@@ -324,7 +324,7 @@ namespace hb::client
 					const auto& body = entry.creature_body;
 					ev.npc_config_id = body.config_id;
 					ev.owner_type = hb::client::resolve_npc_type(game, ev.npc_config_id);
-					ev.name.assign(body.name, strnlen(body.name, sizeof(body.name)));
+					ev.name = hb::client::read_fixed_text(body.name);
 					ev.appearance.SetFromNpcAppearance(body.appearance);
 					ev.status.SetFromEntityStatus(body.status);
 					ev.location = body.dead;

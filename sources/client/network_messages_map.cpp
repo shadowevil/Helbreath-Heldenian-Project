@@ -1,4 +1,5 @@
 #include "game.h"
+#include "fixed_text.h"
 #include "client_npc_config.h"
 #include "event_list_manager.h"
 #include "map_names.h"
@@ -22,12 +23,12 @@
 #include "sprite_residency.h"
 #include "teleport_manager.h"
 #include "weather_manager.h"
+#include <string_view>
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <format>
 #include <string>
 
@@ -47,7 +48,7 @@ namespace NetworkMessageHandlers {
 		const int count = page->count;
 		if (index < 0 || index + count > hb::shared::limits::MaxCrusadeStructures
 			|| msg_size < sizeof(hb::net::PacketNotifyCrusadeMapPage) + static_cast<std::size_t>(count) * sizeof(hb::net::PacketNotifyMapStatusEntry)) return;
-		game->m_status_map_name.assign(page->map_name, strnlen(page->map_name, sizeof(page->map_name)));
+		game->m_status_map_name = hb::client::read_fixed_text(page->map_name);
 
 		auto& structures = game->on_game()->m_crusade_structure_info;
 		const auto* entries = reinterpret_cast<const hb::net::PacketNotifyMapStatusEntry*>(page + 1);
@@ -74,11 +75,10 @@ namespace NetworkMessageHandlers {
 	void HandleLockedMap(CGame* game, char* data, uint32_t msg_size)
 	{
 		int v1;
-		char txt[120]{};
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyLockedMap>(data, msg_size);
 		if (!pkt) return;
 		v1 = pkt->seconds_left;
-		memcpy(txt, pkt->map_name, sizeof(pkt->map_name));
+		const std::string_view txt = hb::client::read_fixed_text(pkt->map_name);
 
 		std::string msgBuf;
 		msgBuf = std::format(NOTIFY_MSG_HANDLER3, v1, hb::client::map_names::get_official_map(game, txt).name);
@@ -187,7 +187,7 @@ namespace NetworkMessageHandlers {
 					appearance = obj->appearance;
 					status = obj->status;
 					name.clear();
-					name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
+					name = hb::client::read_fixed_text(obj->name);
 					cursor += sizeof(hb::net::PacketMapDataObjectPlayer);
 				}
 				else // NPC
@@ -201,7 +201,7 @@ namespace NetworkMessageHandlers {
 					appearance.SetFromNpcAppearance(obj->appearance);
 					status.SetFromEntityStatus(obj->status);
 					name.clear();
-					name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
+					name = hb::client::read_fixed_text(obj->name);
 					cursor += sizeof(hb::net::PacketMapDataObjectNpc);
 				}
 				{
@@ -222,7 +222,7 @@ namespace NetworkMessageHandlers {
 					appearance = obj->appearance;
 					status = obj->status;
 					name.clear();
-					name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
+					name = hb::client::read_fixed_text(obj->name);
 					cursor += sizeof(hb::net::PacketMapDataObjectPlayer);
 				}
 				else // NPC
@@ -236,7 +236,7 @@ namespace NetworkMessageHandlers {
 					appearance.SetFromNpcAppearance(obj->appearance);
 					status.SetFromEntityStatus(obj->status);
 					name.clear();
-					name.assign(obj->name, strnlen(obj->name, sizeof(obj->name)));
+					name = hb::client::read_fixed_text(obj->name);
 					cursor += sizeof(hb::net::PacketMapDataObjectNpc);
 				}
 				{ game->m_map_data->set_dead_owner(object_id, pivot_x + map_x, pivot_y + map_y, owner_type, move_dir, appearance, status, name, npc_config_id); }
@@ -290,8 +290,6 @@ namespace NetworkMessageHandlers {
 	{
 		short pivot_x = 0, pivot_y = 0;
 		std::string text, prev_location;
-
-		char map_filename[32]{};
 
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseInitDataHeader>(packet_data, msg_size);
 		if (!pkt) return;
@@ -351,7 +349,7 @@ namespace NetworkMessageHandlers {
 		}
 
 		game->m_player->m_is_gm_mode = game->m_player->m_playerStatus.gm_mode;
-		game->m_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
+		game->m_map_name = hb::client::read_fixed_text(pkt->map_name);
 		const hb::client::map_names::official_map official_map = hb::client::map_names::get_official_map(game, game->m_map_name);
 		game->m_map_index = official_map.index;
 		game->m_map_message = official_map.name;
@@ -369,7 +367,7 @@ namespace NetworkMessageHandlers {
 		}
 
 		prev_location = game->m_cur_location;
-		game->m_cur_location.assign(pkt->cur_location, strnlen(pkt->cur_location, sizeof(pkt->cur_location)));
+		game->m_cur_location = hb::client::read_fixed_text(pkt->cur_location);
 
 		weather_manager::get().set_ambient_light(static_cast<char>(pkt->sprite_alpha));
 
@@ -405,19 +403,18 @@ namespace NetworkMessageHandlers {
 		std::transform(lower_map_name.begin(), lower_map_name.end(), lower_map_name.begin(),
 			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
-		std::memset(map_filename, 0, sizeof(map_filename));
-		std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", "mapdata/");
+		std::string map_filename = "mapdata/";
 		// Every defaultmw map shares one map file
 		if (lower_map_name.starts_with("defaultmw"))
 		{
-			std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", "mw/defaultmw");
+			map_filename += "mw/defaultmw";
 		}
 		else
 		{
-			std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", lower_map_name.c_str());
+			map_filename += lower_map_name;
 		}
 
-		std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", ".amd");
+		map_filename += ".amd";
 		const bool map_opened = game->m_map_data->open_map_data_file(map_filename);
 
 		game->m_map_data->set_pivot(pivot_x, pivot_y);

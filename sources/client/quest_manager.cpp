@@ -1,6 +1,7 @@
 ﻿// quest_manager.cpp: Handles client-side quest network messages.
 
 #include "quest_manager.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "client_items.h"
 #include "event_list_manager.h"
@@ -9,7 +10,6 @@
 #include "dialog_box_ids.h"
 #include "dialog_box_npc_talk.h"
 #include <cstdio>
-#include <cstring>
 #include <format>
 #include <string>
 #include "screen_on_game.h"
@@ -37,7 +37,7 @@ void quest_manager::handle_quest_contents(char* data, uint32_t msg_size)
 	m_game->on_game()->m_quest.y = pkt->y;
 	m_game->on_game()->m_quest.range = pkt->range;
 	m_game->on_game()->m_quest.is_quest_completed = (pkt->is_completed != 0);
-	m_game->on_game()->m_quest.target_name.assign(pkt->target_name, strnlen(pkt->target_name, 20));
+	m_game->on_game()->m_quest.target_name = hb::client::read_fixed_text(pkt->target_name).substr(0, 20);
 }
 
 /// <summary>Handles a quest's outcome: on a given reward clears the quest and shows the prize line and the contribution change in the NPC talk text; otherwise shows the not-given talk.</summary>

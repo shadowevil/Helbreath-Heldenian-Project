@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
 
 class DialogBox_ItemDrop : public IDialogBox
 {
@@ -14,7 +15,7 @@ public:
 
 	char m_mode{};
 	short m_item_index{};
-	char m_name[32]{};
+	std::string m_name;
 
 private:
 	static constexpr ui_rect btn_yes{30, 55, 75, 21};

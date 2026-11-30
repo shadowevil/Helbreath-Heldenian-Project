@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
 
 class DialogBox_ItemDropAmount : public IDialogBox
 {
@@ -20,7 +21,7 @@ public:
 
 	mode m_mode{mode::input};
 	short m_item_index{};
-	char m_label[32]{};
+	std::string m_label;
 	int m_max_amount{};
 
 	int m_drop_x{};

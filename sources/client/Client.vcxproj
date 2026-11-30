@@ -464,6 +464,7 @@
     <ClInclude Include="client_log_channels.h" />
     <ClInclude Include="game_events.h" />
     <ClInclude Include="screenshot.h" />
+    <ClInclude Include="fixed_text.h" />
     <ClInclude Include="window_state.h" />
     <ClInclude Include="number_format.h" />
     <ClInclude Include="client_items.h" />

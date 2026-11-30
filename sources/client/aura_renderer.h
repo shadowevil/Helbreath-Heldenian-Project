@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "appearance.h"
 
 class CGame;

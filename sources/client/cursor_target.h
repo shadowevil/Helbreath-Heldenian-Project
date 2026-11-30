@@ -153,7 +153,7 @@ namespace CursorTarget {
     // Map coordinates (for m_mcx/m_mcy compatibility)
     short get_focused_map_x();
     short get_focused_map_y();
-    const char* get_focused_name();  // Returns pointer to internal name buffer
+    const std::string& get_focused_name();
 
     bool is_over_ground_item();
 

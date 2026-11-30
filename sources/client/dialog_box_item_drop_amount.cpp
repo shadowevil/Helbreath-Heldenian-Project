@@ -32,7 +32,7 @@ void DialogBox_ItemDropAmount::on_draw()
 	{
 		auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
-		if (m_label[0] == '\0')
+		if (m_label.empty())
 			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT1, itemInfo.name.c_str());
 		else
 			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2, itemInfo.name.c_str(), m_label);
@@ -54,7 +54,7 @@ void DialogBox_ItemDropAmount::on_draw()
 	{
 		auto itemInfo2 = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
-		if (m_label[0] == '\0')
+		if (m_label.empty())
 			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT1, itemInfo2.name.c_str());
 		else
 			txt = std::format(DRAW_DIALOGBOX_QUERY_DROP_ITEM_AMOUNT2, itemInfo2.name.c_str(), m_label);

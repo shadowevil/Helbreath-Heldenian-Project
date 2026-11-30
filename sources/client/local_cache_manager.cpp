@@ -1,4 +1,5 @@
 #include "local_cache_manager.h"
+#include "fixed_text.h"
 #include "client_log_channels.h"
 #include "log.h"
 #include "sha256.h"
@@ -74,8 +75,7 @@ bool LocalCacheManager::finalize_and_save(ConfigCacheType type)
 	hdr.magic = CACHE_MAGIC;
 	hdr.version = CACHE_VERSION;
 	hdr.configType = static_cast<uint32_t>(type);
-	std::memset(hdr.sha256, 0, sizeof(hdr.sha256));
-	std::snprintf(hdr.sha256, sizeof(hdr.sha256), "%s", hash.c_str());
+	hb::client::write_fixed_text(hdr.sha256, hash);
 	hdr.payloadSize = static_cast<uint32_t>(acc.data.size());
 
 	std::ofstream file(_GetFilename(type), std::ios::binary);
@@ -129,7 +129,7 @@ bool LocalCacheManager::replay_from_cache(ConfigCacheType type, PacketCallback c
 	}
 
 	std::string check = hb::shared::util::sha256(payload.data(), payload.size());
-	if (check != hdr.sha256) {
+	if (check != hb::client::read_fixed_text(hdr.sha256)) {
 		m_bIsReplaying = false;
 		return false;
 	}

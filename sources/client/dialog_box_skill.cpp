@@ -7,6 +7,7 @@
 #include "input.h"
 #include "misc.h"
 #include "lan_eng.h"
+#include <algorithm>
 #include <format>
 #include <string>
 #include "screen_on_game.h"
@@ -32,7 +33,6 @@ void DialogBox_Skill::on_draw()
 	int i, total_lines, pointer_loc;
 	std::string temp2;
 
-	char temp[255];
 	double d1, d2, d3;
 
 	sX = m_x;
@@ -51,8 +51,8 @@ void DialogBox_Skill::on_draw()
 		for (i = 0; i < 17; i++)
 			if (((i + m_scroll_position) < hb::shared::limits::MaxSkillType) && (m_game->m_skill_cfg_list[i + m_scroll_position] != 0))
 			{
-				std::snprintf(temp, sizeof(temp), "%s", m_game->m_skill_cfg_list[i + m_scroll_position]->m_name.c_str());
-				CMisc::replace_string(temp, '-', ' ');
+				std::string temp = m_game->m_skill_cfg_list[i + m_scroll_position]->m_name;
+				std::ranges::replace(temp, '-', ' ');
 				temp2 = std::format("{:3}%", m_game->m_skill_cfg_list[i + m_scroll_position]->m_level);
 				// The 3.82 row colours (Game.cpp DrawDialogBox_Skill): white under the cursor, dark blue at rest, near-black when unusable
 				const bool hovered = (mouse_x >= sX + 25) && (mouse_x <= sX + 166) && (mouse_y >= sY + 45 + i * 15) && (mouse_y <= sY + 59 + i * 15);

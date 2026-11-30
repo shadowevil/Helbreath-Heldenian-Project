@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace item_atlas
@@ -28,7 +29,7 @@ namespace equip_type
 		arm_armor = 7,
 	};
 
-	type from_string(const char* str);
+	type from_string(std::string_view str);
 }
 
 struct item_sprite_gender_data

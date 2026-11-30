@@ -4,7 +4,7 @@
 // Outputs to debug console window when allocated
 
 #include <cstdio>
-#include <cstring>
+#include <string_view>
 #include <chrono>
 
 #include "platform_headers.h"
@@ -181,7 +181,7 @@ private:
 
     int find_or_create_slot(const char* name) {
         for (int i = 0; i < s_iSlotCount; i++) {
-            if (strcmp(s_slots[i].m_name, name) == 0) {
+            if (std::string_view(s_slots[i].m_name) == name) {
                 return i;
             }
         }

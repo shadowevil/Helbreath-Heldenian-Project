@@ -1,10 +1,11 @@
 ﻿#include "game.h"
+#include "fixed_text.h"
 #include "network_message_manager.h"
 #include "event_list_manager.h"
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <cstdio>
-#include <cstring>
 #include <format>
 #include <string>
 #include "screen_on_game.h"
@@ -27,7 +28,7 @@ void HandleApocGateOpen(CGame* game, char* data, uint32_t msg_size)
 	if (!pkt) return;
 	game->on_game()->m_gate_posit_x = pkt->gate_x;
 	game->on_game()->m_gate_posit_y = pkt->gate_y;
-	game->m_gate_map_name.assign(pkt->map_name, strnlen(pkt->map_name, sizeof(pkt->map_name)));
+	game->m_gate_map_name = hb::client::read_fixed_text(pkt->map_name);
 }
 
 void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size)
@@ -38,10 +39,9 @@ void HandleApocForceRecall(CGame* game, char* data, uint32_t msg_size)
 void HandleAbaddonKilled(CGame* game, char* data, uint32_t msg_size)
 {
 	std::string txt;
-	char killer[21]{};
 	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyAbaddonKilled>(data, msg_size);
 	if (!pkt) return;
-	memcpy(killer, pkt->killer_name, sizeof(pkt->killer_name));
+	const std::string_view killer = hb::client::read_fixed_text(pkt->killer_name);
 	
 	txt = std::format("Abaddon is destroyed by {}", killer);
 	event_list_manager::get().add_event(txt.c_str(), 10);

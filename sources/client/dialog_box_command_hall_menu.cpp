@@ -130,9 +130,7 @@ void DialogBox_CommandHallMenu::on_draw()
 		else put_aligned_string(sX, sX + size_x, sY + 195, "Barbarian             3000 Point", hb::client::dialog_text::role::disabled);
 
 		put_aligned_string(sX, sX + size_x, sY + 220, "You should join a guild to hire soldiers.", hb::client::dialog_text::role::button);
-		char pointsBuf[64];
-		snprintf(pointsBuf, sizeof(pointsBuf), "Summon points : %d", player().m_construction_point);
-		put_aligned_string(sX, sX + size_x, sY + 250, pointsBuf, hb::client::dialog_text::role::value);
+		put_aligned_string(sX, sX + size_x, sY + 250, std::format("Summon points : {}", player().m_construction_point), hb::client::dialog_text::role::value);
 		put_aligned_string(sX, sX + size_x, sY + 280, "Maximum summon points : 12000.", hb::client::dialog_text::role::label);
 		put_aligned_string(sX, sX + size_x, sY + 300, "Maximum hiring number : 5 ", hb::client::dialog_text::role::label);
 		break;

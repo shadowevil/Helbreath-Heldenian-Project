@@ -9,6 +9,7 @@
 #include "item_name_formatter.h"
 #include "global_def.h"
 #include "lan_eng.h"
+#include <string_view>
 #include <format>
 #include <string>
 #include <cstdlib>
@@ -24,7 +25,7 @@ DialogBox_NpcActionQuery::DialogBox_NpcActionQuery(CGame* game)
 	set_default_rect(237 , 57 , 252, 87);
 }
 
-void DialogBox_NpcActionQuery::draw_highlighted_text(short sX, short sY, const char* text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2)
+void DialogBox_NpcActionQuery::draw_highlighted_text(short sX, short sY, std::string_view text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2)
 {
 	if ((mouse_x > hitX1) && (mouse_x < hitX2) && (mouse_y > hitY1) && (mouse_y < hitY2)) {
 		put_string(sX, sY, text, hb::client::dialog_text::role::button_hover);
@@ -537,7 +538,7 @@ bool DialogBox_NpcActionQuery::on_disable()
 void DialogBox_NpcActionQuery::enable_with_target(int mode, int64_t item_id, int owner_type,
 	int action_type, int object_id,
 	int target_x, int target_y,
-	const char* npc_name)
+	std::string_view npc_name)
 {
 	m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcActionQuery, mode, item_id, owner_type);
 	m_action_type = action_type;
@@ -545,5 +546,5 @@ void DialogBox_NpcActionQuery::enable_with_target(int mode, int64_t item_id, int
 	m_object_id = (object_id != 0) ? object_id : m_game->m_comm_object_id;
 	m_target_x = target_x;
 	m_target_y = target_y;
-	std::snprintf(m_npc_name, sizeof(m_npc_name), "%s", npc_name);
+	m_npc_name = npc_name.substr(0, 31);
 }

@@ -776,6 +776,9 @@
     <ClInclude Include="screenshot.h">
       <Filter>Core</Filter>
     </ClInclude>
+    <ClInclude Include="fixed_text.h">
+      <Filter>Core</Filter>
+    </ClInclude>
     <ClInclude Include="window_state.h">
       <Filter>Core</Filter>
     </ClInclude>

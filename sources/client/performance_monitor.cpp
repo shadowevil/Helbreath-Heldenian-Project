@@ -7,6 +7,7 @@
 #include "text_lib.h"
 #include "render_constants.h"
 #include "input.h"
+#include <string_view>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -39,7 +40,7 @@ static hb::client::performance_text::status_font get_status_font(int font_size)
 	return {renderer, {face, font_size > 2 ? font_size - 2 : font_size, 0.0f}};
 }
 
-static int status_text_width(const char* text, int font_size)
+static int status_text_width(std::string_view text, int font_size)
 {
 	const hb::client::performance_text::status_font f = get_status_font(font_size);
 	if (!f.renderer)
@@ -49,7 +50,7 @@ static int status_text_width(const char* text, int font_size)
 }
 
 // Opaque text with an optional black drop shadow +1 px right and down (d-034), its line box's top-left at (x, y)
-static void draw_status_text(int x, int y, const char* text, hb::shared::render::Color color, bool shadow, int font_size)
+static void draw_status_text(int x, int y, std::string_view text, hb::shared::render::Color color, bool shadow, int font_size)
 {
 	const hb::client::performance_text::status_font f = get_status_font(font_size);
 	if (!f.renderer)
@@ -61,7 +62,7 @@ static void draw_status_text(int x, int y, const char* text, hb::shared::render:
 }
 
 // The ink left-aligned at x and centred vertically in y..y + height, as draw_text_aligned(MiddleLeft) placed it
-static void draw_status_text_middle_left(int x, int y, int height, const char* text, const hb::shared::render::Color& color,
+static void draw_status_text_middle_left(int x, int y, int height, std::string_view text, const hb::shared::render::Color& color,
 	int font_size)
 {
 	const hb::client::performance_text::status_font f = get_status_font(font_size);

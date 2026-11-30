@@ -1,4 +1,5 @@
 #include "teleport_manager.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "event_list_manager.h"
 #include "game_mode_manager.h"
@@ -165,7 +166,7 @@ void teleport_manager::handle_teleport_list(char* data, uint32_t msg_size)
 	for (i = 0; i < m_map_count; i++)
 	{
 		m_list[i].index = entries[i].index;
-		m_list[i].mapname.assign(entries[i].map_name, strnlen(entries[i].map_name, 10));
+		m_list[i].mapname = hb::client::read_fixed_text(entries[i].map_name).substr(0, 10);
 		m_list[i].x = entries[i].x;
 		m_list[i].y = entries[i].y;
 		m_list[i].cost = entries[i].cost;

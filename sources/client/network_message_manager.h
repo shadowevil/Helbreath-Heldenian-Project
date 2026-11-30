@@ -1,4 +1,5 @@
 #pragma once
+#include <string_view>
 #include <cstddef>
 #include <cstdint>
 #include "item/item_instance_data.h"
@@ -101,7 +102,7 @@ namespace NetworkMessageHandlers
 
 	/// <summary>Asks the server for the crusade structure map of a map; only mode 3 sends, the wire request has no mode.</summary>
 	/// <tags>crusade, map status, structures, request</tags>
-	void request_map_status(CGame* game, const char* map_name, int mode);
+	void request_map_status(CGame* game, std::string_view map_name, int mode);
 
 	/// <summary>Applies the item-list reply: rebuilds the pack and bank lists, the equipped slots, the angelic pendant stats, and the magic and skill mastery.</summary>
 	/// <tags>inventory, bank, mastery, angelic pendant, login, item list</tags>

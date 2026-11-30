@@ -30,7 +30,7 @@ void DialogBox_ItemDrop::on_draw()
 
 	auto itemInfo = item_name_formatter::get().format(player().m_item_list[m_item_index].get());
 
-	if (m_name[0] == '\0')
+	if (m_name.empty())
 		txt = itemInfo.name.c_str();
 
 	if (itemInfo.is_special)

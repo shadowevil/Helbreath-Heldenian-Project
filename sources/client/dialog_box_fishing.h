@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include <string>
 
 class DialogBox_Fishing : public IDialogBox
 {
@@ -13,7 +14,7 @@ public:
 	bool on_disable() override;
 
 	char m_mode{};
-	char m_fish_name[32]{};
+	std::string m_fish_name;
 	int m_catch_chance{};
 	int m_fish_count{};
 

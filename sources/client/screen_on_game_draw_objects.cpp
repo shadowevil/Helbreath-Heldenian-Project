@@ -1,6 +1,7 @@
 // screen_on_game_draw_objects.cpp: Screen_OnGame partial implementation — draw_objects coordinator + dispatchers
 
 #include "screen_on_game.h"
+#include "fixed_text.h"
 #include "game.h"
 #include "client_items.h"
 #include "panel_kit.h"
@@ -170,7 +171,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_frame = m_game->m_map_data->m_data[dX][dY].m_dead_owner_frame;
 					m_game->m_entity_state.m_chat_index = m_game->m_map_data->m_data[dX][dY].m_dead_chat_msg;
 					m_game->m_entity_state.m_status = m_game->m_map_data->m_data[dX][dY].m_deadStatus;
-					std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", m_game->m_map_data->m_data[dX][dY].m_dead_owner_name.c_str());
+					hb::client::write_fixed_text(m_game->m_entity_state.m_name, m_game->m_map_data->m_data[dX][dY].m_dead_owner_name);
 					item_id = m_game->m_map_data->m_data[dX][dY].m_item_id;
 					item_color = m_game->m_map_data->m_data[dX][dY].m_item.item_color;
 					dynamic_object = m_game->m_map_data->m_data[dX][dY].m_dynamic_object_type;
@@ -270,12 +271,12 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 					m_game->m_entity_state.m_effect_type = m_game->m_map_data->m_data[dX][dY].m_effect_type;
 					m_game->m_entity_state.m_effect_frame = m_game->m_map_data->m_data[dX][dY].m_effect_frame;
 
-					std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", m_game->m_map_data->m_data[dX][dY].m_owner_name.c_str());
+					hb::client::write_fixed_text(m_game->m_entity_state.m_name, m_game->m_map_data->m_data[dX][dY].m_owner_name);
 					ret = true;
 
 					if (m_ilusion_owner_h != 0)
 					{
-						if ((strcmp(m_game->m_entity_state.m_name.data(), m_game->m_player->m_player_name.c_str()) != 0) && (!hb::shared::owner::is_npc(m_game->m_entity_state.m_owner_type)))
+						if ((hb::client::read_fixed_text(m_game->m_entity_state.m_name) != m_game->m_player->m_player_name) && (!hb::shared::owner::is_npc(m_game->m_entity_state.m_owner_type)))
 						{
 							m_game->m_entity_state.m_owner_type = m_ilusion_owner_type;
 							m_game->m_entity_state.m_status = m_game->m_player->m_illusionStatus;
@@ -581,7 +582,7 @@ void Screen_OnGame::draw_objects(short pivot_x, short pivot_y, short div_x, shor
 			m_game->m_entity_state.m_data_x = focusDataX;
 			m_game->m_entity_state.m_data_y = focusDataY;
 			m_game->m_entity_state.m_name.fill('\0');
-			std::snprintf(m_game->m_entity_state.m_name.data(), m_game->m_entity_state.m_name.size(), "%s", CursorTarget::get_focused_name());
+			hb::client::write_fixed_text(m_game->m_entity_state.m_name, CursorTarget::get_focused_name());
 
 			if ((focusAction != ObjectDead) && (focusFrame < 0)) {
 			} else {

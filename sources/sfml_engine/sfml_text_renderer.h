@@ -54,12 +54,12 @@ public:
                                   int fontSize = 0, bool bold = false) override;
 
     int load_face(const char* path, bool smooth = true) override;
-    ink_box measure_run(const char* text, const text_run& run) const override;
-    void draw_run(float x, float y, int dx, int dy, const char* text, const text_run& run,
+    ink_box measure_run(std::string_view text, const text_run& run) const override;
+    void draw_run(float x, float y, int dx, int dy, std::string_view text, const text_run& run,
                   const hb::shared::render::Color& color, hb::shared::render::BlendMode blend) override;
-    hb::shared::render::ITexture* bake_run(const char* text, const text_run& run,
+    hb::shared::render::ITexture* bake_run(std::string_view text, const text_run& run,
                                            const hb::shared::render::Color& color, int pad = 2) override;
-    hb::shared::render::ITexture* bake_glow(const char* text, const text_run& run,
+    hb::shared::render::ITexture* bake_glow(std::string_view text, const text_run& run,
                                             const hb::shared::render::Color& color, int dilate, float blur) override;
 
     int load_pixel_face(const char* path, int pixel_size) override;

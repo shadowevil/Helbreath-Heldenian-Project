@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 #include <memory>
 
@@ -13,13 +14,13 @@ public:
 	virtual ~ChatCommand() = default;
 
 	/// <summary>Returns the command name without the leading slash.</summary>
-	virtual const char* get_name() const = 0;
+	virtual std::string_view get_name() const = 0;
 
 	/// <summary>Runs the command.</summary>
 	/// <param name="game">The game instance.</param>
-	/// <param name="args">Text after the command name; may be nullptr or empty.</param>
+	/// <param name="args">Text after the command name; may be empty.</param>
 	/// <returns>True when the command handled the line.</returns>
-	virtual bool execute(CGame* game, const char* args) = 0;
+	virtual bool execute(CGame* game, std::string_view args) = 0;
 };
 
 class ChatCommandManager
@@ -35,7 +36,7 @@ public:
 
 	/// <summary>Runs a chat line as a slash command; returns true when it named a registered command.</summary>
 	/// <tags>slash command, dispatch</tags>
-	bool process_command(const char* message);
+	bool process_command(std::string_view message);
 
 private:
 	ChatCommandManager() = default;

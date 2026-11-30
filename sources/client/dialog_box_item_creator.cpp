@@ -1,5 +1,6 @@
 // TESTER MENU — entire file is tester-only
 #include "build_flags.h"
+#include "fixed_text.h"
 #ifdef TESTER_ONLY
 #include "dialog_box_item_creator.h"
 #include "game.h"
@@ -15,7 +16,6 @@
 #include "item/item_enums.h"
 #include <algorithm>
 #include <format>
-#include <cstring>
 #include "input.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
@@ -185,7 +185,7 @@ std::string DialogBox_ItemCreator::build_preview_string() const
 		result += " ";
 	}
 
-	result += m_results[m_selected_index].name;
+	result += hb::client::read_fixed_text(m_results[m_selected_index].name);
 
 	if (m_prefix_index > 0 && m_prefix_index < static_cast<int>(m_valid_prefixes.size()))
 	{
@@ -213,7 +213,7 @@ void DialogBox_ItemCreator::on_enter_pressed()
 void DialogBox_ItemCreator::receive_search_results(const hb::net::PacketNotifyTesterItemSearchResult* pkt)
 {
 	m_result_count = std::clamp(static_cast<int>(pkt->count), 0, 50);
-	std::memcpy(m_results, pkt->entries, sizeof(m_results));
+	std::ranges::copy(pkt->entries, m_results);
 	m_selected_index = -1;
 	m_scroll_offset = 0;
 }
@@ -278,7 +278,7 @@ void DialogBox_ItemCreator::draw_search_page(short sX, short sY, short size_x, s
 		m_scroll_offset = 0;
 		{
 			auto pkt = hb::net::make_common_request<hb::net::PacketRequestTesterCommand>(CommonType::TesterItemSearch);
-			std::snprintf(pkt.text, sizeof(pkt.text), "%s", m_search_text.empty() ? "" : m_search_text.c_str());
+			hb::client::write_fixed_text(pkt.text, m_search_text);
 			send_game_packet(pkt);
 		}
 	}
@@ -333,7 +333,7 @@ void DialogBox_ItemCreator::draw_configure_page(short sX, short sY, short size_x
 {
 	if (m_selected_index >= 0 && m_selected_index < m_result_count)
 	{
-		auto info_str = std::format("{} ({})", m_results[m_selected_index].name, category_name(m_category));
+		auto info_str = std::format("{} ({})", hb::client::read_fixed_text(m_results[m_selected_index].name), category_name(m_category));
 		// A long name wraps: its second row ends above the labels at row1_label_y
 		put_wrapped_string(sX, sX + size_x, sY + layout::item_info_y, info_str, hb::client::dialog_text::role::value, 12);
 	}

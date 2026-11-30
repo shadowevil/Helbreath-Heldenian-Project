@@ -3,6 +3,7 @@
 #include "lan_eng.h"
 #include "global_def.h"
 #include "net_messages.h"
+#include <string_view>
 #include <format>
 #include <string>
 #include "input.h"
@@ -28,7 +29,7 @@ static int GetPendingMajesticCost(CGame* game)
 }
 
 void DialogBox_ChangeStatsMajestic::draw_stat_row(short sX, short sY, int y_offset,
-	const char* label, int current_stat, int16_t pending_change,
+	std::string_view label, int current_stat, int16_t pending_change,
 	short mouse_x, short mouse_y, int arrow_y_offset, bool can_undo, bool can_reduce)
 {
 	std::string txt;
