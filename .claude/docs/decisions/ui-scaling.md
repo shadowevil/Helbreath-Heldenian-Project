@@ -9,6 +9,7 @@
 - d-107 Two text weights: the fake bold is semi-bold, bold is real bold. Before changing a text weight.
 - d-108 Regular Tahoma everywhere except the gauges (replaced by d-109 the same day).
 - d-109 Text weights in use: regular, semi-bold labels, bold category titles. Before changing a text weight.
+- d-110 Two button sizes, large and regular. Before adding or resizing a button.
 
 ## d-050 Bold UI Tahoma, smooth scaling for UI and screen
 
@@ -48,3 +49,10 @@
 - Quote: "Alright whatever we did regular looks good again - so default is regular, semi-bold for a little more emphasis such as labels and bold for a higher emphasis such as category titiles" (on the trial client with regular Tahoma).
 - Decided: UI text is regular; labels are semi-bold (d-107's definition); category titles are real bold. Buttons, the same day: "However the buttons should remain bold". "If bold makes some buttons bleed - then we can drop it down to semi-bold - but bold if it fits, semi-bold as a fallback". "If semi-bold doesn't work. revert back to bold and decrease font size, then rinse repeat". The HP/MP/SP numbers stay real bold and the top bar stays thin. Replaces d-108 and d-050's fake bold default.
 - Recorded in: HH-0521.
+
+## d-110 Two button sizes
+
+- Date: 2026-11-30.
+- Quote: "We want to try and live with the 2 button sizes we have. Large and regular".
+- Decided: buttons use the two existing sizes; a label that does not fit follows d-109's fallback, the button is not resized.
+- Recorded in: HH-0522.

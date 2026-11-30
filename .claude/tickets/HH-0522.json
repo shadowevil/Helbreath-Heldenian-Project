@@ -1,0 +1,24 @@
+{
+  "id": "HH-0522",
+  "summary": "Buttons use only the two sizes, large and regular",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "user",
+  "created": "2026-11-30T20:11:55Z",
+  "updated": "2026-11-30T20:11:55Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0521"
+    ]
+  },
+  "body": "User, 2026-11-30 (d-110): \"We want to try and live with the 2 button sizes we have. Large and regular\". The kit's sizes are small (regular) 74x20 and wide (large) 176x24; the HH-0521 renders show buttons of other widths (menu tabs, Cancel, Release, New Account).\n\n**Done when:** every button is listed with its size, each one that is neither large nor regular is moved to one of the two or shown to the user with why it cannot, built on both platforms, reviewed, seen by the user.\n"
+}
