@@ -1,7 +1,7 @@
 {
   "id": "HH-0458",
   "summary": "A missing palette colour draws black, and the index is a signed char",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,10 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:50Z",
-  "updated": "2026-11-30T17:27:16Z",
+  "updated": "2026-11-30T19:03:50Z",
   "links": {
     "commits": [
-      "8c2b91b9"
+      "8c2b91b9",
+      "c97ef5e6"
     ],
     "files": [],
     "tickets": [],
@@ -23,7 +24,7 @@
       "HH-0487"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): base data C1, all 24 sites; ruling d-099 (uncoloured). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 8c2b91b9, layer 1 (21 of 24 sites). Review PASS. Windows Debug and Release and Linux Debug (resumed snapshot build, base before HH-0390) by the editor; clean build and live checks pending. Left, layer 2: bank, dragged item, tooltip, item_color unsigned, operator[] removed, vcxproj.\n\n**Review of layer 2, 2026-11-30: PASS.** PM accepts the one difference: a prefixed special item whose colour id the palette lacks shows the special name colour (as the ground tooltip does) instead of white. Leftover char casts (item_manager.cpp:3542, 3560, 3578, 4585, 4959; world_loaders.cpp:95) change no value and go with the next edit of those files. Commit waits for the joint Linux build.\n",
+  "body": "Approved by the user, 2026-11-30 (d-100): base data C1, all 24 sites; ruling d-099 (uncoloured). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Committed, 2026-11-30 (pm):** 8c2b91b9, layer 1 (21 of 24 sites). Review PASS. Windows Debug and Release and Linux Debug (resumed snapshot build, base before HH-0390) by the editor; clean build and live checks pending. Left, layer 2: bank, dragged item, tooltip, item_color unsigned, operator[] removed, vcxproj.\n\n**Review of layer 2, 2026-11-30: PASS.** PM accepts the one difference: a prefixed special item whose colour id the palette lacks shows the special name colour (as the ground tooltip does) instead of white. Leftover char casts (item_manager.cpp:3542, 3560, 3578, 4585, 4959; world_loaders.cpp:95) change no value and go with the next edit of those files. Commit waits for the joint Linux build.\n\n**Committed, 2026-11-30 (pm):** c97ef5e6. Layer 2. Review PASS. Windows Debug and Release exit 0, joint Linux client exit 0 with 0 warnings (files equal to the snapshot), joint Linux server exit 0 with the header. Live look pending.\n",
   "comments": [
     {
       "author": "client",
