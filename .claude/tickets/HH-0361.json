@@ -1,7 +1,7 @@
 {
   "id": "HH-0361",
   "summary": "Server: dead leftovers after HH-0357 (trailing commented-out calls, unread members)",
-  "status": "in_review",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T02:31:10Z",
-  "updated": "2026-11-30T03:03:25Z",
+  "updated": "2026-11-30T03:05:51Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f48eefb2"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0357"
     ]
   },
-  "body": "Four trailing commented-out calls remain in server game.cpp at 1575, 3542, 4216 and 5154 (as of 2026-11-29). Dead at HEAD too: is_blocked (game.cpp:1297, tested at 1334) is always false; m_recent_walk_time and m_recent_run_time (client.h:42-43) and m_is_apocalypse_starter (game.h:633) are only initialised, never read. Seven manager files have two or three blank lines where the G_cTxt extern was.\n\n**Done when:** they are gone, the server builds on both platforms, reviewed.\n\nSource: HH-0357/HH-0338 review, 2026-11-29 (read from code).\n\n**2026-11-29 (server editor, bak 5617ac94, layered on 6ca6d805 for game.cpp):** removed the four trailing commented-out calls, is_blocked, m_recent_walk_time and m_recent_run_time, and the extra blank line in combat, crafting, dynamic_object, loot, party and status_effect managers.\n\nNot removed: m_is_apocalypse_starter. It IS read, at war_manager.cpp:1673 (apocalypse_ender), so the ticket's \"never read\" is wrong. Nothing sets it true, so apocalypse_ender always returns there and the scheduled apocalypse end never runs: a behaviour decision for the PM (in 2.20 the equivalent crusade flag was per-server; crusade's is now always true, HH-0260). That part of the ticket stays open.\n\n**PM rulings, 2026-11-29:** m_is_apocalypse_starter is not dead (war_manager.cpp:1673 reads it), so it is out of this ticket and has its own. The seventh blank-line file was not found; not pursued.\n"
+  "body": "Four trailing commented-out calls remain in server game.cpp at 1575, 3542, 4216 and 5154 (as of 2026-11-29). Dead at HEAD too: is_blocked (game.cpp:1297, tested at 1334) is always false; m_recent_walk_time and m_recent_run_time (client.h:42-43) and m_is_apocalypse_starter (game.h:633) are only initialised, never read. Seven manager files have two or three blank lines where the G_cTxt extern was.\n\n**Done when:** they are gone, the server builds on both platforms, reviewed.\n\nSource: HH-0357/HH-0338 review, 2026-11-29 (read from code).\n\n**2026-11-29 (server editor, bak 5617ac94, layered on 6ca6d805 for game.cpp):** removed the four trailing commented-out calls, is_blocked, m_recent_walk_time and m_recent_run_time, and the extra blank line in combat, crafting, dynamic_object, loot, party and status_effect managers.\n\nNot removed: m_is_apocalypse_starter. It IS read, at war_manager.cpp:1673 (apocalypse_ender), so the ticket's \"never read\" is wrong. Nothing sets it true, so apocalypse_ender always returns there and the scheduled apocalypse end never runs: a behaviour decision for the PM (in 2.20 the equivalent crusade flag was per-server; crusade's is now always true, HH-0260). That part of the ticket stays open.\n\n**PM rulings, 2026-11-29:** m_is_apocalypse_starter is not dead (war_manager.cpp:1673 reads it), so it is out of this ticket and has its own. The seventh blank-line file was not found; not pursued.\n\n**Committed, 2026-11-29 (pm):** f48eefb2. Review PASS (comment-stripped token diff: only the always-false check and the unread members go). Editor reports Windows and Linux server builds pass (working tree).\n"
 }
