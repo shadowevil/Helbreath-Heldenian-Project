@@ -660,3 +660,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: the last C string calls replaced; entity and target names are std::string (HH-0337).
 - Client: effect creation, effect lights and weather split into small named functions (HH-0405).
 - Server: send_notify_msg dispatches to four notify families in notify_sender; the tester notice 'Teleport failed' uses an ASCII hyphen (HH-0356).
+- Server: skill, party, member and NPC indexes are tested before use (HH-0414).
+- Server: crusade meteor strikes hit the strike points again; destroyed points are restored for the next crusade (HH-0415).

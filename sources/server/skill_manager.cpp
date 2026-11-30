@@ -118,7 +118,7 @@ void SkillManager::train_skill_response(bool success, int client_h, int skill_nu
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
-	if ((skill_num < 0) || (skill_num > 100)) return;
+	if ((skill_num < 0) || (skill_num >= hb::shared::limits::MaxSkillType)) return;
 	if ((skill_level < 0) || (skill_level > 100)) return;
 
 	if (success) {

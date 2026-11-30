@@ -465,6 +465,8 @@ void PartyManager::party_operation_result_handler(char* data)
 
 void PartyManager::party_operation_result_create(int client_h, char* name, int result, int party_id)
 {
+	if ((client_h < 0) || (client_h >= MaxClients)) return;
+
 	char data[120];
 	
 
@@ -516,6 +518,8 @@ void PartyManager::party_operation_result_create(int client_h, char* name, int r
 
 void PartyManager::party_operation_result_join(int client_h, char* name, int result, int party_id)
 {
+	if ((client_h < 0) || (client_h >= MaxClients)) return;
+
 	
 
 	if (m_game->m_client_list[client_h] == 0) return;
@@ -657,6 +661,7 @@ void PartyManager::party_operation_result_delete(int party_id)
 
 void PartyManager::party_operation_result_info(int client_h, char* name, int total, char* name_list)
 {
+	if ((client_h < 0) || (client_h >= MaxClients)) return;
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
 	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;

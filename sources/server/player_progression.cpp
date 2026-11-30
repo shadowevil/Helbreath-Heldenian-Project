@@ -421,8 +421,14 @@ void get_exp(CGame& game, int client_h, uint32_t exp, bool is_attacker_own)
 	if ((game.m_client_list[client_h]->m_party_id != 0) && (game.m_client_list[client_h]->m_party_status == PartyStatus::Confirm)) {
 		if (game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members > 0) {
 
+			int member_slots = game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members;
+			if (member_slots > hb::shared::limits::MaxPartyMembers) {
+				hb::logger::error<log_channel::events>("Party bug: member count {} exceeds limit", member_slots);
+				member_slots = hb::shared::limits::MaxPartyMembers;
+			}
+
 			total_party_members = 0;
-			for(int i = 0; i < game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members; i++) {
+			for(int i = 0; i < member_slots; i++) {
 				iH = game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i];
 				if ((game.m_client_list[iH] != 0) && (game.m_client_list[iH]->m_hp > 0)) {
 					if ((strlen(game.m_map_list[game.m_client_list[iH]->m_map_index]->m_name)) == (strlen(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_name))) {
@@ -431,11 +437,6 @@ void get_exp(CGame& game, int client_h, uint32_t exp, bool is_attacker_own)
 						}
 					}
 				}
-			}
-
-			if (total_party_members > hb::shared::limits::MaxPartyMembers) {
-				hb::logger::error<log_channel::events>("Party bug: member count {} exceeds limit", total_party_members);
-				total_party_members = hb::shared::limits::MaxPartyMembers;
 			}
 
 			v1 = (double)exp;

@@ -557,6 +557,9 @@ bool load_map_strike_points(hb::server::db::content_source& db, std::string_view
 		map->m_strike_point[idx].effect_x[4] = stmt->column_int(12);
 		map->m_strike_point[idx].effect_y[4] = stmt->column_int(13);
 		copy_text(map->m_strike_point[idx].related_map_name, stmt->column_string(14));
+
+		// One past the highest index: the strike loops run over [0, total). point_index is 0-based (2.20's file was 1-based).
+		map->m_total_strike_points = std::max(map->m_total_strike_points, idx + 1);
 	}
 
 	stmt.reset();

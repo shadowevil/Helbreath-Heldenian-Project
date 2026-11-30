@@ -617,7 +617,7 @@ void WarManager::meteor_strike_handler(int map_index)
 	for(int i = 0; i < smap::MaxStrikePoints; i++) target_array[i] = -1;
 
 	index = 0;
-	for(int i = 1; i <= m_game->m_map_list[map_index]->m_total_strike_points; i++) {
+	for(int i = 0; i < m_game->m_map_list[map_index]->m_total_strike_points; i++) {
 		if (m_game->m_map_list[map_index]->m_strike_point[i].hp > 0) {
 			target_array[index] = i;
 			index++;
@@ -668,7 +668,9 @@ void WarManager::meteor_strike_handler(int map_index)
 				m_game->m_map_list[map_index]->m_strike_point[target_index].hp -= (2 - total_esg);
 				if (m_game->m_map_list[map_index]->m_strike_point[target_index].hp <= 0) {
 					m_game->m_map_list[map_index]->m_strike_point[target_index].hp = 0;
-					m_game->m_map_list[m_game->m_map_list[map_index]->m_strike_point[target_index].map_index]->m_is_disabled = true;
+					// -1 when the point's related map is not loaded
+					const int related_map_index = m_game->m_map_list[map_index]->m_strike_point[target_index].map_index;
+					if (related_map_index >= 0) m_game->m_map_list[related_map_index]->m_is_disabled = true;
 					m_game->m_meteor_strike_result.crashed_structure_num++;
 				}
 				else {
@@ -749,7 +751,7 @@ void WarManager::calc_meteor_strike_effect_handler(int map_index)
 		structure_hp[i] = 0;
 
 	active_structure = 0;
-	for(int i = 1; i <= m_game->m_map_list[map_index]->m_total_strike_points; i++) {
+	for(int i = 0; i < m_game->m_map_list[map_index]->m_total_strike_points; i++) {
 		if (m_game->m_map_list[map_index]->m_strike_point[i].hp > 0) {
 			active_structure++;
 			structure_hp[i] = m_game->m_map_list[map_index]->m_strike_point[i].hp;
@@ -779,8 +781,8 @@ void WarManager::calc_meteor_strike_effect_handler(int map_index)
 		meteorHdr.total_points = static_cast<uint16_t>(m_game->m_map_list[map_index]->m_total_strike_points);
 
 		auto* hpEntries = reinterpret_cast<uint16_t*>(temp_data + sizeof(hb::net::MeteorStrikeHeader));
-		for (int i = 1; i <= m_game->m_map_list[map_index]->m_total_strike_points; i++) {
-			hpEntries[i - 1] = static_cast<uint16_t>(structure_hp[i]);
+		for (int i = 0; i < m_game->m_map_list[map_index]->m_total_strike_points; i++) {
+			hpEntries[i] = static_cast<uint16_t>(structure_hp[i]);
 		}
 
 		grand_magic_result_handler(m_game->m_map_list[map_index]->m_name, m_game->m_meteor_strike_result.crashed_structure_num, m_game->m_meteor_strike_result.structure_damage_amount, m_game->m_meteor_strike_result.casualties, active_structure, m_game->m_map_list[map_index]->m_total_strike_points, temp_data);
@@ -804,10 +806,15 @@ void WarManager::do_meteor_strike_damage_handler(int map_index)
 			if (damage > 255) damage = 255;
 
 			if (m_game->m_client_list[i]->m_magic_effect_status[hb::shared::magic::Protect] == 2) { //magic cut in half
-				damage = (damage / 2) - 2;
+				damage = std::max((damage / 2) - 2, 0);
 			}
 
 			if (m_game->m_client_list[i]->m_magic_effect_status[hb::shared::magic::Protect] == 5) {
+				damage = 0;
+			}
+
+			// 2.20 and 3.82: a strike does not hurt an admin
+			if (m_game->m_client_list[i]->m_is_gm_mode) {
 				damage = 0;
 			}
 
@@ -1267,7 +1274,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 							}
 							else {
 								m_game->m_map_list[x]->get_owner(&owner_h, &owner_type, dX, dY);
-								if ((m_game->m_npc_list[owner_h] != 0) && (owner_h > 0) && (owner_h < MaxNpcs)) {
+								if ((owner_h > 0) && (owner_h < MaxNpcs) && (m_game->m_npc_list[owner_h] != 0)) {
 									m_game->m_npc_list[owner_h]->m_build_count = 0;
 								}
 								if (side == 1)	m_game->m_heldenian_aresden_left_tower += 1;
@@ -1304,7 +1311,7 @@ void WarManager::local_start_heldenian_mode(short v1, short v2, uint32_t heldeni
 								m_game->m_map_list[x]->set_naming_value_empty(naming_value);
 							}
 							else {
-								if ((m_game->m_npc_list[ret] != 0) && (ret > 0) && (ret < MaxNpcs)) {
+								if ((ret > 0) && (ret < MaxNpcs) && (m_game->m_npc_list[ret] != 0)) {
 									m_game->m_npc_list[ret]->m_build_count = 0;
 									m_game->m_npc_list[ret]->m_dir = m_game->m_map_list[x]->m_heldenian_gate_door[i].dir;
 								}

@@ -142,6 +142,7 @@ CMap::CMap(class CGame* game)
 		m_strike_point[i].x = 0;
 		m_strike_point[i].y = 0;
 		m_strike_point[i].hp = 0;
+		m_strike_point[i].init_hp = 0;
 		m_strike_point[i].map_index = -1;
 		std::memset(m_strike_point[i].related_map_name, 0, sizeof(m_strike_point[i].related_map_name));
 	}
@@ -761,7 +762,7 @@ void CMap::restore_strike_points()
 	
 
 	for(int i = 0; i < MaxStrikePoints; i++) {
-		m_strike_point[i].init_hp = m_strike_point[i].hp;
+		m_strike_point[i].hp = m_strike_point[i].init_hp;
 	}
 }
 
