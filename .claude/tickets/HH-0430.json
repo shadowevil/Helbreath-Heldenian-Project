@@ -1,0 +1,25 @@
+{
+  "id": "HH-0430",
+  "summary": "Crusade dialogs never match the teleport map: its name is never set",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:53:17Z",
+  "updated": "2026-11-30T12:53:17Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0413",
+      "HH-0381"
+    ]
+  },
+  "body": "From the HH-0413 review (verified by reading, 2026-11-30; older than it): teleport_manager.h:46,77 m_map_name is never assigned, so get_map_name() is always empty and the crusade dialogs (soldier:210, commander:460, constructor:289) never match it. Whether a server message should set it, and whether HH-0381 (blocked on the guild rebuild) covers the constructor dialog, is to be found out.\n\n**Done when:** the name is set where 2.20/3.82 set it, or the dead test is removed with the reason; built on both platforms, reviewed, seen live in a crusade.\n"
+}
