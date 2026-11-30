@@ -1,0 +1,24 @@
+{
+  "id": "HH-0359",
+  "summary": "Character creation accepts an empty name",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T02:13:42Z",
+  "updated": "2026-11-30T02:13:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0340"
+    ]
+  },
+  "body": "LoginServer::response_character (login_server.cpp ~358) never rejects an empty character name: IsValidName(\"\") returns true (~145) and character_name_exists_globally(\"\") returns false, so an authenticated client sending an all-zero name can reach character creation with name \"\". Found by the HH-0340 review (2026-11-29, verified by code trace); whether a \"\" row exists is unverified (live player.db not opened).\n\n**Done when:** character creation refuses an empty name (and any name IsValidName should refuse: check its rule) before any database call, with a reply to the client; a live check shows the refusal; no \"\" character rows exist (PM checks with the server stopped).\n\nSource: HH-0340 review, 2026-11-29.\n"
+}
