@@ -1,0 +1,24 @@
+{
+  "id": "HH-0362",
+  "summary": "Server logs: unknown-message warning names no sender and prints raw bytes; Aresden tower kill logged as Elvine",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T02:31:10Z",
+  "updated": "2026-11-30T02:31:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0338"
+    ]
+  },
+  "body": "Read from code in the HH-0338 review, not seen live. (1) game.cpp's unknown-message default logs \"(no player)\" even when the player exists, so the security log never identifies the sender. (2) It then logs m_msg_buffer, raw client-supplied bytes, as text. (3) entity_manager.cpp on_entity_killed logs \"Elvine tower destroyed\" for Aresden towers too.\n\n**Done when:** the warning names character and IP when known, no raw client bytes are logged as text, and each tower kill logs its own side.\n\nSource: HH-0338 review, 2026-11-29.\n"
+}

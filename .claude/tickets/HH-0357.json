@@ -1,7 +1,7 @@
 {
   "id": "HH-0357",
   "summary": "Server game.cpp: delete 320 lines of commented-out code and two never-defined declarations",
-  "status": "in_review",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:13Z",
-  "updated": "2026-11-30T02:10:57Z",
+  "updated": "2026-11-30T02:31:09Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "8ce8dfe0"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0333"
     ]
   },
-  "body": "Server game.cpp holds about 320 lines of commented-out code in 8 blocks (HH-0333 inventory, measured 2026-11-29), and server game.h declares request_enchant_upgrade_handler and get_required_level_for_upgrade, which are never defined. Dead code is removed, not moved (d-075 spirit, d-080 no tombstones).\n\n**Done when:** the commented-out blocks and the two undefined declarations are gone, the server builds on both platforms, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29 (.claude/design/plans/hh-0333-game-catchall.md).\n"
+  "body": "Server game.cpp holds about 320 lines of commented-out code in 8 blocks (HH-0333 inventory, measured 2026-11-29), and server game.h declares request_enchant_upgrade_handler and get_required_level_for_upgrade, which are never defined. Dead code is removed, not moved (d-075 spirit, d-080 no tombstones).\n\n**Done when:** the commented-out blocks and the two undefined declarations are gone, the server builds on both platforms, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29 (.claude/design/plans/hh-0333-game-catchall.md).\n\n**Committed, 2026-11-29 (pm):** 8ce8dfe0. Review PASS: comment-stripped token streams of HEAD and the result are identical for game.cpp; game.h differs only by the two declarations. Editor reports Windows and Linux server builds pass (working tree).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T02:18:17Z",
+      "body": "Deleted 486 lines of commented-out code from server game.cpp in 10 blocks: the 8 inventoried at 11170+ (plus the commented block at 11943-11986 between them) and 6 earlier blocks the inventory missed (old move-rate check, Beholder invisibility check, war-period switch, recall-time notify, region-recall block). Also deleted the dead declarations request_enchant_upgrade_handler and get_required_level_for_upgrade from game.h (grep: no definition, no caller). Real comments kept. Windows and Linux server Debug builds pass. bak a99fda77."
+    }
+  ]
 }

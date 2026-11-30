@@ -1,0 +1,24 @@
+{
+  "id": "HH-0361",
+  "summary": "Server: dead leftovers after HH-0357 (trailing commented-out calls, unread members)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T02:31:10Z",
+  "updated": "2026-11-30T02:31:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0357"
+    ]
+  },
+  "body": "Four trailing commented-out calls remain in server game.cpp at 1575, 3542, 4216 and 5154 (as of 2026-11-29). Dead at HEAD too: is_blocked (game.cpp:1297, tested at 1334) is always false; m_recent_walk_time and m_recent_run_time (client.h:42-43) and m_is_apocalypse_starter (game.h:633) are only initialised, never read. Seven manager files have two or three blank lines where the G_cTxt extern was.\n\n**Done when:** they are gone, the server builds on both platforms, reviewed.\n\nSource: HH-0357/HH-0338 review, 2026-11-29 (read from code).\n"
+}
