@@ -1,7 +1,7 @@
 {
   "id": "HH-0435",
   "summary": "Item and base data audit: packets that send static data instead of an id and the dynamic part",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -12,14 +12,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:05:19Z",
-  "updated": "2026-11-30T13:11:51Z",
+  "updated": "2026-11-30T13:28:03Z",
   "links": {
     "commits": [],
-    "files": [],
+    "files": [
+      ".claude/design/plans/hh-0432-base-data.md"
+    ],
     "tickets": [],
     "blocks": [
       "HH-0432"
     ]
   },
-  "body": "Part of HH-0432. Every packet field that repeats base data the client can look up by id (items first, then NPCs, magic, skills, maps, shops, recipes, quests), and the cache life cycle: sent at login, checked on enter world.\n\n**Done when:** the field-by-field inventory, the byte savings and a target life cycle are in .claude/design/plans/hh-0432-base-data.md.\n\n**User, 2026-11-30:** \"Since we display items on the character, sending the items and colors are essential\". The item and colour caches come first at login, before character select draws an equipped character.\n\n**Ruled, 2026-11-30:** \"Fall back of not drawing any coloring if missing.\" (answering what is drawn when the item or colour data is missing or out of date): missing colour data draws the sprite uncoloured. What is drawn when the item base itself is missing is for the plan.\n"
+  "body": "Part of HH-0432. Every packet field that repeats base data the client can look up by id (items first, then NPCs, magic, skills, maps, shops, recipes, quests), and the cache life cycle: sent at login, checked on enter world.\n\n**Done when:** the field-by-field inventory, the byte savings and a target life cycle are in .claude/design/plans/hh-0432-base-data.md.\n\n**User, 2026-11-30:** \"Since we display items on the character, sending the items and colors are essential\". The item and colour caches come first at login, before character select draws an equipped character.\n\n**Ruled, 2026-11-30:** \"Fall back of not drawing any coloring if missing.\" (answering what is drawn when the item or colour data is missing or out of date): missing colour data draws the sprite uncoloured. What is drawn when the item base itself is missing is for the plan.\n\n**Delivered, 2026-11-30 (pm):** hh-0432-base-data.md and its folder. All by reading; nothing was run.\n"
 }

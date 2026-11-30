@@ -1,0 +1,24 @@
+{
+  "id": "HH-0440",
+  "summary": "Any TCP connection can download every data cache without logging in",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T13:28:02Z",
+  "updated": "2026-11-30T13:28:02Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0432"
+    ]
+  },
+  "body": "From the HH-0435 audit (by reading, 2026-11-30): allowed_before_init_data admits RequestConfigData, whose handler has no login check (login_server.cpp, msg_dispatch.cpp): 14 bytes in, about 65 KB out; the 30 s limit is per connection, so a reconnect resets it.\n\n**Done when:** the request is refused before login, an honest client still enters the world with cold and warm caches, built on both platforms, reviewed.\n"
+}
