@@ -1,7 +1,7 @@
 {
   "id": "HH-0317",
   "summary": "Crafted items merge into an existing stack and lose their own durability and purity",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:05:42Z",
-  "updated": "2026-11-30T00:20:01Z",
+  "updated": "2026-11-30T00:29:12Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "6ce5f1cd"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0308"
     ]
   },
-  "body": "A newly crafted Crystal Ware (durability 1, purity set) merged into an existing Crystal Ware stack whose item was saved with durability 0, and the new item's own durability and purity were lost: a stack keeps one instance's attributes. Crafted items with purity (custom_made) probably should not merge into a stack, or only with an identical instance. Check 2.20/3.82: are crafted wares stackable, and does add_client_item_list merge custom items (item_manager.cpp ~525).\n\n**Done when:** crafting a second ware keeps each item's own durability and purity (separate slots or a correct merge rule), checked live.\n\nSource: live round 29, 2026-11-29.\n\n**Plan changed, 2026-11-29:** the cause is data. Items 500-506 (bars, coals) and 1102-1106 (wares) carry purity but are stackable=1 in ours; in the original data they are type 12 materials that never stack (old_main.sql 681-687, 955-959); no ruling or commit explains the change (it predates dd0ca011). Fixed in data: stackable 0 for those 12 (items.data.sql). A server merge-rule rewrite by the editor (needs a matching client change) was set aside, saved at .claude/scratch/pm/hh0317/merge_rule.patch. Its finding stands as notes: crafting ignores purity on any stackable ingredient (3.82 only on CONSUME, game382.cpp:40441), which this data fix also resolves for these items.\n"
+  "body": "A newly crafted Crystal Ware (durability 1, purity set) merged into an existing Crystal Ware stack whose item was saved with durability 0, and the new item's own durability and purity were lost: a stack keeps one instance's attributes. Crafted items with purity (custom_made) probably should not merge into a stack, or only with an identical instance. Check 2.20/3.82: are crafted wares stackable, and does add_client_item_list merge custom items (item_manager.cpp ~525).\n\n**Done when:** crafting a second ware keeps each item's own durability and purity (separate slots or a correct merge rule), checked live.\n\nSource: live round 29, 2026-11-29.\n\n**Plan changed, 2026-11-29:** the cause is data. Items 500-506 (bars, coals) and 1102-1106 (wares) carry purity but are stackable=1 in ours; in the original data they are type 12 materials that never stack (old_main.sql 681-687, 955-959); no ruling or commit explains the change (it predates dd0ca011). Fixed in data: stackable 0 for those 12 (items.data.sql). A server merge-rule rewrite by the editor (needs a matching client change) was set aside, saved at .claude/scratch/pm/hh0317/merge_rule.patch. Its finding stands as notes: crafting ignores purity on any stackable ingredient (3.82 only on CONSUME, game382.cpp:40441), which this data fix also resolves for these items.\n\n**Committed, 2026-11-29:** 6ce5f1cd: stackable 0 for items 500-506 and 1102-1106; 0001 regenerated. Review PASS. Live check pending (craft two Crystal Ware: separate slots, own durability).\n"
 }

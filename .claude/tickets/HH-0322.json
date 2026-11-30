@@ -1,7 +1,7 @@
 {
   "id": "HH-0322",
   "summary": "Merged items leak: callers do not free an item that joined a stack",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:20:01Z",
-  "updated": "2026-11-30T00:28:49Z",
+  "updated": "2026-11-30T00:29:12Z",
   "links": {
     "commits": [
       "f55b0b9b"
