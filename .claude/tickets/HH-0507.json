@@ -1,7 +1,7 @@
 {
   "id": "HH-0507",
   "summary": "Resurrection spell leaves Pretend Corpse set",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:55:59Z",
-  "updated": "2026-11-30T17:55:59Z",
+  "updated": "2026-11-30T18:27:16Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0502"
     ]
   },
-  "body": "From the HH-0502 work (by reading, 2026-11-30): player_magic_resurrection (magic_manager.cpp) revives a player in place, calls set_owner, and does not clear skill 19. A player killed while feigning (Pretend Corpse) looks open to the disconnect at action_pipeline.cpp:544-549 when standing up. HH-0502 clears it for restart and resurrection only.\n\n**Done when:** the spell ends Pretend Corpse as those two do, built on both platforms, reviewed, tried live.\n"
+  "body": "From the HH-0502 work (by reading, 2026-11-30): player_magic_resurrection (magic_manager.cpp) revives a player in place, calls set_owner, and does not clear skill 19. A player killed while feigning (Pretend Corpse) looks open to the disconnect at action_pipeline.cpp:544-549 when standing up. HH-0502 clears it for restart and resurrection only.\n\n**Done when:** the spell ends Pretend Corpse as those two do, built on both platforms, reviewed, tried live.\n\n**Review, 2026-11-30: PASS** (guard 9f9777dc, one line). Existing, noted: set_owner at magic_manager.cpp:2631 overwrites whoever stands on the corpse tile, so two players can share it (compare with 2.20; see HH-0290 for stacked players).\n"
 }
