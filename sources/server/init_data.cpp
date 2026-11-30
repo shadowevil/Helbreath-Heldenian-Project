@@ -19,6 +19,7 @@
 #include "regen_manager.h"
 #include "refusal_log.h"
 #include "wire_text.h"
+#include "db/text_copy.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "packet/shared_packets.h"
@@ -157,7 +158,7 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	char_pkt->enemy_kills = game.m_client_list[client_h]->m_enemy_kill_count;
 	char_pkt->pk_count = game.m_client_list[client_h]->m_player_kill_count;
 	char_pkt->reward_gold = game.m_client_list[client_h]->m_reward_gold;
-	std::memcpy(char_pkt->location, game.m_client_list[client_h]->m_location, sizeof(char_pkt->location));
+	hb::server::db::copy_text(char_pkt->location, hb::server::wire_text(game.m_client_list[client_h]->m_location));
 	char_pkt->super_attack_left = static_cast<std::uint8_t>(game.m_client_list[client_h]->m_super_attack_left);
 	char_pkt->max_stats = game.m_max_stat_value;
 	char_pkt->max_level = game.m_max_level;
@@ -262,8 +263,8 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	init_header->player_type = game.m_client_list[client_h]->m_type;
 	init_header->appearance = hb::server::map_data_compose::build_broadcast_appearance(game, client_h);
 	init_header->status = game.m_client_list[client_h]->m_status;
-	std::memcpy(init_header->map_name, game.m_client_list[client_h]->m_map_name, sizeof(init_header->map_name));
-	std::memcpy(init_header->cur_location, game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name, sizeof(init_header->cur_location));
+	hb::server::db::copy_text(init_header->map_name, hb::server::wire_text(game.m_client_list[client_h]->m_map_name));
+	hb::server::db::copy_text(init_header->cur_location, hb::server::wire_text(game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_location_name));
 
 	if (game.m_map_list[game.m_client_list[client_h]->m_map_index]->m_is_fixed_day_mode)
 		init_header->sprite_alpha = 1;

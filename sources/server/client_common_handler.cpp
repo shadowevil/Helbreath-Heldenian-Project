@@ -11,6 +11,7 @@
 #include "build_flags.h"
 #include "game.h"
 #include "wire_text.h"
+#include "db/text_copy.h"
 #include "crafting_manager.h"
 #include "quest_manager.h"
 #include "item_manager.h"
@@ -397,8 +398,7 @@ static void tester_map_list(CGame& game, int client_h)
 	{
 		if (game.m_map_list[i] == nullptr) continue;
 		auto& entry = result.entries[result.count];
-		std::memset(entry.name, 0, sizeof(entry.name));
-		std::memcpy(entry.name, game.m_map_list[i]->m_name, 10);
+		hb::server::db::copy_text(entry.name, hb::server::wire_text(game.m_map_list[i]->m_name));
 		result.count++;
 	}
 

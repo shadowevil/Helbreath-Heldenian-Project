@@ -241,13 +241,13 @@ void LoginServer::get_char_list(string acc, char*& cp2, const std::vector<charac
 	for (const auto& entry : chars)
 	{
 		hb::net::PacketLogCharacterEntry pktEntry{};
-		std::memcpy(pktEntry.name, entry.character_name, sizeof(pktEntry.name));
+		hb::server::db::copy_text(pktEntry.name, hb::server::wire_text(entry.character_name));
 		pktEntry.appearance = entry.appearance;
 		pktEntry.sex = entry.sex;
 		pktEntry.skin = entry.skin;
 		pktEntry.level = entry.level;
 		pktEntry.exp = entry.exp;
-		std::memcpy(pktEntry.map_name, entry.map_name, sizeof(pktEntry.map_name));
+		hb::server::db::copy_text(pktEntry.map_name, hb::server::wire_text(entry.map_name));
 		std::memcpy(cp2, &pktEntry, sizeof(pktEntry));
 		cp2 += sizeof(pktEntry);
 	}
@@ -1071,7 +1071,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	}
 
 	hb::net::EnterGameResponseData enterResp{};
-	std::memcpy(enterResp.server_ip, G_pGame->m_game_listen_ip, sizeof(enterResp.server_ip));
+	hb::server::db::copy_text(enterResp.server_ip, hb::server::wire_text(G_pGame->m_game_listen_ip));
 	enterResp.server_port = static_cast<uint16_t>(G_pGame->m_game_listen_port);
 	std::snprintf(enterResp.server_name, sizeof(enterResp.server_name), "%s", WORLDNAMELS2);
 

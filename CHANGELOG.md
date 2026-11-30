@@ -685,3 +685,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Both: bows and spells share one range (12 columns, 9 rows up, 8 down), and a bow click beyond it walks nearer (HH-0463).
 - Both: melee reach comes from one shared table; the storm blade reaches 3 tiles on both sides (HH-0491).
 - Server: poison needs a landed, allowed hit (HH-0446).
+- Server: fixed-width names in packets carry zeros after their text (HH-0439, second part).

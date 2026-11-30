@@ -7,6 +7,8 @@
 #include "combat_manager.h"
 #include "entity_stream.h"
 #include "object_id_range.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 #include "packet/shared_packets.h"
 #include <cstring>
 
@@ -168,7 +170,7 @@ void fill_player_map_object(CGame& game, hb::net::PacketMapDataObjectPlayer& obj
 	obj.status.aresden = (client->m_side == 1) ? 1 : 0;
 	obj.status.hunter = client->m_is_player_civil ? 1 : 0;
 	obj.status.relationship = game.m_combat_manager->get_player_relationship(owner_h, viewer_h);
-	std::memcpy(obj.name, client->m_char_name, sizeof(obj.name));
+	hb::server::db::copy_text(obj.name, hb::server::wire_text(client->m_char_name));
 }
 
 void fill_npc_map_object(CGame& game, hb::net::PacketMapDataObjectNpc& obj, short owner_h, int viewer_h)
@@ -180,6 +182,7 @@ void fill_npc_map_object(CGame& game, hb::net::PacketMapDataObjectNpc& obj, shor
 	obj.appearance = npc->m_appearance;
 	obj.status = npc->m_status;
 	obj.status.relationship = game.m_entity_manager->get_npc_relationship(owner_h, viewer_h);
+	// Not text: the 5 bytes of the NPC's internal name fill the field with no terminator, so it is copied byte for byte
 	std::memcpy(obj.name, npc->m_name, sizeof(obj.name));
 }
 

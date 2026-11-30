@@ -11,6 +11,8 @@
 #include "server_messages.h"
 #include "packet/shared_packets.h"
 #include "time_utils.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "shared_calculations.h"
@@ -314,8 +316,7 @@ void request_civil_right_handler(CGame& game, int client_h, char* data)
 	hb::net::PacketResponseCivilRight pkt{};
 	pkt.header.msg_id = MsgId::ResponseCivilRight;
 	pkt.header.msg_type = result;
-	std::memset(pkt.location, 0, sizeof(pkt.location));
-	memcpy(pkt.location, game.m_client_list[client_h]->m_location, sizeof(pkt.location));
+	hb::server::db::copy_text(pkt.location, hb::server::wire_text(game.m_client_list[client_h]->m_location));
 
 	ret = game.m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	switch (ret) {

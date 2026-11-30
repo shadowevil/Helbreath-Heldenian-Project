@@ -18,6 +18,8 @@
 #include "net_messages.h"
 #include "net_constants.h"
 #include "item.h"
+#include "wire_text.h"
+#include "db/text_copy.h"
 
 namespace shared_net = hb::shared::net;
 namespace sentinel = hb::shared::action::Sentinel;
@@ -114,7 +116,7 @@ hb::net::EntityPlayerBody make_player_body(CGame& game, int owner_h)
 
 	hb::net::EntityPlayerBody body{};
 	body.type = owner.m_type;
-	std::memcpy(body.name, owner.m_char_name, sizeof(body.name));
+	hb::server::db::copy_text(body.name, hb::server::wire_text(owner.m_char_name));
 	body.appearance = hb::server::map_data_compose::build_broadcast_appearance(game, owner_h);
 	body.status = owner.m_status;
 	return body;
@@ -152,6 +154,7 @@ hb::net::EntityCreatureBody make_creature_body(const CGame& game, int owner_h)
 
 	hb::net::EntityCreatureBody body{};
 	body.config_id = owner.m_npc_config_id;
+	// Not text: the 5 bytes of the NPC's internal name fill the field with no terminator, so it is copied byte for byte
 	std::memcpy(body.name, owner.m_name, sizeof(body.name));
 	body.appearance = owner.m_appearance;
 	body.status = owner.m_status;
