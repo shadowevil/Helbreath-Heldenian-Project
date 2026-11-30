@@ -93,6 +93,19 @@ static void NormalizeItemName(const char* src, char* dst, size_t dstSize)
 	dst[j] = '\0';
 }
 
+hb::net::PacketItemInstance ItemManager::item_instance_of(const CItem& item)
+{
+	hb::net::PacketItemInstance out{};
+	out.item_id = item.m_id_num;
+	out.count = item.m_instance.count;
+	out.cur_durability = item.m_instance.cur_durability;
+	out.item_color = static_cast<uint8_t>(item.m_instance.item_color);
+	out.special_effect_value1 = item.m_instance.special_effect_value1;
+	out.special_effect_value2 = item.m_instance.special_effect_value2;
+	item.copy_attributes_to(out);
+	return out;
+}
+
 bool ItemManager::send_client_item_configs(int client_h)
 {
 	if (m_game->m_client_list[client_h] == 0) {
@@ -620,7 +633,7 @@ int ItemManager::add_client_bulk_item_list(int client_h, const char* item_name, 
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = Notify::ItemObtainedBulk;
 		pkt.item_count = static_cast<uint16_t>(created);
-		pkt.item = CGame::item_instance_of(*first_item);
+		pkt.item = ItemManager::item_instance_of(*first_item);
 		m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 
@@ -4055,7 +4068,7 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 		pkt.header.msg_type = msg_type;
 		pkt.is_new = 1;
 		pkt.is_equipped = 0;
-		pkt.item = CGame::item_instance_of(*item);
+		pkt.item = ItemManager::item_instance_of(*item);
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
 	break;
@@ -4067,7 +4080,7 @@ int ItemManager::send_item_notify_msg(int client_h, uint16_t msg_type, CItem* it
 		pkt.header.msg_id = MsgId::Notify;
 		pkt.header.msg_type = msg_type;
 		pkt.is_new = 1;
-		pkt.item = CGame::item_instance_of(*item);
+		pkt.item = ItemManager::item_instance_of(*item);
 		pkt.cost = static_cast<uint32_t>(v1);
 		ret = m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 	}
@@ -4095,7 +4108,7 @@ int ItemManager::send_item_banked(int client_h, int bank_index, CItem* item, boo
 	pkt.header.msg_type = Notify::ItemToBank;
 	pkt.bank_index = static_cast<uint16_t>(bank_index);
 	pkt.is_new = is_new ? 1 : 0;
-	pkt.item = CGame::item_instance_of(*item);
+	pkt.item = ItemManager::item_instance_of(*item);
 	return m_game->m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 

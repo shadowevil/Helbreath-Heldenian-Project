@@ -4,6 +4,10 @@
 #include "log.h"
 #include "string_compat.h"
 
+using namespace hb::shared::net;
+using namespace hb::server::net;
+using namespace hb::server::config;
+
 PartyManager::PartyManager(class CGame* game)
 {
 	
@@ -78,7 +82,7 @@ bool PartyManager::delete_party(int party_id)
 	delResult.op_type = 2;
 	delResult.party_id = static_cast<uint16_t>(party_id);
 	std::memcpy(data, &delResult, sizeof(delResult));
-	m_game->party_operation_result_handler(data);
+	party_operation_result_handler(data);
 
 	hb::logger::log("Delete party(ID:{})", party_id);
 
@@ -156,7 +160,7 @@ bool PartyManager::check_party_member(int gsch, int party_id, char* name)
 	req.client_h = static_cast<uint16_t>(gsch);
 	std::memcpy(req.name, name, sizeof(req.name));
 	std::memcpy(data, &req, sizeof(req));
-	m_game->party_operation_result_handler(data);
+	party_operation_result_handler(data);
 
 	return false;
 }
@@ -180,7 +184,7 @@ bool PartyManager::get_party_info(int gsch, char* name, int party_id)
 		}
 
 	hdr.total = static_cast<uint16_t>(total);
-	m_game->party_operation_result_handler(data);
+	party_operation_result_handler(data);
 
 	return true;
 }
@@ -233,8 +237,641 @@ void PartyManager::check_member_activity()
 			std::memcpy(dismissOp.name, m_member_name_list[i].m_name, sizeof(dismissOp.name));
 			dismissOp.party_id = static_cast<uint16_t>(m_member_name_list[i].m_party_id);
 			std::memcpy(data, &dismissOp, sizeof(dismissOp));
-			m_game->party_operation_result_handler(data);
+			party_operation_result_handler(data);
 
 			remove_member(m_member_name_list[i].m_party_id, m_member_name_list[i].m_name);
 		}
+}
+
+void PartyManager::join_party_handler(int client_h, int v1, const char* member_name)
+{
+	char data[120]{};
+
+	if (m_game->m_client_list[client_h] == 0) return;
+
+	switch (v1) {
+	case 0:
+		// RequestPartyLeave: leave the party, or withdraw a join request still pending (once RequestAcceptJoinParty 2)
+		if (m_game->m_client_list[client_h]->m_party_id != 0) {
+			request_delete_party_handler(client_h);
+		}
+		else {
+			const int iH = m_game->m_client_list[client_h]->m_req_join_party_client_h;
+			if ((m_game->m_client_list[iH] != 0) && (m_game->m_client_list[iH]->m_req_join_party_client_h == client_h) &&
+				(hb_stricmp(m_game->m_client_list[iH]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name) == 0)) {
+				m_game->m_client_list[iH]->m_req_join_party_client_h = 0;
+				std::memset(m_game->m_client_list[iH]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[iH]->m_req_join_party_name));
+			}
+
+			m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+			std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+		}
+		break;
+
+	case 1:
+		hb::logger::log("Party join request: player={}({}) party={} status={} target={} name={}", m_game->m_client_list[client_h]->m_char_name, client_h, m_game->m_client_list[client_h]->m_party_id, m_game->m_client_list[client_h]->m_party_status, m_game->m_client_list[client_h]->m_req_join_party_client_h, m_game->m_client_list[client_h]->m_req_join_party_name);
+
+		if ((m_game->m_client_list[client_h]->m_party_id != 0) || (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Null)) {
+			m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
+			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+			std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+			m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+			hb::logger::log("Party join rejected (reason 1)");
+			return;
+		}
+
+		for(int i = 1; i < MaxClients; i++)
+			if ((m_game->m_client_list[i] != 0) && (hb_stricmp(m_game->m_client_list[i]->m_char_name, member_name) == 0)) {
+				if (m_game->m_client_list[i]->m_appearance.is_walking) {
+					m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
+					hb::logger::log("Party join rejected (reason 2)");
+				}
+				else if (m_game->m_client_list[i]->m_side != m_game->m_client_list[client_h]->m_side) {
+					m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
+					hb::logger::log("Party join rejected (reason 3)");
+				}
+				else if (m_game->m_client_list[i]->m_party_status == PartyStatus::Processing) {
+					m_game->send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
+					hb::logger::log("Party join rejected (reason 4)");
+					hb::logger::log("Party join rejected: client={} party={} name={}", i, m_game->m_client_list[i]->m_party_id, m_game->m_client_list[i]->m_req_join_party_name);
+
+					m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+					std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+					m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+				}
+				else {
+					m_game->m_client_list[i]->m_req_join_party_client_h = client_h;
+					std::memset(m_game->m_client_list[i]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[i]->m_req_join_party_name));
+					strcpy(m_game->m_client_list[i]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name);
+					m_game->send_notify_msg(0, i, Notify::QueryJoinParty, 0, 0, 0, m_game->m_client_list[client_h]->m_char_name);
+
+					m_game->m_client_list[client_h]->m_req_join_party_client_h = i;
+					std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+					strcpy(m_game->m_client_list[client_h]->m_req_join_party_name, m_game->m_client_list[i]->m_char_name);
+					m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
+				}
+				return;
+			}
+		break;
+
+	case 2:
+		if (m_game->m_client_list[client_h]->m_party_status == PartyStatus::Confirm) {
+			std::memset(data, 0, sizeof(data));
+			// party_operation reads PartyOpPayload with no msg_id prefix (3.82's gate server stripped it), so op 6 gets the
+			// member list back to this client (HH-0218)
+			hb::net::PartyOpPayload partyOp{};
+			partyOp.op_type = 6;
+			partyOp.client_h = static_cast<uint16_t>(client_h);
+			std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+			partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
+			std::memcpy(data, &partyOp, sizeof(partyOp));
+			party_operation(data);
+		}
+		break;
+	}
+}
+
+void PartyManager::request_create_party_handler(int client_h)
+{
+	char data[120]{};
+
+	if (m_game->m_client_list[client_h] == 0) return;
+	if (m_game->m_client_list[client_h]->m_is_init_complete == false) return;
+
+	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Null) {
+		return;
+	}
+
+	m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
+
+	hb::net::PartyOpCreateRequest req{};
+	req.op_type = 1;
+	req.client_h = static_cast<uint16_t>(client_h);
+	std::memcpy(req.name, m_game->m_client_list[client_h]->m_char_name, sizeof(req.name));
+	std::memcpy(data, &req, sizeof(req));
+
+	party_operation(data);
+
+	hb::logger::log("Party create request: client={}", client_h);
+}
+
+void PartyManager::party_operation_result_handler(char* data)
+{
+	char name[12];
+	int client_h, party_id, total;
+
+	uint16_t opType = *reinterpret_cast<uint16_t*>(data);
+
+	switch (opType) {
+	case 1: {
+		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
+		client_h = static_cast<int>(res.client_h);
+		std::memset(name, 0, sizeof(name));
+		std::memcpy(name, res.name, sizeof(res.name));
+		party_id = static_cast<int>(res.party_id);
+
+		party_operation_result_create(client_h, name, res.result, party_id);
+
+		hb::logger::log("Party created: client={} party={}", client_h, party_id);
+		break;
+	}
+
+	case 2: {
+		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultDelete*>(data);
+		party_id = static_cast<int>(res.party_id);
+
+		party_operation_result_delete(party_id);
+
+		hb::logger::log("Party deleted: party={}", party_id);
+		break;
+	}
+
+	case 3: {
+		const auto& res = *reinterpret_cast<const hb::net::PartyOpCreateRequest*>(data);
+		client_h = static_cast<int>(res.client_h);
+		std::memset(name, 0, sizeof(name));
+		std::memcpy(name, res.name, sizeof(res.name));
+
+		if ((client_h < 0) && (client_h > MaxClients)) return;
+		if (m_game->m_client_list[client_h] == 0) return;
+		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+
+		for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+			if (m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] == client_h) {
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] = 0;
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].total_members--;
+
+				hb::logger::log("Party {}: member {} left, total={}", m_game->m_client_list[client_h]->m_party_id, client_h, m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].total_members);
+				break;
+			}
+
+		for (int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
+			if ((m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] == 0) && (m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i + 1] != 0)) {
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] = m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i + 1];
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i + 1] = 0;
+			}
+
+		m_game->m_client_list[client_h]->m_party_id = 0;
+		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+
+		hb::logger::log("Party status 0: {}", m_game->m_client_list[client_h]->m_char_name);
+
+		m_game->send_notify_msg(0, client_h, Notify::Party, 8, 0, 0, 0);
+		break;
+	}
+
+	case 4: {
+		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
+		client_h = static_cast<int>(res.client_h);
+		std::memset(name, 0, sizeof(name));
+		std::memcpy(name, res.name, sizeof(res.name));
+		party_id = static_cast<int>(res.party_id);
+
+		party_operation_result_join(client_h, name, res.result, party_id);
+
+		hb::logger::log("Party joined: client={} party={}", client_h, party_id);
+		break;
+	}
+
+	case 5: {
+		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultInfoHeader*>(data);
+		client_h = static_cast<int>(res.client_h);
+		std::memset(name, 0, sizeof(name));
+		std::memcpy(name, res.name, sizeof(res.name));
+		total = static_cast<int>(res.total);
+
+		char* memberList = data + sizeof(hb::net::PartyOpResultInfoHeader);
+		party_operation_result_info(client_h, name, total, memberList);
+
+		hb::logger::log("Party info: client={} total={}", client_h, total);
+		break;
+	}
+
+	case 6: {
+		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
+		client_h = static_cast<int>(res.client_h);
+		std::memset(name, 0, sizeof(name));
+		std::memcpy(name, res.name, sizeof(res.name));
+		party_id = static_cast<int>(res.party_id);
+
+		party_operation_result_dismiss(client_h, name, res.result, party_id);
+
+		hb::logger::log("Party dismissed: client={} party={}", client_h, party_id);
+		break;
+	}
+	}
+}
+
+void PartyManager::party_operation_result_create(int client_h, char* name, int result, int party_id)
+{
+	char data[120];
+	
+
+	if (m_game->m_client_list[client_h] == 0) return;
+	if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+
+	switch (result) {
+	case 0:
+		if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
+		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+
+		m_game->m_client_list[client_h]->m_party_id = 0;
+		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+		m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+		m_game->send_notify_msg(0, client_h, Notify::Party, 1, 0, 0, 0);
+		break;
+
+	case 1:
+		if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
+		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+
+		m_game->m_client_list[client_h]->m_party_id = party_id;
+		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Confirm;
+		m_game->send_notify_msg(0, client_h, Notify::Party, 1, 1, 0, 0);
+
+		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+			if (m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] == 0) {
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] = client_h;
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].total_members++;
+				hb::logger::log("Party {}: member {} added, total={}", m_game->m_client_list[client_h]->m_party_id, client_h, m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].total_members);
+				break;
+			}
+
+		if ((m_game->m_client_list[client_h]->m_req_join_party_client_h != 0) && (strlen(m_game->m_client_list[client_h]->m_req_join_party_name) != 0)) {
+			std::memset(data, 0, sizeof(data));
+			hb::net::PartyOpPayload partyOp{};
+			partyOp.op_type = 3;
+			partyOp.client_h = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_req_join_party_client_h);
+			std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_req_join_party_name, sizeof(partyOp.name));
+			partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
+			std::memcpy(data, &partyOp, sizeof(partyOp));
+			party_operation(data);
+			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+			std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+		}
+		break;
+	}
+}
+
+void PartyManager::party_operation_result_join(int client_h, char* name, int result, int party_id)
+{
+	
+
+	if (m_game->m_client_list[client_h] == 0) return;
+
+	switch (result) {
+	case 0:
+		if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
+		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+
+		m_game->m_client_list[client_h]->m_party_id = 0;
+		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+		m_game->send_notify_msg(0, client_h, Notify::Party, 4, 0, 0, name);
+
+		m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+		std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+		break;
+
+	case 1:
+		if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
+		if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+
+		m_game->m_client_list[client_h]->m_party_id = party_id;
+		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Confirm;
+		m_game->send_notify_msg(0, client_h, Notify::Party, 4, 1, 0, name);
+
+		m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+		std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+
+		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+			if (m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] == 0) {
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].index[i] = client_h;
+				m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].total_members++;
+
+				hb::logger::log("PartyID:{} member:{} In(Join) Total:{}", m_game->m_client_list[client_h]->m_party_id, client_h, m_game->m_party_info[m_game->m_client_list[client_h]->m_party_id].total_members);
+				break;
+			}
+
+		for(int i = 1; i < MaxClients; i++)
+			if ((i != client_h) && (m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
+				m_game->send_notify_msg(0, i, Notify::Party, 4, 1, 0, name);
+			}
+		break;
+	}
+}
+
+void PartyManager::party_operation_result_dismiss(int client_h, char* name, int result, int party_id)
+{
+	
+
+	switch (result) {
+	case 0:
+		break;
+
+	case 1:
+		if (client_h == 0) {
+			for(int i = 1; i < MaxClients; i++)
+				if ((m_game->m_client_list[i] != 0) && (hb_stricmp(m_game->m_client_list[i]->m_char_name, name) == 0)) {
+					client_h = i;
+					break;
+				}
+
+			for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+				if (m_game->m_party_info[party_id].index[i] == client_h) {
+					m_game->m_party_info[party_id].index[i] = 0;
+					m_game->m_party_info[party_id].total_members--;
+					hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_game->m_party_info[party_id].total_members);
+					break;
+				}
+
+			for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
+				if ((m_game->m_party_info[party_id].index[i] == 0) && (m_game->m_party_info[party_id].index[i + 1] != 0)) {
+					m_game->m_party_info[party_id].index[i] = m_game->m_party_info[party_id].index[i + 1];
+					m_game->m_party_info[party_id].index[i + 1] = 0;
+				}
+
+			if (m_game->m_client_list[client_h] != 0) {
+				m_game->m_client_list[client_h]->m_party_id = 0;
+				m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+				m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+			}
+
+			for(int i = 1; i < MaxClients; i++)
+				if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
+					m_game->send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
+				}
+			return;
+		}
+
+		if ((m_game->m_client_list[client_h] != 0) && (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Processing)) return;
+		if ((m_game->m_client_list[client_h] != 0) && (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0)) return;
+
+		for(int i = 1; i < MaxClients; i++)
+			if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
+				m_game->send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
+			}
+
+		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+			if (m_game->m_party_info[party_id].index[i] == client_h) {
+				m_game->m_party_info[party_id].index[i] = 0;
+				m_game->m_party_info[party_id].total_members--;
+				hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_game->m_party_info[party_id].total_members);
+				break;
+			}
+
+		for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
+			if ((m_game->m_party_info[party_id].index[i] == 0) && (m_game->m_party_info[party_id].index[i + 1] != 0)) {
+				m_game->m_party_info[party_id].index[i] = m_game->m_party_info[party_id].index[i + 1];
+				m_game->m_party_info[party_id].index[i + 1] = 0;
+			}
+
+		if (m_game->m_client_list[client_h] != 0) {
+			m_game->m_client_list[client_h]->m_party_id = 0;
+			m_game->m_client_list[client_h]->m_party_status = PartyStatus::Null;
+			m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+		}
+		break;
+	}
+}
+
+void PartyManager::party_operation_result_delete(int party_id)
+{
+	
+
+	for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+	{
+		m_game->m_party_info[party_id].index[i] = 0;
+		m_game->m_party_info[party_id].total_members = 0;
+	}
+
+	for(int i = 1; i < MaxClients; i++)
+		if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_party_id == party_id)) {
+			m_game->send_notify_msg(0, i, Notify::Party, 2, 0, 0, 0);
+			m_game->m_client_list[i]->m_party_id = 0;
+			m_game->m_client_list[i]->m_party_status = PartyStatus::Null;
+			m_game->m_client_list[i]->m_req_join_party_client_h = 0;
+			hb::logger::log("Notify delete party: {}", i);
+		}
+}
+
+void PartyManager::request_dismiss_party_handler(int client_h)
+{
+	char data[120]{};
+
+	if (m_game->m_client_list[client_h] == 0) return;
+	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
+
+	hb::net::PartyOpPayload partyOp{};
+	partyOp.op_type = 4;
+	partyOp.client_h = static_cast<uint16_t>(client_h);
+	std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+	partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
+	std::memcpy(data, &partyOp, sizeof(partyOp));
+	party_operation(data);
+
+	m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
+}
+
+void PartyManager::get_party_info_handler(int client_h)
+{
+	char data[120]{};
+
+	if (m_game->m_client_list[client_h] == 0) return;
+	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
+
+	hb::net::PartyOpPayload partyOp{};
+	partyOp.op_type = 5;
+	partyOp.client_h = static_cast<uint16_t>(client_h);
+	std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+	partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
+	std::memcpy(data, &partyOp, sizeof(partyOp));
+	party_operation(data);
+}
+
+void PartyManager::party_operation_result_info(int client_h, char* name, int total, char* name_list)
+{
+	if (m_game->m_client_list[client_h] == 0) return;
+	if (hb_stricmp(m_game->m_client_list[client_h]->m_char_name, name) != 0) return;
+	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
+
+	m_game->send_notify_msg(0, client_h, Notify::Party, 5, 1, total, name_list);
+}
+
+void PartyManager::request_delete_party_handler(int client_h)
+{
+	char data[120]{};
+
+	if (m_game->m_client_list[client_h] == 0) return;
+	if (m_game->m_client_list[client_h]->m_party_id != 0) {
+		hb::net::PartyOpPayload partyOp{};
+		partyOp.op_type = 4;
+		partyOp.client_h = static_cast<uint16_t>(client_h);
+		std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+		partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
+		std::memcpy(data, &partyOp, sizeof(partyOp));
+		party_operation(data);
+		m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
+	}
+}
+
+void PartyManager::request_accept_join_party_handler(int client_h, int result)
+{
+	char data[120]{};
+	int iH;
+
+	if (m_game->m_client_list[client_h] == 0) return;
+
+	switch (result) {
+	case 0:
+		iH = m_game->m_client_list[client_h]->m_req_join_party_client_h;
+		if (m_game->m_client_list[iH] == 0) {
+			return;
+		}
+		if (hb_stricmp(m_game->m_client_list[iH]->m_char_name, m_game->m_client_list[client_h]->m_req_join_party_name) != 0) {
+			return;
+		}
+		if (m_game->m_client_list[iH]->m_party_status != PartyStatus::Processing) {
+			return;
+		}
+		if ((m_game->m_client_list[iH]->m_req_join_party_client_h != client_h) || (hb_stricmp(m_game->m_client_list[iH]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name) != 0)) {
+			return;
+		}
+
+		m_game->send_notify_msg(0, iH, Notify::Party, 7, 0, 0, 0);
+		hb::logger::log("Party join reject(3) ClientH:{} ID:{}", iH, m_game->m_client_list[iH]->m_party_id);
+
+		m_game->m_client_list[iH]->m_party_id = 0;
+		m_game->m_client_list[iH]->m_party_status = PartyStatus::Null;
+		m_game->m_client_list[iH]->m_req_join_party_client_h = 0;
+		std::memset(m_game->m_client_list[iH]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[iH]->m_req_join_party_name));
+
+		m_game->m_client_list[client_h]->m_req_join_party_client_h = 0;
+		std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
+		break;
+
+	case 1:
+		if ((m_game->m_client_list[client_h]->m_party_status == PartyStatus::Confirm) && (m_game->m_client_list[client_h]->m_party_id != 0)) {
+			iH = m_game->m_client_list[client_h]->m_req_join_party_client_h;
+			if (m_game->m_client_list[iH] == 0) {
+				return;
+			}
+			if (hb_stricmp(m_game->m_client_list[iH]->m_char_name, m_game->m_client_list[client_h]->m_req_join_party_name) != 0) {
+				return;
+			}
+			if (m_game->m_client_list[iH]->m_party_status != PartyStatus::Processing) {
+				return;
+			}
+			if ((m_game->m_client_list[iH]->m_req_join_party_client_h != client_h) || (hb_stricmp(m_game->m_client_list[iH]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name) != 0)) {
+				return;
+			}
+
+			std::memset(data, 0, sizeof(data));
+			hb::net::PartyOpPayload partyOp{};
+			partyOp.op_type = 3;
+			partyOp.client_h = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_req_join_party_client_h);
+			std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_req_join_party_name, sizeof(partyOp.name));
+			partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
+			std::memcpy(data, &partyOp, sizeof(partyOp));
+			party_operation(data);
+		}
+		else {
+			iH = m_game->m_client_list[client_h]->m_req_join_party_client_h;
+			if (m_game->m_client_list[iH] == 0) {
+				return;
+			}
+			if (hb_stricmp(m_game->m_client_list[iH]->m_char_name, m_game->m_client_list[client_h]->m_req_join_party_name) != 0) {
+				return;
+			}
+			if (m_game->m_client_list[iH]->m_party_status != PartyStatus::Processing) {
+				return;
+			}
+			if ((m_game->m_client_list[iH]->m_req_join_party_client_h != client_h) || (hb_stricmp(m_game->m_client_list[iH]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name) != 0)) {
+				return;
+			}
+
+			if (m_game->m_client_list[client_h]->m_party_status == PartyStatus::Null) {
+				request_create_party_handler(client_h);
+			}
+			else {
+			}
+		}
+		break;
+	}
+}
+
+void PartyManager::party_operation(char* data)
+{
+	char name[12], msg_data[120]{};
+
+	const auto& req = *reinterpret_cast<const hb::net::PartyOpPayload*>(data);
+	uint16_t request_type = req.op_type;
+	int gsch = static_cast<int>(req.client_h);
+	std::memset(name, 0, sizeof(name));
+	std::memcpy(name, req.name, sizeof(req.name));
+	int party_id = static_cast<int>(req.party_id);
+
+	hb::logger::log("Party Operation Type: {} Name: {} PartyID:{}", request_type, name, party_id);
+
+	switch (request_type) {
+	case 1: {
+		party_id = m_game->m_party_manager->create_new_party_id(name);
+
+		hb::net::PartyOpResultWithStatus result{};
+		result.op_type = 1;
+		result.result = static_cast<uint8_t>(party_id != 0 ? 1 : 0);
+		result.client_h = static_cast<uint16_t>(gsch);
+		std::memcpy(result.name, name, sizeof(result.name));
+		result.party_id = static_cast<uint16_t>(party_id);
+		std::memcpy(msg_data, &result, sizeof(result));
+
+		party_operation_result_handler(msg_data);
+		break;
+	}
+
+	case 2:
+		break;
+
+	case 3: {
+		int ret = m_game->m_party_manager->add_member(party_id, name);
+
+		hb::net::PartyOpResultWithStatus result{};
+		result.op_type = 4;
+		result.result = static_cast<uint8_t>(ret);
+		result.client_h = static_cast<uint16_t>(gsch);
+		std::memcpy(result.name, name, sizeof(result.name));
+		result.party_id = static_cast<uint16_t>(party_id);
+		std::memcpy(msg_data, &result, sizeof(result));
+
+		party_operation_result_handler(msg_data);
+		break;
+	}
+
+	case 4: {
+		int ret = m_game->m_party_manager->remove_member(party_id, name);
+
+		hb::net::PartyOpResultWithStatus result{};
+		result.op_type = 6;
+		result.result = static_cast<uint8_t>(ret);
+		result.client_h = static_cast<uint16_t>(gsch);
+		std::memcpy(result.name, name, sizeof(result.name));
+		result.party_id = static_cast<uint16_t>(party_id);
+		std::memcpy(msg_data, &result, sizeof(result));
+
+		party_operation_result_handler(msg_data);
+		break;
+	}
+
+	case 5:
+		m_game->m_party_manager->check_party_member(gsch, party_id, name);
+		break;
+
+	case 6:
+		m_game->m_party_manager->get_party_info(gsch, name, party_id);
+		break;
+
+	case 7:
+		m_game->m_party_manager->set_server_change_status(name, party_id);
+		break;
+	}
 }

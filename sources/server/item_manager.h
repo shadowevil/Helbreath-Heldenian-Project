@@ -11,6 +11,7 @@ struct DropTable;
 class CGame;
 class CItem;
 struct ShopData;
+namespace hb::net { struct PacketItemInstance; }
 
 class ItemManager
 {
@@ -49,6 +50,9 @@ public:
 	bool copy_item_contents(CItem* original, CItem* copy);
 	bool check_item_receive_condition(int client_h, CItem* item);
 	int send_item_notify_msg(int client_h, uint16_t msg_type, CItem* item, int v1);
+	/// <summary>The protocol 5 instance payload of one item: what the client cannot read from its item config.</summary>
+	/// <tags>item, packet, protocol</tags>
+	static hb::net::PacketItemInstance item_instance_of(const CItem& item);
 	/// <summary>ItemToBank (PacketNotifyItemBanked): the item in bank slot bank_index, new or a refresh of the slot.</summary>
 	/// <tags>bank, warehouse, item, notify</tags>
 	int send_item_banked(int client_h, int bank_index, CItem* item, bool is_new);

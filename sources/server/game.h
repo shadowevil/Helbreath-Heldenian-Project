@@ -267,7 +267,6 @@ public:
 	bool accept_from_async(asio::ip::tcp::socket&& peer);
 	bool accept_login_from_async(asio::ip::tcp::socket&& peer);
 
-	void party_operation(char* data);
 
 
 	bool check_character_data(int client_h);
@@ -327,7 +326,6 @@ public:
 	void aging_map_sector_info();
 	void update_map_sector_info();
 	void activate_special_ability_handler(int client_h);
-	void join_party_handler(int client_h, int v1, const char * member_name);
 	void request_shop_contents_handler(int client_h, char* data, std::size_t msg_size);
 	void request_restart_handler(int client_h);
 	void request_check_account_password_handler(char * data, size_t msg_size);
@@ -387,9 +385,6 @@ public:
 	void send_item_attribute_change(int client_h, int item_index, CItem* item, int enchant_before = -1);
 	void send_gizon_item_change(int client_h, int item_index, CItem* item);
 	void send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount);
-	/// <summary>The protocol 5 instance payload of one item: what the client cannot read from its item config.</summary>
-	/// <tags>item, packet, protocol</tags>
-	static hb::net::PacketItemInstance item_instance_of(const CItem& item);
 	/// <summary>Crusade (PacketNotifyCrusadeState): the crusade begins, the player's duty changes, or it ends (active 0).</summary>
 	/// <tags>crusade, notify</tags>
 	void send_crusade_state(int to_h, bool active, int duty);
@@ -506,17 +501,6 @@ public:
 
 	
 	
-	void request_create_party_handler(int client_h);
-	void party_operation_result_handler(char *data);
-	void party_operation_result_create(int client_h, char *name, int result, int party_id);
-	void party_operation_result_join(int client_h, char *name, int result, int party_id);
-	void party_operation_result_dismiss(int client_h, char *name, int result, int party_id);
-	void party_operation_result_delete(int party_id);
-	void request_dismiss_party_handler(int client_h);
-	void get_party_info_handler(int client_h);
-	void party_operation_result_info(int client_h, char * name, int total, char *name_list);
-	void request_delete_party_handler(int client_h);
-	void request_accept_join_party_handler(int client_h, int result);
 	void get_exp(int client_h, uint32_t exp, bool is_attacker_own = false);
 
 

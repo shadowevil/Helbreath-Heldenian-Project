@@ -1818,7 +1818,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 			return;
 		}
 		auto* entry = writer.Append<hb::net::PacketItemListEntry>();
-		entry->item = item_instance_of(*m_client_list[client_h]->m_item_list[i]);
+		entry->item = ItemManager::item_instance_of(*m_client_list[client_h]->m_item_list[i]);
 		entry->is_equipped = static_cast<std::uint8_t>(m_client_list[client_h]->m_is_item_equipped[i]);
 	}
 
@@ -1838,7 +1838,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 			return;
 		}
 		auto* entry = writer.Append<hb::net::PacketBankListEntry>();
-		entry->item = item_instance_of(*m_client_list[client_h]->m_item_in_bank_list[i]);
+		entry->item = ItemManager::item_instance_of(*m_client_list[client_h]->m_item_in_bank_list[i]);
 	}
 
 	auto* mastery = writer.Append<hb::net::PacketResponseMasteryData>();
@@ -3236,7 +3236,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 				partyOp.client_h = static_cast<uint16_t>(client_h);
 				std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
 				partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-				party_operation(reinterpret_cast<char*>(&partyOp));
+				m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
 			}
 		}
 		g_login->local_save_player_data(client_h);
@@ -3249,7 +3249,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 				partyOp.client_h = static_cast<uint16_t>(client_h);
 				std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
 				partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-				party_operation(reinterpret_cast<char*>(&partyOp));
+				m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
 			}
 		}
 		else {
@@ -3259,7 +3259,7 @@ void CGame::delete_client(int client_h, bool save, bool notify, bool count_logou
 				partyOp.client_h = 0;
 				std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
 				partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-				party_operation(reinterpret_cast<char*>(&partyOp));
+				m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
 			}
 		}
 	}
@@ -4286,18 +4286,6 @@ void CGame::game_process()
 	npc_process();
 	msg_process();
 	force_recall_process();
-}
-
-/// <summary>Helper function to normalize item name for comparison (removes spaces and underscores)</summary>
-static void NormalizeItemName(const char* src, char* dst, size_t dstSize)
-{
-	size_t j = 0;
-	for (size_t i = 0; src[i] && j < dstSize - 1; ++i) {
-		if (src[i] != ' ' && src[i] != '_') {
-			dst[j++] = src[i];
-		}
-	}
-	dst[j] = '\0';
 }
 
 bool CGame::get_is_string_is_number(char* str)
@@ -5424,16 +5412,16 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	{
 		const auto* req = packet_or_refuse<hb::net::PacketRequestPartyInvite>(client_h, data, msg_size);
 		if (req == nullptr) return;
-		join_party_handler(client_h, 1, terminated(req->name, sizeof(req->name)).c_str());
+		m_party_manager->join_party_handler(client_h, 1, terminated(req->name, sizeof(req->name)).c_str());
 		break;
 	}
 
 	case CommonType::RequestPartyLeave:
-		join_party_handler(client_h, 0, nullptr);
+		m_party_manager->join_party_handler(client_h, 0, nullptr);
 		break;
 
 	case CommonType::RequestPartyMembers:
-		join_party_handler(client_h, 2, nullptr);
+		m_party_manager->join_party_handler(client_h, 2, nullptr);
 		break;
 
 	case CommonType::GetMagicAbility:
@@ -5647,7 +5635,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		const auto* req = packet_or_refuse<hb::net::PacketRequestAnswer>(client_h, data, msg_size);
 		if (req == nullptr) return;
 		if (req->accept > 1) return; // 0 = no, 1 = yes; the withdraw is RequestPartyLeave
-		request_accept_join_party_handler(client_h, req->accept);
+		m_party_manager->request_accept_join_party_handler(client_h, req->accept);
 		break;
 	}
 
@@ -6323,19 +6311,6 @@ void CGame::send_gizon_item_change(int client_h, int item_index, CItem* item)
 	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
-hb::net::PacketItemInstance CGame::item_instance_of(const CItem& item)
-{
-	hb::net::PacketItemInstance out{};
-	out.item_id = item.m_id_num;
-	out.count = item.m_instance.count;
-	out.cur_durability = item.m_instance.cur_durability;
-	out.item_color = static_cast<uint8_t>(item.m_instance.item_color);
-	out.special_effect_value1 = item.m_instance.special_effect_value1;
-	out.special_effect_value2 = item.m_instance.special_effect_value2;
-	item.copy_attributes_to(out);
-	return out;
-}
-
 /// <summary>Sends an exchange notify of the given type to to_h, describing one item and amount from from_h.</summary>
 /// <tags>exchange, trade</tags>
 /// <remarks>side is exchange_side::mine for the offerer's own window (item_index is its slot), theirs for the partner's (the slot is not sent).</remarks>
@@ -6350,7 +6325,7 @@ void CGame::send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, u
 	pkt.item_index = (side == exchange_side::mine) ? static_cast<uint8_t>(item_index) : 0xFF;
 	pkt.amount = static_cast<int32_t>(amount);
 	std::memcpy(pkt.owner_name, m_client_list[from_h]->m_char_name, sizeof(pkt.owner_name));
-	pkt.item = item_instance_of(*item);
+	pkt.item = ItemManager::item_instance_of(*item);
 	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
@@ -9942,95 +9917,6 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 	hb::logger::log("Sent shop contents: NPC config {}, shop {}, {} items", npc_config_id, shop_id, itemCount);
 }
 
-void CGame::join_party_handler(int client_h, int v1, const char* member_name)
-{
-	char data[120]{};
-
-	if (m_client_list[client_h] == 0) return;
-
-	switch (v1) {
-	case 0:
-		// RequestPartyLeave: leave the party, or withdraw a join request still pending (once RequestAcceptJoinParty 2)
-		if (m_client_list[client_h]->m_party_id != 0) {
-			request_delete_party_handler(client_h);
-		}
-		else {
-			const int iH = m_client_list[client_h]->m_req_join_party_client_h;
-			if ((m_client_list[iH] != 0) && (m_client_list[iH]->m_req_join_party_client_h == client_h) &&
-				(hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) == 0)) {
-				m_client_list[iH]->m_req_join_party_client_h = 0;
-				std::memset(m_client_list[iH]->m_req_join_party_name, 0, sizeof(m_client_list[iH]->m_req_join_party_name));
-			}
-
-			m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			m_client_list[client_h]->m_req_join_party_client_h = 0;
-			std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-		}
-		break;
-
-	case 1:
-		hb::logger::log("Party join request: player={}({}) party={} status={} target={} name={}", m_client_list[client_h]->m_char_name, client_h, m_client_list[client_h]->m_party_id, m_client_list[client_h]->m_party_status, m_client_list[client_h]->m_req_join_party_client_h, m_client_list[client_h]->m_req_join_party_name);
-
-		if ((m_client_list[client_h]->m_party_id != 0) || (m_client_list[client_h]->m_party_status != PartyStatus::Null)) {
-			send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-			m_client_list[client_h]->m_req_join_party_client_h = 0;
-			std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-			m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			hb::logger::log("Party join rejected (reason 1)");
-			return;
-		}
-
-		for(int i = 1; i < MaxClients; i++)
-			if ((m_client_list[i] != 0) && (hb_stricmp(m_client_list[i]->m_char_name, member_name) == 0)) {
-				if (m_client_list[i]->m_appearance.is_walking) {
-					send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-					hb::logger::log("Party join rejected (reason 2)");
-				}
-				else if (m_client_list[i]->m_side != m_client_list[client_h]->m_side) {
-					send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-					hb::logger::log("Party join rejected (reason 3)");
-				}
-				else if (m_client_list[i]->m_party_status == PartyStatus::Processing) {
-					send_notify_msg(0, client_h, Notify::Party, 7, 0, 0, 0);
-					hb::logger::log("Party join rejected (reason 4)");
-					hb::logger::log("Party join rejected: client={} party={} name={}", i, m_client_list[i]->m_party_id, m_client_list[i]->m_req_join_party_name);
-
-					m_client_list[client_h]->m_req_join_party_client_h = 0;
-					std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-					m_client_list[client_h]->m_party_status = PartyStatus::Null;
-				}
-				else {
-					m_client_list[i]->m_req_join_party_client_h = client_h;
-					std::memset(m_client_list[i]->m_req_join_party_name, 0, sizeof(m_client_list[i]->m_req_join_party_name));
-					strcpy(m_client_list[i]->m_req_join_party_name, m_client_list[client_h]->m_char_name);
-					send_notify_msg(0, i, Notify::QueryJoinParty, 0, 0, 0, m_client_list[client_h]->m_char_name);
-
-					m_client_list[client_h]->m_req_join_party_client_h = i;
-					std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-					strcpy(m_client_list[client_h]->m_req_join_party_name, m_client_list[i]->m_char_name);
-					m_client_list[client_h]->m_party_status = PartyStatus::Processing;
-				}
-				return;
-			}
-		break;
-
-	case 2:
-		if (m_client_list[client_h]->m_party_status == PartyStatus::Confirm) {
-			std::memset(data, 0, sizeof(data));
-			// party_operation reads PartyOpPayload with no msg_id prefix (3.82's gate server stripped it), so op 6 gets the
-			// member list back to this client (HH-0218)
-			hb::net::PartyOpPayload partyOp{};
-			partyOp.op_type = 6;
-			partyOp.client_h = static_cast<uint16_t>(client_h);
-			std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-			partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-			std::memcpy(data, &partyOp, sizeof(partyOp));
-			party_operation(data);
-		}
-		break;
-	}
-}
-
 void CGame::activate_special_ability_handler(int client_h)
 {
 	uint32_t time = GameClock::GetTimeMS();
@@ -11166,550 +11052,6 @@ void CGame::reload_color_palette()
 	compute_color_palette_hash();
 }
 
-// Party Code
-void CGame::request_create_party_handler(int client_h)
-{
-	char data[120]{};
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_is_init_complete == false) return;
-
-	if (m_client_list[client_h]->m_party_status != PartyStatus::Null) {
-		return;
-	}
-
-	m_client_list[client_h]->m_party_status = PartyStatus::Processing;
-
-	hb::net::PartyOpCreateRequest req{};
-	req.op_type = 1;
-	req.client_h = static_cast<uint16_t>(client_h);
-	std::memcpy(req.name, m_client_list[client_h]->m_char_name, sizeof(req.name));
-	std::memcpy(data, &req, sizeof(req));
-
-	party_operation(data);
-
-	hb::logger::log("Party create request: client={}", client_h);
-}
-
-void CGame::party_operation_result_handler(char* data)
-{
-	char name[12];
-	int client_h, party_id, total;
-
-	uint16_t opType = *reinterpret_cast<uint16_t*>(data);
-
-	switch (opType) {
-	case 1: {
-		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
-		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
-		party_id = static_cast<int>(res.party_id);
-
-		party_operation_result_create(client_h, name, res.result, party_id);
-
-		hb::logger::log("Party created: client={} party={}", client_h, party_id);
-		break;
-	}
-
-	case 2: {
-		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultDelete*>(data);
-		party_id = static_cast<int>(res.party_id);
-
-		party_operation_result_delete(party_id);
-
-		hb::logger::log("Party deleted: party={}", party_id);
-		break;
-	}
-
-	case 3: {
-		const auto& res = *reinterpret_cast<const hb::net::PartyOpCreateRequest*>(data);
-		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
-
-		if ((client_h < 0) && (client_h > MaxClients)) return;
-		if (m_client_list[client_h] == 0) return;
-		if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-
-		for (int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (m_party_info[m_client_list[client_h]->m_party_id].index[i] == client_h) {
-				m_party_info[m_client_list[client_h]->m_party_id].index[i] = 0;
-				m_party_info[m_client_list[client_h]->m_party_id].total_members--;
-
-				hb::logger::log("Party {}: member {} left, total={}", m_client_list[client_h]->m_party_id, client_h, m_party_info[m_client_list[client_h]->m_party_id].total_members);
-				break;
-			}
-
-		for (int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-			if ((m_party_info[m_client_list[client_h]->m_party_id].index[i] == 0) && (m_party_info[m_client_list[client_h]->m_party_id].index[i + 1] != 0)) {
-				m_party_info[m_client_list[client_h]->m_party_id].index[i] = m_party_info[m_client_list[client_h]->m_party_id].index[i + 1];
-				m_party_info[m_client_list[client_h]->m_party_id].index[i + 1] = 0;
-			}
-
-		m_client_list[client_h]->m_party_id = 0;
-		m_client_list[client_h]->m_party_status = PartyStatus::Null;
-
-		hb::logger::log("Party status 0: {}", m_client_list[client_h]->m_char_name);
-
-		send_notify_msg(0, client_h, Notify::Party, 8, 0, 0, 0);
-		break;
-	}
-
-	case 4: {
-		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
-		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
-		party_id = static_cast<int>(res.party_id);
-
-		party_operation_result_join(client_h, name, res.result, party_id);
-
-		hb::logger::log("Party joined: client={} party={}", client_h, party_id);
-		break;
-	}
-
-	case 5: {
-		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultInfoHeader*>(data);
-		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
-		total = static_cast<int>(res.total);
-
-		char* memberList = data + sizeof(hb::net::PartyOpResultInfoHeader);
-		party_operation_result_info(client_h, name, total, memberList);
-
-		hb::logger::log("Party info: client={} total={}", client_h, total);
-		break;
-	}
-
-	case 6: {
-		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
-		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
-		party_id = static_cast<int>(res.party_id);
-
-		party_operation_result_dismiss(client_h, name, res.result, party_id);
-
-		hb::logger::log("Party dismissed: client={} party={}", client_h, party_id);
-		break;
-	}
-	}
-}
-
-void CGame::party_operation_result_create(int client_h, char* name, int result, int party_id)
-{
-	char data[120];
-	
-
-	if (m_client_list[client_h] == 0) return;
-	if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-
-	switch (result) {
-	case 0:
-		if (m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
-		if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-
-		m_client_list[client_h]->m_party_id = 0;
-		m_client_list[client_h]->m_party_status = PartyStatus::Null;
-		m_client_list[client_h]->m_req_join_party_client_h = 0;
-		send_notify_msg(0, client_h, Notify::Party, 1, 0, 0, 0);
-		break;
-
-	case 1:
-		if (m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
-		if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-
-		m_client_list[client_h]->m_party_id = party_id;
-		m_client_list[client_h]->m_party_status = PartyStatus::Confirm;
-		send_notify_msg(0, client_h, Notify::Party, 1, 1, 0, 0);
-
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (m_party_info[m_client_list[client_h]->m_party_id].index[i] == 0) {
-				m_party_info[m_client_list[client_h]->m_party_id].index[i] = client_h;
-				m_party_info[m_client_list[client_h]->m_party_id].total_members++;
-				hb::logger::log("Party {}: member {} added, total={}", m_client_list[client_h]->m_party_id, client_h, m_party_info[m_client_list[client_h]->m_party_id].total_members);
-				break;
-			}
-
-		if ((m_client_list[client_h]->m_req_join_party_client_h != 0) && (strlen(m_client_list[client_h]->m_req_join_party_name) != 0)) {
-			std::memset(data, 0, sizeof(data));
-			hb::net::PartyOpPayload partyOp{};
-			partyOp.op_type = 3;
-			partyOp.client_h = static_cast<uint16_t>(m_client_list[client_h]->m_req_join_party_client_h);
-			std::memcpy(partyOp.name, m_client_list[client_h]->m_req_join_party_name, sizeof(partyOp.name));
-			partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-			std::memcpy(data, &partyOp, sizeof(partyOp));
-			party_operation(data);
-			m_client_list[client_h]->m_req_join_party_client_h = 0;
-			std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-		}
-		break;
-	}
-}
-
-void CGame::party_operation_result_join(int client_h, char* name, int result, int party_id)
-{
-	
-
-	if (m_client_list[client_h] == 0) return;
-
-	switch (result) {
-	case 0:
-		if (m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
-		if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-
-		m_client_list[client_h]->m_party_id = 0;
-		m_client_list[client_h]->m_party_status = PartyStatus::Null;
-		send_notify_msg(0, client_h, Notify::Party, 4, 0, 0, name);
-
-		m_client_list[client_h]->m_req_join_party_client_h = 0;
-		std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-		break;
-
-	case 1:
-		if (m_client_list[client_h]->m_party_status != PartyStatus::Processing) return;
-		if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-
-		m_client_list[client_h]->m_party_id = party_id;
-		m_client_list[client_h]->m_party_status = PartyStatus::Confirm;
-		send_notify_msg(0, client_h, Notify::Party, 4, 1, 0, name);
-
-		m_client_list[client_h]->m_req_join_party_client_h = 0;
-		std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (m_party_info[m_client_list[client_h]->m_party_id].index[i] == 0) {
-				m_party_info[m_client_list[client_h]->m_party_id].index[i] = client_h;
-				m_party_info[m_client_list[client_h]->m_party_id].total_members++;
-
-				hb::logger::log("PartyID:{} member:{} In(Join) Total:{}", m_client_list[client_h]->m_party_id, client_h, m_party_info[m_client_list[client_h]->m_party_id].total_members);
-				break;
-			}
-
-		for(int i = 1; i < MaxClients; i++)
-			if ((i != client_h) && (m_client_list[i] != 0) && (m_client_list[i]->m_party_id != 0) && (m_client_list[i]->m_party_id == party_id)) {
-				send_notify_msg(0, i, Notify::Party, 4, 1, 0, name);
-			}
-		break;
-	}
-}
-
-void CGame::party_operation_result_dismiss(int client_h, char* name, int result, int party_id)
-{
-	
-
-	switch (result) {
-	case 0:
-		break;
-
-	case 1:
-		if (client_h == 0) {
-			for(int i = 1; i < MaxClients; i++)
-				if ((m_client_list[i] != 0) && (hb_stricmp(m_client_list[i]->m_char_name, name) == 0)) {
-					client_h = i;
-					break;
-				}
-
-			for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-				if (m_party_info[party_id].index[i] == client_h) {
-					m_party_info[party_id].index[i] = 0;
-					m_party_info[party_id].total_members--;
-					hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_party_info[party_id].total_members);
-					break;
-				}
-
-			for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-				if ((m_party_info[party_id].index[i] == 0) && (m_party_info[party_id].index[i + 1] != 0)) {
-					m_party_info[party_id].index[i] = m_party_info[party_id].index[i + 1];
-					m_party_info[party_id].index[i + 1] = 0;
-				}
-
-			if (m_client_list[client_h] != 0) {
-				m_client_list[client_h]->m_party_id = 0;
-				m_client_list[client_h]->m_party_status = PartyStatus::Null;
-				m_client_list[client_h]->m_req_join_party_client_h = 0;
-			}
-
-			for(int i = 1; i < MaxClients; i++)
-				if ((m_client_list[i] != 0) && (m_client_list[i]->m_party_id != 0) && (m_client_list[i]->m_party_id == party_id)) {
-					send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
-				}
-			return;
-		}
-
-		if ((m_client_list[client_h] != 0) && (m_client_list[client_h]->m_party_status != PartyStatus::Processing)) return;
-		if ((m_client_list[client_h] != 0) && (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0)) return;
-
-		for(int i = 1; i < MaxClients; i++)
-			if ((m_client_list[i] != 0) && (m_client_list[i]->m_party_id != 0) && (m_client_list[i]->m_party_id == party_id)) {
-				send_notify_msg(0, i, Notify::Party, 6, 1, 0, name);
-			}
-
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (m_party_info[party_id].index[i] == client_h) {
-				m_party_info[party_id].index[i] = 0;
-				m_party_info[party_id].total_members--;
-				hb::logger::log("PartyID:{} member:{} Out Total:{}", party_id, client_h, m_party_info[party_id].total_members);
-				break;
-			}
-
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-			if ((m_party_info[party_id].index[i] == 0) && (m_party_info[party_id].index[i + 1] != 0)) {
-				m_party_info[party_id].index[i] = m_party_info[party_id].index[i + 1];
-				m_party_info[party_id].index[i + 1] = 0;
-			}
-
-		if (m_client_list[client_h] != 0) {
-			m_client_list[client_h]->m_party_id = 0;
-			m_client_list[client_h]->m_party_status = PartyStatus::Null;
-			m_client_list[client_h]->m_req_join_party_client_h = 0;
-		}
-		break;
-	}
-}
-
-void CGame::party_operation_result_delete(int party_id)
-{
-	
-
-	for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-	{
-		m_party_info[party_id].index[i] = 0;
-		m_party_info[party_id].total_members = 0;
-	}
-
-	for(int i = 1; i < MaxClients; i++)
-		if ((m_client_list[i] != 0) && (m_client_list[i]->m_party_id == party_id)) {
-			send_notify_msg(0, i, Notify::Party, 2, 0, 0, 0);
-			m_client_list[i]->m_party_id = 0;
-			m_client_list[i]->m_party_status = PartyStatus::Null;
-			m_client_list[i]->m_req_join_party_client_h = 0;
-			hb::logger::log("Notify delete party: {}", i);
-		}
-}
-
-void CGame::request_dismiss_party_handler(int client_h)
-{
-	char data[120]{};
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
-
-	hb::net::PartyOpPayload partyOp{};
-	partyOp.op_type = 4;
-	partyOp.client_h = static_cast<uint16_t>(client_h);
-	std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-	partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-	std::memcpy(data, &partyOp, sizeof(partyOp));
-	party_operation(data);
-
-	m_client_list[client_h]->m_party_status = PartyStatus::Processing;
-}
-
-void CGame::get_party_info_handler(int client_h)
-{
-	char data[120]{};
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
-
-	hb::net::PartyOpPayload partyOp{};
-	partyOp.op_type = 5;
-	partyOp.client_h = static_cast<uint16_t>(client_h);
-	std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-	partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-	std::memcpy(data, &partyOp, sizeof(partyOp));
-	party_operation(data);
-}
-
-void CGame::party_operation_result_info(int client_h, char* name, int total, char* name_list)
-{
-	if (m_client_list[client_h] == 0) return;
-	if (hb_stricmp(m_client_list[client_h]->m_char_name, name) != 0) return;
-	if (m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
-
-	send_notify_msg(0, client_h, Notify::Party, 5, 1, total, name_list);
-}
-
-void CGame::request_delete_party_handler(int client_h)
-{
-	char data[120]{};
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_party_id != 0) {
-		hb::net::PartyOpPayload partyOp{};
-		partyOp.op_type = 4;
-		partyOp.client_h = static_cast<uint16_t>(client_h);
-		std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-		partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-		std::memcpy(data, &partyOp, sizeof(partyOp));
-		party_operation(data);
-		m_client_list[client_h]->m_party_status = PartyStatus::Processing;
-	}
-}
-
-void CGame::request_accept_join_party_handler(int client_h, int result)
-{
-	char data[120]{};
-	int iH;
-
-	if (m_client_list[client_h] == 0) return;
-
-	switch (result) {
-	case 0:
-		iH = m_client_list[client_h]->m_req_join_party_client_h;
-		if (m_client_list[iH] == 0) {
-			return;
-		}
-		if (hb_stricmp(m_client_list[iH]->m_char_name, m_client_list[client_h]->m_req_join_party_name) != 0) {
-			return;
-		}
-		if (m_client_list[iH]->m_party_status != PartyStatus::Processing) {
-			return;
-		}
-		if ((m_client_list[iH]->m_req_join_party_client_h != client_h) || (hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) != 0)) {
-			return;
-		}
-
-		send_notify_msg(0, iH, Notify::Party, 7, 0, 0, 0);
-		hb::logger::log("Party join reject(3) ClientH:{} ID:{}", iH, m_client_list[iH]->m_party_id);
-
-		m_client_list[iH]->m_party_id = 0;
-		m_client_list[iH]->m_party_status = PartyStatus::Null;
-		m_client_list[iH]->m_req_join_party_client_h = 0;
-		std::memset(m_client_list[iH]->m_req_join_party_name, 0, sizeof(m_client_list[iH]->m_req_join_party_name));
-
-		m_client_list[client_h]->m_req_join_party_client_h = 0;
-		std::memset(m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_client_list[client_h]->m_req_join_party_name));
-		break;
-
-	case 1:
-		if ((m_client_list[client_h]->m_party_status == PartyStatus::Confirm) && (m_client_list[client_h]->m_party_id != 0)) {
-			iH = m_client_list[client_h]->m_req_join_party_client_h;
-			if (m_client_list[iH] == 0) {
-				return;
-			}
-			if (hb_stricmp(m_client_list[iH]->m_char_name, m_client_list[client_h]->m_req_join_party_name) != 0) {
-				return;
-			}
-			if (m_client_list[iH]->m_party_status != PartyStatus::Processing) {
-				return;
-			}
-			if ((m_client_list[iH]->m_req_join_party_client_h != client_h) || (hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) != 0)) {
-				return;
-			}
-
-			std::memset(data, 0, sizeof(data));
-			hb::net::PartyOpPayload partyOp{};
-			partyOp.op_type = 3;
-			partyOp.client_h = static_cast<uint16_t>(m_client_list[client_h]->m_req_join_party_client_h);
-			std::memcpy(partyOp.name, m_client_list[client_h]->m_req_join_party_name, sizeof(partyOp.name));
-			partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-			std::memcpy(data, &partyOp, sizeof(partyOp));
-			party_operation(data);
-		}
-		else {
-			iH = m_client_list[client_h]->m_req_join_party_client_h;
-			if (m_client_list[iH] == 0) {
-				return;
-			}
-			if (hb_stricmp(m_client_list[iH]->m_char_name, m_client_list[client_h]->m_req_join_party_name) != 0) {
-				return;
-			}
-			if (m_client_list[iH]->m_party_status != PartyStatus::Processing) {
-				return;
-			}
-			if ((m_client_list[iH]->m_req_join_party_client_h != client_h) || (hb_stricmp(m_client_list[iH]->m_req_join_party_name, m_client_list[client_h]->m_char_name) != 0)) {
-				return;
-			}
-
-			if (m_client_list[client_h]->m_party_status == PartyStatus::Null) {
-				request_create_party_handler(client_h);
-			}
-			else {
-			}
-		}
-		break;
-	}
-}
-
-void CGame::party_operation(char* data)
-{
-	char name[12], msg_data[120]{};
-
-	const auto& req = *reinterpret_cast<const hb::net::PartyOpPayload*>(data);
-	uint16_t request_type = req.op_type;
-	int gsch = static_cast<int>(req.client_h);
-	std::memset(name, 0, sizeof(name));
-	std::memcpy(name, req.name, sizeof(req.name));
-	int party_id = static_cast<int>(req.party_id);
-
-	hb::logger::log("Party Operation Type: {} Name: {} PartyID:{}", request_type, name, party_id);
-
-	switch (request_type) {
-	case 1: {
-		party_id = m_party_manager->create_new_party_id(name);
-
-		hb::net::PartyOpResultWithStatus result{};
-		result.op_type = 1;
-		result.result = static_cast<uint8_t>(party_id != 0 ? 1 : 0);
-		result.client_h = static_cast<uint16_t>(gsch);
-		std::memcpy(result.name, name, sizeof(result.name));
-		result.party_id = static_cast<uint16_t>(party_id);
-		std::memcpy(msg_data, &result, sizeof(result));
-
-		party_operation_result_handler(msg_data);
-		break;
-	}
-
-	case 2:
-		break;
-
-	case 3: {
-		int ret = m_party_manager->add_member(party_id, name);
-
-		hb::net::PartyOpResultWithStatus result{};
-		result.op_type = 4;
-		result.result = static_cast<uint8_t>(ret);
-		result.client_h = static_cast<uint16_t>(gsch);
-		std::memcpy(result.name, name, sizeof(result.name));
-		result.party_id = static_cast<uint16_t>(party_id);
-		std::memcpy(msg_data, &result, sizeof(result));
-
-		party_operation_result_handler(msg_data);
-		break;
-	}
-
-	case 4: {
-		int ret = m_party_manager->remove_member(party_id, name);
-
-		hb::net::PartyOpResultWithStatus result{};
-		result.op_type = 6;
-		result.result = static_cast<uint8_t>(ret);
-		result.client_h = static_cast<uint16_t>(gsch);
-		std::memcpy(result.name, name, sizeof(result.name));
-		result.party_id = static_cast<uint16_t>(party_id);
-		std::memcpy(msg_data, &result, sizeof(result));
-
-		party_operation_result_handler(msg_data);
-		break;
-	}
-
-	case 5:
-		m_party_manager->check_party_member(gsch, party_id, name);
-		break;
-
-	case 6:
-		m_party_manager->get_party_info(gsch, name, party_id);
-		break;
-
-	case 7:
-		m_party_manager->set_server_change_status(name, party_id);
-		break;
-	}
-}
 
 bool CGame::check_character_data(int client_h)
 {

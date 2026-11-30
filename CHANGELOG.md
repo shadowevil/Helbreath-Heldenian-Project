@@ -602,3 +602,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: leftover dead code removed (always-false block check, two unread walk and run timers, trailing commented calls) (HH-0361).
 - Client: six functions moved out of CGame to the journal, camera, teleport, network message and inventory files (HH-0348).
 - Client: the unreachable Overlay_Msg and its game mode are deleted (HH-0363).
+- Server: the 13 party handlers moved from CGame to PartyManager, item_instance_of to ItemManager; a dead duplicate NormalizeItemName removed (HH-0352).
