@@ -52,9 +52,16 @@ namespace hb::client::dialog_frame
 		return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
 	}
 
-	/// <summary>Returns the ink width of text as a draw in style lays it out, in the dialogs' default font.</summary>
-	/// <tags>dialog text, text measurement</tags>
+	/// <summary>Returns the width text draws in style at the UI scale in force, in the dialogs' default font.</summary>
+	/// <tags>dialog text, text measurement, ui scale</tags>
 	int text_width(std::string_view text, const hb::shared::text::TextStyle& style)
+	{
+		return hb::shared::text::measure_drawn_width(GameFont::Default, text, style);
+	}
+
+	/// <summary>Returns the 1:1 width an aligned draw of text centres by, whatever the UI scale.</summary>
+	/// <tags>dialog text, text measurement, centring</tags>
+	int layout_width(std::string_view text, const hb::shared::text::TextStyle& style)
 	{
 		return hb::shared::text::measure_text(GameFont::Default, text, style).width;
 	}
@@ -90,14 +97,6 @@ namespace hb::client::dialog_frame
 		return fits;
 	}
 
-	/// <summary>Returns the widest measured width whose text fits in room px at any UI scale: a scaled UI draws text up to
-	/// 4% wider than it measures (an empirical bound, HH-0174), plus a px and the ink overhang.</summary>
-	/// <tags>dialog text, text measurement, ui scale</tags>
-	int scaled_text_room(int room)
-	{
-		return (std::max)(0, (room - ink_overhang - 1) * 100 / 104);
-	}
-
 	/// <summary>Returns text shortened to end in "..." (a separator line just shorter) so that it and tail are at most width px.</summary>
 	/// <tags>dialog text, text overflow, ellipsis</tags>
 	std::string shorten_text(std::string_view text, int width, const hb::shared::text::TextStyle& style,
@@ -110,12 +109,14 @@ namespace hb::client::dialog_frame
 		return std::string(text) + end;
 	}
 
-	/// <summary>Returns true when clip shows the whole of a line text_w wide centred in x1..x2, past the box too.</summary>
-	/// <tags>dialog text, clip rect, centring</tags>
+	/// <summary>Returns true when clip shows the whole of a line centred in x1..x2 by its layout_w and drawn_w wide, past
+	/// the box too.</summary>
+	/// <tags>dialog text, clip rect, centring, ui scale</tags>
 	/// <remarks>Doubled, so the centring's half pixel is exact.</remarks>
-	bool fits_in_place(int x1, int x2, int text_w, const GameRectangle& clip)
+	bool fits_in_place(int x1, int x2, int layout_w, int drawn_w, const GameRectangle& clip)
 	{
-		return x1 + x2 - text_w >= 2 * clip.Left() && x1 + x2 + text_w <= 2 * (clip.Right() - ink_overhang);
+		const int start = x1 + x2 - layout_w;
+		return start >= 2 * clip.Left() && start + 2 * drawn_w <= 2 * (clip.Right() - ink_overhang);
 	}
 
 	/// <summary>Returns text word-wrapped into rows of at most width px: greedy, broken at spaces only (those at a break
@@ -246,19 +247,18 @@ void IDialogBox::draw_hint() const
 	const int room = edges.right - edges.left - 2 * item_tooltip::text_margin_x;
 	item_tooltip box;
 	const auto add = [&](std::string_view line) {
-		for (const std::string& row : wrap_whole_text(line, scaled_text_room(room), style))
+		for (const std::string& row : wrap_whole_text(line, room - ink_overhang, style))
 			box.add_line(row, GameColors::UIWhite);
 	};
-	if (!m_row_hint.empty())
+	if (!m_row_hint.empty() && std::ranges::find(m_hint_lines, m_row_hint) == m_hint_lines.end())
 		add(m_row_hint);
 	for (const std::string& line : m_hint_lines)
 	{
-		if (line != m_row_hint)
+		if (line.empty())
+			box.add_blank_line();
+		else
 			add(line);
 	}
-	// The text's growth at a scaled UI (scaled_text_room)
-	const int text_w = box.width() - 2 * item_tooltip::text_margin_x;
-	box.reserve_width((text_w * 4 + 99) / 100 + ink_overhang + 1);
 	const int mouse_y = hb::shared::input::get_mouse_y();
 	int y = mouse_y + mouse_gap;
 	if (y + box.height() > edges.bottom)
@@ -269,8 +269,7 @@ void IDialogBox::draw_hint() const
 
 void IDialogBox::add_hint_line(std::string_view line)
 {
-	if (!line.empty() && std::ranges::find(m_hint_lines, line) == m_hint_lines.end())
-		m_hint_lines.emplace_back(line);
+	m_hint_lines.emplace_back(line);
 }
 
 void IDialogBox::note_row(int x, int y, int w, std::string_view hint)
@@ -496,7 +495,7 @@ void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, c
 {
 	constexpr int text_pad = 3;
 	const stat_box_layout& b = stat_boxes[box];
-	const int text_w = hb::shared::text::measure_text(GameFont::Default, text).width;
+	const int text_w = text_width(text, hb::client::dialog_text::style(role));
 	int box_x = b.x;
 	int box_w = b.w;
 	const bool fits = b.text_x + text_w + text_pad <= b.x + b.w;
@@ -544,8 +543,7 @@ void IDialogBox::draw_left(int iX, int iY, std::string_view text, std::string_vi
 		hb::shared::text::draw_text(GameFont::Default, iX, iY, line, style);
 		return;
 	}
-	// The tail ends the line (a price): its last digit must show at every UI scale
-	const int fit_w = tail.empty() ? room - ink_overhang : scaled_text_room(room);
+	const int fit_w = room - ink_overhang;
 	const bool whole = text_width(line, style) <= fit_w;
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, whole ? std::string(line) : shorten_text(text, fit_w, style, tail),
 		style);
@@ -563,9 +561,11 @@ bool IDialogBox::shows_whole_line(int x1, int x2, std::string_view string) const
 	if (same_clip(m_game->m_Renderer->get_clip_area(), hb::shared::render::unbounded_clip))
 		return true;
 	// Every role measures alike: a role sets only the colour
-	const int text_w = text_width(string, hb::client::dialog_text::style(hb::client::dialog_text::role::value));
+	const hb::shared::text::TextStyle style = hb::client::dialog_text::style(hb::client::dialog_text::role::value);
+	const int text_w = text_width(string, style);
 	const auto [left, right] = visible_span(x1, x2);
-	return fits_in_place(x1, x2, text_w, m_game->m_Renderer->get_clip_area()) || text_w <= right - left;
+	return fits_in_place(x1, x2, layout_width(string, style), text_w, m_game->m_Renderer->get_clip_area())
+		|| text_w <= right - left;
 }
 
 void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, const hb::shared::text::TextStyle& style)
@@ -582,21 +582,25 @@ void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, c
 	const int text_w = text_width(string, style);
 	// Centred in the caller's box (its 3.82 place) while the clip shows the whole line there, past the box too (a
 	// dialog without a content clip always draws here)
-	const bool in_place = fits_in_place(x1, x2, text_w, clip);
+	const int layout_w = layout_width(string, style);
+	const bool in_place = fits_in_place(x1, x2, layout_w, text_w, clip);
 	const auto [left, right] = visible_span(x1, x2);
 	if (!in_place && right <= left)
 		return;
 	const int box_w = right - left;
-	if (in_place || text_w <= box_w)
+	if (in_place || (text_w <= box_w && layout_w <= box_w))
 	{
-		const int centre_x = in_place ? x1 : left;
+		// Centred by its layout width, a line drawn wider moves left by what would pass the box
+		const int past = in_place ? 0 : (std::max)(0, (box_w - layout_w + 1) / 2 + text_w - box_w);
+		const int centre_x = in_place ? x1 : left - past;
 		const int centre_w = in_place ? x2 - x1 : box_w;
 		hb::shared::text::draw_text_aligned(GameFont::Default, centre_x, iY, centre_w, 15, string, style,
 			hb::shared::text::Align::TopCenter);
 		note_row(left, iY, box_w, {});
 		return;
 	}
-	// Wider than its box: from the box's left edge, shortened, so the start stays readable
+	// Wider than its box: from the box's left edge, shortened, so the start stays readable. A line only laid out wider
+	// draws whole from there: centred, it would start left of the box
 	put_left_string(x1, x2, iY, string, style);
 }
 
@@ -677,8 +681,11 @@ void IDialogBox::wrapped_lines::update(std::span<const std::string> lines, int w
 {
 	while (!lines.empty() && lines.back().empty())
 		lines = lines.first(lines.size() - 1);
-	if (width == m_width && std::ranges::equal(lines, m_lines))
+	const hb::shared::render::IRenderer* renderer = hb::shared::render::Renderer::get();
+	const float ui_scale = renderer ? renderer->ui_scale() : 1.0f;
+	if (width == m_width && ui_scale == m_ui_scale && std::ranges::equal(lines, m_lines))
 		return;
+	m_ui_scale = ui_scale;
 	m_lines.assign(lines.begin(), lines.end());
 	m_width = width;
 	m_rows.clear();

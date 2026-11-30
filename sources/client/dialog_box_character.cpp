@@ -233,7 +233,7 @@ static void draw_kit_frame(const hb::client::kit_dialog& d)
 	d.slot_ring(34, 195);
 
 	for (const hb::client::character_dialog::row& r : rows)
-		d.field(r.label, r.box, {});
+		d.field(r.label, r.box);
 
 	d.rule(14, 322, inner_w);
 }
@@ -321,7 +321,7 @@ void DialogBox_Character::on_draw()
 	const int info_x1 = sX + 17;
 	const int info_x2 = sX + frame_width - 11;
 	const auto [info_left, info_right] = visible_span(info_x1, info_x2);
-	const bool one_line = hb::shared::text::measure_text(GameFont::Default, infoBuf.c_str()).width <= info_right - info_left;
+	const bool one_line = hb::shared::text::measure_drawn_width(GameFont::Default, infoBuf) <= info_right - info_left;
 	if (one_line)
 	{
 		put_aligned_string(info_x1, info_x2, sY + 52, infoBuf, hb::client::dialog_text::role::warning);

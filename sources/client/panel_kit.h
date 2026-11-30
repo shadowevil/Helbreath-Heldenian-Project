@@ -226,6 +226,8 @@ namespace hb::client
 		/// <summary>Draws a collapsed dropdown: the shaded field, the value at text_x, a square arrow at the right (left; down when open; dark when disabled).</summary>
 		void dropdown_field(const kit_rect& r, const std::string& value, bool enabled, bool open,
 			const form_style& style = {}, float alpha = 1.0f) const;
+		/// <summary>Returns the part of a collapsed dropdown its value text has: from text_x to the arrow.</summary>
+		kit_rect dropdown_value_rect(const kit_rect& r, bool enabled, bool open, const form_style& style = {}) const;
 		/// <summary>Draws an open list's box: the soft drop shadow, the darkened cloth, the inset bevel.</summary>
 		/// <remarks>The shadow is the halo of a Gaussian-blurred black box (sigma = shadow_blur) d px outside an
 		/// edge, composited shadow_passes times, drawn one ring per distance on the left, right and bottom only
@@ -236,6 +238,8 @@ namespace hb::client
 		/// <summary>Draws one line of default-font text, left-aligned and vertically centred in r, clipped to r.</summary>
 		void clipped_text(const kit_rect& r, const std::string& text, const hb::shared::render::Color& color,
 			float alpha = 1.0f) const;
+		/// <summary>Returns true when clipped_text shows the whole text in a rect w wide.</summary>
+		static bool fits_clipped(int w, std::string_view text);
 		/// <summary>Draws a check box: the shaded field; checked = a raised square filled with the mark colour.</summary>
 		void check_box(const kit_rect& r, bool checked, bool enabled, const form_style& style = {}, float alpha = 1.0f) const;
 
@@ -304,6 +308,10 @@ namespace hb::client
 	/// <summary>Skins a cc::dropdown from the kit at the control's screen bounds and opacity: the field's render handler and the list's (rows, hover, current mark, scrollbar).</summary>
 	/// <remarks>The kit must outlive the handlers.</remarks>
 	void skin_dropdown(cc::dropdown& control, const panel_kit& kit, const form_style& style = {});
+	/// <summary>Returns the full text of the option or value under the mouse among root's skinned dropdowns when it is
+	/// shortened, else "". While a list is open that is its hot row.</summary>
+	/// <tags>dropdown, text overflow, tooltip</tags>
+	std::string cut_dropdown_text(const cc::control& root, const panel_kit& kit, const form_style& style = {});
 	/// <summary>Skins a cc::check_box from the kit at the control's screen bounds and opacity. The kit must outlive the handler.</summary>
 	void skin_check_box(cc::check_box& control, const panel_kit& kit, const form_style& style = {});
 
@@ -328,9 +336,8 @@ namespace hb::client
 		/// <remarks>Flourishes centre on the text's cap height (cap top to baseline), not its ink box.</remarks>
 		void heading(std::string_view text, int y, std::string_view flourish = "", int gap = 6,
 			const flourish_style* style = nullptr) const;
-		/// <summary>Draws a field: a right-aligned label (field_label gap left of the box), a value box (inset) and the value text centred in the box in the client's default font and colour.</summary>
-		void field(std::string_view label, const kit_rect& box, std::string_view value,
-			const hb::shared::render::Color& value_color = {25, 25, 25}) const;
+		/// <summary>Draws a field: a right-aligned label (field_label gap left of the box) and the value box (inset).</summary>
+		void field(std::string_view label, const kit_rect& box) const;
 		void inset(const kit_rect& r, std::string_view field = "stone_field", float darken = 0.0f) const;
 		void raised(const kit_rect& r) const;
 		void rule(int x, int y, int w) const;

@@ -79,6 +79,8 @@ void DialogBox_Noticement::draw_message(int x1, int x2, int y, int height)
 		lines.emplace_back(rest.substr(0, end));
 		rest.remove_prefix((std::min)(end + 1, rest.size()));
 	}
+	while (!lines.empty() && lines.back().empty())
+		lines.pop_back();
 	m_rows.update(lines, x2 - x1);
 
 	const int line_h = (std::max)(hb::shared::text::get_line_height(GameFont::Default), 1);

@@ -638,3 +638,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: unnamed namespaces in 38 files became static functions or their subsystem's namespace (HH-0347, third batch).
 - Server: admin, progression, config distribution, player persistence and teleport handlers moved out of game.cpp to their subsystems (HH-0355).
 - Client: a map position of -1 is no longer taken for an unloaded map (HH-0392); short map files and bad step directions are ignored (HH-0393).
+- Client: text fits are decided by the width drawn at the active UI scale, so lines and repair costs are not cut at odd window sizes (HH-0384).
+- Client: a shop reply for another shop is ignored and an empty shop does not stay open (HH-0358); new bag items avoid pictures as shown (HH-0377).

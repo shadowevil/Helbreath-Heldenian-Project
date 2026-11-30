@@ -340,6 +340,8 @@ void DialogBox_DebugMenu::on_draw()
 	// As the system menu: the pages keep their rows inside the pane, an open list may cover the whole menu
 	clip_content(m_x, m_y, {0, 0, dlg_w, dlg_h});
 	m_controls.render();
+	if (const std::string cut = hb::client::cut_dropdown_text(*m_frame, kit); !cut.empty())
+		add_hint_line(cut);
 }
 
 bool DialogBox_DebugMenu::on_click()

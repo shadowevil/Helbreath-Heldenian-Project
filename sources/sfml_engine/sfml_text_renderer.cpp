@@ -53,6 +53,8 @@ bool SFMLTextRenderer::LoadFontFromFile(const char* fontPath)
         // Smooth, so the faux-bold copy at a fractional offset blends between pixels
         m_font.setSmooth(true);
         m_fontLoaded = true;
+        m_drawn_widths.clear();
+        m_drawn_width_count = 0;
         return true;
     }
 
@@ -96,6 +98,34 @@ TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize) 
     metrics.height = static_cast<int>(bounds.size.y);
 
     return metrics;
+}
+
+int SFMLTextRenderer::measure_drawn_width(std::string_view text, int fontSize) const
+{
+    if (!m_fontLoaded || text.empty())
+        return 0;
+    // As draw_at_output_resolution: 1:1 draws the logical size
+    const float scale = m_renderer ? m_renderer->text_scale() : 1.0f;
+    if (std::abs(scale - 1.0f) < 0.001f)
+        return measure_text(text, fontSize).width;
+
+    if (scale != m_drawn_width_scale || m_drawn_width_count >= max_drawn_widths)
+    {
+        m_drawn_widths.clear();
+        m_drawn_width_count = 0;
+        m_drawn_width_scale = scale;
+    }
+    const unsigned int logical_size = resolve_font_size(fontSize);
+    drawn_widths& widths = m_drawn_widths[logical_size];
+    if (const auto it = widths.find(text); it != widths.end())
+        return it->second;
+
+    // Up to the ink's right edge from the draw position: the first glyph's bearing is drawn too
+    const sf::FloatRect ink = sf::Text(m_font, std::string(text), fitted_size(m_font, logical_size, scale)).getLocalBounds();
+    const int width = static_cast<int>(std::ceil(((std::max)(ink.position.x, 0.0f) + ink.size.x) / scale));
+    widths.emplace(text, width);
+    m_drawn_width_count++;
+    return width;
 }
 
 int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth, int fontSize) const

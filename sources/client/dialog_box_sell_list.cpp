@@ -94,8 +94,10 @@ void DialogBox_SellList::draw_item_list(short sX, short sY, short size_x, short 
 					if (hover)
 					{
 						add_hint_line(itemInfo.name);
-						add_hint_line(effect);
-						add_hint_line(extra);
+						if (!effect.empty())
+							add_hint_line(effect);
+						if (!extra.empty())
+							add_hint_line(extra);
 					}
 				}
 			}

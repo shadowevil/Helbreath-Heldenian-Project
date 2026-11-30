@@ -107,6 +107,15 @@ public:
     /// <summary>fontSize: 0 = use default, nonzero = override for this call only.</summary>
     /// <tags>text width, measure, layout, font size</tags>
     virtual TextMetrics measure_text(std::string_view text, int fontSize = 0) const = 0;
+    /// <summary>The width in logical px that a draw now gives the text: at a scaled UI the glyphs are another size's, whose
+    /// width differs from line to line (some are over 10% wider than measure_text's), rounded up; at 1:1 measure_text's.
+    /// 0 for an empty text.</summary>
+    /// <tags>text width, ui scale, text fit</tags>
+    /// <remarks>For deciding whether a text fits. Layout stays measure_text's (d-050). Neither counts the faux bold or a shadow.</remarks>
+    virtual int measure_drawn_width(std::string_view text, int fontSize = 0) const
+    {
+        return text.empty() ? 0 : measure_text(text, fontSize).width;
+    }
     virtual int get_fitting_char_count(std::string_view text, int maxWidth, int fontSize = 0) const = 0;
     virtual int get_line_height(int fontSize = 0) const = 0;
 

@@ -262,7 +262,7 @@ protected:
 	/// <summary>Returns true when put_aligned_string shows the whole line between x1 and x2.</summary>
 	/// <tags>dialog text, text overflow, text measurement</tags>
 	bool shows_whole_line(int x1, int x2, std::string_view string) const;
-	/// <summary>Adds a line to the hint this draw shows beside the mouse (once each; an empty line adds nothing).</summary>
+	/// <summary>Adds a line to the hint this draw shows beside the mouse; an empty line is a blank row.</summary>
 	/// <tags>tooltip, text overflow</tags>
 	void add_hint_line(std::string_view line);
 	/// <summary>Draws text centred between x1 and x2, word-wrapped onto rows line_step px apart (the dialogs' 15 px
@@ -316,6 +316,7 @@ protected:
 		std::vector<std::string> m_lines;   // the lines m_rows was made from
 		std::vector<std::string> m_rows;
 		int m_width = -1;
+		float m_ui_scale = 1.0f;   // text's drawn width depends on it
 	};
 
 	/// <summary>Returns the part of x1..x2 a line's measured width may cover under the clip in force, as (left, right):

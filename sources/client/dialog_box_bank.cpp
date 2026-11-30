@@ -117,8 +117,10 @@ void DialogBox_Bank::draw_item_details(short sX, short sY, short size_x, int ite
 	if (!shows_whole_line(sX + 70, sX + size_x, itemInfo2.name) || !shows_whole_line(sX + 70, sX + size_x, effect)
 		|| !shows_whole_line(sX + 70, sX + size_x, extra)) {
 		add_hint_line(itemInfo2.name);
-		add_hint_line(effect);
-		add_hint_line(extra);
+		if (!effect.empty())
+			add_hint_line(effect);
+		if (!extra.empty())
+			add_hint_line(extra);
 	}
 	if (!effect.empty()) {
 		loc += 15;

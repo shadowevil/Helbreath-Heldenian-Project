@@ -343,7 +343,7 @@ void DialogBox_SysMenu::draw_hint(const char* hint) const
 	{
 		const size_t end = rest.find('\n');
 		const std::string line(rest.substr(0, end));
-		widest = (std::max)(widest, hb::shared::text::measure_text(GameFont::Default, line.c_str()).width);
+		widest = (std::max)(widest, hb::shared::text::measure_drawn_width(GameFont::Default, line));
 		box.add_line(line, GameColors::UIWhite);
 		rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
 	}
@@ -833,10 +833,16 @@ void DialogBox_SysMenu::on_draw()
 		draw(kit, "field_label", "Changes apply at once", m_x + label_x, m_y + footer_y, hb::client::text_anchor::lcap, role::disabled);
 
 	m_controls.render();
+	const std::string cut = m_confirm.active ? std::string{} : hb::client::cut_dropdown_text(*m_frame, kit);
 	if (const char* hint = m_controls.active_tooltip(); hint && !any_list_open())
 	{
 		const frame_layer layer(*this);
-		draw_hint(hint);
+		const std::string lines = cut.empty() ? std::string(hint) : std::format("{}\n{}", cut, hint);
+		draw_hint(lines.c_str());
+	}
+	else if (!cut.empty())
+	{
+		add_hint_line(cut);
 	}
 }
 

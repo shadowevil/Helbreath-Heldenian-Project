@@ -888,20 +888,37 @@ namespace hb::client
 		}
 	}
 
+	/// <summary>Returns the name of a dropdown's square arrow piece.</summary>
+	/// <tags>dropdown, kit piece</tags>
+	static std::string_view dropdown_arrow(bool enabled, bool open)
+	{
+		return !enabled ? "btn_sq_left_dark" : (open ? "btn_sq_down" : "btn_sq_left");
+	}
+
 	void panel_kit::dropdown_field(const kit_rect& r, const std::string& value, bool enabled, bool open,
 		const form_style& style, float alpha) const
 	{
 		if (!m_data)
 			return;
 		inset(r, style.field, enabled ? style.field_darken : style.field_darken_disabled, alpha);
-		const std::string_view arrow = !enabled ? "btn_sq_left_dark" : (open ? "btn_sq_down" : "btn_sq_left");
-		const kit_data::piece* p = m_data->find(arrow);
+		const Color& color = !enabled ? style.text_disabled : (open ? style.text_open : style.text);
+		const kit_rect value_rect = dropdown_value_rect(r, enabled, open, style);
+		clipped_text(value_rect, value, color, alpha);
+		if (const kit_data::piece* p = m_data->find(dropdown_arrow(enabled, open)))
+			m_data->draw(p, value_rect.x + value_rect.w + 1, r.y + (r.h - p->h) / 2, alpha);
+	}
+
+	kit_rect panel_kit::dropdown_value_rect(const kit_rect& r, bool enabled, bool open, const form_style& style) const
+	{
+		const kit_data::piece* p = m_data ? m_data->find(dropdown_arrow(enabled, open)) : nullptr;
 		const int arrow_x = p ? r.x + r.w - p->w - 2 : r.x + r.w;
 		// The value stops short of the arrow ("2560 x 1440 (16:9) - Desktop" is wider than the field)
-		const Color& color = !enabled ? style.text_disabled : (open ? style.text_open : style.text);
-		clipped_text({r.x + style.text_x, r.y, arrow_x - 1 - r.x - style.text_x, r.h}, value, color, alpha);
-		if (p)
-			m_data->draw(p, arrow_x, r.y + (r.h - p->h) / 2, alpha);
+		return {r.x + style.text_x, r.y, arrow_x - 1 - r.x - style.text_x, r.h};
+	}
+
+	bool panel_kit::fits_clipped(int w, std::string_view text)
+	{
+		return hb::shared::text::measure_drawn_width(hb::shared::text::FONT_ID_DEFAULT, text) <= w;
 	}
 
 	void panel_kit::clipped_text(const kit_rect& r, const std::string& text, const Color& color, float alpha) const
@@ -920,11 +937,11 @@ namespace hb::client
 			// A text past its rect is marked with "..." (d-082)
 			constexpr std::string_view cut_mark = "...";
 			std::string shown = text;
-			if (hb::shared::text::measure_text(hb::shared::text::FONT_ID_DEFAULT, text).width > r.w)
+			if (!fits_clipped(r.w, text))
 			{
-				const int mark_w = hb::shared::text::measure_text(hb::shared::text::FONT_ID_DEFAULT, cut_mark).width;
-				const int count = hb::shared::text::get_fitting_char_count(hb::shared::text::FONT_ID_DEFAULT, text, r.w - mark_w - 1);
-				shown = text.substr(0, static_cast<std::size_t>(count));
+				const int mark_w = hb::shared::text::measure_drawn_width(hb::shared::text::FONT_ID_DEFAULT, cut_mark);
+				while (!shown.empty() && !fits_clipped(r.w - mark_w - 1, shown))
+					shown.pop_back();
 				shown += cut_mark;
 			}
 			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, shown,
@@ -1002,6 +1019,30 @@ namespace hb::client
 				kit.scrollbar({bar.x, bar.y, bar.w, bar.h}, d.scroll_pos(), alpha);
 			}
 		});
+	}
+
+	std::string cut_dropdown_text(const cc::control& root, const panel_kit& kit, const form_style& style)
+	{
+		const cc::dropdown* shown = nullptr;
+		root.walk([&shown](const cc::control& c)
+		{
+			const auto* d = dynamic_cast<const cc::dropdown*>(&c);
+			if (d && d->is_effectively_visible() && (d->is_open() || (!shown && d->is_hovered())))
+				shown = d;
+		});
+		if (!shown)
+			return {};
+		if (!shown->is_open())
+		{
+			const cc::rect sb = shown->screen_bounds();
+			const int room = kit.dropdown_value_rect({sb.x, sb.y, sb.w, sb.h}, shown->is_effectively_enabled(), false, style).w;
+			return panel_kit::fits_clipped(room, shown->selected_text()) ? std::string{} : shown->selected_text();
+		}
+		const int hot = shown->hot_row();
+		if (hot < 0 || hot >= shown->option_count())
+			return {};
+		const std::string& option = shown->options()[static_cast<std::size_t>(hot)];
+		return panel_kit::fits_clipped(shown->row_bounds(hot).w - style.row_text_x, option) ? std::string{} : option;
 	}
 
 	void skin_check_box(cc::check_box& control, const panel_kit& kit, const form_style& style)
@@ -1182,17 +1223,11 @@ namespace hb::client
 		side_flourishes("heading", text, cx, cy, flourish, gap, style);
 	}
 
-	void kit_dialog::field(std::string_view label, const kit_rect& box, std::string_view value, const Color& value_color) const
+	void kit_dialog::field(std::string_view label, const kit_rect& box) const
 	{
 		const kit_rect b = offset(box);
 		m_kit.inset(b, "stone_field", 0.0f, m_alpha, tile_origin());
 		m_kit.text("field_label", label, b.x - m_kit.label_gap(), b.y + b.h / 2, text_anchor::rcap, {}, m_alpha);
-		if (!value.empty())
-		{
-			const std::string v(value);
-			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, b.x, b.y, b.w, b.h, v.c_str(),
-				hb::shared::text::TextStyle(value_color, m_alpha), hb::shared::text::Align::Center);
-		}
 	}
 
 	void kit_dialog::inset(const kit_rect& r, std::string_view field, float darken) const

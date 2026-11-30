@@ -9,6 +9,7 @@
 #include "lan_eng.h"
 #include "dialog_box_ids.h"
 #include "dialog_box_bank.h"
+#include "dialog_box_inventory.h"
 #include "dialog_box_item_upgrade.h"
 #include "dialog_box_sell_or_repair.h"
 #include "dialog_box_exchange.h"
@@ -34,7 +35,7 @@ using namespace hb::shared::item;
 namespace NetworkMessageHandlers {
 	/// <summary>Finds the first spot in the inventory area where the item's sprite overlaps no other pack item, scanning rows top to bottom and columns left to right.</summary>
 	/// <tags>inventory, item, position, sprite bounds</tags>
-	/// <remarks>The scan covers x 0..170 and y -10..95 in steps of 5, the range the inventory drop clamps to. Bounds come from the sprite, as in the inventory hit test.</remarks>
+	/// <remarks>The scan covers x 0..170 and y -10..95 in steps of 5, the range the inventory drop clamps to. Bounds come from the sprite at its shown place, as in the inventory hit test.</remarks>
 	/// <returns>True and the position in x and y, or false when no spot is free or the sprite is unknown.</returns>
 	bool find_free_inventory_spot(CGame* game, short item_id, short& x, short& y)
 	{
@@ -42,7 +43,7 @@ namespace NetworkMessageHandlers {
 		constexpr int min_x = InventoryPosMinX, max_x = InventoryPosMaxX, min_y = InventoryPosMinY, max_y = InventoryPosMaxY, step = 5;
 		constexpr int origin = 1000; // keeps the bounds valid (top != -1) whatever the sprite pivot
 
-		auto bounds_of = [game](short id, hb::shared::sprite::BoundRect& out) -> bool
+		auto bounds_of = [game](short id, hb::shared::sprite::BoundRect& out, hb::shared::sprite::SpriteRect& picture) -> bool
 		{
 			CItem* cfg = hb::client::get_item_config(game, id);
 			if (cfg == nullptr) return false;
@@ -50,31 +51,40 @@ namespace NetworkMessageHandlers {
 			if (draw.sprite == nullptr) return false;
 			draw.sprite->CalculateBounds(origin, origin, draw.frame);
 			out = draw.sprite->GetBoundRect();
+			picture = draw.sprite->GetFrameRect(draw.frame);
 			return out.IsValid();
 		};
 
 		hb::shared::sprite::BoundRect fit{};
-		if (!bounds_of(item_id, fit)) return false;
+		hb::shared::sprite::SpriteRect fit_picture{};
+		if (!bounds_of(item_id, fit, fit_picture)) return false;
 
 		struct placed_rect { int left, top, right, bottom; };
+		// Where the picture is shown for a stored position, which near the bag's edge is not at that position
+		auto shown_rect = [](const hb::shared::sprite::BoundRect& r, const hb::shared::sprite::SpriteRect& picture, int px, int py)
+		{
+			const hb::client::kit_point place = DialogBox_Inventory::shown_place(px, py, picture);
+			return placed_rect{ r.left + place.x, r.top + place.y, r.right + place.x, r.bottom + place.y };
+		};
 		std::vector<placed_rect> placed;
 		for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		{
 			const CItem* item = game->m_player->m_item_list[i].get();
 			if (item == nullptr || game->m_is_item_equipped[i]) continue;
 			hb::shared::sprite::BoundRect r{};
-			if (!bounds_of(item->m_id_num, r)) continue;
-			placed.push_back({ r.left + item->m_x, r.top + item->m_y, r.right + item->m_x, r.bottom + item->m_y });
+			hb::shared::sprite::SpriteRect picture{};
+			if (!bounds_of(item->m_id_num, r, picture)) continue;
+			placed.push_back(shown_rect(r, picture, item->m_x, item->m_y));
 		}
 
 		for (int cy = min_y; cy <= max_y; cy += step)
 		{
 			for (int cx = min_x; cx <= max_x; cx += step)
 			{
-				const int l = fit.left + cx, t = fit.top + cy, r = fit.right + cx, b = fit.bottom + cy;
+				const placed_rect spot = shown_rect(fit, fit_picture, cx, cy);
 				const bool overlaps = std::any_of(placed.begin(), placed.end(), [&](const placed_rect& p)
 				{
-					return l < p.right && r > p.left && t < p.bottom && b > p.top;
+					return spot.left < p.right && spot.right > p.left && spot.top < p.bottom && spot.bottom > p.top;
 				});
 				if (!overlaps)
 				{

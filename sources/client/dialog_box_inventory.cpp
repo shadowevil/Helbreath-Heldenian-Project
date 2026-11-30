@@ -68,10 +68,15 @@ DialogBox_Inventory::DialogBox_Inventory(CGame* game)
 hb::client::kit_point DialogBox_Inventory::item_place(const CItem& item, const CItem& cfg) const
 {
 	const auto draw = hb::client::get_item_draw(m_game, cfg.m_display_id, item_atlas::pack, cfg.sprite_is_female());
-	const hb::shared::sprite::SpriteRect r = draw.sprite->GetFrameRect(draw.frame);
+	return shown_place(item.m_x, item.m_y, draw.sprite->GetFrameRect(draw.frame));
+}
+
+hb::client::kit_point DialogBox_Inventory::shown_place(int stored_x, int stored_y,
+	const hb::shared::sprite::SpriteRect& picture)
+{
 	// A picture larger than the art would keep its left and top edge
-	const int x = std::max(std::min(ITEM_OFFSET_X + item.m_x, bag_art.w - r.pivotX - r.width), -r.pivotX);
-	const int y = std::max(std::min(ITEM_OFFSET_Y + item.m_y, bag_art.h - r.pivotY - r.height), -r.pivotY);
+	const int x = std::max(std::min(ITEM_OFFSET_X + stored_x, bag_art.w - picture.pivotX - picture.width), -picture.pivotX);
+	const int y = std::max(std::min(ITEM_OFFSET_Y + stored_y, bag_art.h - picture.pivotY - picture.height), -picture.pivotY);
 	return {x, y};
 }
 
@@ -118,7 +123,7 @@ void DialogBox_Inventory::draw_inventory_item(CItem* item, int itemIdx, int base
 		std::string countBuf;
 		countBuf = m_game->format_comma_number(item->m_instance.count);
 		// Moved left when it would reach past the bag's edge (a big stack at the right); 3 px for the bold and shadow
-		const int count_w = hb::shared::text::measure_text(GameFont::Default, countBuf.c_str()).width;
+		const int count_w = hb::shared::text::measure_drawn_width(GameFont::Default, countBuf);
 		const int count_x = std::min(drawX + COUNT_OFFSET_X - ITEM_OFFSET_X, baseX + bag_art.w - 3 - count_w);
 		hb::shared::text::draw_text(GameFont::Default, count_x, drawY + COUNT_OFFSET_Y - ITEM_OFFSET_Y, countBuf.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIDescription));
 	}

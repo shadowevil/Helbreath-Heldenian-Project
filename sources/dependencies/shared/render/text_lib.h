@@ -183,6 +183,11 @@ TextMetrics measure_text(int fontId, std::string_view text);
 /// measure_text(fontId, text).</remarks>
 TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& style);
 
+/// <summary>The width a draw with style gives the text at the UI scale in force (ITextRenderer::measure_drawn_width). Pixel
+/// and bitmap fonts draw as wide as they measure.</summary>
+/// <tags>text measurement, ui scale, text fit</tags>
+int measure_drawn_width(int fontId, std::string_view text, const TextStyle& style = {});
+
 /// <summary>A pixel font's text at x, centred vertically on its glyphs' ink (not its line box) in the band top..top + height,
 /// logical px; nothing for any other font.</summary>
 /// <tags>pixel font, vertical centring, ink bounds, labels</tags>

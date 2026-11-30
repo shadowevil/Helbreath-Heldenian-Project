@@ -61,6 +61,11 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		return;
 	}
 
+	// Only the pending shop's reply: another's would replace the items of the shop on screen, or close it
+	if (m_pending_npc_config_id == 0 || resp->npcConfigId != m_pending_npc_config_id) {
+		return;
+	}
+
 	uint16_t itemCount = resp->itemCount;
 	// itemCount int16 ids follow the header: a message too short for them is ignored (HH-0211).
 	if (msg_size < sizeof(hb::net::PacketShopResponseHeader) + std::size_t{itemCount} * sizeof(int16_t)) {
@@ -118,13 +123,14 @@ void shop_manager::handle_response(char* data, uint32_t msg_size)
 		shopIndex++;
 	}
 
-	// Only show shop dialog if we have items and there was a pending request
-	if (shopIndex > 0 && m_pending_npc_config_id != 0) {
+	if (shopIndex > 0) {
 		m_game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::SaleMenu, m_pending_npc_config_id, 0, 0, nullptr);
 		m_pending_npc_config_id = 0;  // clear pending request
-	} else if (m_pending_npc_config_id != 0) {
+	} else {
 		event_list_manager::get().add_event("This shop has no items available.", 10);
 		m_pending_npc_config_id = 0;
+		// The dialog opened empty when it asked for the items
+		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::SaleMenu);
 	}
 }
 

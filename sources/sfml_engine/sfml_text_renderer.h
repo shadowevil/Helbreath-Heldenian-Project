@@ -9,6 +9,7 @@
 #include <SFML/Graphics/VertexArray.hpp>
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -35,6 +36,9 @@ public:
     /// <summary>Text measurement (fontSize: 0 = use default).</summary>
     /// <tags>text width, layout, font size</tags>
     TextMetrics measure_text(std::string_view text, int fontSize = 0) const override;
+    /// <summary>The text at the size draw_at_output_resolution picks, in logical px.</summary>
+    /// <tags>text width, ui scale, text fit</tags>
+    int measure_drawn_width(std::string_view text, int fontSize = 0) const override;
     int get_fitting_char_count(std::string_view text, int maxWidth, int fontSize = 0) const override;
     int get_line_height(int fontSize = 0) const override;
 
@@ -156,6 +160,13 @@ private:
     // fitted_size's cache: font, logical size, scale in thousandths
     using fit_key = std::tuple<const sf::Font*, unsigned int, int>;
     mutable std::map<fit_key, unsigned int> m_fitted_sizes;
+
+    // measure_drawn_width's cache, all at one scale
+    static constexpr std::size_t max_drawn_widths = 4096;
+    using drawn_widths = std::map<std::string, int, std::less<>>;
+    mutable std::map<unsigned int, drawn_widths> m_drawn_widths;   // by logical size
+    mutable std::size_t m_drawn_width_count = 0;
+    mutable float m_drawn_width_scale = 1.0f;
 };
 
 } // namespace hb::shared::text

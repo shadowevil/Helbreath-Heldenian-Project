@@ -1,5 +1,6 @@
 #pragma once
 #include "dialog_box.h"
+#include "sprite_types.h"
 
 class CItem;
 
@@ -16,6 +17,12 @@ public:
 	bool on_item_drop() override;
 
 	bool cancels_text_input_on_enable() const override { return false; }
+
+	/// <summary>Returns where a picture with the frame rect draws for a stored position, relative to the dialog: moved by
+	/// as little as keeps the whole picture inside the bag's art.</summary>
+	/// <tags>inventory, item position, frame bounds</tags>
+	static hb::client::kit_point shown_place(int stored_x, int stored_y, const hb::shared::sprite::SpriteRect& picture);
+
 private:
 	static constexpr int ITEM_OFFSET_X = 32;
 	static constexpr int ITEM_OFFSET_Y = 44;
@@ -29,8 +36,7 @@ private:
 	static constexpr int BTN_Y1 = 172;
 	static constexpr int BTN_Y2 = 184;
 
-	/// <summary>Returns where an item's picture draws, relative to the dialog: its stored position, moved by as little as
-	/// keeps the whole picture inside the bag's art. Drawing and hit-testing both use it; the stored position stays.</summary>
+	/// <summary>Returns an item's shown_place. Drawing and hit-testing both use it; the stored position stays.</summary>
 	/// <tags>inventory, item position, hit test, frame bounds</tags>
 	hb::client::kit_point item_place(const CItem& item, const CItem& cfg) const;
 	/// <summary>Draws one inventory item with its colour and state (selected, equipped, count).</summary>
