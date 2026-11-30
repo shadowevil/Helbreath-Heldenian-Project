@@ -1,0 +1,24 @@
+{
+  "id": "HH-0508",
+  "summary": "Majestic dialog assumes three points per level",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T18:15:51Z",
+  "updated": "2026-11-30T18:15:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0454"
+    ]
+  },
+  "body": "From HH-0454 1a (by reading, 2026-11-30): the server now requires a majestic stat reduction to be a multiple of levelup_stat_gain; the client dialog offers multiples of the constant 3 (POINTS_PER_MAJESTIC). At the default gain of 3 nothing differs; with another gain the client offers amounts the server refuses.\n\n**Done when:** the client takes the number from the server (or refuses the same way), without a wire change outside the approved protocol step, built on both platforms, reviewed.\n"
+}
