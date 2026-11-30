@@ -623,3 +623,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client and SFML engine: the draw and measure API takes std::string_view (HH-0334).
 - Server: map data composition, special events, notices, player session, config reload, lottery and angel items and map queries moved out of game.cpp into their own files (HH-0353).
 - Server and shared: unnamed namespaces in 17 files became their subsystem's namespaces (HH-0347, second batch).
+- Items: the Dark Knight Full-Helms use the Full-Helm picture instead of the hauberk's, and item 706 is named Dark Knight Hauberk (M) (HH-0374).
