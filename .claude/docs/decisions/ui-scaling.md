@@ -64,4 +64,5 @@
 - Date: 2026-11-30.
 - Quotes: "I would say they are exactly the same post processing"; "The only difference is the main font coloring"; "If B is simplier and easier to draw then use that"; "If we use the settings I have now It looks right"; "Once we fix the yellow headers we should move that same style and coloring into the system menu for the category headers"; "Tahoma is fine - and using regular is also perfect."
 - Decided: the glyph run with a shadow #211818 at 75% moved exactly 1 screen px right and down, and a white additive rim at 30% moved 1 screen px left and up, at every scale; coverage raised to 1/2.2 (Photoshop's "Strong"). Titles: Liberation Serif 16 px, tracking 0.05 em, their red. Yellow headers and the System Menu's categories: Tahoma regular, each at its present font size, #EFD6A5 (replaces d-109's bold for these). The construction is the user's `working/sprite_work/GameDialog/dialog recreation.psd`.
+- Added 2026-11-30, System Menu: "Maybe we bump the category up to semi-bold and drop the labels here to regular?" Its categories are semi-bold, its row labels regular.
 - Recorded in: HH-0521.
