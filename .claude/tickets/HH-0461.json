@@ -1,7 +1,7 @@
 {
   "id": "HH-0461",
   "summary": "An unknown item draws the wrong picture",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:51Z",
-  "updated": "2026-11-30T14:23:51Z",
+  "updated": "2026-11-30T18:21:10Z",
   "links": {
     "commits": [],
     "files": [],
