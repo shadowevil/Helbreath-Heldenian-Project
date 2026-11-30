@@ -33,7 +33,7 @@ shape.
 The **Build ID is shared**: one build, one source state, so all three components report the same
 `<High>+<Low>`. See `build-id.md`.
 
-`protocol_version` (a `uint16_t`, currently `1`) is a wire value, not a release. It gates login
+`protocol_version` (a `uint16_t`) is a wire value, not a release. It gates login
 (`build-proof.md`).
 
 ## Core rules
