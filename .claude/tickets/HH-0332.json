@@ -1,0 +1,24 @@
+{
+  "id": "HH-0332",
+  "summary": "Modern strings everywhere (d-089): no raw char text, no C string calls, no shared message holders",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:23:00Z",
+  "updated": "2026-11-30T01:23:00Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0329"
+    ]
+  },
+  "body": "User standard d-089, 2026-11-29: \"all raw char values should move to string views or strings. Any C style string manipulation should move to modern string manipulation. We also want to avoid global string values such as m_msg and any other globally used generic message holder\".\n\nScope: client, server, shared and sfml_engine first-party code. Packed wire structs (d-081) and on-disk records are exempt; they convert at the boundary. The CMsg removal (HH-0329) is the first piece.\n\nPlan: a read-only inventory measures raw char arrays and pointers, C string calls and shared message holders per subsystem; this task then gets one sub-task per wave (one subsystem or holder at a time, Mode 2 where 10+ files share a pattern), each built on both platforms, reviewed and live-checked.\n\n**Done when:** every wave sub-task is done and a final count shows no raw char text outside the exemptions, no C string calls, and no shared message holders.\n\nSource: user, 2026-11-29.\n"
+}

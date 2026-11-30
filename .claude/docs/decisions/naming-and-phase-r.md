@@ -10,6 +10,7 @@
 - d-021 Phase R naming choices: acronyms, interface `I`, deferred data, kept names. Before renaming a file or type.
 - d-080 No banner or tombstone comments; descriptions as `/// <summary>` XML doc comments. Before writing or cleaning comments.
 - d-081 Wire structs: PascalCase struct names, snake_case fields (not Hungarian). Before adding a packet struct.
+- d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers. Before writing or touching any text handling.
 
 ## d-009 Files and folders are snake_case
 
@@ -58,3 +59,10 @@
 - Quote: "Yes, update it" (answering whether to update CLAUDE.md's wire-struct naming rule, which said Hungarian, to match the packet headers, which use PascalCase struct names and snake_case fields).
 - Decided: wire protocol structs use PascalCase struct names (`PacketNotifyKilled`) and snake_case fields without `m_`, packed, fixed-width, with a size check; the Hungarian rule is retired.
 - Recorded in: CLAUDE.md Coding Standards; `.claude/docs/coding-standards/language-use.md` sect. 11; HH-0288.
+
+## d-089 Strings: std::string and std::string_view, no C strings, no shared message buffers
+
+- Date: 2026-11-29.
+- Quote: "all raw char values should move to string views or strings. Any C style string manipulation should move to modern string manipulation. We also want to avoid global string values such as m_msg and any other globally used generic message holder" (said while the CMsg classes were being removed, HH-0329).
+- Decided: text is held as `std::string` (owning) or `std::string_view` (non-owning), not `char*` or `char[]`. C string manipulation (`strcpy`, `strcat`, `sprintf`, `strtok`, `strlen`, `memcpy`/`memset` on text and the like) moves to `std::string` operations, `std::format` and `std::string_view`. No member or global acts as a shared scratch or generic message holder (`m_msg` and the like): text is built where it is used and passed as a value or view. Exception: fixed-size `char` fields inside packed wire structs (d-081) and on-disk records stay as they are; code copies them into and out of strings at the boundary.
+- Recorded in: HH-0329, HH-0332.
