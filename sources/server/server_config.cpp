@@ -22,6 +22,8 @@
 #include "packet/shared_packets.h"
 #include "common_types.h"
 #include "player_stats.h"
+#include "db/logistics_log.h"
+#include <cstdio>
 
 namespace hb::server::config
 {
@@ -847,6 +849,118 @@ void send_server_config_update(CGame& game)
 	}
 
 	hb::logger::log("Server config update pushed to {} client(s)", count);
+}
+
+} // namespace hb::server::config
+
+namespace hb::server::config
+{
+
+void apply_server_config(CGame& game, const hb::server::config::server_config& cfg)
+{
+	game.m_primary_drop_rate = cfg.drop_rates.primary;
+	game.m_gold_drop_rate = cfg.drop_rates.gold;
+	game.m_secondary_drop_rate = cfg.drop_rates.secondary;
+	game.m_rep_drop_modifier = static_cast<char>(cfg.drop_rates.rep_modifier);
+
+	hb::server::db::set_logistics_retention_days(cfg.logistics.retention_days);
+
+	game.m_client_timeout = cfg.timing.client_timeout_ms;
+	game.m_stamina_regen_interval = cfg.timing.stamina_regen_ms;
+	game.m_poison_damage_interval = cfg.timing.poison_damage_ms;
+	game.m_health_regen_interval = cfg.timing.health_regen_ms;
+	game.m_mana_regen_interval = cfg.timing.mana_regen_ms;
+	game.m_hunger_consume_interval = cfg.timing.hunger_consume_ms;
+	game.m_summon_creature_duration = cfg.timing.summon_duration_ms;
+	game.m_autosave_interval = cfg.timing.autosave_ms;
+	game.m_lag_protection_interval = cfg.timing.lag_protection_ms;
+
+	game.m_enemy_kill_mode = (cfg.combat.enemy_kill_mode == "deathmatch");
+	game.m_enemy_kill_adjust = cfg.combat.enemy_kill_adjust;
+	game.m_slate_success_rate = static_cast<short>(cfg.combat.slate_success_rate);
+	game.m_minimum_hit_ratio = cfg.combat.min_hit_ratio;
+	game.m_maximum_hit_ratio = cfg.combat.max_hit_ratio;
+
+	game.m_base_stat_value = cfg.character.base_stat_value;
+	game.m_max_creation_stat_value = cfg.character.max_creation_stat_value;
+	game.m_creation_stat_points = cfg.character.creation_stat_points;
+	game.m_base_stat_total = game.m_base_stat_value * 6 + game.m_creation_stat_points;
+	game.m_levelup_stat_gain = cfg.character.levelup_stat_gain;
+	game.m_max_level = cfg.character.max_level;
+	game.m_max_stat_value = cfg.character.max_stat_value;
+
+	game.m_nighttime_duration = cfg.gameplay.nighttime_duration;
+	game.m_grand_magic_mana_consumption = cfg.gameplay.grand_magic_mana_cost;
+	game.m_max_construction_points = cfg.gameplay.max_construction_points;
+	game.m_max_summon_points = cfg.gameplay.max_summon_points;
+	game.m_max_war_contribution = cfg.gameplay.max_war_contribution;
+	game.m_max_bank_items = cfg.gameplay.max_bank_items;
+
+	// Raid schedule (force-recall minutes per day)
+	const auto& raid = cfg.events.raid_schedule;
+	game.m_raid_time_monday = raid.monday;
+	game.m_raid_time_tuesday = raid.tuesday;
+	game.m_raid_time_wednesday = raid.wednesday;
+	game.m_raid_time_thursday = raid.thursday;
+	game.m_raid_time_friday = raid.friday;
+	game.m_raid_time_saturday = raid.saturday;
+	game.m_raid_time_sunday = raid.sunday;
+
+	// Event schedule (was gamedata.db event_schedule); the key table caps the list lengths at the array sizes
+	static_assert(hb::server::config::max_crusade_starts == MaxSchedule);
+	static_assert(hb::server::config::max_seasonal_item_id == MaxItemTypes - 1);
+	for (int i = 0; i < MaxSchedule; i++)
+	{
+		const bool set = i < static_cast<int>(cfg.events.crusade.size());
+		game.m_crusade_war_schedule[i].day = set ? cfg.events.crusade[i].day : -1;
+		game.m_crusade_war_schedule[i].hour = set ? cfg.events.crusade[i].hour : -1;
+		game.m_crusade_war_schedule[i].minute = set ? cfg.events.crusade[i].minute : -1;
+	}
+
+	std::snprintf(game.m_realm_name, sizeof(game.m_realm_name), "%s", cfg.realm.name.c_str());
+	std::snprintf(game.m_login_listen_ip, sizeof(game.m_login_listen_ip), "%s", cfg.realm.login_listen_ip.c_str());
+	game.m_login_listen_port = cfg.realm.login_listen_port;
+	std::snprintf(game.m_game_listen_ip, sizeof(game.m_game_listen_ip), "%s", cfg.realm.game_listen_ip.c_str());
+	game.m_game_listen_port = cfg.realm.game_listen_port;
+}
+
+void adopt_server_config(CGame& game, hb::server::config::loaded_server_config loaded)
+{
+	game.m_loaded_server_config = std::move(loaded);
+	game.m_server_config_fresh = true;
+}
+
+bool reload_server_config(CGame& game)
+{
+	// A refused file keeps the running config; restart-class keys keep their running values (both logged)
+	auto reloaded = reload_server_config_files(game.m_loaded_server_config);
+	if (!reloaded)
+	{
+		hb::logger::error("Config reload refused; the running config is unchanged");
+		return false;
+	}
+	game.m_loaded_server_config = std::move(*reloaded);
+
+	// Capture old limits before applying to detect changes
+	int old_max_level = game.m_max_level;
+	int old_max_stat = game.m_max_stat_value;
+	int old_base_stat = game.m_base_stat_value;
+
+	apply_server_config(game, game.m_loaded_server_config.values);
+
+	// Enforce new limits on existing characters
+	// Base stat change requires full reset (level first if needed, then base, then stat cap)
+	if (game.m_base_stat_value != old_base_stat)
+		hb::server::config::enforce_base_stat_value(game);
+	else if (game.m_max_level < old_max_level)
+		hb::server::config::enforce_max_level(game, game.m_max_level);
+	if (game.m_max_stat_value < old_max_stat)
+		hb::server::config::enforce_max_stat_value(game, game.m_max_stat_value);
+
+	hb::server::config::send_server_config_update(game);
+
+	hb::logger::log("Server config reloaded");
+	return true;
 }
 
 } // namespace hb::server::config

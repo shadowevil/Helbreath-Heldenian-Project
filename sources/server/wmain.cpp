@@ -250,7 +250,7 @@ int main(int argc, char** argv)
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
 
 	G_pGame = new CGame();
-	G_pGame->adopt_server_config(std::move(*boot_config));
+	hb::server::config::adopt_server_config(*G_pGame, std::move(*boot_config));
 	if (!G_pGame->init()) {
 		hb::logger::error("Server initialization failed");
 		hb::server::db::set_world_content(nullptr, {});

@@ -679,6 +679,7 @@ void CMap::setup_no_attack_area()
 		if ((m_no_attack_rect[i].y > 0)) {
 			for(int ix = m_no_attack_rect[i].Left(); ix <= m_no_attack_rect[i].Right(); ix++)
 				for(int iy = m_no_attack_rect[i].Top(); iy <= m_no_attack_rect[i].Bottom(); iy++) {
+					if ((ix < 0) || (ix >= m_size_x) || (iy < 0) || (iy >= m_size_y)) continue;
 					tile = (class CTile*)(m_tile + ix + iy * m_size_x);
 					tile->m_attribute = tile->m_attribute | 0x00000004;
 				}
@@ -828,7 +829,7 @@ int calc_player_num(CGame& game, char map_index, short dX, short dY, char radius
 	int ret;
 	class CTile* tile;
 
-	if ((map_index < 0) || (map_index > MaxMaps)) return 0;
+	if ((map_index < 0) || (map_index >= MaxMaps)) return 0;
 	if (game.m_map_list[map_index] == 0) return 0;
 
 	ret = 0;

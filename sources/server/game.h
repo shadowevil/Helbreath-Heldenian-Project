@@ -265,10 +265,6 @@ public:
 
 
 
-	/// <summary>Takes the config loaded at boot (wmain); init() applies it.</summary>
-	void adopt_server_config(hb::server::config::loaded_server_config loaded);
-	void apply_server_config(const hb::server::config::server_config& cfg);
-	bool reload_server_config();
 
 
 
@@ -310,12 +306,8 @@ public:
 
 	
 	void client_common_handler(int client_h, char* data, std::size_t msg_size);
-	bool get_msg_queue(char * pFrom, char * data, size_t* msg_size, int * index, char * key, std::uint64_t* connection_id);
 	void msg_process();
-	/// <param name="connection_id">The sending client's CClient::m_connection_id for Source::Client, 0 otherwise (HH-0180).</param>
-	bool put_msg_queue(char cFrom, char * data, size_t msg_size, int index, char key, std::uint64_t connection_id = 0);
 	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
-	bool get_is_string_is_number(char * str);
 	/// <summary>Runs the game logic tick; EventLoop calls it directly every 300ms.</summary>
 	/// <tags>game loop, tick, event loop</tags>
 	/// <remarks>Socket polling runs in EventLoop (wmain.cpp), not here, so it never blocks on the sockets.</remarks>

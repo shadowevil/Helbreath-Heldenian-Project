@@ -93,6 +93,7 @@ set(SERVER_SOURCES
     mining_manager.cpp
     notify_sender.cpp
     config_reload.cpp
+    msg_dispatch.cpp
     teleport_handler.cpp
     player_persistence.cpp
     config_distribution.cpp

@@ -646,3 +646,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: aligned text starts where it does at 1x, so no left edge is cut at scaled UIs (HH-0396).
 - Server: position and move-location tables are computed at compile time and constant (HH-0355); map data skips cells outside the map (HH-0394).
 - Client, server: one shared constant for the config and palette page size (HH-0395).
+- Server: message queue and server config functions moved out of game.cpp (HH-0356); no-attack areas, war NPC and flag tiles and the map index are range-tested (HH-0397).

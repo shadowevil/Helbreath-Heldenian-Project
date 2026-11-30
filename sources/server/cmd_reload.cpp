@@ -10,6 +10,7 @@
 #include "config_reload.h"
 #include "formula_files.h"
 #include "config_distribution.h"
+#include "server_config.h"
 
 void CmdReload::execute(CGame* game, const char* args)
 {
@@ -67,7 +68,7 @@ void CmdReload::execute(CGame* game, const char* args)
 
 	if (config)
 	{
-		if (game->reload_server_config())
+		if (hb::server::config::reload_server_config(*game))
 			hb::console::success("Server config reloaded");
 		else
 			hb::console::error("Server config refused; the running config is kept (see the log)");

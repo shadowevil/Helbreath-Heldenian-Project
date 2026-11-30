@@ -21,6 +21,7 @@
 #include "server_command.h"
 #include "player_persistence.h"
 #include "net_constants.h"
+#include "msg_dispatch.h"
 using namespace std;
 
 #include "shared_calculations.h"
@@ -1259,7 +1260,7 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 								sock->send_msg_async(reinterpret_cast<char*>(&resp), sizeof(resp));
 							}
 						}
-						game.put_msg_queue(Source::Client, (char*)data, size, idx, key, connection_id);
+						hb::server::msg_dispatch::put_msg_queue(game, Source::Client, (char*)data, size, idx, key, connection_id);
 					},
 					[connection_id](int idx, int err) {
 						G_errorQueue.push(hb::shared::net::SocketErrorEvent{idx, err, connection_id});
@@ -1558,7 +1559,7 @@ void on_client_login_read(CGame& game, int h)
 
 	data = game._lclients[h]->sock->get_rcv_data_pointer(&msg_size, &key);
 
-	if (game.put_msg_queue(Source::LogServer, data, msg_size, h, key, game._lclients[h]->connection_id) == false) {
+	if (hb::server::msg_dispatch::put_msg_queue(game, Source::LogServer, data, msg_size, h, key, game._lclients[h]->connection_id) == false) {
 		hb::logger::error("Critical error in message queue");
 	}
 }

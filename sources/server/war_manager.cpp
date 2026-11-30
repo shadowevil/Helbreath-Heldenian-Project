@@ -1580,7 +1580,9 @@ bool WarManager::check_heldenian_map(int attacker_h, int map_index, char type)
 			if ((m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index] != 0) && (map_index != -1) && (m_game->m_npc_list[attacker_h]->m_side > 0)) {
 				tX = m_game->m_npc_list[attacker_h]->m_x;
 				tY = m_game->m_npc_list[attacker_h]->m_y;
-				tile = (class CTile*)(m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x);
+				if ((tX < 0) || (tX >= m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x) ||
+					(tY < 0) || (tY >= m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_y)) return 0;
+				tile =(class CTile*)(m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_tile + tX + tY * m_game->m_map_list[m_game->m_npc_list[attacker_h]->m_map_index]->m_size_x);
 				if (tile == 0) return 0;
 				if (tile->m_occupy_status != 0) {
 					if (tile->m_occupy_status < 0) {
@@ -1663,6 +1665,8 @@ void WarManager::remove_occupy_flags(int map_index)
 			if (m_game->m_dynamic_object_manager->m_dynamic_object_list[dynamic_object_index] == 0) {
 				for(int ix = dX - 2; ix <= dX + 2; ix++)
 					for(int iy = dY - 2; iy <= dY + 2; iy++) {
+						if ((ix < 0) || (ix >= m_game->m_map_list[map_index]->m_size_x) ||
+							(iy < 0) || (iy >= m_game->m_map_list[map_index]->m_size_y)) continue;
 						tile = (class CTile*)(m_game->m_map_list[map_index]->m_tile + ix + iy * m_game->m_map_list[map_index]->m_size_x);
 						tile->m_owner = 0;
 					}
