@@ -643,3 +643,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: direction tables are constexpr and the socket poll is declared once (HH-0355).
 - Client: event list and stat value helpers take string_view (HH-0335).
 - Client: settings, socket events, packet sending, number format and window state moved out of CGame to their subsystems (HH-0356).
+- Client: aligned text starts where it does at 1x, so no left edge is cut at scaled UIs (HH-0396).

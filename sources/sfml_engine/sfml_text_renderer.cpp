@@ -792,9 +792,19 @@ void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int hei
     int pixelX = static_cast<int>(drawX + 0.5f);
     int pixelY = static_cast<int>(drawY + 0.5f);
 
+    // The ink starts where it does at 1:1: the size drawn can have another first-glyph bearing, and by the 1:1 one the
+    // ink started up to a px left of its box
+    float draw_x = static_cast<float>(pixelX);
+    const float scale = m_renderer->text_scale();
+    if (std::abs(scale - 1.0f) >= 0.001f)
+    {
+        sfText.setCharacterSize(fitted_size(m_font, logical_size, scale));
+        draw_x += bounds.position.x - sfText.getLocalBounds().position.x / scale;
+    }
+
     sfText.setFillColor(sf::Color(color.r, color.g, color.b));
 
-    draw_bundled(*target, sfText, logical_size, static_cast<float>(pixelX), static_cast<float>(pixelY), output_shift(dx, dy));
+    draw_bundled(*target, sfText, logical_size, draw_x, static_cast<float>(pixelY), output_shift(dx, dy));
 }
 
 void SFMLTextRenderer::begin_batch()
