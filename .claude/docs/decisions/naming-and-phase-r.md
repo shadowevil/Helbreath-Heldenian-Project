@@ -12,7 +12,7 @@
 - d-081 Wire structs: PascalCase struct names, snake_case fields (not Hungarian). Before adding a packet struct.
 - d-089 Text is std::string / std::string_view, never raw char; no C string functions; no shared generic message buffers; no snprintf, memset or ZeroMemory. Before writing or touching any text handling.
 - d-090 CGame and game.cpp are not a catch-all: each function lives in the header and source of its subsystem. Before adding a function to CGame or game.cpp.
-- d-091 A large switch dispatches to small named functions; case bodies hold no inline logic. Before writing or growing a switch.
+- d-091 Long functions and large switches are split into small named functions; case bodies hold no inline logic. Before writing or growing a long function or switch.
 
 ## d-009 Files and folders are snake_case
 
@@ -82,4 +82,5 @@
 - Date: 2026-11-29.
 - Quote: "`game_recv_msg_handler` This function in the client also is an example of large switch statements which should be broken up into smaller well defined functions".
 - Decided: a switch over message ids, types or modes only dispatches: each case calls one small named function (or the switch becomes a lookup table of handlers) in that subsystem's files (d-090). Case bodies do not hold inline logic. Example: client `game_recv_msg_handler` (game.cpp, 316 lines, 14 cases, one case about 190 lines inline, measured 2026-11-29).
+- Refined the same day: "`on_timer` This function could also be broken up into well defined functions so that there is no guess as to what the code is doing". The rule covers any long function, not only switches: a long function becomes a short sequence of calls to named functions, each doing one job its name states. Examples: client `CGame::on_timer` (game.cpp, 72 lines) and server `CGame::on_timer` (game.cpp, 158 lines), measured 2026-11-29.
 - Recorded in: HH-0346.
