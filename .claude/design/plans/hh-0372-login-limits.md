@@ -60,6 +60,7 @@ The reply at the limit: the login screen has no "too many attempts" text. Passwo
 B with action 1, at `AccountLogIn`, so all five requests spend one allowance:
 
 - State: in memory, a bounded map of address -> (allowance, last refill); proposed 4096 entries. An entry at full allowance is dropped; at the cap the entry nearest to full is dropped. A restart clears it. No database change, so `sql_release` is untouched.
+- Cost bound: while the map is full, storing a new address scans it, 38 to 66 us on the game thread at 4096 entries (measured 2026-11-30: 2000 evictions in 77 and 133 ms, two runs, Windows Release). It takes 4096 addresses with a failure outstanding, then one new address per scan.
 - Values: 10 failures, then one per 30 seconds. That leaves about 2,900 guesses a day per address (derived: 86400 / 30 + 10) and lets a player mistype ten times in a row. As constants, not config keys, until an operator needs them.
 - Only a wrong account or password spends it. A database failure must not: `AccountLogIn` returns NoAcc for one, so it needs a result of its own first.
 - The reason byte above, in the same change, so a refused player is told to wait.
