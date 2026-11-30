@@ -45,6 +45,7 @@ bool GameCmdCreateItem::execute(CGame* game, int client_h, const char* args)
 			if (game->m_item_manager->add_client_item_list(client_h, item, &erase_req))
 			{
 				game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				created = amount;
 			}
 			else

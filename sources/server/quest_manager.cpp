@@ -124,7 +124,7 @@ void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 
 int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int* mode, int* reward_type, int* reward_amount, int* contribution, char* target_name, int* target_type, int* target_count, int* pX, int* pY, int* range)
 {
-	int quest, erase_req;
+	int quest, erase_req = 0;
 	CItem* item;
 	uint32_t exp;
 

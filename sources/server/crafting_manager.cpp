@@ -194,6 +194,7 @@ void CraftingManager::req_create_portion_handler(int client_h, char* data, std::
 		if ((m_game->m_item_manager->init_item_attr(item, portion_name))) {
 			if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req)) {
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				switch (ret) {
 				case sock::Event::QueueFull:
 				case sock::Event::SocketError:
@@ -487,6 +488,7 @@ void CraftingManager::req_create_crafting_handler(int client_h, char* data, std:
 			if (m_game->m_item_manager->add_client_item_list(client_h, item, &erase_req))
 			{
 				ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				switch (ret) {
 				case sock::Event::QueueFull:
 				case sock::Event::SocketError:

@@ -487,6 +487,7 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 			item_log(ItemLogAction::get, client_h, 0, item);
 
 			ret = send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+			if (erase_req == 1) delete item;
 			switch (ret) {
 			case sock::Event::QueueFull:
 			case sock::Event::SocketError:
@@ -518,6 +519,7 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 	return 1; // the action pipeline sends the MotionConfirm
 }
 
+/// <summary>Adds an item to the client's bag. Returns false when it does not fit (the caller keeps the item). On true, *del_req is 0 when the bag slot now owns the item, or 1 when a stackable item was merged into an existing stack: the count was added there and the caller must delete the item once it has finished with it.</summary>
 bool ItemManager::add_client_item_list(int client_h, CItem* item, int* del_req)
 {
 
@@ -1108,9 +1110,10 @@ void ItemManager::log_purchase_refusal(int client_h, const char* reason, int ite
 void ItemManager::give_item_handler(int client_h, short item_index, int amount, uint16_t object_id)
 {
 	int ret, erase_req;
+	bool merged_into_stack = false;
 	short owner_h = 0;
 	char owner_type = 0, char_name[hb::shared::limits::NpcNameLen];
-	CItem* item;
+	CItem* item = nullptr;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if (m_game->m_client_list[client_h]->m_is_on_server_change) return;
@@ -1150,6 +1153,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 			if (add_client_item_list(owner_h, item, &erase_req)) {
 				ret = send_item_notify_msg(owner_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				switch (ret) {
 				case sock::Event::QueueFull:
 				case sock::Event::SocketError:
@@ -1228,6 +1232,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 				if (add_client_item_list(owner_h, item, &erase_req)) {
 
 					item_log(ItemLogAction::Give, client_h, owner_h, item);
+					merged_into_stack = (erase_req == 1);
 
 					ret = send_item_notify_msg(owner_h, Notify::ItemObtained, item, 0);
 					switch (ret) {
@@ -1310,6 +1315,7 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 
 		m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
 		m_game->m_client_list[client_h]->m_is_item_equipped[item_index] = false;
+		if (merged_into_stack) delete item;
 
 		m_game->m_client_list[client_h]->m_arrow_index = get_arrow_item_index(client_h);
 	}
@@ -2785,6 +2791,7 @@ void ItemManager::req_sell_item_confirm_handler(int client_h, char item_id, int 
 	if (add_client_item_list(client_h, item_gold, &erase_req)) {
 
 		ret = send_item_notify_msg(client_h, Notify::ItemObtained, item_gold, 0);
+		if (erase_req == 1) delete item_gold;
 
 		m_game->calc_total_weight(client_h);
 
@@ -3623,6 +3630,7 @@ void ItemManager::get_hero_mantle_handler(int client_h, int item_id)
 				item->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
 
 				ret = send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 
 				m_game->calc_total_weight(client_h);
 
@@ -4012,6 +4020,7 @@ bool ItemManager::add_item(int client_h, CItem* item, char mode)
 
 	if (add_client_item_list(client_h, item, &erase_req)) {
 		ret = send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+		if (erase_req == 1) delete item;
 
 		return true;
 	}
@@ -4278,8 +4287,10 @@ void ItemManager::build_item_handler(int client_h, char* data, std::size_t msg_s
 
 				hb::logger::log("Custom-Item({}) Value({}) Life({}/{})", item->m_name, item->m_instance.special_effect_value2, item->m_instance.cur_durability, item->m_durability);
 
+				const int purity = item->m_instance.special_effect_value2;
+				const int built_item_type = item->m_item_type;
 				add_item(client_h, item, 0);
-				m_game->send_notify_msg(0, client_h, Notify::BuildItemSuccess, item->m_instance.special_effect_value2, item->m_item_type, 0, 0); // Integer
+				m_game->send_notify_msg(0, client_h, Notify::BuildItemSuccess, purity, built_item_type, 0, 0);
 
 				for (x = 0; x < 6; x++)
 					if (element_item_id[x] != -1) {
@@ -5001,6 +5012,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 		item->m_instance.item_color = slate_colour;
 		if (add_client_item_list(client_h, item, &erase_req)) {
 			ret = send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+			if (erase_req == 1) delete item;
 			switch (ret) {
 			case sock::Event::QueueFull:
 			case sock::Event::SocketError:

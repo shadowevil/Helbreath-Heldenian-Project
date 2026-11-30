@@ -366,6 +366,7 @@ void LootManager::get_reward_money_handler(int client_h)
 		m_game->m_client_list[client_h]->m_reward_gold = reward_gold_left;
 
 		ret = m_game->m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+		if (erase_req == 1) delete item;
 
 		switch (ret) {
 		case sock::Event::QueueFull:

@@ -2366,6 +2366,11 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 				m_game->m_item_manager->item_log(ItemLogAction::get, c.client_h, (int)-1, c.item);
 
 				c.ret = m_game->m_item_manager->send_item_notify_msg(c.client_h, Notify::ItemObtained, c.item, 0);
+				if (c.erase_req == 1)
+				{
+					delete c.item;
+					c.item = nullptr;
+				}
 
 				switch (c.ret) {
 				case sock::Event::QueueFull:

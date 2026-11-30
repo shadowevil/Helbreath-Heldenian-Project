@@ -6119,6 +6119,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 			if (m_item_manager->add_client_item_list(client_h, item, &erase_req))
 			{
 				m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+				if (erase_req == 1) delete item;
 				created++;
 			}
 			else
@@ -9834,6 +9835,7 @@ void CGame::check_special_event(int client_h)
 				item->m_instance.touch_effect_value2 = m_client_list[client_h]->m_char_id_num2;
 				item->m_instance.touch_effect_value3 = m_client_list[client_h]->m_char_id_num3;
 				item->m_instance.item_color = 14;
+				if (erase_req == 1) delete item;
 
 				m_client_list[client_h]->m_special_event_id = 0;
 			}
@@ -12473,6 +12475,7 @@ void CGame::get_angel_handler(int client_h, char* data, size_t msg_size)
 			hb::logger::log<log_channel::events>("get Angel : Char({}) Player-Majestic-Points({}) Angel Obtained(ID:{})", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_gizon_item_upgrade_left, item_id);
 
 			ret = m_item_manager->send_item_notify_msg(client_h, Notify::ItemObtained, item, 0);
+			if (erase_req == 1) delete item;
 
 			calc_total_weight(client_h);
 
