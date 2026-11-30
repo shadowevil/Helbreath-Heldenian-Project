@@ -1,0 +1,25 @@
+{
+  "id": "HH-0390",
+  "summary": "Bank slots 128 and up cannot be withdrawn",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:44:13Z",
+  "updated": "2026-11-30T07:44:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0389"
+    ]
+  },
+  "body": "The server stores the requested slot in a char (server/item_manager.cpp:1494, as of 2026-11-30) and returns without a reply when it is negative; PacketResponseRetrieveItem.bank_index is int8_t, while the default cap is 200 and the capacity 1000 (HH-0389 editor, by reading). So an item in slot 128 or higher cannot be taken out. Slots past 255 need a wider request field, so a protocol bump.\n\n**Done when:** every slot up to the cap can be withdrawn; built on both platforms, reviewed, seen live. Whether to widen past 255 (protocol bump) is the user's decision: ask before bumping.\n"
+}
