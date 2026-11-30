@@ -3242,20 +3242,20 @@ void ItemManager::calc_total_item_effect(int client_h, int equip_item_id, bool n
 					m_game->m_client_list[client_h]->m_hit_ratio += m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value2;
 					break;
 
-				case 13: // Magin Ruby		Characters Hp recovery rate(% applied) added by the purity formula.
+				case 13: // Magic Ruby		Characters Hp recovery rate(% applied) added by the purity formula.
 					m_game->m_client_list[client_h]->m_add_hp += (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 5);
 					break;
 
-				case 14: // Magin Diamond	Attack probability(physical&magic) added by the purity formula.
+				case 14: // Magic Diamond	Attack probability(physical&magic) added by the purity formula.
 					m_game->m_client_list[client_h]->m_add_attack_ratio += (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 5);
 					break;
 
-				case 15: // Magin Emerald	Magical damage decreased(% applied) by the purity formula.	
+				case 15: // Magic Emerald	Magical damage decreased(% applied) by the purity formula.	
 					m_game->m_client_list[client_h]->m_add_abs_magical_defense += (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 10);
 					if (m_game->m_client_list[client_h]->m_add_abs_magical_defense > 80) m_game->m_client_list[client_h]->m_add_abs_magical_defense = 80;
 					break;
 
-				case 30: // Magin Sapphire	Phisical damage decreased(% applied) by the purity formula.	
+				case 30: // Magic Sapphire	Phisical damage decreased(% applied) by the purity formula.	
 					temp = (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.special_effect_value2 / 10);
 					m_game->m_client_list[client_h]->m_damage_absorption_armor[to_int(EquipPos::Head)] += temp;
 					m_game->m_client_list[client_h]->m_damage_absorption_armor[to_int(EquipPos::Body)] += temp;
@@ -5329,6 +5329,42 @@ void ItemManager::reload_item_configs()
 	hb::logger::log("Item configs reloaded successfully");
 }
 
+/// <summary>True when a Merien stone may upgrade this item on the given route (5 shields, 6 armor): not the Strong prefix and not one of the ids the upgrade refuses. Shared by the upgrade handler and the character load.</summary>
+/// <tags>item upgrade, merien, durability</tags>
+bool ItemManager::is_merien_upgradable(const CItem& item, int route)
+{
+	if (item.m_instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Strong)) return false;
+	switch (route) {
+	case 5:
+		return item.m_id_num != 620;
+	case 6:
+		switch (item.m_id_num) {
+		case 621: case 622:
+		case 700: case 701: case 702: case 704: case 706: case 707: case 708:
+		case 710: case 711: case 712: case 713:
+		case 724: case 725: case 726: case 728: case 729: case 730: case 731:
+			return false;
+		default:
+			return true;
+		}
+	default:
+		return false;
+	}
+}
+
+/// <summary>The Merien durability route an item takes in the upgrade handler: 5 for shields, 6 for armor, 0 when Merien gives it no durability bonus (other kinds, or an item the upgrade refuses).</summary>
+/// <tags>item upgrade, merien, durability</tags>
+int ItemManager::merien_durability_route(const CItem& item)
+{
+	int route = 0;
+	if (item.get_item_sub_type() == hb::shared::item::item_sub_type::accessory) return 0;
+	if (item.get_weapon_class() == hb::shared::item::weapon_class::bow) return 0;
+	if (item.get_weapon_class() == hb::shared::item::weapon_class::wand) return 0;
+	if (item.get_equip_pos() == EquipPos::LeftHand) route = 5;
+	else if (item.get_item_sub_type() == hb::shared::item::item_sub_type::armor) route = 6;
+	return (route != 0 && is_merien_upgradable(item, route)) ? route : 0;
+}
+
 void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 {
 	int item_x, item_y, so_m, so_x, som_h, sox_h, value; // v2.172
@@ -5691,15 +5727,9 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		break;
 
 	case 5:
-		if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Strong)) {
-				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-				return;
-		}
-		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
-		case 620:
+		if (!is_merien_upgradable(*m_game->m_client_list[client_h]->m_item_list[item_index], 5)) {
 			m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
 			return;
-		default: break;
 		}
 
 		so_x = so_m = 0;
@@ -5721,8 +5751,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			}
 
 			value++;
-			if (value > 10)
-				value = 10;
+			if (value > merien_max_level)
+				value = merien_max_level;
 			else {
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
 
@@ -5751,36 +5781,11 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 		break;
 
 	case 6: // armors upgrade
-		switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
-		case 621:
-		case 622:
-
-		case 700:
-		case 701:
-		case 702:
-		case 704:
-		case 706:
-		case 707:
-		case 708:
-		case 710:
-		case 711:
-		case 712:
-		case 713:
-		case 724:
-		case 725:
-		case 726:
-		case 728:
-		case 729:
-		case 730:
-		case 731:
+		if (!is_merien_upgradable(*m_game->m_client_list[client_h]->m_item_list[item_index], 6)) {
 			m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
 			return;
-
-		default:
-			if (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type == static_cast<uint8_t>(hb::shared::item::AttributePrefixType::Strong)) {
-					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
-					return;
-			}
+		}
+		{
 			so_x = so_m = 0;
 			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
 				if (m_game->m_client_list[client_h]->m_item_list[i] != 0) {
@@ -5798,8 +5803,8 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					return;
 				}
 				value++;
-				if (value > 10)
-					value = 10;
+				if (value > merien_max_level)
+					value = merien_max_level;
 				else {
 					m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
 	

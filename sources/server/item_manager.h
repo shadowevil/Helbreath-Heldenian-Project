@@ -30,6 +30,9 @@ public:
 	void reload_item_configs();
 
 	void adjust_rare_item_value(CItem* item);
+	static bool is_merien_upgradable(const CItem& item, int route);
+	static int merien_durability_route(const CItem& item);
+	static constexpr int merien_max_level = 10;
 	bool generate_item_attributes(CItem* item);
 	int roll_attribute_value(int min_val, int max_val);
 

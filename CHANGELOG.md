@@ -590,3 +590,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Item prices follow the original game: 190 items take their original price and fish sell at their original values; the 157 items only 3.82 has take their 3.82 price (HH-0315, HH-0326).
 - Fish points that were not on water in Elvine and Aresden are removed (HH-0316).
 - The Magin gem recipes are named Magic (HH-0309).
+- Shields and armour upgraded with the Merien stone keep their extra durability after a relog (HH-0310).

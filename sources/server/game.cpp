@@ -3872,6 +3872,24 @@ void CGame::check_client_response_time()
 	}
 }
 
+/// <summary>Re-applies the Merien stone durability bonus to a loaded non-custom shield or armor, on top of the durability the item already has (config max plus any prefix bonus, as it was when the upgrade ran): one +15% step per upgrade level (enchant_bonus, capped at the upgrade's maximum), each truncated to a short exactly as ItemManager::request_item_upgrade_handler compounds it in-session, and the result clamped to a short. The final max is stored in special_effect_value1, as the upgrade does. Items the upgrade refuses, other kinds, and level 0 are left alone (HH-0310).</summary>
+/// <tags>item load, durability, merien upgrade</tags>
+static void restore_merien_upgrade_durability(CItem& item)
+{
+	if (item.m_instance.custom_made) return;
+	const int level = (std::min)(static_cast<int>(item.m_instance.enchant_bonus), ItemManager::merien_max_level);
+	if (level <= 0) return;
+	if (ItemManager::merien_durability_route(item) == 0) return;
+
+	for (int step = 0; step < level; step++)
+	{
+		const double current = static_cast<double>(item.m_durability);
+		const double next = current + 0.15f * current;
+		item.m_durability = (next >= 32767.0) ? 32767 : static_cast<short>(next);
+	}
+	item.m_instance.special_effect_value1 = static_cast<short>(item.m_durability);
+}
+
 /// <summary>Sets a loaded custom-made item's max durability: the stored special_effect_value1 when it is above 0, otherwise the config max raised by its purity (special_effect_value2 percent, minimum 1), which is then stored in special_effect_value1. Other items are left alone.</summary>
 /// <tags>item load, durability, custom made</tags>
 static void restore_loaded_item_durability(CItem& item)
@@ -4059,6 +4077,7 @@ bool CGame::load_player_data_from_db(int client_h)
 
 		restore_loaded_item_durability(*m_client_list[client_h]->m_item_list[item.slot]);
 		m_item_manager->adjust_rare_item_value(m_client_list[client_h]->m_item_list[item.slot]);
+		restore_merien_upgrade_durability(*m_client_list[client_h]->m_item_list[item.slot]);
 		if (m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability > m_client_list[client_h]->m_item_list[item.slot]->m_durability) {
 			m_client_list[client_h]->m_item_list[item.slot]->m_instance.cur_durability = m_client_list[client_h]->m_item_list[item.slot]->m_durability;
 		}
@@ -4095,6 +4114,7 @@ bool CGame::load_player_data_from_db(int client_h)
 		m_client_list[client_h]->m_item_in_bank_list[item.slot]->load_attributes_from(item);
 		restore_loaded_item_durability(*m_client_list[client_h]->m_item_in_bank_list[item.slot]);
 		m_item_manager->adjust_rare_item_value(m_client_list[client_h]->m_item_in_bank_list[item.slot]);
+		restore_merien_upgrade_durability(*m_client_list[client_h]->m_item_in_bank_list[item.slot]);
 		if (m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability > m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability) {
 			m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_instance.cur_durability = m_client_list[client_h]->m_item_in_bank_list[item.slot]->m_durability;
 		}
