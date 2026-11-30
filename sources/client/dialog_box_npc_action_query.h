@@ -4,14 +4,13 @@
 #include <string>
 #include <string_view>
 
-class CItem;
-
 class DialogBox_NpcActionQuery : public IDialogBox
 {
 public:
 	DialogBox_NpcActionQuery(CGame* game);
 	~DialogBox_NpcActionQuery() override = default;
 
+	void on_update() override;
 	void on_draw() override;
 	bool on_click() override;
 
@@ -33,6 +32,9 @@ private:
 
 	void draw_highlighted_text(short sX, short sY, std::string_view text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2);
 
+	/// <summary>True when the menu is about an inventory item and its slot holds none.</summary>
+	/// <tags>npc menu, item slot</tags>
+	bool item_slot_emptied() const;
 	/// <summary>True when the mouse is inside the rectangle, in px from the dialog's corner, edges not included.</summary>
 	/// <tags>npc menu, hit test</tags>
 	bool mouse_on_link(int left, int right, int top, int bottom) const;
@@ -56,10 +58,10 @@ private:
 	void send_give_item(uint16_t command);
 	/// <summary>Sends the give or exchange request when the target is within 4 tiles, else shows too_far; closes the dialog.</summary>
 	/// <tags>give item, exchange, request</tags>
-	void give_to_player(CItem* cfg, uint16_t command, std::string_view too_far);
-	void sell_item(CItem* cfg);
-	void repair_item(CItem* cfg);
-	void deposit_item(CItem* cfg);
+	void give_to_player(bool known_item, uint16_t command, std::string_view too_far);
+	void sell_item(bool known_item);
+	void repair_item(bool known_item);
+	void deposit_item(bool known_item);
 
 public:
 	enum class mode : uint8_t

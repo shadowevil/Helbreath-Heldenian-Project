@@ -176,8 +176,29 @@ void DialogBox_NpcActionQuery::DrawMode6_Gail(short sX, short sY)
 	put_string(sX + 33 - 1, sY + 23 - 1, "Heldenian staff officer", hb::client::dialog_text::role::value);
 }
 
+bool DialogBox_NpcActionQuery::item_slot_emptied() const
+{
+	switch (m_mode)
+	{
+	case mode::give_to_player:
+	case mode::sell_to_shop:
+	case mode::deposit_to_warehouse:
+		return m_item_index < 0 || m_item_index >= hb::shared::limits::MaxItems || player().m_item_list[m_item_index] == nullptr;
+	default:
+		return false;
+	}
+}
+
+void DialogBox_NpcActionQuery::on_update()
+{
+	if (item_slot_emptied())
+		disable_this_dialog();
+}
+
 void DialogBox_NpcActionQuery::on_draw()
 {
+	// on_update closes the menu; closing it here would change the order the manager is drawing in
+	if (item_slot_emptied()) return;
 	if (!hb::client::ensure_config_loaded(m_game, ConfigCacheType::Items)) return;
 	short sX = m_x;
 	short sY = m_y;
@@ -197,6 +218,12 @@ bool DialogBox_NpcActionQuery::on_click()
 {
 	if (m_game->get_dialog_box_manager().is_enabled(DialogBoxId::Exchange) == true) {
 		add_event_list(BITEMDROP_SKILLDIALOG1, 10);
+		return true;
+	}
+
+	if (item_slot_emptied())
+	{
+		disable_this_dialog();
 		return true;
 	}
 
@@ -242,15 +269,15 @@ bool DialogBox_NpcActionQuery::click_npc_menu()
 
 bool DialogBox_NpcActionQuery::click_give_to_player()
 {
-	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
+	const bool known_item = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num) != nullptr;
 	if (mouse_on_link(25, 100, 55, 70))
 	{
-		give_to_player(cfg, CommonType::GiveItemToChar, DLGBOX_CLICK_NPCACTION_QUERY7);
+		give_to_player(known_item, CommonType::GiveItemToChar, DLGBOX_CLICK_NPCACTION_QUERY7);
 		return true;
 	}
-	else if (mouse_on_link(155, 210, 55, 70))
+	if (mouse_on_link(155, 210, 55, 70))
 	{
-		give_to_player(cfg, CommonType::ExchangeItemToChar, DLGBOX_CLICK_NPCACTION_QUERY8);
+		give_to_player(known_item, CommonType::ExchangeItemToChar, DLGBOX_CLICK_NPCACTION_QUERY8);
 		return true;
 	}
 
@@ -259,17 +286,17 @@ bool DialogBox_NpcActionQuery::click_give_to_player()
 
 bool DialogBox_NpcActionQuery::click_sell_to_shop()
 {
-	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
+	const bool known_item = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num) != nullptr;
 	if (mouse_on_link(25, 100, 55, 70))
 	{
-		sell_item(cfg);
+		sell_item(known_item);
 		return true;
 	}
-	else if (mouse_on_link(125, 180, 55, 70))
+	if (mouse_on_link(125, 180, 55, 70))
 	{
 		if (m_action_type == 1)
 		{
-			repair_item(cfg);
+			repair_item(known_item);
 			return true;
 		}
 	}
@@ -279,10 +306,10 @@ bool DialogBox_NpcActionQuery::click_sell_to_shop()
 
 bool DialogBox_NpcActionQuery::click_deposit_to_warehouse()
 {
-	CItem* cfg = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num);
+	const bool known_item = hb::client::get_item_config(m_game, player().m_item_list[m_item_index]->m_id_num) != nullptr;
 	if (mouse_on_link(25, 105, 55, 70))
 	{
-		deposit_item(cfg);
+		deposit_item(known_item);
 		return true;
 	}
 
@@ -354,17 +381,15 @@ void DialogBox_NpcActionQuery::open_shop()
 {
 	// The shop it opens buys from this NPC, so it needs the object id.
 	m_game->get_dialog_box_manager().m_give_item.object_id = m_object_id;
-	enable_dialog_box((DialogBoxId::Type)m_item_index, m_owner_type, 0, 0);
+	enable_dialog_box(static_cast<DialogBoxId::Type>(m_item_index), m_owner_type, 0, 0);
 	disable_this_dialog();
 }
 
 void DialogBox_NpcActionQuery::talk_to(std::string_view message)
 {
-	{
-		auto pkt = hb::net::make_common_request<hb::net::PacketRequestTalkToNpc>(CommonType::TalkToNpc);
-		pkt.npc_object_id = static_cast<uint16_t>(m_object_id);
-		send_game_packet(pkt);
-	}
+	auto pkt = hb::net::make_common_request<hb::net::PacketRequestTalkToNpc>(CommonType::TalkToNpc);
+	pkt.npc_object_id = static_cast<uint16_t>(m_object_id);
+	send_game_packet(pkt);
 	add_event_list(message, 10);
 }
 
@@ -398,19 +423,22 @@ void DialogBox_NpcActionQuery::send_give_item(uint16_t command)
 	send_game_packet(pkt);
 }
 
-void DialogBox_NpcActionQuery::give_to_player(CItem* cfg, uint16_t command, std::string_view too_far)
+void DialogBox_NpcActionQuery::give_to_player(bool known_item, uint16_t command, std::string_view too_far)
 {
 	int absX = abs(m_target_x - player().m_player_x);
 	int absY = abs(m_target_y - player().m_player_y);
-	if ((absX <= 4) && (absY <= 4) && cfg)
+	if ((absX <= 4) && (absY <= 4) && known_item)
 	{
 		send_give_item(command);
 	}
-	else add_event_list(too_far, 10);
+	else
+	{
+		add_event_list(too_far, 10);
+	}
 	disable_this_dialog();
 }
 
-void DialogBox_NpcActionQuery::sell_item(CItem* cfg)
+void DialogBox_NpcActionQuery::sell_item(bool known_item)
 {
 	if (player().m_item_list[m_item_index]->m_id_num == ItemId::Gold)
 	{
@@ -418,7 +446,7 @@ void DialogBox_NpcActionQuery::sell_item(CItem* cfg)
 		disable_this_dialog();
 		return;
 	}
-	if (cfg)
+	if (known_item)
 	{
 		auto pkt = hb::net::make_common_request<hb::net::PacketRequestSellQuote>(CommonType::ReqSellItem);
 		pkt.item_index = static_cast<uint8_t>(m_item_index);
@@ -429,9 +457,9 @@ void DialogBox_NpcActionQuery::sell_item(CItem* cfg)
 	disable_this_dialog();
 }
 
-void DialogBox_NpcActionQuery::repair_item(CItem* cfg)
+void DialogBox_NpcActionQuery::repair_item(bool known_item)
 {
-	if (cfg)
+	if (known_item)
 	{
 		auto pkt = hb::net::make_common_request<hb::net::PacketRequestRepairQuote>(CommonType::ReqRepairItem);
 		pkt.item_index = static_cast<uint8_t>(m_item_index);
@@ -441,7 +469,7 @@ void DialogBox_NpcActionQuery::repair_item(CItem* cfg)
 	disable_this_dialog();
 }
 
-void DialogBox_NpcActionQuery::deposit_item(CItem* cfg)
+void DialogBox_NpcActionQuery::deposit_item(bool known_item)
 {
 	int absX = abs(m_target_x - player().m_player_x);
 	int absY = abs(m_target_y - player().m_player_y);
@@ -451,12 +479,15 @@ void DialogBox_NpcActionQuery::deposit_item(CItem* cfg)
 		{
 			add_event_list(DLGBOX_CLICK_NPCACTION_QUERY9, 10);
 		}
-		else if (cfg)
+		else if (known_item)
 		{
 			send_give_item(CommonType::GiveItemToChar);
 		}
 	}
-	else add_event_list(DLGBOX_CLICK_NPCACTION_QUERY7, 10);
+	else
+	{
+		add_event_list(DLGBOX_CLICK_NPCACTION_QUERY7, 10);
+	}
 	disable_this_dialog();
 }
 
