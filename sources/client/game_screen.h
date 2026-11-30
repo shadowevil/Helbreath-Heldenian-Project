@@ -131,7 +131,7 @@ protected:
     /// <remarks>HH-0088. The lines are baked sprites (the copyright sign needs UTF-8, which the text path does not read); CGame owns them.</remarks>
     void draw_copyright(bool show_company = true);
 
-    void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
+    void add_event_list(std::string_view txt, char color = 0, bool dup_allow = true);
 
     /// <summary>Requests a transition to a new screen by delegating to GameModeManager::set_screen&lt;T&gt;().</summary>
     /// <tags>screen transition</tags>

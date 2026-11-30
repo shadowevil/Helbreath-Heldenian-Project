@@ -24,14 +24,14 @@ void DialogBox_LevelUpSetting::draw_stat_row(short sX, short sY, int y_offset, c
 	std::string txt;
 	uint32_t time = m_game->m_cur_time;
 
-	put_string(sX + 24, sY + y_offset, (char*)label, hb::client::dialog_text::role::value);
+	put_string(sX + 24, sY + y_offset, label, hb::client::dialog_text::role::value);
 
 	txt = std::format("{}", current_stat);
-	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), hb::client::dialog_text::role::label);
+	draw_stat_value(sX, sY, stat_box::current, y_offset, txt, hb::client::dialog_text::role::label);
 
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
-	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
+	draw_stat_value(sX, sY, stat_box::next, y_offset, txt,
 		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
 	// + arrow highlight (the lit kit button over the table's unlit one)
@@ -60,7 +60,7 @@ void DialogBox_LevelUpSetting::on_draw()
 
 	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING3, hb::client::dialog_text::role::value);
 	txt = std::format("{}", player().m_lu_point);
-	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(),
+	draw_stat_value(sX, sY, stat_box::points, 102, txt,
 		player().m_lu_point > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	// draw stat rows — can_increase checks base + pending against max

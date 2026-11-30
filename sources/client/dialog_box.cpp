@@ -490,7 +490,7 @@ namespace hb::client::dialog_frame
 	};
 }
 
-void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, const char* text,
+void IDialogBox::draw_stat_value(int x, int y, stat_box::type box, int text_y, std::string_view text,
 	hb::client::dialog_text::role::type role)
 {
 	constexpr int text_pad = 3;
@@ -732,7 +732,7 @@ void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view str
 	draw_aligned(x1, x2, iY, string, style);
 }
 
-void IDialogBox::add_event_list(const char* txt, char color, bool dup_allow)
+void IDialogBox::add_event_list(std::string_view txt, char color, bool dup_allow)
 {
 	event_list_manager::get().add_event(txt, color, dup_allow);
 }

@@ -18,7 +18,7 @@ void event_list_manager::set_game(CGame* game)
 	m_game = game;
 }
 
-void event_list_manager::add_event(const char* txt, char color, bool dup_allow)
+void event_list_manager::add_event(std::string_view txt, char color, bool dup_allow)
 {
 	int i;
 	if ((dup_allow == false) && (m_events[5].txt == txt)) return;
@@ -48,7 +48,7 @@ void event_list_manager::add_event(const char* txt, char color, bool dup_allow)
 	}
 }
 
-void event_list_manager::add_event_top(const char* txt, char color)
+void event_list_manager::add_event_top(std::string_view txt, char color)
 {
 	for (int i = 1; i < 6; i++)
 	{
@@ -75,25 +75,25 @@ void event_list_manager::show_events(uint32_t time)
 		{
 			switch (m_events[i].color) {
 			case 0:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite));
 				break;
 			case 1:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::ChatEventGreen));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::ChatEventGreen));
 				break;
 			case 2:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat));
 				break;
 			case 3:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat));
 				break;
 			case 4:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat));
 				break;
 			case hb::shared::owner::Slime:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat));
 				break;
 			case hb::shared::owner::Howard:
-				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, 10 + i * 15, m_events[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat));
 				break;
 			}
 		}
@@ -103,25 +103,25 @@ void event_list_manager::show_events(uint32_t time)
 		{
 			switch (m_events2[i].color) {
 			case 0:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UINearWhite));
 				break;
 			case 1:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::ChatEventGreen));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::ChatEventGreen));
 				break;
 			case 2:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIWorldChat));
 				break;
 			case 3:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIFactionChat));
 				break;
 			case 4:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIPartyChat));
 				break;
 			case hb::shared::owner::Slime:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UIGameMasterChat));
 				break;
 			case hb::shared::owner::Howard:
-				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt.c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat));
+				hb::shared::text::draw_text(GameFont::Default, text_x, baseY + i * 15, m_events2[i].txt, hb::shared::text::TextStyle::with_shadow(GameColors::UINormalChat));
 				break;
 			}
 		}

@@ -27,10 +27,10 @@ DialogBox_NpcActionQuery::DialogBox_NpcActionQuery(CGame* game)
 void DialogBox_NpcActionQuery::draw_highlighted_text(short sX, short sY, const char* text, short mouse_x, short mouse_y, short hitX1, short hitX2, short hitY1, short hitY2)
 {
 	if ((mouse_x > hitX1) && (mouse_x < hitX2) && (mouse_y > hitY1) && (mouse_y < hitY2)) {
-		put_string(sX, sY, (char*)text, hb::client::dialog_text::role::button_hover);
+		put_string(sX, sY, text, hb::client::dialog_text::role::button_hover);
 	}
 	else {
-		put_string(sX, sY, (char*)text, hb::client::dialog_text::role::button);
+		put_string(sX, sY, text, hb::client::dialog_text::role::button);
 	}
 }
 

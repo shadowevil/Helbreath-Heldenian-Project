@@ -33,14 +33,14 @@ void DialogBox_ChangeStatsMajestic::draw_stat_row(short sX, short sY, int y_offs
 {
 	std::string txt;
 
-	put_string(sX + 24, sY + y_offset, (char*)label, hb::client::dialog_text::role::value);
+	put_string(sX + 24, sY + y_offset, label, hb::client::dialog_text::role::value);
 
 	txt = std::format("{}", current_stat);
-	draw_stat_value(sX, sY, stat_box::current, y_offset, txt.c_str(), hb::client::dialog_text::role::label);
+	draw_stat_value(sX, sY, stat_box::current, y_offset, txt, hb::client::dialog_text::role::label);
 
 	int new_stat = current_stat + pending_change;
 	txt = std::format("{}", new_stat);
-	draw_stat_value(sX, sY, stat_box::next, y_offset, txt.c_str(),
+	draw_stat_value(sX, sY, stat_box::next, y_offset, txt,
 		new_stat != current_stat ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::label);
 
 	if ((mouse_x >= sX + 195) && (mouse_x <= sX + 205) && (mouse_y >= sY + arrow_y_offset) && (mouse_y <= sY + arrow_y_offset + 6) && can_undo)
@@ -70,7 +70,7 @@ void DialogBox_ChangeStatsMajestic::on_draw()
 
 	put_string(sX + 20, sY + 85, DRAW_DIALOGBOX_LEVELUP_SETTING16, hb::client::dialog_text::role::value);
 	txt = std::format("{}", remaining);
-	draw_stat_value(sX, sY, stat_box::points, 102, txt.c_str(), remaining > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
+	draw_stat_value(sX, sY, stat_box::points, 102, txt, remaining > 0 ? hb::client::dialog_text::role::positive : hb::client::dialog_text::role::value);
 
 	bool can_afford = (remaining > 0);
 

@@ -69,7 +69,7 @@ void IGameScreen::draw_copyright(bool show_company)
 
 
 
-void IGameScreen::add_event_list(const char* txt, char color, bool dup_allow)
+void IGameScreen::add_event_list(std::string_view txt, char color, bool dup_allow)
 {
     event_list_manager::get().add_event(txt, color, dup_allow);
 }

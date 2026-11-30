@@ -234,7 +234,7 @@ protected:
 	/// in the default font. A value too long for the box widens it, never past the neighbours. The dialog is at
 	/// (x, y) and text_y is relative to it.</summary>
 	/// <tags>level up, majestic, stat table, value box</tags>
-	void draw_stat_value(int x, int y, stat_box::type box, int text_y, const char* text,
+	void draw_stat_value(int x, int y, stat_box::type box, int text_y, std::string_view text,
 		hb::client::dialog_text::role::type role);
 	/// <summary>Draws a tall dialog's scrollbar at the original 274 px thumb travel: the kit groove and thumb at
 	/// pos (0..1, clamped).</summary>
@@ -323,7 +323,7 @@ protected:
 	/// short of the clip's right edge by the ink overhang (faux bold, shadow). right &lt;= left when none does.</summary>
 	/// <tags>scissor, clip rect, dialog text</tags>
 	std::pair<int, int> visible_span(int x1, int x2) const;
-	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
+	void add_event_list(std::string_view txt, char color = 0, bool dup_allow = true);
 	bool send_game_packet_impl(const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
 
 	template<typename PacketT>
