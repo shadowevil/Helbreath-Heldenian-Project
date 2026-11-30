@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:51:33Z",
-  "updated": "2026-11-30T19:05:01Z",
+  "updated": "2026-11-30T19:23:04Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0506"
     ]
   },
-  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n",
+  "body": "d-106 (user, 2026-11-30): \"Invalid is not a consumption\". Known besides the dyes (by reading, 2026-11-30): the default of deplete_dest_type_item_use_effect returns true for an effect it does not know; tickets and scrolls used up before a refused teleport (item_manager.cpp:2117, HH-0506).\n\n**Done when:** every item-use path that depletes is listed with the uses that do nothing, each compared with 2.20 and 3.82, and fixed or given its reason; built on both platforms, reviewed.\n\n**Review, 2026-11-30: PASS** (64ec06d5); lows for the next edit: a dead return true after the aimed switch, an extra blank line. The use_item_handler part waits for the user.\n",
   "comments": [
     {
       "author": "server",
