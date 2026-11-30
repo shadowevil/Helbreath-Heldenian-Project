@@ -1,0 +1,25 @@
+{
+  "id": "HH-0329",
+  "summary": "Remove the CMsg classes (client chat/text lines, server notice messages)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    2,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:12:12Z",
+  "updated": "2026-11-30T01:12:21Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0330",
+      "HH-0331"
+    ]
+  },
+  "body": "User request, 2026-11-29: \"We also need to remove the CMsg class\". There are two unrelated classes named CMsg, both legacy C-style holders of a new[]-owned char buffer:\n\n| Side | File | Uses (measured) | Role |\n|---|---|---|---|\n| server | network_msg.h/.cpp | game.cpp 1 type use; m_notice_msg_list in game.h:638, game.cpp ~330, 658, 723, 8400, 9294-9339 | notice messages read from a file and sent to players |\n| client | chat_msg.h | 235 total, 207 in game.cpp | chat lines (type, time, x, y, object id) and the Text dialog line lists m_msg_text_list, m_msg_text_list2, m_game_msg_list |\n\n**Done when:** no CMsg class remains on either side, its uses are std::string-based types with standard ownership, both platforms build, and behaviour is unchanged (chat, chat history, Text dialog, crusade and notice texts checked live).\n\nSource: user, 2026-11-29.\n"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0328",
+  "summary": "Clip the remaining 25 dialogs to their content area (d-082 phase 2)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:03:28Z",
+  "updated": "2026-11-30T01:03:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0323"
+    ]
+  },
+  "body": "Phase 2 of HH-0323 (d-082): the 25 dialogs whose content is not one tall or notice inset are not clipped yet. Each needs its content rect decided, a clip_content call and a frame_layer around its out-of-area parts. Known spills (phase 1 sweep, 2026-11-29, by grep): Magic boxes 3-256 vs panel 15-240; MagicShop text at x 241 vs panel 16-288; Manufacture text at y 340 vs panel bottom 363; ItemCreator search bar above the panel, dropdown overlay. Not read in full: TesterMenu, Character, ChatHistory, Exchange, SysMenu, DebugMenu (own kit frames, several insets); Commander, Constructor, Soldier (crusade frame, map below the status inset); ConfirmExchange, Fishing, ItemDrop, ItemDropAmount, Resurrect, NpcActionQuery (gold-box frames, no inset); Inventory, Slates, Map, GuideMap, HudPanel, StatusOverlay (sprite frames, mouse tooltips). Also from the review: minimap.cpp ~124-131 replaces the clip instead of intersecting it, so a minimap inside a converted dialog escapes its content clip; panel_kit.cpp clipped_text ignores the open-edge rule.\n\n**Done when:** every dialog draws its content under its content clip (or is shown to need none), the Debug clip warning is silent across a full UI pass, and a visual check finds no spill.\n\nSource: HH-0323 phase 1 report and review, 2026-11-29.\n"
+}

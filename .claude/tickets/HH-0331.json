@@ -1,0 +1,24 @@
+{
+  "id": "HH-0331",
+  "summary": "Remove client CMsg: chat and text lines as std::string",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:12:21Z",
+  "updated": "2026-11-30T01:12:21Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0329"
+    ]
+  },
+  "body": "Client half of HH-0329: replace class CMsg (client chat_msg.h) in chat_manager, dialog_box_chat_history, game.cpp (207 uses), game.h, quest_manager, screen_on_game(.h, _hotkeys) with a std::string-based type; the Text dialog line lists may become plain strings.\n\n**Done when:** no client CMsg remains, both client builds pass, chat, chat history and the Text dialog behave as before.\n\nSource: user, 2026-11-29.\n"
+}

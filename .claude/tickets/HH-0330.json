@@ -1,0 +1,24 @@
+{
+  "id": "HH-0330",
+  "summary": "Remove server CMsg: notice messages as std::string",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:12:20Z",
+  "updated": "2026-11-30T01:12:20Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0329"
+    ]
+  },
+  "body": "Server half of HH-0329: replace class CMsg (server network_msg.h/.cpp) used only by m_notice_msg_list (game.h:638; game.cpp ~330, 658, 723, 8400, 9294-9339) with a std::string container; keep the hb::server::msg::Source enum.\n\n**Done when:** no server CMsg remains, both server builds pass, notice messages still load and send.\n\nSource: user, 2026-11-29.\n"
+}
