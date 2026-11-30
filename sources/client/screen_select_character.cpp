@@ -453,7 +453,7 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
         return true;
 
     case LogResMsg::PasswordMismatch:
-        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::wrong_password);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::request_refused, data, msg_size);
         return true;
     }
     return false;

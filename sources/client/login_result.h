@@ -37,6 +37,7 @@ namespace hb::client
 			password_changed,
 			password_change_failed,
 			world_server_full,
+			request_refused, // a delete or enter-game request refused with PasswordMismatch, whatever the cause
 		};
 	}
 

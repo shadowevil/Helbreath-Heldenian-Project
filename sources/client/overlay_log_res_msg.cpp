@@ -108,6 +108,7 @@ static std::string_view message_title(hb::client::login_message::type message)
 	case hb::client::login_message::password_changed: return "Password changed.";
 	case hb::client::login_message::password_change_failed: return "Can not change password!";
 	case hb::client::login_message::world_server_full: return "World Server Full";
+	case hb::client::login_message::request_refused: return "Request refused!";
 	default: return {};
 	}
 }
@@ -195,6 +196,12 @@ void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
 
     case hb::client::login_message::world_server_full:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Please ! Try Other World Server");
+        break;
+
+    case hb::client::login_message::request_refused:
+        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, request_refused_text.data());
+        if (reason_text(m_result.reason).empty())
+            put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, request_refused_password_text.data());
         break;
     }
 

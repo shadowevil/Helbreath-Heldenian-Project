@@ -402,6 +402,10 @@
 #define	UPDATE_SCREEN_ON_LOG_MSG21	"Password changed succesfully."
 #define	UPDATE_SCREEN_ON_LOG_MSG22	"Cannot change password."
 
+// A refused delete or enter-game request; the password line is shown when the server gave no reason.
+inline constexpr std::string_view request_refused_text = "The server refused this request.";
+inline constexpr std::string_view request_refused_password_text = "Your password may not be correct.";
+
 // The new-password rule (credential_rules.h), as a reason line and in the forms that set a password.
 inline constexpr std::string_view new_password_rule_text = "Use 8 to 10 letters, digits, symbols or spaces.";
 
