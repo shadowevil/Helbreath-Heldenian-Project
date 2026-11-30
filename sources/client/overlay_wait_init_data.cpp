@@ -37,7 +37,7 @@ void Overlay_WaitInitData::on_update()
             m_game->login_link().close();
             m_game->game_link().close();
 
-            m_game->change_game_mode(GameMode::MainMenu);
+            hb::client::change_game_mode(m_game, GameMode::MainMenu);
             return;
         }
     }

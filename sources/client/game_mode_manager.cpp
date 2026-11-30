@@ -2,6 +2,22 @@
 #include "game.h"         // For CGame, m_Renderer, LOGICAL_MAX_X()/Y
 #include "game_mode_manager.h"
 #include "game_screen.h"
+#include "screen_main_menu.h"
+#include "screen_login.h"
+#include "screen_select_character.h"
+#include "screen_create_new_character.h"
+#include "screen_create_account.h"
+#include "screen_quit.h"
+#include "screen_loading.h"
+#include "screen_on_game.h"
+#include "overlay_connecting.h"
+#include "overlay_waiting_response.h"
+#include "overlay_query_delete_character.h"
+#include "overlay_log_res_msg.h"
+#include "overlay_change_password.h"
+#include "overlay_version_not_match.h"
+#include "overlay_connection_lost.h"
+#include "overlay_wait_init_data.h"
 #include "common_types.h"  // For GameClock
 #include "performance_monitor.h"  // For FrameTiming::GetDeltaTime()
 #include "input.h"       // For hb::shared::input::SetSuppressed
@@ -239,4 +255,117 @@ void GameModeManager::apply_screen_change()
     m_pendingScreenType = nullptr;
 
     m_modeStartTime = GameClock::get_time_ms();
+}
+
+namespace hb::client
+{
+	void change_game_mode(CGame* game, GameMode mode)
+	{
+		bool instant = false;
+
+		switch (mode)
+		{
+		case GameMode::ConnectionLost:  // Error - show immediately
+		case GameMode::VersionNotMatch: // Error - show immediately
+		case GameMode::Quit:            // Already fading out visually
+			instant = true;
+			break;
+		default:
+			break;
+		}
+
+		if (!instant)
+		{
+			switch (GameModeManager::get_mode())
+			{
+			case GameMode::Loading:         // Loading screen - no fade needed
+			case GameMode::Connecting:      // Waiting screen - no fade needed
+			case GameMode::WaitingInitData: // Waiting screen - no fade needed
+			case GameMode::WaitingResponse: // Waiting screen - no fade needed
+				instant = true;
+				break;
+			default:
+				break;
+			}
+		}
+
+		// Leaving the world for a menu screen: the last map's tiles need not stay loaded (HH-0141)
+		switch (mode)
+		{
+		case GameMode::MainMenu:
+		case GameMode::Login:
+		case GameMode::SelectCharacter:
+		case GameMode::CreateNewCharacter:
+		case GameMode::CreateNewAccount:
+		case GameMode::Quit:
+		case GameMode::Null:
+			game->m_map_tile_sprite_pins.clear();
+			break;
+		default:
+			break;
+		}
+
+		switch (mode) {
+		case GameMode::MainMenu:
+			GameModeManager::set_screen<Screen_MainMenu>();
+			break;
+		case GameMode::Login:
+			GameModeManager::set_screen<Screen_Login>();
+			break;
+		case GameMode::SelectCharacter:
+			GameModeManager::set_screen<Screen_SelectCharacter>();
+			break;
+		case GameMode::CreateNewCharacter:
+			GameModeManager::set_screen<Screen_CreateNewCharacter>();
+			break;
+		case GameMode::CreateNewAccount:
+			GameModeManager::set_screen<Screen_CreateAccount>();
+			break;
+		case GameMode::Quit:
+			GameModeManager::set_screen<Screen_Quit>();
+			break;
+		case GameMode::Loading:
+			GameModeManager::set_screen<Screen_Loading>();
+			break;
+
+			// Overlays draw on top of the current base screen
+		case GameMode::Connecting:
+			GameModeManager::set_overlay<Overlay_Connecting>();
+			break;
+		case GameMode::WaitingResponse:
+			GameModeManager::set_overlay<Overlay_WaitingResponse>();
+			break;
+		case GameMode::QueryDeleteCharacter:
+			GameModeManager::set_overlay<Overlay_QueryDeleteCharacter>();
+			break;
+		case GameMode::LogResMsg:
+			GameModeManager::set_overlay<Overlay_LogResMsg>();
+			break;
+		case GameMode::ChangePassword:
+			GameModeManager::set_overlay<Overlay_ChangePassword>();
+			break;
+		case GameMode::VersionNotMatch:
+			GameModeManager::set_overlay<Overlay_VersionNotMatch>();
+			break;
+		case GameMode::ConnectionLost:
+			GameModeManager::set_overlay<Overlay_ConnectionLost>();
+			break;
+		case GameMode::WaitingInitData:
+			GameModeManager::set_overlay<Overlay_WaitInitData>();
+			break;
+
+		case GameMode::MainGame:
+			GameModeManager::set_screen<Screen_OnGame>();
+			break;
+
+		case GameMode::Null:
+			GameModeManager::set_current_mode(GameMode::Null);
+			game->request_quit();
+			break;
+
+		default:
+			// Introduction, Agreement and InputKeyCode are unused
+			break;
+		}
+	}
 }

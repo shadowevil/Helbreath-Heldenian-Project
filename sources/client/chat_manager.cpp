@@ -5,6 +5,7 @@
 #include "event_list_manager.h"
 #include "floating_text_manager.h"
 #include "game.h"
+#include "net_link.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include "teleport_manager.h"
@@ -115,7 +116,7 @@ bool hb::client::send_chat_message(CGame* game, const char* text)
 	char message[300]{};
 	std::memcpy(message, &req, sizeof(req));
 	std::memcpy(message + sizeof(req), text, text_len + 1);
-	return game->send_game_packet_raw(message, static_cast<uint32_t>(sizeof(req) + text_len + 1));
+	return hb::client::send_game_packet_raw(game, message, static_cast<uint32_t>(sizeof(req) + text_len + 1));
 }
 
 void hb::client::chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_size)

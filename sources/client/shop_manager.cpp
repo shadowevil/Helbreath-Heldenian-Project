@@ -1,5 +1,6 @@
 ﻿#include "shop_manager.h"
 #include "game.h"
+#include "net_link.h"
 #include "event_list_manager.h"
 #include "packet/packet_shop.h"
 #include "packet/packet_helpers.h"
@@ -51,7 +52,7 @@ void shop_manager::send_request(int16_t npc_config_id)
 	req->header.msg_type = MsgType::Confirm;
 	req->npcConfigId = npc_config_id;
 
-	m_game->send_game_packet_raw(data, sizeof(hb::net::PacketShopRequest), false);
+	hb::client::send_game_packet_raw(m_game, data, sizeof(hb::net::PacketShopRequest), false);
 }
 
 void shop_manager::handle_response(char* data, uint32_t msg_size)

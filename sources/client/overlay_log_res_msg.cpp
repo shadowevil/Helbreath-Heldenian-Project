@@ -61,20 +61,20 @@ void Overlay_LogResMsg::handle_dismiss()
     switch (m_result.return_to)
     {
     case hb::client::login_return::create_account:
-        m_game->change_game_mode(GameMode::CreateNewAccount);
+        hb::client::change_game_mode(m_game, GameMode::CreateNewAccount);
         break;
     case hb::client::login_return::create_character:
-        m_game->change_game_mode(GameMode::CreateNewCharacter);
+        hb::client::change_game_mode(m_game, GameMode::CreateNewCharacter);
         break;
     case hb::client::login_return::select_character:
-        m_game->change_game_mode(GameMode::SelectCharacter);
+        hb::client::change_game_mode(m_game, GameMode::SelectCharacter);
         break;
     case hb::client::login_return::change_password:
-        m_game->change_game_mode(GameMode::ChangePassword);
+        hb::client::change_game_mode(m_game, GameMode::ChangePassword);
         break;
     case hb::client::login_return::main_menu:
     default:
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
         break;
     }
 }
@@ -133,7 +133,7 @@ static std::string_view reason_text(uint8_t reason)
 void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::client::login_message::type message)
 {
     game->m_login_result = {return_to, message, static_cast<uint8_t>(login_fail_reason::none)};
-    game->change_game_mode(GameMode::LogResMsg);
+    hb::client::change_game_mode(game, GameMode::LogResMsg);
 }
 
 void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::client::login_message::type message, char* data, uint32_t msg_size)
@@ -142,7 +142,7 @@ void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::
     const uint8_t reason = result ? result->reason : static_cast<uint8_t>(login_fail_reason::none);
     game->m_login_result = {return_to, message,
         !reason_text(reason).empty() ? reason : static_cast<uint8_t>(login_fail_reason::none)};
-    game->change_game_mode(GameMode::LogResMsg);
+    hb::client::change_game_mode(game, GameMode::LogResMsg);
 }
 
 void Overlay_LogResMsg::render_message(int dlgX, int dlgY)

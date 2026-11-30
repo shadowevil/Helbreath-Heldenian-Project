@@ -53,7 +53,7 @@ void Overlay_VersionNotMatch::on_uninitialize()
 
 void Overlay_VersionNotMatch::close_app()
 {
-    m_game->change_game_mode(GameMode::Null);
+    hb::client::change_game_mode(m_game, GameMode::Null);
     hb::shared::render::Window::close();
 }
 

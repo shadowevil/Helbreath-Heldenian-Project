@@ -32,7 +32,7 @@ void Overlay_ConnectionLost::on_update()
     uint32_t elapsed = GameClock::get_time_ms() - m_dwStartTime;
     if (elapsed > 5000)
     {
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
     }
 }
 

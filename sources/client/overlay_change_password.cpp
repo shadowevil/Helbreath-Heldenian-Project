@@ -157,7 +157,7 @@ void Overlay_ChangePassword::handle_submit()
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
-    m_game->change_game_mode(GameMode::Connecting);
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
 }
 
 void Overlay_ChangePassword::on_update()
@@ -175,7 +175,7 @@ void Overlay_ChangePassword::on_update()
 
     if (m_controls.escape_pressed())
     {
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
         return;
     }
 }

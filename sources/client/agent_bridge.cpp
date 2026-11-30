@@ -3088,7 +3088,7 @@ namespace hb::client
 			return true;
 		}
 
-		if (!active_game.send_game_packet_raw(bytes.data(), static_cast<std::uint32_t>(bytes.size())))
+		if (!hb::client::send_game_packet_raw(&active_game, bytes.data(), static_cast<std::uint32_t>(bytes.size())))
 		{
 			error = "the packet was not sent: no open game link, or the link refused it";
 			return true;

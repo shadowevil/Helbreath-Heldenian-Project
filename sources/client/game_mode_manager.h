@@ -78,7 +78,7 @@ public:
     static GameMode get_mode() { return get().m_currentMode; }
     static int8_t get_mode_value() { return static_cast<int8_t>(get().m_currentMode); }
     /// <summary>Overrides the current mode, which screen transitions otherwise set from IGameScreen::get_game_mode().</summary>
-    /// <remarks>For special cases such as the quit path in game.cpp.</remarks>
+    /// <remarks>For special cases such as change_game_mode's quit path.</remarks>
     static void set_current_mode(GameMode mode) { get().m_currentMode = mode; }
 
     // ============== Frame update (Static API) ==============
@@ -253,4 +253,12 @@ void IGameScreen::set_overlay(Args&&... args)
 inline void IGameScreen::clear_overlay()
 {
     GameModeManager::clear_overlay();
+}
+
+namespace hb::client
+{
+	/// <summary>Switches the game to a mode: picks the screen or overlay for it, with or without a fade-out of the current one.</summary>
+	/// <tags>game mode, screen transition, fade, overlay</tags>
+	/// <remarks>The change is instant, with no fade-out, when the target is an error or notice state that needs immediate feedback, or when the current mode is a loading or waiting state that needs no fade. The manager's current mode is the source of truth.</remarks>
+	void change_game_mode(CGame* game, GameMode mode);
 }

@@ -102,7 +102,7 @@ void Screen_Loading::on_update()
         hb::logger::error("Loading stage {} failed: {}", m_iLoadingStage, ex.what());
         hb::shared::render::Window::show_error("ERROR", message.c_str());
         m_iLoadingStage = -1; // no stage matches: nothing more loads before the quit takes effect
-        m_game->change_game_mode(GameMode::Null);
+        hb::client::change_game_mode(m_game, GameMode::Null);
     }
 }
 
@@ -155,7 +155,7 @@ void Screen_Loading::LoadStage_Interface()
     if (!m_game->load_ui_kits())
     {
         hb::shared::render::Window::show_error("ERROR", "Unable to load the interface kits (sprites/panelkit, sprites/hudkit)");
-        m_game->change_game_mode(GameMode::Null);
+        hb::client::change_game_mode(m_game, GameMode::Null);
         return;
     }
 
@@ -586,7 +586,7 @@ void Screen_Loading::LoadStage_Effects()
 
     audio_manager::get().load_sounds();
 
-    m_game->change_game_mode(GameMode::MainMenu);
+    hb::client::change_game_mode(m_game, GameMode::MainMenu);
 }
 
 //=============================================================================

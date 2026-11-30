@@ -124,6 +124,8 @@ public:
 	bool on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	                   uint32_t message, uintptr_t wparam, intptr_t lparam) override;
 
+	using application::request_quit;   // change_game_mode ends the run loop
+
 	// Camera for viewport management
 	CCamera m_Camera;
 
@@ -151,7 +153,6 @@ public:
 	void on_render();   // render only: clear backbuffer -> draw -> flip
 
 	void handle_key_up(KeyCode key);
-	void change_game_mode(GameMode mode);
 	void on_timer();
 #ifdef DEF_CLAUDE_TESTING
 	// Debug hooks on the EntityUpdates path (HH-0207 T6, HH-0237), driven by the bridge command entity_test.
@@ -176,14 +177,13 @@ public:
 #endif
 	// Routes through the active Screen_OnGame
 	floating_text_manager& get_floating_text();
-	// --- Packet transport API (caller constructs packet, CGame owns the wire) ---
+	// --- Packet transport API (the caller constructs the packet, net_link sends it) ---
 	template<typename PacketT>
 	bool send_game_packet(const PacketT& pkt, bool encrypt = true)
 	{
 		return hb::client::send_game_packet_impl(this, pkt, sizeof(PacketT), encrypt);
 	}
 
-	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
 	void handle_key_down(KeyCode key);
 	// Platform specifics (passed from main, used in on_initialize)
 	hb::shared::types::NativeInstance m_native_instance;

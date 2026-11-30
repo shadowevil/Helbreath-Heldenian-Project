@@ -150,14 +150,14 @@ void Screen_Quit::on_update()
     {
         if (hb::shared::input::is_key_pressed(KeyCode::Escape) || hb::shared::input::is_key_pressed(KeyCode::Enter))
         {
-            m_game->change_game_mode(GameMode::Null);
+            hb::client::change_game_mode(m_game, GameMode::Null);
             hb::shared::render::Window::close();
             return;
         }
 
         if (hb::shared::input::is_mouse_button_pressed(MouseButton::Left))
         {
-            m_game->change_game_mode(GameMode::Null);
+            hb::client::change_game_mode(m_game, GameMode::Null);
             hb::shared::render::Window::close();
             return;
         }
@@ -166,7 +166,7 @@ void Screen_Quit::on_update()
     // Auto-quit after 10 seconds
     if (elapsed >= AUTO_QUIT_MS)
     {
-        m_game->change_game_mode(GameMode::Null);
+        hb::client::change_game_mode(m_game, GameMode::Null);
         hb::shared::render::Window::close();
         return;
     }

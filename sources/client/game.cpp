@@ -1,4 +1,5 @@
 #include "game.h"
+#include "game_mode_manager.h"
 #include "net_link.h"
 #include "window_state.h"
 #include "entity_updates.h"
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <vector>
 #include <cstddef>
-#include <cstdlib>
 #include <cstring>
 #include <format>
 #include <iterator>
@@ -59,25 +59,8 @@
 // Screen system
 #include "game_screen.h"
 #include "screen_on_game.h"
-#include "screen_main_menu.h"
-#include "screen_login.h"
-#include "screen_select_character.h"
-#include "screen_create_new_character.h"
-#include "screen_create_account.h"
-#include "screen_quit.h"
-#include "screen_loading.h"
 #include "screen_splash.h"
 #include "input.h"
-
-// Overlay system
-#include "overlay_connecting.h"
-#include "overlay_waiting_response.h"
-#include "overlay_query_delete_character.h"
-#include "overlay_log_res_msg.h"
-#include "overlay_change_password.h"
-#include "overlay_version_not_match.h"
-#include "overlay_connection_lost.h"
-#include "overlay_wait_init_data.h"
 
 #include "agent_bridge.h"
 #include "agent_journal.h"
@@ -312,7 +295,7 @@ void CGame::on_uninitialize()
 	hb::logger::set_observer(nullptr, nullptr); // the journal and the logger outlive CGame: stop observing before teardown
 #endif
 	hb::client::write_settings(this);
-	change_game_mode(GameMode::Null);
+	hb::client::change_game_mode(this, GameMode::Null);
 	m_net.shutdown();   // close both links (their queued sends flushed) and join the network thread
 
 	weather_manager::get().shutdown();
@@ -360,7 +343,7 @@ void CGame::on_event(const hb::shared::render::event& e)
 		}
 		else if (GameModeManager::get_mode() == GameMode::MainMenu)
 		{
-			change_game_mode(GameMode::Quit);
+			hb::client::change_game_mode(this, GameMode::Quit);
 		}
 		else
 		{
@@ -575,18 +558,6 @@ void CGame::on_render()
 }
 
 
-bool CGame::send_game_packet_raw(const char* data, uint32_t size, bool encrypt)
-{
-	if (!game_link().is_open()) return false;
-	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
-	int result = game_link().send(data, size, static_cast<char>(key));
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_note_packet("packet_out", "game", data, size);
-#endif
-	return hb::client::check_send_result(this, result);
-}
-
-
 void CGame::on_timer()
 {
 	if (GameModeManager::get_mode_value() < 0) return;
@@ -650,7 +621,7 @@ void CGame::on_timer()
 					hb::logger::warn("Lag watchdog: closing link, in_flight={} oldest_age_ms={} hp={} dead={}",
 						static_cast<int>(lag_action.in_flight()), lag_action.oldest_age_ms(time), m_player->m_hp,
 						lag_action.is_dead());
-					change_game_mode(GameMode::ConnectionLost);
+					hb::client::change_game_mode(this, GameMode::ConnectionLost);
 					game_link().close();
 					return;
 				}
@@ -664,119 +635,6 @@ void CGame::on_timer()
 Screen_OnGame* CGame::on_game()
 {
 	return get_active_screen_as<Screen_OnGame>();
-}
-
-/// <summary>Switches the game to a mode: picks the screen or overlay for it, with or without a fade-out of the current one.</summary>
-/// <tags>game mode, screen transition, fade, overlay</tags>
-/// <remarks>The change is instant, with no fade-out, when the target is an error or notice state that needs immediate feedback, or when the current mode is a loading or waiting state that needs no fade. The manager's current mode is the source of truth.</remarks>
-void CGame::change_game_mode(GameMode mode)
-{
-	bool instant = false;
-
-	switch (mode)
-	{
-	case GameMode::ConnectionLost:  // Error - show immediately
-	case GameMode::VersionNotMatch: // Error - show immediately
-	case GameMode::Quit:            // Already fading out visually
-		instant = true;
-		break;
-	default:
-		break;
-	}
-
-	if (!instant)
-	{
-		switch (GameModeManager::get_mode())
-		{
-		case GameMode::Loading:         // Loading screen - no fade needed
-		case GameMode::Connecting:      // Waiting screen - no fade needed
-		case GameMode::WaitingInitData: // Waiting screen - no fade needed
-		case GameMode::WaitingResponse: // Waiting screen - no fade needed
-			instant = true;
-			break;
-		default:
-			break;
-		}
-	}
-
-	// Leaving the world for a menu screen: the last map's tiles need not stay loaded (HH-0141)
-	switch (mode)
-	{
-	case GameMode::MainMenu:
-	case GameMode::Login:
-	case GameMode::SelectCharacter:
-	case GameMode::CreateNewCharacter:
-	case GameMode::CreateNewAccount:
-	case GameMode::Quit:
-	case GameMode::Null:
-		m_map_tile_sprite_pins.clear();
-		break;
-	default:
-		break;
-	}
-
-	switch (mode) {
-	case GameMode::MainMenu:
-		GameModeManager::set_screen<Screen_MainMenu>();
-		break;
-	case GameMode::Login:
-		GameModeManager::set_screen<Screen_Login>();
-		break;
-	case GameMode::SelectCharacter:
-		GameModeManager::set_screen<Screen_SelectCharacter>();
-		break;
-	case GameMode::CreateNewCharacter:
-		GameModeManager::set_screen<Screen_CreateNewCharacter>();
-		break;
-	case GameMode::CreateNewAccount:
-		GameModeManager::set_screen<Screen_CreateAccount>();
-		break;
-	case GameMode::Quit:
-		GameModeManager::set_screen<Screen_Quit>();
-		break;
-	case GameMode::Loading:
-		GameModeManager::set_screen<Screen_Loading>();
-		break;
-
-		// Overlays draw on top of the current base screen
-	case GameMode::Connecting:
-		GameModeManager::set_overlay<Overlay_Connecting>();
-		break;
-	case GameMode::WaitingResponse:
-		GameModeManager::set_overlay<Overlay_WaitingResponse>();
-		break;
-	case GameMode::QueryDeleteCharacter:
-		GameModeManager::set_overlay<Overlay_QueryDeleteCharacter>();
-		break;
-	case GameMode::LogResMsg:
-		GameModeManager::set_overlay<Overlay_LogResMsg>();
-		break;
-	case GameMode::ChangePassword:
-		GameModeManager::set_overlay<Overlay_ChangePassword>();
-		break;
-	case GameMode::VersionNotMatch:
-		GameModeManager::set_overlay<Overlay_VersionNotMatch>();
-		break;
-	case GameMode::ConnectionLost:
-		GameModeManager::set_overlay<Overlay_ConnectionLost>();
-		break;
-	case GameMode::WaitingInitData:
-		GameModeManager::set_overlay<Overlay_WaitInitData>();
-		break;
-
-	case GameMode::MainGame:
-		GameModeManager::set_screen<Screen_OnGame>();
-		break;
-
-	case GameMode::Null:
-		GameModeManager::set_current_mode(GameMode::Null);
-		request_quit();
-		break;
-
-	default:
-		// Introduction, Agreement and InputKeyCode are unused
-		break;
-	}
 }
 
 

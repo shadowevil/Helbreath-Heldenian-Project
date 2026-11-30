@@ -88,7 +88,7 @@ void Screen_MainMenu::on_initialize()
 	{
 		const hb::client::main_menu_layout::menu_item& item = items[static_cast<size_t>(index)];
 		auto* button = m_controls.add<cc::button>(item.id, cc::rect{0, 0, 1, 1});
-		button->set_on_click([this, mode = item.mode](int) { m_game->change_game_mode(mode); });
+		button->set_on_click([this, mode = item.mode](int) { hb::client::change_game_mode(m_game, mode); });
 		button->set_click_sound([] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 		button->set_render_handler([this, index](const cc::control& c) { draw_item(index, c.is_highlighted()); });
 	}

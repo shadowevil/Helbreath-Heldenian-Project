@@ -184,7 +184,7 @@ void Screen_SelectCharacter::on_initialize()
     auto* btn_new = m_controls.add<cc::button>(BTN_NEW, cc::rect{0, 0, 1, 1});
     btn_new->set_on_click([this](int) {
         if (m_game->m_total_char < 4)
-            m_game->change_game_mode(GameMode::CreateNewCharacter);
+            hb::client::change_game_mode(m_game, GameMode::CreateNewCharacter);
     });
     btn_new->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
@@ -193,18 +193,18 @@ void Screen_SelectCharacter::on_initialize()
         int slot_index = m_controls.focused_id() - SLOT_1;
         if (slot_index >= 0 && slot_index < 4 && m_game->m_char_list[slot_index] != nullptr)
         {
-            m_game->change_game_mode(GameMode::QueryDeleteCharacter);
+            hb::client::change_game_mode(m_game, GameMode::QueryDeleteCharacter);
             m_game->m_enter_game_type = slot_index + 1;
         }
     });
     btn_delete->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
     auto* btn_change_pw = m_controls.add<cc::button>(BTN_CHANGE_PW, cc::rect{0, 0, 1, 1});
-    btn_change_pw->set_on_click([this](int) { m_game->change_game_mode(GameMode::ChangePassword); });
+    btn_change_pw->set_on_click([this](int) { hb::client::change_game_mode(m_game, GameMode::ChangePassword); });
     btn_change_pw->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
     auto* btn_exit = m_controls.add<cc::button>(BTN_EXIT, cc::rect{0, 0, 1, 1});
-    btn_exit->set_on_click([this](int) { m_game->change_game_mode(GameMode::MainMenu); });
+    btn_exit->set_on_click([this](int) { hb::client::change_game_mode(m_game, GameMode::MainMenu); });
     btn_exit->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
 
     update_layout();
@@ -339,7 +339,7 @@ void Screen_SelectCharacter::on_update()
 
     if (m_controls.escape_pressed())
     {
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
         return;
     }
 
@@ -374,7 +374,7 @@ void Screen_SelectCharacter::activate_slot(int slot_id)
     if (m_game->m_char_list[index] != nullptr)
         enter_game();
     else
-        m_game->change_game_mode(GameMode::CreateNewCharacter);
+        hb::client::change_game_mode(m_game, GameMode::CreateNewCharacter);
 }
 
 bool Screen_SelectCharacter::enter_game()
@@ -394,7 +394,7 @@ bool Screen_SelectCharacter::enter_game()
     NetworkMessageHandlers::queue_enter_game_request(m_game, false);
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
-    m_game->change_game_mode(GameMode::Connecting);
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
     return true;
 }
 

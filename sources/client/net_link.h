@@ -164,6 +164,10 @@ bool check_send_result(CGame* game, int result);
 /// <tags>network, send, packet</tags>
 bool send_game_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t size, bool encrypt = true);
 
+/// <summary>Sends size bytes on the game link, under a random key when encrypt is set. False when the link is closed or the send failed.</summary>
+/// <tags>network, send, raw packet</tags>
+bool send_game_packet_raw(CGame* game, const char* data, uint32_t size, bool encrypt = true);
+
 /// <summary>Opens the game link to the server address and port the login gave.</summary>
 /// <tags>network, connection, game server</tags>
 void connect_to_game_server(CGame* game);

@@ -1,10 +1,10 @@
 """HH-0356 client half, set 1: the borderline game.cpp functions move to the plan's default homes (Mode 2).
 
-Justification: 20 files share one mechanical pattern (a CGame member that becomes a free function of its subsystem, and
+Justification: 21 files (4 new) share one mechanical pattern (a CGame member that becomes a free function of its subsystem, and
 every call of it); the script proves completeness and replays on HEAD. change_game_mode and send_game_packet_raw wait
 for config_sync.cpp, which another editor holds and which calls both.
 
-Usage: client_d090_borderline.py --dry-run | --verify | (no flag: apply under one bak.py guard)
+Usage: client_d090_borderline.py --dry-run | --verify | --apply (one bak.py guard)
 """
 import argparse
 import difflib
@@ -129,8 +129,10 @@ def verify(t):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--dry-run', action='store_true')
-    ap.add_argument('--verify', action='store_true')
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument('--dry-run', action='store_true')
+    g.add_argument('--verify', action='store_true')
+    g.add_argument('--apply', action='store_true')
     a = ap.parse_args()
     os.makedirs(LOGS, exist_ok=True)
     t = plan()
@@ -142,7 +144,7 @@ def main():
         for p in files:
             lines += difflib.unified_diff(t.disk.get(p, '').split('\n'), t.text[p].split('\n'), p, p, lineterm='', n=0)
         open(LOGS + NAME + '_dry_run.log', 'w', encoding='utf-8').write('\n'.join(lines))
-    if a.dry_run or a.verify or bad:
+    if not a.apply or bad:
         return 1 if bad else 0
     r = subprocess.run([sys.executable, REPO + '/.claude/tools/bak.py', 'guard', '--force'] + [REPO + '/' + p for p in files if p not in t.new], capture_output=True, text=True)
     if r.returncode:

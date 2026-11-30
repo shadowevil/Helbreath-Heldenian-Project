@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "screen_on_game.h"
+#include "game_mode_manager.h"
 #include "event_list_manager.h"
 #include "chat_manager.h"
 #include "network_message_manager.h"
@@ -196,7 +197,7 @@ namespace NetworkMessageHandlers {
 			std::snprintf(req.attributeTypeConfigHash, sizeof(req.attributeTypeConfigHash), "%s",
 				LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes).c_str());
 			game->send_game_packet(req);
-			game->change_game_mode(GameMode::WaitingInitData);
+			hb::client::change_game_mode(game, GameMode::WaitingInitData);
 		}
 			break;
 

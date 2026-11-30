@@ -167,7 +167,7 @@ void Screen_Login::on_initialize()
     btn_login->set_render_handler([](const cc::control&) {});
 
     auto* btn_cancel = m_controls.add<cc::button>(BTN_CANCEL, cc::rect{0, 0, 1, 1});
-    btn_cancel->set_on_click([this](int) { m_game->change_game_mode(GameMode::MainMenu); });
+    btn_cancel->set_on_click([this](int) { hb::client::change_game_mode(m_game, GameMode::MainMenu); });
     btn_cancel->set_click_sound([this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); });
     btn_cancel->set_render_handler([](const cc::control&) {});
 
@@ -249,7 +249,7 @@ void Screen_Login::on_update()
     update_controls(m_controls);
 
     if (m_controls.escape_pressed())
-        m_game->change_game_mode(GameMode::MainMenu);
+        hb::client::change_game_mode(m_game, GameMode::MainMenu);
 }
 
 void Screen_Login::submit_login()
@@ -273,7 +273,7 @@ void Screen_Login::submit_login()
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
-    m_game->change_game_mode(GameMode::Connecting);
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
 }
 
 bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)

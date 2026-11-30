@@ -258,7 +258,7 @@ void Screen_CreateNewCharacter::on_initialize()
     };
     add_action(BTN_CREATE, [this] { if (m_bNewCharFlag) submit_create_character(); },
         [this](const cc::control& c) { return (c.is_focused() && m_bNewCharFlag) ? 25 : 24; });
-    add_action(BTN_CANCEL, [this] { m_game->change_game_mode(GameMode::SelectCharacter); },
+    add_action(BTN_CANCEL, [this] { hb::client::change_game_mode(m_game, GameMode::SelectCharacter); },
         [](const cc::control& c) { return c.is_focused() ? 17 : 16; });
     add_action(BTN_WARRIOR, [this] { apply_class_preset(BTN_WARRIOR); },
         [this](const cc::control& c) { return (c.is_focused() || m_selected_class == BTN_WARRIOR) ? 68 : 67; });
@@ -380,7 +380,7 @@ void Screen_CreateNewCharacter::on_update()
 
     if (m_controls.escape_pressed())
     {
-        m_game->change_game_mode(GameMode::SelectCharacter);
+        hb::client::change_game_mode(m_game, GameMode::SelectCharacter);
         return;
     }
 
@@ -444,7 +444,7 @@ void Screen_CreateNewCharacter::submit_create_character()
     hb::client::set_pending_login_packet(m_game, req);
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
-    m_game->change_game_mode(GameMode::Connecting);
+    hb::client::change_game_mode(m_game, GameMode::Connecting);
 }
 
 bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)

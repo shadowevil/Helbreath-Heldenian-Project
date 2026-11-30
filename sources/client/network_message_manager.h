@@ -120,4 +120,12 @@ namespace NetworkMessageHandlers
 	/// <summary>Handles one message from the game server: offers it to the active screen, then routes the messages every screen shares (configs, login replies, ping, server time).</summary>
 	/// <tags>network, protocol, dispatch, config, ping</tags>
 	void game_recv_msg_handler(CGame* game, uint32_t msg_size, char* data);
+
+	/// <summary>Handles the server's echo of a CheckConnection: takes the latency from its send time.</summary>
+	/// <tags>ping, latency, protocol</tags>
+	void check_connection_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles the server time reply: feeds it to the server clock as a sample.</summary>
+	/// <tags>server time, clock sync, protocol</tags>
+	void server_time_handler(CGame* game, char* data, uint32_t msg_size);
 }

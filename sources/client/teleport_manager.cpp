@@ -119,7 +119,7 @@ void teleport_manager::update()
 		m_game->send_game_packet(req, false);
 	}
 	teleport_manager::get().set_requested(true);
-			m_game->change_game_mode(GameMode::WaitingInitData);
+			hb::client::change_game_mode(m_game, GameMode::WaitingInitData);
 			m_state = teleport_state::awaiting_data;
 		}
 		break;

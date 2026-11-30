@@ -1,5 +1,6 @@
 ﻿#include "game.h"
 #include "login_version.h"
+#include "game_timer.h"
 #include "event_list_manager.h"
 #include "floating_text_manager.h"
 #include "game_mode_manager.h"
@@ -118,7 +119,7 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 	// A server change re-enters from the player's own just-closed session, and no prompt can run mid-transfer.
 	queue_enter_game_request(game, true, world_server_port);
 
-	game->change_game_mode(GameMode::Connecting);
+	hb::client::change_game_mode(game, GameMode::Connecting);
 }
 
 void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
@@ -216,7 +217,7 @@ void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)
 
 void connection_establish_handler(CGame* game, char where)
 {
-	game->change_game_mode(GameMode::WaitingResponse);
+	hb::client::change_game_mode(game, GameMode::WaitingResponse);
 
 	switch (where) {
 	case static_cast<int>(ServerType::Game):
@@ -268,4 +269,28 @@ void noticement_handler(CGame* game, char* data, uint32_t msg_size)
 	event_list_manager::get().add_event("Press F1 for news and help.", 10);
 	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Help, 0, 0, 0);
 }
+
+void check_connection_handler(CGame* game, char* data, uint32_t msg_size)
+{
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketCommandCheckConnection>(data, msg_size);
+	if (!pkt) return;
+	uint32_t recv_time = game->m_last_net_recv_time;   // this packet's arrival, stamped on the network thread
+	if (recv_time == 0) recv_time = GameClock::get_time_ms();
+	if (recv_time >= pkt->time_ms)
+	{
+		game->m_latency_ms = static_cast<int>(recv_time - pkt->time_ms);
+	}
+}
+
+void server_time_handler(CGame* game, char* data, uint32_t msg_size)
+{
+	const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseServerTime>(data, msg_size);
+	if (!pkt) return;
+	uint32_t recv_time = game->m_last_net_recv_time;   // the same receive stamp the ping uses
+	if (recv_time == 0) recv_time = GameClock::get_time_ms();
+	const uint32_t sent_time = pkt->token;
+	const uint64_t server_unix_ms = pkt->server_unix_ms;
+	game->m_server_clock.on_sample(server_unix_ms, sent_time, recv_time);
+}
+
 } // namespace NetworkMessageHandlers

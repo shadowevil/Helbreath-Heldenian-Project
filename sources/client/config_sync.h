@@ -38,4 +38,36 @@ namespace hb::client
 	/// <summary>Marks the configs ready once items, magic, skills, npcs and maps each have an entry, and clears the waiting overlay if the init data is in too.</summary>
 	/// <tags>config, login, loading, waiting overlay</tags>
 	void check_configs_ready_and_enter_game(CGame* game);
+
+	/// <summary>Handles the config cache status reply: drops the entries of a previous login, replays each local cache the server calls valid, and asks the server for the rest.</summary>
+	/// <tags>config, cache replay, login, protocol</tags>
+	void config_cache_status_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles the server's notice that configs changed: resets what it is about to send again and says so in the top message.</summary>
+	/// <tags>config, reload, protocol</tags>
+	void config_reload_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles an item-config packet: caches and applies it, then enters the game if that was the last config missing.</summary>
+	/// <tags>config, protocol, login</tags>
+	void item_config_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles a magic-config packet: caches and applies it, then enters the game if that was the last config missing.</summary>
+	/// <tags>config, protocol, login</tags>
+	void magic_config_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles a skill-config packet: caches and applies it, then enters the game if that was the last config missing.</summary>
+	/// <tags>config, protocol, login</tags>
+	void skill_config_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles an npc-config packet: caches and applies it, then enters the game if that was the last config missing.</summary>
+	/// <tags>config, protocol, login</tags>
+	void npc_config_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles a map-config packet: caches and applies it, then enters the game if that was the last config missing.</summary>
+	/// <tags>config, protocol, login</tags>
+	void map_config_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles a colour-palette packet: caches and applies it, then enters the game if that was the last config missing.</summary>
+	/// <tags>config, protocol, login</tags>
+	void color_palette_config_handler(CGame* game, char* data, uint32_t msg_size);
 }

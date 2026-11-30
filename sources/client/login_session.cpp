@@ -35,7 +35,7 @@ namespace hb::client
 		game->m_login_resign(game->m_pending_login_packet, game->m_build_window_offset);
 
 		game->login_link().open(game->m_log_server_addr, game->m_login_port);
-		game->change_game_mode(GameMode::Connecting);
+		hb::client::change_game_mode(game, GameMode::Connecting);
 		return true;
 	}
 
@@ -53,7 +53,7 @@ namespace hb::client
 				return;
 			}
 			game->login_link().close();
-			game->change_game_mode(GameMode::VersionNotMatch);
+			hb::client::change_game_mode(game, GameMode::VersionNotMatch);
 			return;
 		}
 		game->m_clock_skew_retried = false;
@@ -61,7 +61,7 @@ namespace hb::client
 		if (response == LogResMsg::VersionMismatch)
 		{
 			game->login_link().close();
-			game->change_game_mode(GameMode::VersionNotMatch);
+			hb::client::change_game_mode(game, GameMode::VersionNotMatch);
 			return;
 		}
 

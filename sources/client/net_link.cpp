@@ -4,6 +4,7 @@
 #include "agent_journal.h"
 #include "common_types.h"
 #include "game.h"
+#include "game_mode_manager.h"
 #include "game_timer.h"
 #include "login_session.h"
 #include "network_message_manager.h"
@@ -587,7 +588,7 @@ static void dispatch_link_events(CGame* game, ServerType server)
 			{
 				hb::logger::error("{} socket error: event {}, os error {}", is_game ? "Game" : "Login", event.code, event.os_error);
 			}
-			game->change_game_mode(GameMode::ConnectionLost);
+			hb::client::change_game_mode(game, GameMode::ConnectionLost);
 			link.close();
 			return;
 
@@ -628,7 +629,7 @@ bool check_send_result(CGame* game, int result)
 	case sock::Event::SocketClosed:
 	case sock::Event::SocketError:
 	case sock::Event::QueueFull:
-		game->change_game_mode(GameMode::ConnectionLost);
+		hb::client::change_game_mode(game, GameMode::ConnectionLost);
 		game->game_link().close();
 		return false;
 
@@ -647,6 +648,17 @@ bool send_game_packet_impl(CGame* game, const hb::net::packet_base& pkt, size_t 
 	int result = game->game_link().send(reinterpret_cast<const char*>(&pkt), size, static_cast<char>(key));
 #ifdef DEF_CLAUDE_TESTING
 	hb::client::journal_note_packet("packet_out", "game", &pkt, size);
+#endif
+	return check_send_result(game, result);
+}
+
+bool send_game_packet_raw(CGame* game, const char* data, uint32_t size, bool encrypt)
+{
+	if (!game->game_link().is_open()) return false;
+	uint8_t key = encrypt ? (static_cast<uint8_t>(rand() % 255) + 1) : 0;
+	int result = game->game_link().send(data, size, static_cast<char>(key));
+#ifdef DEF_CLAUDE_TESTING
+	hb::client::journal_note_packet("packet_out", "game", data, size);
 #endif
 	return check_send_result(game, result);
 }
