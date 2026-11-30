@@ -212,9 +212,6 @@ void teleport_manager::handle_heldenian_teleport_list(char* data, uint32_t msg_s
 	handle_teleport_list(data, msg_size);
 }
 
-/// <summary>Asks the server to authorise a teleport from the player's tile, stopping movement and clearing the cursor state while it waits.</summary>
-/// <tags>teleport, authorisation, movement lock</tags>
-/// <remarks>Stopping keeps the player from walking off the teleport tile while waiting for the server's approval.</remarks>
 void teleport_manager::request_teleport_and_wait_data()
 {
 	if (teleport_manager::get().is_requested()) return;

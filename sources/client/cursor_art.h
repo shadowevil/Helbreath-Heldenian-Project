@@ -17,6 +17,16 @@ namespace hb::shared::render
 	class ITexture;
 }
 
+class CGame;
+
+namespace hb::client
+{
+	/// <summary>Draws the cursor art for the current game mode at the mouse position, last in the frame so it is on top.</summary>
+	/// <tags>cursor, mouse, hourglass, cursor art</tags>
+	/// <remarks>The high-resolution cursor art is loaded on first use (a failure is logged by the loader). It is the only cursor art: a frame it lacks draws nothing. The item-target frames (9-11) carry their hotspot at the figure's centre in cursors_hq.json, so the grow/shrink animation is symmetric about the mouse point with no special case.</remarks>
+	void draw_cursor(CGame* game);
+}
+
 class cursor_art
 {
 public:

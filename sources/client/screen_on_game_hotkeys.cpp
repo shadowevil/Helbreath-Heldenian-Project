@@ -2,6 +2,7 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "screenshot.h"
 #include "packet_send_helpers.h"
 
 #include "text_input_manager.h"
@@ -245,7 +246,7 @@ bool Screen_OnGame::on_key_down(KeyCode key)
 		else get_dialog_box_manager().disable_dialog_box(DialogBoxId::SystemMenu);
 		return true;
 	case KeyCode::F11:
-		m_game->create_screen_shot();
+		hb::client::create_screen_shot(m_game);
 		return true;
 	case KeyCode::F12:
 		if (text_input_manager::get().is_active()) return true;
@@ -635,13 +636,13 @@ void Screen_OnGame::hotkey_whisper_target()
 		std::string_view sender = std::string_view(chat_msg->text).substr(0, 63);
 		sender = sender.substr(0, sender.find(':'));
 		tempid = std::format("/to {}", sender);
-		m_game->send_chat_message(tempid.c_str());
+		hb::client::send_chat_message(m_game, tempid.c_str());
 	}
 	else if (m_game->m_entity_state.is_player() && (m_game->m_entity_state.m_name[0] != '\0') && (m_ilusion_owner_h == 0)
 		&& ((m_is_crusade_mode == false) || !IsHostile(m_game->m_entity_state.m_status.relationship)))
 	{
 		tempid = std::format("/to {}", m_game->m_entity_state.m_name.data());
-		m_game->send_chat_message(tempid.c_str());
+		hb::client::send_chat_message(m_game, tempid.c_str());
 	}
 	else
 	{

@@ -4,6 +4,7 @@
 
 #include "screen_on_game.h"
 #include "game.h"
+#include "chat_manager.h"
 #include "game_mode_manager.h"
 #include "network_message_manager.h"
 #include "teleport_manager.h"
@@ -40,7 +41,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::CommandChatMsg:
-		m_game->chat_msg_handler(data, msg_size);
+		hb::client::chat_msg_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::PlayerItemListContents:
@@ -56,7 +57,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::ResponseCivilRight:
-		m_game->civil_right_admission_handler(data, msg_size);
+		NetworkMessageHandlers::civil_right_admission_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::ResponseRetrieveItem:
@@ -68,7 +69,7 @@ bool Screen_OnGame::on_game_msg(uint32_t msg_id, uint16_t msg_type, char* data, 
 		return true;
 
 	case MsgId::ResponseNoticement:
-		m_game->noticement_handler(data, msg_size);
+		NetworkMessageHandlers::noticement_handler(m_game, data, msg_size);
 		return true;
 
 	case MsgId::DynamicObject:

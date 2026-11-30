@@ -5,6 +5,11 @@
 #include "packet/shared_packets.h"
 #include "lan_eng.h"
 #include "audio_manager.h"
+#include "dialog_box_city_hall_menu.h"
+#include "dialog_box_ids.h"
+#include "local_cache_manager.h"
+#include "overlay_log_res_msg.h"
+#include "net_messages.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
@@ -13,6 +18,8 @@
 #include <cmath>
 #include <format>
 #include <string>
+
+using namespace hb::shared::net;
 
 namespace NetworkMessageHandlers {
 	void HandleHunger(CGame* game, char* data, uint32_t msg_size)
@@ -159,6 +166,93 @@ namespace NetworkMessageHandlers {
 				pending -= reduce;
 				p.m_lu_point += reduce;
 			}
+		}
+	}
+
+	void init_player_response_handler(CGame* game, char* data, uint32_t msg_size)
+	{
+		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+		if (!header) return;
+		switch (header->msg_type) {
+		case MsgType::Confirm:
+		{
+			hb::net::PacketRequestInitDataHashes req{};
+			req.header.msg_id = MsgId::RequestInitData;
+			std::snprintf(req.itemConfigHash, sizeof(req.itemConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::Items).c_str());
+			std::snprintf(req.magicConfigHash, sizeof(req.magicConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::Magic).c_str());
+			std::snprintf(req.skillConfigHash, sizeof(req.skillConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::Skills).c_str());
+			std::snprintf(req.npcConfigHash, sizeof(req.npcConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::Npcs).c_str());
+			std::snprintf(req.mapConfigHash, sizeof(req.mapConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::Maps).c_str());
+			std::snprintf(req.balanceConfigHash, sizeof(req.balanceConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::BalanceConfig).c_str());
+			std::snprintf(req.colorPaletteConfigHash, sizeof(req.colorPaletteConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::ColorPalette).c_str());
+			std::snprintf(req.attributeTypeConfigHash, sizeof(req.attributeTypeConfigHash), "%s",
+				LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes).c_str());
+			game->send_game_packet(req);
+			game->change_game_mode(GameMode::WaitingInitData);
+		}
+			break;
+
+		case MsgType::Reject:
+			show_log_result(game, hb::client::login_return::select_character, hb::client::login_message::world_server_full);
+			break;
+		}
+	}
+
+	void civil_right_admission_handler(CGame* game, char* data, uint32_t msg_size)
+	{
+		uint16_t result;
+		const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+		if (!header) return;
+		result = header->msg_type;
+
+		switch (result) {
+		case 0:
+			game->get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_failed;
+			break;
+
+		case 1:
+			game->get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_success;
+			const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, msg_size);
+			if (!pkt) return;
+			game->m_location.assign(pkt->location, strnlen(pkt->location, 10));
+			if (game->m_location.starts_with("aresden"))
+			{
+				game->m_player->m_aresden = true;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = false;
+			}
+			else if (game->m_location.starts_with("arehunter"))
+			{
+				game->m_player->m_aresden = true;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = true;
+			}
+			else if (game->m_location.starts_with("elvine"))
+			{
+				game->m_player->m_aresden = false;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = false;
+			}
+			else if (game->m_location.starts_with("elvhunter"))
+			{
+				game->m_player->m_aresden = false;
+				game->m_player->m_citizen = true;
+				game->m_player->m_hunter = true;
+			}
+			else
+			{
+				game->m_player->m_aresden = true;
+				game->m_player->m_citizen = false;
+				game->m_player->m_hunter = true;
+			}
+			break;
 		}
 	}
 }

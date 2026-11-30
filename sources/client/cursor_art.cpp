@@ -1,6 +1,11 @@
 // cursor_art.cpp: High-resolution software cursor art
 
 #include "cursor_art.h"
+#include "cursor_target.h"
+#include "game.h"
+#include "game_mode_manager.h"
+#include "input.h"
+#include "sprite_factory.h"
 #include "renderer.h"
 #include "texture.h"
 #include "json.hpp"
@@ -99,4 +104,48 @@ bool cursor_art::draw(hb::shared::render::IRenderer& renderer, int frame, int x,
 		static_cast<float>(y) - info.hotspot_y * info.scale,
 		info.src_w * info.scale, info.src_h * info.scale);
 	return true;
+}
+
+void hb::client::draw_cursor(CGame* game)
+{
+	if (game->m_hide_local_cursor)
+		return;
+
+	int mouse_x = hb::shared::input::get_mouse_x();
+	int mouse_y = hb::shared::input::get_mouse_y();
+
+	// Track mouse initialization — (0,0) is valid in windowed mode
+	if (!game->m_mouse_initialized)
+	{
+		if (mouse_x == 0 && mouse_y == 0) return;
+		game->m_mouse_initialized = true;
+	}
+
+	cursor_type cursor = cursor_type::arrow;
+
+	switch (GameModeManager::get_mode()) {
+	case GameMode::MainGame:
+		cursor = CursorTarget::get_cursor_type();
+		break;
+
+	case GameMode::Connecting:
+	case GameMode::WaitingResponse:
+	case GameMode::WaitingInitData:
+		cursor = cursor_type::hourglass;
+		break;
+
+	default:
+		cursor = cursor_type::arrow;
+		break;
+	}
+
+	int frame = static_cast<int>(cursor);
+
+	if (!game->m_cursor_art_tried)
+	{
+		game->m_cursor_art_tried = true;
+		std::string dir = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/";
+		game->m_cursor_art.load(*game->m_Renderer, dir + "cursors_hq.png", dir + "cursors_hq.json");
+	}
+	game->m_cursor_art.draw(*game->m_Renderer, frame, mouse_x, mouse_y);
 }

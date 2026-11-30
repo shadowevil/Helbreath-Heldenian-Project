@@ -2,6 +2,8 @@
 #include "floating_text_manager.h"
 #include "build_flags.h"
 #include "network_message_manager.h"
+#include "screenshot.h"
+#include "client_skills.h"
 #include "packet/shared_packets.h"
 #include "game/action/action_def.h"
 #ifdef TESTER_ONLY
@@ -33,7 +35,7 @@ namespace NetworkMessageHandlers {
 		game->m_player->m_hp = 0;
 		game->m_player->m_Controller.set_command(-1);
 		game->on_game()->release_item_use();
-		game->clear_skill_using_status();
+		hb::client::clear_skill_using_status(game);
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, msg_size);
 		if (!pkt) return;
 		const std::string attacker_name(pkt->attacker_name, strnlen(pkt->attacker_name, sizeof(pkt->attacker_name)));
@@ -185,7 +187,7 @@ namespace NetworkMessageHandlers {
 		game->get_floating_text().remove_by_object_id(game->m_player->m_player_object_id);
 		game->get_floating_text().add_notify_text(notify_text_type::enemy_kill, "Enemy Kill!", game->m_cur_time,
 			game->m_player->m_player_object_id, game->m_map_data.get());
-		game->create_screen_shot();
+		hb::client::create_screen_shot(game);
 	}
 
 	void HandleDamageMove(CGame* game, char* data, uint32_t msg_size)

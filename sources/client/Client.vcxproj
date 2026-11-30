@@ -459,6 +459,10 @@
     <ClInclude Include="..\dependencies\shared\log\log_backend.h" />
     <ClInclude Include="client_log_channels.h" />
     <ClInclude Include="game_events.h" />
+    <ClInclude Include="screenshot.h" />
+    <ClInclude Include="client_skills.h" />
+    <ClInclude Include="menu_character_draw.h" />
+    <ClInclude Include="sprite_residency.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="common_types.cpp" />
@@ -633,6 +637,10 @@
     <ClCompile Include="..\dependencies\shared\version.cpp" />
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="client_log.cpp" />
+    <ClCompile Include="screenshot.cpp" />
+    <ClCompile Include="client_skills.cpp" />
+    <ClCompile Include="menu_character_draw.cpp" />
+    <ClCompile Include="sprite_residency.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="game.rc" />

@@ -91,7 +91,7 @@ PROTECTED_FILES = {
 # Any file with these endings, anywhere: databases (account DBs hold password hashes) and logs.
 PROTECTED_SUFFIXES = (".db", ".db-journal", ".db-wal", ".db-shm", ".log")
 # Shipped in staged/ but rewritten by the program at runtime: copied only when missing, never updated or
-# removed. contents1000.txt is the client's cache of the server's news text (game.cpp noticement_handler).
+# removed. contents1000.txt is the client's cache of the server's news text (network_messages_system.cpp noticement_handler).
 SEED_ONLY = {
 	"client": {"contents/contents1000.txt"},
 	# Notice texts the operator edits in place (d-044: they stay files, copied only when missing).

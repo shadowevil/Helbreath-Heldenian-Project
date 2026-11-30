@@ -21,7 +21,6 @@ public:
 	/// <tags>inventory, item sub type, ammo</tags>
 	bool has_item_with_sub_type(hb::shared::item::item_sub_type::item_sub_type sub_type);
 
-
 	void erase_item(int item_id);
 	bool check_item_operation_enabled(int item_id);
 

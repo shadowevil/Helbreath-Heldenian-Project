@@ -62,6 +62,10 @@
 #include "action/intent_resolver.h"
 #include "action/reconcile.h"
 #include "inventory_manager.h"
+#include "screenshot.h"
+#include "sprite_residency.h"
+#include "network_message_manager.h"
+#include "client_skills.h"
 #include "magic_casting_system.h"
 #include "build_item_manager.h"
 #include "shop_manager.h"
@@ -107,10 +111,8 @@
 #include "overlay_wait_init_data.h"
 
 // Dialog boxes
-#include "dialog_box_city_hall_menu.h"
 #include "dialog_box_sys_menu.h"
 #include "dialog_box_guide_map.h"
-#include "dialog_box_npc_talk.h"
 #include "dialog_box_skill.h"
 #include "dialog_box_bank.h"
 #include "dialog_box_magic.h"
@@ -560,53 +562,6 @@ bool CGame::on_text_input(hb::shared::types::NativeWindowHandle hwnd,
 	return true;
 }
 
-/// <summary>Draws the cursor art for the current game mode at the mouse position, last in the frame so it is on top.</summary>
-/// <tags>cursor, mouse, hourglass, cursor art</tags>
-/// <remarks>The high-resolution cursor art is loaded on first use (a failure is logged by the loader). It is the only cursor art: a frame it lacks draws nothing. The item-target frames (9-11) carry their hotspot at the figure's centre in cursors_hq.json, so the grow/shrink animation is symmetric about the mouse point with no special case.</remarks>
-void CGame::draw_cursor()
-{
-	if (m_hide_local_cursor)
-		return;
-
-	int mouse_x = hb::shared::input::get_mouse_x();
-	int mouse_y = hb::shared::input::get_mouse_y();
-
-	// Track mouse initialization — (0,0) is valid in windowed mode
-	if (!m_mouse_initialized)
-	{
-		if (mouse_x == 0 && mouse_y == 0) return;
-		m_mouse_initialized = true;
-	}
-
-	cursor_type cursor = cursor_type::arrow;
-
-	switch (GameModeManager::get_mode()) {
-	case GameMode::MainGame:
-		cursor = CursorTarget::get_cursor_type();
-		break;
-
-	case GameMode::Connecting:
-	case GameMode::WaitingResponse:
-	case GameMode::WaitingInitData:
-		cursor = cursor_type::hourglass;
-		break;
-
-	default:
-		cursor = cursor_type::arrow;
-		break;
-	}
-
-	int frame = static_cast<int>(cursor);
-
-	if (!m_cursor_art_tried)
-	{
-		m_cursor_art_tried = true;
-		std::string dir = hb::shared::sprite::Sprites::get_sprite_path() + "/interface/";
-		m_cursor_art.load(*m_Renderer, dir + "cursors_hq.png", dir + "cursors_hq.json");
-	}
-	m_cursor_art.draw(*m_Renderer, frame, mouse_x, mouse_y);
-}
-
 
 
 /// <summary>Logic update, run every iteration and decoupled from the frame rate: audio, timers, network and game state transitions.</summary>
@@ -637,7 +592,7 @@ void CGame::on_update()
 
 	teleport_manager::get().update();
 
-	update_holiday_tiles();
+	hb::client::update_holiday_tiles(this);
 
 	update_alt_enter();
 	FrameTiming::begin_profile(ProfileStage::update);
@@ -704,22 +659,6 @@ void CGame::update_alt_enter()
 	config_manager::get().set_display_settings(effective);
 }
 
-/// <summary>Swaps the holiday tile variants in or out when the Christmas state changes.</summary>
-/// <tags>holiday, christmas, tiles</tags>
-void CGame::update_holiday_tiles()
-{
-	bool is_xmas = weather_manager::get().is_xmas();
-
-	if (is_xmas != m_holiday_tiles_active)
-	{
-		for (int i = 0; i < 16; i++)
-		{
-			m_tile_spr.swap_indices(406 + i, hb::client::sprite_id::HolidayTileOffset + 406 + i);
-		}
-		m_holiday_tiles_active = is_xmas;
-	}
-}
-
 /// <summary>Draws one frame: clears the backbuffer, draws the screens, the fade overlays and the cursor, takes any pending screenshot and presents.</summary>
 /// <tags>render, frame, fade, screenshot, present</tags>
 /// <remarks>Render only; the engine paces after the present (on_run). The screenshot reads back the finished frame, so it is taken before the present.</remarks>
@@ -756,12 +695,12 @@ void CGame::on_render()
 
 	performance_monitor::get().render(m_Renderer, m_latency_ms);
 
-	draw_cursor();
+	hb::client::draw_cursor(this);
 
 	if (m_screenshot_pending)
 	{
 		m_screenshot_pending = false;
-		save_screen_shot();
+		hb::client::save_screen_shot(this);
 	}
 #ifdef DEF_CLAUDE_TESTING
 	// agent screenshots read back the same finished frame, at the same point
@@ -825,7 +764,7 @@ void CGame::dispatch_link_events(ServerType server)
 		switch (event.type)
 		{
 		case hb::client::net_event::kind::connected:
-			connection_establish_handler(static_cast<char>(server));
+			NetworkMessageHandlers::connection_establish_handler(this, static_cast<char>(server));
 			break;
 
 		case hb::client::net_event::kind::closed:
@@ -901,29 +840,6 @@ bool CGame::send_game_packet_raw(const char* data, uint32_t size, bool encrypt)
 	hb::client::journal_note_packet("packet_out", "game", data, size);
 #endif
 	return check_send_result(result);
-}
-
-bool CGame::send_chat_message(const char* text)
-{
-	if (teleport_manager::get().is_requested()) return false;
-	if (!text) return false;
-	if (check_local_chat_command(text)) return false;
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_record(hb::client::journal_channel::chat_message, "chat_send", [&](hb::client::journal_fields& fields)
-	{
-		fields.add("text", text);
-	});
-#endif
-
-	hb::net::PacketRequestHeaderOnly req{};
-	req.header.msg_id = MsgId::CommandChatMsg;
-	req.header.msg_type = 0;
-
-	std::size_t text_len = std::strlen(text);
-	char message[300]{};
-	std::memcpy(message, &req, sizeof(req));
-	std::memcpy(message + sizeof(req), text, text_len + 1);
-	return send_game_packet_raw(message, static_cast<uint32_t>(sizeof(req) + text_len + 1));
 }
 
 void CGame::set_pending_login_packet_impl(const hb::net::packet_base& pkt, size_t size)
@@ -1069,62 +985,6 @@ bool CGame::cache_process_magic_config(char* data, uint32_t msg_size)
 	}
 	if (totalLoaded >= totalMagics && !LocalCacheManager::get().is_replaying()) {
 		if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Magic)) {
-		}
-		else {
-		}
-	}
-
-	return true;
-}
-
-bool CGame::cache_process_skill_config(char* data, uint32_t msg_size)
-{
-	LocalCacheManager::get().accumulate_packet(ConfigCacheType::Skills, data, msg_size);
-
-	constexpr size_t headerSize = sizeof(hb::net::PacketSkillConfigHeader);
-	constexpr size_t entrySize = sizeof(hb::net::PacketSkillConfigEntry);
-
-	if (msg_size < headerSize) {
-		return false;
-	}
-
-	const auto* pktHeader = reinterpret_cast<const hb::net::PacketSkillConfigHeader*>(data);
-	uint16_t skillCount = pktHeader->skillCount;
-	uint16_t totalSkills = pktHeader->totalSkills;
-
-	if (msg_size < headerSize + (skillCount * entrySize)) {
-		return false;
-	}
-
-	const auto* entries = reinterpret_cast<const hb::net::PacketSkillConfigEntry*>(data + headerSize);
-
-	for (uint16_t i = 0; i < skillCount; i++) {
-		const auto& entry = entries[i];
-		int skillId = entry.skillId;
-
-		if (skillId < 0 || skillId >= hb::shared::limits::MaxSkillType) {
-			continue;
-		}
-
-		if (m_skill_cfg_list[skillId] != 0) {
-			m_skill_cfg_list[skillId].reset();
-		}
-
-		m_skill_cfg_list[skillId] = std::make_unique<CSkill>();
-		CSkill* skill = m_skill_cfg_list[skillId].get();
-		skill->m_name = entry.name;
-		skill->m_is_useable = (entry.useable != 0);
-		skill->m_use_method = entry.useMethod;
-		// Apply mastery level if already received from init_item_list
-		skill->m_level = static_cast<int>(m_player->m_skill_mastery[skillId]);
-	}
-
-	int totalLoaded = 0;
-	for (int j = 0; j < hb::shared::limits::MaxSkillType; j++) {
-		if (m_skill_cfg_list[j] != 0) totalLoaded++;
-	}
-	if (totalLoaded >= totalSkills && !LocalCacheManager::get().is_replaying()) {
-		if (LocalCacheManager::get().finalize_and_save(ConfigCacheType::Skills)) {
 		}
 		else {
 		}
@@ -1428,7 +1288,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		if (cachePkt->skillCacheValid) {
 			bool replay_ok = LocalCacheManager::get().replay_from_cache(ConfigCacheType::Skills,
 				[](char* p, uint32_t s, void* c) -> bool {
-					return static_cast<ReplayCtx*>(c)->game->cache_process_skill_config(p, s);
+					return hb::client::cache_process_skill_config(static_cast<ReplayCtx*>(c)->game, p, s);
 				}, &ctx);
 			bool has_skills = false;
 			if (replay_ok) {
@@ -1604,7 +1464,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		check_configs_ready_and_enter_game();
 		break;
 	case MsgId::SkillConfigContents:
-		cache_process_skill_config(data, msg_size);
+		hb::client::cache_process_skill_config(this, data, msg_size);
 		m_config_retry[2] = ConfigRetryLevel::None;
 		check_configs_ready_and_enter_game();
 		break;
@@ -1629,7 +1489,7 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 		cache_process_attribute_types(data, msg_size);
 		break;
 	case MsgId::ResponseInitPlayer:
-		init_player_response_handler(data, msg_size);
+		NetworkMessageHandlers::init_player_response_handler(this, data, msg_size);
 		break;
 
 	case MsgId::ResponseInitData:
@@ -1663,73 +1523,6 @@ void CGame::game_recv_msg_handler(uint32_t msg_size, char* data)
 	}
 }
 
-void CGame::connection_establish_handler(char where)
-{
-	change_game_mode(GameMode::WaitingResponse);
-
-	switch (where) {
-	case static_cast<int>(ServerType::Game):
-	{
-		m_server_clock.reset();
-		hb::net::PacketRequestPlayerBind req{};
-		req.header.msg_id = MsgId::RequestInitPlayer;
-		req.header.msg_type = 0;
-		std::snprintf(req.player, sizeof(req.player), "%s", m_selected_char_name.c_str());
-		std::snprintf(req.account, sizeof(req.account), "%s", m_account_name.c_str());
-		std::snprintf(req.password, sizeof(req.password), "%s", m_account_password.c_str());
-		send_game_packet(req);
-		break;
-	}
-
-	case static_cast<int>(ServerType::Log):
-		if (!m_pending_login_packet.empty()) {
-			char key = static_cast<char>(rand() % 255) + 1;
-			login_link().send(m_pending_login_packet.data(), m_pending_login_packet.size(), key);
-#ifdef DEF_CLAUDE_TESTING
-			hb::client::journal_note_packet("packet_out", "login", m_pending_login_packet.data(), m_pending_login_packet.size()); // id and size only
-#endif
-			m_pending_login_packet.clear();
-		}
-		break;
-	}
-}
-
-void CGame::init_player_response_handler(char* data, uint32_t msg_size)
-{
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;
-	switch (header->msg_type) {
-	case MsgType::Confirm:
-	{
-		hb::net::PacketRequestInitDataHashes req{};
-		req.header.msg_id = MsgId::RequestInitData;
-		std::snprintf(req.itemConfigHash, sizeof(req.itemConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::Items).c_str());
-		std::snprintf(req.magicConfigHash, sizeof(req.magicConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::Magic).c_str());
-		std::snprintf(req.skillConfigHash, sizeof(req.skillConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::Skills).c_str());
-		std::snprintf(req.npcConfigHash, sizeof(req.npcConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::Npcs).c_str());
-		std::snprintf(req.mapConfigHash, sizeof(req.mapConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::Maps).c_str());
-		std::snprintf(req.balanceConfigHash, sizeof(req.balanceConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::BalanceConfig).c_str());
-		std::snprintf(req.colorPaletteConfigHash, sizeof(req.colorPaletteConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::ColorPalette).c_str());
-		std::snprintf(req.attributeTypeConfigHash, sizeof(req.attributeTypeConfigHash), "%s",
-			LocalCacheManager::get().get_hash(ConfigCacheType::AttributeTypes).c_str());
-		send_game_packet(req);
-		change_game_mode(GameMode::WaitingInitData);
-	}
-		break;
-
-	case MsgType::Reject:
-		show_log_result(this, hb::client::login_return::select_character, hb::client::login_message::world_server_full);
-		break;
-	}
-}
-
 void CGame::on_timer()
 {
 	if (GameModeManager::get_mode_value() < 0) return;
@@ -1739,7 +1532,7 @@ void CGame::on_timer()
 		if ((time - m_check_spr_time) > 30000)
 		{
 			m_check_spr_time = time;
-			release_unused_sprites();
+			hb::client::release_unused_sprites(this);
 		}
 		if ((time - m_check_connection_time) > 1000)
 		{
@@ -2180,402 +1973,6 @@ void CGame::change_game_mode(GameMode mode)
 		// Introduction, Agreement and InputKeyCode are unused
 		break;
 	}
-}
-
-/// <summary>Unloads sprites idle for five minutes and, past a 512 MB texture budget, the least recently drawn idle ones too; also updates audio.</summary>
-/// <tags>sprites, memory, texture budget, idle release</tags>
-/// <remarks>A released sprite reloads on its next draw: a decode on the game thread, a visible hitch when a monster or spell comes back into view (HH-0141). Only sprites idle for the full period go, so a revisited area or a monster that walked off screen a few minutes ago draws without one. The budget is a soft cap on video memory (textures only; the collision copies are system memory): past it, idle sprites go least recently drawn first, down to the budget, though never one drawn in the last few seconds.</remarks>
-void CGame::release_unused_sprites()
-{
-	constexpr uint32_t idle_release_ms = 5 * 60 * 1000;
-	constexpr uint64_t gpu_budget_bytes = 512ull * 1024 * 1024;
-	constexpr uint32_t budget_min_idle_ms = 10 * 1000;
-	const uint32_t now = GameClock::get_time_ms();
-
-	// Every loaded, undrawn-now sprite idle for at least min_idle_ms; the current map's tiles never (reloading
-	// one is a decode on the game thread, HH-0141)
-	const auto for_each_idle = [this, now](uint32_t min_idle_ms, const auto& visit)
-	{
-		const auto check = [&](hb::shared::sprite::ISprite& spr)
-		{
-			if (spr.IsLoaded() && !spr.IsInUse() && now - spr.GetLastAccessTime() > min_idle_ms)
-				visit(spr);
-		};
-		for (auto& [idx, spr] : m_sprite)
-			check(*spr);
-		for (auto& [idx, spr] : m_tile_spr)
-		{
-			if (idx < m_map_tile_sprite_pins.size() && m_map_tile_sprite_pins[idx])
-				continue;
-			check(*spr);
-		}
-		for (auto& [idx, spr] : m_effect_sprites)
-			check(*spr);
-	};
-
-	for_each_idle(idle_release_ms, [](hb::shared::sprite::ISprite& spr) { spr.Unload(); });
-
-	if (m_Renderer && m_Renderer->get_resident_gpu_bytes() > gpu_budget_bytes)
-	{
-		std::vector<hb::shared::sprite::ISprite*> candidates;
-		for_each_idle(budget_min_idle_ms, [&candidates](hb::shared::sprite::ISprite& spr) { candidates.push_back(&spr); });
-		// Longest idle first (the elapsed time, so a clock wrap cannot reorder them)
-		std::sort(candidates.begin(), candidates.end(), [now](const hb::shared::sprite::ISprite* a, const hb::shared::sprite::ISprite* b)
-		{
-			return now - a->GetLastAccessTime() > now - b->GetLastAccessTime();
-		});
-		std::size_t released = 0;
-		for (hb::shared::sprite::ISprite* spr : candidates)
-		{
-			if (m_Renderer->get_resident_gpu_bytes() <= gpu_budget_bytes)
-				break;
-			spr->Unload();
-			++released;
-		}
-		hb::logger::debug("Sprite budget: released {} idle sprites, {} MB of textures resident", released,
-			m_Renderer->get_resident_gpu_bytes() / (1024 * 1024));
-	}
-
-	audio_manager::get().update();
-}
-
-/// <summary>Marks the tile sprites the loaded map draws so release_unused_sprites never unloads them, and preloads the ones around the start position.</summary>
-/// <tags>sprites, tiles, preload, memory, map entry</tags>
-/// <remarks>The map-data window around the start is drawn in the first frames anyway, so it loads now, behind the map-entry fade, instead of on those frames. The rest loads on first sight and then stays.</remarks>
-void CGame::pin_map_tile_sprites()
-{
-	// Every m_tile_spr index a map cell draws (screen_on_game_draw_objects.cpp: the ground tile, the object,
-	// a tree's shadow at +50 and, at detail level 0, the tree's stand-in)
-	const auto for_each_sprite = [](const CTileSpr& tile, const auto& use)
-	{
-		use(tile.m_sTileSprite);
-		const short object = tile.m_sObjectSprite;
-		if (object == 0)
-			return;
-		use(object);
-		if (hb::client::is_tree_sprite(object))
-		{
-			use(hb::client::tree_shadow_sprite(object));
-			use(hb::client::tree_stand_in_sprite(object));
-		}
-	};
-	const auto start = std::chrono::steady_clock::now();
-	constexpr int tile_array_size = 752;  // CMapData::m_tile
-	const int width = std::clamp<int>(m_map_data->m_map_size_x, 0, tile_array_size);
-	const int height = std::clamp<int>(m_map_data->m_map_size_y, 0, tile_array_size);
-
-	m_map_tile_sprite_pins.assign(m_map_tile_sprite_pins.size(), false);
-	int pinned = 0;
-	const auto pin = [this, &pinned](int index)
-	{
-		if (index < 0)
-			return;
-		if (static_cast<std::size_t>(index) >= m_map_tile_sprite_pins.size())
-			m_map_tile_sprite_pins.resize(index + 1, false);
-		if (!m_map_tile_sprite_pins[index])
-		{
-			m_map_tile_sprite_pins[index] = true;
-			++pinned;
-		}
-	};
-	for (int x = 0; x < width; x++)
-		for (int y = 0; y < height; y++)
-			for_each_sprite(m_map_data->m_tile[x][y], pin);
-
-	const auto scanned = std::chrono::steady_clock::now();
-	int preloaded = 0;
-	const auto preload = [this, &preloaded](int index)
-	{
-		hb::shared::sprite::ISprite* sprite = index >= 0 ? m_tile_spr.get(static_cast<std::size_t>(index)) : nullptr;
-		if (sprite && !sprite->IsLoaded())
-		{
-			sprite->Preload();
-			++preloaded;
-		}
-	};
-	const int x_end = std::min(width, m_map_data->m_pivot_x + MapDataSizeX);
-	const int y_end = std::min(height, m_map_data->m_pivot_y + MapDataSizeY);
-	for (int x = std::max(0, static_cast<int>(m_map_data->m_pivot_x)); x < x_end; x++)
-		for (int y = std::max(0, static_cast<int>(m_map_data->m_pivot_y)); y < y_end; y++)
-			for_each_sprite(m_map_data->m_tile[x][y], preload);
-	const auto ms = [](auto from, auto to) { return std::chrono::duration<double, std::milli>(to - from).count(); };
-	hb::logger::debug("Map tile sprites: {} pinned (scan {:.1f} ms), {} preloaded in {:.1f} ms", pinned,
-		ms(start, scanned), preloaded, ms(scanned, std::chrono::steady_clock::now()));
-}
-
-/// <summary>Handles a chat message: wraps it to the chat width into the chat history, shows it as floating text over its speaker, and posts a line to the event list when the chat history window is closed.</summary>
-/// <tags>chat, floating text, event list, word wrap, whisper</tags>
-void CGame::chat_msg_handler(char* packet_data, uint32_t msg_size)
-{
-	int object_id = 0, location = 0;
-	std::string text2;
-
-	char msg_type = 0, temp[100]{}, message[204]{}, text1[100]{};
-	std::string name;
-	uint32_t current_time = m_cur_time;
-	bool is_done = false;
-
-	std::string head_msg;
-
-	std::memset(text1, 0, sizeof(text1));
-	std::memset(message, 0, sizeof(message));
-
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketChatRelayHeader>(packet_data, msg_size);
-	if (!pkt) return;
-	object_id = static_cast<int>(pkt->header.msg_type);
-	name.clear();
-	name.assign(pkt->name, strnlen(pkt->name, sizeof(pkt->name)));
-	msg_type = static_cast<char>(pkt->chat_type);
-
-	if (check_ex_id(name) == true) return;
-
-	// The text follows the header, bounded by the message: one without its NUL is cut at its end.
-	const char* chat_text = packet_data + sizeof(hb::net::PacketChatRelayHeader);
-	const std::size_t chat_length = strnlen(chat_text, msg_size - sizeof(hb::net::PacketChatRelayHeader));
-	std::snprintf(temp, sizeof(temp), "%.*s", static_cast<int>(chat_length), chat_text);
-
-	if ((msg_type == 0) || (msg_type == 2) || (msg_type == 3))
-	{
-	}
-	if (!ChatManager::get().is_whisper_enabled())
-	{
-		if (msg_type == 20) return;
-	}
-	if (!ChatManager::get().is_shout_enabled())
-	{
-		if (msg_type == 2 || msg_type == 3) return;
-	}
-
-#ifdef DEF_CLAUDE_TESTING
-	hb::client::journal_record(hb::client::journal_channel::chat_message, "chat_line", [&](hb::client::journal_fields& fields)
-	{
-		fields.add("chat_type", static_cast<int>(msg_type)).add("sender", name).add("text", temp);
-	});
-#endif
-	std::snprintf(message, sizeof(message), "%s: %s", name.c_str(), temp);
-	m_Renderer->begin_text_batch();
-	is_done = false;
-	short check_byte = 0;
-	while (is_done == false)
-	{
-		int msgLen = static_cast<int>(strlen(message));
-		location = m_Renderer->get_text_length(message, 305);
-
-		if (location >= msgLen)
-		{
-			ChatManager::get().add_message(message, msg_type);
-			is_done = true;
-		}
-		else if (location > 0)
-		{
-			// An odd count of double-byte bytes means the cut falls inside a character: take one byte more
-			for (int i = 0; i < location; i++) if (message[i] < 0) check_byte++;
-
-			if ((check_byte % 2) == 0)
-			{
-				std::memset(temp, 0, sizeof(temp));
-				memcpy(temp, message, location);
-				ChatManager::get().add_message(temp, msg_type);
-				std::snprintf(temp, sizeof(temp), "%s", message + location);
-				std::snprintf(message, sizeof(message), " %s", temp);
-			}
-			else
-			{
-				std::memset(temp, 0, sizeof(temp));
-				memcpy(temp, message, location + 1);
-				ChatManager::get().add_message(temp, msg_type);
-				std::snprintf(temp, sizeof(temp), "%s", message + location + 1);
-				std::snprintf(message, sizeof(message), " %s", temp);
-			}
-		}
-		else
-		{
-			// Edge case: even a single char doesn't fit, add anyway to avoid infinite loop
-			ChatManager::get().add_message(message, msg_type);
-			is_done = true;
-		}
-	}
-
-	m_Renderer->end_text_batch();
-
-	get_floating_text().remove_by_object_id(object_id);
-
-	const std::string_view chat_line(chat_text, chat_length);
-	int chat_slot = get_floating_text().add_chat_text(chat_line, current_time, object_id, m_map_data.get(), -10, -10);
-	if (chat_slot != 0 || msg_type == 20 || msg_type == 10) {
-		if ((msg_type != 0) && (get_dialog_box_manager().is_enabled(DialogBoxId::ChatHistory) != true)) {
-			head_msg = std::format("{}:{}", name, chat_line);
-			if (msg_type == 10) {
-				event_list_manager::get().add_event_top(head_msg.c_str(), msg_type);
-			}
-			else {
-				add_event_list(head_msg.c_str(), msg_type);
-			}
-		}
-		return;
-	}
-}
-
-/// <summary>Sprite indices and colours of the equipment layers of a character drawn in the menu.</summary>
-struct MenuCharEquipment {
-	int body, undies, hair, bodyArmor, armArmor, pants, boots, weapon, shield, mantle, helm;
-	int weaponColor, shieldColor, armorColor, mantleColor, armColor, pantsColor, bootsColor, helmColor;
-	bool skirtDraw;
-};
-
-/// <summary>Fills the sprite indices of a male or female human for the menu: body, undies and hair index m_sprite by the old base ids, the equipment indexes m_equip_sprites through equip_sprite::index.</summary>
-/// <tags>menu, character, equipment, sprite index, skirt</tags>
-/// <remarks>Walking uses pose 3 and standing pose 2. The skirt flag is computed at broadcast time.</remarks>
-static void CalcHumanEquipment(const CEntityRenderState& state, bool female, MenuCharEquipment& eq)
-{
-	const auto& appr = state.m_appearance;
-
-	bool walking = appr.is_walking;
-	int pose = walking ? 3 : 2;
-
-	eq.body = 500 + (state.m_owner_type - 1) * 8 * 15 + (pose * 8);
-
-	int UNDIES = female ? UndiesW : UndiesM;
-	int HAIR   = female ? HairW  : HairM;
-	eq.undies = UNDIES + appr.underwear_type * 15 + pose;
-	eq.hair   = HAIR + appr.hair_style * 15 + pose;
-
-	eq.bodyArmor = (!appr.hide_armor && appr.armor_item_id > 0)  ? equip_sprite::index(female, appr.armor_display_id, pose)   : -1;
-	eq.armArmor  = (appr.arm_item_id > 0)    ? equip_sprite::index(female, appr.arm_display_id, pose)    : -1;
-	eq.pants     = (appr.pants_item_id > 0)   ? equip_sprite::index(female, appr.pants_display_id, pose)  : -1;
-	eq.boots     = (appr.boots_item_id > 0)   ? equip_sprite::index(female, appr.boots_display_id, pose)  : -1;
-	eq.mantle    = (appr.mantle_item_id > 0)  ? equip_sprite::index(female, appr.mantle_display_id, pose) : -1;
-	eq.helm      = (appr.helm_item_id > 0)    ? equip_sprite::index(female, appr.helm_display_id, pose)   : -1;
-	eq.weapon    = (appr.weapon_item_id > 0)  ? equip_sprite::index(female, appr.weapon_display_id, pose) : -1;
-	eq.shield    = (appr.shield_item_id > 0)  ? equip_sprite::index(female, appr.shield_display_id, pose) : -1;
-
-	eq.skirtDraw = female && appr.is_skirt;
-}
-
-/// <summary>Draws the menu's character or mob at (sX, sY): shadow, then body, cosmetics and equipment layers in draw order, then its chat bubble; returns the body sprite's bound rect.</summary>
-/// <tags>menu, character, equipment layers, draw order, mantle, weapon</tags>
-/// <remarks>Equipment draws from m_equip_sprites, cosmetics from m_sprite. The weapon draws first or last by weapon_draw_order, and the mantle in one of three places by mantle_draw_order (behind the body, over the armor, or in front).</remarks>
-hb::shared::sprite::BoundRect CGame::draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow)
-{
-	if (m_entity_state.m_dir < 1 || m_entity_state.m_dir > 8) return {};
-
-	MenuCharEquipment eq = {};
-	eq.weaponColor = m_entity_state.m_appearance.weapon_color;
-	eq.shieldColor = m_entity_state.m_appearance.shield_color;
-	eq.armorColor  = m_entity_state.m_appearance.armor_color;
-	eq.mantleColor = m_entity_state.m_appearance.mantle_color;
-	eq.armColor    = m_entity_state.m_appearance.arm_color;
-	eq.pantsColor  = m_entity_state.m_appearance.pants_color;
-	eq.bootsColor  = m_entity_state.m_appearance.boots_color;
-	eq.helmColor   = m_entity_state.m_appearance.helm_color;
-
-	bool mob = false;
-	switch (m_entity_state.m_owner_type) {
-	case 1: case 2: case 3:  // Male
-		CalcHumanEquipment(m_entity_state, false, eq);
-		break;
-	case 4: case 5: case 6:  // Female
-		CalcHumanEquipment(m_entity_state, true, eq);
-		break;
-	default:  // Mob/NPC
-		if (m_entity_state.m_owner_type < 10) return {};
-		eq.body = Mob + (m_entity_state.m_owner_type - 10) * 8 * 7 + (1 * 8);
-		eq.undies = eq.hair = eq.bodyArmor = eq.armArmor = -1;
-		eq.boots = eq.pants = eq.weapon = eq.shield = eq.helm = eq.mantle = -1;
-		mob = true;
-		break;
-	}
-	int dirFrame = (m_entity_state.m_dir - 1) * 8 + m_entity_state.m_frame;
-	int hairColor = m_entity_state.m_appearance.hair_color;
-
-	auto drawCosmeticLayer = [&](int idx, int color) {
-		if (idx == -1) return;
-		if (color == 0)
-			m_sprite[idx]->draw(sX, sY, dirFrame);
-		else
-			m_sprite[idx]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(m_color_palette[color].r, m_color_palette[color].g, m_color_palette[color].b));
-	};
-
-	auto drawEquipLayer = [&](int idx, int color) {
-		if (idx == -1) return;
-		if (color == 0)
-			m_equip_sprites[idx]->draw(sX, sY, dirFrame);
-		else
-			m_equip_sprites[idx]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(m_color_palette[color].r, m_color_palette[color].g, m_color_palette[color].b));
-	};
-
-	auto drawWeapon = [&]() {
-		if (eq.weapon == -1) return;
-		if (eq.weaponColor == 0)
-			m_equip_sprites[eq.weapon]->draw(sX, sY, dirFrame);
-		else
-			m_equip_sprites[eq.weapon]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(m_color_palette[eq.weaponColor].r, m_color_palette[eq.weaponColor].g, m_color_palette[eq.weaponColor].b));
-	};
-
-	auto drawMantle = [&](int order) {
-		if (eq.mantle != -1 && mantle_draw_order[m_entity_state.m_dir] == order)
-			drawEquipLayer(eq.mantle, eq.mantleColor);
-	};
-
-	auto shouldSkipShadow = [&]() {
-		switch (m_entity_state.m_owner_type) {
-		case hb::shared::owner::Slime: case hb::shared::owner::EnergySphere: case hb::shared::owner::TigerWorm: case hb::shared::owner::Catapult: case hb::shared::owner::CannibalPlant: case hb::shared::owner::IceGolem: case hb::shared::owner::Abaddon: case hb::shared::owner::Gate:
-			return true;
-		default:
-			return false;
-		}
-	};
-
-	if (draw_shadow && !shouldSkipShadow() && config_manager::get().get_detail_level() != 0 && !mob)
-		m_sprite[eq.body + (m_entity_state.m_dir - 1)]->draw(sX, sY, m_entity_state.m_frame, hb::shared::sprite::DrawParams::shadow());
-
-	if (weapon_draw_order[m_entity_state.m_dir] == 1)
-		drawWeapon();
-
-	if (mob)
-		m_sprite[eq.body + (m_entity_state.m_dir - 1)]->draw(sX, sY, m_entity_state.m_frame, hb::shared::sprite::DrawParams::alpha_blend(0.5f));
-	else
-		m_sprite[eq.body + (m_entity_state.m_dir - 1)]->draw(sX, sY, m_entity_state.m_frame);
-
-	drawMantle(0);  // Mantle behind body
-	drawCosmeticLayer(eq.undies, 0);  // Undies from m_sprite
-
-	if (eq.hair != -1 && eq.helm == -1)
-	{
-		const auto& hc = m_color_palette[hairColor];
-		m_sprite[eq.hair]->draw(sX, sY, dirFrame, hb::shared::sprite::DrawParams::tint(hc.r, hc.g, hc.b));
-	}
-
-	// A skirt draws over the boots, so the boots go first; otherwise they go after the pants
-	if (eq.skirtDraw)
-		drawEquipLayer(eq.boots, eq.bootsColor);
-
-	drawEquipLayer(eq.pants, eq.pantsColor);
-	drawEquipLayer(eq.armArmor, eq.armColor);
-
-	if (!eq.skirtDraw)
-		drawEquipLayer(eq.boots, eq.bootsColor);
-
-	drawEquipLayer(eq.bodyArmor, eq.armorColor);
-	drawEquipLayer(eq.helm, eq.helmColor);
-	drawMantle(2);  // Mantle over armor
-	drawEquipLayer(eq.shield, eq.shieldColor);
-	drawMantle(1);  // Mantle in front
-
-	if (weapon_draw_order[m_entity_state.m_dir] != 1)
-		drawWeapon();
-
-	if (m_entity_state.m_chat_index != 0)
-	{
-		if (get_floating_text().is_occupied(m_entity_state.m_chat_index))
-			get_floating_text().draw_single(m_entity_state.m_chat_index, sX, sY, m_cur_time, m_Renderer);
-		else
-			m_map_data->clear_chat_msg(indexX, indexY);
-	}
-
-	m_entity_state.m_move_offset_x = 0;
-	m_entity_state.m_move_offset_y = 0;
-	return m_sprite[eq.body + (m_entity_state.m_dir - 1)]->GetBoundRect();
 }
 
 /// <summary>Applies the item-list reply: rebuilds the pack and bank lists, the equipped slots, the angelic pendant stats, and the magic and skill mastery.</summary>
@@ -3192,57 +2589,6 @@ void CGame::crusade_war_result(int winner_side)
 }
 
 
-void CGame::civil_right_admission_handler(char* data, uint32_t msg_size)
-{
-	uint16_t result;
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;
-	result = header->msg_type;
-
-	switch (result) {
-	case 0:
-		get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_failed;
-		break;
-
-	case 1:
-		get_dialog_box_manager().get_dialog_as<DialogBox_CityHallMenu>(DialogBoxId::CityHallMenu)->m_mode = DialogBox_CityHallMenu::mode::citizenship_success;
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseCivilRight>(data, msg_size);
-		if (!pkt) return;
-		m_location.assign(pkt->location, strnlen(pkt->location, 10));
-		if (m_location.starts_with("aresden"))
-		{
-			m_player->m_aresden = true;
-			m_player->m_citizen = true;
-			m_player->m_hunter = false;
-		}
-		else if (m_location.starts_with("arehunter"))
-		{
-			m_player->m_aresden = true;
-			m_player->m_citizen = true;
-			m_player->m_hunter = true;
-		}
-		else if (m_location.starts_with("elvine"))
-		{
-			m_player->m_aresden = false;
-			m_player->m_citizen = true;
-			m_player->m_hunter = false;
-		}
-		else if (m_location.starts_with("elvhunter"))
-		{
-			m_player->m_aresden = false;
-			m_player->m_citizen = true;
-			m_player->m_hunter = true;
-		}
-		else
-		{
-			m_player->m_aresden = true;
-			m_player->m_citizen = false;
-			m_player->m_hunter = true;
-		}
-		break;
-	}
-}
-
 
 void CGame::dynamic_object_handler(char* data, uint32_t msg_size)
 {
@@ -3288,13 +2634,6 @@ bool CGame::is_item_on_hand() // Snoopy: Fixed to remove ShieldCast
 uint32_t CGame::get_level_exp(int level)
 {
 	return hb::shared::calc::level_exp(m_formula_engine, hb::shared::calc::level{(double)level});
-}
-
-bool CGame::check_ex_id(std::string_view name)
-{
-	if (m_ex_id.empty()) return false;
-	if (m_player->m_player_name == name) return false;
-	return std::string_view(m_ex_id).substr(0, 10) == name.substr(0, 10);
 }
 
 bool CGame::item_drop_history(short item_id)
@@ -3476,7 +2815,7 @@ bool CGame::try_replay_cache_for_config(int type)
 	case 2:
 		return LocalCacheManager::get().replay_from_cache(cacheType,
 			[](char* p, uint32_t s, void* c) -> bool {
-				return static_cast<ReplayCtx*>(c)->game->cache_process_skill_config(p, s);
+				return hb::client::cache_process_skill_config(static_cast<ReplayCtx*>(c)->game, p, s);
 			}, &ctx);
 	case 3:
 		return LocalCacheManager::get().replay_from_cache(cacheType,
@@ -3541,84 +2880,6 @@ short CGame::find_item_id_by_name(const char* item_name)
 	return 0; // Not found
 }
 
-void CGame::noticement_handler(char* data, uint32_t msg_size)
-{
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	if (!header) return;
-	switch (header->msg_type) {
-	case MsgType::Confirm:
-	case MsgType::Reject:
-		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseNoticementText>(data, msg_size);
-		if (!pkt) return;
-		{
-			std::ofstream file("contents/contents1000.txt");
-			if (!file) return;
-			// The text runs to its NUL or the message's end, whichever comes first.
-			file << std::string_view(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text)));
-		}
-		get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_x = 20;
-		get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_y = 65;
-		get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
-		break;
-	}
-	add_event_list("Press F1 for news and help.", 10);
-	get_dialog_box_manager().enable_dialog_box(DialogBoxId::Help, 0, 0, 0);
-}
-
-/// <summary>Requests a screenshot, taken by on_render at the next rendered frame.</summary>
-/// <tags>screenshot, capture, F11</tags>
-/// <remarks>The renderer captures the window mid-frame, so the save waits for the next rendered frame.</remarks>
-void CGame::create_screen_shot()
-{
-	m_screenshot_pending = true;
-}
-
-/// <summary>Saves the finished frame as a PNG in save/ named by date, time and map, with the time drawn on it, and reports the file in the event list.</summary>
-/// <tags>screenshot, time stamp, png, helshot</tags>
-/// <remarks>Called by on_render before the present. The time stamp goes onto the saved image only, never the live frame.</remarks>
-void CGame::save_screen_shot()
-{
-	char longMapName[128] = {};
-	get_official_map_name(m_map_name.c_str(), longMapName);
-
-	auto now = std::chrono::system_clock::now();
-	auto time = std::chrono::system_clock::to_time_t(now);
-	std::tm tm{};
-#ifdef _WIN32
-	localtime_s(&tm, &time);
-#else
-	localtime_r(&time, &tm);
-#endif
-
-	std::string timeStr = std::format("{:02d}:{:02d} - {:02d}:{:02d}:{:02d}",
-		tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-
-	auto stamp_time = [&timeStr]()
-	{
-		hb::shared::text::draw_text_aligned(GameFont::Default, 500, 30, 150, 15, timeStr.c_str(),
-			hb::shared::text::TextStyle::from_color(GameColors::UIWhite),
-			hb::shared::text::Align::TopCenter);
-	};
-
-	std::filesystem::create_directory("save");
-
-	for (int i = 0; i < 1000; i++)
-	{
-		std::string fileName = std::format("save/helshot{:04d}{:02d}{:02d}_{:02d}{:02d}{:02d}_{}{:03d}.png",
-			tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
-			tm.tm_hour, tm.tm_min, tm.tm_sec,
-			longMapName, i);
-
-		if (!std::filesystem::exists(fileName))
-		{
-			m_Renderer->screenshot(fileName.c_str(), stamp_time);
-			add_event_list(std::format(NOTIFYMSG_CREATE_SCREENSHOT1, fileName).c_str(), 10);
-			return;
-		}
-	}
-	add_event_list(NOTIFYMSG_CREATE_SCREENSHOT2, 10);
-}
-
 
 void CGame::handle_key_up(KeyCode _key)
 {
@@ -3632,7 +2893,7 @@ void CGame::handle_key_down(KeyCode _key)
 {
 	if (GameModeManager::get_active_overlay() != nullptr)
 	{
-		if (_key == KeyCode::F11) create_screen_shot();
+		if (_key == KeyCode::F11) hb::client::create_screen_shot(this);
 		return;
 	}
 	auto* screen = GameModeManager::get().get_active_screen();
@@ -4105,187 +3366,6 @@ char CGame::get_hardcoded_map_index(const char* map_name, char* name)
 	{
 		std::snprintf(name, 21, "%s", map_name);
 		return -1;
-	}
-}
-
-bool CGame::check_local_chat_command(const char* pMsg)
-{
-	return ChatCommandManager::get().process_command(pMsg);
-}
-
-void CGame::clear_skill_using_status()
-{
-	if (on_game()->m_skill_using_status == true)
-	{
-		add_event_list(CLEAR_SKILL_USING_STATUS1, 10);//"
-		get_dialog_box_manager().disable_crafting_dialogs();
-		if ((m_player->m_player_type >= 1) && (m_player->m_player_type <= 6)/* && (!m_player->m_playerAppearance.is_walking)*/) {
-			m_player->m_Controller.set_command(Type::stop);
-			m_player->m_Controller.set_destination(m_player->m_player_x, m_player->m_player_y);
-		}
-	}
-	on_game()->m_skill_using_status = false;
-}
-
-void CGame::npc_talk_handler(char* packet_data, uint32_t msg_size)
-{
-	std::string text;
-
-	char reward_name[hb::shared::limits::ItemNameLen]{};
-	char target_name[21]{};
-	char temp[21]{};
-
-	const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifyNpcTalk>(packet_data, msg_size);
-	if (!pkt) return;
-
-	short npc_type = pkt->type;
-	short response = pkt->response;
-	int amount = pkt->amount;
-	int contribution = pkt->contribution;
-	int target_type = pkt->target_config_id;
-	int target_count = pkt->target_count;
-	int target_x = pkt->x;
-	int target_y = pkt->y;
-	int target_range = pkt->range;
-	int question_type = 0;
-	int index = 0;
-
-	std::memset(reward_name, 0, sizeof(reward_name));
-	memcpy(reward_name, pkt->reward_name, hb::shared::limits::ItemNameLen - 1);
-	memcpy(target_name, pkt->target_name, 20);
-
-	get_dialog_box_manager().enable_dialog_box(DialogBoxId::NpcTalk, response, npc_type, 0);
-
-	if ((npc_type >= 1) && (npc_type <= 100))
-	{
-		index = get_dialog_box_manager().get_dialog_as<DialogBox_NpcTalk>(DialogBoxId::NpcTalk)->m_text_line_count;
-		on_game()->m_msg_text_list2[index] = "  ";
-		index++;
-		question_type = 0;
-		switch (npc_type) {
-		case 1: //Monster Hunt
-			std::snprintf(temp, hb::shared::limits::NpcNameLen, "%s", get_npc_config_name_by_id(target_type));
-			text = std::format(NPC_TALK_HANDLER16, target_count, temp);
-			on_game()->m_msg_text_list2[index] = text;
-			index++;
-
-			if (memcmp(target_name, "NONE", 4) == 0) {
-				text = NPC_TALK_HANDLER17;//"
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-			}
-			else {
-				std::memset(temp, 0, sizeof(temp));
-				get_official_map_name(target_name, temp);
-				text = std::format(NPC_TALK_HANDLER18, temp);//"Map : %s"
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-
-				if (target_x != 0) {
-					text = std::format(NPC_TALK_HANDLER19, target_x, target_y, target_range);//"Position: %d,%d within %d blocks"
-					on_game()->m_msg_text_list2[index] = text;
-					index++;
-				}
-
-				text = std::format(NPC_TALK_HANDLER20, contribution);//"
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-			}
-			question_type = 1;
-			break;
-
-		case 7: //
-			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER21;
-			index++;
-
-			if (memcmp(target_name, "NONE", 4) == 0) {
-				text = NPC_TALK_HANDLER22;
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-			}
-			else {
-				std::memset(temp, 0, sizeof(temp));
-				get_official_map_name(target_name, temp);
-				text = std::format(NPC_TALK_HANDLER23, temp);
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-
-				if (target_x != 0) {
-					text = std::format(NPC_TALK_HANDLER24, target_x, target_y, target_range);
-					on_game()->m_msg_text_list2[index] = text;
-					index++;
-				}
-
-				text = std::format(NPC_TALK_HANDLER25, contribution);
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-			}
-			question_type = 1;
-			break;
-
-		case hb::shared::owner::Slime: // Crusade
-			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER26;
-			index++;
-
-			text = NPC_TALK_HANDLER27;//"
-			on_game()->m_msg_text_list2[index] = text;
-			index++;
-
-			text = NPC_TALK_HANDLER28;//"
-			on_game()->m_msg_text_list2[index] = text;
-			index++;
-
-			text = NPC_TALK_HANDLER29;//"
-			on_game()->m_msg_text_list2[index] = text;
-			index++;
-
-			text = NPC_TALK_HANDLER30;//"
-			on_game()->m_msg_text_list2[index] = text;
-			index++;
-
-			text = " ";
-			on_game()->m_msg_text_list2[index] = text;
-			index++;
-
-			if (memcmp(target_name, "NONE", 4) == 0) {
-				text = NPC_TALK_HANDLER31;//"
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-			}
-			else {
-				std::memset(temp, 0, sizeof(temp));
-				get_official_map_name(target_name, temp);
-				text = std::format(NPC_TALK_HANDLER32, temp);//"
-				on_game()->m_msg_text_list2[index] = text;
-				index++;
-			}
-			question_type = 2;
-			break;
-		}
-
-		switch (question_type) {
-		case 1:
-			on_game()->m_msg_text_list2[index] = "  ";
-			index++;
-			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER33;//"
-			index++;
-			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER34;//"
-			index++;
-			on_game()->m_msg_text_list2[index] = "  ";
-			index++;
-			break;
-
-		case 2:
-			on_game()->m_msg_text_list2[index] = "  ";
-			index++;
-			on_game()->m_msg_text_list2[index] = NPC_TALK_HANDLER35;//"
-			index++;
-			on_game()->m_msg_text_list2[index] = "  ";
-			index++;
-			break;
-
-		default: break;
-		}
 	}
 }
 
@@ -5232,7 +4312,7 @@ bool CGame::process_right_click(short mouse_x, short mouse_y, short tile_x, shor
 			if (m_player->m_hp <= 0) return true;
 			if (move_dir == 0) return true;
 			if (m_player->m_player_dir == move_dir) return true;
-			clear_skill_using_status();
+			hb::client::clear_skill_using_status(this);
 			m_player->m_player_dir = move_dir;
 			send_motion(Type::stop, m_player->m_player_dir);
 
@@ -5331,7 +4411,7 @@ void CGame::process_motion_commands(uint16_t action_type)
 			}
 		}
 
-		clear_skill_using_status();
+		hb::client::clear_skill_using_status(this);
 
 		if ((m_player->m_damage_move != 0) || (m_player->m_damage_move_amount != 0))
 		{
@@ -5454,7 +4534,7 @@ void CGame::execute_step(uint16_t /*action_type*/)
 	{
 		on_game()->m_is_get_pointing_mode = false;
 		on_game()->m_point_command_type = -1;
-		clear_skill_using_status();
+		hb::client::clear_skill_using_status(this);
 		m_player->m_Controller.set_command(Type::stop);
 	}
 }
@@ -5752,7 +4832,7 @@ void CGame::init_data_response_handler(char* packet_data, uint32_t msg_size)
 	m_map_data->m_pivot_x = pivot_x;
 	m_map_data->m_pivot_y = pivot_y;
 	if (map_opened)
-		pin_map_tile_sprites();
+		hb::client::pin_map_tile_sprites(this);
 	else
 		m_map_tile_sprite_pins.clear();  // no map read: nothing of it to keep
 
@@ -5926,7 +5006,7 @@ void CGame::react_to_hit(const entity_event& ev)
 		const bool while_walking = is_step(m_player->m_Controller.get_command());
 		on_game()->m_is_get_pointing_mode = false;
 		on_game()->m_point_command_type = -1;
-		clear_skill_using_status();
+		hb::client::clear_skill_using_status(this);
 		// Lock the controller until the hit reaction has played (its duration in the shared table); this also
 		// cancels a cast in its animation phase. Without it, quick actions allows immediate movement after being hit.
 		m_player->m_Controller.set_command(Type::stop);

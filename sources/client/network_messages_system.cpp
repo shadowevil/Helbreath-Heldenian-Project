@@ -17,6 +17,12 @@
 #include <string>
 #include <string_view>
 #include "screen_on_game.h"
+#include "agent_journal.h"
+#include "dialog_box_ids.h"
+#include "net_link.h"
+#include "net_messages.h"
+#include <cstdlib>
+#include <fstream>
 
 using namespace hb::shared::net;
 namespace NetworkMessageHandlers {
@@ -194,7 +200,7 @@ void HandleNotFlagSpot(CGame* game, char* data, uint32_t msg_size)
 
 void HandleNpcTalk(CGame* game, char* data, uint32_t msg_size)
 {
-	game->npc_talk_handler(data, msg_size);
+	npc_talk_handler(game, data, msg_size);
 }
 
 void HandleTravelerLimitedLevel(CGame* game, char* data, uint32_t msg_size)
@@ -207,4 +213,58 @@ void HandleToBeRecalled(CGame* game, char* data, uint32_t msg_size)
 	game->add_event_list(NOTIFY_MSG_HANDLER62, 10);
 }
 
+void connection_establish_handler(CGame* game, char where)
+{
+	game->change_game_mode(GameMode::WaitingResponse);
+
+	switch (where) {
+	case static_cast<int>(ServerType::Game):
+	{
+		game->m_server_clock.reset();
+		hb::net::PacketRequestPlayerBind req{};
+		req.header.msg_id = MsgId::RequestInitPlayer;
+		req.header.msg_type = 0;
+		std::snprintf(req.player, sizeof(req.player), "%s", game->m_selected_char_name.c_str());
+		std::snprintf(req.account, sizeof(req.account), "%s", game->m_account_name.c_str());
+		std::snprintf(req.password, sizeof(req.password), "%s", game->m_account_password.c_str());
+		game->send_game_packet(req);
+		break;
+	}
+
+	case static_cast<int>(ServerType::Log):
+		if (!game->m_pending_login_packet.empty()) {
+			char key = static_cast<char>(rand() % 255) + 1;
+			game->login_link().send(game->m_pending_login_packet.data(), game->m_pending_login_packet.size(), key);
+#ifdef DEF_CLAUDE_TESTING
+			hb::client::journal_note_packet("packet_out", "login", game->m_pending_login_packet.data(), game->m_pending_login_packet.size()); // id and size only
+#endif
+			game->m_pending_login_packet.clear();
+		}
+		break;
+	}
+}
+
+void noticement_handler(CGame* game, char* data, uint32_t msg_size)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
+	if (!header) return;
+	switch (header->msg_type) {
+	case MsgType::Confirm:
+	case MsgType::Reject:
+		const auto* pkt = hb::net::PacketCast<hb::net::PacketResponseNoticementText>(data, msg_size);
+		if (!pkt) return;
+		{
+			std::ofstream file("contents/contents1000.txt");
+			if (!file) return;
+			// The text runs to its NUL or the message's end, whichever comes first.
+			file << std::string_view(pkt->text, strnlen(pkt->text, msg_size - offsetof(hb::net::PacketResponseNoticementText, text)));
+		}
+		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_x = 20;
+		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::Text)->m_y = 65;
+		game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Text, 1000, 0, 0);
+		break;
+	}
+	game->add_event_list("Press F1 for news and help.", 10);
+	game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::Help, 0, 0, 0);
+}
 } // namespace NetworkMessageHandlers

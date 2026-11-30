@@ -180,8 +180,6 @@ public:
 	void read_settings();
 	void write_settings();
 
-	void create_screen_shot();   // Queues a screenshot of the next rendered frame
-	void save_screen_shot();     // Stamps and saves the frame; on_render calls it before the present
 	void crusade_war_result(int winner_side);
 	void crusade_contribution_result(int war_contribution);
 	void cannot_construct(int code);
@@ -212,7 +210,6 @@ public:
 	void request_map_status(const char* map_name, int mode);
 	std::string format_comma_number(uint64_t value);
 
-	void noticement_handler(char* data, uint32_t msg_size);
 	CItem* get_item_config(int item_id) const;
 	item_draw_ref get_item_draw(int16_t display_id, int atlas_type, bool is_female);
 	short find_item_id_by_name(const char* item_name);
@@ -221,17 +218,11 @@ public:
 	short resolve_npc_type(short npcConfigId) const;
 
 	void use_shortcut( int num );
-	void draw_cursor();
 	void on_update();   // Logic update: audio, timers, network, game state
 	void update_alt_enter();   // Alt+Enter: windowed <-> the saved fullscreen mode, on every screen
 	bool m_alt_enter_latched = false;   // the chord is held: its Enter stays hidden from the screens
 	void on_render();   // render only: clear backbuffer -> draw -> flip
-	void update_holiday_tiles();  // Swap holiday tile variants based on current month
 
-	void npc_talk_handler(char* packet_data, uint32_t msg_size);
-	void clear_skill_using_status();
-	bool check_ex_id(std::string_view name);
-	bool check_local_chat_command(const char* pMsg);
 	char get_official_map_name(const char* map_name, char* name);
 	char get_hardcoded_map_index(const char* map_name, char* name);
 	uint32_t get_level_exp(int level);
@@ -241,17 +232,9 @@ public:
 	void load_text_dlg_contents(int type);
 	int  load_text_dlg_contents2(int type);
 	void retrieve_item_handler(char* data, uint32_t msg_size);
-	void civil_right_admission_handler(char* data, uint32_t msg_size);
 	void point_command_handler(int indexX, int indexY, char item_id = -1);
 	void add_event_list(const char* txt, char color = 0, bool dup_allow = true);
 	void init_item_list(char* packet_data, uint32_t msg_size);
-	hb::shared::sprite::BoundRect draw_object_on_move_for_menu(int indexX, int indexY, int sX, int sY, bool trans, uint32_t time, bool draw_shadow = false);
-	void chat_msg_handler(char* packet_data, uint32_t msg_size);
-	void release_unused_sprites();
-	/// <summary>Pins the current map's tile and object sprites against release_unused_sprites and preloads the ones around the player's start.</summary>
-	/// <tags>sprite, map, preload, memory</tags>
-	/// <remarks>HH-0141. Call after the map file and pivot are set.</remarks>
-	void pin_map_tile_sprites();
 	void handle_key_up(KeyCode key);
 	void change_game_mode(GameMode mode);
 	void log_recv_msg_handler(char* data, uint32_t msg_size);
@@ -296,8 +279,6 @@ public:
 	const CMagic* magic_config(int index) const;
 	void read_map_data(short pivot_x, short pivot_y, const char* packet_data, std::size_t size);
 	void init_data_response_handler(char* packet_data, uint32_t msg_size);
-	void init_player_response_handler(char* data, uint32_t msg_size);
-	void connection_establish_handler(char where);
 	void motion_response_handler(char* packet_data, std::size_t msg_size);
 	void game_recv_msg_handler(uint32_t msg_size, char * data);
 	// Routes through the active Screen_OnGame
@@ -312,7 +293,6 @@ public:
 	}
 
 	bool send_game_packet_raw(const char* data, uint32_t size, bool encrypt = true);
-	bool send_chat_message(const char* text);
 	// What a CommandMotion request carries past the shared base: the target for Attack and AttackMove, the spell for
 	// Magic. Other actions leave it empty.
 	struct motion_payload
@@ -545,7 +525,6 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 	std::array<std::unique_ptr<CItem>, 5000> m_item_config_list;
 	bool cache_process_item_config(char* data, uint32_t msg_size);
 	bool cache_process_magic_config(char* data, uint32_t msg_size);
-	bool cache_process_skill_config(char* data, uint32_t msg_size);
 	bool cache_process_npc_config(char* data, uint32_t msg_size);
 	bool cache_process_map_config(char* data, uint32_t msg_size);
 	bool cache_process_balance_config(char* data, uint32_t msg_size);

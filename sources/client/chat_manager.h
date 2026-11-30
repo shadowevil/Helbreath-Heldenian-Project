@@ -14,6 +14,25 @@ struct chat_line
 	char type = 0;
 };
 
+class CGame;
+
+namespace hb::client
+{
+	/// <summary>Sends a typed chat line to the game server and returns whether it was sent.</summary>
+	/// <tags>chat, send, slash command, protocol</tags>
+	/// <remarks>A line that a registered local command handles (its execute returned true) is not sent; every other line, slash commands included, is sent. Nothing is sent, and false is returned, while a teleport request is pending or when text is null.</remarks>
+	bool send_chat_message(CGame* game, const char* text);
+
+	/// <summary>Returns whether a chat sender's name matches CGame::m_ex_id: the first 10 characters of the two names are compared, and the player's own name never matches.</summary>
+	/// <tags>chat, ex id, name</tags>
+	/// <remarks>Nothing assigns m_ex_id today, so with it empty this returns false for every sender.</remarks>
+	bool check_ex_id(CGame* game, std::string_view name);
+
+	/// <summary>Handles a chat message: wraps it to the chat width into the chat history, shows it as floating text over its speaker, and posts a line to the event list when the chat history window is closed.</summary>
+	/// <tags>chat, floating text, event list, word wrap, whisper</tags>
+	void chat_msg_handler(CGame* game, char* packet_data, uint32_t msg_size);
+}
+
 class ChatManager
 {
 public:

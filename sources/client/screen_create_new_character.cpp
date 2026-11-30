@@ -2,6 +2,7 @@
 
 #include "screen_create_new_character.h"
 #include "game.h"
+#include "menu_character_draw.h"
 #include "shared_calculations.h"
 #include "screen_on_game.h"
 #include "game_mode_manager.h"
@@ -538,7 +539,7 @@ void Screen_CreateNewCharacter::on_render()
 
     Screen_OnGame::draw_character_body(*m_game, static_cast<short>(px(m_fit.x(body_pivot_x))),
         static_cast<short>(px(m_fit.y(body_pivot_y))), m_game->m_entity_state.m_owner_type);
-    m_game->draw_object_on_move_for_menu(0, 0, px(m_fit.x(walk_pivot_x)), px(m_fit.y(walk_pivot_y)), false, time, false);
+    hb::client::draw_object_on_move_for_menu(m_game, 0, 0, px(m_fit.x(walk_pivot_x)), px(m_fit.y(walk_pivot_y)), false, time, false);
 
     auto& fe = m_game->m_formula_engine;
     int preview_hp = 0, preview_mp = 0, preview_sp = 0;

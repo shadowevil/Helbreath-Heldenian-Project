@@ -3,6 +3,7 @@
 #include "screen_select_character.h"
 #include "screen_on_game.h"
 #include "game.h"
+#include "menu_character_draw.h"
 #include "weather_manager.h"
 #include "game_mode_manager.h"
 #include "input_state_helper.h"
@@ -552,7 +553,7 @@ void Screen_SelectCharacter::render_character_previews()
                     const int feet_x = px(slot_x(i, card_feet_x));
                     const int feet_y = px(slot_y(card_feet_y));
                     m_game->m_effect_sprites[0]->draw(feet_x, feet_y, 1, hb::shared::sprite::DrawParams::additive_no_color_key(0.25f));
-                    m_game->draw_object_on_move_for_menu(0, 0, feet_x, feet_y, false, time);
+                    hb::client::draw_object_on_move_for_menu(m_game, 0, 0, feet_x, feet_y, false, time);
                     card_text(i, card_name_x, card_name_cy, m_game->m_char_list[i]->m_name.c_str());
                     card_text(i, card_value_x, card_level_cy, std::format("{}", m_game->m_char_list[i]->m_level).c_str());
                     card_text(i, card_value_x, card_exp_cy, m_game->format_comma_number(m_game->m_char_list[i]->m_exp).c_str());

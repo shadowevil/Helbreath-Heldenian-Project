@@ -55,4 +55,24 @@ namespace NetworkMessageHandlers
 	/// <summary>Starts the illusion spell's effect on the local view: remembers the owner the player is shown as and copies that owner's appearance and status.</summary>
 	/// <tags>illusion, magic effect, appearance</tags>
 	void set_ilusion_effect(CGame* game, int owner_h);
+
+	/// <summary>Opens the NPC talk dialog from an NPC-talk reply and, for a quest-giver NPC, fills its text with the quest objective, target map and contribution.</summary>
+	/// <tags>npc talk, quest, dialog</tags>
+	void npc_talk_handler(CGame* game, char* packet_data, uint32_t msg_size);
+
+	/// <summary>Handles the init-player reply: on confirm sends the config hashes and waits for init data, on reject shows the world-server-full result.</summary>
+	/// <tags>login, init player, config hash, protocol</tags>
+	void init_player_response_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Handles the city hall citizenship reply: sets the dialog mode and, on success, the player's town and hunter flags from the location.</summary>
+	/// <tags>citizenship, city hall, town, hunter</tags>
+	void civil_right_admission_handler(CGame* game, char* data, uint32_t msg_size);
+
+	/// <summary>Runs when a link connects: on the game link sends the player-bind request, on the login link sends the pending login packet.</summary>
+	/// <tags>connection, login, game link, player bind</tags>
+	void connection_establish_handler(CGame* game, char where);
+
+	/// <summary>Handles the noticement reply: saves its text for the text dialog, opens that dialog, and opens the help dialog with a hint to press F1.</summary>
+	/// <tags>noticement, news, help, dialog</tags>
+	void noticement_handler(CGame* game, char* data, uint32_t msg_size);
 }

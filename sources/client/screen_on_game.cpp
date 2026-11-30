@@ -485,7 +485,7 @@ void Screen_OnGame::on_update()
                             m_game->add_event_list(BCHECK_LOCAL_CHAT_COMMAND9, 10);
                         }
                         else {
-                            m_game->send_chat_message(G_cTxt.c_str());
+                            hb::client::send_chat_message(m_game, G_cTxt.c_str());
                         }
                     }
                 }

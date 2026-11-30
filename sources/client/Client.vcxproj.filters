@@ -761,6 +761,18 @@
     <ClInclude Include="..\dependencies\shared\platform_headers.h">
       <Filter>Shared</Filter>
     </ClInclude>
+    <ClInclude Include="screenshot.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="client_skills.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="menu_character_draw.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+    <ClInclude Include="sprite_residency.h">
+      <Filter>Core</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="audio_manager.cpp">
@@ -1265,6 +1277,18 @@
     </ClCompile>
     <ClCompile Include="text_field_renderer.cpp">
       <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="screenshot.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="client_skills.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="menu_character_draw.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="sprite_residency.cpp">
+      <Filter>Core</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
