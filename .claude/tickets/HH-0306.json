@@ -1,7 +1,7 @@
 {
   "id": "HH-0306",
   "summary": "Quest remaining count shows 0 until relog after accepting",
-  "status": "verified",
+  "status": "done",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T22:39:55Z",
-  "updated": "2026-11-29T22:58:48Z",
+  "updated": "2026-11-30T00:05:27Z",
   "links": {
     "commits": [
       "0f8921af"
@@ -19,5 +19,5 @@
     "files": [],
     "tickets": []
   },
-  "body": "After accepting a quest, Character Info -> Quest shows 'Rest Monster : 0'; after a relog it shows the real remaining count (22 / 15). The server sends the count on login and on kills, apparently not on accept.\n\n**Done when:** the remaining count shows right after accepting, checked live.\n\nSource: live round 27, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** 0f8921af. **Committed, 2026-11-29:** quest_accepted_handler sends QuestCounter. Same commit: HH-0307 (LevelUp only on change, Exp always), HH-0308 (custom item max = stored value1, purity formula only when 0). Reviews PASS. Builds verified Windows + Linux. Live check pending.\n"
+  "body": "After accepting a quest, Character Info -> Quest shows 'Rest Monster : 0'; after a relog it shows the real remaining count (22 / 15). The server sends the count on login and on kills, apparently not on accept.\n\n**Done when:** the remaining count shows right after accepting, checked live.\n\nSource: live round 27, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** 0f8921af. **Committed, 2026-11-29:** quest_accepted_handler sends QuestCounter. Same commit: HH-0307 (LevelUp only on change, Exp always), HH-0308 (custom item max = stored value1, purity formula only when 0). Reviews PASS. Builds verified Windows + Linux. Live check pending.\n\n**Live round 29, 2026-11-29: PASS.** Accepted 'slay 30 Clay Golem': Quest page showed 'Rest Monster : 30' at once.\n"
 }

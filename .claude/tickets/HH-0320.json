@@ -1,0 +1,21 @@
+{
+  "id": "HH-0320",
+  "summary": "Overweight refusals say the bag is full",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:05:43Z",
+  "updated": "2026-11-30T00:05:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Creating or receiving an item while overweight gives 'Your bag is full' (and the tester logs 'created 0x'), although the bag has free slots; the refusal is the weight limit. Check the 2.20 message for an over-weight refusal (CannotCarryMoreItem vs a weight notify).\n\n**Done when:** an overweight refusal tells the player it is the weight, as 2.20 does, checked live.\n\nSource: live rounds 26-29, 2026-11-29.\n"
+}

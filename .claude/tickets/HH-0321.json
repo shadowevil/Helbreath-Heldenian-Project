@@ -1,0 +1,21 @@
+{
+  "id": "HH-0321",
+  "summary": "Agent bridge does not report dialogs opened by server messages",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:05:43Z",
+  "updated": "2026-11-30T00:05:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "In live round 29 the agent bridge never reported a window opening for dialogs the server opens (e.g. NPC talk, crusade text): the tester had to use screenshots. Check agent_bridge.cpp window/dialog events against dialogs opened from network handlers.\n\n**Done when:** a server-opened dialog raises the bridge's window event, checked with a tester client.\n\nSource: live round 29, 2026-11-29.\n"
+}

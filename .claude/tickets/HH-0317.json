@@ -1,0 +1,24 @@
+{
+  "id": "HH-0317",
+  "summary": "Crafted items merge into an existing stack and lose their own durability and purity",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:05:42Z",
+  "updated": "2026-11-30T00:05:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0308"
+    ]
+  },
+  "body": "A newly crafted Crystal Ware (durability 1, purity set) merged into an existing Crystal Ware stack whose item was saved with durability 0, and the new item's own durability and purity were lost: a stack keeps one instance's attributes. Crafted items with purity (custom_made) probably should not merge into a stack, or only with an identical instance. Check 2.20/3.82: are crafted wares stackable, and does add_client_item_list merge custom items (item_manager.cpp ~525).\n\n**Done when:** crafting a second ware keeps each item's own durability and purity (separate slots or a correct merge rule), checked live.\n\nSource: live round 29, 2026-11-29.\n"
+}

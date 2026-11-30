@@ -1,0 +1,21 @@
+{
+  "id": "HH-0319",
+  "summary": "Cityhall Officer menu: the quest Talk entry has no label",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:05:43Z",
+  "updated": "2026-11-30T00:05:43Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The Cityhall Officer menu shows only 'Offer'; the quest 'Talk' entry works when clicked but has no label.\n\n**Done when:** the menu shows a label for every working entry, matching 2.20/3.82, checked live.\n\nSource: live round 29, 2026-11-29.\n"
+}

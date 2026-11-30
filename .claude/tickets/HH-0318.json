@@ -1,0 +1,21 @@
+{
+  "id": "HH-0318",
+  "summary": "Crusade start text does not replace an already open Text dialog",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:05:42Z",
+  "updated": "2026-11-30T00:05:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "At crusade start, a Text dialog that was already open (e.g. the login text) kept its old text instead of showing the crusade start text (801/802/800); the top message did show.\n\n**Done when:** the start text replaces an open Text dialog (or opens on top), checked live.\n\nSource: live round 29, 2026-11-29.\n"
+}
