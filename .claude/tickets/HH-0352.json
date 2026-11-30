@@ -1,7 +1,7 @@
 {
   "id": "HH-0352",
   "summary": "d-090 server waves S1-S9: move server game.cpp functions to their subsystems",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,11 +11,12 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:11Z",
-  "updated": "2026-11-30T04:05:16Z",
+  "updated": "2026-11-30T04:46:06Z",
   "links": {
     "commits": [
       "eadae54f",
-      "caca58e3"
+      "caca58e3",
+      "82d8e7e5"
     ],
     "files": [],
     "tickets": [],
@@ -23,7 +24,7 @@
       "HH-0333"
     ]
   },
-  "body": "HH-0333 waves S1-S9 (server game.cpp, d-090; folded d-091/d-092 work per the table): items, client_common, notify, packet guard, player modes, party, shop, world clock, chat.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** eadae54f: S1 and S6. Review PASS (bodies compared independently, every remaining identifier checked). Windows and Linux server builds reported pass (working tree). Not run live. Two moved functions have no callers (HH-0370). Left: S2-S5, S7-S9 (new files; the editor adds only those lines to Server.vcxproj/.filters).\n\n**Committed, 2026-11-29 (pm):** caca58e3: S2-S5 (wire_text.h listed in the project files too). Opus review PASS: 17 bodies and 72 call sites compared, plus the one in packet_or_refuse. Builds reported pass on both platforms (working tree). Not run live; the review's live list: short packets, NPC requests, give and exchange, spell release, upgrade, crusade notices, play modes. Left: S7-S9.\n",
+  "body": "HH-0333 waves S1-S9 (server game.cpp, d-090; folded d-091/d-092 work per the table): items, client_common, notify, packet guard, player modes, party, shop, world clock, chat.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Committed, 2026-11-29 (pm):** eadae54f: S1 and S6. Review PASS (bodies compared independently, every remaining identifier checked). Windows and Linux server builds reported pass (working tree). Not run live. Two moved functions have no callers (HH-0370). Left: S2-S5, S7-S9 (new files; the editor adds only those lines to Server.vcxproj/.filters).\n\n**Committed, 2026-11-29 (pm):** caca58e3: S2-S5 (wire_text.h listed in the project files too). Opus review PASS: 17 bodies and 72 call sites compared, plus the one in packet_or_refuse. Builds reported pass on both platforms (working tree). Not run live; the review's live list: short packets, NPC requests, give and exchange, spell release, upgrade, crusade notices, play modes. Left: S7-S9.\n\n**Committed, 2026-11-29 (pm):** 82d8e7e5: S7-S9 and the namespace rename. Opus review: bodies and call sites pass; its one defect (chat_handler.cpp without the BOM changed the Confuse bytes on Windows) is fixed, and the PM checked the fix: the file equals the reviewed one plus EF BB BF, and chat_handler.obj holds the three cp1252 literals and no UTF-8 form. Not run live; see the review's list. The platform difference itself is HH-0379.\n",
   "comments": [
     {
       "author": "server",
@@ -34,6 +35,16 @@
       "author": "server",
       "at": "2026-11-30T04:00:51Z",
       "body": "2026-11-29 server-editor, S2-S5 done (uncommitted; S1 and S6 committed earlier). Free functions in hb::server::<name>, first parameter CGame& game (motion_reply pattern). New files: client_common_handler (claim_spell_release, out of an unnamed namespace), notify_sender (6), packet_guard (4 plus within_view, out of an unnamed namespace), player_modes (5); each added to CMakeLists.txt, Server.vcxproj and Server.vcxproj.filters (one ClInclude and one ClCompile line each, after game.h / game.cpp, no filter). Callers updated: game.cpp, game.h (packet_or_refuse), item_manager.cpp, war_manager.cpp, quest_manager.cpp. Bak ids d0f9bade (S2), 8493db0e (S3), 4e8b0278 (S4), a23faf71 (S5). Proofs: moved bodies equal HEAD bodies after stripping only game., game, and (game) tokens, HEAD asserted free of a bare game identifier; caller files equal HEAD after stripping the call-site rewrite and include. Builds: Windows Debug server and Linux server both verified. Not done: S7, S8, S9 (new files shop_handler, world_clock, chat_handler)."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T04:40:50Z",
+      "body": "2026-11-29 server-editor, S7-S9 done (uncommitted): shop_handler (request_shop_contents_handler), world_clock (check_day_or_night_mode, weather_processor), chat_handler (is_blocked_by as const CGame&, chat_msg_handler); namespace named after each file. client_common_handler.h/.cpp namespace renamed client_common -> client_common_handler (bak d65db410, caller in game.cpp updated). Bak ids S7 4debcd70, S8 b9698437, S9 c8619383. Proof: moved bodies equal HEAD after stripping game., game, (game); game.cpp equals HEAD minus the moved bodies once the call-site rewrites and includes are undone. Builds: Windows Debug server and Linux server verified. All of S1-S9 now done; moving to in_review."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T04:45:34Z",
+      "body": "2026-11-29 server-editor, BOM fix (bak 52533688): chat_handler.cpp saved with a UTF-8 BOM (LF kept), as game.cpp has one, so MSVC compiles the Confuse literals and the dash the same way. Proof from build/msbuild/server/Debug/chat_handler.obj (fresh Windows build): BF F6 00, BF EC 00 and BF F9 00 present once each; C2 BF C3 B6, C2 BF C3 AC and C2 BF C3 B9 absent. Scan of every file created or moved into (caca58e3 and S7-S9): only chat_handler.cpp has non-ASCII (lines 48, 158-160); the other new files and party_manager.cpp/.h have none; item_manager.cpp has 9 non-ASCII bytes, unchanged from before S1."
     }
   ]
 }
