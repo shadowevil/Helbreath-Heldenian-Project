@@ -1184,66 +1184,32 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		return false;
 	}
 
-	const std::string timestamp = hb::time::format_timestamp(hb::time::local_time::now());
+	// Only the character's own row: character_name is the key and the account must be the one that loaded it. A row
+	// that was deleted, or is another account's by now, is never written or created here (HH-0501).
+	constexpr std::string_view updateSql =
+		"UPDATE characters SET"
+		" profile = ?, location = ?, map_name = ?, map_x = ?, map_y = ?, hp = ?, mp = ?, sp = ?, level = ?, rating = ?,"
+		" str = ?, intl = ?, vit = ?, dex = ?, mag = ?, chr = ?, luck = ?, exp = ?, lu_pool = ?, enemy_kill_count = ?,"
+		" pk_count = ?, reward_gold = ?, downskill_index = ?, id_num1 = ?, id_num2 = ?, id_num3 = ?, gender = ?, skin = ?,"
+		" hairstyle = ?, haircolor = ?, underwear = ?, hunger_status = ?, timeleft_rating = ?, timeleft_force_recall = ?,"
+		" timeleft_firm_staminar = ?, penalty_block_year = ?, penalty_block_month = ?, penalty_block_day = ?,"
+		" quest_number = ?, quest_id = ?, current_quest_count = ?, quest_reward_type = ?, quest_reward_amount = ?,"
+		" contribution = ?, war_contribution = ?, quest_completed = ?, special_event_id = ?, super_attack_left = ?,"
+		" special_ability_time = ?, locked_map_name = ?, locked_map_time = ?, crusade_job = ?, crusade_guid = ?,"
+		" construct_point = ?, dead_penalty_time = ?, party_id = ?, gizon_item_upgrade_left = ?, underwear_type = ?,"
+		" hair_color = ?, hair_style = ?, skin_color = ?"
+		" WHERE character_name = ? AND account_name = ?;";
 
-	constexpr std::string_view upsertSql =
-		"INSERT INTO characters("
-		" account_name, character_name, created_at, profile, location,"
-		" map_name, map_x, map_y, hp, mp, sp, level, rating, str, intl, vit, dex, mag, chr, luck, exp,"
-		" lu_pool, enemy_kill_count, pk_count, reward_gold, downskill_index, id_num1, id_num2, id_num3,"
-		" gender, skin, hairstyle, haircolor, underwear, hunger_status, timeleft_rating,"
-		" timeleft_force_recall, timeleft_firm_staminar, penalty_block_year,"
-		" penalty_block_month, penalty_block_day, quest_number, quest_id, current_quest_count,"
-		" quest_reward_type, quest_reward_amount, contribution, war_contribution, quest_completed,"
-		" special_event_id, super_attack_left,"
-		" special_ability_time, locked_map_name, locked_map_time, crusade_job, crusade_guid,"
-		" construct_point, dead_penalty_time, party_id, gizon_item_upgrade_left,"
-		" underwear_type, hair_color, hair_style, skin_color"
-		") VALUES(?,?,?,"
-		"?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-		// An upsert, not INSERT OR REPLACE: REPLACE deletes the row first, and every child table cascades on that
-		// delete (HH-0185). created_at is left out of the SET list, so it keeps the row's creation time; the save time
-		// bound for it is used only when the row is new. character_name is the key and is not rewritten.
-		" ON CONFLICT(character_name) DO UPDATE SET"
-		" account_name = excluded.account_name, profile = excluded.profile, location = excluded.location,"
-		" map_name = excluded.map_name, map_x = excluded.map_x, map_y = excluded.map_y, hp = excluded.hp,"
-		" mp = excluded.mp, sp = excluded.sp, level = excluded.level, rating = excluded.rating, str = excluded.str,"
-		" intl = excluded.intl, vit = excluded.vit, dex = excluded.dex, mag = excluded.mag, chr = excluded.chr,"
-		" luck = excluded.luck, exp = excluded.exp, lu_pool = excluded.lu_pool,"
-		" enemy_kill_count = excluded.enemy_kill_count, pk_count = excluded.pk_count,"
-		" reward_gold = excluded.reward_gold, downskill_index = excluded.downskill_index,"
-		" id_num1 = excluded.id_num1, id_num2 = excluded.id_num2, id_num3 = excluded.id_num3,"
-		" gender = excluded.gender, skin = excluded.skin, hairstyle = excluded.hairstyle,"
-		" haircolor = excluded.haircolor, underwear = excluded.underwear, hunger_status = excluded.hunger_status,"
-		" timeleft_rating = excluded.timeleft_rating, timeleft_force_recall = excluded.timeleft_force_recall,"
-		" timeleft_firm_staminar = excluded.timeleft_firm_staminar,"
-		" penalty_block_year = excluded.penalty_block_year, penalty_block_month = excluded.penalty_block_month,"
-		" penalty_block_day = excluded.penalty_block_day, quest_number = excluded.quest_number,"
-		" quest_id = excluded.quest_id, current_quest_count = excluded.current_quest_count,"
-		" quest_reward_type = excluded.quest_reward_type, quest_reward_amount = excluded.quest_reward_amount,"
-		" contribution = excluded.contribution, war_contribution = excluded.war_contribution,"
-		" quest_completed = excluded.quest_completed, special_event_id = excluded.special_event_id,"
-		" super_attack_left = excluded.super_attack_left, special_ability_time = excluded.special_ability_time,"
-		" locked_map_name = excluded.locked_map_name, locked_map_time = excluded.locked_map_time,"
-		" crusade_job = excluded.crusade_job, crusade_guid = excluded.crusade_guid,"
-		" construct_point = excluded.construct_point, dead_penalty_time = excluded.dead_penalty_time,"
-		" party_id = excluded.party_id, gizon_item_upgrade_left = excluded.gizon_item_upgrade_left,"
-		" underwear_type = excluded.underwear_type, hair_color = excluded.hair_color,"
-		" hair_style = excluded.hair_style, skin_color = excluded.skin_color;";
-
-	auto stmt = db->prepare(upsertSql);
+	auto stmt = db->prepare(updateSql);
 	if (!stmt)
 	{
-		hb::logger::error("SQLite: save snapshot upsert prepare failed: {}", db->last_error());
+		hb::logger::error("SQLite: save snapshot update prepare failed: {}", db->last_error());
 		player_rollback(db);
 		return false;
 	}
 
 	int idx = 1;
 	bool ok = true;
-	ok &= bind_text_ok(*stmt, idx++, client->m_account_name);
-	ok &= bind_text_ok(*stmt, idx++, client->m_char_name);
-	ok &= bind_text_ok(*stmt, idx++, timestamp); // created_at of a new row only
 	ok &= bind_text_ok(*stmt, idx++, client->m_profile);
 	ok &= bind_text_ok(*stmt, idx++, client->m_location);
 	ok &= bind_text_ok(*stmt, idx++, client->m_map_name);
@@ -1307,10 +1273,12 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	ok &= (stmt->bind_int(idx++, client->m_appearance.hair_color) == player_ok);
 	ok &= (stmt->bind_int(idx++, client->m_appearance.hair_style) == player_ok);
 	ok &= (stmt->bind_int(idx++, client->m_appearance.skin_color) == player_ok);
+	ok &= bind_text_ok(*stmt, idx++, client->m_char_name);
+	ok &= bind_text_ok(*stmt, idx++, client->m_account_name);
 
 	if (!ok)
 	{
-		hb::logger::error("SQLite: save snapshot upsert bind failed at idx {}: {}", idx - 1, db->last_error());
+		hb::logger::error("SQLite: save snapshot update bind failed at idx {}: {}", idx - 1, db->last_error());
 		stmt.reset();
 		player_rollback(db);
 		return false;
@@ -1319,12 +1287,20 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	int stepRc = stmt->step();
 	if (stepRc != player_done)
 	{
-		hb::logger::error("SQLite: save snapshot upsert step failed (rc={}): {}", stepRc, db->last_error());
+		hb::logger::error("SQLite: save snapshot update step failed (rc={}): {}", stepRc, db->last_error());
 		stmt.reset();
 		player_rollback(db);
 		return false;
 	}
+	const int changed_rows = db->changes(); // before the next statement runs
 	stmt.reset();
+	if (changed_rows != 1)
+	{
+		hb::logger::error("SQLite: save snapshot refused, {} row(s) of '{}' belong to account '{}'", changed_rows,
+			hb::server::escape_log_text(client->m_char_name), hb::server::escape_log_text(client->m_account_name));
+		player_rollback(db);
+		return false;
+	}
 
 	constexpr std::string_view deleteItemsSql = "DELETE FROM character_items WHERE character_name = ? COLLATE NOCASE;";
 	constexpr std::string_view deleteBankSql = "DELETE FROM character_bank_items WHERE character_name = ? COLLATE NOCASE;";

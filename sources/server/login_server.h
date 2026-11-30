@@ -81,9 +81,10 @@ void admit_game_entry(CGame& game, std::string_view account, std::string_view ch
 
 [[nodiscard]] bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip, std::string_view password);
 
-/// <summary>Drops the account's pending entry records: a password change makes the ones its old password opened unusable.</summary>
-/// <tags>login, password change, game entry, security</tags>
-void drop_game_entries(CGame& game, std::string_view account);
+/// <summary>Drops the account's pending entry records, or only those of one character.</summary>
+/// <tags>login, password change, character delete, game entry, security</tags>
+/// <remarks>A password change makes the records its old password opened unusable; a deletion ends the character's.</remarks>
+void drop_game_entries(CGame& game, std::string_view account, std::string_view character = {});
 
 void on_login_client_socket_event(CGame& game, int login_client_h);  // MODERNIZED: Polls login client socket instead of handling window messages
 

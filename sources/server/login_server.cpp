@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <iostream>
+#include <iterator>
 #include <cstring>
 #include <cstdlib>
 #include <cctype>
@@ -124,6 +125,7 @@ namespace hb::server::login
 	static capped_line creation_stats_lines{"invalid creation stats"};
 	static capped_line delete_character_lines{"delete character request"};
 	static capped_line delete_unowned_lines{"unowned character delete"};
+	static capped_line delete_in_game_lines{"delete of a character in the game"};
 	static capped_line delete_failed_lines{"failed character delete"};
 	static capped_line change_password_lines{"change password request"};
 	static capped_line create_account_lines{"create account request"};
@@ -764,6 +766,15 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	send_login_msg(MsgId::ResponseLog, LogResMsg::NewCharacterCreated, resp_data, cp2 - resp_data, h);
 }
 
+/// <summary>Whether a session of the game holds the character.</summary>
+/// <tags>login, character delete</tags>
+/// <remarks>A session has the name from just before its character loads until it is deleted.</remarks>
+static bool is_character_in_game(const std::string& name)
+{
+	return std::any_of(std::begin(G_pGame->m_client_list), std::end(G_pGame->m_client_list), [&](const CClient* client)
+		{ return client != nullptr && hb_strnicmp(client->m_char_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0; });
+}
+
 void LoginServer::delete_character(int h, char* data, size_t msg_size)
 {
 	const auto* req = hb::net::PacketCast<hb::net::DeleteCharacterRequest>(data, msg_size);
@@ -803,6 +814,17 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		return;
 	}
 
+	// The session holds the character: a deletion under it would leave a player in the game whose saves have no row
+	if (is_character_in_game(name)) {
+		if (hb::server::login::note_line(hb::server::login::delete_in_game_lines))
+			hb::logger::warn<hb::log_channel::security>(
+				"Character delete refused: '{}' of account '{}' is in the game",
+				hb::server::escape_log_text(name),
+				hb::server::escape_log_text(acc));
+		refuse_character_request(h, login_fail_reason::server_error);
+		return;
+	}
+
 	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr || !delete_character_data(db, acc, name)) {
 		// A delete that matched no row sets no error of its own, so this is the connection's last one
@@ -812,6 +834,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		refuse_character_request(h, login_fail_reason::server_error);
 		return;
 	}
+	hb::server::login::drop_game_entries(*G_pGame, acc, name);
 
 	for (auto it = chars.begin(); it != chars.end();) {
 		if (hb_strnicmp(it->character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0) {
@@ -1583,10 +1606,13 @@ void admit_game_entry(CGame& game, std::string_view account, std::string_view ch
 		.admitted_ms = now});
 }
 
-void drop_game_entries(CGame& game, std::string_view account)
+void drop_game_entries(CGame& game, std::string_view account, std::string_view character)
 {
 	const std::string lowered_account = lowercase_copy(account);
-	std::erase_if(game.m_pending_game_entries, [&](const CGame::pending_game_entry& entry) { return entry.account == lowered_account; });
+	const std::string lowered_character = lowercase_copy(character);
+	std::erase_if(game.m_pending_game_entries, [&](const CGame::pending_game_entry& entry) {
+		return entry.account == lowered_account && (character.empty() || entry.character == lowered_character);
+	});
 }
 
 bool consume_game_entry(CGame& game, std::string_view account, std::string_view character, std::string_view ip,

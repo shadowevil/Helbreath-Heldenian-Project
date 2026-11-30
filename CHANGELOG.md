@@ -719,3 +719,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Items: Blonde Ore is mined, Blonde Bar only manufactured (HH-0531). A Merien stone raises a bar's or coal's purity to 100%, kept on the item itself (HH-0532). Six item id constants named the wrong item (HH-0539).
 - Server: item lookup by name no longer cuts names at 20 characters (HH-0527).
 - Server: two mining comments name Blonde Ore (HH-0531).
+- Server: a character that is in the game cannot be deleted (HH-0453), and a save writes only the row of the account that loaded it, never creating or taking over another one (HH-0501).
