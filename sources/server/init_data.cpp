@@ -18,6 +18,7 @@
 #include "status_effect_manager.h"
 #include "regen_manager.h"
 #include "refusal_log.h"
+#include "wire_text.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "packet/shared_packets.h"
@@ -79,18 +80,14 @@ void request_init_data_handler(CGame& game, int client_h, char* data, char key, 
 	// before receiving player data that references them.
 	std::string clientItemHash, clientMagicHash, clientSkillHash, clientNpcHash, clientMapHash, clientBalanceHash, clientColorPaletteHash, clientAttributeTypeHash;
 	{
-		// Bounded by the field: a forged client may leave a hash unterminated (HH-0211)
-		const auto hash_of = [](const char (&field)[sizeof(exReq->itemConfigHash)]) {
-			return std::string(field, strnlen(field, sizeof(field)));
-		};
-		clientItemHash = hash_of(exReq->itemConfigHash);
-		clientMagicHash = hash_of(exReq->magicConfigHash);
-		clientSkillHash = hash_of(exReq->skillConfigHash);
-		clientNpcHash = hash_of(exReq->npcConfigHash);
-		clientMapHash = hash_of(exReq->mapConfigHash);
-		clientBalanceHash = hash_of(exReq->balanceConfigHash);
-		clientColorPaletteHash = hash_of(exReq->colorPaletteConfigHash);
-		clientAttributeTypeHash = hash_of(exReq->attributeTypeConfigHash);
+		clientItemHash = hb::server::wire_text(exReq->itemConfigHash);
+		clientMagicHash = hb::server::wire_text(exReq->magicConfigHash);
+		clientSkillHash = hb::server::wire_text(exReq->skillConfigHash);
+		clientNpcHash = hb::server::wire_text(exReq->npcConfigHash);
+		clientMapHash = hb::server::wire_text(exReq->mapConfigHash);
+		clientBalanceHash = hb::server::wire_text(exReq->balanceConfigHash);
+		clientColorPaletteHash = hb::server::wire_text(exReq->colorPaletteConfigHash);
+		clientAttributeTypeHash = hb::server::wire_text(exReq->attributeTypeConfigHash);
 	}
 
 	bool item_cache_valid    = (!clientItemHash.empty() && clientItemHash == game.m_config_hash[0]);

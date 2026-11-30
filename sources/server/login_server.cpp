@@ -691,7 +691,10 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
 	if (status != LogIn::Ok)
+	{
+		refuse_character_request(h);
 		return;
+	}
 
 	// Only a character of this account: player.db holds every account's characters in one table.
 	// The comparison reads CharNameLen - 1 characters, so a longer name must not reach it.
@@ -703,6 +706,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 			"Character delete refused: account '{}' does not own character '{}'",
 			hb::server::escape_log_text(acc),
 			hb::server::escape_log_text(name));
+		refuse_character_request(h);
 		return;
 	}
 
@@ -909,6 +913,11 @@ void LoginServer::send_login_result(uint16_t code, uint8_t reason, int h)
 		sizeof(pkt) - sizeof(pkt.header), h);
 }
 
+void LoginServer::refuse_character_request(int h)
+{
+	send_login_result(LogResMsg::PasswordMismatch, login_fail_reason::none, h);
+}
+
 void LoginServer::send_balance_config(int h)
 {
 	if (!G_pGame->_lclients[h]) return;
@@ -1007,6 +1016,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	char resp_data[112] = {};
 	if (ws_name != WORLDNAMELS)
 	{
+		refuse_character_request(h);
 		return;
 	}
 
@@ -1015,10 +1025,13 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, pass, chars);
 	if (status != LogIn::Ok)
+	{
+		refuse_character_request(h);
 		return;
+	}
 
 	// Only a character of this account may be entered; `chars` is the account's own list, loaded after the
-	// password verified. Refused like the other enter-game failures above: no reply, the connection closes.
+	// password verified. Refused like the other enter-game failures above.
 	// The size check also refuses a full-width name with no NUL, which request_init_player_handler would read one short.
 	const bool owns_character = hb::server::fits_field(name, hb::shared::limits::CharNameLen) && std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry) {
 		const std::string_view owned = hb::server::wire_text(entry.character_name);
@@ -1029,6 +1042,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	{
 		hb::logger::warn<hb::log_channel::security>("Enter-game refused: account '{}' has no character '{}'",
 			hb::server::escape_log_text(acc), hb::server::escape_log_text(name));
+		refuse_character_request(h);
 		return;
 	}
 
@@ -1341,7 +1355,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	for(int i = 1; i < MaxClients; i++)
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
 			if (memcmp(game.m_client_list[i]->m_account_password, account_password, 10) == 0) {
-				hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, game.m_client_list[i]->m_char_name, game.m_client_list[i]->m_account_name, game.m_client_list[i]->m_ip_address);
+				hb::logger::log("<{}> Duplicate account player! Deleted with data save : CharName({}) AccntName({}) IP({})", i, hb::server::escape_log_text(game.m_client_list[i]->m_char_name), hb::server::escape_log_text(game.m_client_list[i]->m_account_name), game.m_client_list[i]->m_ip_address);
 				game.delete_client(i, true, true, false);
 			}
 			else {
@@ -1357,7 +1371,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 	for(int i = 1; i < MaxClients; i++)
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1) == 0)) {
 			if (memcmp(game.m_client_list[i]->m_account_password, account_password, 10) == 0) {
-				hb::logger::log("<{}> Duplicate player! Deleted with data save : CharName({}) IP({})", i, game.m_client_list[i]->m_char_name, game.m_client_list[i]->m_ip_address);
+				hb::logger::log("<{}> Duplicate player! Deleted with data save : CharName({}) IP({})", i, hb::server::escape_log_text(game.m_client_list[i]->m_char_name), game.m_client_list[i]->m_ip_address);
 				game.delete_client(i, true, true, false);
 			}
 			else {
@@ -1384,7 +1398,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 		{
 			strncpy(game.m_admin_list[admin_idx].approved_ip, game.m_client_list[client_h]->m_ip_address, 20);
 			game.m_admin_list[admin_idx].approved_ip[20] = '\0';
-			hb::logger::log("Admin IP auto-set: account={} ip={}", account_name, game.m_client_list[client_h]->m_ip_address);
+			hb::logger::log("Admin IP auto-set: account={} ip={}", hb::server::escape_log_text(account_name), game.m_client_list[client_h]->m_ip_address);
 
 			save_admin_config(hb::server::db::open_player_database(), &game);
 
@@ -1398,7 +1412,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 		}
 		else
 		{
-			hb::logger::error("Admin IP mismatch for account {} (expected {}, got {})", account_name, game.m_admin_list[admin_idx].approved_ip, game.m_client_list[client_h]->m_ip_address);
+			hb::logger::error("Admin IP mismatch for account {} (expected {}, got {})", hb::server::escape_log_text(account_name), game.m_admin_list[admin_idx].approved_ip, game.m_client_list[client_h]->m_ip_address);
 			game.delete_client(client_h, false, false, false);
 			return;
 		}
@@ -1554,33 +1568,6 @@ void delete_login_client(CGame& game, int h)
 	// it (HH-0191)
 	delete game._lclients[h];
 	game._lclients[h] = nullptr;
-}
-
-void request_check_account_password_handler(CGame& game, char* data, size_t msg_size)
-{
-	int level;
-	char account_name[11], account_password[hb::shared::limits::AccountPassLen];
-
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
-	if (!header) return;
-
-	const auto& payload = *reinterpret_cast<const hb::net::TestLogPayload*>(data + sizeof(hb::net::PacketHeader));
-
-	std::memset(account_name, 0, sizeof(account_name));
-	std::memset(account_password, 0, sizeof(account_password));
-
-	std::memcpy(account_name, payload.account_name, hb::shared::limits::AccountNameLen - 1);
-	std::memcpy(account_password, payload.account_password, hb::shared::limits::AccountPassLen - 1);
-	level = payload.level;
-
-	for(int i = 0; i < MaxClients; i++)
-		if ((game.m_client_list[i] != 0) && (hb_stricmp(game.m_client_list[i]->m_account_name, account_name) == 0)) {
-			if ((strcmp(game.m_client_list[i]->m_account_password, account_password) != 0) || (game.m_client_list[i]->m_level != level)) {
-				hb::logger::log("Account '{}' level {}: password or level mismatch, disconnecting", account_name, level);
-				game.delete_client(i, false, true);
-				return;
-			}
-		}
 }
 
 } // namespace hb::server::login

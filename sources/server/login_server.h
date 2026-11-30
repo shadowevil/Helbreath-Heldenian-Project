@@ -37,6 +37,10 @@ public:
 	/// <tags>login, protocol</tags>
 	/// <remarks>VersionMismatch and ClockSkew keep their old framing (send_login_msg) so an older client still reads them.</remarks>
 	void send_login_result(uint16_t code, uint8_t reason, int h);
+	/// <summary>Refuses a delete or enter-game request with PasswordMismatch, whether the login, the character or the world name is wrong.</summary>
+	/// <tags>login, delete character, enter game, security</tags>
+	/// <remarks>One reply, so it tells an unauthenticated peer nothing new; 2.20 also answers an unowned character and a wrong password alike. The select screen shows "Password is not correct!" and returns to the main menu.</remarks>
+	void refuse_character_request(int h);
 	/// <summary>Logs a login message shorter than the struct its handler reads, rate-capped on the security channel.</summary>
 	/// <tags>security, malformed packet</tags>
 	/// <remarks>Nothing is answered; the dispatcher closes the connection after every login message (HH-0210, HH-0211).</remarks>
@@ -70,7 +74,5 @@ void on_login_client_socket_event(CGame& game, int login_client_h);  // MODERNIZ
 void on_client_login_read(CGame& game, int h);
 
 void delete_login_client(CGame& game, int h);
-
-void request_check_account_password_handler(CGame& game, char * data, size_t msg_size);
 
 } // namespace hb::server::login

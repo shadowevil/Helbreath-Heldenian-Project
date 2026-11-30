@@ -80,7 +80,6 @@ public:
 	// ========================================================================
 	// Apocalypse System
 	// ========================================================================
-	void apocalypse_ender();
 	void global_end_apocalypse_mode();
 	void local_end_apocalypse();
 	void local_start_apocalypse(uint32_t apocalypse_guid);

@@ -13,7 +13,7 @@ class CGame;
 // class; a fault in either file refuses the whole load.
 namespace hb::server::config
 {
-	// Capacities of the schedule arrays (game.h MaxSchedule / MaxApocalypse; checked there).
+	// Capacities of the event lists; max_crusade_starts is game.h MaxSchedule (checked there).
 	inline constexpr int max_crusade_starts = 10;
 	inline constexpr int max_apocalypse_windows = 7;
 	// CGame::m_level_exp_table's size. The game reads it at level + 1, so the highest level the key table allows is

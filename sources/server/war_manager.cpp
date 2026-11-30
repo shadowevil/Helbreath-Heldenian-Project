@@ -1665,26 +1665,6 @@ void WarManager::remove_occupy_flags(int map_index)
 		}
 }
 
-void WarManager::apocalypse_ender()
-{
-	hb::time::local_time SysTime{};
-	
-
-	if (m_game->m_is_apocalypse_mode == false) return;
-	if (m_game->m_is_apocalypse_starter == false) return;
-
-	SysTime = hb::time::local_time::now();
-
-	for(int i = 0; i < MaxApocalypse; i++)
-		if ((m_game->m_apocalypse_schedule_end[i].day == SysTime.day_of_week) &&
-			(m_game->m_apocalypse_schedule_end[i].hour == SysTime.hour) &&
-			(m_game->m_apocalypse_schedule_end[i].minute == SysTime.minute)) {
-			hb::logger::log("Automated apocalypse concluded");
-			global_end_apocalypse_mode();
-			return;
-		}
-}
-
 void WarManager::global_end_apocalypse_mode()
 {
 	if (m_game->m_is_apocalypse_mode == false) return;

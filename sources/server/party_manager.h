@@ -33,8 +33,6 @@ public:
 	void party_operation_result_join(int client_h, char* name, int result, int party_id);
 	void party_operation_result_dismiss(int client_h, char* name, int result, int party_id);
 	void party_operation_result_delete(int party_id);
-	void request_dismiss_party_handler(int client_h);
-	void get_party_info_handler(int client_h);
 	void party_operation_result_info(int client_h, char* name, int total, char* name_list);
 	void request_delete_party_handler(int client_h);
 	void request_accept_join_party_handler(int client_h, int result);

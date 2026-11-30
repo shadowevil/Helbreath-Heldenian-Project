@@ -27,6 +27,7 @@
 #include <vector>
 #include "login_server.h"
 #include "refusal_log.h"
+#include "wire_text.h"
 #include "entity_manager.h"
 #include "fishing_manager.h"
 #include "mining_manager.h"
@@ -400,18 +401,6 @@ bool CGame::init()
 		m_crusade_war_schedule[i].minute = -1;
 	}
 
-	for(int i = 0; i < MaxApocalypse; i++) {
-		m_apocalypse_schedule_start[i].day = -1;
-		m_apocalypse_schedule_start[i].hour = -1;
-		m_apocalypse_schedule_start[i].minute = -1;
-	}
-
-	for(int i = 0; i < MaxApocalypse; i++) {
-		m_apocalypse_schedule_end[i].day = -1;
-		m_apocalypse_schedule_end[i].hour = -1;
-		m_apocalypse_schedule_end[i].minute = -1;
-	}
-
 	m_npc_construction_point[1] = 100;
 	m_npc_construction_point[2] = 100;
 	m_npc_construction_point[3] = 100;
@@ -626,7 +615,6 @@ bool CGame::init()
 	// 2.20 set this only on the one game server named in WarSchedule.cfg; this server holds every map, so it always
 	// runs the events.crusade schedule (HH-0260).
 	m_is_crusade_war_starter = true;
-	m_is_apocalypse_starter = false;
 	m_latest_crusade_date = -1;
 
 	m_heldenian_initiated = false;
@@ -2823,10 +2811,7 @@ void CGame::msg_process()
 			break;
 
 			default:
-				// The body is the client's raw bytes: never logged
-				hb::logger::warn<log_channel::security>("Unknown message: 0x{:X} IP={} player={}", header->msg_id,
-					m_client_list[client_h]->m_ip_address,
-					hb::server::escape_log_text(m_client_list[client_h]->m_char_name));
+				hb::server::packet_guard::log_unknown_message(*this, client_h, header->msg_id);
 				break;
 			}
 			break;
@@ -2902,12 +2887,6 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	if (header == nullptr) return;
 	const uint16_t command = header->msg_type;
 
-	// The text fields of a request are fixed-size: read them as terminated copies.
-	const auto terminated = [](const char* text, std::size_t size)
-	{
-		return std::string(text, strnlen(text, size));
-	};
-
 	switch (command) {
 
 	case CommonType::ReqRepairAll:
@@ -2941,7 +2920,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	{
 		const auto* req = packet_or_refuse<hb::net::PacketRequestCrusadeMap>(client_h, data, msg_size);
 		if (req == nullptr) return;
-		m_war_manager->map_status_handler(client_h, terminated(req->map_name, sizeof(req->map_name)).c_str());
+		m_war_manager->map_status_handler(client_h, std::string(hb::server::wire_text(req->map_name)).c_str());
 		break;
 	}
 
@@ -2965,7 +2944,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	{
 		const auto* req = packet_or_refuse<hb::net::PacketRequestPartyInvite>(client_h, data, msg_size);
 		if (req == nullptr) return;
-		m_party_manager->join_party_handler(client_h, 1, terminated(req->name, sizeof(req->name)).c_str());
+		m_party_manager->join_party_handler(client_h, 1, std::string(hb::server::wire_text(req->name)).c_str());
 		break;
 	}
 
@@ -3200,7 +3179,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		const auto* req = packet_or_refuse<hb::net::PacketRequestTesterCommand>(client_h, data, msg_size);
 		if (req == nullptr) return;
 		const int v2 = req->v2;
-		const std::string text = terminated(req->text, sizeof(req->text));
+		const std::string text(hb::server::wire_text(req->text));
 		const char* string = text.c_str();
 
 		int action_id = req->v1;
@@ -3447,7 +3426,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		if (m_client_list[client_h] == nullptr) break;
 		const auto* req = packet_or_refuse<hb::net::PacketRequestTesterCommand>(client_h, data, msg_size);
 		if (req == nullptr) return;
-		const std::string text = terminated(req->text, sizeof(req->text));
+		const std::string text(hb::server::wire_text(req->text));
 		const char* string = text.c_str();
 
 		// Empty search = return first 50 items; otherwise filter by substring
@@ -6463,25 +6442,6 @@ void CGame::restore_player_characteristics(int client_h)
 	}
 }
 
-void CGame::response_save_player_data_reply_handler(char* data, size_t msg_size)
-{
-	char* cp, char_name[hb::shared::limits::CharNameLen];
-
-	std::memset(char_name, 0, sizeof(char_name));
-
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, sizeof(hb::net::PacketHeader));
-	if (!header) return;
-	cp = (char*)(data + sizeof(hb::net::PacketHeader));
-	memcpy(char_name, cp, hb::shared::limits::CharNameLen - 1);
-
-	for(int i = 0; i < MaxClients; i++)
-		if (m_client_list[i] != 0) {
-			if (hb_strnicmp(m_client_list[i]->m_char_name, char_name, hb::shared::limits::CharNameLen - 1) == 0) {
-				send_notify_msg(0, i, Notify::ServerChange, 0, 0, 0, 0);
-			}
-		}
-}
-
 void CGame::calc_exp_stock(int client_h)
 {
 	bool is_level_up;
@@ -6957,7 +6917,6 @@ void CGame::on_timer(char type)
 		m_fishing_manager->fish_generator();
 		m_war_manager->send_collected_mana();
 		m_war_manager->crusade_war_starter();
-		m_war_manager->apocalypse_ender();
 		m_fishing_manager->m_fish_time += 5000;
 		if (time - m_fishing_manager->m_fish_time > 5000) m_fishing_manager->m_fish_time = time;
 	}
@@ -7303,7 +7262,6 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 
 	// Event schedule (was gamedata.db event_schedule); the key table caps the list lengths at the array sizes
 	static_assert(hb::server::config::max_crusade_starts == MaxSchedule);
-	static_assert(hb::server::config::max_apocalypse_windows == MaxApocalypse);
 	static_assert(hb::server::config::max_seasonal_item_id == MaxItemTypes - 1);
 	for (int i = 0; i < MaxSchedule; i++)
 	{
@@ -7311,17 +7269,6 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 		m_crusade_war_schedule[i].day = set ? cfg.events.crusade[i].day : -1;
 		m_crusade_war_schedule[i].hour = set ? cfg.events.crusade[i].hour : -1;
 		m_crusade_war_schedule[i].minute = set ? cfg.events.crusade[i].minute : -1;
-	}
-	for (int i = 0; i < MaxApocalypse; i++)
-	{
-		const bool set = i < static_cast<int>(cfg.events.apocalypse.size());
-		const auto& window = set ? cfg.events.apocalypse[i] : hb::server::config::apocalypse_window{-1, -1, -1, -1, -1};
-		m_apocalypse_schedule_start[i].day = window.day;
-		m_apocalypse_schedule_start[i].hour = window.start_hour;
-		m_apocalypse_schedule_start[i].minute = window.start_minute;
-		m_apocalypse_schedule_end[i].day = window.day;
-		m_apocalypse_schedule_end[i].hour = window.end_hour;
-		m_apocalypse_schedule_end[i].minute = window.end_minute;
 	}
 
 	std::snprintf(m_realm_name, sizeof(m_realm_name), "%s", cfg.realm.name.c_str());

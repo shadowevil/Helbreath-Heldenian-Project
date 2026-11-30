@@ -3,6 +3,7 @@
 #include "game.h"
 #include "client.h"
 #include "map.h"
+#include "wire_text.h"
 #include "item_manager.h"
 #include "item/item_enums.h"
 #include "db/content_reader.h"
@@ -41,11 +42,6 @@ namespace hb::server
 	constexpr char side_neutral = 0;
 	constexpr char side_aresden = 1;
 	constexpr char side_elvine = 2;
-
-	std::string_view fixed_text(const char* text, std::size_t max)
-	{
-		return std::string_view(text, strnlen(text, max));
-	}
 
 	bool parse_side(std::string_view text, teleport_side::type& side)
 	{
@@ -128,7 +124,7 @@ namespace hb::server
 	bool teleport_list_manager::is_on_source(const teleport_destination& entry, const CClient& client) const
 	{
 		const CMap* map = m_game.m_map_list[client.m_map_index];
-		return map != nullptr && fixed_text(map->m_location_name, 10) == entry.source_location;
+		return map != nullptr && wire_text(map->m_location_name) == entry.source_location;
 	}
 
 	/// <summary>Returns the destination's map index, or -1 when this server has no such map.</summary>
@@ -184,7 +180,7 @@ namespace hb::server
 			char player_side = client.m_side;
 			if (player_side == side_neutral)
 			{
-				const std::string_view location = fixed_text(m_game.m_map_list[client.m_map_index]->m_location_name, 10);
+				const std::string_view location = wire_text(m_game.m_map_list[client.m_map_index]->m_location_name);
 				player_side = (location == "aresden") ? side_aresden : (location == "elvine") ? side_elvine : -1;
 			}
 			return (player_side == entry_side) ? 0 : reason::side;
@@ -215,7 +211,7 @@ namespace hb::server
 		const auto* request = hb::net::PacketCast<hb::net::PacketRequestName20>(data, size);
 		if (request == nullptr)
 			return;
-		const std::string_view npc_name = fixed_text(request->name, hb::shared::limits::NpcNameLen - 1);
+		const std::string_view npc_name = wire_text(request->name).substr(0, hb::shared::limits::NpcNameLen - 1);
 
 		std::vector<hb::net::PacketResponseTeleportListEntry> entries;
 		// 3.82: a crusade-locked player gets the locked-map notice; the empty list below closes the menu's wait.

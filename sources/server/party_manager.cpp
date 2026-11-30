@@ -655,40 +655,6 @@ void PartyManager::party_operation_result_delete(int party_id)
 		}
 }
 
-void PartyManager::request_dismiss_party_handler(int client_h)
-{
-	char data[120]{};
-
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
-
-	hb::net::PartyOpPayload partyOp{};
-	partyOp.op_type = 4;
-	partyOp.client_h = static_cast<uint16_t>(client_h);
-	std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-	partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
-	std::memcpy(data, &partyOp, sizeof(partyOp));
-	party_operation(data);
-
-	m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
-}
-
-void PartyManager::get_party_info_handler(int client_h)
-{
-	char data[120]{};
-
-	if (m_game->m_client_list[client_h] == 0) return;
-	if (m_game->m_client_list[client_h]->m_party_status != PartyStatus::Confirm) return;
-
-	hb::net::PartyOpPayload partyOp{};
-	partyOp.op_type = 5;
-	partyOp.client_h = static_cast<uint16_t>(client_h);
-	std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-	partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
-	std::memcpy(data, &partyOp, sizeof(partyOp));
-	party_operation(data);
-}
-
 void PartyManager::party_operation_result_info(int client_h, char* name, int total, char* name_list)
 {
 	if (m_game->m_client_list[client_h] == 0) return;

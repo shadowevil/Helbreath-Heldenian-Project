@@ -23,6 +23,11 @@ void refuse_short_packet(CGame& game, int client_h, const char* data, std::size_
 /// <tags>packet, security, rate limit</tags>
 void log_target_refusal(CGame& game, int client_h, std::string_view request, std::string_view reason, uint16_t object_id);
 
+/// <summary>Logs a message id the server does not know, capped per client by its refusal limiter.</summary>
+/// <tags>packet, security, rate limit</tags>
+/// <remarks>The body is the client's raw bytes: never logged.</remarks>
+void log_unknown_message(CGame& game, int client_h, std::uint32_t msg_id);
+
 /// <summary>The NPC a request names by its object id (sell, repair, purchase, talk, give): alive and on the player's map, and with on_screen also within the player's view and its buffer. Otherwise a capped security line and -1.</summary>
 /// <tags>npc, packet, security, range</tags>
 /// <remarks>The shop, bank and repair dialogs stay open anywhere on the map (only a map change closes them, HH-0271), so those requests check the map, not a tile range.</remarks>

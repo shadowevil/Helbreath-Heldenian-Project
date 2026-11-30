@@ -116,7 +116,6 @@ constexpr int MaxQuestType              = 200;
 
 constexpr int MaxConstructNum           = 10;
 constexpr int MaxSchedule               = 10;
-constexpr int MaxApocalypse             = 7;
 constexpr int MinimumHitRatio           = 15;
 constexpr int MaximumHitRatio           = 99;
 constexpr int SpecialEventTime          = 300000;
@@ -318,7 +317,6 @@ public:
 	int get_exp_level(uint32_t exp);
 	void restore_player_rating(int client_h);
 	void calc_exp_stock(int client_h);
-	void response_save_player_data_reply_handler(char * data, size_t msg_size);
 	void restore_player_characteristics(int client_h);
 	int calc_total_weight(int client_h);
 	int get_follower_number(short owner_h, char owner_type);
@@ -520,7 +518,6 @@ public:
 	uint32_t m_equip_validation_time = 0;
 	
 	bool m_is_crusade_war_starter;
-	bool m_is_apocalypse_starter;
 	int m_latest_crusade_date; // yyyymmdd of the last crusade start, -1 before the first (HH-0260)
 
 	char  m_day_or_night;
@@ -615,18 +612,6 @@ public:
 		int hour;
 		int minute;
 	} m_crusade_war_schedule[hb::server::config::MaxSchedule];
-
-	struct {
-		int day;
-		int hour;
-		int minute;
-	} m_apocalypse_schedule_start[hb::server::config::MaxApocalypse];
-
-	struct {
-		int day;
-		int hour;
-		int minute;
-	} m_apocalypse_schedule_end[hb::server::config::MaxApocalypse];
 
 	int m_total_middle_crusade_structures;
  

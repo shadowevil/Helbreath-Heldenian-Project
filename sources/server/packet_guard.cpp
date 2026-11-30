@@ -73,6 +73,23 @@ void log_target_refusal(CGame& game, int client_h, std::string_view request, std
 	}
 }
 
+void log_unknown_message(CGame& game, int client_h, std::uint32_t msg_id)
+{
+	CClient& client = *game.m_client_list[client_h];
+	const hb::server::refusal_log_limiter::verdict logged =
+		client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
+	if (logged.suppressed > 0)
+	{
+		hb::logger::warn<log_channel::security>("{} further refusal(s) not logged for player={}", logged.suppressed,
+			hb::server::escape_log_text(client.m_char_name));
+	}
+	if (logged.log)
+	{
+		hb::logger::warn<log_channel::security>("Unknown message: 0x{:X} IP={} player={}", msg_id, client.m_ip_address,
+			hb::server::escape_log_text(client.m_char_name));
+	}
+}
+
 int find_request_npc(CGame& game, int client_h, uint16_t npc_object_id, bool on_screen, std::string_view request)
 {
 	const CClient& client = *game.m_client_list[client_h];
