@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T12:38:07Z",
-  "updated": "2026-11-30T12:38:11Z",
+  "updated": "2026-11-30T12:49:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0346"
     ]
   },
-  "body": "Server wave W7 of HH-0346 (14 functions, 1 switch (0), brace-scanner count by the server editor, 2026-11-30). The files and line ranges are in HH-0346's server comment of 2026-11-30 under W7. Each listed function becomes a short sequence of named functions in its subsystem (d-090, d-091), a pure move with a proof against HEAD; packet code needs same-bytes proof. Data tables and pure dispatch stay.\n\n**Done when:** no function or switch in the wave holds inline case logic over a few lines, built on both platforms, reviewed, and the wave's live check passes.\n"
+  "body": "Server wave W7 of HH-0346 (14 functions, 1 switch (0), brace-scanner count by the server editor, 2026-11-30). The files and line ranges are in HH-0346's server comment of 2026-11-30 under W7. Each listed function becomes a short sequence of named functions in its subsystem (d-090, d-091), a pure move with a proof against HEAD; packet code needs same-bytes proof. Data tables and pure dispatch stay.\n\n**Done when:** no function or switch in the wave holds inline case logic over a few lines, built on both platforms, reviewed, and the wave's live check passes.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T12:49:27Z",
+      "body": "W7 game.cpp delivery (ctor, init, delete_client, on_timer). Layer A (guard 077f2ed2) split the four into 39 CGame step members, bodies verbatim; layer B (guard 530f4b83, proof3 passed: 39 bodies reversed equal, game.cpp and game.h equal) moved them: game_boot (new; construct_* x5, boot_* x17), game_timer (new; timer_* x11), player_session (delete_client_* x6). The shells CGame::CGame, init, delete_client and on_timer keep their signatures and call order; init is now 16 calls plus the world-content open. Counts by script (count_rb.py, old host bodies vs all new bodies): break 3=3, continue 3=3, goto 0=0, return 19 -> 37: +9 'return true' of the nine bool steps, +9 shell 'if (!step()) return ...', and exactly one changed return (timer_delay_events: the final-shutdown 'return;' became 'return false;', the shell returns on it). Dropped: init's dead SysTime declaration and its dead 'SysTime = now()' store (SysTime now lives in boot_reset_runtime_state). delete_client re-reads m_client_list[client_h] in every step (the party block clears m_party_id and the log and loop after it read 0: kept as it was, a finding). Constructor finding, not changed: m_max_construction_points and m_max_war_contribution are assigned to themselves. Layout fixes after the move: packet_party_op.h include in player_session.cpp, docs onto the header declarations, duplicate game.h includes dropped. Windows server Debug exit 0 (built while party_manager.h, another editor's file, was fixed by them; hashes unchanged during the build). Linux pending."
+    }
+  ]
 }

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0431",
+  "summary": "Idea: several headless server processes, each with its own set of maps",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "backlog",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T12:59:18Z",
+  "updated": "2026-11-30T12:59:18Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0402"
+    ]
+  },
+  "body": "User, 2026-11-30: \"All maps run on a single executable anyway. Which we might want to look at spinning up multiple headless processes for M/n maps so each process only has to worry about it's own set of maps. But that can be a later decision.\"\n\nAn idea to look at later, not work to start. 2.20 and 3.82 moved a character between game servers with Notify::ServerChange after saving it (2.20 Game.cpp:36369, 3.82 g382.cpp:36713); ours is deleted by d-096 (HH-0402) and stays in git history. State shared across maps in one process today (parties, guilds, wars, chat, the login link, the player database) would need an owner; none of that is measured.\n\n**Done when:** the user decides whether to split maps over processes, and a design plan exists if so.\n"
+}
