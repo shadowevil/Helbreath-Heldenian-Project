@@ -1,7 +1,7 @@
 {
   "id": "HH-0319",
   "summary": "Cityhall Officer menu: the quest Talk entry has no label",
-  "status": "in_progress",
+  "status": "open",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:05:43Z",
-  "updated": "2026-11-30T00:06:19Z",
+  "updated": "2026-11-30T00:11:26Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The Cityhall Officer menu shows only 'Offer'; the quest 'Talk' entry works when clicked but has no label.\n\n**Done when:** the menu shows a label for every working entry, matching 2.20/3.82, checked live.\n\nSource: live round 29, 2026-11-29.\n"
+  "body": "The Cityhall Officer menu shows only 'Offer'; the quest 'Talk' entry works when clicked but has no label.\n\n**Done when:** the menu shows a label for every working entry, matching 2.20/3.82, checked live.\n\nSource: live round 29, 2026-11-29.\n\n**Research, 2026-11-29:** the Cityhall Officer menu is NpcActionQuery mode 0: left 'Offer' (QUERY13), right 'Talk' (QUERY25). 'Talk' is drawn and clickable only while NpcTalk is not open, the same gate as 2.20 (Game.cpp ~39735-39790). Not reproduced in code: the draw and click gates are the same condition, so a working click with no label is unexplained. Next: a live check with the HH-0321 bridge events, to see whether NpcTalk is open when the label is missing.\n"
 }
