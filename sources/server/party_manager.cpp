@@ -1,6 +1,8 @@
 #include "common_types.h"
 #include "party_manager.h"
 #include "packet/shared_packets.h"
+#include "db/text_copy.h"
+#include "wire_text.h"
 #include "log.h"
 #include "string_compat.h"
 
@@ -52,8 +54,7 @@ int PartyManager::create_new_party_id(char* master_name)
 	for(int i = 1; i < hb::server::party::MaxMemberEntries; i++)
 		if (m_member_name_list[i].m_party_id == 0) {
 			m_member_name_list[i].m_party_id = party_id;
-			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
-			strcpy(m_member_name_list[i].m_name, master_name);
+			hb::server::db::copy_text(m_member_name_list[i].m_name, master_name);
 
 			hb::logger::log("New party(ID:{} Master:{})", party_id, master_name);
 
@@ -191,8 +192,7 @@ bool PartyManager::add_member(int party_id, char* member_name)
 		if (m_member_name_list[i].m_party_id == 0) {
 			m_member_name_list[i].m_party_id = party_id;
 			m_member_name_list[i].server_change_time = 0;
-			std::memset(m_member_name_list[i].m_name, 0, sizeof(m_member_name_list[i].m_name));
-			strcpy(m_member_name_list[i].m_name, member_name);
+			hb::server::db::copy_text(m_member_name_list[i].m_name, member_name);
 			m_member_num_list[party_id]++;
 
 			hb::logger::log("Add Member: PartyID:{} Name:{}", party_id, member_name);
@@ -236,7 +236,7 @@ bool PartyManager::check_party_member(int gsch, int party_id, char* name)
 	hb::net::PartyOpCreateRequest req{};
 	req.op_type = 3;
 	req.client_h = static_cast<uint16_t>(gsch);
-	std::memcpy(req.name, name, sizeof(req.name));
+	hb::server::db::copy_text(req.name, name);
 	std::memcpy(data, &req, sizeof(req));
 	party_operation_result_handler(data);
 
@@ -250,7 +250,7 @@ bool PartyManager::get_party_info(int gsch, char* name, int party_id)
 	auto& hdr = *reinterpret_cast<hb::net::PartyOpResultInfoHeader*>(data);
 	hdr.op_type = 5;
 	hdr.client_h = static_cast<uint16_t>(gsch);
-	std::memcpy(hdr.name, name, sizeof(hdr.name));
+	hb::server::db::copy_text(hdr.name, name);
 
 	char* cp = data + sizeof(hb::net::PartyOpResultInfoHeader);
 	int total = 0;
@@ -258,7 +258,7 @@ bool PartyManager::get_party_info(int gsch, char* name, int party_id)
 		if ((m_member_name_list[i].m_party_id == party_id) && (m_member_name_list[i].m_party_id != 0)) {
 			// No more names than the buffer holds
 			if (cp + hb::shared::limits::CharNameLen > data + sizeof(data)) break;
-			std::memcpy(cp, m_member_name_list[i].m_name, hb::shared::limits::CharNameLen - 1);
+			hb::server::wire_text(m_member_name_list[i].m_name).copy(cp, hb::shared::limits::CharNameLen - 1);
 			cp += hb::shared::limits::CharNameLen;
 			total++;
 		}
@@ -353,13 +353,11 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 					release_join_request(i);
 
 					m_game->m_client_list[i]->m_req_join_party_client_h = client_h;
-					std::memset(m_game->m_client_list[i]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[i]->m_req_join_party_name));
-					strcpy(m_game->m_client_list[i]->m_req_join_party_name, m_game->m_client_list[client_h]->m_char_name);
+					hb::server::db::copy_text(m_game->m_client_list[i]->m_req_join_party_name, hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name));
 					m_game->send_notify_msg(0, i, Notify::QueryJoinParty, 0, 0, 0, m_game->m_client_list[client_h]->m_char_name);
 
 					m_game->m_client_list[client_h]->m_req_join_party_client_h = i;
-					std::memset(m_game->m_client_list[client_h]->m_req_join_party_name, 0, sizeof(m_game->m_client_list[client_h]->m_req_join_party_name));
-					strcpy(m_game->m_client_list[client_h]->m_req_join_party_name, m_game->m_client_list[i]->m_char_name);
+					hb::server::db::copy_text(m_game->m_client_list[client_h]->m_req_join_party_name, hb::server::wire_text(m_game->m_client_list[i]->m_char_name));
 					m_game->m_client_list[client_h]->m_party_status = PartyStatus::Processing;
 				}
 				return;
@@ -374,7 +372,7 @@ void PartyManager::join_party_handler(int client_h, int v1, const char* member_n
 			hb::net::PartyOpPayload partyOp{};
 			partyOp.op_type = 6;
 			partyOp.client_h = static_cast<uint16_t>(client_h);
-			std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+			hb::server::db::copy_text(partyOp.name, hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name));
 			partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
 			std::memcpy(data, &partyOp, sizeof(partyOp));
 			party_operation(data);
@@ -399,7 +397,7 @@ void PartyManager::request_create_party_handler(int client_h)
 	hb::net::PartyOpCreateRequest req{};
 	req.op_type = 1;
 	req.client_h = static_cast<uint16_t>(client_h);
-	std::memcpy(req.name, m_game->m_client_list[client_h]->m_char_name, sizeof(req.name));
+	hb::server::db::copy_text(req.name, hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name));
 	std::memcpy(data, &req, sizeof(req));
 
 	party_operation(data);
@@ -418,8 +416,7 @@ void PartyManager::party_operation_result_handler(char* data)
 	case 1: {
 		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
 		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
+		hb::server::db::copy_text(name, hb::server::wire_text(res.name));
 		party_id = static_cast<int>(res.party_id);
 
 		party_operation_result_create(client_h, name, res.result, party_id);
@@ -441,8 +438,7 @@ void PartyManager::party_operation_result_handler(char* data)
 	case 3: {
 		const auto& res = *reinterpret_cast<const hb::net::PartyOpCreateRequest*>(data);
 		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
+		hb::server::db::copy_text(name, hb::server::wire_text(res.name));
 
 		if ((client_h < 0) || (client_h >= MaxClients)) return;
 		if (m_game->m_client_list[client_h] == 0) return;
@@ -475,8 +471,7 @@ void PartyManager::party_operation_result_handler(char* data)
 	case 4: {
 		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
 		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
+		hb::server::db::copy_text(name, hb::server::wire_text(res.name));
 		party_id = static_cast<int>(res.party_id);
 
 		party_operation_result_join(client_h, name, res.result, party_id);
@@ -488,8 +483,7 @@ void PartyManager::party_operation_result_handler(char* data)
 	case 5: {
 		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultInfoHeader*>(data);
 		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
+		hb::server::db::copy_text(name, hb::server::wire_text(res.name));
 		total = static_cast<int>(res.total);
 
 		char* memberList = data + sizeof(hb::net::PartyOpResultInfoHeader);
@@ -502,8 +496,7 @@ void PartyManager::party_operation_result_handler(char* data)
 	case 6: {
 		const auto& res = *reinterpret_cast<const hb::net::PartyOpResultWithStatus*>(data);
 		client_h = static_cast<int>(res.client_h);
-		std::memset(name, 0, sizeof(name));
-		std::memcpy(name, res.name, sizeof(res.name));
+		hb::server::db::copy_text(name, hb::server::wire_text(res.name));
 		party_id = static_cast<int>(res.party_id);
 
 		party_operation_result_dismiss(client_h, name, res.result, party_id);
@@ -556,7 +549,7 @@ void PartyManager::party_operation_result_create(int client_h, char* name, int r
 			hb::net::PartyOpPayload partyOp{};
 			partyOp.op_type = 3;
 			partyOp.client_h = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_req_join_party_client_h);
-			std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_req_join_party_name, sizeof(partyOp.name));
+			hb::server::db::copy_text(partyOp.name, hb::server::wire_text(m_game->m_client_list[client_h]->m_req_join_party_name));
 			partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
 			std::memcpy(data, &partyOp, sizeof(partyOp));
 			party_operation(data);
@@ -695,7 +688,7 @@ void PartyManager::request_delete_party_handler(int client_h)
 		hb::net::PartyOpPayload partyOp{};
 		partyOp.op_type = 4;
 		partyOp.client_h = static_cast<uint16_t>(client_h);
-		std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+		hb::server::db::copy_text(partyOp.name, hb::server::wire_text(m_game->m_client_list[client_h]->m_char_name));
 		partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
 		std::memcpy(data, &partyOp, sizeof(partyOp));
 		// Before the call: party_operation answers inside it, and the dismissal needs Processing (2.20's answer came later)
@@ -759,7 +752,7 @@ void PartyManager::request_accept_join_party_handler(int client_h, int result)
 			hb::net::PartyOpPayload partyOp{};
 			partyOp.op_type = 3;
 			partyOp.client_h = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_req_join_party_client_h);
-			std::memcpy(partyOp.name, m_game->m_client_list[client_h]->m_req_join_party_name, sizeof(partyOp.name));
+			hb::server::db::copy_text(partyOp.name, hb::server::wire_text(m_game->m_client_list[client_h]->m_req_join_party_name));
 			partyOp.party_id = static_cast<uint16_t>(m_game->m_client_list[client_h]->m_party_id);
 			std::memcpy(data, &partyOp, sizeof(partyOp));
 			party_operation(data);
@@ -796,8 +789,7 @@ void PartyManager::party_operation(char* data)
 	const auto& req = *reinterpret_cast<const hb::net::PartyOpPayload*>(data);
 	uint16_t request_type = req.op_type;
 	int gsch = static_cast<int>(req.client_h);
-	std::memset(name, 0, sizeof(name));
-	std::memcpy(name, req.name, sizeof(req.name));
+	hb::server::db::copy_text(name, hb::server::wire_text(req.name));
 	int party_id = static_cast<int>(req.party_id);
 
 	hb::logger::log("Party Operation Type: {} Name: {} PartyID:{}", request_type, name, party_id);
@@ -810,7 +802,7 @@ void PartyManager::party_operation(char* data)
 		result.op_type = 1;
 		result.result = static_cast<uint8_t>(party_id != 0 ? 1 : 0);
 		result.client_h = static_cast<uint16_t>(gsch);
-		std::memcpy(result.name, name, sizeof(result.name));
+		hb::server::db::copy_text(result.name, hb::server::wire_text(name));
 		result.party_id = static_cast<uint16_t>(party_id);
 		std::memcpy(msg_data, &result, sizeof(result));
 
@@ -830,7 +822,7 @@ void PartyManager::party_operation(char* data)
 		result.op_type = 4;
 		result.result = static_cast<uint8_t>(ret);
 		result.client_h = static_cast<uint16_t>(gsch);
-		std::memcpy(result.name, name, sizeof(result.name));
+		hb::server::db::copy_text(result.name, hb::server::wire_text(name));
 		result.party_id = static_cast<uint16_t>(party_id);
 		std::memcpy(msg_data, &result, sizeof(result));
 
@@ -847,7 +839,7 @@ void PartyManager::party_operation(char* data)
 		result.op_type = 6;
 		result.result = static_cast<uint8_t>(ret);
 		result.client_h = static_cast<uint16_t>(gsch);
-		std::memcpy(result.name, name, sizeof(result.name));
+		hb::server::db::copy_text(result.name, hb::server::wire_text(name));
 		result.party_id = static_cast<uint16_t>(party_id);
 		std::memcpy(msg_data, &result, sizeof(result));
 
