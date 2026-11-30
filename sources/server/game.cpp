@@ -122,9 +122,6 @@ extern char	G_cData50000[50000];
 
 
 
-char _tmp_cTmpDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
-char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
-
 
 CGame::CGame()
 {
@@ -3416,7 +3413,7 @@ void CGame::on_start_game_signal()
 
 
 
-int ITEMSPREAD_FIEXD_COORD[25][2] =
+constexpr int ITEMSPREAD_FIEXD_COORD[25][2] =
 {
 	{ 0,  0},
 	{ 1,  0},

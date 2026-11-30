@@ -39,9 +39,11 @@ namespace saction = hb::server::action; // the NPC front door: npc_move, npc_att
 
 using namespace hb::shared::item;
 
-extern char _tmp_cTmpDirX[9];
-extern char _tmp_cTmpDirY[9];
-extern int ITEMSPREAD_FIEXD_COORD[25][2];
+static constexpr char _tmp_cTmpDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
+static constexpr char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
+
+/// <summary>Services the sockets between NPC updates; defined in wmain.cpp.</summary>
+void PollAllSockets();
 
 
 CEntityManager::CEntityManager()
@@ -1060,7 +1062,6 @@ void CEntityManager::process_entities()
             continue;
 
         if (i % 10 == 0) {
-            extern void PollAllSockets();
             PollAllSockets();
         }
 
