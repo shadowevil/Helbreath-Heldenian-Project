@@ -1,7 +1,7 @@
 {
   "id": "HH-0476",
   "summary": "TEST and PROD builds refuse while TESTER_ONLY is defined",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:24:00Z",
-  "updated": "2026-11-30T18:22:34Z",
+  "updated": "2026-11-30T18:38:46Z",
   "links": {
     "commits": [],
     "files": [],
@@ -31,6 +31,11 @@
       "author": "server",
       "at": "2026-11-30T18:20:35Z",
       "body": "Layer (server editor, uncommitted).\nHH-0454, player_progression.cpp (guard 1078c8cd): every refusal in level_up_settings_handler after the client took points from its display now answers LevelUpPoints then SettingFailed through one helper (refuse_level_up_settings): the pool refusal, the six cap tests, the recomputed-pool refusal (same behaviour as before) and the total refusal. The cap tests go through adds_past_cap(stat, added, cap): refused when added < 0, or added > 0 and stat + added > cap, so adding 0 is never refused, even to a stat above the cap. Majestic total mismatch (state_change_handler): it now answers StateChangeFailed, not SettingFailed: every other refusal of that handler uses StateChangeFailed and the majestic dialog waits for the StateChange pair; no points are touched there, so no LevelUpPoints. Say if you want SettingFailed instead.\nHH-0476, sources/build_tools/gen_build_id.py (guard 89e3b468): check_tester_flag runs in check_gates for TEST and PROD only, after the fresh-source and Release checks and before the clean-tree return, so --clean-verified cannot skip it. It reads sources/dependencies/shared/build_flags.h (an active #define TESTER_ONLY, any value, comments and line splices removed), sources/client/Client.vcxproj and sources/server/Server.vcxproj (the word TESTER_ONLY anywhere outside an XML comment, which covers PreprocessorDefinitions, /D and -D in AdditionalOptions) and the two CMakeLists (outside # and bracket comments). A missing or unreadable file is a refusal. The message is ASCII and names the files. Harness on copies under .claude/scratch (header off and on, comments, splices, CRLF, longer names, vcxproj and CMake cases, missing files, TEST and PROD refusal text, DEV untouched, earlier gates still first): 41 cases, 0 failures. It never read or rolled the release seed and calls no git. Today the header carries the define, so a TEST or PROD build now refuses until it is commented out (d-073).\nBuilds: Windows Debug and Release of a snapshot (HEAD 365068ca plus wmain.cpp, server_config.cpp, player_progression.cpp, server.json, gen_build_id.py; hashes equal): both succeeded. No Linux build of my own."
+    },
+    {
+      "author": "server",
+      "at": "2026-11-30T18:37:50Z",
+      "body": "HH-0476 layer 2 (server editor, uncommitted; guard 24842635): scanned files now ten: build_flags.h, both project files, layout.props, schemata.props, the two CMakeLists, ccontrols/CMakeLists.txt, versioning.cmake, layout.cmake (the header and the missing-file rule as before). The header regex also takes the digraph %: for #; a file holding a NUL byte is refused (it cannot be scanned). TEST and PROD generated headers now include build_flags.h and carry #ifdef TESTER_ONLY / #error before the namespace, so the compiler refuses what a script missed (version.cpp is compiled by the client and the server, both with shared/ on the include path, Windows and CMake); the DEV header is byte for byte the old one (harness compares against the previous template). Harness: 98 cases, 0 failures, including g++ -fsyntax-only on a TEST header with the real flag on (error), flag off (clean) and -DTESTER_ONLY (error). No TEST or PROD build was made; no seed read. Rule added to .claude/docs/versioning/environments.md (gate 6). Windows DEV Debug and Release of a snapshot built.\nHH-0454: the pool at 0 or below refusal in level_up_settings_handler now uses refuse_level_up_settings too (player_progression.cpp, guard 24842635)."
     }
   ]
 }
