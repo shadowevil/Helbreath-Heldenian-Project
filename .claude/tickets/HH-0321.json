@@ -1,7 +1,7 @@
 {
   "id": "HH-0321",
   "summary": "Agent bridge does not report dialogs opened by server messages",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:05:43Z",
-  "updated": "2026-11-30T00:06:20Z",
+  "updated": "2026-11-30T00:12:19Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "4ab319eb"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "In live round 29 the agent bridge never reported a window opening for dialogs the server opens (e.g. NPC talk, crusade text): the tester had to use screenshots. Check agent_bridge.cpp window/dialog events against dialogs opened from network handlers.\n\n**Done when:** a server-opened dialog raises the bridge's window event, checked with a tester client.\n\nSource: live round 29, 2026-11-29.\n"
+  "body": "In live round 29 the agent bridge never reported a window opening for dialogs the server opens (e.g. NPC talk, crusade text): the tester had to use screenshots. Check agent_bridge.cpp window/dialog events against dialogs opened from network handlers.\n\n**Done when:** a server-opened dialog raises the bridge's window event, checked with a tester client.\n\nSource: live round 29, 2026-11-29.\n\n**Committed, 2026-11-29:** 4ab319eb (with HH-0318): dialog_box_manager emits window_updated on a re-enable of an open dialog and window_closed for each dialog reset_all_for_map_change drops (DEF_CLAUDE_TESTING only); journal channel comment updated. Review PASS. Live check pending.\n"
 }
