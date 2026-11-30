@@ -672,9 +672,6 @@
     <ClCompile Include="db\map_loaders.cpp">
       <Filter>Database</Filter>
     </ClCompile>
-    <ClCompile Include="network_msg.cpp">
-      <Filter>Networking</Filter>
-    </ClCompile>
     <ClCompile Include="npc.cpp">
       <Filter>World</Filter>
     </ClCompile>

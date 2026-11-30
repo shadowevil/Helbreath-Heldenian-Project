@@ -391,7 +391,6 @@
     <ClCompile Include="db\map_loaders.cpp" />
     <ClCompile Include="login_server.cpp" />
     <ClCompile Include="map.cpp" />
-    <ClCompile Include="network_msg.cpp" />
     <ClCompile Include="npc.cpp" />
     <ClCompile Include="party_manager.cpp" />
     <ClCompile Include="quest.cpp" />
