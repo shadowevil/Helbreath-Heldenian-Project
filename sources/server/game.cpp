@@ -60,6 +60,9 @@
 #include "combat_manager.h"
 #include "entity_stream.h"
 #include "item_manager.h"
+#include "chat_handler.h"
+#include "world_clock.h"
+#include "shop_handler.h"
 #include "player_modes.h"
 #include "packet_guard.h"
 #include "notify_sender.h"
@@ -4328,272 +4331,6 @@ void CGame::broadcast_server_message(const char* message)
 	hb::server::db::record_chat(hb::server::db::chat_kind::server_broadcast, "Server", {}, {}, message);
 }
 
-bool CGame::is_blocked_by(int sender_h, int receiver_h) const
-{
-	if (m_client_list[sender_h] == nullptr || m_client_list[receiver_h] == nullptr)
-		return false;
-	return m_client_list[receiver_h]->m_blocked_accounts.count(
-		m_client_list[sender_h]->m_account_name) > 0;
-}
-
-void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
-{
-	int ret = sock::Event::CriticalError;
-	char* cp = 0;
-	uint8_t send_mode = 0;
-
-	// The request is the bare header, then the NUL-terminated text (one id for chat and slash commands, d-079); the
-	// sender, its tile and the chat type are the server's own. The text keeps its old limit of 91 bytes.
-	constexpr std::size_t request_header_size = sizeof(hb::net::PacketRequestHeaderOnly);
-	constexpr std::size_t max_text_size = 91;
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_is_init_complete == false) return;
-	if (msg_size > request_header_size + max_text_size) {
-		hb::logger::debug<log_channel::chat>("[ChatMsg] Rejected from client {} — size {} exceeds max", client_h, msg_size);
-		return;
-	}
-
-	// The client always sends at least the terminator: a message with no text byte is refused. The text is cut at
-	// the last byte received, so nothing below reads past the message.
-	if (msg_size <= request_header_size)
-	{
-		hb::server::packet_guard::refuse_short_packet(*this, client_h, data, msg_size, request_header_size + 1);
-		return;
-	}
-	char* message = data + request_header_size;
-	data[msg_size - 1] = 0;
-
-	int st_x, st_y;
-	if (m_map_list[m_client_list[client_h]->m_map_index] != 0) {
-		st_x = m_client_list[client_h]->m_x / 20;
-		st_y = m_client_list[client_h]->m_y / 20;
-		m_map_list[m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].player_activity++;
-
-		switch (m_client_list[client_h]->m_side) {
-		case 0: m_map_list[m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].neutral_activity++; break;
-		case 1: m_map_list[m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].aresden_activity++; break;
-		case 2: m_map_list[m_client_list[client_h]->m_map_index]->m_temp_sector_info[st_x][st_y].elvine_activity++;  break;
-		}
-	}
-	cp = message;
-
-	switch (*cp) {
-	case '@':
-		*cp = 32;
-
-		if ((m_client_list[client_h]->m_level > 1) &&
-			(m_client_list[client_h]->m_sp >= 3)) {
-			if (m_client_list[client_h]->m_time_left_firm_stamina == 0) {
-				m_client_list[client_h]->m_sp -= 3;
-				send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
-			}
-			send_mode = 1;
-		}
-		else send_mode = 0;
-		break;
-
-	case '$':
-		*cp = 32;
-
-		if (m_client_list[client_h]->m_sp >= 3) {
-			if (m_client_list[client_h]->m_time_left_firm_stamina == 0) {
-				m_client_list[client_h]->m_sp -= 3;
-				send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
-			}
-			send_mode = 4;
-		}
-		else {
-			send_mode = 0;
-		}
-		break;
-
-	case '^':
-		*cp = 32;
-
-		send_mode = 0;
-
-		if (m_client_list[client_h]->m_hp < 0) send_mode = 0;
-
-		break;
-
-	case '!':
-		*cp = 32;
-
-		if ((m_client_list[client_h]->m_level > 10) &&
-			(m_client_list[client_h]->m_sp >= 5)) {
-			if (m_client_list[client_h]->m_time_left_firm_stamina == 0) {
-				m_client_list[client_h]->m_sp -= 5;
-				send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
-			}
-			send_mode = 2;
-		}
-		else send_mode = 0;
-
-		if (m_client_list[client_h]->m_hp <= 0) send_mode = 0;
-
-		break;
-
-	case '~':
-		*cp = 32;
-		if ((m_client_list[client_h]->m_level > 1) &&
-			(m_client_list[client_h]->m_sp >= 3)) {
-			if (m_client_list[client_h]->m_time_left_firm_stamina == 0) {
-				m_client_list[client_h]->m_sp -= 3;
-				send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
-			}
-			send_mode = 3;
-		}
-		else send_mode = 0;
-		if (m_client_list[client_h]->m_hp <= 0) send_mode = 0;
-		break;
-
-	case '/':
-		if (GameChatCommandManager::get().process_command(client_h, cp, msg_size - request_header_size))
-			return;
-		break;
-	}
-
-	if ((m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::Confuse] == 1) && (dice(1, 3) != 2)) {
-		cp = message;
-
-		while (*cp != 0) {
-			if ((cp[0] != 0) && (cp[0] != ' ') && (cp[1] != 0) && (cp[1] != ' ')) {
-				switch (dice(1, 3)) {
-				case 1:	memcpy(cp, "¿ö", 2); break;
-				case 2:	memcpy(cp, "¿ì", 2); break;
-				case 3:	memcpy(cp, "¿ù", 2); break;
-				}
-				cp += 2;
-			}
-			else cp++;
-		}
-	}
-
-	cp = message;
-
-	if ((send_mode == 0) && (m_client_list[client_h]->m_whisper_player_index != -1)) {
-		send_mode = 20;
-
-		if (*cp == '#') send_mode = 0;
-	}
-
-	// Refresh AFK timer for non-whisper chat (whispers don't break AFK)
-	if (send_mode != 20) {
-		m_client_list[client_h]->m_afk_activity_time = GameClock::GetTimeMS();
-	}
-
-	// the chat log is logistics.db chat_messages (HH-0148); guild chat (1) was removed and logs as local
-	using hb::server::db::chat_kind;
-	chat_kind kind = chat_kind::local;
-	switch (send_mode)
-	{
-	case 2:  kind = chat_kind::shout; break;
-	case 3:  kind = chat_kind::faction; break;
-	case 4:  kind = chat_kind::party; break;
-	case 10: kind = chat_kind::gm_broadcast; break;
-	case 20: kind = chat_kind::whisper; break;
-	}
-	hb::server::db::record_chat(kind, m_client_list[client_h]->m_char_name,
-		send_mode == 20 ? std::string_view(m_client_list[client_h]->m_whisper_player_name) : std::string_view(),
-		m_client_list[client_h]->m_map_name, message);
-
-	// The relay: the sender's object id, name and the send mode, then the text.
-	char relay[sizeof(hb::net::PacketChatRelayHeader) + max_text_size]{};
-	auto& relay_header = *reinterpret_cast<hb::net::PacketChatRelayHeader*>(relay);
-	relay_header.header.msg_id = MsgId::CommandChatMsg;
-	relay_header.header.msg_type = static_cast<uint16_t>(client_h);
-	std::memcpy(relay_header.name, m_client_list[client_h]->m_char_name,
-		strnlen(m_client_list[client_h]->m_char_name, sizeof(relay_header.name) - 1));
-	relay_header.chat_type = send_mode;
-	const std::size_t text_size = strnlen(message, max_text_size - 1) + 1;
-	std::memcpy(relay + sizeof(hb::net::PacketChatRelayHeader), message, text_size - 1);
-	data = relay;
-	msg_size = sizeof(hb::net::PacketChatRelayHeader) + text_size;
-
-	if (send_mode != 20) {
-		for(int i = 1; i < MaxClients; i++)
-			if (m_client_list[i] != 0) {
-				if (is_blocked_by(client_h, i)) continue;
-				switch (send_mode) {
-				case 0:
-					if (m_client_list[i]->m_is_init_complete == false) break;
-
-					if ((m_client_list[i]->m_map_index == m_client_list[client_h]->m_map_index) &&
-						(m_client_list[i]->m_x > m_client_list[client_h]->m_x - hb::shared::view::CenterX) &&
-						(m_client_list[i]->m_x < m_client_list[client_h]->m_x + hb::shared::view::CenterX) &&
-						(m_client_list[i]->m_y > m_client_list[client_h]->m_y - hb::shared::view::CenterY) &&
-						(m_client_list[i]->m_y < m_client_list[client_h]->m_y + hb::shared::view::CenterY)) {
-
-						if (m_is_crusade_mode) {
-							if ((m_client_list[client_h]->m_side != 0) && (m_client_list[i]->m_side != 0) &&
-								(m_client_list[i]->m_side != m_client_list[client_h]->m_side)) {
-							}
-							else ret = m_client_list[i]->m_socket->send_msg(data, msg_size);
-						}
-						else ret = m_client_list[i]->m_socket->send_msg(data, msg_size);
-					}
-					break;
-
-				case 1:
-					break;
-
-				case 2:
-				case 10:
-					if (m_is_crusade_mode) {
-						if ((m_client_list[client_h]->m_side != 0) && (m_client_list[i]->m_side != 0) &&
-							(m_client_list[i]->m_side != m_client_list[client_h]->m_side)) {
-						}
-						else ret = m_client_list[i]->m_socket->send_msg(data, msg_size);
-					}
-					else ret = m_client_list[i]->m_socket->send_msg(data, msg_size);
-					break;
-
-				case 3:
-					if (m_client_list[i]->m_is_init_complete == false) break;
-
-					if ((m_client_list[i]->m_side == m_client_list[client_h]->m_side))
-						ret = m_client_list[i]->m_socket->send_msg(data, msg_size);
-					break;
-
-				case 4:
-					if (m_client_list[i]->m_is_init_complete == false) break;
-					if ((m_client_list[i]->m_party_id != 0) && (m_client_list[i]->m_party_id == m_client_list[client_h]->m_party_id))
-						ret = m_client_list[i]->m_socket->send_msg(data, msg_size);
-					break;
-				}
-
-				switch (ret) {
-				case sock::Event::QueueFull:
-				case sock::Event::SocketError:
-				case sock::Event::CriticalError:
-				case sock::Event::SocketClosed:
-					break;
-				}
-			}
-	}
-	else {
-		ret = m_client_list[client_h]->m_socket->send_msg(data, msg_size);
-		{
-			int whisperTarget = m_client_list[client_h]->m_whisper_player_index;
-			if (m_client_list[whisperTarget] != 0 &&
-				hb_stricmp(m_client_list[client_h]->m_whisper_player_name, m_client_list[whisperTarget]->m_char_name) == 0) {
-				if (!is_blocked_by(client_h, whisperTarget)) {
-					ret = m_client_list[whisperTarget]->m_socket->send_msg(data, msg_size);
-				}
-			}
-		}
-
-		switch (ret) {
-		case sock::Event::QueueFull:
-		case sock::Event::SocketError:
-		case sock::Event::CriticalError:
-		case sock::Event::SocketClosed:
-			break;
-		}
-	}
-}
-
 int CGame::client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash)
 {
 	uint32_t time, exp;
@@ -5065,7 +4802,7 @@ void CGame::msg_process()
 				break;
 
 			case MsgId::CommandChatMsg:
-				chat_msg_handler(client_h, data, msg_size);
+				hb::server::chat_handler::chat_msg_handler(*this, client_h, data, msg_size);
 				break;
 
 			case MsgId::LevelUpSettings:
@@ -5090,7 +4827,7 @@ void CGame::msg_process()
 				break;
 
 			case MSGID_REQUEST_SHOP_CONTENTS:
-				request_shop_contents_handler(client_h, data, msg_size);
+				hb::server::shop_handler::request_shop_contents_handler(*this, client_h, data, msg_size);
 				break;
 
 			case MsgId::RequestConfigData:
@@ -5453,7 +5190,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		// The spell release: its own layout, read whole (a short one is refused and may delete the client)
 		const auto* cast = packet_or_refuse<hb::net::PacketRequestCastMagic>(client_h, data, msg_size);
 		if (cast == nullptr) return;
-		if (!hb::server::client_common::claim_spell_release(m_client_list[client_h], cast->magic_type)) return;
+		if (!hb::server::client_common_handler::claim_spell_release(m_client_list[client_h], cast->magic_type)) return;
 		m_magic_manager->player_magic_handler(client_h, cast->target_x, cast->target_y, cast->magic_type, false, 0,
 			cast->target_object_id);
 	}
@@ -8810,33 +8547,6 @@ int CGame::get_player_number_on_spot(short dX, short dY, char map_index, char ra
 	return sum;
 }
 
-void CGame::check_day_or_night_mode()
-{
-	hb::time::local_time SysTime{};
-	char prev_mode;
-
-	// DEBUG: Force night mode for testing light effects
-	// Set to 0 to use normal day/night cycle, 1 for forced day, 2 for forced night
-	constexpr int DEBUG_FORCE_TIME = 0;
-
-	prev_mode = m_day_or_night;
-
-	SysTime = hb::time::local_time::now();
-	if (SysTime.minute >= m_nighttime_duration)
-		m_day_or_night = 2;
-	else m_day_or_night = 1;
-
-	if (prev_mode != m_day_or_night) {
-		for(int i = 1; i < MaxClients; i++)
-			if ((m_client_list[i] != 0) && (m_client_list[i]->m_is_init_complete)) {
-				if ((m_client_list[i]->m_map_index >= 0) &&
-					(m_map_list[m_client_list[i]->m_map_index] != 0) &&
-					(m_map_list[m_client_list[i]->m_map_index]->m_is_fixed_day_mode == false))
-					send_notify_msg(0, i, Notify::TimeChange, m_day_or_night, 0, 0, 0);
-			}
-	}
-}
-
 /// <summary>
 /// Loads the rotating notice messages from a text file into m_notice_msg_list.
 /// Each "notify_msg" token is followed by one message token; tokens are split on '=', tab, CR, LF and ';'.
@@ -9025,44 +8735,6 @@ int CGame::calc_player_num(char map_index, short dX, short dY, char radius)
 		}
 
 	return ret;
-}
-
-void CGame::weather_processor()
-{
-	char prev_mode;
-	int j;
-	uint32_t time;
-
-	time = GameClock::GetTimeMS();
-
-	for(int i = 0; i < MaxMaps; i++) {
-		if ((m_map_list[i] != 0) && (m_map_list[i]->m_is_fixed_day_mode == false)) {
-			prev_mode = m_map_list[i]->m_weather_status;
-			if (m_map_list[i]->m_weather_status != 0) {
-				if ((time - m_map_list[i]->m_weather_start_time) > m_map_list[i]->m_weather_duration)
-					m_map_list[i]->m_weather_status = 0;
-			}
-			else {
-				if (dice(1, 300) == 13) {
-					m_map_list[i]->m_weather_status = static_cast<char>(dice(1, 3)); //This looks better or else we only get snow :(
-					m_map_list[i]->m_weather_start_time = time;
-					m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * dice(1, 7);
-				}
-			}
-
-			if (m_map_list[i]->m_is_snow_enabled) {
-				m_map_list[i]->m_weather_status = static_cast<char>(dice(1, 3) + 3);
-				m_map_list[i]->m_weather_start_time = time;
-				m_map_list[i]->m_weather_duration = 60000 * 3 + 60000 * dice(1, 7);
-			}
-
-			if (prev_mode != m_map_list[i]->m_weather_status) {
-				for (j = 1; j < MaxClients; j++)
-					if ((m_client_list[j] != 0) && (m_client_list[j]->m_is_init_complete) && (m_client_list[j]->m_map_index == i))
-						send_notify_msg(0, j, Notify::WhetherChange, m_map_list[i]->m_weather_status, 0, 0, 0);
-			}
-		}
-	} //for Loop
 }
 
 int CGame::get_map_index(char* map_name)
@@ -9571,67 +9243,6 @@ void CGame::request_restart_handler(int client_h)
 		strcpy(tmp_map, m_client_list[client_h]->m_map_name);
 		request_teleport_handler(client_h, "2   ", tmp_map, -1, -1);
 	}
-}
-
-void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t msg_size)
-{
-	if (m_client_list[client_h] == 0) return;
-	if (!m_is_shop_data_available) {
-		return;
-	}
-
-	const auto* req = packet_or_refuse<hb::net::PacketShopRequest>(client_h, data, msg_size);
-	if (!req) return;
-
-	int16_t npc_config_id = req->npcConfigId;
-
-	auto mappingIt = m_npc_shop_mappings.find(static_cast<int>(npc_config_id));
-	if (mappingIt == m_npc_shop_mappings.end()) {
-		hb::logger::log("Shop request for NPC config {} - no shop mapping found", npc_config_id);
-		return;
-	}
-
-	int shop_id = mappingIt->second;
-
-	// The stock in season (d-088), read per request so a running server turns over. An empty list is still sent:
-	// the client then says the shop has no items.
-	std::vector<int16_t> listed;
-	if (const auto shopIt = m_shop_data.find(shop_id); shopIt != m_shop_data.end())
-	{
-		const int month = hb::time::local_time::now().month;
-		for (const int16_t id : shopIt->second.item_ids)
-		{
-			if (hb::server::config::is_sold_in_month(m_loaded_server_config.values.shops.seasonal_stock, id, month))
-			{
-				listed.push_back(id);
-			}
-		}
-	}
-
-	uint16_t itemCount = static_cast<uint16_t>(listed.size());
-	if (itemCount > hb::net::MAX_SHOP_ITEMS) {
-		itemCount = hb::net::MAX_SHOP_ITEMS;
-	}
-
-	const std::size_t packetSize = sizeof(hb::net::PacketShopResponseHeader) + (itemCount * sizeof(int16_t));
-	std::vector<char> packet(packetSize);
-	char* resp_data = packet.data();
-
-	auto* resp = reinterpret_cast<hb::net::PacketShopResponseHeader*>(resp_data);
-	resp->header.msg_id = MSGID_RESPONSE_SHOP_CONTENTS;
-	resp->header.msg_type = MsgType::Confirm;
-	resp->npcConfigId = npc_config_id;
-	resp->shopId = static_cast<int16_t>(shop_id);
-	resp->itemCount = itemCount;
-
-	int16_t* item_ids = reinterpret_cast<int16_t*>(resp_data + sizeof(hb::net::PacketShopResponseHeader));
-	for (uint16_t i = 0; i < itemCount; i++) {
-		item_ids[i] = listed[i];
-	}
-
-	m_client_list[client_h]->m_socket->send_msg(resp_data, static_cast<uint32_t>(packetSize));
-
-	hb::logger::log("Sent shop contents: NPC config {}, shop {}, {} items", npc_config_id, shop_id, itemCount);
 }
 
 void CGame::activate_special_ability_handler(int client_h)
@@ -10165,7 +9776,7 @@ void CGame::on_timer(char type)
 
 	if ((time - m_game_time_2) > 1000) {
 		check_client_response_time();
-		check_day_or_night_mode();
+		hb::server::world_clock::check_day_or_night_mode(*this);
 		m_game_time_2 += 1000;
 		if (time - m_game_time_2 > 1000) m_game_time_2 = time;
 
@@ -10228,7 +9839,7 @@ void CGame::on_timer(char type)
 	}
 
 	if ((time - m_weather_time) > 1000 * 20) {
-		weather_processor();
+		hb::server::world_clock::weather_processor(*this);
 		m_weather_time += 1000 * 20;
 		if (time - m_weather_time > 1000 * 20) m_weather_time = time;
 	}

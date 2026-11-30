@@ -11,7 +11,7 @@
 
 using hb::log_channel;
 
-namespace hb::server::client_common
+namespace hb::server::client_common_handler
 {
 
 bool claim_spell_release(CClient* client, short magic_type)
@@ -58,4 +58,4 @@ bool claim_spell_release(CClient* client, short magic_type)
 	return false;
 }
 
-} // namespace hb::server::client_common
+} // namespace hb::server::client_common_handler

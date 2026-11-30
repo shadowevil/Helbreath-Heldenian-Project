@@ -326,7 +326,6 @@ public:
 	void aging_map_sector_info();
 	void update_map_sector_info();
 	void activate_special_ability_handler(int client_h);
-	void request_shop_contents_handler(int client_h, char* data, std::size_t msg_size);
 	void request_restart_handler(int client_h);
 	void request_check_account_password_handler(char * data, size_t msg_size);
 
@@ -347,7 +346,6 @@ public:
 	int force_player_disconnect(int num);
 	int save_all_players();
 	int get_map_index(char * map_name);
-	void weather_processor();
 	int calc_player_num(char map_index, short dX, short dY, char radius);
 	int get_exp_level(uint32_t exp);
 	void restore_player_rating(int client_h);
@@ -355,7 +353,6 @@ public:
 	void response_save_player_data_reply_handler(char * data, size_t msg_size);
 	void notice_handler();
 	bool read_notify_msg_list_file(const std::string& fn);
-	void check_day_or_night_mode();
 	int get_player_number_on_spot(short dX, short dY, char map_index, char range);
 	void restore_player_characteristics(int client_h);
 	int calc_total_weight(int client_h);
@@ -393,8 +390,6 @@ public:
 	bool get_empty_position(short * pX, short * pY, char map_index);
 	direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
 	int  client_motion_attack_handler(int client_h, short sX, short sY, short dX, short dY, short type, direction dir, uint16_t target_object_id, bool is_dash = false);
-	void chat_msg_handler(int client_h, char * data, size_t msg_size);
-	bool is_blocked_by(int sender_h, int receiver_h) const;
 	void npc_process();
 	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
 	int create_new_npc(int npc_config_id, char * name, char * map_name, short sClass, char sa, char move_type, int * offset_x, int * offset_y, char * waypoint_list, hb::shared::geometry::GameRectangle * area, int spot_mob_index, char change_side, bool hide_gen_mode, bool is_summoned = false, bool firm_berserk = false, bool is_master = false, bool bypass_mob_limit = false);

@@ -65,6 +65,7 @@ set(SERVER_SOURCES
     fishing_manager.cpp
     game.cpp
     game_chat_command.cpp
+    chat_handler.cpp
     game_cmd_block.cpp
     game_cmd_come.cpp
     game_cmd_create_item.cpp
@@ -98,6 +99,7 @@ set(SERVER_SOURCES
     quest.cpp
     quest_manager.cpp
     server_command.cpp
+    shop_handler.cpp
     server_console.cpp
     server_log.cpp
     skill_manager.cpp
@@ -105,6 +107,7 @@ set(SERVER_SOURCES
     teleport_list_manager.cpp
     tile.cpp
     war_manager.cpp
+    world_clock.cpp
     wmain.cpp
 )
 
