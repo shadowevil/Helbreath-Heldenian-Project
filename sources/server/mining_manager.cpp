@@ -178,7 +178,7 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 					m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(1, 3);
 					break;
 				case 5:
-					item_id = 507; // BlondeStone
+					item_id = 507; // BlondeOre
 					m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(1, 3);
 					break;
 				}
@@ -202,7 +202,7 @@ void MiningManager::check_mining_action(int client_h, int dX, int dY)
 						m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(1, 4);
 					}
 					else {
-						item_id = 507; // BlondeStone
+						item_id = 507; // BlondeOre
 						m_game->m_client_list[client_h]->m_exp_stock += hb::server::random_util::dice(1, 3);
 					}
 					break;
