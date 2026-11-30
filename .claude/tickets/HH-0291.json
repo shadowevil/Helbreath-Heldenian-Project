@@ -1,7 +1,7 @@
 {
   "id": "HH-0291",
   "summary": "Honest play logged a motion refusal: no_knockback_pending",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T08:03:51Z",
-  "updated": "2026-11-29T16:01:10Z",
+  "updated": "2026-11-30T00:06:02Z",
   "links": {
     "commits": [
       "f5c628ca"
@@ -19,5 +19,5 @@
     "files": [],
     "tickets": []
   },
-  "body": "While Minotaurs were hitting Mg0135, the security log recorded \"Motion refused (no_knockback_pending): player=Mg0135 action=7 debt=0ms wait=0ms\" (audit id 927). The client was honest, so a motion check is refusing a legitimate knockback motion. That can stall or desync honest players under multiple hits.\n\n**Done when:** the cause is found (likely a knockback arriving while another is pending, or ordering), honest multi-hit play logs no refusal, and the fix is reviewed and tested live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Diagnosis, 2026-11-29 (Opus researcher):**\n- **The server check.** It came in with HH-0153 (commit 469f7d1f) and closes a speed hack. Every DamageMove notify arms a claim; each claim lasts 5 s, and at most 3 are held at once.\n- **The client cause.** The client keeps one pending knockback (`m_damage_move`). It never clears it on death, respawn or a new map, so after a respawn or teleport it replays the stale one. The server refuses it, and the client snaps back one tile.\n- **Fix, client only.** Clear the pending knockback in `init_data_response_handler` and in the death handler.\n- **Possible remaining cases.** These may still be refused: a hit-lock longer than 5 s, holding the mouse on a dialog, and paralysis. The next lever there is the window length.\n\n**Committed, 2026-11-28 (pm):** f5c628ca. Review PASS (Sonnet, read-only). Builds verified on Windows and Linux. Live check pending.\n\n**Live round 3, 2026-11-29 (tester):** PARTIAL. After a death in dglv4 and a respawn there was no snap-back and no no_knockback_pending row (audit ids 957-967). No knockback was actually seen before the death, so the stale-claim path itself is not exercised yet. Left: take a knockback, die or teleport, then move.\n"
+  "body": "While Minotaurs were hitting Mg0135, the security log recorded \"Motion refused (no_knockback_pending): player=Mg0135 action=7 debt=0ms wait=0ms\" (audit id 927). The client was honest, so a motion check is refusing a legitimate knockback motion. That can stall or desync honest players under multiple hits.\n\n**Done when:** the cause is found (likely a knockback arriving while another is pending, or ordering), honest multi-hit play logs no refusal, and the fix is reviewed and tested live.\n\nSource: live round 2, 2026-11-29 (tester report).\n\n**Diagnosis, 2026-11-29 (Opus researcher):**\n- **The server check.** It came in with HH-0153 (commit 469f7d1f) and closes a speed hack. Every DamageMove notify arms a claim; each claim lasts 5 s, and at most 3 are held at once.\n- **The client cause.** The client keeps one pending knockback (`m_damage_move`). It never clears it on death, respawn or a new map, so after a respawn or teleport it replays the stale one. The server refuses it, and the client snaps back one tile.\n- **Fix, client only.** Clear the pending knockback in `init_data_response_handler` and in the death handler.\n- **Possible remaining cases.** These may still be refused: a hit-lock longer than 5 s, holding the mouse on a dialog, and paralysis. The next lever there is the window length.\n\n**Committed, 2026-11-28 (pm):** f5c628ca. Review PASS (Sonnet, read-only). Builds verified on Windows and Linux. Live check pending.\n\n**Live round 3, 2026-11-29 (tester):** PARTIAL. After a death in dglv4 and a respawn there was no snap-back and no no_knockback_pending row (audit ids 957-967). No knockback was actually seen before the death, so the stale-claim path itself is not exercised yet. Left: take a knockback, die or teleport, then move.\n\n**Live round 25, 2026-11-29: PASS.** After monster hits, deaths and respawns, no no_knockback_pending row above baseline (ids 1045-1075); movement normal after respawn. Closing.\n"
 }

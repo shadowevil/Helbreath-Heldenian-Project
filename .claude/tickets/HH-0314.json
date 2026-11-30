@@ -1,7 +1,7 @@
 {
   "id": "HH-0314",
   "summary": "Elvine crusade start text addresses Aresden's soldiers",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T23:36:53Z",
-  "updated": "2026-11-29T23:51:13Z",
+  "updated": "2026-11-30T00:06:02Z",
   "links": {
     "commits": [
       "6f4f9d14"
