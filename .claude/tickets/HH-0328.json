@@ -1,7 +1,7 @@
 {
   "id": "HH-0328",
   "summary": "Clip the remaining 25 dialogs to their content area (d-082 phase 2)",
-  "status": "in_review",
+  "status": "user_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,21 +11,28 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:03:28Z",
-  "updated": "2026-11-30T04:04:05Z",
+  "updated": "2026-11-30T04:20:02Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d666b50"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0323"
     ]
   },
-  "body": "Phase 2 of HH-0323 (d-082): the 25 dialogs whose content is not one tall or notice inset are not clipped yet. Each needs its content rect decided, a clip_content call and a frame_layer around its out-of-area parts. Known spills (phase 1 sweep, 2026-11-29, by grep): Magic boxes 3-256 vs panel 15-240; MagicShop text at x 241 vs panel 16-288; Manufacture text at y 340 vs panel bottom 363; ItemCreator search bar above the panel, dropdown overlay. Not read in full: TesterMenu, Character, ChatHistory, Exchange, SysMenu, DebugMenu (own kit frames, several insets); Commander, Constructor, Soldier (crusade frame, map below the status inset); ConfirmExchange, Fishing, ItemDrop, ItemDropAmount, Resurrect, NpcActionQuery (gold-box frames, no inset); Inventory, Slates, Map, GuideMap, HudPanel, StatusOverlay (sprite frames, mouse tooltips). Also from the review: minimap.cpp ~124-131 replaces the clip instead of intersecting it, so a minimap inside a converted dialog escapes its content clip; panel_kit.cpp clipped_text ignores the open-edge rule.\n\n**Done when:** every dialog draws its content under its content clip (or is shown to need none), the Debug clip warning is silent across a full UI pass, and a visual check finds no spill.\n\nSource: HH-0323 phase 1 report and review, 2026-11-29.\n\n**From the phase 1 re-review, 2026-11-29:** about 165 direct draw_text_aligned callers (City Hall, Item Upgrade, Shop, Text, NPC Talk and others) bypass the framework draw_aligned, so over-wide text there is still centred and cut on both sides (the scissor contains it, so d-082 holds). Route them through draw_aligned in this phase. Also: minimap.cpp ~120-131 replaces the clip instead of intersecting it.\n",
+  "body": "Phase 2 of HH-0323 (d-082): the 25 dialogs whose content is not one tall or notice inset are not clipped yet. Each needs its content rect decided, a clip_content call and a frame_layer around its out-of-area parts. Known spills (phase 1 sweep, 2026-11-29, by grep): Magic boxes 3-256 vs panel 15-240; MagicShop text at x 241 vs panel 16-288; Manufacture text at y 340 vs panel bottom 363; ItemCreator search bar above the panel, dropdown overlay. Not read in full: TesterMenu, Character, ChatHistory, Exchange, SysMenu, DebugMenu (own kit frames, several insets); Commander, Constructor, Soldier (crusade frame, map below the status inset); ConfirmExchange, Fishing, ItemDrop, ItemDropAmount, Resurrect, NpcActionQuery (gold-box frames, no inset); Inventory, Slates, Map, GuideMap, HudPanel, StatusOverlay (sprite frames, mouse tooltips). Also from the review: minimap.cpp ~124-131 replaces the clip instead of intersecting it, so a minimap inside a converted dialog escapes its content clip; panel_kit.cpp clipped_text ignores the open-edge rule.\n\n**Done when:** every dialog draws its content under its content clip (or is shown to need none), the Debug clip warning is silent across a full UI pass, and a visual check finds no spill.\n\nSource: HH-0323 phase 1 report and review, 2026-11-29.\n\n**From the phase 1 re-review, 2026-11-29:** about 165 direct draw_text_aligned callers (City Hall, Item Upgrade, Shop, Text, NPC Talk and others) bypass the framework draw_aligned, so over-wide text there is still centred and cut on both sides (the scissor contains it, so d-082 holds). Route them through draw_aligned in this phase. Also: minimap.cpp ~120-131 replaces the clip instead of intersecting it.\n\n**Review FAIL, 2026-11-29 (Opus):** F1 recipe names cut, F2 bag picture tops cut at the default placement, F3 criminal name line digits cut, F4 crusade clip too loose, F5 to F8 low. Fixes in progress.\n\n**Committed, 2026-11-29 (pm):** 0d666b50. Review FAIL, then PASS (Opus). Windows Debug built (editor); Linux and Release unbuilt until the next clean HEAD build; the live pass, including the silent Debug clip warning, is pending. Rest of d-082 is HH-0376; auto-placement overlap HH-0377.\n\n**For the user:** OK or reject dropping \"Construction location: \" (28 map names) and \"Teleport position: \" (11) when the whole line does not fit.\n",
   "comments": [
     {
       "author": "client",
       "at": "2026-11-30T04:04:05Z",
       "body": "Phase 2, uncommitted on 9c2d7073. Checkpoints `d1eb7d95` (framework, gold boxes; covers `dialog_box.{cpp,h}` for all batches), `9f8e602c` (commander, constructor, soldier), `ceeccbb5`, `90ac1ec9`. Widths from the client's SFML (wine_tahoma 12, Black Chancery 18). Nothing seen in a client.\n\n- **Process fault:** batch 2's first guard was refused (dialog_box was already layered) and the exit code was hidden by a pipe, so commander, constructor and soldier were edited unguarded. Found at once: HEAD + the edit was proved byte-equal to the files, HEAD's bytes put back, guarded (`9f8e602c`), the same bytes reapplied.\n- **Clipped to an inset or the frame art:** magic, magic_shop, manufacture, item_creator, tester_menu, chat_history, character (name panel, equipment group), exchange item pictures (side panel), inventory, slates, the alchemy and crafting bowl.\n- **Clipped only to the frame's inside (6 px border):** resurrect, confirm_exchange, fishing, item_drop, item_drop_amount, npc_action_query, commander, constructor, soldier, the rest of character and exchange. So text there can still cross an inset edge; only the measured fixed text is shown not to.\n- **Clipped only to the dialog rect:** sys_menu, debug_menu (open lists cover the menu); rows inside the pane are menu_tab_kit's hard constraint.\n- **No clip:** hud_panel, status_overlay (exempt), map, guide_map (checked by reading; the map marker's coordinates can pass the parchment's edge).\n- **Moved:** manufacture Back / Manufacture and their hit rects 4 px up (ink ended at 367, panel at 363).\n- **Not cut now, wrapped:** item names in item_drop, item_drop_amount, npc_action_query (extra row above), exchange rows, item_creator info and preview.\n- **Still open:** the ~165 direct draw_text_aligned callers and minimap.cpp / panel_kit.cpp (other files); the live pass; an isolated Linux build."
+    },
+    {
+      "author": "client",
+      "at": "2026-11-30T04:17:23Z",
+      "body": "Review fixes F1-F8 applied (checkpoints 8fedcda7, ab6cceb4; uncommitted). Product names wrap in the Manufacture waiting, in-progress and done views. Bag pictures stay whole: one function, item_place, gives the place for draw, count label, hit test and drag grab; stored and sent positions are unchanged, also when an item is put back where it was. The character name line uses two rows when it does not fit. The crusade status line is clipped to its bar and the markers to the map; a location line too long for the bar drops its leading words. Constructor map-name buffer enlarged from 12 to 21 (it overflowed). Item creator search is 13 characters. The _up text helpers never start above the clip. Manufacture buttons are 1 px up. bag_art and slate_art are in named namespaces.\n\nWindows Debug client build verified, with no source file changed during it. Linux build and a live look: unverified."
     }
   ]
 }

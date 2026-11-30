@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:04:45Z",
-  "updated": "2026-11-30T04:04:45Z",
+  "updated": "2026-11-30T04:20:03Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "0d666b50"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0328"
     ]
   },
-  "body": "dialog_box_constructor.cpp has char map_name[12], while get_official_map_name writes up to 21 bytes, so any longer map name overflows the stack. Check every other caller of get_official_map_name.\n\n**Done when:** get_official_map_name returns text by value (std::string, d-089), no caller passes a smaller buffer, both platforms build, reviewed.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n"
+  "body": "dialog_box_constructor.cpp has char map_name[12], while get_official_map_name writes up to 21 bytes, so any longer map name overflows the stack. Check every other caller of get_official_map_name.\n\n**Done when:** get_official_map_name returns text by value (std::string, d-089), no caller passes a smaller buffer, both platforms build, reviewed.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n\n**Stopgap, 2026-11-29:** 0d666b50 makes the constructor's buffer 21 bytes; the HH-0328 review checked every writing path in get_official_map_name (snprintf with 21). Still open: return by value, and the callers outside that diff.\n"
 }

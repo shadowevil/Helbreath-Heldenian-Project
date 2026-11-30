@@ -1,0 +1,24 @@
+{
+  "id": "HH-0377",
+  "summary": "Bag auto-placement ignores the shown position, so pictures can overlap",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T04:20:03Z",
+  "updated": "2026-11-30T04:20:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0328"
+    ]
+  },
+  "body": "find_free_inventory_spot (network_messages_items.cpp) tests stored item bounds, while the bag draws pictures shifted inside the art (item_place, HH-0328; up to 28 px up or down, 17 px sideways). Simulated by the HH-0328 reviewer over 200 random bags of up to 12 items: 820 of 2185 pictures overlapped another, 16 more than half covered, none fully.\n\n**Done when:** free spots are tested with the shown position, built on both platforms, reviewed, seen live.\n\nSource: HH-0328 re-review, 2026-11-29.\n"
+}
