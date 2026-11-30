@@ -1,0 +1,24 @@
+{
+  "id": "HH-0339",
+  "summary": "d-089 W6: send_notify_msg takes std::string_view (565 callers)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:37:46Z",
+  "updated": "2026-11-30T01:37:46Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0332"
+    ]
+  },
+  "body": "W6 of HH-0332 (d-089). 436 of 567 callers pass a literal 0 for the string, which becomes a null string_view: step 1 is a null-tolerant overload or shim, then a Mode 2 script over about 34 files. Also m_msg_buffer (game.h:612, one writer).\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n"
+}

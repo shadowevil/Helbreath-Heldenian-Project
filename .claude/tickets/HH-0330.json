@@ -1,7 +1,7 @@
 {
   "id": "HH-0330",
   "summary": "Remove server CMsg: notice messages as std::string",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:12:20Z",
-  "updated": "2026-11-30T01:12:20Z",
+  "updated": "2026-11-30T01:35:13Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0329"
     ]
   },
-  "body": "Server half of HH-0329: replace class CMsg (server network_msg.h/.cpp) used only by m_notice_msg_list (game.h:638; game.cpp ~330, 658, 723, 8400, 9294-9339) with a std::string container; keep the hb::server::msg::Source enum.\n\n**Done when:** no server CMsg remains, both server builds pass, notice messages still load and send.\n\nSource: user, 2026-11-29.\n"
+  "body": "Server half of HH-0329: replace class CMsg (server network_msg.h/.cpp) used only by m_notice_msg_list (game.h:638; game.cpp ~330, 658, 723, 8400, 9294-9339) with a std::string container; keep the hb::server::msg::Source enum.\n\n**Done when:** no server CMsg remains, both server builds pass, notice messages still load and send.\n\nSource: user, 2026-11-29.\n\n2026-11-29 (server-editor): CMsg removed from the server. m_notice_msg_list is now std::array<std::string, MaxNotifyMsgs> (empty = free slot); load fills the first empty slot, notice_handler copies into the 1000-byte buffer with strncpy (bounded, previously unbounded memcpy). network_msg.cpp git rm'd and dropped from CMakeLists.txt, Server.vcxproj and Server.vcxproj.filters. network_msg.h keeps only the hb::server::msg::Source enum. Windows Debug server build passed; Linux build result in the editor report.\n\n2026-11-29 (server-editor, final): CMsg gone from the server. m_notice_msg_list is std::array<std::string, MaxNotifyMsgs> (empty = free slot). read_notify_msg_list_file now reads with std::ifstream and splits with string_view (no strtok/strlen/fread/new char[]); '\\r' is also a separator. notice_handler passes the stored std::string's c_str() to send_notify_msg (no buffer, no memset/strncpy), per d-089. network_msg.cpp git rm'd and removed from CMakeLists.txt, Server.vcxproj, Server.vcxproj.filters; network_msg.h keeps only the hb::server::msg::Source enum. Windows Debug and Linux Debug server builds passed (measured, 0 errors). grep -w CMsg over sources/server: nothing. Shared raw buffer noticed for HH-0332: game.h m_msg_buffer (used game.cpp ~5159-5357); send_notify_msg and get/put_msg_queue still take raw char*.\n\n**Note, 2026-11-29 (pm):** the PM's d-089 docs commit c58a3bd2 swept in this ticket's staged git rm, so HEAD lacks the file while its users are not yet committed; HEAD does not build until this ticket lands. Not rewritten (git rules); fixed forward by landing it.\n"
 }

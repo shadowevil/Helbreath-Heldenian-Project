@@ -11,14 +11,28 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:23:00Z",
-  "updated": "2026-11-30T01:23:00Z",
+  "updated": "2026-11-30T01:37:59Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0329"
+    ],
+    "blocked_by": [
+      "HH-0334",
+      "HH-0335",
+      "HH-0336",
+      "HH-0337",
+      "HH-0338",
+      "HH-0339",
+      "HH-0340",
+      "HH-0341",
+      "HH-0342",
+      "HH-0343",
+      "HH-0344",
+      "HH-0345"
     ]
   },
-  "body": "User standard d-089, 2026-11-29: \"all raw char values should move to string views or strings. Any C style string manipulation should move to modern string manipulation. We also want to avoid global string values such as m_msg and any other globally used generic message holder\".\n\nScope: client, server, shared and sfml_engine first-party code. Packed wire structs (d-081) and on-disk records are exempt; they convert at the boundary. The CMsg removal (HH-0329) is the first piece.\n\nPlan: a read-only inventory measures raw char arrays and pointers, C string calls and shared message holders per subsystem; this task then gets one sub-task per wave (one subsystem or holder at a time, Mode 2 where 10+ files share a pattern), each built on both platforms, reviewed and live-checked.\n\n**Done when:** every wave sub-task is done and a final count shows no raw char text outside the exemptions, no C string calls, and no shared message holders.\n\nSource: user, 2026-11-29.\n"
+  "body": "User standard d-089, 2026-11-29: \"all raw char values should move to string views or strings. Any C style string manipulation should move to modern string manipulation. We also want to avoid global string values such as m_msg and any other globally used generic message holder\".\n\nScope: client, server, shared and sfml_engine first-party code. Packed wire structs (d-081) and on-disk records are exempt; they convert at the boundary. The CMsg removal (HH-0329) is the first piece.\n\nPlan: a read-only inventory measures raw char arrays and pointers, C string calls and shared message holders per subsystem; this task then gets one sub-task per wave (one subsystem or holder at a time, Mode 2 where 10+ files share a pattern), each built on both platforms, reviewed and live-checked.\n\n**Done when:** every wave sub-task is done and a final count shows no raw char text outside the exemptions, no C string calls, and no shared message holders.\n\nSource: user, 2026-11-29.\n\n**Inventory, 2026-11-29:** .claude/design/plans/hh-0332-strings-inventory.md. Measured on the working tree: 855 C string calls (client 321, server 524), 271 snprintf, 308 memset (server 253), 0 ZeroMemory; char arrays outside packed structs 212 locals, 84 members, 35 globals. Holders: G_cTxt (server wmain.cpp:37), m_msg (client game.h:524), m_msg_buffer (server game.h:612), G_cData50000 (binary). Waves filed as sub-tasks HH-0334 to HH-0345 (W1-W12). Order: after HH-0323 and HH-0330/0331 land; game.cpp waves (W4, W10) coordinate with HH-0333.\n"
 }

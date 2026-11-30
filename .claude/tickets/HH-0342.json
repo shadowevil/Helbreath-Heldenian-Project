@@ -1,0 +1,24 @@
+{
+  "id": "HH-0342",
+  "summary": "d-089 W9: Server managers: raw char and C string sites, one manager per cycle",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:37:47Z",
+  "updated": "2026-11-30T01:37:47Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0332"
+    ]
+  },
+  "body": "W9 of HH-0332 (d-089). item_manager, login_server, war_manager and the rest after W5-W8. Mode 1 per file.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n"
+}

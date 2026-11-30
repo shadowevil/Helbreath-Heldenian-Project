@@ -1,0 +1,24 @@
+{
+  "id": "HH-0343",
+  "summary": "d-089 W10: Server game.cpp raw char and C string sites, by function group",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    2,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T01:37:48Z",
+  "updated": "2026-11-30T01:37:48Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0332"
+    ]
+  },
+  "body": "W10 of HH-0332 (d-089). server game.cpp holds 310 C string calls and 108 memset (measured 2026-11-29). Coordinate with HH-0333 moves out of game.cpp.\n\nInventory and counts: .claude/design/plans/hh-0332-strings-inventory.md (measured 2026-11-29 on the working tree).\n\n**Done when:** the wave's sites use std::string / std::string_view (or owned byte buffers for W12), no C string calls, snprintf or memset remain in its scope, both platforms build, it is reviewed, and the live check named passes.\n\nSource: HH-0332 inventory, 2026-11-29.\n"
+}
