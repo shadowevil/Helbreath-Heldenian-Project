@@ -609,3 +609,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Two command hall texts are shorter ("... will be given out.", "Maximum summon points : 12000."), the crusade Help link sits 10 px further left, and NPC talk shows 15 rows (HH-0323).
 - With dialog transparency on, the Text dialog no longer prints colour marker characters (HH-0323).
 - A password changed to one with punctuation such as . or _ works at the next login; the server refuses an empty new password (HH-0371).
+- Server: item/crusade notifications, packet guards, play modes and the spell release check moved out of game.cpp into their own files (HH-0352).

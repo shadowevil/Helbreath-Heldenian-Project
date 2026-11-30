@@ -1,5 +1,6 @@
 #include "war_manager.h"
 #include "game.h"
+#include "notify_sender.h"
 #include "owner_type.h"
 #include "status_effect_manager.h"
 #include "item.h"
@@ -178,7 +179,7 @@ void WarManager::local_start_crusade_mode(uint32_t crusade_guid)
 			m_game->m_client_list[i]->m_crusade_duty = 0;
 			m_game->m_client_list[i]->m_construction_point = 0;
 			m_game->m_client_list[i]->m_crusade_guid = m_game->m_crusade_guid;
-			m_game->send_crusade_state(i, m_game->m_is_crusade_mode, m_game->m_client_list[i]->m_crusade_duty);
+			hb::server::notify_sender::send_crusade_state(*m_game, i, m_game->m_is_crusade_mode, m_game->m_client_list[i]->m_crusade_duty);
 		}
 
 	for(int i = 0; i < MaxMaps; i++)
@@ -212,8 +213,8 @@ void WarManager::local_end_crusade_mode(int winner_side)
 		if ((m_game->m_client_list[i] != 0) && (m_game->m_client_list[i]->m_is_init_complete)) {
 			m_game->m_client_list[i]->m_crusade_duty = 0;
 			m_game->m_client_list[i]->m_construction_point = 0;
-			m_game->send_crusade_state(i, false, 0);
-			m_game->send_crusade_result(i, m_game->m_crusade_winner_side);
+			hb::server::notify_sender::send_crusade_state(*m_game, i, false, 0);
+			hb::server::notify_sender::send_crusade_result(*m_game, i, m_game->m_crusade_winner_side);
 		}
 	remove_crusade_recall_time();
 
@@ -414,7 +415,7 @@ void WarManager::select_crusade_duty_handler(int client_h, int duty)
 	}
 	client->m_crusade_duty = duty;
 
-	m_game->send_crusade_state(client_h, m_game->m_is_crusade_mode, client->m_crusade_duty);
+	hb::server::notify_sender::send_crusade_state(*m_game, client_h, m_game->m_is_crusade_mode, client->m_crusade_duty);
 }
 
 void WarManager::check_crusade_result_calculation(int client_h)
@@ -427,7 +428,7 @@ void WarManager::check_crusade_result_calculation(int client_h)
 		if (m_game->m_client_list[client_h]->m_crusade_guid == m_game->m_crusade_guid) {
 			if (m_game->m_crusade_winner_side == 0) {
 				m_game->m_client_list[client_h]->m_exp_stock += (m_game->m_client_list[client_h]->m_war_contribution / 6);
-				m_game->send_crusade_contribution(client_h, m_game->m_client_list[client_h]->m_war_contribution);
+				hb::server::notify_sender::send_crusade_contribution(*m_game, client_h, m_game->m_client_list[client_h]->m_war_contribution);
 			}
 			else {
 				if (m_game->m_crusade_winner_side == m_game->m_client_list[client_h]->m_side) {
@@ -439,7 +440,7 @@ void WarManager::check_crusade_result_calculation(int client_h)
 					}
 					else m_game->m_client_list[client_h]->m_war_contribution += m_game->m_client_list[client_h]->m_level;
 					m_game->m_client_list[client_h]->m_exp_stock += m_game->m_client_list[client_h]->m_war_contribution;
-					m_game->send_crusade_contribution(client_h, m_game->m_client_list[client_h]->m_war_contribution);
+					hb::server::notify_sender::send_crusade_contribution(*m_game, client_h, m_game->m_client_list[client_h]->m_war_contribution);
 				}
 				else if (m_game->m_crusade_winner_side != m_game->m_client_list[client_h]->m_side) {
 					if (m_game->m_client_list[client_h]->m_level <= 80) {
@@ -450,12 +451,12 @@ void WarManager::check_crusade_result_calculation(int client_h)
 					}
 					else m_game->m_client_list[client_h]->m_war_contribution += m_game->m_client_list[client_h]->m_level;
 					m_game->m_client_list[client_h]->m_exp_stock += m_game->m_client_list[client_h]->m_war_contribution / 10;
-					m_game->send_crusade_contribution(client_h, -1 * m_game->m_client_list[client_h]->m_war_contribution);
+					hb::server::notify_sender::send_crusade_contribution(*m_game, client_h, -1 * m_game->m_client_list[client_h]->m_war_contribution);
 				}
 			}
 		}
 		else {
-			m_game->send_crusade_contribution(client_h, 0);
+			hb::server::notify_sender::send_crusade_contribution(*m_game, client_h, 0);
 		}
 		m_game->m_client_list[client_h]->m_crusade_duty = 0;
 		m_game->m_client_list[client_h]->m_war_contribution = 0;

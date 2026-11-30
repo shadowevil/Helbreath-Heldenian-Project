@@ -50,6 +50,7 @@ extern bool G_bRunning;
 #include "global_def.h"
 #include "temp_npc_item.h"
 #include "party_manager.h"
+#include "packet_guard.h"
 #include "io_service_pool.h"
 #include "concurrent_msg_queue.h"
 #include "server_config.h"
@@ -310,7 +311,6 @@ public:
 	
 
 
-	void request_change_play_mode(int client_h);
 	
 	void state_change_handler(int client_h, char * data, size_t msg_size);
 	
@@ -342,7 +342,6 @@ public:
 	
 	bool on_close();
 	void force_disconnect_account(char * account_name, uint16_t count);
-	void toggle_safe_attack_mode_handler(int client_h);
 	void special_event_handler();
 	
 	int force_player_disconnect(int num);
@@ -374,7 +373,6 @@ public:
 	void release_follow_mode(short owner_h, char owner_type);
 	void request_teleport_handler(int client_h, const char * data, const char * map_name = 0, int dX = -1, int dY = -1);
 	void request_teleport_auth_handler(int client_h, const char * data);
-	void toggle_combat_mode_handler(int client_h);
 	void on_start_game_signal();
 	/// <summary>Sums throw rolls of a die numbered 1 to range; 0 when range is 0.</summary>
 	/// <tags>random, probability, damage roll</tags>
@@ -382,18 +380,6 @@ public:
 	bool init_npc_attr(class CNpc * npc, int npc_config_id, short sClass, char sa);
 	int find_npc_config_id(short npc_type, char side) const;
 	void send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char * string, uint32_t v4 = 0, uint32_t v5 = 0, uint32_t v6 = 0, uint32_t v7 = 0, uint32_t v8 = 0, uint32_t v9 = 0, const char * string2 = 0);
-	void send_item_attribute_change(int client_h, int item_index, CItem* item, int enchant_before = -1);
-	void send_gizon_item_change(int client_h, int item_index, CItem* item);
-	void send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount);
-	/// <summary>Crusade (PacketNotifyCrusadeState): the crusade begins, the player's duty changes, or it ends (active 0).</summary>
-	/// <tags>crusade, notify</tags>
-	void send_crusade_state(int to_h, bool active, int duty);
-	/// <summary>CrusadeResult: the crusade ended; winner_side 0 = no winner.</summary>
-	/// <tags>crusade, notify</tags>
-	void send_crusade_result(int to_h, int winner_side);
-	/// <summary>CrusadeContribution: the player's contribution result screen; 0 when the crusade played in ended with no reward.</summary>
-	/// <tags>crusade, contribution, notify</tags>
-	void send_crusade_contribution(int to_h, int contribution);
 
 	void broadcast_server_message(const char* message);
 	int  client_motion_stop_handler(int client_h, short sX, short sY, direction dir);
@@ -473,27 +459,12 @@ public:
 	int client_motion_move_handler(int client_h, uint16_t seq, short sX, short sY, direction dir, char move_type,
 		hb::shared::action::motion_reject::type& blocked_reason);
 	void client_motion_handler(int client_h, char* data, std::size_t msg_size);
-	/// <summary>Refuses a client message shorter than the struct its handler reads (HH-0209 to HH-0211): a rate-capped security line, and a violation on the player's counter, which disconnects at its threshold.</summary>
-	/// <tags>packet, security</tags>
-	/// <remarks>Only a forged client sends one. The client may be deleted here, so the caller returns at once without touching it.</remarks>
-	void refuse_short_packet(int client_h, const char* data, std::size_t msg_size, std::size_t expected);
-	/// <summary>Logs a refused request that names an object the server will not act on, capped per client by its refusal limiter.</summary>
-	/// <tags>packet, security, rate limit</tags>
-	void log_target_refusal(int client_h, std::string_view request, std::string_view reason, uint16_t object_id);
-	/// <summary>The NPC a request names by its object id (sell, repair, purchase, talk, give): alive and on the player's map, and with on_screen also within the player's view and its buffer. Otherwise a capped security line and -1.</summary>
-	/// <tags>npc, packet, security, range</tags>
-	/// <remarks>The shop, bank and repair dialogs stay open anywhere on the map (only a map change closes them, HH-0271), so those requests check the map, not a tile range.</remarks>
-	int find_request_npc(int client_h, uint16_t npc_object_id, bool on_screen, std::string_view request);
-	/// <summary>The player or NPC a give or trade names by its object id: another live player on the giver's map within view, or an NPC as find_request_npc finds it. Otherwise a capped security line and false.</summary>
-	/// <tags>give, exchange, packet, security, range</tags>
-	/// <remarks>The client gates a give at 4 tiles when it is clicked; the view range leaves the target room to move before the request arrives.</remarks>
-	bool find_give_target(int client_h, uint16_t object_id, std::string_view request, short& owner_h, char& owner_type);
 	/// <summary>The message as T when the whole struct arrived; otherwise refuse_short_packet and nullptr.</summary>
 	template <typename T>
 	const T* packet_or_refuse(int client_h, const char* data, std::size_t msg_size)
 	{
 		const T* pkt = hb::net::PacketCast<T>(data, msg_size);
-		if (pkt == nullptr) refuse_short_packet(client_h, data, msg_size, sizeof(T));
+		if (pkt == nullptr) hb::server::packet_guard::refuse_short_packet(*this, client_h, data, msg_size, sizeof(T));
 		return pkt;
 	}
 	bool init();
@@ -827,8 +798,6 @@ private:
 public:
 
 	void check_force_recall_time(int client_h);
-	void set_playing_status(int client_h);
-	void force_change_play_mode(int client_h, bool notify);
 	hb::shared::entity::PlayerAppearance build_broadcast_appearance(int client_h);
 
 	void show_version(int client_h);

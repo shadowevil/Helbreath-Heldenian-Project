@@ -211,6 +211,11 @@
     <ClInclude Include="regen_manager.h" />
     <ClInclude Include="fish.h" />
     <ClInclude Include="game.h" />
+    <ClInclude Include="client_common_handler.h" />
+    <ClInclude Include="notify_sender.h" />
+    <ClInclude Include="packet_guard.h" />
+    <ClInclude Include="player_modes.h" />
+    <ClInclude Include="wire_text.h" />
     <ClInclude Include="db\world_loaders.h" />
     <ClInclude Include="formula_files.h" />
     <ClInclude Include="server_config.h" />
@@ -386,6 +391,10 @@
     <ClCompile Include="status_effect_manager.cpp" />
     <ClCompile Include="regen_manager.cpp" />
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="client_common_handler.cpp" />
+    <ClCompile Include="notify_sender.cpp" />
+    <ClCompile Include="packet_guard.cpp" />
+    <ClCompile Include="player_modes.cpp" />
     <ClCompile Include="db\world_loaders.cpp" />
     <ClCompile Include="formula_files.cpp" />
     <ClCompile Include="server_config.cpp" />

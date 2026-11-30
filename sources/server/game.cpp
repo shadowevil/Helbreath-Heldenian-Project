@@ -60,6 +60,10 @@
 #include "combat_manager.h"
 #include "entity_stream.h"
 #include "item_manager.h"
+#include "player_modes.h"
+#include "packet_guard.h"
+#include "notify_sender.h"
+#include "client_common_handler.h"
 #include "magic_manager.h"
 #include "skill_manager.h"
 #include "war_manager.h"
@@ -1117,116 +1121,6 @@ bool CGame::init()
 	return true;
 }
 
-void CGame::refuse_short_packet(int client_h, const char* data, std::size_t msg_size, std::size_t expected)
-{
-	if (m_client_list[client_h] == nullptr) return;
-	CClient& client = *m_client_list[client_h];
-	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, msg_size);
-	const std::uint32_t msg_id = header ? header->msg_id : 0;
-	const std::uint16_t msg_type = header ? header->msg_type : 0;
-
-	const hb::server::refusal_log_limiter::verdict logged =
-		client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
-	if (logged.suppressed > 0)
-	{
-		hb::logger::warn<log_channel::security>("{} further packet refusal(s) not logged for player={}",
-			logged.suppressed, client.m_char_name);
-	}
-	if (logged.log)
-	{
-		hb::logger::warn<log_channel::security>("Packet refused (short): IP={} player={} msg_id=0x{:X} type=0x{:X} size={} expected={}",
-			client.m_ip_address, client.m_char_name, msg_id, msg_type, msg_size, expected);
-	}
-
-	if (client.m_action_state.record_violation(GameClock::GetTimeMS()))
-	{
-		hb::logger::warn<log_channel::security>("Forged packets: IP={} player={}, sustained short packets, disconnected",
-			client.m_ip_address, client.m_char_name);
-		// a connection that never loaded a character (a short init request) has nothing to save
-		delete_client(client_h, client.m_is_init_complete, true);
-	}
-}
-
-void CGame::log_target_refusal(int client_h, std::string_view request, std::string_view reason, uint16_t object_id)
-{
-	CClient& client = *m_client_list[client_h];
-	const hb::server::refusal_log_limiter::verdict logged =
-		client.m_action_state.refusal_log().note(std::chrono::steady_clock::now());
-	if (logged.suppressed > 0)
-	{
-		hb::logger::warn<log_channel::security>("{} further refusal(s) not logged for player={}", logged.suppressed,
-			client.m_char_name);
-	}
-	if (logged.log)
-	{
-		hb::logger::warn<log_channel::security>("{} refused ({}): IP={} player={} map={} object_id={}", request, reason,
-			client.m_ip_address, client.m_char_name, client.m_map_name, object_id);
-	}
-}
-
-namespace
-{
-	bool within_view(const CClient& client, short x, short y)
-	{
-		constexpr int reach_x = hb::shared::view::CenterX + hb::shared::view::RangeBuffer;
-		constexpr int reach_y = hb::shared::view::CenterY + hb::shared::view::RangeBuffer;
-		return (std::abs(x - client.m_x) <= reach_x) && (std::abs(y - client.m_y) <= reach_y);
-	}
-} // namespace
-
-int CGame::find_request_npc(int client_h, uint16_t npc_object_id, bool on_screen, std::string_view request)
-{
-	const CClient& client = *m_client_list[client_h];
-	const uint16_t npc_h = hb::shared::object_id::ToNpcIndex(npc_object_id);
-	if (!hb::shared::object_id::IsNpcID(npc_object_id) || (npc_h == 0) || (npc_h >= MaxNpcs) ||
-		(m_npc_list[npc_h] == nullptr) || m_npc_list[npc_h]->m_is_killed)
-	{
-		log_target_refusal(client_h, request, "no such npc", npc_object_id);
-		return -1;
-	}
-	const CNpc& npc = *m_npc_list[npc_h];
-	if (npc.m_map_index != client.m_map_index)
-	{
-		log_target_refusal(client_h, request, "npc on another map", npc_object_id);
-		return -1;
-	}
-	if (on_screen && !within_view(client, npc.m_x, npc.m_y))
-	{
-		log_target_refusal(client_h, request, "npc out of range", npc_object_id);
-		return -1;
-	}
-	return npc_h;
-}
-
-bool CGame::find_give_target(int client_h, uint16_t object_id, std::string_view request, short& owner_h, char& owner_type)
-{
-	if (hb::shared::object_id::IsNpcID(object_id))
-	{
-		const int npc_h = find_request_npc(client_h, object_id, false, request);
-		if (npc_h < 0) return false;
-		owner_h = static_cast<short>(npc_h);
-		owner_type = hb::shared::owner_class::Npc;
-		return true;
-	}
-
-	const CClient& client = *m_client_list[client_h];
-	if ((object_id == 0) || (object_id >= MaxClients) || (m_client_list[object_id] == nullptr) ||
-		(object_id == client_h) || !m_client_list[object_id]->m_is_init_complete || m_client_list[object_id]->m_is_killed)
-	{
-		log_target_refusal(client_h, request, "no such player", object_id);
-		return false;
-	}
-	const CClient& target = *m_client_list[object_id];
-	if ((target.m_map_index != client.m_map_index) || !within_view(client, target.m_x, target.m_y))
-	{
-		log_target_refusal(client_h, request, "player out of range", object_id);
-		return false;
-	}
-	owner_h = static_cast<short>(object_id);
-	owner_type = hb::shared::owner_class::Player;
-	return true;
-}
-
 void CGame::client_motion_handler(int client_h, char* data, std::size_t msg_size)
 {
 	if (m_client_list[client_h] == 0) return;
@@ -2018,10 +1912,10 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 			m_client_list[client_h]->m_construction_point = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = m_crusade_guid;
-			send_crusade_contribution(client_h, 0);
+			hb::server::notify_sender::send_crusade_contribution(*this, client_h, 0);
 		}
 		m_client_list[client_h]->m_var = 1;
-		send_crusade_state(client_h, m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty);
+		hb::server::notify_sender::send_crusade_state(*this, client_h, m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty);
 	}
 	else if (m_is_heldenian_mode) {
 		summon_points = m_client_list[client_h]->m_charisma * 300;
@@ -2037,7 +1931,7 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 		}
 		m_client_list[client_h]->m_var = 2;
 		if (m_is_heldenian_mode) {
-			send_crusade_state(client_h, false, 0);
+			hb::server::notify_sender::send_crusade_state(*this, client_h, false, 0);
 			if (m_heldenian_initiated == false) {
 				send_notify_msg(0, client_h, Notify::HeldenianStart, 0, 0, 0, 0);
 			}
@@ -2052,11 +1946,11 @@ void CGame::request_init_data_handler(int client_h, char* data, char key, size_t
 	else {
 		if (m_client_list[client_h]->m_crusade_guid == m_crusade_guid) {
 			if (m_client_list[client_h]->m_var == 1) {
-				send_crusade_contribution(client_h, 0);
+				hb::server::notify_sender::send_crusade_contribution(*this, client_h, 0);
 			}
 		}
 		else {
-			send_crusade_contribution(client_h, 0);
+			hb::server::notify_sender::send_crusade_contribution(*this, client_h, 0);
 			m_client_list[client_h]->m_crusade_guid = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = 0;
@@ -4203,7 +4097,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 		get_map_initial_point(m_client_list[client_h]->m_map_index, &m_client_list[client_h]->m_x, &m_client_list[client_h]->m_y, m_client_list[client_h]->m_location);
 	}
 
-	set_playing_status(client_h);
+	hb::server::player_modes::set_playing_status(*this, client_h);
 	m_client_list[client_h]->m_status.pk = (m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.citizen = (m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.aresden = (m_client_list[client_h]->m_side == 1) ? 1 : 0;
@@ -4211,7 +4105,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 
 	if (m_client_list[client_h]->m_level > 100)
 		if (m_client_list[client_h]->m_is_player_civil)
-			force_change_play_mode(client_h, false);
+			hb::server::player_modes::force_change_play_mode(*this, client_h, false);
 
 	m_client_list[client_h]->m_next_level_exp = m_level_exp_table[m_client_list[client_h]->m_level + 1];
 
@@ -4464,7 +4358,7 @@ void CGame::chat_msg_handler(int client_h, char* data, size_t msg_size)
 	// the last byte received, so nothing below reads past the message.
 	if (msg_size <= request_header_size)
 	{
-		refuse_short_packet(client_h, data, msg_size, request_header_size + 1);
+		hb::server::packet_guard::refuse_short_packet(*this, client_h, data, msg_size, request_header_size + 1);
 		return;
 	}
 	char* message = data + request_header_size;
@@ -5054,7 +4948,7 @@ void CGame::msg_process()
 			{
 				m_client_list[client_h]->m_last_msg_id = 0;
 				m_client_list[client_h]->m_last_msg_size = msg_size;
-				refuse_short_packet(client_h, data, msg_size, sizeof(hb::net::PacketHeader));
+				hb::server::packet_guard::refuse_short_packet(*this, client_h, data, msg_size, sizeof(hb::net::PacketHeader));
 				break;
 			}
 
@@ -5283,59 +5177,6 @@ bool CGame::get_msg_queue(char* pFrom, char* data, size_t* msg_size, int* index,
 	return m_msgQueue.pop(pFrom, data, msg_size, index, key, connection_id);
 }
 
-namespace
-{
-	// A spell release (CommonType::Magic) must follow its precast, an accepted Magic motion of the same spell on the
-	// same tile, and is bounded by the shared action budget, with the same burst allowance as the next motion
-	// (action_state::take_precast, HH-0270 H2). Without a precast a modified client casts with no warning to others and
-	// no window for damage to interrupt it. A refused release is dropped, as the cast gates drop theirs (no mana
-	// spent). The log is capped per player: a timing refusal, which jitter can cause, is a plain note; the others go to
-	// the security log.
-	bool claim_spell_release(CClient* client, short magic_type)
-	{
-		if (client == nullptr)
-		{
-			return false;
-		}
-		using claim = hb::server::action::action_state::release_claim;
-		const claim verdict = client->m_action_state.take_precast(magic_type, GameClock::GetTimeMS(), client->m_map_index,
-			client->m_x, client->m_y);
-		if (verdict == claim::taken)
-		{
-			return true;
-		}
-		client->m_magic_pause_time = false; // no cast in progress for damage to interrupt (player_magic_admit's reset)
-
-		std::string_view reason;
-		switch (verdict)
-		{
-		case claim::none_pending: reason = "no_precast"; break;
-		case claim::wrong_spell:  reason = "wrong_spell"; break;
-		case claim::moved:        reason = "moved_since_precast"; break;
-		case claim::too_early:    reason = "before_cast_time"; break;
-		case claim::taken:        break;
-		}
-		const hb::server::refusal_log_limiter::verdict logged =
-			client->m_action_state.refusal_log().note(std::chrono::steady_clock::now());
-		if (logged.suppressed > 0)
-		{
-			hb::logger::warn<log_channel::security>("{} further spell release refusal(s) not logged for player={}",
-				logged.suppressed, client->m_char_name);
-		}
-		if (logged.log && verdict == claim::too_early)
-		{
-			hb::logger::log("Spell release refused ({}): IP={} player={} magic={}",
-				reason, client->m_ip_address, client->m_char_name, magic_type);
-		}
-		else if (logged.log)
-		{
-			hb::logger::warn<log_channel::security>("Spell release refused ({}): IP={} player={} magic={}",
-				reason, client->m_ip_address, client->m_char_name, magic_type);
-		}
-		return false;
-	}
-} // namespace
-
 /// <summary>Dispatches a CommandCommon request by its msg_type: each sub-type that carries data is read whole as its own protocol 5 struct.</summary>
 /// <tags>packet, command common, protocol</tags>
 /// <remarks>The envelope is the bare PacketHeader, so the player's tile and direction are the server's own. A struct shorter than its sub-type's is refused (refuse_short_packet, which may delete the client). The case returns at once on a refusal.</remarks>
@@ -5373,7 +5214,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		break;
 
 	case CommonType::RequestHuntMode:
-		request_change_play_mode(client_h);
+		hb::server::player_modes::request_change_play_mode(*this, client_h);
 		break;
 
 	case CommonType::SummonWarUnit:
@@ -5572,7 +5413,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		if (req == nullptr) return;
 		if ((req->magic_id >= hb::shared::limits::MaxMagicType) || (m_magic_config_list[req->magic_id] == nullptr))
 		{
-			log_target_refusal(client_h, "Study magic", "no such spell", req->magic_id);
+			hb::server::packet_guard::log_target_refusal(*this, client_h, "Study magic", "no such spell", req->magic_id);
 			return;
 		}
 		m_magic_manager->request_study_magic_handler(client_h, m_magic_config_list[req->magic_id]->m_name);
@@ -5604,7 +5445,7 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 	}
 
 	case CommonType::ToggleCombatMode:
-		toggle_combat_mode_handler(client_h);
+		hb::server::player_modes::toggle_combat_mode_handler(*this, client_h);
 		break;
 
 	case CommonType::Magic:
@@ -5612,14 +5453,14 @@ void CGame::client_common_handler(int client_h, char* data, std::size_t msg_size
 		// The spell release: its own layout, read whole (a short one is refused and may delete the client)
 		const auto* cast = packet_or_refuse<hb::net::PacketRequestCastMagic>(client_h, data, msg_size);
 		if (cast == nullptr) return;
-		if (!claim_spell_release(m_client_list[client_h], cast->magic_type)) return;
+		if (!hb::server::client_common::claim_spell_release(m_client_list[client_h], cast->magic_type)) return;
 		m_magic_manager->player_magic_handler(client_h, cast->target_x, cast->target_y, cast->magic_type, false, 0,
 			cast->target_object_id);
 	}
 	break;
 
 	case CommonType::ToggleSafeAttackMode:
-		toggle_safe_attack_mode_handler(client_h);
+		hb::server::player_modes::toggle_safe_attack_mode_handler(*this, client_h);
 		break;
 
 	case CommonType::UpgradeItem:
@@ -6265,99 +6106,6 @@ int CGame::client_motion_stop_handler(int client_h, short sX, short sY, directio
 	m_map_list[m_client_list[client_h]->m_map_index]->set_owner(client_h, hb::shared::owner_class::Player, sX, sY);
 
 	return 1; // the action pipeline sends the MotionConfirm
-}
-
-/// <summary>Sends Notify::ItemAttributeChange (PacketNotifyItemAttributes) with the item's attributes and special effect values.</summary>
-/// <tags>item attributes, enchantment, item upgrade</tags>
-/// <remarks>enchant_before is the enchant bonus before an upgrade attempt: a changed bonus is item_upgrade_result::success, an unchanged one failed (the diff the client once made); -1 is a plain update.</remarks>
-void CGame::send_item_attribute_change(int client_h, int item_index, CItem* item, int enchant_before)
-{
-	if (m_client_list[client_h] == nullptr) return;
-
-	hb::net::PacketNotifyItemAttributes pkt{};
-	pkt.header.msg_id = MsgId::Notify;
-	pkt.header.msg_type = Notify::ItemAttributeChange;
-	pkt.item_index = static_cast<int16_t>(item_index);
-	if (enchant_before < 0) {
-		pkt.upgrade_result = item_upgrade_result::none;
-	}
-	else {
-		pkt.upgrade_result = (item->m_instance.enchant_bonus != enchant_before) ? item_upgrade_result::success
-			: item_upgrade_result::failed;
-	}
-	item->copy_attributes_to(pkt);
-	pkt.special_effect_value1 = item->m_instance.special_effect_value1;
-	pkt.special_effect_value2 = item->m_instance.special_effect_value2;
-	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-}
-
-/// <summary>Sends Notify::GizoneItemChange for one inventory item, in its own packet layout.</summary>
-/// <tags>gizon, item upgrade, majestic</tags>
-void CGame::send_gizon_item_change(int client_h, int item_index, CItem* item)
-{
-	if (m_client_list[client_h] == nullptr) return;
-
-	hb::net::PacketNotifyGizonItemChange pkt{};
-	pkt.header.msg_id = MsgId::Notify;
-	pkt.header.msg_type = Notify::GizoneItemChange;
-	pkt.item_index = static_cast<int16_t>(item_index);
-	pkt.item_type = item->m_item_type;
-	pkt.cur_durability = item->m_instance.cur_durability;
-	std::memcpy(pkt.item_name, item->m_name, sizeof(pkt.item_name));
-	pkt.item_color = item->m_instance.item_color;
-	pkt.spec_value2 = static_cast<uint8_t>(item->m_instance.special_effect_value2);
-	item->copy_attributes_to(pkt);
-	pkt.item_id = item->m_id_num;
-	m_client_list[client_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-}
-
-/// <summary>Sends an exchange notify of the given type to to_h, describing one item and amount from from_h.</summary>
-/// <tags>exchange, trade</tags>
-/// <remarks>side is exchange_side::mine for the offerer's own window (item_index is its slot), theirs for the partner's (the slot is not sent).</remarks>
-void CGame::send_exchange_item_notify(int from_h, int to_h, uint16_t msg_type, uint8_t side, int item_index, CItem* item, int amount)
-{
-	if (m_client_list[to_h] == nullptr) return;
-
-	hb::net::PacketNotifyExchangeOffer pkt{};
-	pkt.header.msg_id = MsgId::Notify;
-	pkt.header.msg_type = msg_type;
-	pkt.side = side;
-	pkt.item_index = (side == exchange_side::mine) ? static_cast<uint8_t>(item_index) : 0xFF;
-	pkt.amount = static_cast<int32_t>(amount);
-	std::memcpy(pkt.owner_name, m_client_list[from_h]->m_char_name, sizeof(pkt.owner_name));
-	pkt.item = ItemManager::item_instance_of(*item);
-	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-}
-
-void CGame::send_crusade_state(int to_h, bool active, int duty)
-{
-	if (m_client_list[to_h] == nullptr) return;
-	hb::net::PacketNotifyCrusadeState pkt{};
-	pkt.header.msg_id = MsgId::Notify;
-	pkt.header.msg_type = Notify::Crusade;
-	pkt.active = active ? 1 : 0;
-	pkt.duty = static_cast<uint8_t>(duty);
-	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-}
-
-void CGame::send_crusade_result(int to_h, int winner_side)
-{
-	if (m_client_list[to_h] == nullptr) return;
-	hb::net::PacketNotifyCrusadeResult pkt{};
-	pkt.header.msg_id = MsgId::Notify;
-	pkt.header.msg_type = Notify::CrusadeResult;
-	pkt.winner_side = static_cast<uint8_t>(winner_side);
-	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
-}
-
-void CGame::send_crusade_contribution(int to_h, int contribution)
-{
-	if (m_client_list[to_h] == nullptr) return;
-	hb::net::PacketNotifyCrusadeContribution pkt{};
-	pkt.header.msg_id = MsgId::Notify;
-	pkt.header.msg_type = Notify::CrusadeContribution;
-	pkt.contribution = static_cast<int32_t>(contribution);
-	m_client_list[to_h]->m_socket->send_msg(reinterpret_cast<char*>(&pkt), sizeof(pkt));
 }
 
 
@@ -7693,24 +7441,6 @@ uint32_t CGame::dice(uint32_t iThrow, uint32_t range)
 	return ret;
 }
 
-void CGame::toggle_combat_mode_handler(int client_h)
-{
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_is_init_complete == false) return;
-	if (m_client_list[client_h]->m_is_killed) return;
-	if (m_client_list[client_h]->m_skill_using_status[19]) return;
-
-	if (!m_client_list[client_h]->m_appearance.is_walking) {
-		m_client_list[client_h]->m_appearance.is_walking = true;
-	}
-	else {
-		m_client_list[client_h]->m_appearance.is_walking = false;
-	}
-
-	send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
-
-}
-
 
 void CGame::request_teleport_handler(int client_h, const char* data, const char* map_name, int dX, int dY)
 {
@@ -7989,7 +7719,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 		}
 	}
 
-	set_playing_status(client_h);
+	hb::server::player_modes::set_playing_status(*this, client_h);
 	m_client_list[client_h]->m_status.pk = (m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.citizen = (m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.aresden = (m_client_list[client_h]->m_side == 1) ? 1 : 0;
@@ -8133,10 +7863,10 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 			m_client_list[client_h]->m_construction_point = 0;
 			m_client_list[client_h]->m_war_contribution = 0;
 			m_client_list[client_h]->m_crusade_guid = m_crusade_guid;
-			send_crusade_contribution(client_h, 0);
+			hb::server::notify_sender::send_crusade_contribution(*this, client_h, 0);
 		}
 		m_client_list[client_h]->m_var = 1;
-		send_crusade_state(client_h, m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty);
+		hb::server::notify_sender::send_crusade_state(*this, client_h, m_is_crusade_mode, m_client_list[client_h]->m_crusade_duty);
 	}
 	else if (m_is_heldenian_mode) {
 		summon_points = m_client_list[client_h]->m_charisma * 300;
@@ -8167,7 +7897,7 @@ void CGame::request_teleport_handler(int client_h, const char* data, const char*
 	else {
 		if (m_client_list[client_h]->m_crusade_guid == m_crusade_guid) {
 			if (m_client_list[client_h]->m_var == 1) {
-				send_crusade_contribution(client_h, 0);
+				hb::server::notify_sender::send_crusade_contribution(*this, client_h, 0);
 			}
 		}
 		else {
@@ -8294,7 +8024,7 @@ bool CGame::check_level_up(int client_h)
 
 			if (m_client_list[client_h]->m_level > 100)
 				if (m_client_list[client_h]->m_is_player_civil)
-					force_change_play_mode(client_h, true);
+					hb::server::player_modes::force_change_play_mode(*this, client_h, true);
 
 			send_notify_msg(0, client_h, Notify::SuperAttackLeft, 0, 0, 0, 0);
 			send_notify_msg(0, client_h, Notify::LevelUp, 0, 0, 0, 0);
@@ -9401,19 +9131,6 @@ void CGame::special_event_handler()
 	}
 }
 
-void CGame::toggle_safe_attack_mode_handler(int client_h) //v1.1
-{
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_is_init_complete == false) return;
-	if (m_client_list[client_h]->m_is_killed) return;
-
-	if (m_client_list[client_h]->m_is_safe_attack_mode)
-		m_client_list[client_h]->m_is_safe_attack_mode = false;
-	else m_client_list[client_h]->m_is_safe_attack_mode = true;
-
-	send_notify_msg(0, client_h, Notify::SafeAttackMode, 0, 0, 0, 0);
-}
-
 void CGame::force_disconnect_account(char* account_name, uint16_t count)
 {
 	
@@ -10166,33 +9883,6 @@ int CGame::get_map_location_side(char* map_name)
 }
 
 
-void CGame::request_change_play_mode(int client_h)
-{
-
-	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_player_kill_count > 0) return;
-	if (m_client_list[client_h]->m_is_init_complete == false) return;
-
-	if (memcmp(m_client_list[client_h]->m_map_name, "cityhall", 8) != 0) return;
-
-	if (m_client_list[client_h]->m_level < 100 ||
-		m_client_list[client_h]->m_is_player_civil) {
-		if (memcmp(m_client_list[client_h]->m_location, "aresden", 7) == 0) strcpy(m_client_list[client_h]->m_location, "arehunter");
-		else if (memcmp(m_client_list[client_h]->m_location, "elvine", 6) == 0) strcpy(m_client_list[client_h]->m_location, "elvhunter");
-		else if (memcmp(m_client_list[client_h]->m_location, "arehunter", 9) == 0) strcpy(m_client_list[client_h]->m_location, "aresden");
-		else if (memcmp(m_client_list[client_h]->m_location, "elvhunter", 9) == 0) strcpy(m_client_list[client_h]->m_location, "elvine");
-
-		if (m_client_list[client_h]->m_is_player_civil)
-			m_client_list[client_h]->m_is_player_civil = false;
-		else m_client_list[client_h]->m_is_player_civil = true;
-
-		send_notify_msg(0, client_h, Notify::ChangePlayMode, 0, 0, 0, m_client_list[client_h]->m_location);
-		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, 100, 0, 0, 0);
-	}
-
-	g_login->local_save_player_data(client_h);
-}
-
 int CGame::find_admin_by_account(const char* account_name)
 {
 	if (account_name == nullptr) return -1;
@@ -10272,7 +9962,7 @@ bool CGame::gm_teleport_to(int client_h, const char* dest_map, short dest_x, sho
 
 	// Always send full INITDATA — same pattern as request_teleport_handler RTH_NEXTSTEP.
 	// Even same-map teleports need INITDATA so the client reinitializes its view.
-	set_playing_status(client_h);
+	hb::server::player_modes::set_playing_status(*this, client_h);
 	m_client_list[client_h]->m_status.pk = (m_client_list[client_h]->m_player_kill_count != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.citizen = (m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	m_client_list[client_h]->m_status.aresden = (m_client_list[client_h]->m_side == 1) ? 1 : 0;
@@ -10411,83 +10101,6 @@ void CGame::get_exp(int client_h, uint32_t exp, bool is_attacker_own)
 }
 
 
-
-void CGame::set_playing_status(int client_h)
-{
-	char map_name[11], location[11];
-
-	if (m_client_list[client_h] == 0) return;
-
-	std::memset(map_name, 0, sizeof(map_name));
-	std::memset(location, 0, sizeof(location));
-
-	strcpy(location, m_client_list[client_h]->m_location);
-	strcpy(map_name, m_map_list[m_client_list[client_h]->m_map_index]->m_name);
-
-	m_client_list[client_h]->m_side = 0;
-	m_client_list[client_h]->m_is_own_location = false;
-	m_client_list[client_h]->m_is_player_civil = false;
-
-	if (memcmp(location, map_name, 3) == 0) {
-		m_client_list[client_h]->m_is_own_location = true;
-	}
-
-	if (memcmp(location, "are", 3) == 0)
-		m_client_list[client_h]->m_side = 1;
-	else if (memcmp(location, "elv", 3) == 0)
-		m_client_list[client_h]->m_side = 2;
-	else {
-		if (strcmp(map_name, "elvine") == 0 || strcmp(map_name, "aresden") == 0) {
-			m_client_list[client_h]->m_is_own_location = true;
-		}
-		m_client_list[client_h]->m_is_neutral = true;
-	}
-
-	if (memcmp(location, "arehunter", 9) == 0 || memcmp(location, "elvhunter", 9) == 0) {
-		m_client_list[client_h]->m_is_player_civil = true;
-	}
-
-	if (memcmp(m_client_list[client_h]->m_map_name, "bisle", 5) == 0) {
-		m_client_list[client_h]->m_is_player_civil = false;
-	}
-
-	if (memcmp(m_client_list[client_h]->m_map_name, "bsmith", 6) == 0 ||
-		memcmp(m_client_list[client_h]->m_map_name, "gldhall", 7) == 0 ||
-		memcmp(m_client_list[client_h]->m_map_name, "gshop", 5) == 0)
-		m_client_list[client_h]->m_is_processing_allowed = true;
-	else
-		m_client_list[client_h]->m_is_processing_allowed = false;
-
-	if (memcmp(m_client_list[client_h]->m_map_name, "wrhus", 5) == 0 ||
-		memcmp(m_client_list[client_h]->m_map_name, "arewrhus", 8) == 0 ||
-		memcmp(m_client_list[client_h]->m_map_name, "elvwrhus", 8) == 0)
-		m_client_list[client_h]->m_is_inside_warehouse = true;
-	else
-		m_client_list[client_h]->m_is_inside_warehouse = false;
-
-	if (memcmp(m_client_list[client_h]->m_map_name, "wzdtwr", 6) == 0)
-		m_client_list[client_h]->m_is_inside_wizard_tower = true;
-	else
-		m_client_list[client_h]->m_is_inside_wizard_tower = false;
-}
-
-void CGame::force_change_play_mode(int client_h, bool notify)
-{
-	if (m_client_list[client_h] == 0) return;
-
-	if (memcmp(m_client_list[client_h]->m_location, "arehunter", 9) == 0)
-		strcpy(m_client_list[client_h]->m_location, "aresden");
-	else if (memcmp(m_client_list[client_h]->m_location, "elvhunter", 9) == 0)
-		strcpy(m_client_list[client_h]->m_location, "elvine");
-
-	if (m_client_list[client_h]->m_is_player_civil)
-		m_client_list[client_h]->m_is_player_civil = false;
-
-	if (notify) {
-		send_notify_msg(0, client_h, Notify::ChangePlayMode, 0, 0, 0, m_client_list[client_h]->m_location);
-		send_event_to_near_client_type_a(client_h, hb::shared::owner_class::Player, Type::NullAction, 0, 0, 0);
-	}
-}
 
 void CGame::show_version(int client_h)
 {

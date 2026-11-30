@@ -148,6 +148,11 @@
       <Filter>Data Types</Filter>
     </ClInclude>
     <ClInclude Include="game.h" />
+    <ClInclude Include="client_common_handler.h" />
+    <ClInclude Include="notify_sender.h" />
+    <ClInclude Include="packet_guard.h" />
+    <ClInclude Include="player_modes.h" />
+    <ClInclude Include="wire_text.h" />
     <ClInclude Include="game_chat_command.h">
       <Filter>Game Chat</Filter>
     </ClInclude>
@@ -612,6 +617,10 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="game.cpp" />
+    <ClCompile Include="client_common_handler.cpp" />
+    <ClCompile Include="notify_sender.cpp" />
+    <ClCompile Include="packet_guard.cpp" />
+    <ClCompile Include="player_modes.cpp" />
     <ClCompile Include="game_chat_command.cpp">
       <Filter>Game Chat</Filter>
     </ClCompile>

@@ -1,5 +1,6 @@
 #include "quest_manager.h"
 #include "game.h"
+#include "packet_guard.h"
 #include "item_manager.h"
 #include "quest.h"
 #include "item.h"
@@ -68,11 +69,11 @@ void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 	if (m_game->m_client_list[client_h] == 0) return;
 
 	// The NPC is the one the client names, in view; what it says is read from its type (the client once claimed it).
-	const int npc_h = m_game->find_request_npc(client_h, npc_object_id, true, "Npc talk");
+	const int npc_h = hb::server::packet_guard::find_request_npc(*m_game, client_h, npc_object_id, true, "Npc talk");
 	if (npc_h < 0) return;
 	const int who = npc_talk_code(m_game->m_npc_list[npc_h]->m_type);
 	if (who == 0) {
-		m_game->log_target_refusal(client_h, "Npc talk", "npc does not talk", npc_object_id);
+		hb::server::packet_guard::log_target_refusal(*m_game, client_h, "Npc talk", "npc does not talk", npc_object_id);
 		return;
 	}
 

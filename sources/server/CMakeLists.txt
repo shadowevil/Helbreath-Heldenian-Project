@@ -31,6 +31,7 @@ set(SERVER_SOURCES
     action/reactions.cpp
     action/scheduler.cpp
     client.cpp
+    client_common_handler.cpp
     cmd_broadcast.cpp
     cmd_give_item.cpp
     cmd_help.cpp
@@ -89,8 +90,11 @@ set(SERVER_SOURCES
     map.cpp
     db/map_loaders.cpp
     mining_manager.cpp
+    notify_sender.cpp
     npc.cpp
+    packet_guard.cpp
     party_manager.cpp
+    player_modes.cpp
     quest.cpp
     quest_manager.cpp
     server_command.cpp
