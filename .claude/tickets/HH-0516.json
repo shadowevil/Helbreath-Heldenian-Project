@@ -1,7 +1,7 @@
 {
   "id": "HH-0516",
   "summary": "Invisible NPCs are sent to every client",
-  "status": "user_review",
+  "status": "blocked",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:27:43Z",
-  "updated": "2026-11-30T19:42:31Z",
+  "updated": "2026-11-30T20:31:48Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0466"
     ]
   },
-  "body": "From the HH-0466 design (by reading, 2026-11-30): invisible NPCs are sent to every client, as invisible players are; HH-0466 covers players only. The move reject reason also says that an entity blocks the tile (kept: it names nobody).\n\n**Done when:** it is decided whether an invisible NPC is sent (2.20 and 3.82 send it and the client hides it), and done so, built on both platforms, reviewed, seen live.\n\n**Design, 2026-11-30 (by reading):** Invisibility cast on an NPC with no action limit makes it invisible, and the server still sends it to everyone, as 2.20 and 3.82 do; our client only hides it from non-friendly viewers. The change is the NPC form of HH-0466's rule (entity_stream, map_data_compose, entity_manager death clearing the flag first, ids refused). **Needs the user:** the ruling behind HH-0466 covers players; should invisible NPCs also not be sent to non-friendly clients (recommended), or stay as in 2.20?\n"
+  "body": "From the HH-0466 design (by reading, 2026-11-30): invisible NPCs are sent to every client, as invisible players are; HH-0466 covers players only. The move reject reason also says that an entity blocks the tile (kept: it names nobody).\n\n**Done when:** it is decided whether an invisible NPC is sent (2.20 and 3.82 send it and the client hides it), and done so, built on both platforms, reviewed, seen live.\n\n**Design, 2026-11-30 (by reading):** Invisibility cast on an NPC with no action limit makes it invisible, and the server still sends it to everyone, as 2.20 and 3.82 do; our client only hides it from non-friendly viewers. The change is the NPC form of HH-0466's rule (entity_stream, map_data_compose, entity_manager death clearing the flag first, ids refused). **Needs the user:** the ruling behind HH-0466 covers players; should invisible NPCs also not be sent to non-friendly clients (recommended), or stay as in 2.20?\n\nUser, 2026-11-30: \"0516 - invisible players are sent because the original game still showed the running dust while invisible to everyone. So unless you have a work around so that doesn't happen, we're kind of stuck. Walking players don't give the dust, so those aren't necessarily needed to be sent - but it just makes sense to stream those too.\"\n\nWaits on HH-0466's dust design.\n"
 }

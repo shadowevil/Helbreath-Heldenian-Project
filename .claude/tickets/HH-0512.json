@@ -1,7 +1,7 @@
 {
   "id": "HH-0512",
   "summary": "Hero cape upgrades take the armour route, and upgrade targets 709 and 892 do not exist",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:05:22Z",
-  "updated": "2026-11-30T19:23:06Z",
+  "updated": "2026-11-30T20:35:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0511"
     ]
   },
-  "body": "From HH-0511 (seed measured, code by reading, 2026-11-30): (1) hero capes 400/401 have item_sub_type armor, so upgrades take the armour route and the cape branch (400/401 to 427/428, 50 contribution and 50 kills) is dead; a hero cape is upgraded as armour with a Merien stone, which 3.82 refuses (reason 2, stone and gizon). Neither original has the 427/428 upgrade; 2.20 has its cape case commented out. (2) Items 703, 709 and 892 have no row in the seed, so replacements into 709 or 892 cannot succeed.\n\n**User question:** should a hero cape be upgradable at all (3.82: no), and as what? **Done when:** ruled, the branch follows it, the missing rows are added or their branches dropped, built on both platforms, reviewed.\n\n**From the HH-0511 review, 2026-11-30:** all capes (400, 401, 402, 427, 428, 429) are armor sub type, so they gain armour levels and a failed roll from +1 up destroys cape and stone. If Back is tested before armor, capes already at +1 get reason 2 and merien_durability_route must change with it; the case default must answer reason 2 (the client would hang). Check too whether angelic pendants reach route 46: it needs sub type 5, the enum has a separate angelic type 14.\n"
+  "body": "From HH-0511 (seed measured, code by reading, 2026-11-30): (1) hero capes 400/401 have item_sub_type armor, so upgrades take the armour route and the cape branch (400/401 to 427/428, 50 contribution and 50 kills) is dead; a hero cape is upgraded as armour with a Merien stone, which 3.82 refuses (reason 2, stone and gizon). Neither original has the 427/428 upgrade; 2.20 has its cape case commented out. (2) Items 703, 709 and 892 have no row in the seed, so replacements into 709 or 892 cannot succeed.\n\n**User question:** should a hero cape be upgradable at all (3.82: no), and as what? **Done when:** ruled, the branch follows it, the missing rows are added or their branches dropped, built on both platforms, reviewed.\n\n**From the HH-0511 review, 2026-11-30:** all capes (400, 401, 402, 427, 428, 429) are armor sub type, so they gain armour levels and a failed roll from +1 up destroys cape and stone. If Back is tested before armor, capes already at +1 get reason 2 and merien_durability_route must change with it; the case default must answer reason 2 (the client would hang). Check too whether angelic pendants reach route 46: it needs sub type 5, the enum has a separate angelic type 14.\n\n**User ruling, 2026-11-30 (d-111):** \"400 and 401 are the base capes. 427 and 428 are the higher tier capes - however instead of upgrades. We will just charge more Enemy Kill points. I also want them renamed to `<faction>-Hero's Combatant Cape` no +1\". Price not given yet (base: 300 kills): the user is asked.\n\n**Done when (replaces the question):** 427/428 are renamed and sold where 400/401 are, for the user's price; a hero cape cannot be upgraded or destroyed by an upgrade (3.82's answer: reason 2, nothing lost); the dead cape upgrade branch is gone; the missing targets 709 and 892 dropped or added; both platforms, reviewed, seen live.\n"
 }

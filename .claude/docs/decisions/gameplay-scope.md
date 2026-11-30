@@ -16,7 +16,6 @@
 - d-086 Crafting gets an overhaul later; the Magin names are Magic. Before changing crafting recipes or gem names.
 - d-087 Items that exist only in 3.82 take their 3.82 price. Before pricing an item that is not in the original data.
 - d-088 Holiday shop items are on sale only in December. Before adding seasonal or event stock.
-- d-106 A use that does nothing does not use up the item. Before changing item consumption.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
 
@@ -118,10 +117,3 @@
 - Quote: "These should only be enabled when it's December - so we might need a holiday enable/disable on the shop or a script to add/remove them during the times" (answering HH-0325: Santa Costume 770, 771 and Crafting Vessel 1107 are stocked but priced 0).
 - Decided: those items are sold only in December, by a seasonal switch on shop stock or a script that adds and removes them. The mechanism is decided in HH-0325.
 - Recorded in: HH-0325.
-
-## d-106 A use that does nothing does not use up the item
-
-- Date: 2026-11-30.
-- Quote: "A dye not actually used on an item should be kept. Invalid is not a consumption" (answering the report that a dye pointed at the ground or an empty slot is used up with no effect).
-- Decided: an item is consumed only when its use took effect, whatever the originals do.
-- Recorded in: HH-0510, HH-0511.
