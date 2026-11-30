@@ -38,19 +38,19 @@ void IGameScreen::get_centered_notice_pos(int& out_x, int& out_y)
     get_centered_pos(kit_layout::notice_size.x, kit_layout::notice_size.y, out_x, out_y);
 }
 
-void IGameScreen::put_string(int iX, int iY, const char* string, const hb::shared::render::Color& color)
+void IGameScreen::put_string(int iX, int iY, std::string_view string, const hb::shared::render::Color& color)
 {
     hb::shared::text::draw_text(GameFont::Default, iX, iY, string, hb::shared::text::TextStyle::from_color(color));
 }
 
-void IGameScreen::put_aligned_string(int x1, int x2, int iY, const char* string,
+void IGameScreen::put_aligned_string(int x1, int x2, int iY, std::string_view string,
                                     const hb::shared::render::Color& color)
 {
     hb::shared::text::draw_text_aligned(GameFont::Default, x1, iY, x2 - x1, 15, string,
                              hb::shared::text::TextStyle::from_color(color), hb::shared::text::Align::TopCenter);
 }
 
-void IGameScreen::put_string_spr_font(int iX, int iY, const char* str, uint8_t r, uint8_t g, uint8_t b)
+void IGameScreen::put_string_spr_font(int iX, int iY, std::string_view str, uint8_t r, uint8_t g, uint8_t b)
 {
     hb::shared::text::draw_text(GameFont::Bitmap1, iX, iY, str, hb::client::bitmap1_text::style(hb::client::bitmap1_text::from_tint(r, g, b)));
 }

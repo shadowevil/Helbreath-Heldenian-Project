@@ -620,3 +620,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Account and character names are 1-10 letters and digits and new passwords 8-10 printable ASCII characters, checked by one shared header on client and server; password boxes no longer filter text (HH-0365).
 - Shared, server actions, controls and SFML engine: unnamed namespaces in 15 files became their subsystem's namespaces (HH-0347, first batch).
 - Client: password boxes no longer copy or cut to the clipboard (HH-0383) and no longer skip a character that does not fit while taking later ones (HH-0382).
+- Client and SFML engine: the draw and measure API takes std::string_view (HH-0334).

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 namespace hb::shared::text {
 
@@ -101,11 +102,11 @@ class IBitmapFont
 public:
     virtual ~IBitmapFont() = default;
 
-    virtual int measure_text(const char* text) const = 0;
+    virtual int measure_text(std::string_view text) const = 0;
     virtual int get_char_width(char c) const = 0;
 
-    virtual void draw_text(int x, int y, const char* text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
-    virtual void draw_text_centered(int x1, int x2, int y, const char* text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
+    virtual void draw_text(int x, int y, std::string_view text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
+    virtual void draw_text_centered(int x1, int x2, int y, std::string_view text, const BitmapTextParams& params = BitmapTextParams::make_default()) = 0;
 };
 
 } // namespace hb::shared::text

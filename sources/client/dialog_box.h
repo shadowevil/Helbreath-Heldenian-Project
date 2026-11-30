@@ -234,16 +234,16 @@ protected:
 	/// pos (0..1, clamped).</summary>
 	/// <tags>scrollbar, tall dialog, panel kit</tags>
 	void draw_tall_scrollbar(int x, int y, float pos);
-	void put_string(int iX, int iY, const char* string, const hb::shared::render::Color& color);
+	void put_string(int iX, int iY, std::string_view string, const hb::shared::render::Color& color);
 	void put_aligned_string(int x1, int x2, int iY, std::string_view string, const hb::shared::render::Color& color);
 	/// <summary>The same in a named dialog text style (colour and drop shadow, dialog_text_styles.h, d-046).</summary>
 	/// <tags>dialog text, text style, drop shadow</tags>
-	void put_string(int iX, int iY, const char* string, hb::client::dialog_text::role::type role);
+	void put_string(int iX, int iY, std::string_view string, hb::client::dialog_text::role::type role);
 	void put_aligned_string(int x1, int x2, int iY, std::string_view string, hb::client::dialog_text::role::type role = hb::client::dialog_text::role::value);
 	/// <summary>Draws text in a special colour (an item's rarity name) with the drop shadow: pass
 	/// TextStyle::with_drop_shadow(colour).</summary>
 	/// <tags>dialog text, text style, drop shadow, item rarity</tags>
-	void put_string(int iX, int iY, const char* string, const hb::shared::text::TextStyle& style);
+	void put_string(int iX, int iY, std::string_view string, const hb::shared::text::TextStyle& style);
 	void put_aligned_string(int x1, int x2, int iY, std::string_view string, const hb::shared::text::TextStyle& style);
 	/// <summary>Draws text centred between x1 and x2, word-wrapped onto rows line_step px apart (the dialogs' 15 px
 	/// rows) when it is wider than the box (cut to the clip in force, as put_aligned_string's).</summary>

@@ -427,10 +427,10 @@ void SFMLRenderer::set_vsync_watch(bool vsync, double monitor_hz)
     apply_frame_cap();
 }
 
-/// <summary>Gap statistics over one sorted watch window (SFMLRenderer::watch_vsync).</summary>
-/// <tags>vsync, frame pacing, gaps</tags>
-namespace
+namespace hb::shared::render
 {
+    /// <summary>The gap at fraction p of one sorted watch window (SFMLRenderer::watch_vsync).</summary>
+    /// <tags>vsync, frame pacing, gaps</tags>
     double sorted_percentile(const std::vector<double>& sorted, double p)
     {
         return sorted[static_cast<std::size_t>(p * static_cast<double>(sorted.size() - 1))];
@@ -450,6 +450,9 @@ namespace
         return static_cast<double>(on_grid) / static_cast<double>(gaps.size());
     }
 }
+
+using hb::shared::render::share_on_period_grid;
+using hb::shared::render::sorted_percentile;
 
 /// <summary>Judges from present timings whether the driver honours the swap interval, and lifts or applies the fallback frame cap.</summary>
 /// <tags>vsync, frame pacing, frame cap, present</tags>
@@ -1464,9 +1467,9 @@ void SFMLRenderer::end_text_batch()
         text_renderer->end_batch();
 }
 
-void SFMLRenderer::draw_text(int x, int y, const char* text, const hb::shared::render::Color& color)
+void SFMLRenderer::draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color)
 {
-    if (!text || !m_texturesCreated)
+    if (!m_texturesCreated)
         return;
 
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
@@ -1474,9 +1477,9 @@ void SFMLRenderer::draw_text(int x, int y, const char* text, const hb::shared::r
         text_renderer->draw_text(x, y, text, color);
 }
 
-void SFMLRenderer::draw_text_rect(const hb::shared::geometry::GameRectangle& rect, const char* text, const hb::shared::render::Color& color)
+void SFMLRenderer::draw_text_rect(const hb::shared::geometry::GameRectangle& rect, std::string_view text, const hb::shared::render::Color& color)
 {
-    if (!text || !m_texturesCreated)
+    if (!m_texturesCreated)
         return;
 
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
@@ -1724,11 +1727,8 @@ void SFMLRenderer::color_transfer_rgb(uint32_t rgb, int* outR, int* outG, int* o
     if (outB) *outB = static_cast<int>((rgb >> 16) & 0xFF);
 }
 
-int SFMLRenderer::get_text_length(const char* text, int maxWidth)
+int SFMLRenderer::get_text_length(std::string_view text, int maxWidth)
 {
-    if (!text)
-        return 0;
-
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
         return text_renderer->get_fitting_char_count(text, maxWidth);
@@ -1736,11 +1736,8 @@ int SFMLRenderer::get_text_length(const char* text, int maxWidth)
     return 0;
 }
 
-int SFMLRenderer::get_text_width(const char* text)
+int SFMLRenderer::get_text_width(std::string_view text)
 {
-    if (!text)
-        return 0;
-
     hb::shared::text::ITextRenderer* text_renderer = hb::shared::text::GetTextRenderer();
     if (text_renderer)
     {

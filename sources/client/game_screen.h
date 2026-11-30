@@ -118,12 +118,12 @@ protected:
     /// <tags>notice frame, kit</tags>
     /// <remarks>HH-0066.</remarks>
     void draw_centered_notice_frame(int& out_x, int& out_y, std::string_view title = {}, int title_y = 0);
-    void put_string(int iX, int iY, const char* string, const hb::shared::render::Color& color);
-    void put_aligned_string(int x1, int x2, int iY, const char* string,
+    void put_string(int iX, int iY, std::string_view string, const hb::shared::render::Color& color);
+    void put_aligned_string(int x1, int x2, int iY, std::string_view string,
                           const hb::shared::render::Color& color = GameColors::UIBlack);
     /// <summary>Draws text in the Bitmap1 font; r, g, b are a 3.82 PutString_SprFont tint.</summary>
     /// <remarks>d-048.</remarks>
-    void put_string_spr_font(int iX, int iY, const char* str, uint8_t r, uint8_t g, uint8_t b);
+    void put_string_spr_font(int iX, int iY, std::string_view str, uint8_t r, uint8_t g, uint8_t b);
     void draw_version();
     /// <summary>Draws the copyright lines bottom-centre of the visible area; each front-end screen calls it once in on_render.</summary>
     /// <tags>copyright, front end</tags>

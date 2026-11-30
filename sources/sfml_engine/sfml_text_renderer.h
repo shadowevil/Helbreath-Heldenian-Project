@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -33,18 +34,18 @@ public:
 
     /// <summary>Text measurement (fontSize: 0 = use default).</summary>
     /// <tags>text width, layout, font size</tags>
-    TextMetrics measure_text(const char* text, int fontSize = 0) const override;
-    int get_fitting_char_count(const char* text, int maxWidth, int fontSize = 0) const override;
+    TextMetrics measure_text(std::string_view text, int fontSize = 0) const override;
+    int get_fitting_char_count(std::string_view text, int maxWidth, int fontSize = 0) const override;
     int get_line_height(int fontSize = 0) const override;
 
     /// <summary>Drawing (fontSize: 0 = use default, nonzero = per-call override).</summary>
-    void draw_text(int x, int y, const char* text, const hb::shared::render::Color& color,
+    void draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color,
                   int fontSize = 0, bool bold = false) override;
-    void draw_text_aligned(int x, int y, int width, int height, const char* text, const hb::shared::render::Color& color,
+    void draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,
                          Align alignment = Align::TopLeft, int fontSize = 0, bool bold = false) override;
-    void draw_text_offset(int x, int y, int dx, int dy, const char* text, const hb::shared::render::Color& color,
+    void draw_text_offset(int x, int y, int dx, int dy, std::string_view text, const hb::shared::render::Color& color,
                           int fontSize = 0, bool bold = false) override;
-    void draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, const char* text,
+    void draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, std::string_view text,
                                   const hb::shared::render::Color& color, Align alignment = Align::TopLeft,
                                   int fontSize = 0, bool bold = false) override;
 
@@ -58,9 +59,9 @@ public:
                                             const hb::shared::render::Color& color, int dilate, float blur) override;
 
     int load_pixel_face(const char* path, int pixel_size) override;
-    int measure_pixel_run(const char* text, const pixel_run& run) const override;
-    ink_box measure_pixel_ink(const char* text, const pixel_run& run) const override;
-    void draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
+    int measure_pixel_run(std::string_view text, const pixel_run& run) const override;
+    ink_box measure_pixel_ink(std::string_view text, const pixel_run& run) const override;
+    void draw_pixel_run(int x, float y, int dx, int dy, std::string_view text, const pixel_run& run,
                         const hb::shared::render::Color& color, hb::shared::render::BlendMode blend) override;
 
     /// <summary>Batching (no-op for SFML, no DC acquisition needed).</summary>
@@ -106,7 +107,7 @@ private:
     /// <tags>pixel font, layout, pen position</tags>
     /// <remarks>Returns the run's width.</remarks>
     template <typename Visit>
-    static int for_each_pixel_glyph(const pixel_face& face, const char* text, const pixel_run& run, Visit visit);
+    static int for_each_pixel_glyph(const pixel_face& face, std::string_view text, const pixel_run& run, Visit visit);
 
     /// <summary>The font for a run's face id, or nullptr when it is not loaded.</summary>
     const sf::Font* face_font(int face_id) const;

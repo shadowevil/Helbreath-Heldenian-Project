@@ -9,6 +9,7 @@
 #include "display_settings.h"   // anti_aliasing (IRenderer::set_anti_aliasing)
 #include <cstdint>
 #include <functional>
+#include <string_view>
 
 #include "render_constants.h"
 
@@ -206,8 +207,8 @@ public:
     // ============== Text Rendering ==============
     virtual void begin_text_batch() = 0;      // GetBackBufferDC
     virtual void end_text_batch() = 0;        // ReleaseBackBufferDC
-    virtual void draw_text(int x, int y, const char* text, const Color& color) = 0;
-    virtual void draw_text_rect(const hb::shared::geometry::GameRectangle& rect, const char* text, const Color& color) = 0;
+    virtual void draw_text(int x, int y, std::string_view text, const Color& color) = 0;
+    virtual void draw_text_rect(const hb::shared::geometry::GameRectangle& rect, std::string_view text, const Color& color) = 0;
 
     // ============== Surface/Texture Management ==============
     virtual ITexture* create_texture(uint16_t width, uint16_t height) = 0;
@@ -261,8 +262,8 @@ public:
     virtual void color_transfer_rgb(uint32_t rgb, int* outR, int* outG, int* outB) = 0;
 
     // ============== Text Measurement ==============
-    virtual int get_text_length(const char* text, int maxWidth) = 0;  // get character count that fits in width
-    virtual int get_text_width(const char* text) = 0;  // get pixel width of text string
+    virtual int get_text_length(std::string_view text, int maxWidth) = 0;  // get character count that fits in width
+    virtual int get_text_width(std::string_view text) = 0;  // get pixel width of text string
 
     // ============== Surface Operations ==============
     virtual void* get_back_buffer_native() = 0;   // Returns the native world target (sf::RenderTexture* for SFML)

@@ -158,23 +158,23 @@ IBitmapFont* get_bitmap_font(int fontId);
 
 /// <summary>fontId: FONT_ID_DEFAULT for TTF, or game-defined bitmap font ID.</summary>
 /// <tags>text drawing, font selection, default font</tags>
-void draw_text(int fontId, int x, int y, const char* text, const TextStyle& style);
+void draw_text(int fontId, int x, int y, std::string_view text, const TextStyle& style);
 
 /// <summary>draw text aligned within a rectangle (x, y, width, height) — single line, no wrapping Use Align flags:
 /// Align::Left, Align::HCenter, Align::Right, Align::Top, Align::VCenter, Align::Bottom Combine with bitwise OR:
 /// Align::HCenter | Align::VCenter, or use presets: Align::Center.</summary>
 /// <tags>text alignment, centre, right align, single line</tags>
-void draw_text_aligned(int fontId, int x, int y, int width, int height, const char* text,
+void draw_text_aligned(int fontId, int x, int y, int width, int height, std::string_view text,
                      const TextStyle& style, Align alignment = Align::TopLeft);
 
 /// <summary>draw text with word-wrapping within a rectangle — splits long text into multiple lines.</summary>
 /// <tags>word wrap, multi-line text, text box</tags>
-void draw_text_wrapped(int fontId, int x, int y, int width, int height, const char* text,
+void draw_text_wrapped(int fontId, int x, int y, int width, int height, std::string_view text,
                      const TextStyle& style, Align alignment = Align::TopLeft);
 
 // ============== Text Measurement ==============
 
-TextMetrics measure_text(int fontId, const char* text);
+TextMetrics measure_text(int fontId, std::string_view text);
 
 /// <summary>Measures text as a draw with style lays it out: a TTF font at the style's fontSize (0 = the font's own).</summary>
 /// <tags>text measurement, font size, text fit</tags>
@@ -186,13 +186,13 @@ TextMetrics measure_text(int fontId, std::string_view text, const TextStyle& sty
 /// <summary>A pixel font's text at x, centred vertically on its glyphs' ink (not its line box) in the band top..top + height,
 /// logical px; nothing for any other font.</summary>
 /// <tags>pixel font, vertical centring, ink bounds, labels</tags>
-void draw_pixel_text_centred(int fontId, int x, int top, int height, const char* text, const TextStyle& style);
+void draw_pixel_text_centred(int fontId, int x, int top, int height, std::string_view text, const TextStyle& style);
 
-int get_fitting_char_count(int fontId, const char* text, int maxWidth);
+int get_fitting_char_count(int fontId, std::string_view text, int maxWidth);
 
 int get_line_height(int fontId);
 
-int measure_wrapped_text_height(int fontId, const char* text, int maxWidth);
+int measure_wrapped_text_height(int fontId, std::string_view text, int maxWidth);
 
 // ============== Batching ==============
 // For DDraw, text rendering requires DC acquisition. Wrap multiple text calls

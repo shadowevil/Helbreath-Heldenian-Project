@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <vector>
 #include <string>
+#include <string_view>
 #include <chrono>
 
 class SFMLRenderer : public hb::shared::render::IRenderer
@@ -99,8 +100,8 @@ public:
 
     void begin_text_batch() override;
     void end_text_batch() override;
-    void draw_text(int x, int y, const char* text, const hb::shared::render::Color& color) override;
-    void draw_text_rect(const hb::shared::geometry::GameRectangle& rect, const char* text, const hb::shared::render::Color& color) override;
+    void draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color) override;
+    void draw_text_rect(const hb::shared::geometry::GameRectangle& rect, std::string_view text, const hb::shared::render::Color& color) override;
 
     hb::shared::render::ITexture* create_texture(uint16_t width, uint16_t height) override;
     hb::shared::render::ITexture* create_texture_from_file(const char* path, hb::shared::render::texture_filter filter) override;
@@ -127,8 +128,8 @@ public:
 
     void color_transfer_rgb(uint32_t rgb, int* outR, int* outG, int* outB) override;
 
-    int get_text_length(const char* text, int maxWidth) override;
-    int get_text_width(const char* text) override;
+    int get_text_length(std::string_view text, int maxWidth) override;
+    int get_text_width(std::string_view text) override;
 
     void* get_back_buffer_native() override;
 

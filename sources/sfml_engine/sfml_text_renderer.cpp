@@ -82,14 +82,14 @@ bool SFMLTextRenderer::IsFontLoaded() const
     return m_fontLoaded;
 }
 
-TextMetrics SFMLTextRenderer::measure_text(const char* text, int fontSize) const
+TextMetrics SFMLTextRenderer::measure_text(std::string_view text, int fontSize) const
 {
     TextMetrics metrics = {0, 0};
 
-    if (!text || !m_fontLoaded)
+    if (!m_fontLoaded)
         return metrics;
 
-    sf::Text sfText(m_font, text, resolve_font_size(fontSize));
+    sf::Text sfText(m_font, std::string(text), resolve_font_size(fontSize));
     sf::FloatRect bounds = sfText.getLocalBounds();
 
     metrics.width = static_cast<int>(bounds.size.x);
@@ -98,18 +98,18 @@ TextMetrics SFMLTextRenderer::measure_text(const char* text, int fontSize) const
     return metrics;
 }
 
-int SFMLTextRenderer::get_fitting_char_count(const char* text, int maxWidth, int fontSize) const
+int SFMLTextRenderer::get_fitting_char_count(std::string_view text, int maxWidth, int fontSize) const
 {
-    if (!text || !m_fontLoaded)
+    if (!m_fontLoaded)
         return 0;
 
     unsigned int resolvedSize = resolve_font_size(fontSize);
-    int len = static_cast<int>(strlen(text));
+    const int len = static_cast<int>(text.size());
     sf::Text sfText(m_font, "", resolvedSize);
 
     for (int i = len; i > 0; i--)
     {
-        std::string substr(text, i);
+        const std::string substr(text.substr(0, static_cast<std::size_t>(i)));
         sfText.setString(substr);
         sf::FloatRect bounds = sfText.getLocalBounds();
 
@@ -128,22 +128,22 @@ int SFMLTextRenderer::get_line_height(int fontSize) const
     return static_cast<int>(m_font.getLineSpacing(resolve_font_size(fontSize)));
 }
 
-void SFMLTextRenderer::draw_text(int x, int y, const char* text, const hb::shared::render::Color& color,
+void SFMLTextRenderer::draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color,
                                 int fontSize, bool bold)
 {
     draw_text_offset(x, y, 0, 0, text, color, fontSize, bold);
 }
 
-void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, const char* text,
+void SFMLTextRenderer::draw_text_offset(int x, int y, int dx, int dy, std::string_view text,
                                        const hb::shared::render::Color& color, int fontSize, bool bold)
 {
     (void)bold;  // every draw carries the faux bold
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
-    if (!text || !m_fontLoaded || !target)
+    if (!m_fontLoaded || !target)
         return;
 
     unsigned int logical_size = resolve_font_size(fontSize);
-    sf::Text sfText(m_font, text, logical_size);
+    sf::Text sfText(m_font, std::string(text), logical_size);
     sfText.setFillColor(sf::Color(color.r, color.g, color.b));
 
     draw_bundled(*target, sfText, logical_size, static_cast<float>(x), static_cast<float>(y), output_shift(dx, dy));
@@ -622,35 +622,35 @@ const SFMLTextRenderer::pixel_glyph* SFMLTextRenderer::pixel_glyph_for(const pix
 }
 
 template <typename Visit>
-int SFMLTextRenderer::for_each_pixel_glyph(const pixel_face& face, const char* text, const pixel_run& run, Visit visit)
+int SFMLTextRenderer::for_each_pixel_glyph(const pixel_face& face, std::string_view text, const pixel_run& run, Visit visit)
 {
     int pen = 0;
-    for (const char* p = text; *p; p++)
+    for (const char c : text)
     {
-        const pixel_glyph* g = pixel_glyph_for(face, *p);
+        const pixel_glyph* g = pixel_glyph_for(face, c);
         if (!g)
         {
             pen += run.space_advance;
             continue;
         }
-        visit(*p, *g, pen);
+        visit(c, *g, pen);
         pen += g->advance;
     }
     return pen;
 }
 
-int SFMLTextRenderer::measure_pixel_run(const char* text, const pixel_run& run) const
+int SFMLTextRenderer::measure_pixel_run(std::string_view text, const pixel_run& run) const
 {
     const pixel_face* face = pixel_face_at(run.face);
-    if (!text || !face)
+    if (!face)
         return 0;
     return for_each_pixel_glyph(*face, text, run, [](char, const pixel_glyph&, int) {});
 }
 
-ink_box SFMLTextRenderer::measure_pixel_ink(const char* text, const pixel_run& run) const
+ink_box SFMLTextRenderer::measure_pixel_ink(std::string_view text, const pixel_run& run) const
 {
     const pixel_face* face = pixel_face_at(run.face);
-    if (!text || !face)
+    if (!face)
         return {};
     bool any = false;
     ink_box box;
@@ -669,12 +669,12 @@ ink_box SFMLTextRenderer::measure_pixel_ink(const char* text, const pixel_run& r
     return box;
 }
 
-void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
+void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, std::string_view text, const pixel_run& run,
                                       const hb::shared::render::Color& color, hb::shared::render::BlendMode blend)
 {
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
     const pixel_face* face = pixel_face_at(run.face);
-    if (!text || !face || !target)
+    if (!face || !target)
         return;
 
     const sf::Color fill(color.r, color.g, color.b, color.a);
@@ -724,24 +724,24 @@ void SFMLTextRenderer::draw_pixel_run(int x, float y, int dx, int dy, const char
         target->draw(quads, states);
 }
 
-void SFMLTextRenderer::draw_text_aligned(int x, int y, int width, int height, const char* text, const hb::shared::render::Color& color,
+void SFMLTextRenderer::draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,
                                         Align alignment, int fontSize, bool bold)
 {
     draw_text_aligned_offset(x, y, width, height, 0, 0, text, color, alignment, fontSize, bold);
 }
 
-void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, const char* text,
+void SFMLTextRenderer::draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, std::string_view text,
                                                const hb::shared::render::Color& color, Align alignment, int fontSize,
                                                bool bold)
 {
     (void)bold;  // every draw carries the faux bold
     sf::RenderTarget* target = m_renderer ? m_renderer->get_current_target() : nullptr;
-    if (!text || !m_fontLoaded || !target)
+    if (!m_fontLoaded || !target)
         return;
 
     // Placement uses the logical-size metrics, so aligned text lands exactly where it did at 800x600
     unsigned int logical_size = resolve_font_size(fontSize);
-    sf::Text sfText(m_font, text, logical_size);
+    sf::Text sfText(m_font, std::string(text), logical_size);
     sf::FloatRect bounds = sfText.getLocalBounds();
 
     uint8_t hAlign = alignment & Align::HMask;

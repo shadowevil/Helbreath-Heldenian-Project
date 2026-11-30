@@ -301,7 +301,7 @@ void IDialogBox::draw_mouse_hint(std::string_view text, int offset_y)
 	constexpr int offset_x = 20;
 	const frame_layer layer(*this);
 	put_string(hb::shared::input::get_mouse_x() + offset_x, hb::shared::input::get_mouse_y() + offset_y,
-		std::string(text).c_str(), hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
+		text, hb::shared::text::TextStyle::with_shadow(GameColors::UIWhite));
 }
 
 void IDialogBox::draw_stat_table(int x, int y)
@@ -373,7 +373,7 @@ void IDialogBox::draw_tall_scrollbar(int x, int y, float pos)
 	m_game->get_panel_kit().scrollbar({x + t.x, y + t.y, t.w, t.h}, std::clamp(pos, 0.0f, 1.0f));
 }
 
-void IDialogBox::put_string(int iX, int iY, const char* string, const hb::shared::render::Color& color)
+void IDialogBox::put_string(int iX, int iY, std::string_view string, const hb::shared::render::Color& color)
 {
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, hb::shared::text::TextStyle::from_color(color));
 }
@@ -382,9 +382,7 @@ void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, c
 {
 	if (string.empty())
 		return;
-	// The text library draws NUL-terminated text: a view need not be
-	const std::string text(string);
-	const int text_w = text_width(text, style);
+	const int text_w = text_width(string, style);
 	const GameRectangle clip = m_game->m_Renderer->get_clip_area();
 	// Centred in the caller's box (its 3.82 place) while the clip shows the whole line there, past the box too (a
 	// dialog without a content clip always draws here); doubled, so the centring's half pixel is exact
@@ -397,7 +395,7 @@ void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, c
 	{
 		const int centre_x = fits_in_place ? x1 : left;
 		const int centre_w = fits_in_place ? x2 - x1 : box_w;
-		hb::shared::text::draw_text_aligned(GameFont::Default, centre_x, iY, centre_w, 15, text.c_str(), style,
+		hb::shared::text::draw_text_aligned(GameFont::Default, centre_x, iY, centre_w, 15, string, style,
 			hb::shared::text::Align::TopCenter);
 		return;
 	}
@@ -406,7 +404,7 @@ void IDialogBox::draw_aligned(int x1, int x2, int iY, std::string_view string, c
 	const GameRectangle prev = renderer.get_clip_area();
 	const clip_restore restore(renderer, prev);
 	apply_clip(renderer, GameRectangle(left, prev.y, box_w, prev.height));
-	hb::shared::text::draw_text_aligned(GameFont::Default, left, iY, box_w, 15, text.c_str(), style,
+	hb::shared::text::draw_text_aligned(GameFont::Default, left, iY, box_w, 15, string, style,
 		hb::shared::text::Align::TopLeft);
 }
 
@@ -439,7 +437,7 @@ int IDialogBox::put_left_wrapped_string(int iX, int iY, std::string_view string,
 	const int right = m_game->m_Renderer->get_clip_area().Right() - ink_overhang;
 	for (const std::string& row : wrap_text(string, right - iX, hb::client::dialog_text::style(role)))
 	{
-		put_string(iX, iY, row.c_str(), role);
+		put_string(iX, iY, row, role);
 		iY += line_step;
 	}
 	return iY;
@@ -453,7 +451,7 @@ void IDialogBox::put_string_up(int iX, int iY, std::string_view string, const hb
 	iY = first_row_y(rows.size(), iY, line_step, clip.Top());
 	for (const std::string& row : rows)
 	{
-		put_string(iX, iY, row.c_str(), style);
+		put_string(iX, iY, row, style);
 		iY += line_step;
 	}
 }
@@ -503,7 +501,7 @@ void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view str
 	draw_aligned(x1, x2, iY, string, hb::shared::text::TextStyle::from_color(color));
 }
 
-void IDialogBox::put_string(int iX, int iY, const char* string, hb::client::dialog_text::role::type role)
+void IDialogBox::put_string(int iX, int iY, std::string_view string, hb::client::dialog_text::role::type role)
 {
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, hb::client::dialog_text::style(role));
 }
@@ -513,7 +511,7 @@ void IDialogBox::put_aligned_string(int x1, int x2, int iY, std::string_view str
 	draw_aligned(x1, x2, iY, string, hb::client::dialog_text::style(role));
 }
 
-void IDialogBox::put_string(int iX, int iY, const char* string, const hb::shared::text::TextStyle& style)
+void IDialogBox::put_string(int iX, int iY, std::string_view string, const hb::shared::text::TextStyle& style)
 {
 	hb::shared::text::draw_text(GameFont::Default, iX, iY, string, style);
 }

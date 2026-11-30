@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 #include "primitive_types.h"
 
 namespace hb::shared::render {
@@ -105,8 +106,8 @@ public:
 
     /// <summary>fontSize: 0 = use default, nonzero = override for this call only.</summary>
     /// <tags>text width, measure, layout, font size</tags>
-    virtual TextMetrics measure_text(const char* text, int fontSize = 0) const = 0;
-    virtual int get_fitting_char_count(const char* text, int maxWidth, int fontSize = 0) const = 0;
+    virtual TextMetrics measure_text(std::string_view text, int fontSize = 0) const = 0;
+    virtual int get_fitting_char_count(std::string_view text, int maxWidth, int fontSize = 0) const = 0;
     virtual int get_line_height(int fontSize = 0) const = 0;
 
     /// <summary>fontSize: 0 = use default, nonzero = override for this call only. sf::Font lazily caches glyph pages per
@@ -115,21 +116,21 @@ public:
     /// <tags>text drawing, font size, glyph cache</tags>
     /// <remarks>Scaled text is rasterised at the window's resolution, never scaled as an image: the character size is the one
     /// whose width best matches the logical layout (d-050).</remarks>
-    virtual void draw_text(int x, int y, const char* text, const hb::shared::render::Color& color,
+    virtual void draw_text(int x, int y, std::string_view text, const hb::shared::render::Color& color,
                           int fontSize = 0, bool bold = false) = 0;
-    virtual void draw_text_aligned(int x, int y, int width, int height, const char* text, const hb::shared::render::Color& color,
+    virtual void draw_text_aligned(int x, int y, int width, int height, std::string_view text, const hb::shared::render::Color& color,
                                  Align alignment = Align::TopLeft, int fontSize = 0, bool bold = false) = 0;
     /// <summary>A shadow or highlight copy: the text placed as by draw_text / draw_text_aligned at (x, y), then moved (dx, dy)
     /// logical px as whole output pixels (round(d * ui scale)).</summary>
     /// <tags>text shadow, highlight, offset copy</tags>
     /// <remarks>At a fractional UI scale, x + 1 and x round to output pixels separately, so the copy would sit 1 px from its
     /// text on some lines and 2 on others.</remarks>
-    virtual void draw_text_offset(int x, int y, int dx, int dy, const char* text, const hb::shared::render::Color& color,
+    virtual void draw_text_offset(int x, int y, int dx, int dy, std::string_view text, const hb::shared::render::Color& color,
                                   int fontSize = 0, bool bold = false)
     {
         draw_text(x + dx, y + dy, text, color, fontSize, bold);
     }
-    virtual void draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, const char* text,
+    virtual void draw_text_aligned_offset(int x, int y, int width, int height, int dx, int dy, std::string_view text,
                                           const hb::shared::render::Color& color, Align alignment = Align::TopLeft,
                                           int fontSize = 0, bool bold = false)
     {
@@ -157,7 +158,7 @@ public:
     /// <summary>The run rasterised once into a display texture, for art drawn like a sprite label: run.pixel_size is in
     /// texture pixels, the texture is the ink box plus pad pixels on every side, every pixel is color with the glyph
     /// coverage as alpha, sampled smooth with mipmaps. nullptr when the face or text is unusable; the caller owns the
-    /// texture. text is UTF-8 here (unlike draw_text and the other runs, whose const char* is read as ANSI, so legacy
+    /// texture. text is UTF-8 here (unlike draw_text and the other runs, whose text is read as ANSI, so legacy
     /// server bytes keep working): a baked label can carry any glyph its face has, e.g. the copyright sign as
     /// "\xC2\xA9".</summary>
     /// <tags>text baking, label texture, sprite label</tags>
@@ -192,16 +193,16 @@ public:
     virtual int load_pixel_face(const char* path, int pixel_size) { (void)path; (void)pixel_size; return -1; }
     /// <summary>Width of a pixel run in logical px (the sum of its advances).</summary>
     /// <tags>pixel font, text width, layout</tags>
-    virtual int measure_pixel_run(const char* text, const pixel_run& run) const { (void)text; (void)run; return 0; }
+    virtual int measure_pixel_run(std::string_view text, const pixel_run& run) const { (void)text; (void)run; return 0; }
     /// <summary>Ink box of a pixel run in logical px from its draw position (the union of its 1:1 glyph masks); empty (all
     /// zero) when nothing has ink.</summary>
     /// <tags>pixel font, text bounds, ink box</tags>
-    virtual ink_box measure_pixel_ink(const char* text, const pixel_run& run) const { (void)text; (void)run; return {}; }
+    virtual ink_box measure_pixel_ink(std::string_view text, const pixel_run& run) const { (void)text; (void)run; return {}; }
     /// <summary>The run at (x, y), moved (dx, dy) logical px as whole output pixels (as draw_text_offset). y may be
     /// fractional: scaled, it lands on the nearest output pixel; at 1:1 it is floored. color.a is the opacity;
     /// additive adds the glyphs to the target.</summary>
     /// <tags>pixel font, text shadow, draw offset</tags>
-    virtual void draw_pixel_run(int x, float y, int dx, int dy, const char* text, const pixel_run& run,
+    virtual void draw_pixel_run(int x, float y, int dx, int dy, std::string_view text, const pixel_run& run,
                                 const hb::shared::render::Color& color,
                                 hb::shared::render::BlendMode blend = hb::shared::render::BlendMode::Alpha)
     {
