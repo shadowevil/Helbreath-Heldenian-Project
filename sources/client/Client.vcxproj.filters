@@ -204,6 +204,9 @@
     <ClInclude Include="dialog_box_city_hall_menu.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
+    <ClInclude Include="crusade_dialog.h">
+      <Filter>DialogBox</Filter>
+    </ClInclude>
     <ClInclude Include="crusade_map.h">
       <Filter>DialogBox</Filter>
     </ClInclude>
@@ -917,6 +920,9 @@
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_city_hall_menu.cpp">
+      <Filter>DialogBox</Filter>
+    </ClCompile>
+    <ClCompile Include="crusade_dialog.cpp">
       <Filter>DialogBox</Filter>
     </ClCompile>
     <ClCompile Include="dialog_box_commander.cpp">

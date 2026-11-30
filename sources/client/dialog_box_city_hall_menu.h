@@ -59,6 +59,18 @@ private:
 	/// <summary>Draws a hero item's row, lit under the mouse and greyed out when not enabled; top and bottom are its hit rows.</summary>
 	/// <tags>city hall, hero item</tags>
 	void draw_hero_item(bool enabled, short sX, short sY, short size_x, int top, int bottom, std::string_view text);
+	/// <summary>True when the mouse is in the button at btn_x of the bottom row, its edges included.</summary>
+	/// <tags>city hall, yes no buttons, hit test</tags>
+	bool mouse_on_button(short sX, short sY, int btn_x) const;
+	/// <summary>True when the mouse is in the OK button of the citizenship result pages, its top and bottom rows not included.</summary>
+	/// <tags>city hall, ok button, hit test</tags>
+	bool mouse_on_ok(short sX, short sY) const;
+	/// <summary>Draws the Yes and No buttons, lit under the mouse.</summary>
+	/// <tags>city hall, yes no buttons</tags>
+	void draw_yes_no(short sX, short sY);
+	/// <summary>Draws the OK button of the citizenship result pages, lit under the mouse.</summary>
+	/// <tags>city hall, ok button</tags>
+	void draw_ok(short sX, short sY);
 	bool click_hero_cape(short sX, short sY);
 	/// <summary>Opens the confirm page for the item when its row is clicked. Four ids in a row: Aresden male and female, Elvine male and female.</summary>
 	/// <tags>city hall, hero item</tags>

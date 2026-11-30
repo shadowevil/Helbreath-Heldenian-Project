@@ -677,3 +677,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: effect drawing split into small named functions (HH-0405).
 - Server: startup, console and admin commands split into small named functions (HH-0424).
 - Both: bank slots are 16-bit on the wire (protocol 6); the cap is configurable up to 2000, 120 by default, and the server enforces it before the item leaves the bag (HH-0390).
+- Client: the crusade map dialogs share one base, the city hall dialog its repeated drawing (HH-0410).

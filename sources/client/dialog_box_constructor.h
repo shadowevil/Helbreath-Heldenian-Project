@@ -1,8 +1,8 @@
 #pragma once
-#include "dialog_box.h"
+#include "crusade_dialog.h"
 #include "crusade_map.h"
 
-class DialogBox_Constructor : public IDialogBox
+class DialogBox_Constructor : public crusade_dialog
 {
 public:
 	DialogBox_Constructor(CGame* game);
@@ -27,14 +27,10 @@ private:
 	void draw_teleport(short sX, short sY);
 	void draw_map(short sX, short sY);
 	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
-	void draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i);
-	void draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view);
-	void draw_button(const ui_rect& area, int x, int y, int hover_frame, int frame);
 
 	void click_main();
 	void click_select_building();
 	void click_teleport();
-	void open_help(int text_id);
 	/// <summary>Asks the server for the unit when the mouse is in its button, and closes the dialog.</summary>
 	/// <tags>crusade, war unit, summon request</tags>
 	void click_building(const ui_rect& area, int16_t unit_type);

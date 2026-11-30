@@ -285,6 +285,7 @@
     <ClInclude Include="dialog_box_exchange.h" />
     <ClInclude Include="dialog_box_party.h" />
     <ClInclude Include="dialog_box_quest.h" />
+    <ClInclude Include="crusade_dialog.h" />
     <ClInclude Include="crusade_map.h" />
     <ClInclude Include="dialog_box_commander.h" />
     <ClInclude Include="dialog_box_constructor.h" />
@@ -523,6 +524,7 @@
     <ClCompile Include="dialog_box_exchange.cpp" />
     <ClCompile Include="dialog_box_party.cpp" />
     <ClCompile Include="dialog_box_quest.cpp" />
+    <ClCompile Include="crusade_dialog.cpp" />
     <ClCompile Include="dialog_box_commander.cpp" />
     <ClCompile Include="dialog_box_constructor.cpp" />
     <ClCompile Include="dialog_box_soldier.cpp" />

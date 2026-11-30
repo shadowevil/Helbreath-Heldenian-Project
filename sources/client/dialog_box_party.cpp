@@ -30,7 +30,8 @@ void DialogBox_Party::on_draw()
 
 	draw_tall_frame(tall_frame::stone, sX, sY, 3);   // "Party Menu"
 
-	switch (m_mode) {
+	switch (m_mode)
+	{
 	case mode::main_menu: draw_main_menu(sX, sY, size_x); break;
 	case mode::invited: draw_invited(sX, sY, size_x); break;
 	case mode::pointing: draw_pointing(sX, sY, size_x); break;
@@ -52,7 +53,8 @@ void DialogBox_Party::draw_main_menu(short sX, short sY, short size_x)
 	draw_menu_link(m_game->on_game()->m_party_status != 0, link_leave, sX, sY + 105, size_x, DRAW_DIALOGBOX_PARTY4);
 	draw_menu_link(m_game->on_game()->m_party_status != 0, link_members, sX, sY + 125, size_x, DRAW_DIALOGBOX_PARTY7);
 
-	switch (m_game->on_game()->m_party_status) {
+	switch (m_game->on_game()->m_party_status)
+	{
 	case 0:
 		put_aligned_string(sX, sX + size_x, sY + 155, DRAW_DIALOGBOX_PARTY10);
 		put_aligned_string(sX, sX + size_x, sY + 170, DRAW_DIALOGBOX_PARTY11);
@@ -113,8 +115,10 @@ void DialogBox_Party::draw_member_list(short sX, short sY, short size_x)
 	put_aligned_string(sX, sX + size_x, sY + 110, DRAW_DIALOGBOX_PARTY32);
 
 	int nth = 0;
-	for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++) {
-		if (m_name_list[i].name.size() != 0) {
+	for (int i = 0; i <= hb::shared::limits::MaxPartyMembers; i++)
+	{
+		if (m_name_list[i].name.size() != 0)
+		{
 			put_aligned_string(sX + 17, sX + 270, sY + 140 + 15 * nth, m_name_list[i].name.c_str(), hb::client::dialog_text::role::label);
 			nth++;
 		}
@@ -185,13 +189,15 @@ void DialogBox_Party::draw_confirm_leave(short sX, short sY, short size_x)
 
 void DialogBox_Party::draw_menu_link(bool enabled, const ui_rect& area, short sX, int y, short size_x, std::string_view text)
 {
-	if (enabled) {
+	if (enabled)
+	{
 		if (mouse_in(area))
 			put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::button_hover);
 		else
 			put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::button);
 	}
-	else {
+	else
+	{
 		put_aligned_string(sX, sX + size_x, y, text, hb::client::dialog_text::role::disabled);
 	}
 }
@@ -214,7 +220,8 @@ void DialogBox_Party::draw_right_button(short sX, short sY, int hover_frame, int
 
 bool DialogBox_Party::on_click()
 {
-	switch (m_mode) {
+	switch (m_mode)
+	{
 	case mode::main_menu: return click_main_menu();
 	case mode::invited: return click_invited();
 	case mode::pointing: return click_back_to_menu();
@@ -236,8 +243,10 @@ bool DialogBox_Party::on_click()
 
 bool DialogBox_Party::click_main_menu()
 {
-	if (m_game->on_game()->m_party_status == 0) {
-		if (mouse_in(link_create)) {
+	if (m_game->on_game()->m_party_status == 0)
+	{
+		if (mouse_in(link_create))
+		{
 			m_mode = mode::pointing;
 			m_game->on_game()->m_is_get_pointing_mode = true;
 			m_game->on_game()->m_point_command_type = 200;
@@ -246,16 +255,20 @@ bool DialogBox_Party::click_main_menu()
 		}
 	}
 
-	if (m_game->on_game()->m_party_status != 0) {
-		if (mouse_in(link_leave)) {
+	if (m_game->on_game()->m_party_status != 0)
+	{
+		if (mouse_in(link_leave))
+		{
 			m_mode = mode::confirm_leave;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 			return true;
 		}
 	}
 
-	if (m_game->on_game()->m_party_status != 0) {
-		if (mouse_in(link_members)) {
+	if (m_game->on_game()->m_party_status != 0)
+	{
+		if (mouse_in(link_members))
+		{
 			send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyMembers));
 			m_mode = mode::member_list;
 			audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
@@ -263,7 +276,8 @@ bool DialogBox_Party::click_main_menu()
 		}
 	}
 
-	if (mouse_in(btn_right)) {
+	if (mouse_in(btn_right))
+	{
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
 		return true;
 	}
@@ -273,12 +287,14 @@ bool DialogBox_Party::click_main_menu()
 
 bool DialogBox_Party::click_invited()
 {
-	if (mouse_in(btn_left)) {
+	if (mouse_in(btn_left))
+	{
 		answer_invitation(1);
 		return true;
 	}
 
-	if (mouse_in(btn_right)) {
+	if (mouse_in(btn_right))
+	{
 		answer_invitation(0);
 		return true;
 	}
@@ -288,7 +304,8 @@ bool DialogBox_Party::click_invited()
 
 bool DialogBox_Party::click_back_to_menu()
 {
-	if (mouse_in(btn_right)) {
+	if (mouse_in(btn_right))
+	{
 		m_mode = mode::main_menu;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
@@ -299,7 +316,8 @@ bool DialogBox_Party::click_back_to_menu()
 
 bool DialogBox_Party::click_join_requested()
 {
-	if (mouse_in(btn_right)) {
+	if (mouse_in(btn_right))
+	{
 		m_mode = mode::main_menu;
 		send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyLeave));
 		m_game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::Party);
@@ -312,14 +330,16 @@ bool DialogBox_Party::click_join_requested()
 
 bool DialogBox_Party::click_confirm_leave()
 {
-	if (mouse_in(btn_left)) {
+	if (mouse_in(btn_left))
+	{
 		send_game_packet(hb::net::make_common_request<hb::net::PacketRequestHeaderOnly>(CommonType::RequestPartyLeave));
 		m_mode = mode::leaving;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;
 	}
 
-	if (mouse_in(btn_right)) {
+	if (mouse_in(btn_right))
+	{
 		m_mode = mode::main_menu;
 		audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 		return true;

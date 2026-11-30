@@ -106,19 +106,9 @@ void DialogBox_Quest::draw_go_place(short sX, short sY, short size_x)
 
 std::string_view DialogBox_Quest::quest_giver() const
 {
-	std::string_view temp;
-
-	temp = {};
-	switch (m_game->on_game()->m_quest.who) {
-	case 1:
-	case 2:
-	case 3: break;
-	case 4: temp = "William"; break;
-	case 5:
-	case 6:
-	case 7: break;
-	}
-	return temp;
+	if (m_game->on_game()->m_quest.who == 4)
+		return "William";
+	return {};
 }
 
 void DialogBox_Quest::draw_place(short sX, short sY, short size_x)

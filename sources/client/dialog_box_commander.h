@@ -1,9 +1,9 @@
 #pragma once
-#include "dialog_box.h"
+#include "crusade_dialog.h"
 #include "crusade_map.h"
 #include <string_view>
 
-class DialogBox_Commander : public IDialogBox
+class DialogBox_Commander : public crusade_dialog
 {
 public:
 	DialogBox_Commander(CGame* game);
@@ -38,7 +38,6 @@ private:
 	void draw_map(short sX, short sY);
 	void draw_map_markers(short sX, short sY, const hb::client::crusade_map::map_view& view);
 	void draw_structure(short sX, short sY, const hb::client::crusade_map::map_view& view, int i);
-	void draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view);
 	void draw_button_hover(int x, int y, int frame, std::string_view hint);
 	/// <summary>Draws a war unit's hints, and its lit button when the player has its cost in construction points.</summary>
 	/// <tags>crusade, war unit, tooltip</tags>
@@ -49,7 +48,6 @@ private:
 	void click_use_tp();
 	void click_summon();
 	void click_set_construct();
-	void open_help(int text_id);
 	/// <summary>Asks the server for the unit when the mouse is in its button and the player has its cost, and closes the dialog.</summary>
 	/// <tags>crusade, war unit, summon request</tags>
 	void click_unit(const ui_rect& area, int cost, int16_t unit_type);

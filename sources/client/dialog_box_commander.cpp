@@ -19,7 +19,7 @@
 using namespace hb::shared::net;
 using namespace hb::client::sprite_id;
 DialogBox_Commander::DialogBox_Commander(CGame* game)
-	: IDialogBox(DialogBoxId::CrusadeCommander, game)
+	: crusade_dialog(DialogBoxId::CrusadeCommander, game)
 {
 	set_default_rect(20 , 20 , 310, 386);
 	m_can_close_on_right_click = false;
@@ -357,29 +357,6 @@ void DialogBox_Commander::draw_structure(short sX, short sY, const hb::client::c
 	}
 }
 
-void DialogBox_Commander::draw_map_readout(short sX, short sY, const hb::client::crusade_map::map_view& view)
-{
-	const short mouse_x = static_cast<short>(hb::shared::input::get_mouse_x());
-	const short mouse_y = static_cast<short>(hb::shared::input::get_mouse_y());
-	double v1, v2, v3;
-	int tX, tY;
-	v1 = static_cast<double>(mouse_x - (sX + 15));
-	v2 = static_cast<double>(view.map_x);
-	v3 = (v2 * v1) / view.size_x;
-	tX = static_cast<int>(v3);
-	v1 = static_cast<double>(mouse_y - (sY + 60));
-	v2 = static_cast<double>(view.map_y);
-	v3 = (v2 * v1) / view.size_y;
-	tY = static_cast<int>(v3);
-	if (tX < 30) tX = 30;
-	if (tY < 30) tY = 30;
-	if (tX > view.map_x - 30) tX = view.map_x - 30;
-	if (tY > view.map_y - 30) tY = view.map_y - 30;
-	auto coordBuf = std::format("{},{}", tX, tY);
-	const frame_layer layer(*this);   // the readout follows the mouse past the map's edge
-	hb::shared::text::draw_text(GameFont::SprFont3_2, mouse_x + 10, mouse_y - 10, coordBuf.c_str(), hb::shared::text::TextStyle::with_two_point_shadow(GameColors::Yellow4x));
-}
-
 void DialogBox_Commander::draw_button_hover(int x, int y, int frame, std::string_view hint)
 {
 	m_game->m_sprite[InterfaceNdCrusade]->draw(x, y, frame);
@@ -587,13 +564,6 @@ void DialogBox_Commander::click_set_construct()
 	{
 		open_help(812);
 	}
-}
-
-void DialogBox_Commander::open_help(int text_id)
-{
-	disable_dialog_box(DialogBoxId::Text);
-	enable_dialog_box(DialogBoxId::Text, text_id, 0, 0);
-	audio_manager::get().play_game_sound(sound_type::effect, 14, 5);
 }
 
 void DialogBox_Commander::click_unit(const ui_rect& area, int cost, int16_t unit_type)
