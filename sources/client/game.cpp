@@ -3630,7 +3630,7 @@ short CGame::find_item_id_by_name(const char* item_name)
 	if (item_name == nullptr) return 0;
 	for (int i = 1; i < 5000; i++) {
 		if (m_item_config_list[i] != nullptr &&
-			memcmp(m_item_config_list[i]->m_name, item_name, hb::shared::limits::ItemNameLen - 1) == 0) {
+			std::strncmp(m_item_config_list[i]->m_name, item_name, hb::shared::limits::ItemNameLen - 1) == 0) {
 			return static_cast<short>(i);
 		}
 	}
