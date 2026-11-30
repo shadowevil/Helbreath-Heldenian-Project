@@ -1,0 +1,24 @@
+{
+  "id": "HH-0381",
+  "summary": "Crusade constructor dialog never knows its map (m_construct_map_name is never assigned)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T05:05:40Z",
+  "updated": "2026-11-30T05:05:40Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0373"
+    ]
+  },
+  "body": "m_construct_map_name is never assigned in the client (HH-0373 review, by grep), so the constructor dialog's location line always looks up an empty map name. Compare with 2.20 and 3.82 for what sets it.\n\n**Done when:** the line names the map as in the original, built on both platforms, reviewed, seen live.\n\nSource: HH-0373 review, 2026-11-29.\n"
+}
