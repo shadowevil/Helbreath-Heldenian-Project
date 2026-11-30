@@ -1,0 +1,24 @@
+{
+  "id": "HH-0363",
+  "summary": "Client: delete the unreachable Overlay_Msg and GameMode::Msg",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    2,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T02:52:21Z",
+  "updated": "2026-11-30T02:52:21Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0336"
+    ]
+  },
+  "body": "Client Overlay_Msg is dead: nothing calls change_game_mode(GameMode::Msg) (HH-0336 editor, read from code 2026-11-29; the HH-0336 review is asked to confirm).\n\n**Done when:** overlay_msg.cpp/.h, the GameMode::Msg entry and the project-file entries are gone, both platforms build, reviewed.\n\nSource: HH-0336, 2026-11-29.\n"
+}
