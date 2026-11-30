@@ -1,0 +1,24 @@
+{
+  "id": "HH-0401",
+  "summary": "Escape on the connecting and waiting overlays can leave the player in the world without a connection",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T11:12:12Z",
+  "updated": "2026-11-30T11:12:12Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0400"
+    ]
+  },
+  "body": "From HH-0400 (by reading, 2026-11-30): Escape on the Connecting and WaitingResponse overlays closes both links but leaves the player in the world with no connection; only Connecting clears m_is_server_changing. Whether this is reachable in normal play (not only in a server change) is not known: find that first.\n\n**Done when:** Escape on either overlay ends in a screen that matches the links, the flag is cleared, built on both platforms, reviewed, seen live if reachable.\n"
+}
