@@ -1,0 +1,24 @@
+{
+  "id": "HH-0392",
+  "summary": "set_owner refuses every object while a map pivot is -1 (map edge)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T08:22:53Z",
+  "updated": "2026-11-30T08:22:53Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0391"
+    ]
+  },
+  "body": "CMapData::set_owner refuses everything while either pivot is -1, which a player at x 18 or y 16 reaches legitimately (the pivot is negative whenever x is below 19 or y below 17). So players and monsters near a map's west or north edge may not appear. Read by the HH-0391 editor; not seen live; the same before HH-0391.\n\n**Done when:** -1 means 'not loaded' only, or the refusal is shown not to happen; built on both platforms, reviewed, seen live at an edge.\n"
+}

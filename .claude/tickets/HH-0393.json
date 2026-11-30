@@ -1,0 +1,24 @@
+{
+  "id": "HH-0393",
+  "summary": "Client map lookups: short map file read, MoveConfirm direction, agent bridge item id, comment",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T08:22:54Z",
+  "updated": "2026-11-30T08:22:54Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0391"
+    ]
+  },
+  "body": "From the HH-0391 reviews (by reading, older than the change): open_map_data_file parses uninitialised bytes when a file is shorter than its header claims; reconcile.cpp:291 casts the MoveConfirm dir raw, where map blocks are clamped; agent_bridge.cpp:2578 m_item_config_list is indexed unchecked (Debug only; use get_item_config); map_data.h:40 summary misses the size refusal; the palette page size 7000 is a separate literal in client config_sync.cpp and server config_distribution.cpp.\n\n**Done when:** each is fixed; built on both platforms, reviewed.\n"
+}
