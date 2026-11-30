@@ -95,6 +95,8 @@
 #include "player_persistence.h"
 #include "teleport_handler.h"
 #include "msg_dispatch.h"
+#include "game_boot.h"
+#include "game_timer.h"
 
 using namespace hb::shared::net;
 
@@ -126,160 +128,19 @@ extern char	G_cData50000[50000];
 
 CGame::CGame()
 {
-	int x;
 
 	m_is_game_started = false;
 	g_login = new LoginServer;
 
-	m_client_timeout = ClientTimeout;
-	m_stamina_regen_interval = SpUpTime;
-	m_poison_damage_interval = PoisonTime;
-	m_health_regen_interval = HpUpTime;
-	m_mana_regen_interval = MpUpTime;
-	m_hunger_consume_interval = HungerTime;
-	m_summon_creature_duration = SummonTime;
-	m_autosave_interval = AutoSaveTime;
-	m_lag_protection_interval = RagProtectionTime;
+	hb::server::game_boot::construct_set_defaults(*this);
 
-	m_base_stat_value = 10;
-	m_max_creation_stat_value = 4;
-	m_creation_stat_points = 10;
-	m_base_stat_total = m_base_stat_value * 6 + m_creation_stat_points;
-	m_levelup_stat_gain = TotalLevelUpPoint;
-	m_max_level = hb::shared::limits::PlayerMaxLevel;
-	m_max_stat_value = 0; // Calculated after config load
+	hb::server::game_boot::construct_clear_lists(*this);
 
-	m_minimum_hit_ratio = MinimumHitRatio;
-	m_maximum_hit_ratio = MaximumHitRatio;
+	hb::server::game_boot::construct_create_managers(*this);
 
-	m_nighttime_duration = NightTime;
-	m_grand_magic_mana_consumption = GmgManaConsumeUnit;
-	m_max_construction_points = m_max_construction_points;
-	m_max_summon_points = MaxSummonPoints;
-	m_max_war_contribution = m_max_war_contribution;
-	m_max_bank_items = 200; // Default soft cap
+	hb::server::game_boot::construct_clear_config_lists(*this);
 
-	m_is_drop_table_available = false;
-	m_drop_tables.clear();
-
-	for(int i = 0; i < MaxClients; i++)
-		m_client_list[i] = 0;
-
-	for(int i = 0; i < MaxMaps; i++)
-		m_map_list[i] = 0;
-
-	for(int i = 0; i < MaxItemTypes; i++)
-		m_item_config_list[i] = 0;
-
-	for(int i = 0; i < MaxNpcTypes; i++)
-		m_npc_config_list[i] = 0;
-
-	m_entity_manager = new CEntityManager();
-
-	// get reference to EntityManager's entity array for backward compatibility
-	// This allows existing code to access entities via m_npc_list
-	m_npc_list = m_entity_manager->get_entity_array();
-	m_entity_manager->set_map_list(m_map_list, MaxMaps);
-	m_entity_manager->set_game(this);
-
-	m_fishing_manager = new FishingManager();
-	m_fishing_manager->set_game(this);
-	m_mining_manager = new MiningManager();
-	m_mining_manager->set_game(this);
-	m_crafting_manager = new CraftingManager();
-	m_crafting_manager->set_game(this);
-	m_quest_manager = new QuestManager();
-	m_quest_manager->set_game(this);
-	m_guild_manager = new GuildManager();
-	m_guild_manager->set_game(this);
-	m_delay_event_manager = new DelayEventManager();
-	m_delay_event_manager->set_game(this);
-	m_delay_event_manager->init_arrays();
-	m_dynamic_object_manager = new DynamicObjectManager();
-	m_dynamic_object_manager->set_game(this);
-	m_dynamic_object_manager->init_arrays();
-	m_loot_manager = new LootManager();
-	m_loot_manager->set_game(this);
-	m_combat_manager = new CombatManager();
-	m_item_manager = new ItemManager();
-	m_magic_manager = new MagicManager();
-	m_skill_manager = new SkillManager();
-	m_war_manager = new WarManager();
-	m_status_effect_manager = new StatusEffectManager();
-	m_regen_manager = new RegenManager();
-	m_combat_manager->set_game(this);
-	m_item_manager->set_game(this);
-	m_magic_manager->set_game(this);
-	m_skill_manager->set_game(this);
-	m_war_manager->set_game(this);
-	m_status_effect_manager->set_game(this);
-	m_regen_manager->set_game(this);
-
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-		m_magic_config_list[i] = 0;
-
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-		m_skill_config_list[i] = 0;
-
-	for(auto& notice : m_notice_msg_list)
-		notice.clear();
-
-
-	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
-		m_build_item_list[i] = 0;
-
-	for(int i = 0; i < MaxClients; i++) {
-		m_party_info[i].total_members = 0;
-		for (x = 0; x < hb::shared::limits::MaxPartyMembers; x++)
-			m_party_info[i].index[x] = 0;
-	}
-
-	m_total_clients = 0;
-	m_max_clients = 0;
-	m_total_maps = 0;
-
-	m_total_game_server_clients = 0;
-	m_total_game_server_max_clients = 0;
-
-	m_max_user_sys_time.hour = 0;
-	m_max_user_sys_time.minute = 0;
-
-	m_is_server_shutdown = false;
-	m_shutdown_code = 0;
-
-	m_middleland_map_index = -1;
-	m_aresden_occupy_tiles = 0;
-	m_elvine_occupy_tiles = 0;
-
-	m_cur_msgs = 0;
-	m_max_msgs = 0;
-
-	m_city_status[1].crimes = 0;
-	m_city_status[1].funds = 0;
-	m_city_status[1].wins = 0;
-
-	m_city_status[2].crimes = 0;
-	m_city_status[2].funds = 0;
-	m_city_status[2].wins = 0;
-
-	m_auto_rebooting_count = 0;
-	m_enemy_kill_mode = false;
-	m_enemy_kill_adjust = 1;
-	m_raid_time_monday = 0;
-	m_raid_time_tuesday = 0;
-	m_raid_time_wednesday = 0;
-	m_raid_time_thursday = 0;
-	m_raid_time_friday = 0;
-	m_raid_time_saturday = 0;
-	m_raid_time_sunday = 0;
-	m_char_point_limit = 0;
-	m_slate_success_rate = 0;
-	m_force_recall_time = 0;
-	m_primary_drop_rate = 1.0f;    // 1.0 = normal (10% base), 1.5 = 150%, etc.
-	m_gold_drop_rate = 1.0f;       // 1.0 = normal (30% base), 1.5 = 150%, etc.
-	m_secondary_drop_rate = 1.0f;  // 1.0 = normal (5% base), 1.5 = 150%, etc.
-
-	m_received_item_list = false;
+	hb::server::game_boot::construct_reset_counters(*this);
 
 	for(int i = 0; i < MaxClientLoginSock; i++)
 		_lclients[i] = nullptr;
@@ -354,7 +215,6 @@ CGame::~CGame()
 
 bool CGame::init()
 {
-	hb::time::local_time SysTime{};
 	uint32_t time = GameClock::GetTimeMS();
 
 
@@ -362,200 +222,22 @@ bool CGame::init()
 
 	hb::server::action::install_core_listeners();
 
-	for(int i = 0; i < MaxClients + 1; i++)
-		m_client_shortcut[i] = 0;
+	hb::server::game_boot::boot_release_world_lists(*this);
 
-	for(int i = 0; i < MaxClients; i++)
-	{
-		delete m_client_list[i];
-		m_client_list[i] = nullptr;
-	}
+	hb::server::game_boot::boot_reset_construction_schedule(*this);
 
-	// NPCs live in the entity manager's array; it deletes them and resets its own bookkeeping.
-	m_entity_manager->clear_all();
+	hb::server::game_boot::boot_clear_content_lists(*this);
 
-	for(int i = 0; i < MaxMaps; i++)
-	{
-		delete m_map_list[i];
-		m_map_list[i] = nullptr;
-	}
+	hb::server::game_boot::boot_reset_crusade_and_banned(*this);
 
-	for(int i = 0; i < MaxItemTypes; i++)
-		if (m_item_config_list[i] != 0) delete m_item_config_list[i];
-
-	for(int i = 0; i < MaxNpcTypes; i++)
-		if (m_npc_config_list[i] != 0) delete m_npc_config_list[i];
-
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-		if (m_magic_config_list[i] != 0) delete m_magic_config_list[i];
-
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-		if (m_skill_config_list[i] != 0) delete m_skill_config_list[i];
+	hb::server::game_boot::boot_reset_counters(*this, time);
 
 
-	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
-		if (m_build_item_list[i] != 0) delete m_build_item_list[i];
+	if (!hb::server::game_boot::boot_load_server_config(*this)) return false;
 
-	for(int i = 0; i < MaxNpcTypes; i++)
-		m_npc_construction_point[i] = 0;
+	if (!hb::server::game_boot::boot_load_formulas(*this)) return false;
 
-	for(int i = 0; i < MaxSchedule; i++) {
-		m_crusade_war_schedule[i].day = -1;
-		m_crusade_war_schedule[i].hour = -1;
-		m_crusade_war_schedule[i].minute = -1;
-	}
-
-	m_npc_construction_point[1] = 100;
-	m_npc_construction_point[2] = 100;
-	m_npc_construction_point[3] = 100;
-	m_npc_construction_point[4] = 100;
-	m_npc_construction_point[5] = 100;
-	m_npc_construction_point[6] = 100;
-
-	m_npc_construction_point[43] = 1000; // LWB
-	m_npc_construction_point[44] = 2000; // GHK
-	m_npc_construction_point[45] = 3000; // GHKABS
-	m_npc_construction_point[46] = 2000;
-	m_npc_construction_point[47] = 3000;
-	m_npc_construction_point[51] = 1500; // Catapult
-
-	m_is_game_started = false;
-
-	for(int i = 0; i < MaxClients; i++)
-		m_client_list[i] = 0;
-
-	for(int i = 0; i < MaxMaps; i++)
-		m_map_list[i] = 0;
-
-	for(int i = 0; i < MaxItemTypes; i++)
-		m_item_config_list[i] = 0;
-
-	for(int i = 0; i < MaxNpcTypes; i++)
-		m_npc_config_list[i] = 0;
-
-	for(int i = 0; i < MaxNpcs; i++)
-		m_npc_list[i] = 0;
-
-	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-		m_magic_config_list[i] = 0;
-
-	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-		m_skill_config_list[i] = 0;
-
-	for(auto& notice : m_notice_msg_list)
-		notice.clear();
-
-
-	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
-		m_build_item_list[i] = 0;
-
-	for(int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++) {
-		std::memset(m_crusade_structures[i].map_name, 0, sizeof(m_crusade_structures[i].map_name));
-		m_crusade_structures[i].type = 0;
-		m_crusade_structures[i].x = 0;
-		m_crusade_structures[i].y = 0;
-	}
-
-	for(int i = 0; i < MaxBanned; i++) {
-		std::memset(m_banned_list[i].banned_ip_address, 0, sizeof(m_banned_list[i].banned_ip_address));
-	}
-
-	for(int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++) {
-		m_middle_crusade_structure_info[i].type = 0;
-		m_middle_crusade_structure_info[i].side = 0;
-		m_middle_crusade_structure_info[i].x = 0;
-		m_middle_crusade_structure_info[i].y = 0;
-	}
-	m_total_middle_crusade_structures = 0;
-
-	m_notice_data = 0;
-
-	m_total_clients = 0;
-	m_max_clients = 0;
-	m_total_maps = 0;
-
-	m_total_game_server_clients = 0;
-	m_total_game_server_max_clients = 0;
-
-	m_max_user_sys_time.hour = 0;
-	m_max_user_sys_time.minute = 0;
-
-	m_is_server_shutdown = false;
-	m_shutdown_code = 0;
-
-	m_middleland_map_index = -1;
-	m_aresden_map_index = -1;
-	m_elvine_map_index = -1;
-	m_godh_map_index = -1;
-	m_bt_field_map_index = -1;
-
-	m_aresden_occupy_tiles = 0;
-	m_elvine_occupy_tiles = 0;
-
-	m_cur_msgs = 0;
-	m_max_msgs = 0;
-
-	m_city_status[1].crimes = 0;
-	m_city_status[1].funds = 0;
-	m_city_status[1].wins = 0;
-
-	m_city_status[2].crimes = 0;
-	m_city_status[2].funds = 0;
-	m_city_status[2].wins = 0;
-
-	m_strategic_status = 0;
-
-	m_collected_mana[0] = 0;
-	m_collected_mana[1] = 0;
-	m_collected_mana[2] = 0;
-
-	m_aresden_mana = 0;
-	m_elvine_mana = 0;
-
-	if (m_fishing_manager != nullptr) m_fishing_manager->m_fish_time = time;
-	m_special_event_time = m_weather_time = m_equip_validation_time = m_game_time_1 =
-		m_game_time_2 = m_game_time_3 = m_game_time_4 = m_game_time_5 = m_game_time_6 = time;
-
-	m_is_special_event_time = false;
-
-	SysTime = hb::time::local_time::now();
-
-	// server.json + server.local.json: loaded by wmain at boot; an auto-reboot re-reads them and keeps the running
-	// config when they are refused
-	if (m_loaded_server_config.document.empty())
-	{
-		hb::logger::error("Cannot start server: no server configuration was loaded");
-		return false;
-	}
-	if (!m_server_config_fresh)
-	{
-		if (auto reloaded = reload_server_config_files(m_loaded_server_config))
-			m_loaded_server_config = std::move(*reloaded);
-	}
-	m_server_config_fresh = false;
-	hb::server::config::apply_server_config(*this, m_loaded_server_config.values);
-
-	// The formula files (d-044 amendment); the scaling profiles join them from world.db below
-	if (!hb::server::load_formula_files(std::filesystem::path(hb::server::formulas_folder), m_formula_engine))
-	{
-		hb::logger::error("Cannot start server: the formula files were refused (see the error above)");
-		return false;
-	}
-
-	// The operator tables: player.db, through database_set's player connection (HH-0146)
-	{
-		hb::server::db::player_db* operator_db = hb::server::db::open_player_database();
-		if (operator_db == nullptr) {
-			hb::logger::error("Cannot start server: the player database is unavailable");
-			return false;
-		}
-		if (!load_banned_list_config(operator_db, this)) {
-			hb::logger::error("Cannot start server: banned list unavailable in {}", hb::server::db::player_database_file());
-			return false;
-		}
-		load_admin_config(operator_db, this);
-		load_command_permissions(operator_db, this);
-	}
+	if (!hb::server::game_boot::boot_load_operator_tables(*this)) return false;
 
 	// The static content: world.db, through database_set's world connection
 	hb::server::db::content_source configDb = hb::server::db::open_world_content();
@@ -566,275 +248,23 @@ bool CGame::init()
 	const std::string& configDbPath = hb::server::db::world_content_file();
 	hb::logger::log("Loading game data from {}", configDbPath);
 
-	if (!load_scaling_profiles(configDb, m_formula_engine))
-	{
-		hb::logger::error("Cannot start server: scaling_profiles unreadable in {}", configDbPath);
-		return false;
-	}
+	if (!hb::server::game_boot::boot_load_scaling_and_levels(*this, configDb, configDbPath)) return false;
 
-	auto vr = m_formula_engine.validate();
-	if (!vr.success)
-	{
-		hb::logger::error("Formula validation failed. Press Enter to exit...");
-		std::string dummy;
-		std::getline(std::cin, dummy);
-		return false;
-	}
+	hb::server::game_boot::boot_reset_runtime_state(*this, time);
 
-	for (int i = 1; i < level_exp_table_size; i++)
-		m_level_exp_table[i] = hb::server::player_progression::get_level_exp(*this, i);
+	if (!hb::server::game_boot::boot_load_item_and_build_configs(*this, configDb)) return false;
 
-	srand((unsigned)std::time(0));
+	if (!hb::server::game_boot::boot_load_npc_and_drop_configs(*this, configDb)) return false;
 
-	m_on_exit_process = false;
-	m_shutdown_start_time = 0;
-	m_shutdown_delay_ms = 0;
-	m_shutdown_next_milestone = 0;
-	m_shutdown_message[0] = '\0';
+	if (!hb::server::game_boot::boot_load_magic_skill_quest_configs(*this, configDb)) return false;
 
-	for(int i = 0; i <= 100; i++) {
-		m_skill_progress_threshold[i] = m_skill_manager->calc_skill_ssn_point(i);
-	}
+	hb::server::game_boot::boot_log_content_counts(*this);
 
-	SysTime = hb::time::local_time::now();
-	if (SysTime.minute >= m_nighttime_duration)
-		m_day_or_night = 2;
-	else m_day_or_night = 1;
+	hb::server::game_boot::boot_load_optional_content(*this, configDb, time);
 
-	m_notice_data = 0;
-	m_notice_data_size = 0;
+	if (!hb::server::game_boot::boot_load_active_maps(*this, configDb)) return false;
 
-	m_map_sector_info_time = time;
-	m_map_sector_info_update_count = 0;
-
-	m_crusade_count = 0;
-	m_is_crusade_mode = false;
-	m_is_apocalypse_mode = false;
-	m_crusade_guid = 0;
-	m_crusade_winner_side = 0;
-	m_last_crusade_winner = 0;
-	m_last_heldenian_winner = 0;
-	m_last_crusade_date = -1;
-	m_final_shutdown_count = 0;
-	// 2.20 set this only on the one game server named in WarSchedule.cfg; this server holds every map, so it always
-	// runs the events.crusade schedule (HH-0260).
-	m_is_crusade_war_starter = true;
-	m_latest_crusade_date = -1;
-
-	m_heldenian_initiated = false;
-	m_heldenian_type = false;
-	m_is_heldenian_mode = false;
-	m_heldenian_running = false;
-	m_heldenian_aresden_left_tower = 0;
-	m_heldenian_mode_type = -1;
-	m_last_heldenian_winner = -1;
-	m_heldenian_aresden_left_tower = 0;
-	m_heldenian_elvine_left_tower = 0;
-	m_heldenian_aresden_dead = 0;
-	m_heldenian_elvine_dead = 0;
-
-	int msg_size = 0;
-	m_is_item_available = false;
-	if (has_game_config_rows(configDb, "items")) {
-		m_is_item_available = load_item_configs(configDb, m_item_config_list, MaxItemTypes);
-	}
-	if (!m_is_item_available) {
-		hb::logger::error("Cannot start server: item configs missing in world.db");
-		return false;
-	}
-
-	// Load character creation items (optional — empty table means no starter items)
-	if (has_game_config_rows(configDb, "character_creation_items")) {
-		load_creation_items(configDb, m_creation_items);
-	}
-	if (m_creation_items.empty()) {
-		hb::logger::warn("No character creation items configured in world.db");
-	}
-
-	// Load color palette (optional — migration script seeds the table)
-	if (has_game_config_rows(configDb, "color_palette")) {
-		load_color_palette(configDb, m_color_palette);
-	}
-	if (m_color_palette.empty()) {
-		hb::logger::warn("No color palette entries found in world.db");
-	}
-
-	// Load attribute type multipliers (optional — migration script seeds the tables)
-	if (has_game_config_rows(configDb, "attribute_prefix_types")) {
-		load_attribute_prefix_types(configDb, m_attribute_prefix_types);
-	}
-	if (has_game_config_rows(configDb, "attribute_secondary_types")) {
-		load_attribute_secondary_types(configDb, m_attribute_secondary_types);
-	}
-	hb::server::config_distribution::build_multiplier_lookup(*this);
-
-	m_is_build_item_available = false;
-	if (has_game_config_rows(configDb, "builditem_configs")) {
-		m_is_build_item_available = load_build_item_configs(configDb, this);
-	}
-	if (!m_is_build_item_available) {
-		hb::logger::error("Cannot start server: build item configs missing in world.db");
-		return false;
-	}
-
-	hb::server::config_distribution::build_magic_manual_index(*this);
-
-	m_is_npc_available = false;
-	if (has_game_config_rows(configDb, "npc_configs")) {
-		m_is_npc_available = load_npc_configs(configDb, this);
-	}
-	if (!m_is_npc_available) {
-		hb::logger::error("Cannot start server: NPC configs missing in world.db");
-		return false;
-	}
-
-	m_is_drop_table_available = false;
-	if (has_game_config_rows(configDb, "drop_tables") && has_game_config_rows(configDb, "drop_entries")) {
-		m_is_drop_table_available = load_drop_tables(configDb, this);
-	}
-	if (!m_is_drop_table_available) {
-		hb::logger::error("Cannot start server: drop tables missing in world.db");
-		return false;
-	}
-
-	{
-		int missingDrops = 0;
-		for(int i = 0; i < MaxNpcTypes; i++) {
-			const CNpc* npc = m_npc_config_list[i];
-			if (npc == nullptr) {
-				continue;
-			}
-			if (npc->m_drop_table_id == 0 &&
-				(npc->m_exp_dice_max > 0 || npc->m_gold_dice_max > 0)) {
-				hb::logger::warn("NPC missing drop table: {} (exp {}-{}, gold {}-{})", npc->m_npc_name, static_cast<unsigned int>(npc->m_exp_dice_min), static_cast<unsigned int>(npc->m_exp_dice_max), static_cast<unsigned int>(npc->m_gold_dice_min), static_cast<unsigned int>(npc->m_gold_dice_max));
-				missingDrops++;
-			}
-		}
-		if (missingDrops > 0) {
-			hb::logger::warn("NPCs missing drop tables: {}", missingDrops);
-		}
-	}
-
-	m_is_magic_available = false;
-	if (has_game_config_rows(configDb, "magic_configs")) {
-		m_is_magic_available = load_magic_configs(configDb, this);
-	}
-	if (!m_is_magic_available) {
-		hb::logger::error("Cannot start server: magic configs missing in world.db");
-		return false;
-	}
-
-	m_is_skill_available = false;
-	if (has_game_config_rows(configDb, "skill_configs")) {
-		m_is_skill_available = load_skill_configs(configDb, this);
-	}
-	if (!m_is_skill_available) {
-		hb::logger::error("Cannot start server: skill configs missing in world.db");
-		return false;
-	}
-
-	m_is_quest_available = false;
-	if (has_game_config_rows(configDb, "quest_configs")) {
-		m_is_quest_available = load_quest_configs(configDb, this);
-	}
-	if (!m_is_quest_available) {
-		hb::logger::error("Cannot start server: quest configs missing in world.db");
-		return false;
-	}
-
-	m_is_portion_available = false;
-	if (has_game_config_rows(configDb, "potion_configs") || has_game_config_rows(configDb, "crafting_configs")) {
-		m_is_portion_available = load_portion_configs(configDb, this);
-	}
-	if (!m_is_portion_available) {
-		hb::logger::error("Cannot start server: potion/crafting configs missing in world.db");
-		return false;
-	}
-
-	{
-		int item_count = 0;
-		for (int i = 0; i < MaxItemTypes; i++)
-			if (m_item_config_list[i] != nullptr) item_count++;
-		int build_item_count = 0;
-		for (int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
-			if (m_build_item_list[i] != nullptr) build_item_count++;
-		int npc_count = 0;
-		for (int i = 0; i < MaxNpcTypes; i++)
-			if (m_npc_config_list[i] != nullptr) npc_count++;
-		int magic_count = 0;
-		for (int i = 0; i < hb::shared::limits::MaxMagicType; i++)
-			if (m_magic_config_list[i] != nullptr) magic_count++;
-		int skill_count = 0;
-		for (int i = 0; i < hb::shared::limits::MaxSkillType; i++)
-			if (m_skill_config_list[i] != nullptr) skill_count++;
-		int quest_count = 0;
-		for (int i = 0; i < MaxQuestType; i++)
-			if (m_quest_manager->m_quest_config_list[i] != nullptr) quest_count++;
-		int potion_count = 0;
-		for (int i = 0; i < MaxPortionTypes; i++)
-			if (m_crafting_manager->m_portion_config_list[i] != nullptr) potion_count++;
-
-		hb::logger::log("- {} items, {} build items", item_count, build_item_count);
-		hb::logger::log("- {} NPCs, {} drop tables", npc_count, (int)m_drop_tables.size());
-		hb::logger::log("- {} magic, {} skills", magic_count, skill_count);
-		hb::logger::log("- {} quests, {} potions", quest_count, potion_count);
-		hb::logger::log("- {} admins, {} command permission overrides", m_admin_count, (int)m_command_permissions.size());
-	}
-
-	// Load shop configurations (optional - server works without shops)
-	m_is_shop_data_available = false;
-	if (has_game_config_rows(configDb, "npc_shop_mapping") || has_game_config_rows(configDb, "shop_items")) {
-		load_shop_configs(configDb, this);
-	}
-	if (!m_is_shop_data_available) {
-		hb::logger::warn("Shop data not configured, NPCs will not have shop inventories");
-	}
-
-	// Load summon creature thresholds (optional)
-	if (has_game_config_rows(configDb, "summon_thresholds")) {
-		load_summon_thresholds(configDb, this);
-	}
-	if (m_summon_thresholds.empty()) {
-		hb::logger::warn("Summon thresholds not configured, Summon spell will have no creature pool");
-	}
-
-	// The city hall teleport list (optional: the menu lists nothing without it)
-	if (!m_teleport_list_manager.load(configDb)) {
-		hb::logger::warn("Teleport list not loaded, the city hall teleport menu will be empty");
-	}
-
-	hb::server::notice_manager::read_notify_msg_list_file(*this, m_loaded_server_config.values.notices.rotating_file);
-	m_notice_time = time;
-
-	// Load active maps (must be before map config loading below)
-	hb::logger::log("Loading active maps from world.db");
-	if (!has_game_config_rows(configDb, "active_maps") || !load_active_maps(configDb, this)) {
-		hb::logger::error("Cannot start server: active_maps missing in world.db");
-		return false;
-	}
-
-	// Load map configurations (display names, no-attack areas, static NPCs)
-	// Must be after NPC configs are loaded (spawn_map_npcs needs m_npc_config_list)
-	{
-		for (int i = 0; i < MaxMaps; i++)
-		{
-			if (m_map_list[i] != 0)
-			{
-				if (memcmp(m_map_list[i]->m_name, "fightzone", 9) == 0)
-					m_map_list[i]->m_is_fight_zone = true;
-				if (memcmp(m_map_list[i]->m_name, "icebound", 8) == 0)
-					m_map_list[i]->m_is_snow_enabled = true;
-
-				if (load_map_config(configDb, m_map_list[i]->m_name, m_map_list[i])) {
-					m_map_list[i]->setup_no_attack_area();
-					m_entity_manager->spawn_map_npcs_from_database(configDb, i);
-				}
-				else {
-					hb::logger::warn("- Failed to load map config for: {}", m_map_list[i]->m_name);
-				}
-			}
-		}
-	}
+	hb::server::game_boot::boot_load_map_configs(*this, configDb);
 
 	hb::server::config_distribution::compute_config_hashes(*this);
 
@@ -843,193 +273,20 @@ bool CGame::init()
 
 void CGame::delete_client(int client_h, bool save, bool notify, bool count_logout, bool force_close_conn)
 {
-	int ex_h;
-	char tmp_map[30];
-
 	if (m_client_list[client_h] == 0) return;
-	if (m_client_list[client_h]->m_is_init_complete) {
-		if (memcmp(m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
-			hb::logger::log<log_channel::log_events>("Player '{}' exited map '{}'", m_client_list[client_h]->m_char_name, m_client_list[client_h]->m_map_name);
-		}
-
-		if (m_client_list[client_h]->m_is_exchange_mode) {
-			ex_h = m_client_list[client_h]->m_exchange_h;
-			m_item_manager->clear_exchange_status(ex_h);
-			m_item_manager->clear_exchange_status(client_h);
-		}
-
-		m_fishing_manager->release_fish_engagement(client_h);
-
-		if (notify)
-			hb::server::entity_stream::send_event_to_near_client_type_a(*this, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
-
-		m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
-
-		for (int i = 0; i < MaxNpcs; i++)
-			if (m_npc_list[i] != 0) {
-				if ((m_npc_list[i]->m_is_summoned) &&
-					(m_npc_list[i]->m_follow_owner_index == client_h) &&
-					(m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
-					m_entity_manager->delete_entity(i);
-				}
-			}
-
-		for(int i = 1; i < MaxClients; i++)
-			if ((m_client_list[i] != 0) && (m_client_list[i]->m_whisper_player_index == client_h)) {
-				m_client_list[i]->m_whisper_player_index = -1;
-				send_notify_msg(0, i, Notify::WhisperModeOff, 0, 0, 0, m_client_list[client_h]->m_char_name);
-			}
-
-		m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(2, client_h, hb::shared::owner_class::Player,
-			m_client_list[client_h]->m_x,
-			m_client_list[client_h]->m_y);
-
-		m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
-	}
+	hb::server::player_session::delete_client_leave_world(*this, client_h, notify);
 
 	if ((save) && (m_client_list[client_h]->m_is_on_server_change == false)) {
-
-		if (m_client_list[client_h]->m_is_killed) {
-			m_client_list[client_h]->m_x = -1;
-			m_client_list[client_h]->m_y = -1;
-
-			strcpy(tmp_map, m_client_list[client_h]->m_map_name);
-
-			std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
-
-			if (m_client_list[client_h]->m_side == 0) {
-				strcpy(m_client_list[client_h]->m_map_name, "default");
-			}
-			else {
-				if (memcmp(m_client_list[client_h]->m_location, "are", 3) == 0) {
-					if (m_is_crusade_mode) {
-						if (m_client_list[client_h]->m_dead_penalty_time > 0) {
-							std::memset(m_client_list[client_h]->m_locked_map_name, 0, sizeof(m_client_list[client_h]->m_locked_map_name));
-							strcpy(m_client_list[client_h]->m_locked_map_name, "aresden");
-							m_client_list[client_h]->m_locked_map_time = 60 * 5;
-							m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
-						}
-						else {
-							m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
-						}
-					}
-
-					if (strcmp(tmp_map, "elvine") == 0) {
-						strcpy(m_client_list[client_h]->m_locked_map_name, "elvjail");
-						m_client_list[client_h]->m_locked_map_time = 60 * 3;
-						memcpy(m_client_list[client_h]->m_map_name, "elvjail", 7);
-					}
-					else if (m_client_list[client_h]->m_level > 80)
-						memcpy(m_client_list[client_h]->m_map_name, "resurr1", 7);
-					else memcpy(m_client_list[client_h]->m_map_name, "arefarm", 7);
-				}
-				else {
-					if (m_is_crusade_mode) {
-						if (m_client_list[client_h]->m_dead_penalty_time > 0) {
-							std::memset(m_client_list[client_h]->m_locked_map_name, 0, sizeof(m_client_list[client_h]->m_locked_map_name));
-							strcpy(m_client_list[client_h]->m_locked_map_name, "elvine");
-							m_client_list[client_h]->m_locked_map_time = 60 * 5;
-							m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
-						}
-						else {
-							m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
-						}
-					}
-					if (strcmp(tmp_map, "aresden") == 0) {
-						strcpy(m_client_list[client_h]->m_locked_map_name, "arejail");
-						m_client_list[client_h]->m_locked_map_time = 60 * 3;
-						memcpy(m_client_list[client_h]->m_map_name, "arejail", 7);
-
-					}
-					else if (m_client_list[client_h]->m_level > 80)
-						memcpy(m_client_list[client_h]->m_map_name, "resurr2", 7);
-					else memcpy(m_client_list[client_h]->m_map_name, "elvfarm", 7);
-				}
-			}
-		}
-		else if (force_close_conn) {
-			std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
-			memcpy(m_client_list[client_h]->m_map_name, "bisle", 5);
-			m_client_list[client_h]->m_x = -1;
-			m_client_list[client_h]->m_y = -1;
-
-			std::memset(m_client_list[client_h]->m_locked_map_name, 0, sizeof(m_client_list[client_h]->m_locked_map_name));
-			strcpy(m_client_list[client_h]->m_locked_map_name, "bisle");
-			m_client_list[client_h]->m_locked_map_time = 10 * 60;
-		}
-
-		if (memcmp(m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
-			std::memset(m_client_list[client_h]->m_map_name, 0, sizeof(m_client_list[client_h]->m_map_name));
-			if (m_client_list[client_h]->m_side == 0) {
-				switch (hb::server::random_util::dice(1, 2)) {
-				case 1:
-					memcpy(m_client_list[client_h]->m_map_name, "aresden", 7);
-					break;
-				case 2:
-					memcpy(m_client_list[client_h]->m_map_name, "elvine", 6);
-					break;
-				}
-			}
-			else {
-				memcpy(m_client_list[client_h]->m_map_name, m_client_list[client_h]->m_location, 10);
-			}
-			m_client_list[client_h]->m_x = -1;
-			m_client_list[client_h]->m_y = -1;
-		}
-
-		if (m_client_list[client_h]->m_is_init_complete) {
-			if (m_client_list[client_h]->m_party_id != 0) {
-				hb::net::PartyOpPayload partyOp{};
-				partyOp.op_type = 4;
-				partyOp.client_h = static_cast<uint16_t>(client_h);
-				std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-				partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-				m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
-			}
-		}
+		hb::server::player_session::delete_client_relocate(*this, client_h, force_close_conn);
+		hb::server::player_session::delete_client_leave_fight_map(*this, client_h);
+		hb::server::player_session::delete_client_party_exit_on_save(*this, client_h);
 		g_login->local_save_player_data(client_h);
 	}
 	else {
-		if (m_client_list[client_h]->m_is_on_server_change == false) {
-			if (m_client_list[client_h]->m_party_id != 0) {
-				hb::net::PartyOpPayload partyOp{};
-				partyOp.op_type = 4;
-				partyOp.client_h = static_cast<uint16_t>(client_h);
-				std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-				partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-				m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
-			}
-		}
-		else {
-			if (m_client_list[client_h]->m_party_id != 0) {
-				hb::net::PartyOpPayload partyOp{};
-				partyOp.op_type = 7;
-				partyOp.client_h = 0;
-				std::memcpy(partyOp.name, m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
-				partyOp.party_id = static_cast<uint16_t>(m_client_list[client_h]->m_party_id);
-				m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
-			}
-		}
+		hb::server::player_session::delete_client_party_exit_on_detach(*this, client_h);
 	}
 
-	if (m_client_list[client_h]->m_party_id != 0) {
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
-			if (m_party_info[m_client_list[client_h]->m_party_id].index[i] == client_h) {
-				m_party_info[m_client_list[client_h]->m_party_id].index[i] = 0;
-				m_party_info[m_client_list[client_h]->m_party_id].total_members--;
-				m_client_list[client_h]->m_party_id = 0;
-				m_client_list[client_h]->m_party_status = PartyStatus::Null;
-				m_client_list[client_h]->m_req_join_party_client_h = 0;
-				hb::logger::log("Party {}: member {} removed (deleted), total={}", m_client_list[client_h]->m_party_id, client_h, m_party_info[m_client_list[client_h]->m_party_id].total_members);
-				break;
-			}
-
-		for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
-			if ((m_party_info[m_client_list[client_h]->m_party_id].index[i] == 0) && (m_party_info[m_client_list[client_h]->m_party_id].index[i + 1] != 0)) {
-				m_party_info[m_client_list[client_h]->m_party_id].index[i] = m_party_info[m_client_list[client_h]->m_party_id].index[i + 1];
-				m_party_info[m_client_list[client_h]->m_party_id].index[i + 1] = 0;
-			}
-	}
+	hb::server::player_session::delete_client_clear_party_slot(*this, client_h);
 
 	m_total_clients--;
 
@@ -1285,155 +542,29 @@ void CGame::on_timer(char type)
 	time = GameClock::GetTimeMS();
 
 
-	if ((time - m_game_time_2) > 1000) {
-		hb::server::connection_monitor::check_client_response_time(*this);
-		hb::server::world_clock::check_day_or_night_mode(*this);
-		m_game_time_2 += 1000;
-		if (time - m_game_time_2 > 1000) m_game_time_2 = time;
+	hb::server::game_timer::timer_clock_tick(*this, time);
+	if (!hb::server::game_timer::timer_delay_events(*this, time)) return;
 
-		if (m_is_game_started == false) {
-			on_start_game_signal();
-			m_is_game_started = true;
-		}
-	}
-	if ((time - m_game_time_6) > 1000) {
-		m_delay_event_manager->delay_event_processor();
-		m_game_time_6 += 1000;
-		if (time - m_game_time_6 > 1000) m_game_time_6 = time;
+	hb::server::game_timer::timer_world_processors(*this, time);
 
-		if (m_final_shutdown_count != 0) {
-			m_final_shutdown_count--;
-			hb::logger::log("Final shutdown countdown: {}", m_final_shutdown_count);
-			if (m_final_shutdown_count <= 1) {
-				G_bRunning = false;
-				return;
+	hb::server::game_timer::timer_spawns(*this, time);
 
-			}
-		}
-	}
+	hb::server::game_timer::timer_reseed(*this, time);
 
-	if ((time - m_game_time_3) > 1000) {
-		m_war_manager->sync_middleland_map_info();
-		m_dynamic_object_manager->check_dynamic_object_list();
-		m_dynamic_object_manager->dynamic_object_effect_processor();
-		hb::server::notice_manager::notice_handler(*this);
-		hb::server::special_event::special_event_handler(*this);
-		m_war_manager->energy_sphere_processor();
-		m_game_time_3 += 1000;
-		if (time - m_game_time_3 > 1000) m_game_time_3 = time;
-	}
+	hb::server::game_timer::timer_fishing_and_war(*this, time);
 
-	if ((time - m_game_time_4) > 600) {
-		if (m_entity_manager != NULL)
-			m_entity_manager->process_spawns();
+	hb::server::game_timer::timer_weather(*this, time);
 
-		m_game_time_4 += 600;
-		if (time - m_game_time_4 > 600) m_game_time_4 = time;
-	}
-
-	if ((time - m_game_time_5) > 1000 * 60 * 3) {
-
-		m_game_time_5 += 1000 * 60 * 3;
-		if (time - m_game_time_5 > 1000 * 60 * 3) m_game_time_5 = time;
-
-		srand((unsigned)std::time(0));
-	}
-
-	if ((time - m_fishing_manager->m_fish_time) > 5000) {
-		m_fishing_manager->fish_processor();
-		m_fishing_manager->fish_generator();
-		m_war_manager->send_collected_mana();
-		m_war_manager->crusade_war_starter();
-		m_fishing_manager->m_fish_time += 5000;
-		if (time - m_fishing_manager->m_fish_time > 5000) m_fishing_manager->m_fish_time = time;
-	}
-
-	if ((time - m_weather_time) > 1000 * 20) {
-		hb::server::world_clock::weather_processor(*this);
-		m_weather_time += 1000 * 20;
-		if (time - m_weather_time > 1000 * 20) m_weather_time = time;
-	}
-
-	if ((time - m_equip_validation_time) > 10000)
-	{
-		for (int i = 1; i < MaxClients; i++)
-		{
-			if (m_client_list[i] == nullptr) continue;
-			if (!m_client_list[i]->m_is_init_complete) continue;
-			m_item_manager->validate_equipped_items(i);
-		}
-		m_equip_validation_time += 10000;
-		if (time - m_equip_validation_time > 10000) m_equip_validation_time = time;
-	}
+	hb::server::game_timer::timer_equip_validation(*this, time);
 
 	if ((m_heldenian_running) && (m_is_heldenian_mode)) {
 		m_war_manager->set_heldenian_mode();
 	}
-	if (m_shutdown_start_time != 0 && !m_on_exit_process)
-	{
-		uint32_t elapsed_ms = time - m_shutdown_start_time;
+	hb::server::game_timer::timer_scheduled_shutdown(*this, time);
 
-		if (elapsed_ms >= m_shutdown_delay_ms)
-		{
-			hb::logger::log("Scheduled shutdown delay elapsed, beginning disconnect sequence...");
-			hb::server::player_persistence::save_all_players(*this);
-			m_on_exit_process = true;
-			m_exit_process_time = time;
-			m_shutdown_start_time = 0;
-		}
-		else
-		{
-			uint32_t remaining_ms = m_shutdown_delay_ms - elapsed_ms;
-			int remaining_sec = static_cast<int>(remaining_ms / 1000);
+	hb::server::game_timer::timer_exit_sequence(*this, time);
 
-			if (m_shutdown_next_milestone < static_cast<int>(m_shutdown_milestones.size()))
-			{
-				int milestone = m_shutdown_milestones[m_shutdown_next_milestone];
-				if (remaining_sec <= milestone)
-				{
-					hb::logger::log("Shutdown countdown: {} seconds remaining", milestone);
-					for (int i = 1; i < MaxClients; i++)
-					{
-						if (m_client_list[i] != nullptr && m_client_list[i]->m_is_init_complete)
-							send_notify_msg(0, i, Notify::ServerShutdown, 1, milestone, 0,
-								m_shutdown_message[0] != '\0' ? m_shutdown_message : nullptr);
-					}
-					m_shutdown_next_milestone++;
-				}
-			}
-		}
-	}
-
-	if ((m_is_server_shutdown == false) && (m_on_exit_process) && ((time - m_exit_process_time) > 1000 * 2)) {
-		if (hb::server::player_session::force_player_disconnect(*this, 15) == 0) {
-			hb::logger::log("Server shutdown complete, all players disconnected");
-			m_is_server_shutdown = true;
-
-			if ((m_shutdown_code == 3) || (m_shutdown_code == 4)) {
-				hb::logger::error<log_channel::events>("Auto-rebooting server");
-				init();
-				m_auto_rebooting_count++;
-			}
-			else {
-				if (m_final_shutdown_count == 0)	m_final_shutdown_count = 20;
-			}
-		}
-		m_exit_process_time = time;
-	}
-
-	if ((time - m_map_sector_info_time) > 1000 * 10) {
-		m_map_sector_info_time += 1000 * 10;
-		if (time - m_map_sector_info_time > 1000 * 10) m_map_sector_info_time = time;
-		hb::server::map::update_map_sector_info(*this);
-
-		m_mining_manager->mineral_generator();
-
-		m_map_sector_info_update_count++;
-		if (m_map_sector_info_update_count >= 5) {
-			hb::server::map::aging_map_sector_info(*this);
-			m_map_sector_info_update_count = 0;
-		}
-	}
+	hb::server::game_timer::timer_map_sector(*this, time);
 }
 
 void CGame::on_start_game_signal()

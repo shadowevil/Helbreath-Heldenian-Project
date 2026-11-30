@@ -9,6 +9,15 @@
 #include <cstring>
 #include "player_stats.h"
 #include "teleport_handler.h"
+#include "random_util.h"
+#include "party_manager.h"
+#include "item_manager.h"
+#include "fishing_manager.h"
+#include "combat_manager.h"
+#include "entity_manager.h"
+#include "delay_event_manager.h"
+#include "entity_stream.h"
+#include "packet/packet_party_op.h"
 
 using namespace hb::shared::net;
 using namespace hb::server::net;
@@ -163,6 +172,207 @@ void request_resurrect_player(CGame& game, int client_h, bool resurrect)
 	game.m_client_list[client_h]->m_is_being_resurrected = false;
 
 	hb::server::teleport_handler::request_teleport_handler(game, client_h, "2   ", game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
+}
+
+void delete_client_leave_world(CGame& game, int client_h, bool notify)
+{
+	int ex_h;
+
+	if (game.m_client_list[client_h]->m_is_init_complete) {
+		if (memcmp(game.m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
+			hb::logger::log<log_channel::log_events>("Player '{}' exited map '{}'", game.m_client_list[client_h]->m_char_name, game.m_client_list[client_h]->m_map_name);
+		}
+
+		if (game.m_client_list[client_h]->m_is_exchange_mode) {
+			ex_h = game.m_client_list[client_h]->m_exchange_h;
+			game.m_item_manager->clear_exchange_status(ex_h);
+			game.m_item_manager->clear_exchange_status(client_h);
+		}
+
+		game.m_fishing_manager->release_fish_engagement(client_h);
+
+		if (notify)
+			hb::server::entity_stream::send_event_to_near_client_type_a(game, client_h, hb::shared::owner_class::Player, MsgType::Reject, 0, 0, 0);
+
+		game.m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
+
+		for (int i = 0; i < MaxNpcs; i++)
+			if (game.m_npc_list[i] != 0) {
+				if ((game.m_npc_list[i]->m_is_summoned) &&
+					(game.m_npc_list[i]->m_follow_owner_index == client_h) &&
+					(game.m_npc_list[i]->m_follow_owner_type == hb::shared::owner_class::Player)) {
+					game.m_entity_manager->delete_entity(i);
+				}
+			}
+
+		for(int i = 1; i < MaxClients; i++)
+			if ((game.m_client_list[i] != 0) && (game.m_client_list[i]->m_whisper_player_index == client_h)) {
+				game.m_client_list[i]->m_whisper_player_index = -1;
+				game.send_notify_msg(0, i, Notify::WhisperModeOff, 0, 0, 0, game.m_client_list[client_h]->m_char_name);
+			}
+
+		game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(2, client_h, hb::shared::owner_class::Player,
+			game.m_client_list[client_h]->m_x,
+			game.m_client_list[client_h]->m_y);
+
+		game.m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
+	}
+}
+
+void delete_client_relocate(CGame& game, int client_h, bool force_close_conn)
+{
+	char tmp_map[30];
+
+	if (game.m_client_list[client_h]->m_is_killed) {
+		game.m_client_list[client_h]->m_x = -1;
+		game.m_client_list[client_h]->m_y = -1;
+
+		strcpy(tmp_map, game.m_client_list[client_h]->m_map_name);
+
+		std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
+
+		if (game.m_client_list[client_h]->m_side == 0) {
+			strcpy(game.m_client_list[client_h]->m_map_name, "default");
+		}
+		else {
+			if (memcmp(game.m_client_list[client_h]->m_location, "are", 3) == 0) {
+				if (game.m_is_crusade_mode) {
+					if (game.m_client_list[client_h]->m_dead_penalty_time > 0) {
+						std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
+						strcpy(game.m_client_list[client_h]->m_locked_map_name, "aresden");
+						game.m_client_list[client_h]->m_locked_map_time = 60 * 5;
+						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
+					}
+					else {
+						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
+					}
+				}
+
+				if (strcmp(tmp_map, "elvine") == 0) {
+					strcpy(game.m_client_list[client_h]->m_locked_map_name, "elvjail");
+					game.m_client_list[client_h]->m_locked_map_time = 60 * 3;
+					memcpy(game.m_client_list[client_h]->m_map_name, "elvjail", 7);
+				}
+				else if (game.m_client_list[client_h]->m_level > 80)
+					memcpy(game.m_client_list[client_h]->m_map_name, "resurr1", 7);
+				else memcpy(game.m_client_list[client_h]->m_map_name, "arefarm", 7);
+			}
+			else {
+				if (game.m_is_crusade_mode) {
+					if (game.m_client_list[client_h]->m_dead_penalty_time > 0) {
+						std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
+						strcpy(game.m_client_list[client_h]->m_locked_map_name, "elvine");
+						game.m_client_list[client_h]->m_locked_map_time = 60 * 5;
+						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
+					}
+					else {
+						game.m_client_list[client_h]->m_dead_penalty_time = 60 * 10;
+					}
+				}
+				if (strcmp(tmp_map, "aresden") == 0) {
+					strcpy(game.m_client_list[client_h]->m_locked_map_name, "arejail");
+					game.m_client_list[client_h]->m_locked_map_time = 60 * 3;
+					memcpy(game.m_client_list[client_h]->m_map_name, "arejail", 7);
+
+				}
+				else if (game.m_client_list[client_h]->m_level > 80)
+					memcpy(game.m_client_list[client_h]->m_map_name, "resurr2", 7);
+				else memcpy(game.m_client_list[client_h]->m_map_name, "elvfarm", 7);
+			}
+		}
+	}
+	else if (force_close_conn) {
+		std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
+		memcpy(game.m_client_list[client_h]->m_map_name, "bisle", 5);
+		game.m_client_list[client_h]->m_x = -1;
+		game.m_client_list[client_h]->m_y = -1;
+
+		std::memset(game.m_client_list[client_h]->m_locked_map_name, 0, sizeof(game.m_client_list[client_h]->m_locked_map_name));
+		strcpy(game.m_client_list[client_h]->m_locked_map_name, "bisle");
+		game.m_client_list[client_h]->m_locked_map_time = 10 * 60;
+	}
+}
+
+void delete_client_leave_fight_map(CGame& game, int client_h)
+{
+	if (memcmp(game.m_client_list[client_h]->m_map_name, "fight", 5) == 0) {
+		std::memset(game.m_client_list[client_h]->m_map_name, 0, sizeof(game.m_client_list[client_h]->m_map_name));
+		if (game.m_client_list[client_h]->m_side == 0) {
+			switch (hb::server::random_util::dice(1, 2)) {
+			case 1:
+				memcpy(game.m_client_list[client_h]->m_map_name, "aresden", 7);
+				break;
+			case 2:
+				memcpy(game.m_client_list[client_h]->m_map_name, "elvine", 6);
+				break;
+			}
+		}
+		else {
+			memcpy(game.m_client_list[client_h]->m_map_name, game.m_client_list[client_h]->m_location, 10);
+		}
+		game.m_client_list[client_h]->m_x = -1;
+		game.m_client_list[client_h]->m_y = -1;
+	}
+}
+
+void delete_client_party_exit_on_save(CGame& game, int client_h)
+{
+	if (game.m_client_list[client_h]->m_is_init_complete) {
+		if (game.m_client_list[client_h]->m_party_id != 0) {
+			hb::net::PartyOpPayload partyOp{};
+			partyOp.op_type = 4;
+			partyOp.client_h = static_cast<uint16_t>(client_h);
+			std::memcpy(partyOp.name, game.m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+			partyOp.party_id = static_cast<uint16_t>(game.m_client_list[client_h]->m_party_id);
+			game.m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
+		}
+	}
+}
+
+void delete_client_party_exit_on_detach(CGame& game, int client_h)
+{
+	if (game.m_client_list[client_h]->m_is_on_server_change == false) {
+		if (game.m_client_list[client_h]->m_party_id != 0) {
+			hb::net::PartyOpPayload partyOp{};
+			partyOp.op_type = 4;
+			partyOp.client_h = static_cast<uint16_t>(client_h);
+			std::memcpy(partyOp.name, game.m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+			partyOp.party_id = static_cast<uint16_t>(game.m_client_list[client_h]->m_party_id);
+			game.m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
+		}
+	}
+	else {
+		if (game.m_client_list[client_h]->m_party_id != 0) {
+			hb::net::PartyOpPayload partyOp{};
+			partyOp.op_type = 7;
+			partyOp.client_h = 0;
+			std::memcpy(partyOp.name, game.m_client_list[client_h]->m_char_name, sizeof(partyOp.name));
+			partyOp.party_id = static_cast<uint16_t>(game.m_client_list[client_h]->m_party_id);
+			game.m_party_manager->party_operation(reinterpret_cast<char*>(&partyOp));
+		}
+	}
+}
+
+void delete_client_clear_party_slot(CGame& game, int client_h)
+{
+	if (game.m_client_list[client_h]->m_party_id != 0) {
+		for(int i = 0; i < hb::shared::limits::MaxPartyMembers; i++)
+			if (game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] == client_h) {
+				game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] = 0;
+				game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members--;
+				game.m_client_list[client_h]->m_party_id = 0;
+				game.m_client_list[client_h]->m_party_status = PartyStatus::Null;
+				game.m_client_list[client_h]->m_req_join_party_client_h = 0;
+				hb::logger::log("Party {}: member {} removed (deleted), total={}", game.m_client_list[client_h]->m_party_id, client_h, game.m_party_info[game.m_client_list[client_h]->m_party_id].total_members);
+				break;
+			}
+
+		for(int i = 0; i < hb::shared::limits::MaxPartyMembers - 1; i++)
+			if ((game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] == 0) && (game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i + 1] != 0)) {
+				game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i] = game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i + 1];
+				game.m_party_info[game.m_client_list[client_h]->m_party_id].index[i + 1] = 0;
+			}
+	}
 }
 
 } // namespace hb::server::player_session

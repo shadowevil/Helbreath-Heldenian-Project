@@ -666,3 +666,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: arrow, hit and footprint effects no longer read past the height table or divide by zero; NPC arrows had read far past it (HH-0417).
 - Client: effect updates and area spells split into small named functions (HH-0405).
 - Client: commander and constructor dialogs split into small named functions (HH-0410).
+- Server: game.cpp's boot, timers and session code moved out and split into named functions (HH-0424).
