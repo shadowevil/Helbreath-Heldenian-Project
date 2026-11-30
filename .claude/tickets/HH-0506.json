@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-11-30T17:43:02Z",
+  "updated": "2026-11-30T17:47:27Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0502"
     ]
   },
-  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n"
+  "body": "From the HH-0502 work (by reading, 2026-11-30): the early returns at the top of the teleport handler (apocalypse, force recall letters, killed) send nothing. The client is in awaiting_data after the auth reply, and only ResponseInitData ends that, so a state change between auth and request leaves it waiting. Also: side effects before a refused teleport remain (ticket scroll used, charged gold, quest cleared, jail lock set) in the callers.\n\n**Done when:** every refusal of a client's own request ends its wait, the callers' side effects are compared with 2.20, built on both platforms, reviewed.\n\n**From the HH-0502 review, 2026-11-30 (by reading):** item_manager.cpp:2117 uses the fight-zone ticket and quest_manager.cpp:339 clears the quest before the refusable call; loot_manager sets the locked map and timer before a refusable jailing; delete_client_relocate (player_session.cpp:233 on) saves map names without checking that they are loaded (lockout for a player who logs out dead).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T17:47:27Z",
+      "body": "Notes from the HH-0502 review (by reading, 2.20 Game.cpp compared, 2026-11-30). No code changed for these.\n\n**Finding 5, costs already spent: as 2.20.** The fixed-location ticket is used up first (2.20 30842-30844, 30875-30877; ours item_manager.cpp:2086-2087, 2116-2117), and the quest status is cleared first (41988-41989; ours quest_manager.cpp:339-340). 2.20 lost nothing by it, because an unloaded map there meant another server, not a refusal. To keep the cost on a refusal, both callers must check that the map is loaded before they charge. Difference seen: 2.20 sends '3' for the two tickets, ours sends '2' with the same names (the 2.20 handler refuses '1' and '3' in the enemy town).\n\n**Finding 6, the jail lock: as 2.20.** 2.20 sets the locked map and its 3 minutes before the call (28034-28037; ours loot_manager.cpp). With the jail not loaded, the player's recalls and most tiles are refused until the timer ends. Fix: do not set the lock when the jail is not loaded.\n\n**Finding 7, delete_client_relocate (player_session.cpp) saves map names without checking them.** 2.20 did the same (2640 on), where an unloaded name belonged to another server. Here load_player_data_from_db refuses the character. Proposed fix, one place: after delete_client_leave_fight_map, when the map name is not loaded, log an error and write the name of the map the player is on (m_map_list[m_map_index]), with x and y -1. Better still, the loader (player_persistence.cpp:116-126) falls back to the home map instead of refusing, since the saved name may stop being loaded after the save; that also rescues characters already locked out. Both files are with other work.\n\n**Finding 4, a refused recall ends the client's own auth.** Settled for the recalls repeated on a tick: they send no TeleportRejected (the caller's ToBeRecalled is the notice; the two crusade recalls in force_recall.cpp and the end of the apocalypse send none). Not settled for one-time server teleports (scroll, spell, ticket, quest, jail, end of heldenian): the server handles an auth in one go and cannot tell that one is on its way, so a refusal sent in that window ends the client's awaiting_auth. The client can ask again after leaving the tile. A reason or message of its own for the auth answer would settle it; that is a protocol change.\n\n**Still open from the ticket:** the early returns for the client's own request (NoRecall, killed). Since HH-0502, a revival no longer takes the NoRecall return."
+    }
+  ]
 }
