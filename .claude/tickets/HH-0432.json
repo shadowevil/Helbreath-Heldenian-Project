@@ -13,7 +13,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:05:18Z",
-  "updated": "2026-11-30T14:24:09Z",
+  "updated": "2026-11-30T14:31:29Z",
   "links": {
     "commits": [],
     "files": [
@@ -70,7 +70,8 @@
       "HH-0487",
       "HH-0488",
       "HH-0439",
-      "HH-0440"
+      "HH-0440",
+      "HH-0490"
     ]
   },
   "body": "User, 2026-11-30: \"And we should also have an audit of the client and server to determine what should be server authoritative and what should remain client.\"\n\n\"Ideally any caps coming from the server should live as a cache lookup file for the client, this allows for mid-change instead of a hard coded value.\"\n\n\"The same goes for any general idea. Items, the only thing we should be sending is the dynamic data and an ID reference to the base. To which the base should be sent as cache upon login, and checked on enter world\"\n\nThe older audit is .claude/design/plans/protocol-authority-audit.md (HH-0266); this one is by outcome: every rule, cap and piece of base data gets an owner (server, client, or server data the client caches). Ruling: d-099.\n\n**Done when:** the three sub-audits are done, the plan in .claude/design/plans/ is put to the user, and the accepted parts are filed as tickets.\n\n**For the user, 2026-11-30 (pm):** the combined plan with its questions is .claude/design/plans/hh-0432-combined.md. No audit code changes until it is answered. The two security faults are filed as HH-0439 and HH-0440.\n\n**Approved, 2026-11-30 (d-100):** \"Yes, all of it\". Filed as HH-0444 to HH-0488 (with HH-0439 and HH-0440); this ticket waits on them. The party size is asked separately.\n"

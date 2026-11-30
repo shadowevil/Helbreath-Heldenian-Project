@@ -17,6 +17,7 @@
 - d-099 Server data the client needs is cached by id, not hard-coded or resent. Before adding a cap, a table or an item field to a packet.
 - d-100 The authority, caps and base data plan is approved whole. Before work on any part of it.
 - d-101 The party cap is 8, as in 2.20. Before changing party size.
+- d-102 Heldenian start points, storm blade reach, crafting tools. Before changing any of them.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -145,3 +146,13 @@
 - Quote: "8, as in 2.20" (answering what the party cap is: 8 as in 2.20, 4, or another number).
 - Decided: a party has at most 8 members, the leader included.
 - Recorded in: HH-0489.
+
+## d-102 Heldenian start points, storm blade reach, crafting tools
+
+- Date: 2026-11-30.
+- Quote: "Yes, all three" (answering whether to take the recommended value for Heldenian points, storm blade and crafting tools).
+- Decided:
+  - Heldenian start points are 3.82's 10000 + CHR x 100, under the one 30000 cap.
+  - Storm blade reach stays 3.82's: client 3, server 4.
+  - The server requires the crafting tool, though no original server does.
+- Recorded in: HH-0477.

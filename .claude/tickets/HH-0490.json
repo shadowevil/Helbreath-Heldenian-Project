@@ -1,0 +1,27 @@
+{
+  "id": "HH-0490",
+  "summary": "Heldenian start points: 10000 + CHR x 100 under the one 30000 cap",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T14:31:29Z",
+  "updated": "2026-11-30T14:31:29Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ],
+    "relates_to": [
+      "HH-0477"
+    ]
+  },
+  "body": "Ruled 2026-11-30 (d-102). war_manager.cpp:1228 gives CHR x 300 clamped to 12000; 3.82 gives 10000 + CHR x 100 (g382.cpp:1975, 22071, 64226). The one cap is gameplay.max_summon_points (30000); the 12000 constant and any text that repeats it go.\n\n**Done when:** every place that grants or clamps these points uses the formula and the one cap, texts agree, built on both platforms, reviewed, seen live in a Heldenian.\n"
+}
