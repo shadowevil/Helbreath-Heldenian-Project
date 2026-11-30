@@ -153,6 +153,6 @@
 - Quote: "Yes, all three" (answering whether to take the recommended value for Heldenian points, storm blade and crafting tools).
 - Decided:
   - Heldenian start points are 3.82's 10000 + CHR x 100, under the one 30000 cap.
-  - Storm blade reach stays 3.82's: client 3, server 4. One shared value, and the extra tile is added by the server only: "As long as we can make sure they stay in sync and the extra tile is an addition on the server side only".
+  - Storm blade reach is 3 on both sides from one shared value, with no extra server tile: "Remove the extra tile" (2026-11-30, answering whether the tile is kept; it replaces client 3, server 4).
   - The server requires the crafting tool, though no original server does.
 - Recorded in: HH-0477, HH-0491.
