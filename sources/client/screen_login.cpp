@@ -8,8 +8,8 @@
 #include "input.h"
 #include "global_def.h"
 #include "login_version.h"
+#include "credential_rules.h"
 #include "asio_socket.h"
-#include "misc.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "text_field_renderer.h"
@@ -148,17 +148,16 @@ void Screen_Login::on_initialize()
     };
 
     auto* tb_name = m_controls.add<cc::textbox>(TXT_NAME, cc::rect{0, 0, 1, 1}, 11);
-    tb_name->set_character_filter(hb::client::username_allowed_chars);
+    tb_name->set_character_filter(hb::shared::credentials::visible_chars);
     tb_name->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_name(s.c_str());
+        return !s.empty();
     });
     tb_name->set_render_handler(textbox_renderer);
 
     auto* tb_password = m_controls.add<cc::textbox>(TXT_PASSWORD, cc::rect{0, 0, 1, 1}, 11);
     tb_password->set_hidden(true);
-    tb_password->set_character_filter(hb::client::password_allowed_chars);
     tb_password->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_string(s.c_str());
+        return !s.empty();
     });
     tb_password->set_render_handler(textbox_renderer);
 
@@ -261,8 +260,8 @@ void Screen_Login::submit_login()
 
     if (!tb_name->is_valid() || !tb_pass->is_valid()) return;
 
-    m_game->m_account_name = tb_name->text().c_str();
-    m_game->m_account_password = tb_pass->text().c_str();
+    m_game->m_account_name = tb_name->text();
+    m_game->m_account_password = tb_pass->text();
 
     hb::net::LoginRequest req{};
     req.header.msg_id = MsgId::request_login;

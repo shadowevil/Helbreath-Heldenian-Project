@@ -7,7 +7,7 @@
 #include "lan_eng.h"
 #include "input.h"
 #include "asio_socket.h"
-#include "misc.h"
+#include "credential_rules.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
 #include "text_field_renderer.h"
@@ -53,23 +53,20 @@ void Overlay_ChangePassword::on_initialize()
 
     auto* tb_old_pw = m_controls.add<cc::textbox>(TXT_OLD_PW, cc::rect{dlgX + 161, dlgY + 67, 125, 17}, 11);
     tb_old_pw->set_hidden(true);
-    tb_old_pw->set_character_filter(hb::client::password_allowed_chars);
     tb_old_pw->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_string(s.c_str());
+        return !s.empty();
     });
     tb_old_pw->set_render_handler(textbox_renderer);
 
     auto* tb_new_pw = m_controls.add<cc::textbox>(TXT_NEW_PW, cc::rect{dlgX + 161, dlgY + 91, 125, 17}, 11);
     tb_new_pw->set_hidden(true);
-    tb_new_pw->set_character_filter(hb::client::password_allowed_chars);
     tb_new_pw->set_validator([](const std::string& s) {
-        return s.size() >= 8 && CMisc::check_valid_string(s.c_str());
+        return hb::shared::credentials::is_valid_new_password(s);
     });
     tb_new_pw->set_render_handler(textbox_renderer);
 
     auto* tb_confirm = m_controls.add<cc::textbox>(TXT_CONFIRM_PW, cc::rect{dlgX + 161, dlgY + 115, 125, 17}, 11);
     tb_confirm->set_hidden(true);
-    tb_confirm->set_character_filter(hb::client::password_allowed_chars);
     tb_confirm->set_validator([this](const std::string& s) {
         auto* pw = m_controls.find_as<cc::textbox>(TXT_NEW_PW);
         return !s.empty() && pw && s == pw->text();
@@ -122,19 +119,14 @@ void Overlay_ChangePassword::handle_submit()
         m_error_msg = "No account loaded.";
         return;
     }
-    if (tb_old->text().empty() || !CMisc::check_valid_string(tb_old->text().c_str()))
+    if (tb_old->text().empty())
     {
         m_error_msg = "Please enter your current password.";
         return;
     }
-    if (tb_new->text().size() < 8)
+    if (!hb::shared::credentials::is_valid_new_password(tb_new->text()))
     {
-        m_error_msg = "New password must be at least 8 characters.";
-        return;
-    }
-    if (!CMisc::check_valid_string(tb_new->text().c_str()))
-    {
-        m_error_msg = "New password contains invalid characters.";
+        m_error_msg = new_password_rule_text;
         return;
     }
     if (tb_new->text() != tb_conf->text())

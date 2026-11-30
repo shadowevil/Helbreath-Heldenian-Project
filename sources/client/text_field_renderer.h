@@ -9,14 +9,6 @@ namespace hb::client {
 
 // Character filter presets.
 // Pass to cc::text_input::set_character_filter().
-constexpr std::string_view username_allowed_chars =
-	R"(abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*_-.)";
-constexpr std::string_view password_allowed_chars =
-	R"(abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*_-.)";
-constexpr std::string_view email_allowed_chars =
-	R"(abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@.)";
-constexpr std::string_view character_name_allowed_chars =
-	R"(abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-)";
 constexpr std::string_view guild_name_allowed_chars =
 	R"(abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-!@#$%^&*)";
 constexpr std::string_view digits_only = "0123456789";

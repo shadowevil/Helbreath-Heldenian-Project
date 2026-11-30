@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string_view>
+#include "credential_rules.h"
 #include "global_def.h"
 #include "direction_helpers.h"
 
@@ -96,15 +98,6 @@ namespace CMisc
 		*error_acc = error;
 	}
 
-	static inline bool check_valid_string(const char * str)
-	{
-		size_t len = strlen(str);
-		for (size_t i = 0; i < len; i++)
-		{	if(str[i] == ' ') return false;
-		}
-		return true;
-	}
-
 	static inline void replace_string(char * str, char cFrom, char to)
 	{
 		size_t len = strlen(str);
@@ -155,33 +148,18 @@ namespace CMisc
 		return direction::north;
 	}
 
-	static inline bool check_valid_name(const char *str)
+	/// <summary>Whether text looks like an e-mail address: at least 7 visible ASCII characters with an @ and a dot.</summary>
+	/// <tags>create account, e-mail, validation</tags>
+	static inline bool is_valid_email(std::string_view text)
 	{
-		size_t i, len;
-		len = strlen(str);
-		for (i = 0; i < len; i++)
-		{	if ( static_cast<unsigned char>(str[i]) >= 128 )	return false;
-			if ( (str[i] == ',')  || (str[i] == '=') || (str[i] == ' ')  || (str[i] == '\n') ||
-				 (str[i] == '\t') || (str[i] == '.') || (str[i] == '\\') || (str[i] == '/')  ||
-				 (str[i] == ':')  || (str[i] == '*') || (str[i] == '?')  || (str[i] == '<')  ||
-				 (str[i] == '>')  || (str[i] == '|') || (str[i] == '"')  || (str[i] == '`')  ||
-				 (str[i] == ';')  || (str[i] == '=') || (str[i] == '@')  || (str[i] == '[')  ||
-				 (str[i] == ']')  || (str[i] == '^') || (str[i] == '_')  || (str[i] == '\'') ) return false;
-			if( (str[i] < '0') || (str[i] > 'z')) return false;
-		}
-		return true;
-	}
-
-	static inline bool is_valid_email(const char *str)
-	{
-		size_t len = strlen( str );
-		if( len < 7 ) return false;
+		if (text.size() < 7) return false;
 		bool hasAt = false;
 		bool hasDot = false;
-		for( size_t i = 0; i < len; i++ )
+		for (const char letter : text)
 		{
-			if( str[i] == '@' ) hasAt = true;
-			if( str[i] == '.' ) hasDot = true;
+			if (!hb::shared::credentials::is_visible_char(letter)) return false;
+			if (letter == '@') hasAt = true;
+			if (letter == '.') hasDot = true;
 		}
 		return hasAt && hasDot;
 	}

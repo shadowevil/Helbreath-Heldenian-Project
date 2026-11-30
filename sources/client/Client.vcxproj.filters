@@ -647,6 +647,9 @@
     <ClInclude Include="..\dependencies\shared\net\net_messages.h">
       <Filter>Shared\Network</Filter>
     </ClInclude>
+    <ClInclude Include="..\dependencies\shared\game\credential_rules.h">
+      <Filter>Shared\Network</Filter>
+    </ClInclude>
     <ClInclude Include="..\dependencies\shared\render\null_sprite.h">
       <Filter>Shared\Rendering</Filter>
     </ClInclude>

@@ -4,6 +4,7 @@
 #include "input.h"
 #include "global_def.h"
 #include "asio_socket.h"
+#include "credential_rules.h"
 #include "misc.h"
 #include "lan_eng.h"
 #include "game_fonts.h"
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <string_view>
 
 using namespace hb::shared::net;
 
@@ -104,23 +106,21 @@ void Screen_CreateAccount::on_initialize()
     };
 
     auto* tb_account = m_controls.add<cc::textbox>(TXT_ACCOUNT, cc::rect{0, 0, 1, 1}, 11);
-    tb_account->set_character_filter(hb::client::username_allowed_chars);
+    tb_account->set_character_filter(hb::shared::credentials::name_chars);
     tb_account->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_name(s.c_str());
+        return hb::shared::credentials::is_valid_new_name(s);
     });
     tb_account->set_render_handler(textbox_renderer);
 
     auto* tb_password = m_controls.add<cc::textbox>(TXT_PASSWORD, cc::rect{0, 0, 1, 1}, 11);
     tb_password->set_hidden(true);
-    tb_password->set_character_filter(hb::client::password_allowed_chars);
     tb_password->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_name(s.c_str());
+        return hb::shared::credentials::is_valid_new_password(s);
     });
     tb_password->set_render_handler(textbox_renderer);
 
     auto* tb_confirm = m_controls.add<cc::textbox>(TXT_CONFIRM, cc::rect{0, 0, 1, 1}, 11);
     tb_confirm->set_hidden(true);
-    tb_confirm->set_character_filter(hb::client::password_allowed_chars);
     tb_confirm->set_validator([this](const std::string& s) {
         auto* pw = m_controls.find_as<cc::textbox>(TXT_PASSWORD);
         return !s.empty() && pw && s == pw->text();
@@ -128,9 +128,8 @@ void Screen_CreateAccount::on_initialize()
     tb_confirm->set_render_handler(textbox_renderer);
 
     auto* tb_email = m_controls.add<cc::textbox>(TXT_EMAIL, cc::rect{0, 0, 1, 1}, 49);
-    tb_email->set_character_filter(hb::client::email_allowed_chars);
     tb_email->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::is_valid_email(s.c_str());
+        return CMisc::is_valid_email(s);
     });
     tb_email->set_render_handler(textbox_renderer);
 
@@ -297,8 +296,8 @@ void Screen_CreateAccount::submit_create_account()
 
     m_game->m_arrow_pressed = 0;
 
-    m_game->m_account_name = tb_name->text().c_str();
-    m_game->m_account_password = tb_pass->text().c_str();
+    m_game->m_account_name = tb_name->text();
+    m_game->m_account_password = tb_pass->text();
 
     hb::net::CreateAccountRequest req{};
     req.header.msg_id = MsgId::RequestCreateNewAccount;
@@ -357,9 +356,9 @@ void Screen_CreateAccount::on_render()
 
     // Help text based on focused control: up to three lines under the rule, centred on the form
     int focused = m_controls.focused_id();
-    auto help = [&](int line, const char* text) {
+    auto help = [&](int line, std::string_view text) {
         hb::shared::text::draw_text_aligned(GameFont::Default, m_form_x, m_form_y + help_y + help_step * line, form_w, help_step,
-            text, help_style, hb::shared::text::Align::TopCenter);
+            std::string(text).c_str(), help_style, hb::shared::text::Align::TopCenter);
     };
 
     switch (focused)
@@ -370,6 +369,7 @@ void Screen_CreateAccount::on_render()
         break;
     case TXT_PASSWORD:
         help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT4);
+        help(1, new_password_rule_text);
         break;
     case TXT_CONFIRM:
         help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT8);
@@ -388,9 +388,9 @@ void Screen_CreateAccount::on_render()
 
         int flag = 0;
         if (tb_pass->text() != tb_confirm->text())                    flag = 9;
-        if (!CMisc::check_valid_name(tb_pass->text().c_str()))        flag = 7;
-        if (!CMisc::check_valid_name(tb_name->text().c_str()))        flag = 6;
-        if (!CMisc::is_valid_email(tb_email->text().c_str()))         flag = 5;
+        if (!hb::shared::credentials::is_valid_new_password(tb_pass->text())) flag = 7;
+        if (!hb::shared::credentials::is_valid_new_name(tb_name->text())) flag = 6;
+        if (!CMisc::is_valid_email(tb_email->text())) flag = 5;
         if (tb_confirm->text().empty())                               flag = 3;
         if (tb_pass->text().empty())                                  flag = 2;
         if (tb_name->text().empty())                                  flag = 1;
@@ -408,7 +408,7 @@ void Screen_CreateAccount::on_render()
             break;
         case 7:
             help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT56);
-            help(1, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT57);
+            help(1, new_password_rule_text);
             break;
         case 9:
             help(0, UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT63);

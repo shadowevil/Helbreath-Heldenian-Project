@@ -1,4 +1,5 @@
 #include "text_input.h"
+#include <algorithm>
 
 namespace cc {
 
@@ -272,22 +273,27 @@ std::string text_input::cut()
 
 void text_input::paste(const std::string& pasted)
 {
-	delete_selection();
+	// What the filter refuses to a typed character is left out, before the length is counted
+	std::string accepted = pasted;
+	if (!m_allowed_chars.empty())
+	{
+		std::erase_if(accepted, [this](char letter) { return m_allowed_chars.find(letter) == std::string::npos; });
+	}
 
 	if (m_max_length > 0)
 	{
-		int available = m_max_length - 1 - static_cast<int>(m_text.size());
-		if (available <= 0) return;
+		// The paste replaces the selection, so its room counts
+		const int kept = static_cast<int>(m_text.size()) - (selection_end() - selection_start());
+		const int available = (std::max)(0, m_max_length - 1 - kept);
+		accepted.resize((std::min)(accepted.size(), static_cast<std::size_t>(available)));
+	}
 
-		std::string clipped = pasted.substr(0, available);
-		m_text.insert(m_cursor_pos, clipped);
-		m_cursor_pos += static_cast<int>(clipped.size());
-	}
-	else
-	{
-		m_text.insert(m_cursor_pos, pasted);
-		m_cursor_pos += static_cast<int>(pasted.size());
-	}
+	// Nothing to insert leaves the text and the selection alone
+	if (accepted.empty()) return;
+
+	delete_selection();
+	m_text.insert(m_cursor_pos, accepted);
+	m_cursor_pos += static_cast<int>(accepted.size());
 	mark_activity();
 }
 

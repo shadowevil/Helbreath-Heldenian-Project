@@ -14,7 +14,6 @@
 #include "overlay_log_res_msg.h"
 #include "overlay_query_force_login.h"
 #include "asio_socket.h"
-#include "misc.h"
 #include "lan_eng.h"
 #include "game_fonts.h"
 #include "text_lib_ext.h"
@@ -386,7 +385,7 @@ bool Screen_SelectCharacter::enter_game()
 
     m_game->m_selected_char_name = m_game->m_char_list[slot_index]->m_name.c_str();
     m_game->m_selected_char_level = static_cast<int>(m_game->m_char_list[slot_index]->m_level);
-    if (!CMisc::check_valid_string(m_game->m_selected_char_name.c_str())) return false;
+    if (m_game->m_selected_char_name.empty()) return false;
 
     m_game->m_enter_game_type = EnterGameMsg::New;
     m_game->m_map_name = m_game->m_char_list[slot_index]->m_map_name;
@@ -548,7 +547,7 @@ void Screen_SelectCharacter::render_character_previews()
 
             if (m_game->m_char_list[i]->m_sex != 0)
             {
-                if (CMisc::check_valid_string(m_game->m_char_list[i]->m_name.data()) == true)
+                if (!m_game->m_char_list[i]->m_name.empty())
                 {
                     const int feet_x = px(slot_x(i, card_feet_x));
                     const int feet_y = px(slot_y(card_feet_y));

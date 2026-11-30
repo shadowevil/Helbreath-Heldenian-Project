@@ -111,9 +111,9 @@ static std::string_view message_title(hb::client::login_message::type message)
 	}
 }
 
-/// <summary>The player-facing line for a login_fail_reason; null for none and for a value this client does not know.</summary>
+/// <summary>The player-facing line for a login_fail_reason; empty for none and for a value this client does not know.</summary>
 /// <tags>login, reason, message, protocol 5</tags>
-static const char* reason_text(uint8_t reason)
+static std::string_view reason_text(uint8_t reason)
 {
 	switch (reason)
 	{
@@ -124,7 +124,8 @@ static const char* reason_text(uint8_t reason)
 	case login_fail_reason::wrong_password: return UPDATE_SCREEN_ON_LOG_REASON_WRONG_PASSWORD;
 	case login_fail_reason::passwords_differ: return UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER;
 	case login_fail_reason::server_error: return UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR;
-	default: return nullptr;
+	case login_fail_reason::invalid_password: return new_password_rule_text;
+	default: return {};
 	}
 }
 
@@ -139,7 +140,7 @@ void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::
     const auto* result = hb::net::PacketCast<hb::net::PacketLogResult>(data, msg_size);
     const uint8_t reason = result ? result->reason : static_cast<uint8_t>(login_fail_reason::none);
     game->m_login_result = {return_to, message,
-        (reason >= login_fail_reason::name_taken && reason <= login_fail_reason::server_error) ? reason : static_cast<uint8_t>(login_fail_reason::none)};
+        !reason_text(reason).empty() ? reason : static_cast<uint8_t>(login_fail_reason::none)};
     game->change_game_mode(GameMode::LogResMsg);
 }
 
@@ -196,8 +197,8 @@ void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
         break;
     }
 
-    if (const char* reason = reason_text(m_result.reason))
-        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, reason);
+    if (const std::string reason(reason_text(m_result.reason)); !reason.empty())
+        put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, reason.c_str());
 }
 
 void Overlay_LogResMsg::on_render()

@@ -1,3 +1,7 @@
+#pragma once
+
+#include <string_view>
+
 #define	UPDATE_SCREEN_ON_CONNECTING1	"Press ESC key during long time of no"
 #define	UPDATE_SCREEN_ON_CONNECTING2	"connection and return to the main menu."
 #define	UPDATE_SCREEN_ON_CONNECTING3	"  Connecting to server. Please wait..."
@@ -163,10 +167,9 @@
 #define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT50	"Please enter the E-Mail address."
 
 #define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT52	"The account has special characters."
-#define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT53	"Please enter a new password."
+#define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT53	"Use 1 to 10 letters and numbers."
 
-#define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT56	"The password has special characters."
-#define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT57	"Please enter a new password."
+#define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT56	"The password cannot be used."
 
 #define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT63	"Password and pass-confirm missmatch."
 #define	UPDATE_SCREEN_ON_CREATE_NEW_ACCOUNT64	"Please enter your password and pass-"
@@ -399,6 +402,9 @@
 #define	UPDATE_SCREEN_ON_LOG_MSG21	"Password changed succesfully."
 #define	UPDATE_SCREEN_ON_LOG_MSG22	"Cannot change password."
 
+// The new-password rule (credential_rules.h), as a reason line and in the forms that set a password.
+inline constexpr std::string_view new_password_rule_text = "Use 8 to 10 letters, digits, symbols or spaces.";
+
 // The reason line under a failed login-server reply, one per login_fail_reason (HH-0288, d-079).
 #define	UPDATE_SCREEN_ON_LOG_REASON_NAME_TAKEN	"That name is already taken."
 #define	UPDATE_SCREEN_ON_LOG_REASON_INVALID_NAME	"That name is not allowed."
@@ -442,8 +448,8 @@
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD3	"New-Pass"
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD4	"Pass-Confirm"
 
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD5	"Enter your new password. Password should"
-#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD6	"be at least 8 letters. The new password"
+#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD5	"Enter your new password: 8 to 10 letters,"
+#define	UPDATE_SCREEN_ON_CHANGE_PASSWORD6	"digits, symbols or spaces. The new password"
 #define	UPDATE_SCREEN_ON_CHANGE_PASSWORD7	"must be different with the previous one."
 
 

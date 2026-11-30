@@ -376,6 +376,7 @@ namespace login_fail_reason
 		wrong_password                          = 5,
 		passwords_differ                        = 6, // new password and its confirmation differ
 		server_error                            = 7, // database or hashing failure
+		invalid_password                        = 8, // a new password outside the rule (credential_rules.h)
 	};
 }
 

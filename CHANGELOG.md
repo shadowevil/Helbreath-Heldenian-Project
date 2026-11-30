@@ -617,3 +617,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: shop contents, day/night and weather, and chat handling moved out of game.cpp into their own files (HH-0352).
 - Client: map names are returned as text instead of written into a caller's buffer (HH-0373).
 - Client: level experience, BGM start, dialog texts, item-on-hand and aura checks moved out of game.cpp (HH-0348); chat_line is in hb::client (HH-0368).
+- Account and character names are 1-10 letters and digits and new passwords 8-10 printable ASCII characters, checked by one shared header on client and server; password boxes no longer filter text (HH-0365).

@@ -120,35 +120,6 @@ namespace CMisc
 		hb::shared::direction::ApplyOffset(dir, *pX, *pY);
 	}
 
-	static inline bool check_valid_name(char *str)
-	{
-		size_t len = strlen(str);
-		for(int i = 0; i < len; i++)
-		{
-			if ( (str[i] == ',')  || (str[i] == '=')  || (str[i] == ' ') ||
-				 (str[i] == '\n') || (str[i] == '\t') || /*(str[i] == '.') ||*/
-				 (str[i] == '\\') || (str[i] == '/')  || (str[i] == ':') ||
-				 (str[i] == '*')  || (str[i] == '?')  || (str[i] == '<') ||
-				 (str[i] == '>')  || (str[i] == '|')  || (str[i] == '"') ) return false;
-
-			if ((i <= len-2) && ((unsigned char)str[i] >= 128)) {
-				if (((unsigned char)str[i] == 164) && ((unsigned char)str[i+1] >= 161) &&
-					((unsigned char)str[i+1] <= 211)) {
-
-				}
-				else
-				if (((unsigned char)str[i] >= 176) && ((unsigned char)str[i] <= 200) &&
-					((unsigned char)str[i+1] >= 161) && ((unsigned char)str[i+1] <= 254)) {
-
-				}
-				else return false;
-				i++;
-			}
-		}
-
-		return true;
-	}
-
 	static inline void Temp()
 	{
 		FILE * src_file, * dest_file, * src_file_a, * src_file_b;

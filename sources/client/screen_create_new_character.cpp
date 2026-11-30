@@ -11,6 +11,7 @@
 #include "text_field_renderer.h"
 #include "global_def.h"
 #include "asio_socket.h"
+#include "credential_rules.h"
 #include "misc.h"
 #include "lan_eng.h"
 #include "game_fonts.h"
@@ -179,9 +180,9 @@ void Screen_CreateNewCharacter::on_initialize()
     const auto click_sound = [this] { audio_manager::get().play_game_sound(sound_type::effect, 14, 5); };
 
     auto* tb = m_controls.add<cc::textbox>(TXT_NAME, cc::rect{0, 0, 1, 1}, 11);
-    tb->set_character_filter(hb::client::character_name_allowed_chars);
+    tb->set_character_filter(hb::shared::credentials::name_chars);
     tb->set_validator([](const std::string& s) {
-        return !s.empty() && CMisc::check_valid_name(s.c_str());
+        return hb::shared::credentials::is_valid_new_name(s);
     });
     tb->set_render_handler([this](const cc::control& c) {
         auto& field = static_cast<const cc::text_input&>(c);
@@ -409,7 +410,7 @@ void Screen_CreateNewCharacter::submit_create_character()
     if (!tb) return;
 
     const std::string& name = tb->text();
-    if (!CMisc::check_valid_name(name.c_str())) return;
+    if (!hb::shared::credentials::is_valid_new_name(name)) return;
 
     m_game->m_new_char.player_name = name.c_str();
 
@@ -630,7 +631,7 @@ void Screen_CreateNewCharacter::render_help_text()
             lines = no_name_help;
         else if (m_iNewCharPoint > 0)
             lines = points_help;
-        else if (!CMisc::check_valid_name(name.c_str()))
+        else if (!hb::shared::credentials::is_valid_new_name(name))
             lines = bad_name_help;
         else
             lines = create_help;

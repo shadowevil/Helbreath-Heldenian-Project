@@ -19,6 +19,7 @@ using namespace std;
 #include "server_log_channels.h"
 #include "item/item_enums.h"
 #include "character_class.h"
+#include "credential_rules.h"
 #include "version.h"
 #include "refusal_log.h"
 #include "wire_text.h"
@@ -138,20 +139,6 @@ LoginServer::~LoginServer()
 
 }
 
-bool IsValidName(std::string_view str)
-{
-	for(size_t i = 0; i < str.size(); i++)
-	{
-		if ((str[i] == ',') || (str[i] == '=') || (str[i] == ' ') || (str[i] == '\n') ||
-			(str[i] == '\t') || (str[i] == '.') || (str[i] == '\\') || (str[i] == '/') ||
-			(str[i] == ':') || (str[i] == '*') || (str[i] == '?') || (str[i] == '<') ||
-			(str[i] == '>') || (str[i] == '|') || (str[i] == '"') || (str[i] == '`') ||
-			(str[i] == ';') || (str[i] == '=') || (str[i] == '@') || (str[i] == '[') ||
-			(str[i] == ']') || (str[i] == '^') || (str[i] == '_') || (str[i] == '\''))
-			return false;
-	}
-	return true;
-}
 /// <summary>The player database when the account is in it; nullptr otherwise.</summary>
 hb::server::db::player_db* OpenAccountDatabaseIfExists(std::string_view account_name)
 {
@@ -399,31 +386,32 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 		{
 			hb::logger::warn<hb::log_channel::security>(
 				"Invalid creation stats from account '{}': total={} expected={} stats=({},{},{},{},{},{})",
-				acc, total, expected_total, (int)str, (int)vit, (int)dex, (int)intl, (int)mag, (int)chr);
+				hb::server::escape_log_text(acc), total, expected_total, (int)str, (int)vit, (int)dex, (int)intl, (int)mag, (int)chr);
 			send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_stats, h);
 			return;
 		}
 	}
 
-	hb::logger::log("Request create new Character: {}", name);
-
-	// Before any database call. IsValidName accepts an empty name
-	if (name.empty() || !hb::server::fits_field(name, hb::shared::limits::CharNameLen) || !IsValidName(name))
+	// Before any database call
+	if (!hb::shared::credentials::is_valid_new_name(name))
 	{
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_name, h);
 		return;
 	}
 
+	hb::logger::log("Request create new Character: {}", hb::server::escape_log_text(name));
+
+	// One reply for every login failure, so it does not tell an unknown account from a wrong password
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
-	if (status != LogIn::Ok)
+	if (status != LogIn::Ok || chars.size() >= hb::shared::limits::MaxCharactersPerAccount)
+	{
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::none, h);
 		return;
-
-	if (chars.size() >= hb::shared::limits::MaxCharactersPerAccount)
-		return;
+	}
 
 	if (character_name_exists_globally(name)) {
-		hb::logger::log("Character name '{}' already exists globally", name);
+		hb::logger::log("Character name '{}' already exists globally", hb::server::escape_log_text(name));
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::name_taken, h);
 		return;
 	}
@@ -688,7 +676,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	const std::string acc = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
 
-	hb::logger::log("Request delete Character: {}", name);
+	hb::logger::log("Request delete Character: {}", hb::server::escape_log_text(name));
 
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
@@ -746,7 +734,7 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	const std::string new_pw(hb::server::wire_text(req->new_password));
 	const std::string new_pw_conf(hb::server::wire_text(req->new_password_confirm));
 
-	hb::logger::log("Request change password: {}", acc);
+	hb::logger::log("Request change password: {}", hb::server::escape_log_text(acc));
 
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
@@ -760,10 +748,9 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	// Empty, or full width with no NUL: no client sends it and no login would accept it
-	if (new_pw.empty() || !hb::server::fits_field(new_pw, hb::shared::limits::AccountPassLen))
+	if (!hb::shared::credentials::is_valid_new_password(new_pw))
 	{
-		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::none, h);
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::invalid_password, h);
 		return;
 	}
 
@@ -805,21 +792,28 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	const std::string password(hb::server::wire_text(req->password));
 	const std::string_view email_addr = hb::server::wire_text(req->email);
 
-	if (name.empty() || password.empty() || email_addr.empty())
+	if (!hb::shared::credentials::is_valid_new_name(name))
+	{
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::invalid_name, h);
 		return;
+	}
 
-	if (!hb::server::fits_field(name, hb::shared::limits::AccountNameLen)
-		|| !hb::server::fits_field(password, hb::shared::limits::AccountPassLen)
-		|| !hb::server::fits_field(email_addr, hb::shared::limits::AccountEmailLen))
+	if (!hb::shared::credentials::is_valid_new_password(password))
+	{
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::invalid_password, h);
 		return;
+	}
 
-	hb::logger::log("Request create new Account: {}", name);
-
-	if (!IsValidName(name) || !IsValidName(password))
+	if (email_addr.empty() || !hb::server::fits_field(email_addr, hb::shared::limits::AccountEmailLen))
+	{
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::none, h);
 		return;
+	}
+
+	hb::logger::log("Request create new Account: {}", hb::server::escape_log_text(name));
 
 	if (account_name_exists(name)) {
-		hb::logger::log("Account creation failed: '{}' already exists", name);
+		hb::logger::log("Account creation failed: '{}' already exists", hb::server::escape_log_text(name));
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::name_taken, h);
 		return;
 	}
@@ -1006,7 +1000,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	hb::logger::log("Request enter Game: {}", name);
+	hb::logger::log("Request enter Game: {}", hb::server::escape_log_text(name));
 
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, pass, chars);
@@ -1080,7 +1074,8 @@ void LoginServer::local_save_player_data(int h)
 	if (db == nullptr) return;
 
 	if (!save_character_snapshot(db, G_pGame->m_client_list[h])) {
-		hb::logger::error("save_character_snapshot failed: Account({}) Char({}) Error({})", G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_char_name, db->last_error());
+		hb::logger::error("save_character_snapshot failed: Account({}) Char({}) Error({})", hb::server::escape_log_text(client->m_account_name),
+			hb::server::escape_log_text(client->m_char_name), db->last_error());
 	}
 	if (G_pGame->m_client_list[h]->m_block_list_dirty) {
 		if (save_block_list(db, G_pGame->m_client_list[h]->m_account_name, G_pGame->m_client_list[h]->m_blocked_accounts_list)) {
