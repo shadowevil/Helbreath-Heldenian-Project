@@ -689,6 +689,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: party slots stay consistent on join, leave, dismiss and disconnect, a member cannot join a second party, and a waiting requester is freed when the target can no longer answer (HH-0429).
 - Client: the panel kit uses the new HD art (buttons, gauges, sliders, skill arrows), drawn nearest at every scale (HH-0497).
 - Server: login, takeover and session text is bounded, and the last raw string copies in the held files are gone (HH-0439).
-- Server: item, bank and fishing fixes: poison prefix and manufacture rules, every bank refusal answered, dropped rows logged, mining and fishing limited to the visible screen (HH-0445, HH-0450, HH-0494, HH-0495).
+- Server: item, bank and fishing fixes: poison prefix and manufacture rules, every bank refusal answered, dropped rows logged, mining limited to 2 tiles and fishing to the visible screen (HH-0445, HH-0450, HH-0494, HH-0495).
 - Server: account lookups tell a missing row from a database failure, and the login attempt limiter exists (nothing calls it yet) (HH-0372).
 - Server: the Linux shutdown guard keeps an ignored SIGHUP ignored (HH-0443).

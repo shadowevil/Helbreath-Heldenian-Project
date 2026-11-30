@@ -48,10 +48,10 @@ Ticket: *Server: an offered quest is accepted once, at the NPC.*
 `deplete_dest_type_item_use_effect` (`item_manager.cpp:3475-3505`) passes the client's dX,dY to `set_construction_kit` (`war_manager.cpp:533`), `set_occupy_flag` (2001) and `plant_seed_bag` (6190).
 Exploit: plant a war structure, a flag or a crop on any tile of the map; a Constructor builds beside the enemy strike point without going there. `set_occupy_flag` also never tests that the map is the battlefield (2009-2023). Not under the 100 ms pace.
 Related, U: `get_occupy_flag_handler` creates the flag by a Korean name (1904) and may find no item.
-Change: at most 2 tiles for seeds and kits, 1 for flags, map test for flags, the d-076 pace.
+Change: the tile is one the client can draw (14 columns, 11 rows), for seeds, kits and flags, as HH-0450: no original and no honest client limits it further, so the 2 and 1 tiles first proposed here are dropped. Map test for flags, the d-076 pace.
 Ticket: *Server: distance, map and pace tests for kit, flag and seed.*
 
 **A14 - Fishing and mining work at any distance. V; 2.20 same for mining (Game.cpp:11402)**
 Fishing: `item_manager.cpp:2317-2349` stores the aimed tile; `fishing_manager.cpp:178-195` measures the fish from that tile, never from the player. Mining: `action_handlers.cpp:515` calls `check_mining_action` (`mining_manager.cpp:120`) with the aimed tile even when reach zeroed the swing.
 Exploit: one safe spot, every fish and mineral of the map.
-Change: 1-2 tiles from the player, as the honest client does. Ticket: *Server: reach tests for fishing and mining.*
+Change: fishing reaches the tiles the client can draw (14 columns, 11 rows), as the honest client has no shorter limit; mining reaches what a critical hit with an axe does (2 tiles). Ticket: *Server: reach tests for fishing and mining.*
