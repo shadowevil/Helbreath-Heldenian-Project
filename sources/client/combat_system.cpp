@@ -93,11 +93,3 @@ int combat_system::get_weapon_skill_type() const
 	}
 	return 1; // Fishing
 }
-
-bool combat_system::can_super_attack() const
-{
-	if (!m_player) return false;
-	return m_player->m_super_attack_left > 0
-		&& m_player->m_super_attack_mode
-		&& m_player->m_skill_mastery[get_weapon_skill_type()] >= 100;
-}

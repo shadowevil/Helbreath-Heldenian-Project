@@ -682,3 +682,6 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: the config caches are sent only to a client that has logged in (HH-0440).
 - Client: item and hair colours the palette does not hold are drawn untinted instead of reading past it (HH-0458, first part).
 - Server: Ctrl-C, closing the window and SIGTERM/SIGHUP save and shut down cleanly (HH-0443); console, reload and set-admin leftovers of the long-function split (HH-0424).
+- Both: bows and spells share one range (12 columns, 9 rows up, 8 down), and a bow click beyond it walks nearer (HH-0463).
+- Both: melee reach comes from one shared table; the storm blade reaches 3 tiles on both sides (HH-0491).
+- Server: poison needs a landed, allowed hit (HH-0446).

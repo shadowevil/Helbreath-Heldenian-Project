@@ -19,6 +19,7 @@
 #include "../screen_on_game.h"
 #include "../teleport_manager.h"
 #include "game/action/action_def.h"
+#include "game/action/cast_range.h"
 #include "input.h"
 #include "reconcile.h"
 
@@ -247,7 +248,11 @@ static void execute_step(CGame* game, uint16_t /*action_type*/)
 	if (game->m_player->m_paralyze) return;
 	has_owner = game->m_map_data->get_owner(game->m_player->m_Controller.get_destination_x(), game->m_player->m_Controller.get_destination_y(), dest_name, &dest_owner_type, &dest_owner_status, &game->m_comm_object_id); // v1.4
 
-	if ((game->m_player->m_player_x == game->m_player->m_Controller.get_destination_x()) && (game->m_player->m_player_y == game->m_player->m_Controller.get_destination_y()))
+	// Tested before every step, so a bow's walk-in ends on the first tile that has its target in range
+	const bool bow_in_range = game->m_player->m_Controller.stops_in_cast_range()
+		&& in_cast_range(game->m_player->m_Controller.get_destination_x() - game->m_player->m_player_x,
+			game->m_player->m_Controller.get_destination_y() - game->m_player->m_player_y);
+	if (bow_in_range || ((game->m_player->m_player_x == game->m_player->m_Controller.get_destination_x()) && (game->m_player->m_player_y == game->m_player->m_Controller.get_destination_y())))
 	{
 		game->m_player->m_Controller.set_command(Type::stop);
 		direction pending_dir = game->m_player->m_Controller.get_pending_stop_dir();

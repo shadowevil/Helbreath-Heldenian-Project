@@ -19,6 +19,8 @@
 #include "shared_calculations.h"
 #include "balance_constants.h"
 #include "game/action/action_timing.h"
+#include "game/action/attack_reach.h"
+#include "game/action/cast_range.h"
 #include "action/action_pipeline.h"
 #include "action/health.h"
 #include "action/reactions.h"
@@ -1696,14 +1698,6 @@ namespace hb::server::combat
 		return client.m_item_list[slot]->m_id_num;
 	}
 
-	/// <summary>True for the big mobs and the gate, which the client lets any weapon swing at from 2 tiles.</summary>
-	/// <remarks>Mirrors client/action/intent_resolver.cpp is_large_target, which tests the NPC's owner type.</remarks>
-	bool is_large_target(short npc_type)
-	{
-		namespace owner = hb::shared::owner;
-		return npc_type == owner::Wyvern || npc_type == owner::FireWyvern || npc_type == owner::Abaddon
-			|| npc_type == owner::Gate;
-	}
 } // namespace hb::server::combat
 
 /// <summary>Replaces the player's attack type with one the server accepts for its weapon and mastery, falling back to a plain swing.</summary>
@@ -1800,27 +1794,19 @@ bool CombatManager::in_swing_reach(int client_h, short type, short dX, short dY,
 {
 	const CClient* client = m_game->m_client_list[client_h];
 	if (client == nullptr) return false;
-	if (type == 2 || type == 25) return true; // bow shots: no melee limit (HH-0267 M1 is separate)
-
-	int reach = 1;
-	switch (type)
+	int reach = attack_reach(type);
+	// The large target rule, keyed on the NPC on the target tile.
+	if (owner_type == hb::shared::owner_class::Npc && owner > 0 && owner < MaxNpcs && m_game->m_npc_list[owner] != nullptr)
 	{
-	case 30: reach = 5; break;
-	case 5:
-	case 22: reach = 4; break;
-	case 23: reach = 3; break;
-	case 24:
-	case 26:
-	case 27: reach = 2; break;
-	default: break;
-	}
-	// The client's 2-tile rule for big targets, keyed on the NPC on the target tile.
-	if (owner_type == hb::shared::owner_class::Npc && owner > 0 && owner < MaxNpcs && m_game->m_npc_list[owner] != nullptr
-		&& hb::server::combat::is_large_target(m_game->m_npc_list[owner]->m_type))
-	{
-		reach = std::max(reach, 2);
+		reach = reach_against(reach, m_game->m_npc_list[owner]->m_type);
 	}
 	return std::abs(client->m_x - dX) <= reach && std::abs(client->m_y - dY) <= reach;
+}
+
+bool CombatManager::in_shot_range(int client_h, int x, int y) const
+{
+	const CClient* client = m_game->m_client_list[client_h];
+	return client != nullptr && in_cast_range(x - client->m_x, y - client->m_y);
 }
 
 void CombatManager::check_fire_bluring(char map_index, int sX, int sY)

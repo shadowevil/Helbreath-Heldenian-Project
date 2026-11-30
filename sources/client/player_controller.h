@@ -14,11 +14,17 @@ public:
 	CPlayerController();
 	void reset();
 
-	void set_destination(short x, short y) { m_dest_x = x; m_dest_y = y; }
+	void set_destination(short x, short y) { m_dest_x = x; m_dest_y = y; m_stop_in_cast_range = false; }
 	void move_destination(short dx, short dy) { m_dest_x += dx; m_dest_y += dy; }
 	short get_destination_x() const { return m_dest_x; }
 	short get_destination_y() const { return m_dest_y; }
-	void clear_destination() { m_dest_x = 0; m_dest_y = 0; }
+	void clear_destination() { m_dest_x = 0; m_dest_y = 0; m_stop_in_cast_range = false; }
+
+	/// <summary>Walks to the tile only until it is in cast range: a bow's walk toward a target.</summary>
+	/// <tags>bow, destination, walk, cast range</tags>
+	/// <remarks>Any later set_destination is an ordinary walk again.</remarks>
+	void set_destination_in_cast_range(short x, short y) { set_destination(x, y); m_stop_in_cast_range = true; }
+	bool stops_in_cast_range() const { return m_stop_in_cast_range; }
 
 	char get_command() const { return m_command; }
 	void set_command(char cmd) { m_command = cmd; }
@@ -61,6 +67,7 @@ public:
 private:
 	short m_dest_x;
 	short m_dest_y;
+	bool m_stop_in_cast_range = false;
 
 	char m_command;
 

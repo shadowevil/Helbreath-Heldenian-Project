@@ -44,8 +44,12 @@ public:
 	void check_attack_type(int client_h, short * spType);
 	/// <summary>Returns true when the player can land a swing of this attack type from its tile on (dX, dY), which the given owner occupies.</summary>
 	/// <tags>swing, reach, attack type</tags>
-	/// <remarks>Bow shots (types 2 and 25) are not limited here. The reach per attack type is as the server had it, a superset of the client's in_reach: the StormBringer's normal swing (type 5) 4 (the client swings it from 3), its critical 5, fencing 4, long sword 3, axe, hammer and wand 2, the rest 1 (a plain swing with the StormBringer included, such as the forced dash swing). check_attack_type has already turned a type 5 without the StormBringer into a plain swing.</remarks>
+	/// <remarks>Melee only: a bow shot is limited by in_shot_range. The reach is the one the client swings from (game/action/attack_reach.h), for every type; a plain swing with the StormBringer, such as the forced dash swing, has the plain reach. check_attack_type has already turned a type 5 without the StormBringer into a plain swing.</remarks>
 	bool in_swing_reach(int client_h, short type, short dX, short dY, short owner, char owner_type) const;
+	/// <summary>Returns true when the player can shoot a bow at the tile (x, y): the cast range it shares with spells (game/action/cast_range.h).</summary>
+	/// <tags>bow, shot range, directional bow, cast range</tags>
+	/// <remarks>The client tests the same range from the same tile when it shoots (intent_resolver.cpp in_reach), so an honest shot is never refused: a shot is sent in the frame that tested it, and one sent from another tile than the server's is rejected before this test.</remarks>
+	bool in_shot_range(int client_h, int x, int y) const;
 	int  get_weapon_skill_type(int client_h);
 	int  get_combo_attack_bonus(int skill, int combo_count);
 

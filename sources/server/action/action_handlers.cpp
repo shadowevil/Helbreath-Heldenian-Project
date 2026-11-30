@@ -12,13 +12,13 @@
 #include "../magic_manager.h"
 #include "action_state.h"
 #include "game/action/action_def.h"
+#include "game/action/attack_reach.h"
 #include "magic_types.h"
 #include "action_pipeline.h"
 #include "../map.h"
 #include "net_messages.h"
 #include "../common_types.h"
 #include "../skill_manager.h"
-#include "../status_effect_manager.h"
 #include "../dynamic_object_manager.h"
 #include "../mining_manager.h"
 #include "../entity_manager.h"
@@ -330,6 +330,10 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 	game.m_client_list[client_h]->m_last_action_time = time;
 	// The swing rate is gated by the action pipeline's server-clock budget (action/action_pipeline.cpp).
 
+	// The tile the client aimed at: below, a target that has moved one tile takes the swing with it.
+	const short aim_x = dX;
+	const short aim_y = dY;
+
 	if ((target_object_id != 0) && (type != 2)) {
 		if (target_object_id < MaxClients) {
 			if (game.m_client_list[target_object_id] != 0) {
@@ -399,9 +403,12 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 	// Every swing is range-checked against the tile it lands on, a targeted NPC's included (HH-0270 C2: that case used
 	// to call check_fly_space_available, which tested the attacker's own tile and so never refused). Out of reach the
 	// swing still plays but does no damage (type 0), as in 2.20. Not logged: a target that stepped away trips it in
-	// honest play.
+	// honest play. A bow shot is tested on the tile the client aimed at (HH-0463), so a target that moved one tile past
+	// the range on the way is still hit.
 	game.m_map_list[game.m_client_list[client_h]->m_map_index]->get_owner(&owner, &owner_type, dX, dY);
-	if ((type != 0) && !game.m_combat_manager->in_swing_reach(client_h, type, dX, dY, owner, owner_type)) type = 0;
+	const bool in_reach = is_bow_shot(type) ? game.m_combat_manager->in_shot_range(client_h, aim_x, aim_y)
+		: game.m_combat_manager->in_swing_reach(client_h, type, dX, dY, owner, owner_type);
+	if (!in_reach) type = 0;
 
 	game.m_skill_manager->clear_skill_using_status(client_h);
 	game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(0, client_h, hb::shared::owner_class::Player, sX, sY);
@@ -417,56 +424,23 @@ int client_motion_attack_handler(CGame& game, int client_h, short sX, short sY, 
 			if ((game.m_client_list[client_h]->m_is_processing_allowed == false) && (game.m_client_list[client_h]->m_is_inside_warehouse == false)
 				&& (game.m_client_list[client_h]->m_is_inside_wizard_tower == false) && (game.m_client_list[client_h]->m_is_inside_own_town == false)) {
 
-				uint32_t type1 = 0, type2, value1, value2;
-				if (game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)] != -1) {
-					item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)];
-				}
-				else if (game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)] != -1) {
-					item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
-				}
-				else item_index = -1;
-
-				if (item_index != -1 && game.m_client_list[client_h]->m_item_list[item_index] != 0) {
-					if (game.m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type != static_cast<uint8_t>(hb::shared::item::AttributePrefixType::None)) {
-						type1 = static_cast<int>(game.m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_type);
-						value1 = game.m_client_list[client_h]->m_item_list[item_index]->m_instance.prefix_value;
-						type2 = static_cast<int>(game.m_client_list[client_h]->m_item_list[item_index]->m_instance.secondary_type);
-						value2 = game.m_client_list[client_h]->m_item_list[item_index]->m_instance.secondary_value;
-					}
-
-					if (type1 == 2) {
-						switch (owner_type) {
-						case hb::shared::owner_class::Player:
-							if (!game.m_client_list[owner]->m_is_poisoned && !game.m_combat_manager->check_resisting_poison_success(owner, owner_type))
-							{
-								game.m_client_list[owner]->m_is_poisoned = true;
-								game.m_client_list[owner]->m_poison_level = value1 * game.m_prefix_multiplier[2];
-								game.m_client_list[owner]->m_poison_time = time;
-								game.m_status_effect_manager->set_poison_flag(owner, owner_type, true);
-								game.send_notify_msg(0, owner, Notify::MagicEffectOn, hb::shared::magic::Poison, game.m_client_list[owner]->m_poison_level, 0, 0);
-							}
-							break;
-						case hb::shared::owner_class::Npc:
-							break;
-						}
-					}
-				}
-
 				item_index = game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)];
 				if (item_index != -1 && game.m_client_list[client_h]->m_item_list[item_index] != 0) {
-					if (game.m_client_list[client_h]->m_item_list[item_index]->m_id_num == 874) { // Directional bow
+					if ((game.m_client_list[client_h]->m_item_list[item_index]->m_id_num == 874) && is_bow_shot(type)) { // Directional bow
 						// As 3.82 (iClientMotion_Attack_Handler): the walk covers steps 1 to 11 along the aim line and, on a
 						// critical shot (type 20 and up), the four tiles beside each step (x +- 1, y +- 1). Those tiles are hit
 						// without using an arrow; the aim tile is hit once after the walk and uses the one arrow of the shot,
 						// normal or critical, at any distance. Unlike 3.82, each tile is hit once per shot: GetPoint2 repeats
 						// the overshoot tile past the aim point, and side tiles of neighbouring steps overlap the line. The
-						// shooter's own tile is never hit.
+						// shooter's own tile is never hit, nor is a walked tile out of the shot range. Only a bow shot walks: a
+						// plain swing (a forged type, or a dash) with this bow would hit the line without using an arrow.
 						constexpr int walk_steps = 11;
 						std::array<std::pair<int, int>, walk_steps * 5> walked{};
 						std::size_t walked_count = 0;
 						const auto walk = [&](int x, int y)
 						{
 							if (((x == dX) && (y == dY)) || ((x == sX) && (y == sY))) return;
+							if (!game.m_combat_manager->in_shot_range(client_h, x, y)) return;
 							const auto end = walked.begin() + walked_count;
 							if (std::find(walked.begin(), end, std::pair{x, y}) == end) walked[walked_count++] = {x, y};
 						};

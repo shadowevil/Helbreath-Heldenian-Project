@@ -23,10 +23,6 @@ public:
 	/// <tags>weapon skill, skill mastery</tags>
 	int get_weapon_skill_type() const;
 
-	/// <summary>True when super attack charges remain, the mode is on and the weapon skill is at 100 or more.</summary>
-	/// <tags>super attack, weapon skill</tags>
-	bool can_super_attack() const;
-
 private:
 	combat_system() = default;
 

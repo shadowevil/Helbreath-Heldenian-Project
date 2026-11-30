@@ -710,7 +710,12 @@ namespace hb::client
 							return;
 						}
 					}
-					game->m_player->m_Controller.set_destination(tile_x, tile_y);
+					// A bow's walk-in keeps its target while the button is still down on it, so a click that outlasts its
+					// first frame still stops at range
+					if (game->m_player->m_Controller.stops_in_cast_range() && (game->m_mcx != 0) && (game->m_mcy != 0))
+						game->m_player->m_Controller.set_destination_in_cast_range(game->m_mcx, game->m_mcy);
+					else
+						game->m_player->m_Controller.set_destination(tile_x, tile_y);
 					game->m_player->m_Controller.action().reset_retries();
 				}
 				else if (right_button != 0)

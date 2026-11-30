@@ -26,6 +26,7 @@
 #include "config_distribution.h"
 #include "teleport_handler.h"
 #include "net_constants.h"
+#include "game/action/cast_range.h"
 
 using namespace hb::shared::net;
 
@@ -397,9 +398,8 @@ bool MagicManager::player_magic_aim(player_cast_context& c)
 	int casterX = m_game->m_client_list[c.client_h]->m_x;
 	int casterY = m_game->m_client_list[c.client_h]->m_y;
 
-	// Y is asymmetric: CenterY = RangeY + 1, so the top extends 1 tile further than RangeY
-	c.dX = std::clamp(c.dX, casterX - MaxCastRangeX, casterX + MaxCastRangeX);
-	c.dY = std::clamp(c.dY, casterY - MaxCastRangeY - 1, casterY + MaxCastRangeY);
+	c.dX = hb::shared::action::clamp_cast_column(c.dX, casterX);
+	c.dY = hb::shared::action::clamp_cast_row(c.dY, casterY);
 
 	if (c.targetObjectID != 0)
 	{
@@ -435,8 +435,7 @@ bool MagicManager::player_magic_aim(player_cast_context& c)
 			int distX = abs(targetX - c.dX);
 			int distY = abs(targetY - c.dY);
 			if (distX <= MaxAutoAimRange && distY <= MaxAutoAimRange &&
-				abs(targetX - casterX) <= MaxCastRangeX &&
-				targetY >= casterY - MaxCastRangeY - 1 && targetY <= casterY + MaxCastRangeY)
+				hb::shared::action::in_cast_range(targetX - casterX, targetY - casterY))
 			{
 				c.dX = targetX;
 				c.dY = targetY;
