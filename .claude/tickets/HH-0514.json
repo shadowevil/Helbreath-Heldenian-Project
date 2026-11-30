@@ -1,0 +1,24 @@
+{
+  "id": "HH-0514",
+  "summary": "A crash between two players' saves can duplicate a traded item",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T19:23:44Z",
+  "updated": "2026-11-30T19:23:44Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0505"
+    ]
+  },
+  "body": "From the HH-0505 design (by reading, 2026-11-30): a crash between two players' saves, with no failed save at all, can duplicate or lose items: a trade is not saved for both sides at once, so one side's rows can be newer than the other's.\n\n**Done when:** the two sides of a trade are written in one transaction (or the reason it is not needed is recorded), compared with 2.20, built on both platforms, reviewed, tried with a killed server.\n"
+}
