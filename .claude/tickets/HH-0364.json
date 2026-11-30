@@ -1,0 +1,24 @@
+{
+  "id": "HH-0364",
+  "summary": "Login handlers read past 11-byte wire name buffers that have no NUL (some before authentication)",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T03:03:24Z",
+  "updated": "2026-11-30T03:03:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0359"
+    ]
+  },
+  "body": "request_login, response_character, delete_character and change_password copy 11 wire bytes into 11-byte buffers. A field without a NUL stays unterminated, and strlen, std::string and the log lines read past it, partly before authentication.\n\n**Done when:** every login-server handler builds its text from the wire field's own length (bounded at the field size), the other fixed wire text fields are checked for the same fault, both platforms build, Opus review, and a live login, create, delete and password change pass.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n"
+}

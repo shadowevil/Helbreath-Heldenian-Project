@@ -1,7 +1,7 @@
 {
   "id": "HH-0362",
   "summary": "Server logs: unknown-message warning names no sender and prints raw bytes; Aresden tower kill logged as Elvine",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T02:31:10Z",
-  "updated": "2026-11-30T02:31:22Z",
+  "updated": "2026-11-30T03:02:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0338"
     ]
   },
-  "body": "Read from code in the HH-0338 review, not seen live. (1) game.cpp's unknown-message default logs \"(no player)\" even when the player exists, so the security log never identifies the sender. (2) It then logs m_msg_buffer, raw client-supplied bytes, as text. (3) entity_manager.cpp on_entity_killed logs \"Elvine tower destroyed\" for Aresden towers too.\n\n**Done when:** the warning names character and IP when known, no raw client bytes are logged as text, and each tower kill logs its own side.\n\nSource: HH-0338 review, 2026-11-29.\n"
+  "body": "Read from code in the HH-0338 review, not seen live. (1) game.cpp's unknown-message default logs \"(no player)\" even when the player exists, so the security log never identifies the sender. (2) It then logs m_msg_buffer, raw client-supplied bytes, as text. (3) entity_manager.cpp on_entity_killed logs \"Elvine tower destroyed\" for Aresden towers too.\n\n**Done when:** the warning names character and IP when known, no raw client bytes are logged as text, and each tower kill logs its own side.\n\nSource: HH-0338 review, 2026-11-29.\n\n**2026-11-29 (server editor, bak 6ca6d805):** the unknown-message warning logs IP and character name (escaped) on the security channel at warn, and the m_msg_buffer line is gone. The player always exists there (msg_process drops the message earlier otherwise). Each tower kill logs its own side and that side's remaining count; a tower of neither side (not decremented) no longer logs. Not seen live.\n"
 }
