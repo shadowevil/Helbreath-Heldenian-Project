@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:52Z",
-  "updated": "2026-11-30T14:23:52Z",
+  "updated": "2026-11-30T18:29:24Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): caps ticket 2 (S11, S35, S28, S21). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): caps ticket 2 (S11, S35, S28, S21). Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T18:29:24Z",
+      "body": "From HH-0460 (base data C3): \"gender from the cache\" is left out of HH-0460 by the PM's decision and belongs with this one or later. The shop reads \"(M)\" and \"(W)\" inside the item name (c/dialog_box_shop.cpp:347,352 at b2ad1acd, 98 rows) instead of gender_requirement, which the item cache already has."
+    }
+  ]
 }
