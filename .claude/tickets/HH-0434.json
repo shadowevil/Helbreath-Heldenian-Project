@@ -1,0 +1,25 @@
+{
+  "id": "HH-0434",
+  "summary": "Cap and constant audit: values the client hard-codes that the server owns",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    12,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T13:05:19Z",
+  "updated": "2026-11-30T13:05:19Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0432"
+    ]
+  },
+  "body": "Part of HH-0432. Every cap, limit, cost, rate and table compiled into the client (or into shared code) that is gameplay data: where it is, where the server's value comes from, whether it can change on a running server, and the cache it should live in.\n\n**Done when:** the inventory and a design for one cached limits file that follows live changes are in .claude/design/plans/hh-0432-caps-cache.md.\n"
+}

@@ -14,6 +14,7 @@
 - d-094 A new password has at least 8 characters, at account creation too. Before changing password rules.
 - d-096 Server change (moving a character to another game server) is deleted. Before multi-server or teleport work.
 - d-097 Bank slots are uint16 on the wire, soft cap up to 2000, default 2.20's 120. Before changing the bank or its packets.
+- d-099 Server data the client needs is cached by id, not hard-coded or resent. Before adding a cap, a table or an item field to a packet.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -111,3 +112,13 @@
 - Quote: "that's fine to add" (answering the recommended limits: 10 failed logins per address, then one per 30 s; 5 account creations, then one per 10 min).
 - Decided: both limits are added with those values.
 - Recorded in: HH-0372.
+
+## d-099 Server-owned data reaches the client as cached data by id
+
+- Date: 2026-11-30.
+- Quotes: "Ideally any caps coming from the server should live as a cache lookup file for the client, this allows for mid-change instead of a hard coded value."; "The same goes for any general idea. Items, the only thing we should be sending is the dynamic data and an ID reference to the base. To which the base should be sent as cache upon login, and checked on enter world"
+- Decided:
+  - Caps the server owns reach the client as a cached lookup, so they can change on a running server.
+  - The same holds for base data: a packet carries an id and the dynamic data only.
+  - Base data is sent as a cache upon login and checked on enter world.
+- Recorded in: HH-0432.
