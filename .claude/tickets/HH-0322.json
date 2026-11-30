@@ -1,0 +1,24 @@
+{
+  "id": "HH-0322",
+  "summary": "Merged items leak: callers do not free an item that joined a stack",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:20:01Z",
+  "updated": "2026-11-30T00:20:01Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0317"
+    ]
+  },
+  "body": "When an obtained item merges into an existing stack, several callers never delete the merged CItem: both crafting handlers, pickup, ItemManager::add_item, and several in server game.cpp (found during HH-0317, 2026-11-29). No item is duplicated or lost; memory leaks per merge.\n\n**Done when:** every add_client_item_list caller frees the item when it merged (or the function takes ownership via unique_ptr), checked by code review.\n\nSource: HH-0317 editor report, 2026-11-29.\n"
+}
