@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:13Z",
-  "updated": "2026-11-30T07:10:49Z",
+  "updated": "2026-11-30T07:41:59Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "dbbb55fc"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0333"
     ]
   },
-  "body": "HH-0333 waves S23-S31 (server game.cpp, d-090; folded d-091/d-092 work per the table): util, event broadcast, npc, player stats, admin, progression, config distribution, persistence, teleport; over 9 files each: split by function subset or a justified Mode 2.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Added, 2026-11-29 (HH-0353 review):** missing direct includes: notice_manager.cpp <cstdio>, time_utils.h; map_data_compose.cpp object_id_range.h; player_session.cpp string_compat.h; special_event.cpp action_id.h, time_utils.h; map_data_compose.h appearance.h. The position and move-location tables are writable globals; make them constexpr or static.\n\n**Added, 2026-11-30 (HH-0354):** entity_manager.cpp:1056 (PollAllSockets) holds a block-scope extern that GCC would rebind if it moved into a namespace. The include pass of this ticket's list is done in bd33bb8c; the writable tables are not.\n"
+  "body": "HH-0333 waves S23-S31 (server game.cpp, d-090; folded d-091/d-092 work per the table): util, event broadcast, npc, player stats, admin, progression, config distribution, persistence, teleport; over 9 files each: split by function subset or a justified Mode 2.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Added, 2026-11-29 (HH-0353 review):** missing direct includes: notice_manager.cpp <cstdio>, time_utils.h; map_data_compose.cpp object_id_range.h; player_session.cpp string_compat.h; special_event.cpp action_id.h, time_utils.h; map_data_compose.h appearance.h. The position and move-location tables are writable globals; make them constexpr or static.\n\n**Added, 2026-11-30 (HH-0354):** entity_manager.cpp:1056 (PollAllSockets) holds a block-scope extern that GCC would rebind if it moved into a namespace. The include pass of this ticket's list is done in bd33bb8c; the writable tables are not.\n\n**Committed, 2026-11-30 (pm):** dbbb55fc: S23-S26. Opus review PASS (25 of 25 bodies equal HEAD, every caller counted). Windows and Linux server Debug built by the editor with no source changed. Live checks not run. For the next part: game.cpp:3391 orphaned comment of send_dynamic_object_event goes to entity_stream.h as a <summary>; stale comments entity_stream.h:6, entity_manager.h:214; dead m_entity_manager null guards entity_manager.cpp:3859 and 3944; get_level_exp was left on CGame; restore_player_characteristics begins with an unconditional return, as before.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-11-30T07:38:12Z",
+      "body": "S23-S26 moved out of server game.cpp (uncommitted). bak ids: S23 b7a8f6d9, S24 8ad2b77d, S25 e3584774, S26 fec8194c. Scripted proof (proof3.py S23 S24 S25 S26) passed; Windows Debug and Linux Debug server builds verified, sources unchanged during both."
+    }
+  ]
 }
