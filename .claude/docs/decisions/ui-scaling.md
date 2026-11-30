@@ -7,6 +7,7 @@
 - d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-105 Panel kit and action bar art: nearest at every scale, UI AA on the seams. Before changing UI sampling.
 - d-107 Two text weights: the fake bold is semi-bold, bold is real bold. Before changing a text weight.
+- d-108 Regular Tahoma everywhere except the gauges. Before changing a text weight.
 
 ## d-050 Bold UI Tahoma, smooth scaling for UI and screen
 
@@ -31,4 +32,11 @@
 - Date: 2026-11-30.
 - Quote: "We want fake bold to be semi-bold while bold being real bold" (after the 1.8x look: "how come we aren't using the semi-fake bold as before? Seems all UI text is now using tahoma bold").
 - Decided: the fake bold reads as a semi-bold; text that is bold uses a real bold face. Amends d-050. Confirmed by the user ("Correct"): the HP/MP/SP numbers stay real bold and the top bar stays thin. Weight: "If bold is 2x the original then semi-bold should be 1.5x original". "Essentially the middle of both comparison wise": the midpoint between the regular and the bold stroke. On the overlay mockup: "We can go with your recommended - but I would also say that the character spacing also needs to adjust when using the semi-bold otherwise letters bleed together slightly": the fake bold's copy is moved by the midpoint snapped to a whole screen pixel (1 px at 1.8x), and the letter spacing grows with it. "Semi-bold with +1 pixel is perfect." (1.8x: copy and spacing one screen pixel each).
+- Recorded in: HH-0521.
+
+## d-108 Regular Tahoma everywhere except the gauges
+
+- Date: 2026-11-30.
+- Quote: "But also, do me a favor lets move back to using just regular tahoma all over except the gauges".
+- Decided: Tahoma text is drawn in the regular face without a fake bold; the HP/MP/SP gauge numbers keep real bold. Supersedes d-050's fake bold; d-107 stays as the definition of the weights.
 - Recorded in: HH-0521.
