@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-29T22:55:41Z",
-  "updated": "2026-11-30T00:49:38Z",
+  "updated": "2026-11-30T01:00:21Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "4221f9b6"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0308"
     ]
   },
-  "body": "Non-custom armour upgraded with the Merien stone gets +15% max durability per level in-session (item_manager.cpp ~5718-5727, ~5796-5803), but the character item loaders rebuild max durability from the item config, so the bonus is lost on relog. 3.82 re-applies a bonus on load (game382.cpp:6681-6711), but once regardless of upgrade level and with the custom/non-custom rates reversed relative to its own upgrade code. Decide the rule (store the max like custom items do, or recompute per level), then implement it.\n\n**Done when:** an upgraded item keeps the max durability it had before a relog, checked live at upgrade levels 1 and 2.\n\nSource: HH-0308 review, 2026-11-29.\n\n2026-11-29 (server-editor): load path now re-applies the Merien bonus. sources/server/game.cpp restore_merien_upgrade_durability (called from restore_loaded_item_durability, non-custom branch). Formula both paths: per level, d = (short)(d + 0.15f*d) compounding from config max; in-session at item_manager.cpp:5732-5746 (shield) and :5808-5821 (armor). Level = enchant_bonus; applies to shields (LeftHand) and armor only, the routes where Merien raises durability. Custom items unchanged. Caveat: armor/shields with enchant_bonus from crafting or the tester command (not Merien) also get the bonus on load. Both builds clean. Not tested in-game.\n"
+  "body": "Non-custom armour upgraded with the Merien stone gets +15% max durability per level in-session (item_manager.cpp ~5718-5727, ~5796-5803), but the character item loaders rebuild max durability from the item config, so the bonus is lost on relog. 3.82 re-applies a bonus on load (game382.cpp:6681-6711), but once regardless of upgrade level and with the custom/non-custom rates reversed relative to its own upgrade code. Decide the rule (store the max like custom items do, or recompute per level), then implement it.\n\n**Done when:** an upgraded item keeps the max durability it had before a relog, checked live at upgrade levels 1 and 2.\n\nSource: HH-0308 review, 2026-11-29.\n\n2026-11-29 (server-editor): load path now re-applies the Merien bonus. sources/server/game.cpp restore_merien_upgrade_durability (called from restore_loaded_item_durability, non-custom branch). Formula both paths: per level, d = (short)(d + 0.15f*d) compounding from config max; in-session at item_manager.cpp:5732-5746 (shield) and :5808-5821 (armor). Level = enchant_bonus; applies to shields (LeftHand) and armor only, the routes where Merien raises durability. Custom items unchanged. Caveat: armor/shields with enchant_bonus from crafting or the tester command (not Merien) also get the bonus on load. Both builds clean. Not tested in-game.\n\n2026-11-29 review fixes (server-editor): load order is now config max -> adjust_rare_item_value (prefix) -> Merien steps (game.cpp restore_merien_upgrade_durability, called after adjust_rare_item_value for inventory and bank). Level capped at ItemManager::merien_max_level (10); each step d=(short)(d+0.15f*d), clamped to 32767; special_effect_value1 = final max. New shared predicates ItemManager::is_merien_upgradable / merien_durability_route (item_manager.cpp, before request_item_upgrade_handler) hold the Strong-prefix, shield 620 and armor id refusals, and the upgrade handler's case 5 and 6 now call is_merien_upgradable. Windows and Linux builds clean. Not tested in game.\n\n**Committed, 2026-11-28 (pm):** 4221f9b6. Review PASS (two rounds): load order config, prefix, Merien steps at inventory and bank; one is_merien_upgradable predicate shared with the upgrade; level capped at merien_max_level, overflow clamped. Live check pending.\n"
 }
