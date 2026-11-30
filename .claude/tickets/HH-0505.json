@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-11-30T17:43:02Z",
+  "updated": "2026-11-30T17:57:23Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0503"
     ]
   },
-  "body": "From the HH-0503 work (by reading, 2026-11-30): HH-0503 covers a takeover only. On an ordinary disconnect or timeout whose save fails, delete_client still discards the session and the next login loads the older rows; anything traded away since the last save comes back.\n\n**Design needed:** keep the character's data and retry, or block its login until a save succeeds (bounded, and stated what happens at shutdown).\n\n**Done when:** the design is recorded, a failed save at disconnect cannot load older rows silently, built on both platforms, reviewed, tried with a forced save failure.\n"
+  "body": "From the HH-0503 work (by reading, 2026-11-30): HH-0503 covers a takeover only. On an ordinary disconnect or timeout whose save fails, delete_client still discards the session and the next login loads the older rows; anything traded away since the last save comes back.\n\n**Design needed:** keep the character's data and retry, or block its login until a save succeeds (bounded, and stated what happens at shutdown).\n\n**Done when:** the design is recorded, a failed save at disconnect cannot load older rows silently, built on both platforms, reviewed, tried with a forced save failure.\n\n**From the HH-0503 review, 2026-11-30 (by reading):** delete_client saves again after relocating; if only that save fails, a dead player stays stored with 30 HP at the place of death (escapes jail or lock), or inside a fight zone. save_all_players counts a failed save as saved. msg_dispatch.cpp:61 ignores the result. A failed block-list save still returns true.\n"
 }
