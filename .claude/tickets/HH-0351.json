@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T01:57:10Z",
-  "updated": "2026-11-30T01:57:10Z",
+  "updated": "2026-11-30T06:52:39Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0333"
     ]
   },
-  "body": "HH-0333 waves C25-C34 (client game.cpp, d-090; folded d-091/d-092 work per the table): event list, top msg, npc config, map names, ui kit, magic, crusade, entity updates, items (client_items companion), motion; over 9 files each: split by function subset or a justified Mode 2.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n"
+  "body": "HH-0333 waves C25-C34 (client game.cpp, d-090; folded d-091/d-092 work per the table): event list, top msg, npc config, map names, ui kit, magic, crusade, entity updates, items (client_items companion), motion; over 9 files each: split by function subset or a justified Mode 2.\n\nWave table: .claude/design/plans/hh-0333-game-catchall/5-wave-plan-hh-0333-with-d-091-and-d-092-work-folded-in.md; per-function targets: .claude/design/plans/hh-0333-game-catchall.md index. One wave per Mode 1 cycle (bak guard, move, no logic change checked with git diff, both platforms built, review). Rulings borderline in the plan's \"Needs ruling\" list are not part of this ticket.\n\n**Done when:** every function of these waves lives in its target subsystem files, CGame and game.cpp no longer hold them, both platforms build, reviewed.\n\nSource: HH-0333 inventory, 2026-11-29.\n\n**Added, 2026-11-30 (HH-0350):** ensure_{item,magic,skill,npc}_configs_loaded (14 caller files) and the set_pending_login_packet template (4 caller files) are one-line forwards left on CGame; cut the callers over and delete them (d-049). game.h then drops config_sync.h and login_session.h. Also stale header comments in intent_resolver.h and reconcile.h, and includes game.cpp no longer needs. Faults seen, not moved: process_left_click calls get_owner before the on-target check; point_command_handler dereferences m_item_list[m_point_command_type] unchecked; cache_process_color_palette has an unused lastEntryId.\n"
 }
