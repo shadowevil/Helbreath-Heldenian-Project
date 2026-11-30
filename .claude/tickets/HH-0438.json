@@ -1,7 +1,7 @@
 {
   "id": "HH-0438",
   "summary": "The aura renderer reads the height table unbounded",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,14 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-11-30T13:16:00Z",
-  "updated": "2026-11-30T13:16:00Z",
+  "updated": "2026-11-30T13:52:09Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "89dd26c7"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0417"
     ]
   },
-  "body": "aura_renderer.cpp:24, 27 and 51 read attacker_height without a bound (confirmed in review, not reached by the seed; a row above 91 or a bad player type off the wire would).\n\n**Done when:** it shares body_height, built on both platforms, reviewed.\n"
+  "body": "aura_renderer.cpp:24, 27 and 51 read attacker_height without a bound (confirmed in review, not reached by the seed; a row above 91 or a bad player type off the wire would).\n\n**Done when:** it shares body_height, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 89dd26c7. Review PASS. Windows Debug and Release on the live tree and Linux Debug on an isolated snapshot by the editor; clean build and live checks pending. The header's Client.vcxproj lines come with HH-0410 part 2.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T13:50:47Z",
+      "body": "Fixed (bak 6c0be8d0), for review: body_height moved from effect_add.cpp to the new effect_body_height.h (entity_visual) and used by the three reads in aura_renderer.cpp; the three reads in effect_add.cpp use it too. Client.vcxproj and its filters do not list the new header yet (outside the write area). Windows Debug and Release, and Linux Debug on an isolated snapshot, exit 0. Not seen live."
+    }
+  ]
 }
