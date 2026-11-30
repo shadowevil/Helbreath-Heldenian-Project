@@ -64,7 +64,7 @@ B with action 1, at `AccountLogIn`, so all five requests spend one allowance:
 - Values: 10 failures, then one per 30 seconds. That leaves about 2,900 guesses a day per address (derived: 86400 / 30 + 10) and lets a player mistype ten times in a row. As constants, not config keys, until an operator needs them.
 - Only a wrong account or password spends it. A database failure must not: `AccountLogIn` returns NoAcc for one, so it needs a result of its own first.
 - The reason byte above, in the same change, so a refused player is told to wait.
-- `create_new_account`: an allowance of its own per address, spent by accounts created and by `name_taken` answers (proposed 5, then one per 10 minutes).
+- `create_new_account`: an allowance of its own per address, spent by accounts created (5, then one per 10 minutes). A `name_taken` answer spends a second one with the login values (10, then one per 30 seconds), so a player trying names loses no creation and probing still stops (PM, HH-0372 layer 3 review). Out of either, creation is refused.
 - The log caps, whatever else is chosen. They need no decision and can go first.
 - E later, only if spread guessing is ever seen. C never.
 

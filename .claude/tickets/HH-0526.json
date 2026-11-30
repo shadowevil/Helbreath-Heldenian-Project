@@ -1,7 +1,7 @@
 {
   "id": "HH-0526",
   "summary": "Every attack ends the attacker's invisibility",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:45:59Z",
-  "updated": "2026-11-30T21:40:19Z",
+  "updated": "2026-11-30T21:42:10Z",
   "links": {
     "commits": [],
     "files": [],

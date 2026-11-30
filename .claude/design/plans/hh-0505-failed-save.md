@@ -36,7 +36,7 @@ _Proposal 4, 2026-11-30 (server editor), after three design reviews. Everything 
 **4. One blocked set, mirrored to a file.** The gate reads one in-memory set of accounts (account, character, level, time of the last good save, kind), loaded from the file at boot. Parked objects are only retry data.
 
 **5. Gates.**
-- *Down* (or closed, section 7): `request_enter_game`, create, delete and change password, before any query. `request_init_player_handler` again, since an entry record lives 60 s.
+- *Down* (or closed, section 7): `request_enter_game`, create, delete and change password, before any query. The writes (create account, create and delete character, change password) are refused from the *first* failed probe and report their own outcome to section 2; the entry from the second. `request_init_player_handler` again, since an entry record lives 60 s.
 - *Blocked*: after the password check (an unauthenticated peer learns nothing), before any takeover; after the takeover loop in `request_init_player_handler` (the takeover can park); and in `load_player_data_from_db` as the last line.
 
 **6. Retry, two queues.** Database kind: one session every 5 s in rotation; a success drains up to 20 a second until the first failure. Own data: one session a minute in rotation, whenever no database retry is due at that moment (a database session that stays bad is due only every 5 s, so it never starves this queue). A retry that fails with the other kind moves the session to the other queue. No backoff and no retry command.
@@ -52,7 +52,7 @@ _Proposal 4, 2026-11-30 (server editor), after three design reviews. Everything 
 
 **Log:** error on going down (with the database's message and code) and when it ends with the duration; error on each park; warn per retry through the limiter; success with the time parked; error every 10 min while anything is parked; refused entries on the security channel through the limiter.
 
-`msg_dispatch.cpp:61` needs no change: its session usually stays, and a session that stays loses nothing. **Not covered:** a crash between two players' saves with no failed save (ticketed).
+`msg_dispatch.cpp:61` needs no change: its session usually stays, and its data is in memory for the next save. **Not covered:** a failed save of a session that stays online writes no block, so a crash before its next good save loads its older rows (HH-0528, accepted limit); a crash between two players' saves with no failed save (ticketed).
 
 ## Files
 
