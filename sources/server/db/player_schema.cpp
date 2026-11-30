@@ -11,13 +11,14 @@
 
 #include <exception>
 #include <string>
+#include <utility>
 
 namespace hb::server::db
 {
 	namespace
 	{
 		// The collation alias of every account and character name column.
-		constexpr const char* name_collation = "nocase";
+		const std::string name_collation = "nocase";
 
 		/// <summary>Adds the v6 item columns shared by character_items and character_bank_items, after character_name and slot.</summary>
 		void item_columns(table_builder& t)
@@ -42,11 +43,11 @@ namespace hb::server::db
 		}
 
 		/// <summary>Starts a table keyed by (character_name, index) whose rows go with the character.</summary>
-		table_builder character_child(const char* table, const char* index_column)
+		table_builder character_child(std::string table, std::string index_column)
 		{
-			table_builder t{std::string(table)};
+			table_builder t{std::move(table)};
 			t.text("character_name").key().collate(name_collation);
-			t.integer(index_column).key();
+			t.integer(std::move(index_column)).key();
 			t.references("character_name", "characters", "character_name", schemata::ReferentialAction::cascade);
 			return t;
 		}

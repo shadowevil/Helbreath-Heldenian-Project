@@ -1,8 +1,9 @@
 #include "player_store.h"
 
-#include <cstdio>
-#include <cstring>
+#include <span>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -10,54 +11,55 @@
 #include "net_constants.h"
 #include "log.h"
 #include "../time_utils.h"
+#include "text_copy.h"
 
 // Every account, character and block list lives in player.db (HH-0146), on database_set's player connection
 // (db/player_database.h); names are matched without case, as player_schema.cpp declares them.
 using namespace hb::server::db;
 
-namespace
+namespace hb::server::db::player_store_detail
 {
-	bool PrepareAndBindText(player_stmt& stmt, int idx, const char* value)
+	/// <summary>Binds one text parameter; true when the bind succeeded.</summary>
+	bool bind_text_ok(player_stmt& stmt, int index, std::string_view value)
 	{
-		return stmt.bind_text(idx, value) == player_ok;
+		return stmt.bind_text(index, value) == player_ok;
 	}
 
-	/// <summary>Returns true when the query, given one text parameter, returns a row; the first column is copied to out when given.</summary>
-	bool QueryOneText(const char* sql, const char* value, char* out = nullptr, size_t outSize = 0)
+	/// <summary>Runs the query with one text parameter and returns the first column of its first row.</summary>
+	/// <returns>Nullopt when the value is empty, the query fails or no row matches.</returns>
+	std::optional<std::string> query_one_text(std::string_view sql, std::string_view value)
 	{
-		hb::server::db::player_db* db = open_player_database();
-		if (db == nullptr || value == nullptr || value[0] == '\0')
+		player_db* db = open_player_database();
+		if (db == nullptr || value.empty())
 		{
-			return false;
+			return std::nullopt;
 		}
 		auto stmt = db->prepare(sql);
 		if (!stmt)
 		{
 			hb::logger::error("SQLite: prepare failed: {}", db->last_error());
-			return false;
+			return std::nullopt;
 		}
-		bool found = false;
-		if (PrepareAndBindText(*stmt, 1, value) && stmt->step() == player_row)
+		std::optional<std::string> found;
+		if (bind_text_ok(*stmt, 1, value) && stmt->step() == player_row)
 		{
-			found = true;
-			if (out != nullptr)
-			{
-				player_copy_text(*stmt, 0, out, outSize);
-			}
+			found = std::string(stmt->column_string(0));
 		}
 		stmt.reset();
 		return found;
 	}
-} // end anonymous namespace
+}
 
-bool load_account_record(hb::server::db::player_db* db, const char* account_name, account_record& outData)
+using namespace hb::server::db::player_store_detail;
+
+bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData)
 {
-	if (db == nullptr || account_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT account_name, password_hash, password_salt, email, created_at, password_changed_at, last_ip "
 		"FROM accounts WHERE account_name = ? COLLATE NOCASE;";
 
@@ -67,18 +69,18 @@ bool load_account_record(hb::server::db::player_db* db, const char* account_name
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, account_name);
+	bind_text_ok(*stmt, 1, account_name);
 	bool ok = false;
 	if (stmt->step() == player_row)
 	{
-		std::memset(&outData, 0, sizeof(outData));
-		player_copy_text(*stmt, 0, outData.name, sizeof(outData.name));
-		player_copy_text(*stmt, 1, outData.password_hash, sizeof(outData.password_hash));
-		player_copy_text(*stmt, 2, outData.password_salt, sizeof(outData.password_salt));
-		player_copy_text(*stmt, 3, outData.email, sizeof(outData.email));
-		player_copy_text(*stmt, 4, outData.created_at, sizeof(outData.created_at));
-		player_copy_text(*stmt, 5, outData.password_changed_at, sizeof(outData.password_changed_at));
-		player_copy_text(*stmt, 6, outData.last_ip, sizeof(outData.last_ip));
+		outData = {};
+		copy_text(outData.name, stmt->column_string(0));
+		copy_text(outData.password_hash, stmt->column_string(1));
+		copy_text(outData.password_salt, stmt->column_string(2));
+		copy_text(outData.email, stmt->column_string(3));
+		copy_text(outData.created_at, stmt->column_string(4));
+		copy_text(outData.password_changed_at, stmt->column_string(5));
+		copy_text(outData.last_ip, stmt->column_string(6));
 		ok = true;
 	}
 
@@ -86,19 +88,16 @@ bool load_account_record(hb::server::db::player_db* db, const char* account_name
 	return ok;
 }
 
-bool update_account_password(hb::server::db::player_db* db, const char* account_name, const char* passwordHash, const char* passwordSalt)
+bool update_account_password(hb::server::db::player_db* db, std::string_view account_name, std::string_view passwordHash, std::string_view passwordSalt)
 {
-	if (db == nullptr || account_name == nullptr || passwordHash == nullptr || passwordSalt == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	hb::time::local_time sysTime{};
-	sysTime = hb::time::local_time::now();
-	char timestamp[32] = {};
-	hb::time::format_timestamp(sysTime, timestamp, sizeof(timestamp));
+	const std::string timestamp = hb::time::format_timestamp(hb::time::local_time::now());
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"UPDATE accounts SET password_hash = ?, password_salt = ?, password_changed_at = ? WHERE account_name = ? COLLATE NOCASE;";
 
 	auto stmt = db->prepare(sql);
@@ -108,10 +107,10 @@ bool update_account_password(hb::server::db::player_db* db, const char* account_
 	}
 
 	bool ok = true;
-	ok &= PrepareAndBindText(*stmt, 1, passwordHash);
-	ok &= PrepareAndBindText(*stmt, 2, passwordSalt);
-	ok &= PrepareAndBindText(*stmt, 3, timestamp);
-	ok &= PrepareAndBindText(*stmt, 4, account_name);
+	ok &= bind_text_ok(*stmt, 1, passwordHash);
+	ok &= bind_text_ok(*stmt, 2, passwordSalt);
+	ok &= bind_text_ok(*stmt, 3, timestamp);
+	ok &= bind_text_ok(*stmt, 4, account_name);
 
 	if (ok)
 	{
@@ -122,14 +121,14 @@ bool update_account_password(hb::server::db::player_db* db, const char* account_
 	return ok;
 }
 
-bool list_character_summaries(hb::server::db::player_db* db, const char* account_name, std::vector<character_summary>& outChars)
+bool list_character_summaries(hb::server::db::player_db* db, std::string_view account_name, std::vector<character_summary>& outChars)
 {
-	if (db == nullptr || account_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT character_name, underwear_type, hair_color, hair_style, skin_color, gender, skin, level, exp, map_name "
 		"FROM characters WHERE account_name = ? COLLATE NOCASE ORDER BY character_name;";
 
@@ -139,12 +138,12 @@ bool list_character_summaries(hb::server::db::player_db* db, const char* account
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, account_name);
+	bind_text_ok(*stmt, 1, account_name);
 	outChars.clear();
 	while (stmt->step() == player_row)
 	{
 		character_summary row = {};
-		player_copy_text(*stmt, 0, row.character_name, sizeof(row.character_name));
+		copy_text(row.character_name, stmt->column_string(0));
 		row.appearance.underwear_type = static_cast<uint8_t>(stmt->column_int(1));
 		row.appearance.hair_color = static_cast<uint8_t>(stmt->column_int(2));
 		row.appearance.hair_style = static_cast<uint8_t>(stmt->column_int(3));
@@ -153,7 +152,7 @@ bool list_character_summaries(hb::server::db::player_db* db, const char* account
 		row.skin = static_cast<uint16_t>(stmt->column_int(6));
 		row.level = static_cast<uint16_t>(stmt->column_int(7));
 		row.exp = static_cast<uint32_t>(stmt->column_int(8));
-		player_copy_text(*stmt, 9, row.map_name, sizeof(row.map_name));
+		copy_text(row.map_name, stmt->column_string(9));
 		outChars.push_back(row);
 	}
 
@@ -161,14 +160,14 @@ bool list_character_summaries(hb::server::db::player_db* db, const char* account
 	return true;
 }
 
-bool load_character_state(hb::server::db::player_db* db, const char* character_name, character_state& outState)
+bool load_character_state(hb::server::db::player_db* db, std::string_view character_name, character_state& outState)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT account_name, character_name, profile, location, "
 		"map_name, map_x, map_y, hp, mp, sp, level, rating, str, intl, vit, dex, mag, chr, luck, exp, "
 		"lu_pool, enemy_kill_count, pk_count, reward_gold, downskill_index, id_num1, id_num2, id_num3, "
@@ -188,17 +187,17 @@ bool load_character_state(hb::server::db::player_db* db, const char* character_n
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	bind_text_ok(*stmt, 1, character_name);
 	bool ok = false;
 	if (stmt->step() == player_row)
 	{
-		std::memset(&outState, 0, sizeof(outState));
+		outState = {};
 		int col = 0;
-		player_copy_text(*stmt, col++, outState.account_name, sizeof(outState.account_name));
-		player_copy_text(*stmt, col++, outState.character_name, sizeof(outState.character_name));
-		player_copy_text(*stmt, col++, outState.profile, sizeof(outState.profile));
-		player_copy_text(*stmt, col++, outState.location, sizeof(outState.location));
-		player_copy_text(*stmt, col++, outState.map_name, sizeof(outState.map_name));
+		copy_text(outState.account_name, stmt->column_string(col++));
+		copy_text(outState.character_name, stmt->column_string(col++));
+		copy_text(outState.profile, stmt->column_string(col++));
+		copy_text(outState.location, stmt->column_string(col++));
+		copy_text(outState.map_name, stmt->column_string(col++));
 		outState.map_x = stmt->column_int(col++);
 		outState.map_y = stmt->column_int(col++);
 		outState.hp = stmt->column_int(col++);
@@ -245,7 +244,7 @@ bool load_character_state(hb::server::db::player_db* db, const char* character_n
 		outState.special_event_id = stmt->column_int(col++);
 		outState.super_attack_left = stmt->column_int(col++);
 		outState.special_ability_time = stmt->column_int(col++);
-		player_copy_text(*stmt, col++, outState.locked_map_name, sizeof(outState.locked_map_name));
+		copy_text(outState.locked_map_name, stmt->column_string(col++));
 		outState.locked_map_time = stmt->column_int(col++);
 		outState.crusade_job = stmt->column_int(col++);
 		outState.crusade_guid = static_cast<uint32_t>(stmt->column_int(col++));
@@ -264,14 +263,14 @@ bool load_character_state(hb::server::db::player_db* db, const char* character_n
 	return ok;
 }
 
-bool load_character_items(hb::server::db::player_db* db, const char* character_name, std::vector<item_row>& outItems)
+bool load_character_items(hb::server::db::player_db* db, std::string_view character_name, std::vector<item_row>& outItems)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2, "
 		"touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3, "
 		"cur_durability, custom_made, prefix_type, prefix_value, secondary_type, secondary_value, "
@@ -284,7 +283,7 @@ bool load_character_items(hb::server::db::player_db* db, const char* character_n
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -322,14 +321,14 @@ bool load_character_items(hb::server::db::player_db* db, const char* character_n
 	return step == player_done;
 }
 
-bool load_character_bank_items(hb::server::db::player_db* db, const char* character_name, std::vector<bank_item_row>& outItems)
+bool load_character_bank_items(hb::server::db::player_db* db, std::string_view character_name, std::vector<bank_item_row>& outItems)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2, "
 		"touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3, "
 		"cur_durability, custom_made, prefix_type, prefix_value, secondary_type, secondary_value, "
@@ -342,7 +341,7 @@ bool load_character_bank_items(hb::server::db::player_db* db, const char* charac
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -377,14 +376,14 @@ bool load_character_bank_items(hb::server::db::player_db* db, const char* charac
 	return step == player_done;
 }
 
-bool load_character_item_positions(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outPositionsX, std::vector<indexed_value>& outPositionsY)
+bool load_character_item_positions(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outPositionsX, std::vector<indexed_value>& outPositionsY)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT slot, pos_x, pos_y FROM character_item_positions WHERE character_name = ? COLLATE NOCASE ORDER BY slot;";
 
 	auto stmt = db->prepare(sql);
@@ -393,7 +392,7 @@ bool load_character_item_positions(hb::server::db::player_db* db, const char* ch
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -416,14 +415,14 @@ bool load_character_item_positions(hb::server::db::player_db* db, const char* ch
 	return step == player_done;
 }
 
-bool load_character_item_equips(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outEquips)
+bool load_character_item_equips(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outEquips)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT slot, is_equipped FROM character_item_equips WHERE character_name = ? COLLATE NOCASE ORDER BY slot;";
 
 	auto stmt = db->prepare(sql);
@@ -432,7 +431,7 @@ bool load_character_item_equips(hb::server::db::player_db* db, const char* chara
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -450,14 +449,14 @@ bool load_character_item_equips(hb::server::db::player_db* db, const char* chara
 	return step == player_done;
 }
 
-bool load_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery)
+bool load_character_magic_mastery(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outMastery)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT magic_index, mastery_value FROM character_magic_mastery WHERE character_name = ? COLLATE NOCASE ORDER BY magic_index;";
 
 	auto stmt = db->prepare(sql);
@@ -466,7 +465,7 @@ bool load_character_magic_mastery(hb::server::db::player_db* db, const char* cha
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -484,14 +483,14 @@ bool load_character_magic_mastery(hb::server::db::player_db* db, const char* cha
 	return step == player_done;
 }
 
-bool load_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery)
+bool load_character_skill_mastery(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outMastery)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT skill_index, mastery_value FROM character_skill_mastery WHERE character_name = ? COLLATE NOCASE ORDER BY skill_index;";
 
 	auto stmt = db->prepare(sql);
@@ -500,7 +499,7 @@ bool load_character_skill_mastery(hb::server::db::player_db* db, const char* cha
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -518,14 +517,14 @@ bool load_character_skill_mastery(hb::server::db::player_db* db, const char* cha
 	return step == player_done;
 }
 
-bool load_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outValues)
+bool load_character_skill_ssn(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outValues)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT skill_index, ssn_value FROM character_skill_ssn WHERE character_name = ? COLLATE NOCASE ORDER BY skill_index;";
 
 	auto stmt = db->prepare(sql);
@@ -534,7 +533,7 @@ bool load_character_skill_ssn(hb::server::db::player_db* db, const char* charact
 		return false;
 	}
 
-	if (!PrepareAndBindText(*stmt, 1, character_name))
+	if (!bind_text_ok(*stmt, 1, character_name))
 	{
 		return false;
 	}
@@ -552,21 +551,21 @@ bool load_character_skill_ssn(hb::server::db::player_db* db, const char* charact
 	return step == player_done;
 }
 
-bool load_equipped_item_appearances(hb::server::db::player_db* db, const char* character_name, std::vector<equipped_item>& outItems)
+bool load_equipped_item_appearances(hb::server::db::player_db* db, std::string_view character_name, std::vector<equipped_item>& outItems)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql = "SELECT item_id, item_color FROM character_items WHERE character_name = ? COLLATE NOCASE AND is_equipped = 1;";
+	constexpr std::string_view sql = "SELECT item_id, item_color FROM character_items WHERE character_name = ? COLLATE NOCASE AND is_equipped = 1;";
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 	{
 		return false;
 	}
 
-	PrepareAndBindText(*stmt, 1, character_name);
+	bind_text_ok(*stmt, 1, character_name);
 	outItems.clear();
 	while (stmt->step() == player_row)
 	{
@@ -587,12 +586,9 @@ bool insert_character_state(hb::server::db::player_db* db, const character_state
 		return false;
 	}
 
-	hb::time::local_time sysTime{};
-	sysTime = hb::time::local_time::now();
-	char timestamp[32] = {};
-	hb::time::format_timestamp(sysTime, timestamp, sizeof(timestamp));
+	const std::string timestamp = hb::time::format_timestamp(hb::time::local_time::now());
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO characters("
 		" account_name, character_name, created_at, profile, location, "
 		" map_name, map_x, map_y, hp, mp, sp, level, rating, str, intl, vit, dex, mag, chr, luck, exp, "
@@ -615,12 +611,12 @@ bool insert_character_state(hb::server::db::player_db* db, const character_state
 
 	int col = 1;
 	bool ok = true;
-	ok &= PrepareAndBindText(*stmt, col++, state.account_name);
-	ok &= PrepareAndBindText(*stmt, col++, state.character_name);
-	ok &= PrepareAndBindText(*stmt, col++, timestamp);
-	ok &= PrepareAndBindText(*stmt, col++, state.profile);
-	ok &= PrepareAndBindText(*stmt, col++, state.location);
-	ok &= PrepareAndBindText(*stmt, col++, state.map_name);
+	ok &= bind_text_ok(*stmt, col++, state.account_name);
+	ok &= bind_text_ok(*stmt, col++, state.character_name);
+	ok &= bind_text_ok(*stmt, col++, timestamp);
+	ok &= bind_text_ok(*stmt, col++, state.profile);
+	ok &= bind_text_ok(*stmt, col++, state.location);
+	ok &= bind_text_ok(*stmt, col++, state.map_name);
 	ok &= (stmt->bind_int(col++, state.map_x) == player_ok);
 	ok &= (stmt->bind_int(col++, state.map_y) == player_ok);
 	ok &= (stmt->bind_int(col++, state.hp) == player_ok);
@@ -667,7 +663,7 @@ bool insert_character_state(hb::server::db::player_db* db, const character_state
 	ok &= (stmt->bind_int(col++, state.special_event_id) == player_ok);
 	ok &= (stmt->bind_int(col++, state.super_attack_left) == player_ok);
 	ok &= (stmt->bind_int(col++, state.special_ability_time) == player_ok);
-	ok &= PrepareAndBindText(*stmt, col++, state.locked_map_name);
+	ok &= bind_text_ok(*stmt, col++, state.locked_map_name);
 	ok &= (stmt->bind_int(col++, state.locked_map_time) == player_ok);
 	ok &= (stmt->bind_int(col++, state.crusade_job) == player_ok);
 	ok &= (stmt->bind_int(col++, static_cast<int>(state.crusade_guid)) == player_ok);
@@ -689,14 +685,14 @@ bool insert_character_state(hb::server::db::player_db* db, const character_state
 	return ok;
 }
 
-bool insert_character_items(hb::server::db::player_db* db, const char* character_name, const std::vector<item_row>& items)
+bool insert_character_items(hb::server::db::player_db* db, std::string_view character_name, const std::vector<item_row>& items)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_items("
 		" character_name, slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2,"
 		" touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3,"
@@ -715,7 +711,7 @@ bool insert_character_items(hb::server::db::player_db* db, const char* character
 		stmt->reset();
 		int col = 1;
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, col++, character_name);
+		ok &= bind_text_ok(*stmt, col++, character_name);
 		ok &= (stmt->bind_int(col++, item.slot) == player_ok);
 		ok &= (stmt->bind_int(col++, item.item_id) == player_ok);
 		ok &= (stmt->bind_int64(col++, item.count) == player_ok);
@@ -748,14 +744,14 @@ bool insert_character_items(hb::server::db::player_db* db, const char* character
 	return true;
 }
 
-bool insert_character_bank_items(hb::server::db::player_db* db, const char* character_name, const std::vector<bank_item_row>& items)
+bool insert_character_bank_items(hb::server::db::player_db* db, std::string_view character_name, const std::vector<bank_item_row>& items)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_bank_items("
 		" character_name, slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2,"
 		" touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3,"
@@ -774,7 +770,7 @@ bool insert_character_bank_items(hb::server::db::player_db* db, const char* char
 		stmt->reset();
 		int col = 1;
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, col++, character_name);
+		ok &= bind_text_ok(*stmt, col++, character_name);
 		ok &= (stmt->bind_int(col++, item.slot) == player_ok);
 		ok &= (stmt->bind_int(col++, item.item_id) == player_ok);
 		ok &= (stmt->bind_int64(col++, item.count) == player_ok);
@@ -804,14 +800,14 @@ bool insert_character_bank_items(hb::server::db::player_db* db, const char* char
 	return true;
 }
 
-bool insert_character_item_positions(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& positionsX, const std::vector<indexed_value>& positionsY)
+bool insert_character_item_positions(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& positionsX, const std::vector<indexed_value>& positionsY)
 {
-	if (db == nullptr || character_name == nullptr || positionsX.size() != positionsY.size())
+	if (db == nullptr || positionsX.size() != positionsY.size())
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_item_positions(character_name, slot, pos_x, pos_y) VALUES(?,?,?,?);";
 
 	auto stmt = db->prepare(sql);
@@ -824,7 +820,7 @@ bool insert_character_item_positions(hb::server::db::player_db* db, const char* 
 	{
 		stmt->reset();
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, character_name);
+		ok &= bind_text_ok(*stmt, 1, character_name);
 		ok &= (stmt->bind_int(2, positionsX[i].index) == player_ok);
 		ok &= (stmt->bind_int(3, positionsX[i].value) == player_ok);
 		ok &= (stmt->bind_int(4, positionsY[i].value) == player_ok);
@@ -839,14 +835,14 @@ bool insert_character_item_positions(hb::server::db::player_db* db, const char* 
 	return true;
 }
 
-bool insert_character_item_equips(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& equips)
+bool insert_character_item_equips(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& equips)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_item_equips(character_name, slot, is_equipped) VALUES(?,?,?);";
 
 	auto stmt = db->prepare(sql);
@@ -859,7 +855,7 @@ bool insert_character_item_equips(hb::server::db::player_db* db, const char* cha
 	{
 		stmt->reset();
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, character_name);
+		ok &= bind_text_ok(*stmt, 1, character_name);
 		ok &= (stmt->bind_int(2, equip.index) == player_ok);
 		ok &= (stmt->bind_int(3, equip.value) == player_ok);
 		if (!ok || stmt->step() != player_done)
@@ -873,14 +869,14 @@ bool insert_character_item_equips(hb::server::db::player_db* db, const char* cha
 	return true;
 }
 
-bool insert_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& mastery)
+bool insert_character_magic_mastery(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& mastery)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_magic_mastery(character_name, magic_index, mastery_value) VALUES(?,?,?);";
 
 	auto stmt = db->prepare(sql);
@@ -893,7 +889,7 @@ bool insert_character_magic_mastery(hb::server::db::player_db* db, const char* c
 	{
 		stmt->reset();
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, character_name);
+		ok &= bind_text_ok(*stmt, 1, character_name);
 		ok &= (stmt->bind_int(2, entry.index) == player_ok);
 		ok &= (stmt->bind_int(3, entry.value) == player_ok);
 		if (!ok || stmt->step() != player_done)
@@ -907,14 +903,14 @@ bool insert_character_magic_mastery(hb::server::db::player_db* db, const char* c
 	return true;
 }
 
-bool insert_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& mastery)
+bool insert_character_skill_mastery(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& mastery)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_skill_mastery(character_name, skill_index, mastery_value) VALUES(?,?,?);";
 
 	auto stmt = db->prepare(sql);
@@ -927,7 +923,7 @@ bool insert_character_skill_mastery(hb::server::db::player_db* db, const char* c
 	{
 		stmt->reset();
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, character_name);
+		ok &= bind_text_ok(*stmt, 1, character_name);
 		ok &= (stmt->bind_int(2, entry.index) == player_ok);
 		ok &= (stmt->bind_int(3, entry.value) == player_ok);
 		if (!ok || stmt->step() != player_done)
@@ -941,14 +937,14 @@ bool insert_character_skill_mastery(hb::server::db::player_db* db, const char* c
 	return true;
 }
 
-bool insert_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& values)
+bool insert_character_skill_ssn(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& values)
 {
-	if (db == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO character_skill_ssn(character_name, skill_index, ssn_value) VALUES(?,?,?);";
 
 	auto stmt = db->prepare(sql);
@@ -961,7 +957,7 @@ bool insert_character_skill_ssn(hb::server::db::player_db* db, const char* chara
 	{
 		stmt->reset();
 		bool ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, character_name);
+		ok &= bind_text_ok(*stmt, 1, character_name);
 		ok &= (stmt->bind_int(2, entry.index) == player_ok);
 		ok &= (stmt->bind_int(3, entry.value) == player_ok);
 		if (!ok || stmt->step() != player_done)
@@ -982,7 +978,7 @@ bool insert_account_record(hb::server::db::player_db* db, const account_record& 
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO accounts("
 		" account_name, password_hash, password_salt, email, created_at, password_changed_at, last_ip"
 		") VALUES(?,?,?,?,?,?,?);";
@@ -995,13 +991,13 @@ bool insert_account_record(hb::server::db::player_db* db, const account_record& 
 	}
 
 	bool ok =
-		PrepareAndBindText(*stmt, 1, data.name) &&
-		PrepareAndBindText(*stmt, 2, data.password_hash) &&
-		PrepareAndBindText(*stmt, 3, data.password_salt) &&
-		PrepareAndBindText(*stmt, 4, data.email) &&
-		PrepareAndBindText(*stmt, 5, data.created_at) &&
-		PrepareAndBindText(*stmt, 6, data.password_changed_at) &&
-		PrepareAndBindText(*stmt, 7, data.last_ip);
+		bind_text_ok(*stmt, 1, data.name) &&
+		bind_text_ok(*stmt, 2, data.password_hash) &&
+		bind_text_ok(*stmt, 3, data.password_salt) &&
+		bind_text_ok(*stmt, 4, data.email) &&
+		bind_text_ok(*stmt, 5, data.created_at) &&
+		bind_text_ok(*stmt, 6, data.password_changed_at) &&
+		bind_text_ok(*stmt, 7, data.last_ip);
 
 	if (ok)
 	{
@@ -1024,7 +1020,7 @@ bool insert_character_record(hb::server::db::player_db* db, const character_reco
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"INSERT INTO characters("
 		" character_name, account_name, created_at,"
 		" underwear_type, hair_color, hair_style, skin_color,"
@@ -1041,16 +1037,16 @@ bool insert_character_record(hb::server::db::player_db* db, const character_reco
 
 	int idx = 1;
 	bool ok = true;
-	ok &= PrepareAndBindText(*stmt, idx++, data.character_name);
-	ok &= PrepareAndBindText(*stmt, idx++, data.account_name);
-	ok &= PrepareAndBindText(*stmt, idx++, data.created_at);
+	ok &= bind_text_ok(*stmt, idx++, data.character_name);
+	ok &= bind_text_ok(*stmt, idx++, data.account_name);
+	ok &= bind_text_ok(*stmt, idx++, data.created_at);
 	ok &= (stmt->bind_int(idx++, data.appearance.underwear_type) == player_ok);
 	ok &= (stmt->bind_int(idx++, data.appearance.hair_color) == player_ok);
 	ok &= (stmt->bind_int(idx++, data.appearance.hair_style) == player_ok);
 	ok &= (stmt->bind_int(idx++, data.appearance.skin_color) == player_ok);
 	ok &= (stmt->bind_int(idx++, data.level) == player_ok);
 	ok &= (stmt->bind_int(idx++, static_cast<int>(data.exp)) == player_ok);
-	ok &= PrepareAndBindText(*stmt, idx++, data.map_name);
+	ok &= bind_text_ok(*stmt, idx++, data.map_name);
 	ok &= (stmt->bind_int(idx++, data.map_x) == player_ok);
 	ok &= (stmt->bind_int(idx++, data.map_y) == player_ok);
 	ok &= (stmt->bind_int(idx++, data.hp) == player_ok);
@@ -1082,21 +1078,21 @@ bool insert_character_record(hb::server::db::player_db* db, const character_reco
 	return ok;
 }
 
-bool delete_character_data(hb::server::db::player_db* db, const char* account_name, const char* character_name)
+bool delete_character_data(hb::server::db::player_db* db, std::string_view account_name, std::string_view character_name)
 {
-	if (db == nullptr || account_name == nullptr || character_name == nullptr)
+	if (db == nullptr)
 	{
 		return false;
 	}
 
-	const char* sql = "DELETE FROM characters WHERE character_name = ? COLLATE NOCASE AND account_name = ? COLLATE NOCASE;";
+	constexpr std::string_view sql = "DELETE FROM characters WHERE character_name = ? COLLATE NOCASE AND account_name = ? COLLATE NOCASE;";
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 	{
 		return false;
 	}
 
-	bool ok = PrepareAndBindText(*stmt, 1, character_name) && PrepareAndBindText(*stmt, 2, account_name) &&
+	bool ok = bind_text_ok(*stmt, 1, character_name) && bind_text_ok(*stmt, 2, account_name) &&
 		stmt->step() == player_done && db->changes() == 1;
 	stmt.reset();
 	return ok;
@@ -1111,7 +1107,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 
 	// logs the real SQLite error before the rollback clears it
-	auto FailAndRollback = [&](const char* stage)
+	auto FailAndRollback = [&](std::string_view stage)
 	{
 		hb::logger::error("SQLite: save snapshot failed at [{}]: {}", stage, db->last_error());
 		player_rollback(db);
@@ -1123,12 +1119,9 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		return false;
 	}
 
-	hb::time::local_time sysTime{};
-	sysTime = hb::time::local_time::now();
-	char timestamp[32] = {};
-	hb::time::format_timestamp(sysTime, timestamp, sizeof(timestamp));
+	const std::string timestamp = hb::time::format_timestamp(hb::time::local_time::now());
 
-	const char* upsertSql =
+	constexpr std::string_view upsertSql =
 		"INSERT INTO characters("
 		" account_name, character_name, created_at, profile, location,"
 		" map_name, map_x, map_y, hp, mp, sp, level, rating, str, intl, vit, dex, mag, chr, luck, exp,"
@@ -1183,12 +1176,12 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 
 	int idx = 1;
 	bool ok = true;
-	ok &= PrepareAndBindText(*stmt, idx++, client->m_account_name);
-	ok &= PrepareAndBindText(*stmt, idx++, client->m_char_name);
-	ok &= PrepareAndBindText(*stmt, idx++, timestamp); // created_at of a new row only
-	ok &= PrepareAndBindText(*stmt, idx++, client->m_profile);
-	ok &= PrepareAndBindText(*stmt, idx++, client->m_location);
-	ok &= PrepareAndBindText(*stmt, idx++, client->m_map_name);
+	ok &= bind_text_ok(*stmt, idx++, client->m_account_name);
+	ok &= bind_text_ok(*stmt, idx++, client->m_char_name);
+	ok &= bind_text_ok(*stmt, idx++, timestamp); // created_at of a new row only
+	ok &= bind_text_ok(*stmt, idx++, client->m_profile);
+	ok &= bind_text_ok(*stmt, idx++, client->m_location);
+	ok &= bind_text_ok(*stmt, idx++, client->m_map_name);
 	ok &= (stmt->bind_int(idx++, client->m_x) == player_ok);
 	ok &= (stmt->bind_int(idx++, client->m_y) == player_ok);
 	// A dead character is saved with 30 HP, as 3.82 did, so it logs back in alive at the respawn point (HH-0160)
@@ -1237,7 +1230,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	ok &= (stmt->bind_int(idx++, client->m_special_event_id) == player_ok);
 	ok &= (stmt->bind_int(idx++, client->m_super_attack_left) == player_ok);
 	ok &= (stmt->bind_int(idx++, client->m_special_ability_time) == player_ok);
-	ok &= PrepareAndBindText(*stmt, idx++, client->m_locked_map_name);
+	ok &= bind_text_ok(*stmt, idx++, client->m_locked_map_name);
 	ok &= (stmt->bind_int(idx++, client->m_locked_map_time) == player_ok);
 	ok &= (stmt->bind_int(idx++, client->m_crusade_duty) == player_ok);
 	ok &= (stmt->bind_int(idx++, static_cast<int>(client->m_crusade_guid)) == player_ok);
@@ -1268,20 +1261,20 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* deleteItemsSql = "DELETE FROM character_items WHERE character_name = ? COLLATE NOCASE;";
-	const char* deleteBankSql = "DELETE FROM character_bank_items WHERE character_name = ? COLLATE NOCASE;";
-	const char* deletePosSql = "DELETE FROM character_item_positions WHERE character_name = ? COLLATE NOCASE;";
-	const char* deleteEquipSql = "DELETE FROM character_item_equips WHERE character_name = ? COLLATE NOCASE;";
-	const char* deleteMagicSql = "DELETE FROM character_magic_mastery WHERE character_name = ? COLLATE NOCASE;";
-	const char* deleteSkillSql = "DELETE FROM character_skill_mastery WHERE character_name = ? COLLATE NOCASE;";
-	const char* deleteSsnSql = "DELETE FROM character_skill_ssn WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deleteItemsSql = "DELETE FROM character_items WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deleteBankSql = "DELETE FROM character_bank_items WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deletePosSql = "DELETE FROM character_item_positions WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deleteEquipSql = "DELETE FROM character_item_equips WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deleteMagicSql = "DELETE FROM character_magic_mastery WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deleteSkillSql = "DELETE FROM character_skill_mastery WHERE character_name = ? COLLATE NOCASE;";
+	constexpr std::string_view deleteSsnSql = "DELETE FROM character_skill_ssn WHERE character_name = ? COLLATE NOCASE;";
 
-	const char* deleteStatements[] =
+	constexpr std::string_view deleteStatements[] =
 	{
 		deleteItemsSql, deleteBankSql, deletePosSql, deleteEquipSql, deleteMagicSql, deleteSkillSql, deleteSsnSql
 	};
 
-	for (const char* deleteSql : deleteStatements)
+	for (const std::string_view deleteSql : deleteStatements)
 	{
 		if (!(stmt = db->prepare(deleteSql)))
 		{
@@ -1289,7 +1282,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 			player_rollback(db);
 			return false;
 		}
-		PrepareAndBindText(*stmt, 1, client->m_char_name);
+		bind_text_ok(*stmt, 1, client->m_char_name);
 		int rc = stmt->step();
 		stmt.reset();
 		if (rc != player_done)
@@ -1300,7 +1293,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		}
 	}
 
-	const char* insertItemSql =
+	constexpr std::string_view insertItemSql =
 		"INSERT INTO character_items("
 		" character_name, slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2,"
 		" touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3,"
@@ -1324,7 +1317,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		stmt->reset();
 		int col = 1;
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, col++, client->m_char_name);
+		ok &= bind_text_ok(*stmt, col++, client->m_char_name);
 		ok &= (stmt->bind_int(col++, i) == player_ok);
 		ok &= (stmt->bind_int(col++, client->m_item_list[i]->m_id_num) == player_ok);
 		ok &= (stmt->bind_int64(col++, static_cast<int64_t>(client->m_item_list[i]->m_instance.count)) == player_ok);
@@ -1369,7 +1362,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* insertBankSql =
+	constexpr std::string_view insertBankSql =
 		"INSERT INTO character_bank_items("
 		" character_name, slot, item_id, count, touch_effect_type, touch_effect_value1, touch_effect_value2,"
 		" touch_effect_value3, item_color, spec_effect_value1, spec_effect_value2, spec_effect_value3,"
@@ -1392,7 +1385,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 		stmt->reset();
 		int col = 1;
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, col++, client->m_char_name);
+		ok &= bind_text_ok(*stmt, col++, client->m_char_name);
 		ok &= (stmt->bind_int(col++, i) == player_ok);
 		ok &= (stmt->bind_int(col++, client->m_item_in_bank_list[i]->m_id_num) == player_ok);
 		ok &= (stmt->bind_int64(col++, static_cast<int64_t>(client->m_item_in_bank_list[i]->m_instance.count)) == player_ok);
@@ -1425,7 +1418,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* insertPosSql =
+	constexpr std::string_view insertPosSql =
 		"INSERT INTO character_item_positions(character_name, slot, pos_x, pos_y)"
 		" VALUES(?,?,?,?);";
 	if (!(stmt = db->prepare(insertPosSql)))
@@ -1437,7 +1430,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		stmt->reset();
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, client->m_char_name);
+		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
 		ok &= (stmt->bind_int(2, i) == player_ok);
 		ok &= (stmt->bind_int(3, client->m_item_pos_list[i].x) == player_ok);
 		ok &= (stmt->bind_int(4, client->m_item_pos_list[i].y) == player_ok);
@@ -1454,7 +1447,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* insertEquipSql =
+	constexpr std::string_view insertEquipSql =
 		"INSERT INTO character_item_equips(character_name, slot, is_equipped)"
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertEquipSql)))
@@ -1466,7 +1459,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		stmt->reset();
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, client->m_char_name);
+		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
 		ok &= (stmt->bind_int(2, i) == player_ok);
 		ok &= (stmt->bind_int(3, client->m_is_item_equipped[i] ? 1 : 0) == player_ok);
 		if (ok)
@@ -1482,7 +1475,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* insertMagicSql =
+	constexpr std::string_view insertMagicSql =
 		"INSERT INTO character_magic_mastery(character_name, magic_index, mastery_value)"
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertMagicSql)))
@@ -1494,7 +1487,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		stmt->reset();
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, client->m_char_name);
+		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
 		ok &= (stmt->bind_int(2, i) == player_ok);
 		ok &= (stmt->bind_int(3, client->m_magic_mastery[i]) == player_ok);
 		if (ok)
@@ -1510,7 +1503,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* insertSkillSql =
+	constexpr std::string_view insertSkillSql =
 		"INSERT INTO character_skill_mastery(character_name, skill_index, mastery_value)"
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertSkillSql)))
@@ -1522,7 +1515,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		stmt->reset();
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, client->m_char_name);
+		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
 		ok &= (stmt->bind_int(2, i) == player_ok);
 		ok &= (stmt->bind_int(3, client->m_skill_mastery[i]) == player_ok);
 		if (ok)
@@ -1538,7 +1531,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	}
 	stmt.reset();
 
-	const char* insertSsnSql =
+	constexpr std::string_view insertSsnSql =
 		"INSERT INTO character_skill_ssn(character_name, skill_index, ssn_value)"
 		" VALUES(?,?,?);";
 	if (!(stmt = db->prepare(insertSsnSql)))
@@ -1550,7 +1543,7 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	{
 		stmt->reset();
 		ok = true;
-		ok &= PrepareAndBindText(*stmt, 1, client->m_char_name);
+		ok &= bind_text_ok(*stmt, 1, client->m_char_name);
 		ok &= (stmt->bind_int(2, i) == player_ok);
 		ok &= (stmt->bind_int(3, client->m_skill_progress[i]) == player_ok);
 		if (ok)
@@ -1574,44 +1567,42 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 	return true;
 }
 
-bool character_name_exists_globally(const char* character_name)
+bool character_name_exists_globally(std::string_view character_name)
 {
-	return QueryOneText("SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name);
+	return query_one_text("SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name).has_value();
 }
 
-bool account_name_exists(const char* account_name)
+bool account_name_exists(std::string_view account_name)
 {
-	return QueryOneText("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name);
+	return query_one_text("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name).has_value();
 }
 
-bool load_block_list(hb::server::db::player_db* db, const char* account_name, std::vector<std::pair<std::string, std::string>>& outBlocks)
+bool load_block_list(hb::server::db::player_db* db, std::string_view account_name, std::vector<std::pair<std::string, std::string>>& outBlocks)
 {
 	outBlocks.clear();
-	if (db == nullptr || account_name == nullptr)
+	if (db == nullptr)
 		return false;
 
-	const char* sql = "SELECT blocked_account_name, blocked_character_name FROM block_list WHERE account_name = ? COLLATE NOCASE";
+	constexpr std::string_view sql = "SELECT blocked_account_name, blocked_character_name FROM block_list WHERE account_name = ? COLLATE NOCASE";
 	auto stmt = db->prepare(sql);
 	if (!stmt)
 		return false;
 
-	bool ok = PrepareAndBindText(*stmt, 1, account_name);
+	bool ok = bind_text_ok(*stmt, 1, account_name);
 	int rc = player_done;
 	while (ok && (rc = stmt->step()) == player_row)
 	{
-		const char* blockedAccount = (const char*)stmt->column_text(0);
-		const char* charName = (const char*)stmt->column_text(1);
-		if (blockedAccount && charName)
-			outBlocks.push_back(std::make_pair(std::string(blockedAccount), std::string(charName)));
+		if (!stmt->is_null(0) && !stmt->is_null(1))
+			outBlocks.emplace_back(std::string(stmt->column_string(0)), std::string(stmt->column_string(1)));
 	}
 
 	stmt.reset();
 	return ok && rc == player_done;
 }
 
-bool save_block_list(hb::server::db::player_db* db, const char* account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
+bool save_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks)
 {
-	if (db == nullptr || account_name == nullptr)
+	if (db == nullptr)
 		return false;
 	if (!player_begin(db))
 		return false;
@@ -1620,11 +1611,11 @@ bool save_block_list(hb::server::db::player_db* db, const char* account_name, co
 	bool ok = stmt != nullptr;
 	if (ok)
 	{
-		ok = PrepareAndBindText(*stmt, 1, account_name) && stmt->step() == player_done;
+		ok = bind_text_ok(*stmt, 1, account_name) && stmt->step() == player_done;
 		stmt.reset();
 	}
 
-	const char* sql = "INSERT INTO block_list (account_name, blocked_account_name, blocked_character_name) VALUES (?, ?, ?)";
+	constexpr std::string_view sql = "INSERT INTO block_list (account_name, blocked_account_name, blocked_character_name) VALUES (?, ?, ?)";
 	if (ok)
 	{
 		stmt = db->prepare(sql);
@@ -1636,8 +1627,8 @@ bool save_block_list(hb::server::db::player_db* db, const char* account_name, co
 		if (!ok)
 			break;
 		stmt->reset();
-		ok = PrepareAndBindText(*stmt, 1, account_name) && PrepareAndBindText(*stmt, 2, entry.first.c_str()) &&
-			PrepareAndBindText(*stmt, 3, entry.second.c_str()) && stmt->step() == player_done;
+		ok = bind_text_ok(*stmt, 1, account_name) && bind_text_ok(*stmt, 2, entry.first) &&
+			bind_text_ok(*stmt, 3, entry.second) && stmt->step() == player_done;
 	}
 	stmt.reset();
 
@@ -1651,12 +1642,20 @@ bool save_block_list(hb::server::db::player_db* db, const char* account_name, co
 	return player_commit(db);
 }
 
-bool resolve_character_to_account(const char* character_name, char* outAccountName, size_t accountNameSize)
+std::optional<std::string> resolve_character_to_account(std::string_view character_name)
+{
+	return query_one_text("SELECT account_name FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name);
+}
+
+bool resolve_character_to_account(std::string_view character_name, char* outAccountName, size_t accountNameSize)
 {
 	if (outAccountName == nullptr || accountNameSize == 0)
 		return false;
-	return QueryOneText("SELECT account_name FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1",
-		character_name, outAccountName, accountNameSize);
+	const std::optional<std::string> account = resolve_character_to_account(character_name);
+	if (!account)
+		return false;
+	hb::server::db::copy_text(std::span<char>(outAccountName, accountNameSize), *account);
+	return true;
 }
 
 account_stats count_account_stats()
@@ -1675,7 +1674,7 @@ account_stats count_account_stats()
 	}
 
 	// per account, as the old per-file count did; an account with no characters has no row here
-	const char* sql = "SELECT account_name, COUNT(*) FROM characters GROUP BY account_name ORDER BY account_name";
+	constexpr std::string_view sql = "SELECT account_name, COUNT(*) FROM characters GROUP BY account_name ORDER BY account_name";
 	if ((stmt = db->prepare(sql)))
 	{
 		while (stmt->step() == player_row)
@@ -1684,8 +1683,7 @@ account_stats count_account_stats()
 			stats.characters += count;
 			if (count > hb::shared::limits::MaxCharactersPerAccount)
 			{
-				const char* name = (const char*)stmt->column_text(0);
-				stats.over_limit.emplace_back(name != nullptr ? name : "", count);
+				stats.over_limit.emplace_back(std::string(stmt->column_string(0)), count);
 			}
 		}
 		stmt.reset();

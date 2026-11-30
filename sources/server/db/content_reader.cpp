@@ -16,14 +16,12 @@ namespace hb::server::db
 
 	content_statement::~content_statement() = default;
 
-	bool content_statement::bind_text(int index, const char* value)
+	bool content_statement::bind_text(int index, std::string_view value)
 	{
 		try
 		{
-			if (value == nullptr)
-				m_statement->bind_null(index - 1);
-			else
-				m_statement->bind(index - 1, std::string_view(value));
+			// a default-constructed view has no data pointer and would bind NULL
+			m_statement->bind(index - 1, value.data() != nullptr ? value : std::string_view(""));
 			return true;
 		}
 		catch (const std::exception&)
@@ -70,20 +68,37 @@ namespace hb::server::db
 		}
 	}
 
+	std::string_view content_statement::column_string(int column) const
+	{
+		const std::string* cell = text_cell(column);
+		return cell != nullptr ? std::string_view(*cell) : std::string_view();
+	}
+
+	bool content_statement::is_null(int column) const
+	{
+		return !has_value(column);
+	}
+
 	const unsigned char* content_statement::column_text(int column) const
+	{
+		const std::string* cell = text_cell(column);
+		return cell != nullptr ? reinterpret_cast<const unsigned char*>(cell->c_str()) : nullptr;
+	}
+
+	/// <summary>The column's cached text, nullptr for NULL or an error.</summary>
+	/// <remarks>The cache is sized once per row to every column, so text handed out for one column stays valid while another is read; a column read twice keeps its first text, as sqlite3_column_text does.</remarks>
+	const std::string* content_statement::text_cell(int column) const
 	{
 		try
 		{
 			if (!has_value(column))
 				return nullptr;
-			// Sized once per row to every column, so a pointer handed out for one column stays valid while another
-			// is read; a column read twice keeps its first text, as sqlite3_column_text does.
 			if (m_text.empty())
 				m_text.resize(static_cast<std::size_t>(m_statement->column_count()));
 			std::optional<std::string>& cell = m_text.at(static_cast<std::size_t>(column));
 			if (!cell)
 				cell = m_statement->get_string(column);
-			return reinterpret_cast<const unsigned char*>(cell->c_str());
+			return &*cell;
 		}
 		catch (const std::exception&)
 		{
@@ -98,7 +113,7 @@ namespace hb::server::db
 		return column >= 0 && column < m_statement->column_count() && !m_statement->is_null(column);
 	}
 
-	std::unique_ptr<content_statement> content_source::prepare(const char* sql)
+	std::unique_ptr<content_statement> content_source::prepare(std::string_view sql)
 	{
 		if (m_connection == nullptr)
 		{

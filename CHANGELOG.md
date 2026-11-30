@@ -596,3 +596,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - The client CMsg chat and message class is gone; chat and the Text dialog hold their lines as strings (HH-0331).
 - Server game.cpp: 486 lines of commented-out code and two never-defined declarations removed (HH-0357).
 - The server's shared G_cTxt text buffer is gone; the resurrection-hack warning logs its own message (HH-0338).
+- The server's database layer takes and returns modern strings instead of raw char buffers (HH-0340).

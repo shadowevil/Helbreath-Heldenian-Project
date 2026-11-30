@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class CItem;
@@ -63,7 +64,7 @@ bool load_creation_items(hb::server::db::content_source& db, std::vector<creatio
 bool load_color_palette(hb::server::db::content_source& db, std::vector<color_palette_entry>& out_entries);
 bool load_attribute_prefix_types(hb::server::db::content_source& db, std::vector<attribute_prefix_type_entry>& out);
 bool load_attribute_secondary_types(hb::server::db::content_source& db, std::vector<attribute_secondary_type_entry>& out);
-bool has_game_config_rows(hb::server::db::content_source& db, const char* tableName);
+bool has_game_config_rows(hb::server::db::content_source& db, std::string_view tableName);
 
 namespace hb::shared { class formula_engine; }
 // Adds the scaling_profiles rows to the engine (world content); call after hb::server::load_formula_files

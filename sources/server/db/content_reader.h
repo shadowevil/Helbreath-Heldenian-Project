@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace schemata::driver
@@ -24,17 +25,23 @@ namespace hb::server::db
 		content_statement(const content_statement&) = delete;
 		content_statement& operator=(const content_statement&) = delete;
 
-		/// <summary>Binds text at a 1-based index like sqlite3_bind_text; the text is copied and a nullptr binds NULL.</summary>
-		bool bind_text(int index, const char* value);
+		/// <summary>Binds text at a 1-based index like sqlite3_bind_text; the text is copied.</summary>
+		bool bind_text(int index, std::string_view value);
 		/// <summary>Returns true when a row is ready; false at the end or on an error.</summary>
 		bool step();
 		[[nodiscard]] int column_int(int column) const;
 		[[nodiscard]] double column_double(int column) const;
+		/// <summary>Returns the column text, empty for NULL; the view is valid until the next step() or the statement's end.</summary>
+		[[nodiscard]] std::string_view column_string(int column) const;
+		/// <summary>True when the column is NULL or does not exist.</summary>
+		[[nodiscard]] bool is_null(int column) const;
 		/// <summary>Returns the column text, nullptr for NULL; valid until the next step() or the statement's end.</summary>
+		/// <remarks>Legacy: callers outside db/ (game.cpp, teleport_list_manager.cpp) still read through it; use column_string().</remarks>
 		[[nodiscard]] const unsigned char* column_text(int column) const;
 
 	private:
 		[[nodiscard]] bool has_value(int column) const;
+		[[nodiscard]] const std::string* text_cell(int column) const;
 
 		std::unique_ptr<schemata::driver::Statement> m_statement;
 		// the row's text, NUL-terminated; cleared by step()
@@ -52,8 +59,8 @@ namespace hb::server::db
 		[[nodiscard]] explicit operator bool() const { return m_connection != nullptr; }
 
 		/// <summary>Prepares the SQL; nullptr when it does not prepare, and last_error() then says why.</summary>
-		[[nodiscard]] std::unique_ptr<content_statement> prepare(const char* sql);
-		[[nodiscard]] const char* last_error() const { return m_error.c_str(); }
+		[[nodiscard]] std::unique_ptr<content_statement> prepare(std::string_view sql);
+		[[nodiscard]] const std::string& last_error() const { return m_error; }
 
 	private:
 		schemata::driver::Connection* m_connection = nullptr;

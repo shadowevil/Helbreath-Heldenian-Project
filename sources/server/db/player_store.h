@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include "appearance.h"
@@ -184,34 +186,34 @@ struct equipped_item
 
 class CClient;
 
-bool load_account_record(hb::server::db::player_db* db, const char* account_name, account_record& outData);
-bool update_account_password(hb::server::db::player_db* db, const char* account_name, const char* passwordHash, const char* passwordSalt);
-bool list_character_summaries(hb::server::db::player_db* db, const char* account_name, std::vector<character_summary>& outChars);
-bool load_character_state(hb::server::db::player_db* db, const char* character_name, character_state& outState);
+bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData);
+bool update_account_password(hb::server::db::player_db* db, std::string_view account_name, std::string_view passwordHash, std::string_view passwordSalt);
+bool list_character_summaries(hb::server::db::player_db* db, std::string_view account_name, std::vector<character_summary>& outChars);
+bool load_character_state(hb::server::db::player_db* db, std::string_view character_name, character_state& outState);
 /// <summary>Loads the character's inventory rows, ordered by slot.</summary>
 /// <returns>False on a failed load: a read error ends the loop early, and anything but done is a failure (HH-0186). The loaders below follow the same rule.</returns>
-bool load_character_items(hb::server::db::player_db* db, const char* character_name, std::vector<item_row>& outItems);
+bool load_character_items(hb::server::db::player_db* db, std::string_view character_name, std::vector<item_row>& outItems);
 /// <summary>Loads the character's bank rows, ordered by slot.</summary>
-bool load_character_bank_items(hb::server::db::player_db* db, const char* character_name, std::vector<bank_item_row>& outItems);
+bool load_character_bank_items(hb::server::db::player_db* db, std::string_view character_name, std::vector<bank_item_row>& outItems);
 /// <summary>Loads the x and y position of each inventory slot.</summary>
-bool load_character_item_positions(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outPositionsX, std::vector<indexed_value>& outPositionsY);
+bool load_character_item_positions(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outPositionsX, std::vector<indexed_value>& outPositionsY);
 /// <summary>Loads which inventory slots are equipped.</summary>
-bool load_character_item_equips(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outEquips);
+bool load_character_item_equips(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outEquips);
 /// <summary>Loads the mastery value of each magic.</summary>
-bool load_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery);
+bool load_character_magic_mastery(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outMastery);
 /// <summary>Loads the mastery value of each skill.</summary>
-bool load_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outMastery);
+bool load_character_skill_mastery(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outMastery);
 /// <summary>Loads the skill-use counter (ssn) of each skill.</summary>
-bool load_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, std::vector<indexed_value>& outValues);
-bool load_equipped_item_appearances(hb::server::db::player_db* db, const char* character_name, std::vector<equipped_item>& outItems);
+bool load_character_skill_ssn(hb::server::db::player_db* db, std::string_view character_name, std::vector<indexed_value>& outValues);
+bool load_equipped_item_appearances(hb::server::db::player_db* db, std::string_view character_name, std::vector<equipped_item>& outItems);
 bool insert_character_state(hb::server::db::player_db* db, const character_state& state);
-bool insert_character_items(hb::server::db::player_db* db, const char* character_name, const std::vector<item_row>& items);
-bool insert_character_bank_items(hb::server::db::player_db* db, const char* character_name, const std::vector<bank_item_row>& items);
-bool insert_character_item_positions(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& positionsX, const std::vector<indexed_value>& positionsY);
-bool insert_character_item_equips(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& equips);
-bool insert_character_magic_mastery(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& mastery);
-bool insert_character_skill_mastery(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& mastery);
-bool insert_character_skill_ssn(hb::server::db::player_db* db, const char* character_name, const std::vector<indexed_value>& values);
+bool insert_character_items(hb::server::db::player_db* db, std::string_view character_name, const std::vector<item_row>& items);
+bool insert_character_bank_items(hb::server::db::player_db* db, std::string_view character_name, const std::vector<bank_item_row>& items);
+bool insert_character_item_positions(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& positionsX, const std::vector<indexed_value>& positionsY);
+bool insert_character_item_equips(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& equips);
+bool insert_character_magic_mastery(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& mastery);
+bool insert_character_skill_mastery(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& mastery);
+bool insert_character_skill_ssn(hb::server::db::player_db* db, std::string_view character_name, const std::vector<indexed_value>& values);
 bool insert_account_record(hb::server::db::player_db* db, const account_record& data);
 bool insert_character_record(hb::server::db::player_db* db, const character_record& data);
 /// <summary>Saves a character's whole state (character row, items, bank, positions, equips, magic and skill values) in one transaction that rolls back on any failure.</summary>
@@ -219,17 +221,21 @@ bool insert_character_record(hb::server::db::player_db* db, const character_reco
 bool save_character_snapshot(hb::server::db::player_db* db, const CClient* client);
 /// <summary>Deletes the character (child rows cascade) only when account_name owns it; false when no row was deleted.</summary>
 /// <remarks>Scoped to the owning account because player.db holds every account's characters in one table.</remarks>
-bool delete_character_data(hb::server::db::player_db* db, const char* account_name, const char* character_name);
+bool delete_character_data(hb::server::db::player_db* db, std::string_view account_name, std::string_view character_name);
 
 /// <summary>Loads one account's block list as (blocked account, blocked character) pairs; save replaces the account's rows.</summary>
-bool load_block_list(hb::server::db::player_db* db, const char* account_name, std::vector<std::pair<std::string, std::string>>& outBlocks);
-bool save_block_list(hb::server::db::player_db* db, const char* account_name, const std::vector<std::pair<std::string, std::string>>& blocks);
-bool resolve_character_to_account(const char* character_name, char* outAccountName, size_t accountNameSize);
+bool load_block_list(hb::server::db::player_db* db, std::string_view account_name, std::vector<std::pair<std::string, std::string>>& outBlocks);
+bool save_block_list(hb::server::db::player_db* db, std::string_view account_name, const std::vector<std::pair<std::string, std::string>>& blocks);
+/// <summary>The account that owns the character, nullopt when no character of that name exists; names compare without case.</summary>
+std::optional<std::string> resolve_character_to_account(std::string_view character_name);
+/// <summary>Legacy form of resolve_character_to_account that copies the account name into a char buffer, truncating to fit.</summary>
+/// <remarks>Callers outside db/: cmd_set_admin.cpp, game_cmd_block.cpp, game_cmd_come.cpp, game_cmd_goto.cpp.</remarks>
+bool resolve_character_to_account(std::string_view character_name, char* outAccountName, size_t accountNameSize);
 
 /// <summary>True when a character of that name exists in any account; names compare without case.</summary>
-bool character_name_exists_globally(const char* character_name);
+bool character_name_exists_globally(std::string_view character_name);
 /// <summary>True when an account of that name exists; names compare without case.</summary>
-bool account_name_exists(const char* account_name);
+bool account_name_exists(std::string_view account_name);
 
 /// <summary>Counts of accounts and characters, and the accounts above the four-character limit.</summary>
 struct account_stats

@@ -40,18 +40,25 @@ namespace hb::server::db
 		/// <summary>Narrowed to 32 bits as sqlite3_bind_int would be given an int.</summary>
 		[[nodiscard]] int bind_int(int index, int value);
 		[[nodiscard]] int bind_int64(int index, std::int64_t value);
-		/// <summary>The text is copied; nullptr binds NULL.</summary>
-		[[nodiscard]] int bind_text(int index, const char* value);
+		/// <summary>The text is copied.</summary>
+		[[nodiscard]] int bind_text(int index, std::string_view value);
 		/// <summary>Returns player_row, player_done, or player_error with the db's last_error() saying why.</summary>
 		[[nodiscard]] int step();
 		/// <summary>Also clears the bindings (Schemata's reset does); every caller binds every parameter after a reset.</summary>
 		void reset();
 		[[nodiscard]] int column_int(int column) const;
 		[[nodiscard]] std::int64_t column_int64(int column) const;
+		/// <summary>The column's text, empty for NULL; the view is valid until the next step() or reset().</summary>
+		[[nodiscard]] std::string_view column_string(int column) const;
+		/// <summary>True when the column is NULL or does not exist.</summary>
+		[[nodiscard]] bool is_null(int column) const;
+		/// <summary>The column's text, nullptr for NULL; valid until the next step() or reset().</summary>
+		/// <remarks>Legacy: callers outside db/ (game.cpp, operator_store.cpp, teleport_list_manager.cpp) still read through it; use column_string().</remarks>
 		[[nodiscard]] const unsigned char* column_text(int column) const;
 
 	private:
 		[[nodiscard]] bool has_value(int column) const;
+		[[nodiscard]] const std::string* text_cell(int column) const;
 
 		std::unique_ptr<schemata::driver::Statement> m_statement;
 		player_db* m_db;
@@ -65,7 +72,7 @@ namespace hb::server::db
 		explicit player_db(schemata::driver::Connection& connection) : m_connection(&connection) {}
 
 		/// <summary>The prepared statement, or nullptr with last_error() saying why.</summary>
-		[[nodiscard]] std::unique_ptr<player_stmt> prepare(const char* sql);
+		[[nodiscard]] std::unique_ptr<player_stmt> prepare(std::string_view sql);
 		/// <summary>One statement without results.</summary>
 		/// <remarks>Transaction control (BEGIN, COMMIT, ROLLBACK, END, SAVEPOINT, RELEASE) is refused: it goes through begin() / commit() / rollback(), so the connection always knows its state. False after recording the error.</remarks>
 		[[nodiscard]] bool exec(std::string_view sql);
@@ -74,7 +81,7 @@ namespace hb::server::db
 		[[nodiscard]] bool begin();
 		[[nodiscard]] bool commit();
 		bool rollback();
-		[[nodiscard]] const char* last_error() const { return m_error.c_str(); }
+		[[nodiscard]] const std::string& last_error() const { return m_error; }
 		/// <summary>Rows the last INSERT, UPDATE or DELETE changed, as sqlite3_changes.</summary>
 		[[nodiscard]] int changes() const;
 		void set_error(std::string error) { m_error = std::move(error); }
@@ -89,10 +96,11 @@ namespace hb::server::db
 	};
 
 	/// <summary>Helpers both stores share: exec and the transaction calls, logging the error on failure, and a column's text copied into a fixed buffer (NULL as an empty string, truncated to fit).</summary>
-	bool player_exec_logged(player_db* db, const char* sql);
+	bool player_exec_logged(player_db* db, std::string_view sql);
 	bool player_begin(player_db* db);
 	bool player_commit(player_db* db);
 	bool player_rollback(player_db* db);
+	/// <remarks>Legacy: operator_store.cpp still copies into char fields through it; inside db/ use copy_text (text_copy.h) with column_string().</remarks>
 	void player_copy_text(const player_stmt& stmt, int column, char* dest, std::size_t dest_size);
 
 	/// <summary>Hands over database_set's player connection once its ensure has passed at boot, with its file (paths.databases.player) for the log lines, and takes it back (nullptr, "") before database_set closes.</summary>

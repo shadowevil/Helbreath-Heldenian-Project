@@ -1,13 +1,14 @@
 #include "player_database.h"
 
 #include "log.h"
+#include "text_copy.h"
 
 #include <schemata/driver/driver.h>
 
 #include <cctype>
 #include <cstddef>
-#include <cstdio>
 #include <exception>
+#include <span>
 #include <utility>
 
 namespace hb::server::db
@@ -45,14 +46,12 @@ namespace hb::server::db
 		}
 	}
 
-	int player_stmt::bind_text(int index, const char* value)
+	int player_stmt::bind_text(int index, std::string_view value)
 	{
 		try
 		{
-			if (value == nullptr)
-				m_statement->bind_null(index - 1);
-			else
-				m_statement->bind(index - 1, std::string_view(value));
+			// a default-constructed view has no data pointer and would bind NULL
+			m_statement->bind(index - 1, value.data() != nullptr ? value : std::string_view(""));
 			return player_ok;
 		}
 		catch (const std::exception& failure)
@@ -107,19 +106,37 @@ namespace hb::server::db
 		}
 	}
 
+	std::string_view player_stmt::column_string(int column) const
+	{
+		const std::string* cell = text_cell(column);
+		return cell != nullptr ? std::string_view(*cell) : std::string_view();
+	}
+
+	bool player_stmt::is_null(int column) const
+	{
+		return !has_value(column);
+	}
+
 	const unsigned char* player_stmt::column_text(int column) const
+	{
+		const std::string* cell = text_cell(column);
+		return cell != nullptr ? reinterpret_cast<const unsigned char*>(cell->c_str()) : nullptr;
+	}
+
+	/// <summary>The column's cached text, nullptr for NULL or an error.</summary>
+	/// <remarks>The cache is sized once per row, so text handed out for one column stays valid while another is read.</remarks>
+	const std::string* player_stmt::text_cell(int column) const
 	{
 		try
 		{
 			if (!has_value(column))
 				return nullptr;
-			// Sized once per row, so a pointer handed out for one column stays valid while another is read.
 			if (m_text.empty())
 				m_text.resize(static_cast<std::size_t>(m_statement->column_count()));
 			std::optional<std::string>& cell = m_text.at(static_cast<std::size_t>(column));
 			if (!cell)
 				cell = m_statement->get_string(column);
-			return reinterpret_cast<const unsigned char*>(cell->c_str());
+			return &*cell;
 		}
 		catch (const std::exception&)
 		{
@@ -132,7 +149,7 @@ namespace hb::server::db
 		return column >= 0 && column < m_statement->column_count() && !m_statement->is_null(column);
 	}
 
-	std::unique_ptr<player_stmt> player_db::prepare(const char* sql)
+	std::unique_ptr<player_stmt> player_db::prepare(std::string_view sql)
 	{
 		try
 		{
@@ -197,7 +214,7 @@ namespace hb::server::db
 		return static_cast<int>(m_connection->affected_rows());
 	}
 
-	bool player_exec_logged(player_db* db, const char* sql)
+	bool player_exec_logged(player_db* db, std::string_view sql)
 	{
 		if (!db->exec(sql))
 		{
@@ -207,15 +224,17 @@ namespace hb::server::db
 		return true;
 	}
 
-	namespace
+	namespace player_database_detail
 	{
-		bool logged(player_db* db, bool ok, const char* what)
+		bool logged(player_db* db, bool ok, std::string_view what)
 		{
 			if (!ok)
 				hb::logger::error("SQLite {} failed: {}", what, db->last_error());
 			return ok;
 		}
 	}
+
+	using player_database_detail::logged;
 
 	bool player_begin(player_db* db)
 	{
@@ -234,14 +253,7 @@ namespace hb::server::db
 
 	void player_copy_text(const player_stmt& stmt, int column, char* dest, std::size_t dest_size)
 	{
-		const unsigned char* text = stmt.column_text(column);
-		if (text == nullptr)
-		{
-			if (dest_size > 0)
-				dest[0] = 0;
-			return;
-		}
-		std::snprintf(dest, dest_size, "%s", reinterpret_cast<const char*>(text));
+		copy_text(std::span<char>(dest, dest_size), stmt.column_string(column));
 	}
 
 	void set_player_connection(schemata::driver::Connection* connection, std::string path)

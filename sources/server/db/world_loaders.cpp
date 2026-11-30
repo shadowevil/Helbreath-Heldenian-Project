@@ -1,7 +1,8 @@
 #include "world_loaders.h"
 
-#include <cstdio>
-#include <cstring>
+#include <algorithm>
+#include <format>
+#include <string>
 #include <unordered_map>
 
 #include "../item.h"
@@ -17,26 +18,9 @@
 #include "../quest.h"
 #include "../skill.h"
 #include "log.h"
+#include "text_copy.h"
 #include "../string_compat.h"
 using namespace hb::server::config;
-
-namespace
-{
-	/// <summary>Copies a column's text into a fixed buffer: NULL becomes an empty string and the text is truncated to fit.</summary>
-	void CopyColumnText(const hb::server::db::content_statement& stmt, int col, char* dest, size_t destSize)
-	{
-		const unsigned char* text = stmt.column_text(col);
-		if (text == nullptr)
-		{
-			if (destSize > 0)
-			{
-				dest[0] = 0;
-			}
-			return;
-		}
-		std::snprintf(dest, destSize, "%s", reinterpret_cast<const char*>(text));
-	}
-}
 
 bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int maxItems)
 {
@@ -45,7 +29,7 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 		return false;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT item_id, name, item_type, item_sub_type, equip_pos, weapon_class,"
 		" item_effect_type, item_effect_value1, item_effect_value2, item_effect_value3,"
 		" item_effect_value4, item_effect_value5, item_effect_value6,"
@@ -79,7 +63,7 @@ bool load_item_configs(hb::server::db::content_source& db, CItem** itemList, int
 
 		CItem* item = new CItem();
 		item->m_id_num = (short)item_id;
-		CopyColumnText(*stmt, col++, item->m_name, sizeof(item->m_name));
+		hb::server::db::copy_text(item->m_name, stmt->column_string(col++));
 		item->m_item_type = (char)stmt->column_int(col++);
 		item->m_item_sub_type = (char)stmt->column_int(col++);
 		item->m_equip_pos = (char)stmt->column_int(col++);
@@ -142,13 +126,12 @@ bool load_active_maps(hb::server::db::content_source& db, CGame* game)
 	int mapsLoaded = 0;
 	while (stmt->step())
 	{
-		const unsigned char* nameText = stmt->column_text(0);
-		if (nameText == nullptr)
+		if (stmt->is_null(0))
 		{
 			continue;
 		}
-		const char* name = reinterpret_cast<const char*>(nameText);
-		if (!game->register_map(const_cast<char*>(name)))
+		std::string name(stmt->column_string(0));
+		if (!game->register_map(name.data()))
 		{
 			hb::logger::error("Map load failed: {}", name);
 			stmt.reset();
@@ -175,7 +158,7 @@ bool load_npc_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_npc_config_list[i] = nullptr;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT npc_id, name, npc_type, hp_min, hp_max, hold_resist, defense_ratio, hit_ratio, min_bravery,"
 		" exp_min, exp_max, gold_min, gold_max, min_damage, max_damage,"
 		" npc_size, side, action_limit, action_time, resist_magic, magic_level,"
@@ -199,8 +182,7 @@ bool load_npc_configs(hb::server::db::content_source& db, CGame* game)
 		}
 
 		CNpc* npc = new CNpc(" ");
-		std::memset(npc->m_npc_name, 0, sizeof(npc->m_npc_name));
-		CopyColumnText(*stmt, col++, npc->m_npc_name, sizeof(npc->m_npc_name));
+		hb::server::db::copy_text(npc->m_npc_name, stmt->column_string(col++));
 		npc->m_type = (short)stmt->column_int(col++);
 		npc->m_hp_min = stmt->column_int(col++);
 		npc->m_hp_max = stmt->column_int(col++);
@@ -247,7 +229,7 @@ bool load_drop_tables(hb::server::db::content_source& db, CGame* game)
 
 	game->m_drop_tables.clear();
 
-	const char* tableSql = "SELECT drop_table_id, name, description FROM drop_tables ORDER BY drop_table_id;";
+	constexpr std::string_view tableSql = "SELECT drop_table_id, name, description FROM drop_tables ORDER BY drop_table_id;";
 	auto stmt = db.prepare(tableSql);
 	if (!stmt)
 	{
@@ -258,16 +240,13 @@ bool load_drop_tables(hb::server::db::content_source& db, CGame* game)
 	{
 		DropTable table = {};
 		table.id = stmt->column_int(0);
-		std::memset(table.name, 0, sizeof(table.name));
-		std::memset(table.description, 0, sizeof(table.description));
-		CopyColumnText(*stmt, 1, table.name, sizeof(table.name));
-		CopyColumnText(*stmt, 2, table.description, sizeof(table.description));
-		std::memset(table.total_weight, 0, sizeof(table.total_weight));
+		hb::server::db::copy_text(table.name, stmt->column_string(1));
+		hb::server::db::copy_text(table.description, stmt->column_string(2));
 		game->m_drop_tables[table.id] = table;
 	}
 	stmt.reset();
 
-	const char* entrySql =
+	constexpr std::string_view entrySql =
 		"SELECT drop_table_id, tier, item_id, weight, min_count, max_count"
 		" FROM drop_entries ORDER BY drop_table_id, tier;";
 	if (!(stmt = db.prepare(entrySql)))
@@ -324,7 +303,7 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 
 	hb::logger::log("Loading shop configs from world.db:");
 
-	const char* mappingSql = "SELECT npc_config_id, shop_id, description FROM npc_shop_mapping ORDER BY npc_config_id;";
+	constexpr std::string_view mappingSql = "SELECT npc_config_id, shop_id, description FROM npc_shop_mapping ORDER BY npc_config_id;";
 	auto stmt = db.prepare(mappingSql);
 	if (!stmt)
 	{
@@ -342,7 +321,7 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 	}
 	stmt.reset();
 
-	const char* itemsSql = "SELECT shop_id, item_id FROM shop_items ORDER BY shop_id, sort_order, item_id;";
+	constexpr std::string_view itemsSql = "SELECT shop_id, item_id FROM shop_items ORDER BY shop_id, sort_order, item_id;";
 	if (!(stmt = db.prepare(itemsSql)))
 	{
 		hb::logger::warn("- Failed to prepare shop_items query");
@@ -372,7 +351,7 @@ bool load_shop_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_is_shop_data_available = true;
 		for (const auto& [npc_id, shop_id] : game->m_npc_shop_mappings)
 		{
-			const char* npc_name = "Unknown";
+			std::string_view npc_name = "Unknown";
 			if (npc_id >= 0 && npc_id < MaxNpcTypes && game->m_npc_config_list[npc_id] != nullptr)
 				npc_name = game->m_npc_config_list[npc_id]->m_npc_name;
 			auto sit = game->m_shop_data.find(shop_id);
@@ -392,7 +371,7 @@ bool load_summon_thresholds(hb::server::db::content_source& db, CGame* game)
 
 	game->m_summon_thresholds.clear();
 
-	const char* sql = "SELECT min_mastery, npc_id, weight FROM summon_thresholds ORDER BY min_mastery, npc_id;";
+	constexpr std::string_view sql = "SELECT min_mastery, npc_id, weight FROM summon_thresholds ORDER BY min_mastery, npc_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -420,7 +399,7 @@ bool load_creation_items(hb::server::db::content_source& db, std::vector<creatio
 
 	out_items.clear();
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT class_type, item_id, count, item_color, durability,"
 		" is_equipped, gender_limit, sort_order"
 		" FROM character_creation_items"
@@ -459,7 +438,7 @@ bool load_color_palette(hb::server::db::content_source& db, std::vector<color_pa
 
 	out_entries.clear();
 
-	const char* sql = "SELECT color_id, r, g, b FROM color_palette ORDER BY color_id;";
+	constexpr std::string_view sql = "SELECT color_id, r, g, b FROM color_palette ORDER BY color_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -489,7 +468,7 @@ bool load_attribute_prefix_types(hb::server::db::content_source& db, std::vector
 
 	out.clear();
 
-	const char* sql = "SELECT prefix_id, multiplier, min_value, max_value FROM attribute_prefix_types ORDER BY prefix_id;";
+	constexpr std::string_view sql = "SELECT prefix_id, multiplier, min_value, max_value FROM attribute_prefix_types ORDER BY prefix_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -519,7 +498,7 @@ bool load_attribute_secondary_types(hb::server::db::content_source& db, std::vec
 
 	out.clear();
 
-	const char* sql = "SELECT secondary_id, multiplier, min_value, max_value FROM attribute_secondary_types ORDER BY secondary_id;";
+	constexpr std::string_view sql = "SELECT secondary_id, multiplier, min_value, max_value FROM attribute_secondary_types ORDER BY secondary_id;";
 
 	auto stmt = db.prepare(sql);
 	if (!stmt)
@@ -556,7 +535,7 @@ bool load_magic_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_magic_config_list[i] = nullptr;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT magic_id, name, magic_type, delay_time, last_time, value1, value2, value3,"
 		" value4, value5, value6, value7, value8, value9, value10, value11, value12,"
 		" int_limit, gold_cost, category, attribute"
@@ -578,7 +557,7 @@ bool load_magic_configs(hb::server::db::content_source& db, CGame* game)
 		}
 
 		CMagic* magic = new CMagic();
-		CopyColumnText(*stmt, col++, magic->m_name, sizeof(magic->m_name));
+		hb::server::db::copy_text(magic->m_name, stmt->column_string(col++));
 		magic->m_type = (short)stmt->column_int(col++);
 		magic->m_delay_time = (uint32_t)stmt->column_int(col++);
 		magic->m_last_time = (uint32_t)stmt->column_int(col++);
@@ -619,7 +598,7 @@ bool load_skill_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_skill_config_list[i] = nullptr;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT skill_id, name, skill_type, value1, value2, value3, value4, value5, value6,"
 		" is_useable, use_method"
 		" FROM skill_configs ORDER BY skill_id;";
@@ -640,7 +619,7 @@ bool load_skill_configs(hb::server::db::content_source& db, CGame* game)
 		}
 
 		CSkill* skill = new CSkill();
-		CopyColumnText(*stmt, col++, skill->m_name, sizeof(skill->m_name));
+		hb::server::db::copy_text(skill->m_name, stmt->column_string(col++));
 		skill->m_type = (short)stmt->column_int(col++);
 		skill->m_value_1 = (short)stmt->column_int(col++);
 		skill->m_value_2 = (short)stmt->column_int(col++);
@@ -671,7 +650,7 @@ bool load_quest_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_quest_manager->m_quest_config_list[i] = nullptr;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT quest_index, side, quest_type, target_config_id, max_count, quest_from, min_level, max_level,"
 		" required_skill_num, required_skill_level, time_limit, assign_type,"
 		" reward_type1, reward_amount1, reward_type2, reward_amount2, reward_type3, reward_amount3,"
@@ -715,7 +694,7 @@ bool load_quest_configs(hb::server::db::content_source& db, CGame* game)
 		quest->m_contribution = stmt->column_int(col++);
 		quest->m_contribution_limit = stmt->column_int(col++);
 		quest->m_response_mode = stmt->column_int(col++);
-		CopyColumnText(*stmt, col++, quest->m_target_name, sizeof(quest->m_target_name));
+		hb::server::db::copy_text(quest->m_target_name, stmt->column_string(col++));
 		quest->m_x = stmt->column_int(col++);
 		quest->m_y = stmt->column_int(col++);
 		quest->m_range = stmt->column_int(col++);
@@ -744,11 +723,11 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_crafting_manager->m_crafting_config_list[i] = nullptr;
 	}
 
-	const char* potionSql =
+	constexpr std::string_view potionSql =
 		"SELECT potion_id, name, array0, array1, array2, array3, array4, array5, array6,"
 		" array7, array8, array9, array10, array11, skill_limit, difficulty"
 		" FROM potion_configs ORDER BY potion_id;";
-	const char* craftingSql =
+	constexpr std::string_view craftingSql =
 		"SELECT crafting_id, name, array0, array1, array2, array3, array4, array5, array6,"
 		" array7, array8, array9, array10, array11, skill_limit, difficulty"
 		" FROM crafting_configs ORDER BY crafting_id;";
@@ -768,7 +747,7 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 		CPortion* potion = new CPortion();
-		CopyColumnText(*stmt, col++, potion->m_name, sizeof(potion->m_name));
+		hb::server::db::copy_text(potion->m_name, stmt->column_string(col++));
 		for(int a = 0; a < 12; a++)
 		{
 			potion->m_array[a] = (short)stmt->column_int(col++);
@@ -793,7 +772,7 @@ bool load_portion_configs(hb::server::db::content_source& db, CGame* game)
 			continue;
 		}
 		CPortion* crafting = new CPortion();
-		CopyColumnText(*stmt, col++, crafting->m_name, sizeof(crafting->m_name));
+		hb::server::db::copy_text(crafting->m_name, stmt->column_string(col++));
 		for(int a = 0; a < 12; a++)
 		{
 			crafting->m_array[a] = (short)stmt->column_int(col++);
@@ -834,7 +813,7 @@ bool load_build_item_configs(hb::server::db::content_source& db, CGame* game)
 		game->m_build_item_list[i] = nullptr;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT build_id, name, skill_limit, material_id1, material_count1, material_value1,"
 		" material_id2, material_count2, material_value2, material_id3, material_count3, material_value3,"
 		" material_id4, material_count4, material_value4, material_id5, material_count5, material_value5,"
@@ -857,7 +836,7 @@ bool load_build_item_configs(hb::server::db::content_source& db, CGame* game)
 		}
 
 		CBuildItem* build = new CBuildItem();
-		CopyColumnText(*stmt, col++, build->m_name, sizeof(build->m_name));
+		hb::server::db::copy_text(build->m_name, stmt->column_string(col++));
 		build->m_skill_limit = stmt->column_int(col++);
 		for(int a = 0; a < 6; a++)
 		{
@@ -884,7 +863,6 @@ bool load_build_item_configs(hb::server::db::content_source& db, CGame* game)
 			}
 			else
 			{
-				char logMsg[256] = {};
 				hb::logger::log("BuildItem '{}' has invalid item_id {}", build->m_name, storedItemId);
 				delete build;
 				continue; // Skip this build item instead of failing completely
@@ -913,13 +891,13 @@ bool load_crusade_config(hb::server::db::content_source& db, CGame* game)
 
 	for(int i = 0; i < hb::shared::limits::MaxCrusadeStructures; i++)
 	{
-		std::memset(game->m_crusade_structures[i].map_name, 0, sizeof(game->m_crusade_structures[i].map_name));
+		std::fill(std::begin(game->m_crusade_structures[i].map_name), std::end(game->m_crusade_structures[i].map_name), '\0');
 		game->m_crusade_structures[i].type = 0;
 		game->m_crusade_structures[i].x = 0;
 		game->m_crusade_structures[i].y = 0;
 	}
 
-	const char* sql =
+	constexpr std::string_view sql =
 		"SELECT structure_id, map_name, structure_type, pos_x, pos_y"
 		" FROM crusade_structures ORDER BY structure_id;";
 
@@ -937,8 +915,7 @@ bool load_crusade_config(hb::server::db::content_source& db, CGame* game)
 		{
 			continue;
 		}
-		CopyColumnText(*stmt, col++, game->m_crusade_structures[structureId].map_name,
-			sizeof(game->m_crusade_structures[structureId].map_name));
+		hb::server::db::copy_text(game->m_crusade_structures[structureId].map_name, stmt->column_string(col++));
 		game->m_crusade_structures[structureId].type = (char)stmt->column_int(col++);
 		game->m_crusade_structures[structureId].x = stmt->column_int(col++);
 		game->m_crusade_structures[structureId].y = stmt->column_int(col++);
@@ -948,16 +925,14 @@ bool load_crusade_config(hb::server::db::content_source& db, CGame* game)
 	return true;
 }
 
-bool has_game_config_rows(hb::server::db::content_source& db, const char* tableName)
+bool has_game_config_rows(hb::server::db::content_source& db, std::string_view tableName)
 {
-	if (!db || tableName == nullptr || tableName[0] == 0)
+	if (!db || tableName.empty())
 	{
 		return false;
 	}
 
-	char sql[256] = {};
-	std::snprintf(sql, sizeof(sql), "SELECT 1 FROM %s LIMIT 1;", tableName);
-	auto stmt = db.prepare(sql);
+	auto stmt = db.prepare(std::format("SELECT 1 FROM {} LIMIT 1;", tableName));
 	if (!stmt)
 	{
 		return false;
@@ -981,9 +956,8 @@ bool load_scaling_profiles(hb::server::db::content_source& db, hb::shared::formu
 	std::unordered_map<std::string, hb::shared::scaling_profile> profile_map;
 	while (stmt->step())
 	{
-		const unsigned char* pid = stmt->column_text(0);
-		if (!pid) continue;
-		std::string profile_id = reinterpret_cast<const char*>(pid);
+		if (stmt->is_null(0)) continue;
+		const std::string profile_id(stmt->column_string(0));
 
 		hb::shared::scaling_bracket bracket;
 		bracket.bracket_min = stmt->column_int(1);
