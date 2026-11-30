@@ -37,6 +37,43 @@ namespace hb::server::config
 		int end_minute = 0;
 	};
 
+	/// <summary>Most entries the shops.seasonal_stock list takes.</summary>
+	/// <tags>shop, season, config</tags>
+	inline constexpr int max_seasonal_stock = 64;
+
+	/// <summary>Highest item id a shops.seasonal_stock entry takes: game.h MaxItemTypes less one (checked there).</summary>
+	/// <tags>shop, season, config</tags>
+	inline constexpr int max_seasonal_item_id = 4999;
+
+	/// <summary>An item the shops sell only from first_month to last_month (1 = January); a window may wrap past December.</summary>
+	/// <tags>shop, season, holiday</tags>
+	struct seasonal_window
+	{
+		int item_id = 0;
+		int first_month = 1;
+		int last_month = 12;
+	};
+
+	/// <summary>Whether shops sell item_id in month (1 to 12): an item with no seasonal entry is sold all year (d-088, HH-0325).</summary>
+	/// <tags>shop, season, holiday</tags>
+	/// <remarks>An item with several entries is sold inside any of them.</remarks>
+	[[nodiscard]] inline bool is_sold_in_month(const std::vector<seasonal_window>& seasons, int item_id, int month)
+	{
+		bool seasonal = false;
+		for (const seasonal_window& season : seasons)
+		{
+			if (season.item_id != item_id)
+				continue;
+			seasonal = true;
+			const bool in_window = (season.first_month <= season.last_month)
+				? (month >= season.first_month && month <= season.last_month)
+				: (month >= season.first_month || month <= season.last_month);
+			if (in_window)
+				return true;
+		}
+		return !seasonal;
+	}
+
 	// The values the game reads. Defaults live in the key table, not here.
 	struct server_config
 	{
@@ -107,6 +144,11 @@ namespace hb::server::config
 			std::vector<crusade_start> crusade;
 			std::vector<apocalypse_window> apocalypse;
 		} events;
+
+		struct
+		{
+			std::vector<seasonal_window> seasonal_stock;
+		} shops;
 
 		struct
 		{

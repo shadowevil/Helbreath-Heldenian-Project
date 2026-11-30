@@ -19,6 +19,8 @@
 #include <limits>
 #include <random>
 #include <span>
+#include <fstream>
+#include <iterator>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -326,8 +328,8 @@ CGame::CGame()
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
 		m_skill_config_list[i] = 0;
 
-	for(int i = 0; i < MaxNotifyMsgs; i++)
-		m_notice_msg_list[i] = 0;
+	for(auto& notice : m_notice_msg_list)
+		notice.clear();
 
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
@@ -654,9 +656,6 @@ bool CGame::init()
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
 		if (m_skill_config_list[i] != 0) delete m_skill_config_list[i];
 
-	for(int i = 0; i < MaxNotifyMsgs; i++)
-		if (m_notice_msg_list[i] != 0) delete m_notice_msg_list[i];
-
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
 		if (m_build_item_list[i] != 0) delete m_build_item_list[i];
@@ -719,8 +718,8 @@ bool CGame::init()
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
 		m_skill_config_list[i] = 0;
 
-	for(int i = 0; i < MaxNotifyMsgs; i++)
-		m_notice_msg_list[i] = 0;
+	for(auto& notice : m_notice_msg_list)
+		notice.clear();
 
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
@@ -1081,7 +1080,7 @@ bool CGame::init()
 		hb::logger::warn("Teleport list not loaded, the city hall teleport menu will be empty");
 	}
 
-	read_notify_msg_list_file(m_loaded_server_config.values.notices.rotating_file.c_str());
+	read_notify_msg_list_file(m_loaded_server_config.values.notices.rotating_file);
 	m_notice_time = time;
 
 	// Load active maps (must be before map config loading below)
@@ -8396,9 +8395,6 @@ void CGame::quit()
 	for(int i = 0; i < hb::shared::limits::MaxSkillType; i++)
 		if (m_skill_config_list[i] != 0) delete m_skill_config_list[i];
 
-	for(int i = 0; i < MaxNotifyMsgs; i++)
-		if (m_notice_msg_list[i] != 0) delete m_notice_msg_list[i];
-
 
 	for(int i = 0; i < hb::shared::limits::MaxBuildItems; i++)
 		if (m_build_item_list[i] != 0) delete m_build_item_list[i];
@@ -9258,69 +9254,68 @@ void CGame::check_day_or_night_mode()
 	}
 }
 
-bool CGame::read_notify_msg_list_file(const char* fn)
+/// <summary>
+/// Loads the rotating notice messages from a text file into m_notice_msg_list.
+/// Each "notify_msg" token is followed by one message token; tokens are split on '=', tab, CR, LF and ';'.
+/// </summary>
+/// <param name="fn">Path of the notice message list file.</param>
+/// <returns>False when the file cannot be opened, true otherwise.</returns>
+bool CGame::read_notify_msg_list_file(const std::string& fn)
 {
-	FILE* file;
-	uint32_t  file_size;
-	char* cp, * token, read_mode;
-	char seps[] = "=\t\n;";
-
-	read_mode = 0;
 	m_total_notice_msg = 0;
 
-	std::error_code ec;
-	auto fsize = std::filesystem::file_size(fn, ec);
-	file_size = ec ? 0 : static_cast<uint32_t>(fsize);
-
-	file = fopen(fn, "rt");
-	if (file == 0) {
+	std::ifstream file(fn, std::ios::binary);
+	if (!file)
+	{
 		hb::logger::warn("Notify message list file not found");
 		return false;
 	}
-	else {
-		hb::logger::log("Reading notify message list file");
-		cp = new char[file_size + 2];
-		std::memset(cp, 0, file_size + 2);
-		if (fread(cp, file_size, 1, file) != 1)
-			hb::logger::warn("Short read on notify message list file");
+	hb::logger::log("Reading notify message list file");
 
-		token = strtok(cp, seps);
-		while (token != 0) {
+	const std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	constexpr std::string_view seps = "=\t\r\n;";
 
-			if (read_mode != 0) {
-				switch (read_mode) {
-				case 1:
-					for(int i = 0; i < MaxNotifyMsgs; i++)
-						if (m_notice_msg_list[i] == 0) {
-							m_notice_msg_list[i] = new class CMsg;
-							m_notice_msg_list[i]->put(0, token, strlen(token), 0, 0);
-							m_total_notice_msg++;
-							break;
-						}
+	bool expect_message = false;
+	size_t pos = 0;
+	while (pos < content.size())
+	{
+		pos = content.find_first_not_of(seps, pos);
+		if (pos == std::string::npos) break;
+		size_t end = content.find_first_of(seps, pos);
+		if (end == std::string::npos) end = content.size();
+		const std::string_view token(content.data() + pos, end - pos);
+		pos = end;
 
-					read_mode = 0;
+		if (expect_message)
+		{
+			for (auto& notice : m_notice_msg_list)
+			{
+				if (notice.empty())
+				{
+					notice = token;
+					m_total_notice_msg++;
 					break;
 				}
 			}
-			else {
-				if (memcmp(token, "notify_msg", 10) == 0) read_mode = 1;
-			}
-
-			token = strtok(NULL, seps);
+			expect_message = false;
 		}
-
-		delete cp;
+		else if (token.starts_with("notify_msg"))
+		{
+			expect_message = true;
+		}
 	}
-	if (file != 0) fclose(file);
 
 	return true;
 }
+
+/// <summary>
+/// Broadcasts a randomly chosen rotating notice message to all clients once the notice interval has elapsed,
+/// never repeating the previously sent one.
+/// </summary>
 void CGame::notice_handler()
 {
-	char  temp, buffer[1000], key;
-	size_t size = 0;
 	uint32_t time = GameClock::GetTimeMS();
-	int msg_index, temp_int;
+	int msg_index;
 
 	if (m_total_notice_msg <= 1) return;
 
@@ -9334,14 +9329,11 @@ void CGame::notice_handler()
 
 		m_prev_send_notice_msg = msg_index;
 
-		std::memset(buffer, 0, sizeof(buffer));
-		if (m_notice_msg_list[msg_index] != 0) {
-			m_notice_msg_list[msg_index]->get(&temp, buffer, &size, &temp_int, &key);
-		}
+		const std::string& notice = m_notice_msg_list[msg_index];
 
 		for(int i = 1; i < MaxClients; i++)
 			if (m_client_list[i] != 0) {
-				send_notify_msg(0, i, Notify::NoticeMsg, 0, 0, 0, buffer);
+				send_notify_msg(0, i, Notify::NoticeMsg, 0, 0, 0, notice.c_str());
 			}
 	}
 }
@@ -10031,21 +10023,29 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 
 	int shop_id = mappingIt->second;
 
-	auto shopIt = m_shop_data.find(shop_id);
-	if (shopIt == m_shop_data.end() || shopIt->second.item_ids.empty()) {
-		hb::logger::log("Shop request for NPC config {}, shop {} - no items found", npc_config_id, shop_id);
-		return;
+	// The stock in season (d-088), read per request so a running server turns over. An empty list is still sent:
+	// the client then says the shop has no items.
+	std::vector<int16_t> listed;
+	if (const auto shopIt = m_shop_data.find(shop_id); shopIt != m_shop_data.end())
+	{
+		const int month = hb::time::local_time::now().month;
+		for (const int16_t id : shopIt->second.item_ids)
+		{
+			if (hb::server::config::is_sold_in_month(m_loaded_server_config.values.shops.seasonal_stock, id, month))
+			{
+				listed.push_back(id);
+			}
+		}
 	}
 
-	const ShopData& shop = shopIt->second;
-	uint16_t itemCount = static_cast<uint16_t>(shop.item_ids.size());
+	uint16_t itemCount = static_cast<uint16_t>(listed.size());
 	if (itemCount > hb::net::MAX_SHOP_ITEMS) {
 		itemCount = hb::net::MAX_SHOP_ITEMS;
 	}
 
-	size_t packetSize = sizeof(hb::net::PacketShopResponseHeader) + (itemCount * sizeof(int16_t));
-	char* resp_data = new char[packetSize];
-	std::memset(resp_data, 0, packetSize);
+	const std::size_t packetSize = sizeof(hb::net::PacketShopResponseHeader) + (itemCount * sizeof(int16_t));
+	std::vector<char> packet(packetSize);
+	char* resp_data = packet.data();
 
 	auto* resp = reinterpret_cast<hb::net::PacketShopResponseHeader*>(resp_data);
 	resp->header.msg_id = MSGID_RESPONSE_SHOP_CONTENTS;
@@ -10056,14 +10056,12 @@ void CGame::request_shop_contents_handler(int client_h, char* data, std::size_t 
 
 	int16_t* item_ids = reinterpret_cast<int16_t*>(resp_data + sizeof(hb::net::PacketShopResponseHeader));
 	for (uint16_t i = 0; i < itemCount; i++) {
-		item_ids[i] = shop.item_ids[i];
+		item_ids[i] = listed[i];
 	}
 
 	m_client_list[client_h]->m_socket->send_msg(resp_data, static_cast<uint32_t>(packetSize));
 
 	hb::logger::log("Sent shop contents: NPC config {}, shop {}, {} items", npc_config_id, shop_id, itemCount);
-
-	delete[] resp_data;
 }
 
 void CGame::join_party_handler(int client_h, int v1, const char* member_name)
@@ -12590,6 +12588,7 @@ void CGame::apply_server_config(const hb::server::config::server_config& cfg)
 	// Event schedule (was gamedata.db event_schedule); the key table caps the list lengths at the array sizes
 	static_assert(hb::server::config::max_crusade_starts == MaxSchedule);
 	static_assert(hb::server::config::max_apocalypse_windows == MaxApocalypse);
+	static_assert(hb::server::config::max_seasonal_item_id == MaxItemTypes - 1);
 	for (int i = 0; i < MaxSchedule; i++)
 	{
 		const bool set = i < static_cast<int>(cfg.events.crusade.size());

@@ -1069,7 +1069,7 @@ void ItemManager::request_purchase_item_handler(int client_h, int num, int item_
 	}
 }
 
-/// <summary>Whether the shop of the NPC npc_h stocks item_id.</summary>
+/// <summary>Whether the shop of the NPC npc_h stocks item_id and sells it this month (shops.seasonal_stock, d-088).</summary>
 /// <tags>shop, purchase, shop keeper, stock</tags>
 /// <remarks>The shop dialog stays open anywhere on the map (only a map change closes it) and the keeper can be 18 tiles
 /// from the far wall of a shop interior (measured, gshop and bsmith), so the caller checks the keeper's map, not a tile
@@ -1087,7 +1087,9 @@ bool ItemManager::is_stocked_by(int npc_h, short item_id) const
 	if (shop == m_game->m_shop_data.end()) return false;
 
 	const std::vector<int16_t>& stock = shop->second.item_ids;
-	return std::find(stock.begin(), stock.end(), item_id) != stock.end();
+	return std::find(stock.begin(), stock.end(), item_id) != stock.end() &&
+		hb::server::config::is_sold_in_month(m_game->m_loaded_server_config.values.shops.seasonal_stock, item_id,
+			hb::time::local_time::now().month);
 }
 
 /// <summary>Logs a refused purchase to the security channel, capped per client by its refusal limiter.</summary>

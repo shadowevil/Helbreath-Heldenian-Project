@@ -102,6 +102,15 @@
 			{"day": 6, "start_hour": 1, "start_minute": 1, "end_hour": 23, "end_minute": 1}
 		]
 	},
+	// Shop stock sold only in some months (d-088).
+	"shops": {
+		// Items the shops sell only in these months, server local date; 1 = January, a window may wrap past December. An item not listed is sold all year. Each entry: item_id (1 to 4999), first_month (1 to 12), last_month (1 to 12). At most 64 entries. [live]
+		"seasonal_stock": [
+			{"item_id": 770, "first_month": 12, "last_month": 12},
+			{"item_id": 771, "first_month": 12, "last_month": 12},
+			{"item_id": 1107, "first_month": 12, "last_month": 12}
+		]
+	},
 	// The chat and audit logs in logistics.db (HH-0148).
 	"logistics": {
 		// Chat and audit rows in logistics.db older than this are purged (at boot, then hourly). Unit: days. Range: 1 to 3650. [live]

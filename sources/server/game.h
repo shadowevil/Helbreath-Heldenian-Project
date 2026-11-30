@@ -9,6 +9,7 @@
 #include <vector>
 #include <map>
 #include <unordered_map>
+#include <array>
 #include <string>
 #include <string_view>
 #include <algorithm>
@@ -356,7 +357,7 @@ public:
 	void calc_exp_stock(int client_h);
 	void response_save_player_data_reply_handler(char * data, size_t msg_size);
 	void notice_handler();
-	bool read_notify_msg_list_file(const char * fn);
+	bool read_notify_msg_list_file(const std::string& fn);
 	void check_day_or_night_mode();
 	int get_player_number_on_spot(short dX, short dY, char map_index, char range);
 	void restore_player_characteristics(int client_h);
@@ -635,7 +636,7 @@ public:
 	char  m_day_or_night;
  	int   m_skill_progress_threshold[102];
 
-	class CMsg * m_notice_msg_list[hb::server::config::MaxNotifyMsgs];
+	std::array<std::string, hb::server::config::MaxNotifyMsgs> m_notice_msg_list;
 	int   m_total_notice_msg, m_prev_send_notice_msg;
 	uint32_t m_notice_time, m_special_event_time;
 	bool  m_is_special_event_time;

@@ -94,6 +94,7 @@ namespace hb::server::config
 			const record_field day{"day", 0, 6};
 			const auto hour = [](std::string name) { return record_field{std::move(name), 0, 23}; };
 			const auto minute = [](std::string name) { return record_field{std::move(name), 0, 59}; };
+			const auto month = [](std::string name) { return record_field{std::move(name), 1, 12}; };
 
 			std::vector<key_spec> keys = {
 				number_key("drop_rates.primary", 1.0, 0, 100, "Primary item drop rate multiplier (1.0 = normal)."),
@@ -147,6 +148,14 @@ namespace hb::server::config
 					{day, hour("start_hour"), minute("start_minute"), hour("end_hour"), minute("end_minute")},
 					max_apocalypse_windows, "Apocalypse windows, server local time; day 0 = Sunday, closing the same day."),
 
+				// the default is d-088's December stock
+				list_key("shops.seasonal_stock",
+					json::array({{{"item_id", 770}, {"first_month", 12}, {"last_month", 12}},
+						{{"item_id", 771}, {"first_month", 12}, {"last_month", 12}},
+						{{"item_id", 1107}, {"first_month", 12}, {"last_month", 12}}}),
+					{{"item_id", 1, max_seasonal_item_id}, month("first_month"), month("last_month")}, max_seasonal_stock,
+					"Items the shops sell only in these months, server local date; 1 = January, a window may wrap past December. An item not listed is sold all year."),
+
 				integer_key("logistics.retention_days", 7, 1, 3650, "days", live,
 					"Chat and audit rows in logistics.db older than this are purged (at boot, then hourly)."),
 
@@ -175,6 +184,7 @@ namespace hb::server::config
 		{
 			static const key_table instance(server_keys(), {
 				{"events", "Scheduled events (the crusade and apocalypse rows of gamedata.db event_schedule moved here)."},
+				{"shops", "Shop stock sold only in some months (d-088)."},
 				{"logistics", "The chat and audit logs in logistics.db (HH-0148)."},
 				{"notices", "Notice texts stay files; paths are relative to the server folder."},
 				{"realm", "The realm's name and sockets: read once at boot."},
@@ -322,6 +332,11 @@ namespace hb::server::config
 			{
 				cfg.events.apocalypse.push_back({entry["day"].get<int>(), entry["start_hour"].get<int>(),
 					entry["start_minute"].get<int>(), entry["end_hour"].get<int>(), entry["end_minute"].get<int>()});
+			}
+			for (const json& entry : at("shops.seasonal_stock"))
+			{
+				cfg.shops.seasonal_stock.push_back({entry["item_id"].get<int>(), entry["first_month"].get<int>(),
+					entry["last_month"].get<int>()});
 			}
 
 			cfg.logistics.retention_days = number("logistics.retention_days");

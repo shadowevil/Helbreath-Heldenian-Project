@@ -89,7 +89,6 @@ set(SERVER_SOURCES
     map.cpp
     db/map_loaders.cpp
     mining_manager.cpp
-    network_msg.cpp
     npc.cpp
     party_manager.cpp
     quest.cpp

@@ -591,3 +591,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Fish points that were not on water in Elvine and Aresden are removed (HH-0316).
 - The Magin gem recipes are named Magic (HH-0309).
 - Shields and armour upgraded with the Merien stone keep their extra durability after a relog (HH-0310).
+- The Santa Costumes and the Crafting Vessel are sold only in December; the months are a live server.json setting, shops.seasonal_stock (HH-0325).
+- Server notice messages are held as strings; the old CMsg class is gone (HH-0330).
