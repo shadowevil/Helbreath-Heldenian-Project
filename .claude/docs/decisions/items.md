@@ -6,6 +6,7 @@
 
 - d-106 A use that does nothing does not use up the item. Before changing item consumption.
 - d-111 Hero capes: two tiers for Enemy Kill points, no upgrade. Before changing hero items or cape upgrades.
+- d-113 Blonde Ore is mined, Blonde Bar is manufactured. Before changing ores, bars or mining.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -20,3 +21,10 @@
 - Quote: "400 and 401 are the base capes. 427 and 428 are the higher tier capes - however instead of upgrades. We will just charge more Enemy Kill points. I also want them renamed to `<faction>-Hero's Combatant Cape` no +1".
 - Decided: 427 and 428 are bought for more enemy kills than the base capes; no cape upgrade leads to them. Price: "Charge a reasonable amount above the original cape as it's more of a status symbol" (500, chosen by the pm).
 - Recorded in: HH-0512.
+
+## d-113 Blonde Ore is mined, Blonde Bar is manufactured
+
+- Date: 2026-11-30.
+- Quote: "Blonde bar should not be minable - but manufactured. Blonde Ore is minable".
+- Decided: item 507 (mined, stacks) is named "Blonde Ore" and drawn with its own ore icon (display 157); 505 stays "Blonde Bar" and comes only from manufacture.
+- Recorded in: HH-0527.
