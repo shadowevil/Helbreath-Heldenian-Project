@@ -7,7 +7,8 @@
 - d-050 UI text: regular Tahoma with the kit's 0.5 px faux bold, rasterised at output size; no nearest-neighbour UI or screen scaling. Before changing fonts, text rendering or scaling.
 - d-105 Panel kit and action bar art: nearest at every scale, UI AA on the seams. Before changing UI sampling.
 - d-107 Two text weights: the fake bold is semi-bold, bold is real bold. Before changing a text weight.
-- d-108 Regular Tahoma everywhere except the gauges. Before changing a text weight.
+- d-108 Regular Tahoma everywhere except the gauges (replaced by d-109 the same day).
+- d-109 Text weights in use: regular, semi-bold labels, bold category titles. Before changing a text weight.
 
 ## d-050 Bold UI Tahoma, smooth scaling for UI and screen
 
@@ -39,4 +40,11 @@
 - Date: 2026-11-30.
 - Quote: "But also, do me a favor lets move back to using just regular tahoma all over except the gauges".
 - Decided: Tahoma text is drawn in the regular face without a fake bold; the HP/MP/SP gauge numbers keep real bold. Supersedes d-050's fake bold; d-107 stays as the definition of the weights.
+- Recorded in: HH-0521.
+
+## d-109 Regular by default, semi-bold labels, bold category titles
+
+- Date: 2026-11-30.
+- Quote: "Alright whatever we did regular looks good again - so default is regular, semi-bold for a little more emphasis such as labels and bold for a higher emphasis such as category titiles" (on the trial client with regular Tahoma).
+- Decided: UI text is regular; labels are semi-bold (d-107's definition); category titles are real bold. The HP/MP/SP numbers stay real bold and the top bar stays thin. Replaces d-108 and d-050's fake bold default.
 - Recorded in: HH-0521.
