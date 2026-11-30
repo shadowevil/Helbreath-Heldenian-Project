@@ -55,6 +55,24 @@ private:
 	void history_down();
 	void set_input(const std::string& text);
 
+	/// <summary>Takes the typed line: copies it to out_cmd, files it in the history and clears the input; false (input cleared) when it is empty.</summary>
+	/// <tags>input, history</tags>
+	bool submit_input(char* out_cmd, int maxLen);
+	/// <summary>Backspace: removes the character before the cursor.</summary>
+	/// <tags>input</tags>
+	void erase_before_cursor();
+	/// <summary>Delete: removes the character under the cursor.</summary>
+	/// <tags>input</tags>
+	void erase_at_cursor();
+	/// <summary>Inserts a printable character at the cursor.</summary>
+	/// <tags>input</tags>
+	void insert_char(char ch);
+#ifndef _WIN32
+	/// <summary>Reads the rest of an ANSI escape sequence (arrows, home, end, delete) and applies it.</summary>
+	/// <tags>input, escape</tags>
+	void handle_escape_sequence();
+#endif
+
 #ifdef _WIN32
 	HANDLE m_out;
 	HANDLE m_in;

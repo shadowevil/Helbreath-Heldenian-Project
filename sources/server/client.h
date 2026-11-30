@@ -387,4 +387,15 @@ public:
 	std::vector<std::pair<std::string, std::string>> m_blocked_accounts_list;
 	bool m_block_list_dirty = false;
 
+private:
+	void init_socket_and_names(asio::io_context& ctx);
+	void init_connection_state();
+	void init_items();
+	void init_masteries();
+	void init_position_and_appearance();
+	void init_combat_and_whisper();
+	void init_war_poison_and_fish();
+	void init_party_exchange_and_quest();
+	void init_special_abilities_and_lock();
+	void init_crusade_and_flags();
 };

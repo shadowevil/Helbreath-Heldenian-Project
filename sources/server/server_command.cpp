@@ -163,11 +163,9 @@ int find_client_by_name(const CGame& game, const char* name)
 	return 0;
 }
 
-bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_x, short dest_y)
+/// <summary>Returns the index of the map whose name starts with dest_map, or -1.</summary>
+static int find_destination_map(CGame& game, const char* dest_map)
 {
-	if (game.m_client_list[client_h] == nullptr) return false;
-	if (dest_map == nullptr) return false;
-
 	int dest_map_index = -1;
 	for (int i = 0; i < MaxMaps; i++)
 	{
@@ -177,8 +175,12 @@ bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_
 			break;
 		}
 	}
-	if (dest_map_index == -1) return false;
+	return dest_map_index;
+}
 
+/// <summary>Takes the player off the old map, puts it on the destination and sets its status.</summary>
+static void move_player_to_map(CGame& game, int client_h, int dest_map_index, short dest_x, short dest_y)
+{
 	game.m_combat_manager->remove_from_target(client_h, hb::shared::owner_class::Player);
 	game.m_map_list[game.m_client_list[client_h]->m_map_index]->clear_owner(13, client_h, hb::shared::owner_class::Player,
 		game.m_client_list[client_h]->m_x, game.m_client_list[client_h]->m_y);
@@ -197,7 +199,11 @@ bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_
 	game.m_client_list[client_h]->m_status.citizen = (game.m_client_list[client_h]->m_side != 0) ? 1 : 0;
 	game.m_client_list[client_h]->m_status.aresden = (game.m_client_list[client_h]->m_side == 1) ? 1 : 0;
 	game.m_client_list[client_h]->m_status.hunter = game.m_client_list[client_h]->m_is_player_civil ? 1 : 0;
+}
 
+/// <summary>Sends the full init data of the new position (the pattern of request_teleport_handler) and returns the socket result.</summary>
+static int send_teleport_init_data(CGame& game, int client_h)
+{
 	hb::net::PacketWriter writer;
 	char initMapData[hb::shared::limits::MsgBufferSize + 1];
 
@@ -241,6 +247,20 @@ bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_
 	writer.AppendBytes(initMapData, static_cast<std::size_t>(size));
 
 	int ret = game.m_client_list[client_h]->m_socket->send_msg(writer.Data(), static_cast<int>(writer.size()));
+	return ret;
+}
+
+bool gm_teleport_to(CGame& game, int client_h, const char* dest_map, short dest_x, short dest_y)
+{
+	if (game.m_client_list[client_h] == nullptr) return false;
+	if (dest_map == nullptr) return false;
+
+	int dest_map_index = find_destination_map(game, dest_map);
+	if (dest_map_index == -1) return false;
+
+	move_player_to_map(game, client_h, dest_map_index, dest_x, dest_y);
+
+	int ret = send_teleport_init_data(game, client_h);
 	if (ret == sock::Event::QueueFull || ret == sock::Event::SocketError ||
 		ret == sock::Event::CriticalError || ret == sock::Event::SocketClosed)
 	{

@@ -9,20 +9,15 @@
 
 using namespace hb::shared::net;
 using namespace hb::server::config;
-bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
+/// <summary>Reads the name, item id and optional amount of a /giveitem line; false (usage sent) when they are missing.</summary>
+static bool read_give_item_args(CGame* game, int client_h, const char* args, char (&name)[12], int& item_id, int& amount)
 {
-	if (game->m_client_list[client_h] == nullptr)
-		return true;
-
 	if (args == nullptr || args[0] == '\0')
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /giveitem <name> <item_id> [amount]");
-		return true;
+		return false;
 	}
 
-	char name[12];
-	std::memset(name, 0, sizeof(name));
-	int item_id = 0, amount = 1;
 
 	const char* cur = args;
 	int name_len = 0;
@@ -35,31 +30,26 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 	if (sscanf(cur, "%d %d", &item_id, &amount) < 1)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Usage: /giveitem <name> <item_id> [amount]");
-		return true;
+		return false;
 	}
+	return true;
+}
 
+/// <summary>Finds the online player by name; 0 (and the sender told) when there is none.</summary>
+static int find_give_target(CGame* game, int client_h, const char* name)
+{
 	int target_h = hb::server::admin::find_client_by_name(*game, name);
 	if (target_h == 0)
 	{
 		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Player not found or offline.");
-		return true;
+		return 0;
 	}
+	return target_h;
+}
 
-	if (item_id < 0 || item_id >= MaxItemTypes || game->m_item_config_list[item_id] == nullptr)
-	{
-		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid item ID.");
-		return true;
-	}
-
-	if (amount < 1) amount = 1;
-	bool is_gold = (item_id == hb::shared::item::ItemId::Gold);
-	if (!is_gold && amount > 1000) amount = 1000;
-
-	const char* item_name = game->m_item_config_list[item_id]->m_name;
-	bool true_stack = game->m_item_config_list[item_id]->is_stackable() || is_gold;
-
-	int created = 0;
-
+/// <summary>Gives a stack as one item with the count, or soft-linked items in bulk; false (sender told) when it fails.</summary>
+static bool give_item_to_target(CGame* game, int client_h, int target_h, int item_id, int amount, const char* item_name, bool true_stack, int& created)
+{
 	if (true_stack)
 	{
 		CItem* item = new CItem();
@@ -77,20 +67,55 @@ bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
 			{
 				delete item;
 				game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Target's inventory is full.");
-				return true;
+				return false;
 			}
 		}
 		else
 		{
 			delete item;
 			game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Failed to create item.");
-			return true;
+			return false;
 		}
 	}
 	else
 	{
 		created = game->m_item_manager->add_client_bulk_item_list(target_h, item_name, amount);
 	}
+	return true;
+}
+
+bool GameCmdGiveItem::execute(CGame* game, int client_h, const char* args)
+{
+	if (game->m_client_list[client_h] == nullptr)
+		return true;
+
+	char name[12];
+	std::memset(name, 0, sizeof(name));
+	int item_id = 0, amount = 1;
+	if (!read_give_item_args(game, client_h, args, name, item_id, amount))
+		return true;
+
+	int target_h = find_give_target(game, client_h, name);
+	if (target_h == 0)
+		return true;
+
+	if (item_id < 0 || item_id >= MaxItemTypes || game->m_item_config_list[item_id] == nullptr)
+	{
+		game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "Invalid item ID.");
+		return true;
+	}
+
+	if (amount < 1) amount = 1;
+	bool is_gold = (item_id == hb::shared::item::ItemId::Gold);
+	if (!is_gold && amount > 1000) amount = 1000;
+
+	const char* item_name = game->m_item_config_list[item_id]->m_name;
+	bool true_stack = game->m_item_config_list[item_id]->is_stackable() || is_gold;
+
+	int created = 0;
+
+	if (!give_item_to_target(game, client_h, target_h, item_id, amount, item_name, true_stack, created))
+		return true;
 
 	char buf[128];
 	std::snprintf(buf, sizeof(buf), "Gave %d x %s (ID: %d) to %s.", created, item_name, item_id, game->m_client_list[target_h]->m_char_name);

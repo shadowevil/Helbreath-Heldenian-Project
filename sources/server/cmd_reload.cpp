@@ -12,24 +12,9 @@
 #include "config_distribution.h"
 #include "server_config.h"
 
-void CmdReload::execute(CGame* game, const char* args)
+/// <summary>Sets the flags of the reload target named by the argument; false (printed) when it is unknown.</summary>
+static bool parse_reload_target(const char* args, bool& items, bool& magic, bool& skills, bool& npcs, bool& shops, bool& config, bool& formulas, bool& colors, bool& attribute_types)
 {
-	if (args == nullptr || args[0] == '\0')
-	{
-		hb::console::error("Usage: reload <items|magic|skills|npcs|shops|config|formulas|colors|attributes|all>");
-		return;
-	}
-
-	bool items = false;
-	bool magic = false;
-	bool skills = false;
-	bool npcs = false;
-	bool shops = false;
-	bool config = false;
-	bool formulas = false;
-	bool colors = false;
-	bool attribute_types = false;
-
 	if (hb_stricmp(args, "items") == 0)
 		items = true;
 	else if (hb_stricmp(args, "magic") == 0)
@@ -63,9 +48,14 @@ void CmdReload::execute(CGame* game, const char* args)
 	else
 	{
 		hb::console::error("Unknown reload target: '{}'. Use items, magic, skills, npcs, shops, config, formulas, colors, attributes, or all.", args);
-		return;
+		return false;
 	}
+	return true;
+}
 
+/// <summary>Reloads the server config and the formulas when asked.</summary>
+static void reload_config_and_formulas(CGame* game, bool config, bool formulas)
+{
 	if (config)
 	{
 		if (hb::server::config::reload_server_config(*game))
@@ -81,7 +71,11 @@ void CmdReload::execute(CGame* game, const char* args)
 		else
 			hb::console::error("Formula reload failed");
 	}
+}
 
+/// <summary>Notifies the clients, reloads each asked content kind and pushes the reload to the clients.</summary>
+static void reload_content(CGame* game, bool items, bool magic, bool skills, bool npcs, bool shops, bool formulas, bool colors, bool attribute_types)
+{
 	if (items || magic || skills || npcs || shops || formulas || colors || attribute_types)
 		hb::server::config_reload::send_config_reload_notification(*game, items, magic, skills, npcs, formulas, colors, attribute_types);
 
@@ -95,6 +89,32 @@ void CmdReload::execute(CGame* game, const char* args)
 
 	if (items || magic || skills || npcs || formulas || colors || attribute_types)
 		hb::server::config_reload::push_config_reload_to_clients(*game, items, magic, skills, npcs, formulas, colors, attribute_types);
+}
+
+void CmdReload::execute(CGame* game, const char* args)
+{
+	if (args == nullptr || args[0] == '\0')
+	{
+		hb::console::error("Usage: reload <items|magic|skills|npcs|shops|config|formulas|colors|attributes|all>");
+		return;
+	}
+
+	bool items = false;
+	bool magic = false;
+	bool skills = false;
+	bool npcs = false;
+	bool shops = false;
+	bool config = false;
+	bool formulas = false;
+	bool colors = false;
+	bool attribute_types = false;
+
+	if (!parse_reload_target(args, items, magic, skills, npcs, shops, config, formulas, colors, attribute_types))
+		return;
+
+	reload_config_and_formulas(game, config, formulas);
+
+	reload_content(game, items, magic, skills, npcs, shops, formulas, colors, attribute_types);
 
 	hb::console::success("Reload complete: {}", args);
 	hb::logger::log<hb::log_channel::commands>("reload {}", args);

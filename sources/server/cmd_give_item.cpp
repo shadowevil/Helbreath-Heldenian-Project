@@ -11,16 +11,14 @@
 #include "string_compat.h"
 using namespace hb::server::config;
 
-void CmdGiveItem::execute(CGame* game, const char* args)
+/// <summary>Reads the player name, item id and amount of a giveitem line; false (usage printed) when one is missing.</summary>
+static bool parse_give_item_args(const char* args, char (&player_name)[32], int& item_id, int& amount)
 {
 	if (args == nullptr || args[0] == '\0')
 	{
 		hb::console::error("Usage: giveitem <playername> <item_id> <amount>");
-		return;
+		return false;
 	}
-
-	char player_name[32];
-	std::memset(player_name, 0, sizeof(player_name));
 	const char* p = args;
 	int i = 0;
 	while (*p != '\0' && *p != ' ' && *p != '\t' && i < (int)(sizeof(player_name) - 1))
@@ -35,10 +33,10 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 	if (*p == '\0')
 	{
 		hb::console::error("Usage: giveitem <playername> <item_id> <amount>");
-		return;
+		return false;
 	}
 
-	int item_id = std::atoi(p);
+	item_id = std::atoi(p);
 	while (*p != '\0' && *p != ' ' && *p != '\t')
 		p++;
 
@@ -48,11 +46,16 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 	if (*p == '\0')
 	{
 		hb::console::error("Usage: giveitem <playername> <item_id> <amount>");
-		return;
+		return false;
 	}
 
-	int amount = std::atoi(p);
+	amount = std::atoi(p);
+	return true;
+}
 
+/// <summary>Returns the client index of the online player with that character name, or 0.</summary>
+static int find_client_by_char_name(CGame* game, const char* player_name)
+{
 	int client_h = 0;
 	for(int j = 1; j < MaxClients; j++)
 	{
@@ -63,6 +66,50 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 			break;
 		}
 	}
+	return client_h;
+}
+
+/// <summary>Gives a stack as one item with the count, or soft-linked items in bulk; false (printed) when it fails.</summary>
+static bool give_item_to_player(CGame* game, int client_h, int item_id, int amount, const char* item_name, bool true_stack, int& created)
+{
+	if (true_stack)
+	{
+		// True stacks: single item with count = amount (arrows, materials, gold)
+		CItem* item = new CItem;
+		if (game->m_item_manager->init_item_attr(item, item_id) == false)
+		{
+			delete item;
+			hb::console::error("Failed to initialize item ID: {}.", item_id);
+			return false;
+		}
+		item->m_instance.count = amount;
+
+		if (game->m_item_manager->add_item(client_h, item, 0) == false)
+		{
+			hb::console::error("Failed to give item: player inventory full.");
+			return false;
+		}
+		created = amount;
+	}
+	else
+	{
+		// Soft-linked items: individual items, one bulk notification
+		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_name, amount);
+	}
+	return true;
+}
+
+void CmdGiveItem::execute(CGame* game, const char* args)
+{
+	char player_name[32];
+	std::memset(player_name, 0, sizeof(player_name));
+	int item_id = 0;
+	int amount = 0;
+	if (!parse_give_item_args(args, player_name, item_id, amount))
+		return;
+
+
+	int client_h = find_client_by_char_name(game, player_name);
 
 	if (client_h == 0)
 	{
@@ -85,30 +132,8 @@ void CmdGiveItem::execute(CGame* game, const char* args)
 
 	int created = 0;
 
-	if (true_stack)
-	{
-		// True stacks: single item with count = amount (arrows, materials, gold)
-		CItem* item = new CItem;
-		if (game->m_item_manager->init_item_attr(item, item_id) == false)
-		{
-			delete item;
-			hb::console::error("Failed to initialize item ID: {}.", item_id);
-			return;
-		}
-		item->m_instance.count = amount;
-
-		if (game->m_item_manager->add_item(client_h, item, 0) == false)
-		{
-			hb::console::error("Failed to give item: player inventory full.");
-			return;
-		}
-		created = amount;
-	}
-	else
-	{
-		// Soft-linked items: individual items, one bulk notification
-		created = game->m_item_manager->add_client_bulk_item_list(client_h, item_name, amount);
-	}
+	if (!give_item_to_player(game, client_h, item_id, amount, item_name, true_stack, created))
+		return;
 
 	hb::console::success("Gave {}x {} (ID: {}) to {}.", created, item_name, item_id, player_name);
 	hb::logger::log<hb::log_channel::commands>("giveitem: {}x {} (ID: {}) to {}", created, item_name, item_id, player_name);

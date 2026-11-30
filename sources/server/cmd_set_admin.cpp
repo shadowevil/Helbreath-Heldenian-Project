@@ -24,16 +24,14 @@ static void apply_online_admin_level(CGame* game, int client_h, int admin_level)
 	hb::server::entity_stream::reconcile_viewer(*game, client_h);
 }
 
-void CmdSetAdmin::execute(CGame* game, const char* args)
+/// <summary>Reads the character name and the rest of a setadmin line; false (usage printed) when there is none.</summary>
+static bool parse_set_admin_args(const char* args, char (&char_name)[hb::shared::limits::CharNameLen], const char*& p)
 {
 	if (args == nullptr || args[0] == '\0')
 	{
 		hb::console::error("Usage: setadmin <charname> [resetip]");
-		return;
+		return false;
 	}
-
-	char char_name[hb::shared::limits::CharNameLen] = {};
-	const char* p = args;
 	int ci = 0;
 	while (*p != '\0' && *p != ' ' && *p != '\t' && ci < 10)
 	{
@@ -42,9 +40,12 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 	while (*p == ' ' || *p == '\t')
 		p++;
+	return true;
+}
 
-	if (hb_stricmp(p, "resetip") == 0)
-	{
+/// <summary>Resets the approved IP of a character's admin entry.</summary>
+static void reset_admin_ip(CGame* game, const char* char_name)
+{
 		int idx = hb::server::admin::find_admin_by_char_name(*game, char_name);
 		if (idx == -1)
 		{
@@ -58,21 +59,26 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 		hb::console::success("Admin IP reset for character: {}", char_name);
 		hb::logger::log<hb::log_channel::commands>("setadmin: IP reset for {}", char_name);
-		return;
-	}
+}
 
-	int admin_level = hb::shared::admin::GameMaster;
+/// <summary>Reads the admin level from the rest of a setadmin line; false (printed) when it is below 1.</summary>
+static bool parse_admin_level(const char* p, int& admin_level)
+{
 	if (*p != '\0')
 	{
 		admin_level = std::atoi(p);
 		if (admin_level < 1)
 		{
 			hb::console::error("Admin level must be >= 1. Level 0 is Player (non-admin).");
-			return;
+			return false;
 		}
 	}
+	return true;
+}
 
-	char account_name[11] = {};
+/// <summary>Finds the account of an online or stored character; false (printed) when there is none.</summary>
+static bool resolve_admin_account(CGame* game, const char* char_name, char (&account_name)[11])
+{
 	bool found = false;
 
 	for (int i = 1; i < MaxClients; i++)
@@ -98,12 +104,14 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 	if (!found)
 	{
 		hb::console::error("Player not found: {}", char_name);
-		return;
+		return false;
 	}
+	return true;
+}
 
-	int existingAdminIdx = hb::server::admin::find_admin_by_account(*game, account_name);
-	if (existingAdminIdx != -1)
-	{
+/// <summary>Sets the level of an existing admin entry, applies it to the online player and saves.</summary>
+static void update_existing_admin(CGame* game, int existingAdminIdx, int admin_level, const char* char_name, const char* account_name)
+{
 		game->m_admin_list[existingAdminIdx].m_admin_level = admin_level;
 
 		for (int i = 1; i < MaxClients; i++)
@@ -120,9 +128,11 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 		hb::console::success("Admin level updated: {} (account: {}) -> level {}", char_name, account_name, admin_level);
 		hb::logger::log<hb::log_channel::commands>("setadmin: {} (account: {}) updated to level {}", char_name, account_name, admin_level);
-		return;
-	}
+}
 
+/// <summary>Adds an admin entry (refused when the list is full), applies it to the online player and saves.</summary>
+static void add_new_admin(CGame* game, int admin_level, const char* char_name, const char* account_name)
+{
 	if (game->m_admin_count >= MaxAdmins)
 	{
 		hb::console::error("Admin list is full.");
@@ -153,4 +163,36 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 
 	hb::console::success("Admin added: {} (account: {}, level: {})", char_name, account_name, admin_level);
 	hb::logger::log<hb::log_channel::commands>("setadmin: added {} (account: {}, level: {})", char_name, account_name, admin_level);
+}
+
+void CmdSetAdmin::execute(CGame* game, const char* args)
+{
+	char char_name[hb::shared::limits::CharNameLen] = {};
+	const char* p = args;
+	if (!parse_set_admin_args(args, char_name, p))
+		return;
+
+
+	if (hb_stricmp(p, "resetip") == 0)
+	{
+		reset_admin_ip(game, char_name);
+		return;
+	}
+
+	int admin_level = hb::shared::admin::GameMaster;
+	if (!parse_admin_level(p, admin_level))
+		return;
+
+	char account_name[11] = {};
+	if (!resolve_admin_account(game, char_name, account_name))
+		return;
+
+	int existingAdminIdx = hb::server::admin::find_admin_by_account(*game, account_name);
+	if (existingAdminIdx != -1)
+	{
+		update_existing_admin(game, existingAdminIdx, admin_level, char_name, account_name);
+		return;
+	}
+
+	add_new_admin(game, admin_level, char_name, account_name);
 }

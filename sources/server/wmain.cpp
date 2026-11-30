@@ -130,7 +130,8 @@ void PollAllSockets()
 }
 
 
-int main(int argc, char** argv)
+/// <summary>Handles --write-config-template <path>: writes the template and returns the exit code, or nullopt when the flag is absent.</summary>
+static std::optional<int> handle_write_config_template(int argc, char** argv)
 {
 	// `--write-config-template <path>`: write the commented server.json template and exit before the banner,
 	// logger, databases or sockets start (HH-0156; sources/build_tools/check_server_template.py uses it).
@@ -151,13 +152,22 @@ int main(int argc, char** argv)
 		}
 		return 0;
 	}
+	return std::nullopt;
+}
 
+/// <summary>Installs the SIGINT and SIGTERM handlers and, on Windows, the console control handler.</summary>
+static void install_signal_handlers()
+{
 	std::signal(SIGINT, signal_handler);
 	std::signal(SIGTERM, signal_handler);
 #ifdef _WIN32
 	SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
 #endif
+}
 
+/// <summary>Prints the banner, the version and build lines and the start time.</summary>
+static void print_banner()
+{
 	auto now = std::chrono::system_clock::now();
 	std::time_t t = std::chrono::system_clock::to_time_t(now);
 	std::tm tm_buf;
@@ -207,7 +217,11 @@ int main(int argc, char** argv)
 			tm_buf.tm_mon + 1, tm_buf.tm_mday, tm_buf.tm_year + 1900,
 			tm_buf.tm_hour, tm_buf.tm_min);
 	}
+}
 
+/// <summary>Starts the console and the logger and logs the version.</summary>
+static void start_logging()
+{
 	GetServerConsole().init();
 
 	hb::logger::initialize("gamelogs/");
@@ -215,25 +229,20 @@ int main(int argc, char** argv)
 		hb::shared::version::version_string(hb::shared::version::component::server),
 		hb::shared::version::release_version(hb::shared::version::component::sql),
 		hb::shared::version::source_clean() ? "clean" : "dirty", hb::shared::version::commit_sha().substr(0, 8));
+}
 
-	// server.json + server.local.json (HH-0145): a refused file stops the server before anything opens
-	std::optional<hb::server::config::loaded_server_config> boot_config = hb::server::config::load_server_config_at_boot();
-	if (!boot_config)
-	{
-		hb::logger::shutdown();
-		return hb::server::config::config_refused_exit_code;
-	}
-
+/// <summary>Opens the four databases and hands their connections to the content, war state, logistics and player stores; false (logged, logger shut down) when they do not open.</summary>
+static bool open_databases(hb::server::db::database_set& schemata_databases, std::optional<hb::server::config::loaded_server_config>& boot_config)
+{
 	// The four Schemata SQLite databases (HH-0143); world is created and seeded from its model and migrations
 	// (HH-0144) and holds all game content, so a failed open refuses the start.
-	hb::server::db::database_set schemata_databases;
 	hb::server::db::database_paths database_files;
 	database_files.files = boot_config->values.paths.databases;
 	if (!schemata_databases.open(database_files, hb::server::db::schema_hook()))
 	{
 		hb::logger::error("Cannot start server: the databases did not open (see the error above)");
 		hb::logger::shutdown();
-		return 1;
+		return false;
 	}
 	// the content loaders read world.db, the war state lives in gamedata.db and the chat and audit logs in
 	// logistics.db, through these connections; all are taken back before every schemata_databases.close()
@@ -246,7 +255,12 @@ int main(int argc, char** argv)
 	// accounts, characters and the operator tables (HH-0146)
 	hb::server::db::set_player_connection(schemata_databases.connection(hb::server::db::schema_kind::player),
 		database_files.path(hb::server::db::schema_kind::player));
+	return true;
+}
 
+/// <summary>Creates the IO pool and the game, adopts the config and initializes it; false (everything released) when init fails.</summary>
+static bool create_game(hb::server::db::database_set& schemata_databases, std::optional<hb::server::config::loaded_server_config>& boot_config)
+{
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
 
 	G_pGame = new CGame();
@@ -261,9 +275,14 @@ int main(int argc, char** argv)
 		hb::logger::shutdown();
 		delete G_pGame;
 		delete G_pIOPool;
-		return 1;
+		return false;
 	}
+	return true;
+}
 
+/// <summary>Initializes the command managers, opens the game and login listeners and starts the IO pool.</summary>
+static void start_listening()
+{
 	ServerCommandManager::get().initialize(G_pGame);
 	GameChatCommandManager::get().initialize(G_pGame);
 
@@ -281,7 +300,11 @@ int main(int argc, char** argv)
 	});
 
 	G_pIOPool->start();
+}
 
+/// <summary>Runs the main loop (timer, game process, sockets, console, entity batches) until the server is told to stop.</summary>
+static void run_game_loop()
+{
 	constexpr uint32_t tick_interval = 300 / GameTickMultiplier;
 	uint32_t last_tick = GameClock::GetTimeMS();
 
@@ -310,7 +333,11 @@ int main(int argc, char** argv)
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}
+}
 
+/// <summary>Saves every player, stops the IO pool, releases the sockets and the game, and closes the databases.</summary>
+static void shut_down_game(hb::server::db::database_set& schemata_databases)
+{
 	hb::logger::log("Saving all player data before shutdown...");
 	int saved = hb::server::player_persistence::save_all_players(*G_pGame);
 	hb::logger::log("Saved {} player(s)", saved);
@@ -341,6 +368,39 @@ int main(int argc, char** argv)
 	hb::server::db::set_player_connection(nullptr, {});
 	hb::server::db::close_logistics();
 	schemata_databases.close();
+}
+
+int main(int argc, char** argv)
+{
+	if (const std::optional<int> exit_code = handle_write_config_template(argc, argv))
+		return *exit_code;
+
+	install_signal_handlers();
+
+	print_banner();
+
+	start_logging();
+
+	// server.json + server.local.json (HH-0145): a refused file stops the server before anything opens
+	std::optional<hb::server::config::loaded_server_config> boot_config = hb::server::config::load_server_config_at_boot();
+	if (!boot_config)
+	{
+		hb::logger::shutdown();
+		return hb::server::config::config_refused_exit_code;
+	}
+
+	hb::server::db::database_set schemata_databases;
+	if (!open_databases(schemata_databases, boot_config))
+		return 1;
+
+	if (!create_game(schemata_databases, boot_config))
+		return 1;
+
+	start_listening();
+
+	run_game_loop();
+
+	shut_down_game(schemata_databases);
 
 	hb::logger::shutdown();
 
