@@ -186,6 +186,7 @@ void CMapData::init()
 	m_frame_adjust_time = 0;
 	m_pivot_x = -1;
 	m_pivot_y = -1;
+	m_loaded = false;
 
 	for (x = 0; x < MapDataSizeX; x++)
 		for (y = 0; y < MapDataSizeY; y++)
@@ -206,6 +207,13 @@ void CMapData::init()
 	}
 #endif
 	m_pending_owners.clear(); // the ids belonged to the old map
+}
+
+void CMapData::set_pivot(short x, short y)
+{
+	m_pivot_x = x;
+	m_pivot_y = y;
+	m_loaded = true;
 }
 
 bool CMapData::holds_owner(uint16_t object_id) const
@@ -310,7 +318,6 @@ CMapData::~CMapData()
 bool CMapData::open_map_data_file(char* fn)
 {
 	char header[260];
-	char* cp, * cpMapData;
 	std::memset(header, 0, sizeof(header));
 	std::ifstream file(fn, std::ios::binary);
 	if (!file) return false;
@@ -318,15 +325,15 @@ bool CMapData::open_map_data_file(char* fn)
 	const short old_size_x = m_map_size_x;
 	const short old_size_y = m_map_size_y;
 	decode_map_info(header);
-	if (m_map_size_x < 0 || m_map_size_x > tile_array_size || m_map_size_y < 0 || m_map_size_y > tile_array_size)
+	const bool size_fits = m_map_size_x >= 0 && m_map_size_x <= tile_array_size && m_map_size_y >= 0 && m_map_size_y <= tile_array_size;
+	std::vector<char> tiles(size_fits ? m_map_size_x * m_map_size_y * 10 : 0);
+	if (!size_fits || !file.read(tiles.data(), static_cast<std::streamsize>(tiles.size())))
 	{
 		m_map_size_x = old_size_x;
 		m_map_size_y = old_size_y;
 		return false;
 	}
-	cpMapData = new char[m_map_size_x * m_map_size_y * 10];
-	file.read(cpMapData, m_map_size_x * m_map_size_y * 10);
-	cp = cpMapData;
+	const char* cp = tiles.data();
 	for (int y = 0; y < m_map_size_y; y++)
 	{
 		for (int x = 0; x < m_map_size_x; x++)
@@ -344,7 +351,6 @@ bool CMapData::open_map_data_file(char* fn)
 			cp += 2;
 		}
 	}
-	delete[] cpMapData;
 	return true;
 }
 
@@ -389,6 +395,8 @@ void CMapData::decode_map_info(char* header)
 
 void CMapData::shift_map_data(direction dir)
 {
+	if (dir < direction::north || dir > direction::northwest) return; // no shift to make: the window would be cleared
+
 	int ix, iy;
 	for (iy = 0; iy < MapDataSizeY; iy++)
 		for (ix = 0; ix < MapDataSizeX; ix++)
@@ -577,7 +585,7 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	short localNpcConfigId = npcConfigId;
 	hb::client::map_slide::carried_slide old_slide;
 
-	if ((m_pivot_x == -1) || (m_pivot_y == -1))
+	if (!m_loaded)
 	{
 		outcome.reason = "no_pivot";
 		return false;
@@ -588,15 +596,12 @@ bool CMapData::set_owner(uint16_t object_id, int sX, int sY, int type, direction
 	effect_type = effect_frame = effect_total_frame = 0;
 	// Offset-id updates that name the entity's tile (EntityUpdates pos) place it there rather than step it by dir; the
 	// places_by_tile column, which is not the wire pos part (it has Damage and not GetItem)
+	// (-1, -1) names no tile (a leave, or an update without a pos part); near a map's corner the window holds that cell
+	const bool names_window_tile = ((sX != -1) || (sY != -1)) && in_window_cell(sX - m_pivot_x, sY - m_pivot_y);
 	if (hb::shared::object_id::IsNearbyOffset(object_id) && is_placed_by_tile(action)) {
-		if ((sX >= m_pivot_x) && (sX < m_pivot_x + MapDataSizeX) &&
-			(sY >= m_pivot_y) && (sY < m_pivot_y + MapDataSizeY)) {
-			use_abs_pos = true;
-		}
+		use_abs_pos = names_window_tile;
 	}
-	if ((!hb::shared::object_id::IsNearbyOffset(object_id))
-		&& ((sX < m_pivot_x) || (sX >= m_pivot_x + MapDataSizeX)
-			|| (sY < m_pivot_y) || (sY >= m_pivot_y + MapDataSizeY)))
+	if (!hb::shared::object_id::IsNearbyOffset(object_id) && !names_window_tile)
 	{
 		drop_pending(object_id, "leave");
 		if (m_object_id_cache_loc_x[object_id] > 0)

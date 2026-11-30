@@ -38,12 +38,16 @@ public:
 	CMapData(class CGame * game);
 	virtual ~CMapData();
 	void init();
-	/// <summary>Opens a map data file. Returns false when the file cannot be opened, leaving the map as it was.</summary>
+	/// <summary>Sets the map tile of window cell (0, 0), which ends the not-loaded state init() starts.</summary>
+	/// <remarks>Any value is a real one, negative ones included: it is below 0 near a map's west and north edges.</remarks>
+	/// <tags>map window, pivot, map edge, loaded</tags>
+	void set_pivot(short x, short y);
+	/// <summary>Reads a map data file. Returns false, leaving the map as it was, when the file cannot be opened, is shorter than its header's size needs, or names a size below 0 or past the tile array.</summary>
 	bool open_map_data_file(char * fn);
 	void get_owner_status_by_object_id(uint16_t object_id, char * owner_type, direction * dir, hb::shared::entity::PlayerAppearance * appearance, hb::shared::entity::PlayerStatus * status, std::string& name);
 	void clear_dead_chat_msg(short sX, short sY);
 	void clear_chat_msg(short sX, short sY);
-	/// <summary>Shifts the tile window one tile in dir, keeping the overlapping tiles, and moves the pivot.</summary>
+	/// <summary>Shifts the tile window one tile in dir, keeping the overlapping tiles, and moves the pivot. A dir outside 1..8 changes nothing.</summary>
 	void shift_map_data(direction dir);
 	/// <summary>Reads MAPSIZEX and MAPSIZEY from a map file's 256-byte header.</summary>
 	void decode_map_info(char * header);
@@ -135,4 +139,7 @@ public:
 	short m_map_size_x, m_map_size_y;
 	short m_rect_x, m_rect_y;
 	short m_pivot_x, m_pivot_y;
+
+private:
+	bool m_loaded = false; // set_pivot has been called since init(); set_owner places nothing before that
 };

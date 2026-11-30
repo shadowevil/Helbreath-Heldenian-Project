@@ -637,3 +637,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: map tile, object and item lookups are checked against their arrays, and malformed map data is refused (HH-0391).
 - Client: unnamed namespaces in 38 files became static functions or their subsystem's namespace (HH-0347, third batch).
 - Server: admin, progression, config distribution, player persistence and teleport handlers moved out of game.cpp to their subsystems (HH-0355).
+- Client: a map position of -1 is no longer taken for an unloaded map (HH-0392); short map files and bad step directions are ignored (HH-0393).

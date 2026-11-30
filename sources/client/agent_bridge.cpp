@@ -7,6 +7,7 @@
 #include "action/action_controller.h"
 #include "entity_updates.h"
 #include "magic_casting_system.h"
+#include "client_items.h"
 #include "client_npc_config.h"
 #include "game_mode_manager.h"
 #include "screen_on_game.h"
@@ -2575,7 +2576,7 @@ namespace hb::client
 		}
 		if (has_item)
 		{
-			const auto& config = active_game.m_item_config_list[cell.m_item_id];
+			const CItem* config = hb::client::get_item_config(&active_game, cell.m_item_id);
 			out.emplace_back(std::pair{distance, 100000 + cell.m_item_id},
 				json{{"kind", "item"}, {"name", config != nullptr ? std::string(config->m_name) : std::string{}},
 					{"item_id", cell.m_item_id}, {"tile", {tile_x, tile_y}}, {"distance", distance},

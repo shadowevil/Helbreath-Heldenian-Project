@@ -420,8 +420,7 @@ namespace NetworkMessageHandlers {
 		std::snprintf(map_filename + strlen(map_filename), sizeof(map_filename) - strlen(map_filename), "%s", ".amd");
 		const bool map_opened = game->m_map_data->open_map_data_file(map_filename);
 
-		game->m_map_data->m_pivot_x = pivot_x;
-		game->m_map_data->m_pivot_y = pivot_y;
+		game->m_map_data->set_pivot(pivot_x, pivot_y);
 		if (map_opened)
 			hb::client::pin_map_tile_sprites(game);
 		else
