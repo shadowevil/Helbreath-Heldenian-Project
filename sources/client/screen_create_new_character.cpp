@@ -442,7 +442,6 @@ void Screen_CreateNewCharacter::submit_create_character()
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
     m_game->change_game_mode(GameMode::Connecting);
-    std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "22");
 }
 
 bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
@@ -474,13 +473,12 @@ bool Screen_CreateNewCharacter::on_net_response(uint16_t response_type, char* da
             m_game->m_char_list[i]->m_exp = entry.exp;
             m_game->m_char_list[i]->m_map_name.assign(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
         }
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "47");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::select_character, hb::client::login_message::character_created);
         return true;
     }
 
     case LogResMsg::NewCharacterFailed:
-        show_log_result(m_game, "28", data, msg_size);
+        show_log_result(m_game, hb::client::login_return::create_character, hb::client::login_message::character_failed, data, msg_size);
         return true;
     }
     return false;

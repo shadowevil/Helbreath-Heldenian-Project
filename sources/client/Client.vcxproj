@@ -386,6 +386,7 @@
     <ClInclude Include="screen_test_primitives.h" />
     <ClInclude Include="overlay_connecting.h" />
     <ClInclude Include="overlay_waiting_response.h" />
+    <ClInclude Include="login_result.h" />
     <ClInclude Include="overlay_log_res_msg.h" />
     <ClInclude Include="overlay_query_delete_character.h" />
     <ClInclude Include="overlay_query_force_login.h" />

@@ -10,7 +10,6 @@
 #include "text_lib_ext.h"
 #include "game_fonts.h"
 #include "packet/shared_packets.h"
-#include <cstdio>
 #include <string>
 #include <string_view>
 
@@ -18,17 +17,12 @@ using namespace hb::shared::net;
 
 Overlay_LogResMsg::Overlay_LogResMsg(CGame* game)
     : IGameScreen(game)
-    , m_cReturnDest('1')
-    , m_cMsgCode('1')
-    , m_reason(0)
 {
 }
 
 void Overlay_LogResMsg::on_initialize()
 {
-    m_cReturnDest = m_game->m_msg[0];
-    m_cMsgCode = m_game->m_msg[1];
-    m_reason = (m_game->m_msg[2] >= '1' && m_game->m_msg[2] <= '7') ? static_cast<uint8_t>(m_game->m_msg[2] - '0') : 0;
+    m_result = m_game->m_login_result;
 
     audio_manager::get().stop_sound(sound_type::effect, 38);
 
@@ -63,38 +57,21 @@ void Overlay_LogResMsg::handle_dismiss()
     // - Call set_screen<T>() which clears overlays automatically
     // - Call set_overlay<T>() which clears existing overlays automatically
 
-    switch (m_cReturnDest)
+    switch (m_result.return_to)
     {
-    case '0':
+    case hb::client::login_return::create_account:
         m_game->change_game_mode(GameMode::CreateNewAccount);
         break;
-    case '1':
-        m_game->change_game_mode(GameMode::MainMenu);
-        break;
-    case '2':
+    case hb::client::login_return::create_character:
         m_game->change_game_mode(GameMode::CreateNewCharacter);
         break;
-    case '3':
-    case '4':
+    case hb::client::login_return::select_character:
         m_game->change_game_mode(GameMode::SelectCharacter);
         break;
-    case '5':
-        m_game->change_game_mode(GameMode::MainMenu);
+    case hb::client::login_return::change_password:
+        m_game->change_game_mode(GameMode::ChangePassword);
         break;
-    case '6':
-        switch (m_cMsgCode)
-        {
-        case 'B':
-            m_game->change_game_mode(GameMode::MainMenu);
-            break;
-        case 'C':
-            m_game->change_game_mode(GameMode::ChangePassword);
-            break;
-        default:
-            m_game->change_game_mode(GameMode::MainMenu);
-            break;
-        }
-        break;
+    case hb::client::login_return::main_menu:
     default:
         m_game->change_game_mode(GameMode::MainMenu);
         break;
@@ -115,21 +92,21 @@ void Overlay_LogResMsg::on_update()
 
 /// <summary>The kit title of a message code; empty for the codes that show only body lines.</summary>
 /// <tags>login result, message, title</tags>
-static std::string_view message_title(char code)
+static std::string_view message_title(hb::client::login_message::type message)
 {
-	switch (code)
+	switch (message)
 	{
-	case '1': return "Password is not correct!";
-	case '2': return "Not existing account!";
-	case '3': return "Can not connect to game server!";
-	case '4': return "New account created.";
-	case '5': return "Can not create new account!";
-	case '7': return "New character created.";
-	case '8': return "Can not create new character!";
-	case 'A': return "Character deleted.";
-	case 'B': return "Password changed.";
-	case 'C': return "Can not change password!";
-	case 'J': return "World Server Full";
+	case hb::client::login_message::wrong_password: return "Password is not correct!";
+	case hb::client::login_message::no_such_account: return "Not existing account!";
+	case hb::client::login_message::game_server_unreachable: return "Can not connect to game server!";
+	case hb::client::login_message::account_created: return "New account created.";
+	case hb::client::login_message::account_failed: return "Can not create new account!";
+	case hb::client::login_message::character_created: return "New character created.";
+	case hb::client::login_message::character_failed: return "Can not create new character!";
+	case hb::client::login_message::character_deleted: return "Character deleted.";
+	case hb::client::login_message::password_changed: return "Password changed.";
+	case hb::client::login_message::password_change_failed: return "Can not change password!";
+	case hb::client::login_message::world_server_full: return "World Server Full";
 	default: return {};
 	}
 }
@@ -151,76 +128,82 @@ static const char* reason_text(uint8_t reason)
 	}
 }
 
-void show_log_result(CGame* game, const char* dest_and_code, char* data, uint32_t msg_size)
+void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::client::login_message::type message)
+{
+    game->m_login_result = {return_to, message, static_cast<uint8_t>(login_fail_reason::none)};
+    game->change_game_mode(GameMode::LogResMsg);
+}
+
+void show_log_result(CGame* game, hb::client::login_return::type return_to, hb::client::login_message::type message, char* data, uint32_t msg_size)
 {
     const auto* result = hb::net::PacketCast<hb::net::PacketLogResult>(data, msg_size);
     const uint8_t reason = result ? result->reason : static_cast<uint8_t>(login_fail_reason::none);
-    std::snprintf(game->m_msg, sizeof(game->m_msg), "%.2s%c", dest_and_code,
-        (reason >= login_fail_reason::name_taken && reason <= login_fail_reason::server_error) ? static_cast<char>('0' + reason) : '0');
+    game->m_login_result = {return_to, message,
+        (reason >= login_fail_reason::name_taken && reason <= login_fail_reason::server_error) ? reason : static_cast<uint8_t>(login_fail_reason::none)};
     game->change_game_mode(GameMode::LogResMsg);
 }
 
 void Overlay_LogResMsg::render_message(int dlgX, int dlgY)
 {
-    switch (m_cMsgCode)
+    switch (m_result.message)
     {
-    case '1':
+    case hb::client::login_message::wrong_password:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG5);
         break;
 
-    case '2':
+    case hb::client::login_message::no_such_account:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG6);
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 90, UPDATE_SCREEN_ON_LOG_MSG7);
         break;
 
-    case '3':
+    case hb::client::login_message::game_server_unreachable:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG8);
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG9);
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 100, UPDATE_SCREEN_ON_LOG_MSG10);
         break;
 
-    case '4':
+    case hb::client::login_message::account_created:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG11);
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, UPDATE_SCREEN_ON_LOG_MSG12);
         break;
 
-    case '5':
+    case hb::client::login_message::account_failed:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG13);
         break;
 
-    case '7':
+    case hb::client::login_message::character_created:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG16);
         break;
 
-    case '8':
+    case hb::client::login_message::character_failed:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG17);
         break;
 
-    case 'A':
+    case hb::client::login_message::character_deleted:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG20);
         break;
 
-    case 'B':
+    case hb::client::login_message::password_changed:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG21);
         break;
 
-    case 'C':
+    case hb::client::login_message::password_change_failed:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 70, UPDATE_SCREEN_ON_LOG_MSG22);
         break;
 
-    case 'J':
+    case hb::client::login_message::world_server_full:
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 85, "Please ! Try Other World Server");
         break;
     }
 
-    if (const char* reason = reason_text(m_reason))
+    if (const char* reason = reason_text(m_result.reason))
         put_aligned_string(dlgX + 36, dlgX + 291, dlgY + 92, reason);
 }
 
 void Overlay_LogResMsg::on_render()
 {
     int dlgX, dlgY;
-    draw_centered_notice_frame(dlgX, dlgY, message_title(m_cMsgCode), 46);
+    draw_centered_notice_frame(dlgX, dlgY, message_title(m_result.message), 46);
 
     render_message(dlgX, dlgY);
 

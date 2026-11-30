@@ -2,6 +2,7 @@
 
 #include "screen_login.h"
 #include "screen_select_character.h"
+#include "overlay_log_res_msg.h"
 #include "game.h"
 #include "game_mode_manager.h"
 #include "input.h"
@@ -275,7 +276,6 @@ void Screen_Login::submit_login()
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
     m_game->change_game_mode(GameMode::Connecting);
-    std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "11");
 }
 
 bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
@@ -319,13 +319,11 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t 
     }
 
     case LogResMsg::NotExistingAccount:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "12");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::no_such_account);
         return true;
 
     case LogResMsg::PasswordMismatch:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "11");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::wrong_password);
         return true;
 
     }

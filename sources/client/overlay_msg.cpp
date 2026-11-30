@@ -28,7 +28,5 @@ void Overlay_Msg::on_update()
 
 void Overlay_Msg::on_render()
 {
-    hb::shared::text::draw_text(GameFont::Default, 10, 10, m_game->m_msg,
-                      hb::shared::text::TextStyle::with_shadow(GameColors::UIWarningRed));
     draw_version();
 }

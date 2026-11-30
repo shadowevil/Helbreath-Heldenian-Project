@@ -394,7 +394,6 @@ bool Screen_SelectCharacter::enter_game()
 
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
     m_game->change_game_mode(GameMode::Connecting);
-    std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33");
     return true;
 }
 
@@ -427,8 +426,7 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
             m_game->m_char_list[i]->m_exp = entry.exp;
             m_game->m_char_list[i]->m_map_name.assign(entry.map_name, strnlen(entry.map_name, sizeof(entry.map_name)));
         }
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "3A");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::select_character, hb::client::login_message::character_deleted);
         return true;
     }
 
@@ -446,17 +444,15 @@ bool Screen_SelectCharacter::on_net_response(uint16_t response_type, char* data,
         return true;
 
     case LogResMsg::PasswordChangeSuccess:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "6B");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::password_changed);
         return true;
 
     case LogResMsg::PasswordChangeFail:
-        show_log_result(m_game, "6C", data, msg_size);
+        show_log_result(m_game, hb::client::login_return::change_password, hb::client::login_message::password_change_failed, data, msg_size);
         return true;
 
     case LogResMsg::PasswordMismatch:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "11");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::wrong_password);
         return true;
     }
     return false;

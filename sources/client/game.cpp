@@ -232,7 +232,6 @@ CGame::CGame(hb::shared::types::NativeInstance native_instance, int icon_resourc
 	m_time_left_sec_account = 0;
 	m_time_left_sec_ip = 0;
 
-	std::memset(m_msg, 0, sizeof(m_msg));
 }
 
 CGame::~CGame() = default;
@@ -1745,8 +1744,7 @@ void CGame::init_player_response_handler(char* data, uint32_t msg_size)
 		break;
 
 	case MsgType::Reject:
-		std::snprintf(m_msg, sizeof(m_msg), "%s", "3J");
-		change_game_mode(GameMode::LogResMsg);
+		show_log_result(this, hb::client::login_return::select_character, hb::client::login_message::world_server_full);
 		break;
 	}
 }

@@ -434,6 +434,9 @@
     <ClInclude Include="overlay_connection_lost.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>
+    <ClInclude Include="login_result.h">
+      <Filter>Screens\Overlays</Filter>
+    </ClInclude>
     <ClInclude Include="overlay_log_res_msg.h">
       <Filter>Screens\Overlays</Filter>
     </ClInclude>

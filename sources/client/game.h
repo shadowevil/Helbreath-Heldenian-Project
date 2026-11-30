@@ -24,6 +24,7 @@
 #endif
 
 #include "global_def.h"
+#include "login_result.h"
 #include "login_version.h"
 #include "game_geometry.h"
 #include "renderer.h"
@@ -518,11 +519,9 @@ std::array<bool, hb::shared::limits::MaxItems> m_is_item_equipped{};
 
 	// Overlay system state
 	OverlayType m_active_overlay = OverlayType::None;
-	char m_overlay_context;      // Which background screen (replaces m_msg[0] for overlay)
-	char m_overlay_message;      // Message code (replaces m_msg[1] for overlay)
 	uint32_t m_overlay_start_time;  // When overlay was shown
 
-	char m_msg[200];
+	hb::client::login_result m_login_result;   // what the login-result overlay shows next (set by show_log_result)
 	std::string m_location;
 	std::string m_cur_location;
 	std::string m_mc_name;

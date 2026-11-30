@@ -45,7 +45,6 @@ void Overlay_QueryDeleteCharacter::on_initialize()
 
         m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "33");
         m_game->change_game_mode(GameMode::Connecting);
     });
     btn_yes->set_render_handler([this](const cc::control& c) {

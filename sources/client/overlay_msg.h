@@ -1,5 +1,5 @@
 // overlay_msg.h: Simple message display overlay
-// Displays m_msg message. Auto-redirects to MainMenu after 1.5 seconds.
+// Shows the version line. Auto-redirects to MainMenu after 1.5 seconds. Nothing enters GameMode::Msg today.
 
 #pragma once
 

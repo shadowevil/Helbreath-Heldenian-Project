@@ -313,19 +313,17 @@ void Screen_CreateAccount::submit_create_account()
     m_game->login_link().open(m_game->m_log_server_addr, m_game->m_log_server_port);
 
     m_game->change_game_mode(GameMode::Connecting);
-    std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "01");
 }
 
 bool Screen_CreateAccount::on_net_response(uint16_t response_type, char* data, uint32_t msg_size)
 {
     switch (response_type) {
     case LogResMsg::NewAccountCreated:
-        std::snprintf(m_game->m_msg, sizeof(m_game->m_msg), "%s", "54");
-        m_game->change_game_mode(GameMode::LogResMsg);
+        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::account_created);
         return true;
 
     case LogResMsg::NewAccountFailed:
-        show_log_result(m_game, "05", data, msg_size);
+        show_log_result(m_game, hb::client::login_return::create_account, hb::client::login_message::account_failed, data, msg_size);
         return true;
     }
     return false;

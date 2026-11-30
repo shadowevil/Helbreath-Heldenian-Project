@@ -112,7 +112,6 @@ void HandleServerChange(CGame* game, char* data, uint32_t msg_size)
 	queue_enter_game_request(game, true, world_server_port);
 
 	game->change_game_mode(GameMode::Connecting);
-	std::snprintf(game->m_msg, sizeof(game->m_msg), "%s", "55");
 }
 
 void HandleChangePlayMode(CGame* game, char* data, uint32_t msg_size)
