@@ -1,0 +1,25 @@
+{
+  "id": "HH-0387",
+  "summary": "Delete and enter-game refusals have no truthful text",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T07:10:36Z",
+  "updated": "2026-11-30T07:10:36Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0380"
+    ]
+  },
+  "body": "Since 55f67fb0 every delete and enter-game refusal says Password is not correct!, also for an unowned character, a wrong world name and a database failure; delete_character's two database failures still answer nothing because the select screen handles no true reply. Needs a client change (a reason byte, as too_many_attempts in HH-0372's plan; no protocol bump if older clients ignore it). Not an account oracle: the codes stay alike to the peer unless the password was right.\n\n**Done when:** each cause shows its own true line on the select screen or on the main menu; built on both platforms, reviewed, seen live.\n\nSource: HH-0380 editor and review, 2026-11-30.\n"
+}
