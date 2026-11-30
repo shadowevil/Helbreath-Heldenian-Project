@@ -33,7 +33,13 @@ void Overlay_WaitingResponse::on_update()
             m_game->login_link().close();
             m_game->game_link().close();
 
-            clear_overlay();
+            m_game->m_is_server_changing = false;
+
+            // With the links closed the world has no session: it goes to the main menu, as Overlay_WaitInitData does
+            if (m_game->on_game() != nullptr)
+                hb::client::change_game_mode(m_game, GameMode::MainMenu);
+            else
+                clear_overlay();
             return;
         }
     }
