@@ -1,4 +1,5 @@
 #include "fishing_manager.h"
+#include "client_draw_extent.h"
 #include <cstdlib>
 #include "game.h"
 #include "skill_manager.h"
@@ -14,16 +15,6 @@
 using namespace hb::shared::net;
 using namespace hb::server::config;
 namespace dynamic_object = hb::shared::dynamic_object;
-
-/// <summary>The furthest tile from the player the client draws, and so the furthest it can cast the rod at.</summary>
-/// <tags>fishing rod, range, view</tags>
-/// <remarks>The client computes its draw window in pixels (screen_on_game_draw_objects.cpp, visMinX to visMaxY, at 800x600) and holds no tile value to share. At rest that is column -13 to +12 and row -10 to +10; mid-step the camera trails the player's tile by up to 32 pixels, which adds one tile: column -14 to +13, row -11 to +11. That is the view plus two.</remarks>
-namespace client_draw_extent
-{
-	constexpr int columns = hb::shared::view::RangeX + 2;
-	constexpr int rows = hb::shared::view::CenterY + 2;
-	static_assert(columns == 14 && rows == 11, "the view changed: work out the client's draw window again");
-}
 
 FishingManager::FishingManager()
 {
@@ -198,8 +189,7 @@ int FishingManager::check_fish(int client_h, char map_index, short dX, short dY)
 
 	if ((map_index < 0) || (map_index >= MaxMaps)) return 0;
 
-	if (std::abs(m_game->m_client_list[client_h]->m_x - dX) > client_draw_extent::columns
-		|| std::abs(m_game->m_client_list[client_h]->m_y - dY) > client_draw_extent::rows) return 0;
+	if (!hb::server::in_client_draw_extent(dX - m_game->m_client_list[client_h]->m_x, dY - m_game->m_client_list[client_h]->m_y)) return 0;
 
 	for(int i = 1; i < MaxDynamicObjects; i++)
 		if (m_game->m_dynamic_object_manager->m_dynamic_object_list[i] != 0) {

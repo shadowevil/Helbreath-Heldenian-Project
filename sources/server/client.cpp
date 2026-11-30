@@ -214,6 +214,7 @@ void CClient::init_party_exchange_and_quest()
 	m_quest		 = 0; // Currently assigned Quest 
 	m_quest_id       = 0; // QuestID
 	m_asked_quest	 = 0;
+	m_asked_quest_map_index = -1;
 	m_cur_quest_count = 0;
 
 	m_quest_reward_type	 = 0;

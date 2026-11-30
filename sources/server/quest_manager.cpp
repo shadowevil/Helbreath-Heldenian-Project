@@ -79,6 +79,9 @@ void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 		return;
 	}
 
+	// Any talk ends the offer the last one made; only an offer made by this talk can be accepted
+	m_game->m_client_list[client_h]->m_asked_quest = 0;
+
 	switch (who) {
 	case 1: break;
 	case 2:	break;
@@ -107,6 +110,7 @@ void QuestManager::npc_talk_handler(int client_h, uint16_t npc_object_id)
 		}
 
 		m_game->m_client_list[client_h]->m_asked_quest = quest_num;
+		m_game->m_client_list[client_h]->m_asked_quest_map_index = m_game->m_client_list[client_h]->m_map_index;
 		m_game->m_client_list[client_h]->m_quest_reward_type = reward_type;
 		m_game->m_client_list[client_h]->m_quest_reward_amount = reward_amount;
 
@@ -206,17 +210,13 @@ int QuestManager::talk_to_npc_result_cityhall(int client_h, int* quest_type, int
 		return -4;
 	}
 
-	if (memcmp(m_game->m_client_list[client_h]->m_location, m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_location_name, 10) == 0) {
-		if (m_game->m_client_list[client_h]->m_player_kill_count > 0) return -3;
+	const int block = offer_block(client_h);
+	if (block != 0) return block;
 
-		quest = search_for_quest(client_h, 4, quest_type, mode, reward_type, reward_amount, contribution, target_name, target_type, target_count, pX, pY, range);
-		if (quest <= 0) return -4;
+	quest = search_for_quest(client_h, 4, quest_type, mode, reward_type, reward_amount, contribution, target_name, target_type, target_count, pX, pY, range);
+	if (quest <= 0) return -4;
 
-		return quest;
-	}
-	else return -2;
-
-	return -4;
+	return quest;
 }
 
 
@@ -269,6 +269,37 @@ int QuestManager::talk_to_npc_result_guard(int client_h, int* quest_type, int* m
 }
 
 
+bool QuestManager::is_offerable(int client_h, int quest_index, int who) const
+{
+	if (quest_index <= 0 || quest_index >= MaxQuestType) return false;
+	const CQuest* quest = m_quest_config_list[quest_index];
+	const CClient& client = *m_game->m_client_list[client_h];
+	if (quest == 0) return false;
+
+	if (quest->m_from != who) return false;
+	if (quest->m_side != client.m_side) return false;
+	if (quest->m_min_level > client.m_level) return false;
+	if (quest->m_max_level < client.m_level) return false;
+	if (quest->m_req_contribution > client.m_contribution) return false;
+
+	if (quest->m_required_skill_num != -1) {
+		if (client.m_skill_mastery[quest->m_required_skill_num] < quest->m_required_skill_level) return false;
+	}
+
+	if ((m_game->m_is_crusade_mode) && (quest->m_assign_type != 1)) return false;
+	if ((m_game->m_is_crusade_mode == false) && (quest->m_assign_type == 1)) return false;
+
+	return quest->m_contribution_limit >= client.m_contribution;
+}
+
+int QuestManager::offer_block(int client_h) const
+{
+	const CClient& client = *m_game->m_client_list[client_h];
+	if (memcmp(client.m_location, m_game->m_map_list[client.m_map_index]->m_location_name, 10) != 0) return -2;
+	if (client.m_player_kill_count > 0) return -3;
+	return 0;
+}
+
 int QuestManager::search_for_quest(int client_h, int who, int* quest_type, int* mode, int* reward_type, int* reward_amount, int* contribution, char* target_name, int* target_type, int* target_count, int* pX, int* pY, int* range)
 {
 	int quest_list[MaxQuestType], index, quest, reward, quest_index;
@@ -280,28 +311,9 @@ int QuestManager::search_for_quest(int client_h, int who, int* quest_type, int* 
 		quest_list[i] = -1;
 
 	for(int i = 1; i < MaxQuestType; i++)
-		if (m_quest_config_list[i] != 0) {
-
-			if (m_quest_config_list[i]->m_from != who) goto SFQ_SKIP;
-			if (m_quest_config_list[i]->m_side != m_game->m_client_list[client_h]->m_side) goto SFQ_SKIP;
-			if (m_quest_config_list[i]->m_min_level > m_game->m_client_list[client_h]->m_level) goto SFQ_SKIP;
-			if (m_quest_config_list[i]->m_max_level < m_game->m_client_list[client_h]->m_level) goto SFQ_SKIP;
-			if (m_quest_config_list[i]->m_req_contribution > m_game->m_client_list[client_h]->m_contribution) goto SFQ_SKIP;
-
-			if (m_quest_config_list[i]->m_required_skill_num != -1) {
-				if (m_game->m_client_list[client_h]->m_skill_mastery[m_quest_config_list[i]->m_required_skill_num] <
-					m_quest_config_list[i]->m_required_skill_level) goto SFQ_SKIP;
-			}
-
-			if ((m_game->m_is_crusade_mode) && (m_quest_config_list[i]->m_assign_type != 1)) goto SFQ_SKIP;
-			if ((m_game->m_is_crusade_mode == false) && (m_quest_config_list[i]->m_assign_type == 1)) goto SFQ_SKIP;
-
-			if (m_quest_config_list[i]->m_contribution_limit < m_game->m_client_list[client_h]->m_contribution) goto SFQ_SKIP;
-
+		if (is_offerable(client_h, i, who)) {
 			quest_list[index] = i;
 			index++;
-
-		SFQ_SKIP:;
 		}
 
 	if (index == 0) return -1;
@@ -331,19 +343,33 @@ void QuestManager::quest_accepted_handler(int client_h)
 
 	if (m_game->m_client_list[client_h] == 0) return;
 
-	if (m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest] == 0) return;
+	// An offer is accepted once: it is taken here whatever the outcome, so a second accept finds none. It holds
+	// at any distance from the officer (d-100: no limit may reach honest play), but only on the map it was made on
+	// and while the talk's own tests and the search limits still pass.
+	CClient& client = *m_game->m_client_list[client_h];
+	const int asked_quest = client.m_asked_quest;
+	const int asked_map_index = client.m_asked_quest_map_index;
+	client.m_asked_quest = 0;
+	client.m_asked_quest_map_index = -1;
 
-	if (m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_assign_type == 1) {
-		switch (m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_type) {
+	if (asked_quest <= 0 || asked_quest >= MaxQuestType || m_quest_config_list[asked_quest] == 0) return;
+
+	if (client.m_quest != 0 || client.m_map_index != asked_map_index || offer_block(client_h) != 0 || !is_offerable(client_h, asked_quest, 4)) {
+		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "That quest is no longer on offer; ask the officer again.");
+		return;
+	}
+
+	if (m_quest_config_list[asked_quest]->m_assign_type == 1) {
+		switch (m_quest_config_list[asked_quest]->m_type) {
 		case 10:
 			clear_quest_status(client_h);
-			hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_target_name,
-				m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_x, m_quest_config_list[m_game->m_client_list[client_h]->m_asked_quest]->m_y);
+			hb::server::teleport_handler::request_teleport_handler(*m_game, client_h, "2   ", m_quest_config_list[asked_quest]->m_target_name,
+				m_quest_config_list[asked_quest]->m_x, m_quest_config_list[asked_quest]->m_y);
 			return;
 		}
 	}
 
-	m_game->m_client_list[client_h]->m_quest = m_game->m_client_list[client_h]->m_asked_quest;
+	m_game->m_client_list[client_h]->m_quest = asked_quest;
 	index = m_game->m_client_list[client_h]->m_quest;
 	m_game->m_client_list[client_h]->m_quest_id = m_quest_config_list[index]->m_quest_id;
 	m_game->m_client_list[client_h]->m_cur_quest_count = 0;
@@ -493,6 +519,7 @@ void QuestManager::clear_quest_status(int client_h)
 	if (m_game->m_client_list[client_h] == 0) return;
 
 	m_game->m_client_list[client_h]->m_quest = 0;
+	m_game->m_client_list[client_h]->m_asked_quest = 0;
 	m_game->m_client_list[client_h]->m_quest_id = 0;
 	m_game->m_client_list[client_h]->m_quest_reward_type = 0;
 	m_game->m_client_list[client_h]->m_quest_reward_amount = 0;

@@ -16,6 +16,7 @@
 #include "crafting_manager.h"
 #include "quest_manager.h"
 #include "fishing_manager.h"
+#include "client_draw_extent.h"
 #include "mining_manager.h"
 #include "packet/shared_packets.h"
 #include "object_id_range.h"
@@ -35,6 +36,8 @@
 #include <array>
 #include <chrono>
 #include <format>
+#include <memory>
+#include <utility>
 #include <vector>
 #include <cstdlib>
 #include "random_util.h"
@@ -109,7 +112,7 @@ hb::net::PacketItemInstance ItemManager::item_instance_of(const CItem& item)
 	out.item_id = item.m_id_num;
 	out.count = item.m_instance.count;
 	out.cur_durability = item.m_instance.cur_durability;
-	out.item_color = static_cast<uint8_t>(item.m_instance.item_color);
+	out.item_color = item.m_instance.item_color;
 	out.special_effect_value1 = item.m_instance.special_effect_value1;
 	out.special_effect_value2 = item.m_instance.special_effect_value2;
 	item.copy_attributes_to(out);
@@ -213,8 +216,6 @@ bool ItemManager::send_client_item_configs(int client_h)
 		case sock::Event::SocketClosed:
 			hb::logger::log("Failed to send item configs: Client({}) Packet({})", client_h, packetIndex);
 			m_game->delete_client(client_h, true, true);
-			delete m_game->m_client_list[client_h];
-			m_game->m_client_list[client_h] = 0;
 			return false;
 		}
 
@@ -826,7 +827,7 @@ bool ItemManager::equip_item_handler(int client_h, short item_index, bool notify
 	{
 		auto& appr = m_game->m_client_list[client_h]->m_appearance;
 		auto* item = m_game->m_client_list[client_h]->m_item_list[item_index];
-		uint8_t color = static_cast<uint8_t>(item->m_instance.item_color);
+		uint8_t color = item->m_instance.item_color;
 		switch (equip_pos) {
 		case EquipPos::Head:      appr.helm_color = color; break;
 		case EquipPos::Body:
@@ -1144,10 +1145,9 @@ void ItemManager::give_item_handler(int client_h, short item_index, int amount, 
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
 	if (m_game->m_client_list[client_h]->m_item_list[item_index] == 0) return;
 	if (amount <= 0) return;
-	// The refusals an honest client can meet are answered; those above are only met by a forged or stale request.
-	// Not with CannotGiveItem: its text says the item was dropped to the ground.
-	// Offered slots are locked (HH-0272, H4). The target is found by its id and its server tile before anything
-	// moves; a target that is not there gets nothing.
+	// An offered slot is locked (HH-0272, H4), and the target is found by its id and its server tile before anything
+	// moves. These refusals, and a split whose new item cannot be made (below), are answered by a notice, because
+	// CannotGiveItem's text says the item was dropped to the ground.
 	if (m_game->m_client_list[client_h]->m_is_on_server_change || is_offered_in_exchange(client_h, item_index)
 		|| !hb::server::packet_guard::find_give_target(*m_game, client_h, object_id, "Give", owner_h, owner_type)) {
 		m_game->send_notify_msg(0, client_h, Notify::NoticeMsg, 0, 0, 0, "You cannot give that now.");
@@ -1524,9 +1524,10 @@ void ItemManager::request_retrieve_item_handler(int client_h, char* data, std::s
 		}
 
 		if (m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->is_stackable()) {
-			// A stack offered in an exchange keeps its count: the withdrawal joins another stack or takes its own slot
+			// As 2.20, the withdrawal joins a stack that is offered in an exchange too: a second stack of gold beside it
+			// would not be seen by get_item_count_by_id, and the offered amount is recorded, so a larger count is safe
 			for(int i = 0; i < hb::shared::limits::MaxItems; i++)
-				if ((m_game->m_client_list[client_h]->m_item_list[i] != 0) && !is_offered_in_exchange(client_h, i) &&
+				if ((m_game->m_client_list[client_h]->m_item_list[i] != 0) &&
 					(m_game->m_client_list[client_h]->m_item_list[i]->get_item_type() == m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->get_item_type()) &&
 					(m_game->m_client_list[client_h]->m_item_list[i]->m_id_num == m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_id_num)) {
 					set_item_count(client_h, i, m_game->m_client_list[client_h]->m_item_list[i]->m_instance.count + m_game->m_client_list[client_h]->m_item_in_bank_list[bank_item_index]->m_instance.count);
@@ -2288,6 +2289,13 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 		}
 	}
 	else if (ist == item_sub_type::target) {
+		// An aimed item is used at most once per 100 ms too, silently (d-076). It has its own clock: the client does not
+		// time it, so one clock would drop the potion an honest player uses right after it, which the client waits for.
+		constexpr uint32_t aimed_use_interval_ms = 100;
+		uint32_t& last_aimed_use_ms = m_game->m_client_list[client_h]->m_last_aimed_item_use_time;
+		if ((last_aimed_use_ms != 0) && (time - last_aimed_use_ms < aimed_use_interval_ms)) return;
+		last_aimed_use_ms = time;
+
 		if (deplete_dest_type_item_use_effect(client_h, dX, dY, item_index, dest_item_id))
 			item_deplete_handler(client_h, item_index, true);
 	}
@@ -2421,12 +2429,11 @@ int ItemManager::calculate_use_skill_item_effect(int owner_h, char owner_type, c
 
 	if (m_game->m_map_list[map_index]->get_is_water(dX, dY) == false) return 0;
 
-	// Same limit as FishingManager::check_fish (a copy of client_draw_extent in fishing_manager.cpp, keep them equal): a cast further than the client draws catches nothing,
-	// not even the ordinary fish, and trains nothing (HH-0450)
+	// A cast further than the client draws catches nothing, not even the ordinary fish, and trains nothing (HH-0450)
 	const bool fishing = (m_game->m_skill_config_list[skill_num]->m_type == EffectType::get)
 		&& (m_game->m_skill_config_list[skill_num]->m_value_1 == 2);
 	if ((owner_type == hb::shared::owner_class::Player) && fishing
-		&& ((std::abs(lX - dX) > hb::shared::view::RangeX + 2) || (std::abs(lY - dY) > hb::shared::view::CenterY + 2))) return 0;
+		&& !hb::server::in_client_draw_extent(dX - lX, dY - lY)) return 0;
 
 	if (owner_type == hb::shared::owner_class::Player)
 		m_game->m_skill_manager->calculate_ssn_skill_index(owner_h, skill_num, 1);
@@ -3539,7 +3546,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 					&& (is_dye_removal || dest->m_armor_class == armor_class::clothing))
 				{
 					dest->m_instance.item_color =
-						static_cast<char>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
+						static_cast<uint8_t>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
 					m_game->send_notify_msg(0, client_h, Notify::ItemColorChange, dest_item_id, dest->m_instance.item_color, 0, 0);
 					return true;
 				}
@@ -3549,7 +3556,9 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 				}
 			}
 		}
-		break;
+		// No item to colour, so the dye is kept (d-106). Nothing is sent: ItemColorChange names an item the client
+		// must have, and the client waits for no answer to an aimed item
+		return false;
 
 	case ItemEffectType::ArmorDye:
 		if ((dest_item_id >= 0) && (dest_item_id < hb::shared::limits::MaxItems)) {
@@ -3557,7 +3566,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 				auto* dest = m_game->m_client_list[client_h]->m_item_list[dest_item_id];
 				if (dest->m_is_dyeable != 0 && dest->m_armor_class == armor_class::armor) {
 					dest->m_instance.item_color =
-						static_cast<char>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
+						static_cast<uint8_t>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
 					m_game->send_notify_msg(0, client_h, Notify::ItemColorChange, dest_item_id, dest->m_instance.item_color, 0, 0);
 					return true;
 				}
@@ -3567,7 +3576,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 				}
 			}
 		}
-		break;
+		return false;
 
 	case ItemEffectType::WeaponDye:
 		if ((dest_item_id >= 0) && (dest_item_id < hb::shared::limits::MaxItems)) {
@@ -3575,7 +3584,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 				auto* dest = m_game->m_client_list[client_h]->m_item_list[dest_item_id];
 				if (dest->m_is_dyeable != 0 && is_weapon_slot(dest->get_equip_pos())) {
 					dest->m_instance.item_color =
-						static_cast<char>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
+						static_cast<uint8_t>(m_game->m_client_list[client_h]->m_item_list[item_index]->m_item_effect_value1);
 					m_game->send_notify_msg(0, client_h, Notify::ItemColorChange, dest_item_id, dest->m_instance.item_color, 0, 0);
 					return true;
 				}
@@ -3585,7 +3594,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 				}
 			}
 		}
-		break;
+		return false;
 
 	case ItemEffectType::Farming:
 		ret = plant_seed_bag(m_game->m_client_list[client_h]->m_map_index, dX, dY,
@@ -3595,7 +3604,7 @@ bool ItemManager::deplete_dest_type_item_use_effect(int client_h, int dX, int dY
 		return ret;
 
 	default:
-		break;
+		return false; // no such use, so the item is kept (d-106)
 	}
 
 	return true;
@@ -4582,7 +4591,7 @@ bool ItemManager::generate_item_attributes(CItem* item)
 	if (primaryValue > 15) primaryValue = 15;
 	if (secondaryValue > 15) secondaryValue = 15;
 
-	item->m_instance.item_color = (char)item_color;
+	item->m_instance.item_color = static_cast<uint8_t>(item_color);
 	item->m_instance.custom_made = 0;
 	item->m_instance.prefix_type = static_cast<uint8_t>(primaryType);
 	item->m_instance.prefix_value = static_cast<uint8_t>(primaryValue);
@@ -4956,7 +4965,7 @@ void ItemManager::req_create_slate_handler(int client_h, char* data, std::size_t
 {
 	int ret;
 	char item_id[4], ctr[4];
-	char slate_colour;
+	uint8_t slate_colour;
 	bool is_slate_present = false;
 	CItem* item;
 	int slate_type, erase_req;
@@ -5419,13 +5428,38 @@ int ItemManager::merien_durability_route(const CItem& item)
 	return (route != 0 && is_merien_upgradable(item, route)) ? route : 0;
 }
 
+std::unique_ptr<CItem> ItemManager::make_upgraded_item(int client_h, int item_id, int enchant_bonus)
+{
+	auto item = std::make_unique<CItem>();
+	if (!init_item_attr(item.get(), item_id)) return nullptr;
+
+	const CClient& client = *m_game->m_client_list[client_h];
+	item->set_touch_effect_type(TouchEffectType::UniqueOwner);
+	item->m_instance.touch_effect_value1 = client.m_char_id_num1;
+	item->m_instance.touch_effect_value2 = client.m_char_id_num2;
+	item->m_instance.touch_effect_value3 = client.m_char_id_num3;
+	item->m_instance.enchant_bonus = enchant_bonus;
+	return item;
+}
+
+void ItemManager::replace_upgraded_item(int client_h, int item_index, std::unique_ptr<CItem> replacement)
+{
+	CItem*& slot = m_game->m_client_list[client_h]->m_item_list[item_index];
+	delete slot;
+	slot = replacement.release();
+
+	hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, slot);
+	item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, slot);
+}
+
 void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 {
-	int item_x, item_y, so_m, so_x, som_h, sox_h, value; // v2.172
+	int so_m, so_x, som_h, sox_h, value; // v2.172
+	int replacement_id = 0;
+	std::unique_ptr<CItem> replacement;
 	double v1, v2, v3;
 	short item_upgrade = 2;
 
-	int bugint = 0;
 
 	if (m_game->m_client_list[client_h] == 0) return;
 	if ((item_index < 0) || (item_index >= hb::shared::limits::MaxItems)) return;
@@ -5580,150 +5614,34 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				return;
 			}
 
-			m_game->m_client_list[client_h]->m_gizon_item_upgrade_left -= item_upgrade;
+			if (value == 0) {
+				switch (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num) {
+				case 703:
+				case 709: replacement_id = 709; break;
+				case 745: replacement_id = 745; break;
+				case 737: replacement_id = 737; break;
+				}
+			}
+			if (replacement_id != 0) {
+				replacement = make_upgraded_item(client_h, replacement_id, value + 1);
+				if (!replacement) {
+					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+					return;
+				}
+			}
 
+			m_game->m_client_list[client_h]->m_gizon_item_upgrade_left -= item_upgrade;
 			m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_game->m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
-			if ((value == 0) && m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 703)
-			{
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 709) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-
-			}
-			else if ((value == 0) && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 709))
-			{
-
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 709) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
+			if (replacement) {
+				replace_upgraded_item(client_h, item_index, std::move(replacement));
 				break;
 			}
-			else if ((value == 0) && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 745))
-			{
 
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value + 1;
 
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 745) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-			}
-			else if ((value == 0) && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 737))
-			{
-
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 737) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-			}
-			else
-			{
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-				hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-			}
+			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
+			item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
 			break;
 
 		default:
@@ -5741,6 +5659,11 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					}
 				}
 			if (so_x > 0) {
+				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
+				if (value >= (m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.custom_made ? 10 : 7)) {
+					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
+					return;
+				}
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
@@ -5796,6 +5719,11 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 			}
 
 		if (so_m > 0) {
+			// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
+			if (value >= merien_max_level) {
+				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
+				return;
+			}
 			if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
 				hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 				value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
@@ -5849,6 +5777,11 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					}
 				}
 			if (so_m > 0) {
+				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
+				if (value >= merien_max_level) {
+					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
+					return;
+				}
 				if (check_is_item_upgrade_success(client_h, item_index, som_h, true) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus;
@@ -5918,6 +5851,16 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				return;
 			}
 
+			if (value == 11 && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 714 || m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738))
+				replacement_id = 738;
+			if (replacement_id != 0) {
+				replacement = make_upgraded_item(client_h, replacement_id, value + 1);
+				if (!replacement) {
+					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+					return;
+				}
+			}
+
 			m_game->m_client_list[client_h]->m_gizon_item_upgrade_left -= item_upgrade;
 			m_game->send_notify_msg(0, client_h, Notify::GizonItemUpgradeLeft, m_game->m_client_list[client_h]->m_gizon_item_upgrade_left, 0, 0, 0);
 
@@ -5928,115 +5871,16 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
 			}
 
-			if ((value == 11) && ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 714) || (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738)))
-			{
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 738) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-
-			}
-			else if ((value == 15) && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 738))
-			{
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 746) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-
-			}
-			else if ((value == 15) && (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 746))
-			{
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 892) == false) {
-					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-					return;
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-
-			}
-			else
-			{
-				value += 1;
-				if (value > 15) value = 15;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value;
-
-				hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
+			if (replacement) {
+				replace_upgraded_item(client_h, item_index, std::move(replacement));
 				break;
 			}
+
+			m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus = value + 1;
+
+			hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
+			item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
+			break;
 
 		default:
 			so_x = so_m = 0;
@@ -6048,6 +5892,11 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					}
 				}
 			if (so_x > 0) {
+				// Refused before the roll: at the cap a failed roll would destroy the item and the stone (d-106)
+				if (value >= 7) {
+					m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 1, 0, 0, 0);
+					return;
+				}
 				if (check_is_item_upgrade_success(client_h, item_index, sox_h) == false) {
 					hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
 					value = m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.enchant_bonus; // v2.172
@@ -6085,11 +5934,11 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 					}
 				}
 
-			if (so_m < 1) {
+			if (so_m < 1 || value > 0) { // only a cape at +0 turns into the next one (d-106)
+				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
 				return;
 			}
 
-			bugint = m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num;
 			if ((m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 != m_game->m_client_list[client_h]->m_char_id_num1) ||
 				(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 != m_game->m_client_list[client_h]->m_char_id_num2) ||
 				(m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 != m_game->m_client_list[client_h]->m_char_id_num3))
@@ -6104,48 +5953,20 @@ void ItemManager::request_item_upgrade_handler(int client_h, int item_index)
 				return;
 			}
 
+			replacement_id = (m_game->m_client_list[client_h]->m_item_list[item_index]->m_id_num == 400) ? 427 : 428;
+			replacement = make_upgraded_item(client_h, replacement_id, 0);
+			if (!replacement) {
+				m_game->send_notify_msg(0, client_h, Notify::ItemUpgradeFail, 2, 0, 0, 0);
+				return;
+			}
+
 			m_game->m_client_list[client_h]->m_contribution -= 50;
 			m_game->m_client_list[client_h]->m_enemy_kill_count -= 50;
 			m_game->send_notify_msg(0, client_h, Notify::EnemyKills, m_game->m_client_list[client_h]->m_enemy_kill_count, 0, 0, 0);
 
-			if (value == 0)
-			{
-				item_x = m_game->m_client_list[client_h]->m_item_pos_list[item_index].x;
-				item_y = m_game->m_client_list[client_h]->m_item_pos_list[item_index].y;
-
-				delete m_game->m_client_list[client_h]->m_item_list[item_index];
-				m_game->m_client_list[client_h]->m_item_list[item_index] = 0;
-
-				m_game->m_client_list[client_h]->m_item_list[item_index] = new CItem;
-
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].x = item_x;
-				m_game->m_client_list[client_h]->m_item_pos_list[item_index].y = item_y;
-
-				if (bugint == 400) {
-					if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 427) == false) {
-						hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-						return;
-					}
-				}
-				else {
-					if (init_item_attr(m_game->m_client_list[client_h]->m_item_list[item_index], 428) == false) {
-						hb::server::notify_sender::send_item_attribute_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index], enchant_before);
-						return;
-					}
-				}
-
-				m_game->m_client_list[client_h]->m_item_list[item_index]->set_touch_effect_type(TouchEffectType::UniqueOwner);
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value1 = m_game->m_client_list[client_h]->m_char_id_num1;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value2 = m_game->m_client_list[client_h]->m_char_id_num2;
-				m_game->m_client_list[client_h]->m_item_list[item_index]->m_instance.touch_effect_value3 = m_game->m_client_list[client_h]->m_char_id_num3;
-
-				item_deplete_handler(client_h, som_h, false);
-
-				hb::server::notify_sender::send_gizon_item_change(*m_game, client_h, item_index, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				item_log(ItemLogAction::UpgradeSuccess, client_h, (int)-1, m_game->m_client_list[client_h]->m_item_list[item_index]);
-				break;
-
-			}
+			item_deplete_handler(client_h, som_h, false);
+			replace_upgraded_item(client_h, item_index, std::move(replacement));
+			break;
 
 		default: break;
 		}
@@ -6225,6 +6046,13 @@ bool ItemManager::plant_seed_bag(int map_index, int dX, int dY, int item_effect_
 	char owner_type, name[hb::shared::limits::NpcNameLen], npc_waypoint_index[11];
 	constexpr const char* npc_name = "Crop";
 	int ret;
+
+	// The client plants on any tile it draws; a tile further away is a forged request, or the 0,0 of a
+	// click on another bag item, which is told there is no farm there as before (HH-0449)
+	if (!hb::server::in_client_draw_extent(dX - m_game->m_client_list[client_h]->m_x, dY - m_game->m_client_list[client_h]->m_y)) {
+		m_game->send_notify_msg(0, client_h, Notify::AgricultureNoArea, 0, 0, 0, 0);
+		return false;
+	}
 
 	if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_agriculture >= 200) {
 		m_game->send_notify_msg(0, client_h, Notify::NoMoreAgriculture, 0, 0, 0, 0);

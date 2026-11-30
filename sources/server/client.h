@@ -250,6 +250,7 @@ public:
 	int   m_quest;				 // ? Quest
 	int   m_quest_id;			 // ? Quest ID
 	int   m_asked_quest;
+	int   m_asked_quest_map_index;	// the map the offer was made on; an accept on another map finds no offer
 	int   m_cur_quest_count;
 	
 	int   m_quest_reward_type;
@@ -367,6 +368,7 @@ public:
 	uint32_t m_last_config_request_time = 0;
 	uint32_t m_last_damage_taken_time = 0;
 	uint32_t m_last_item_use_time = 0; // when the last potion or scroll use was accepted (d-076)
+	uint32_t m_last_aimed_item_use_time = 0; // when the last aimed item use (kit, flag, seed, dye) was accepted (d-076)
 
 	bool m_is_gm_mode = false;
 	bool m_is_admin_invisible = false;

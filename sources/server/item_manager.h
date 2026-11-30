@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 
 #include "direction_helpers.h"
 using hb::shared::direction::direction;
@@ -106,6 +107,10 @@ public:
 	void build_item_handler(int client_h, char* data, std::size_t msg_size);
 
 	bool check_is_item_upgrade_success(int client_h, int item_index, int som_h, bool bonus = false);
+	/// <summary>The item an upgrade turns into, bound to the player. Null when item_id has no config.</summary>
+	std::unique_ptr<CItem> make_upgraded_item(int client_h, int item_id, int enchant_bonus);
+	/// <summary>Puts the replacement in the slot, freeing the old item, and tells the client.</summary>
+	void replace_upgraded_item(int client_h, int item_index, std::unique_ptr<CItem> replacement);
 	void request_item_upgrade_handler(int client_h, int item_index);
 
 	void get_hero_mantle_handler(int client_h, int item_id);

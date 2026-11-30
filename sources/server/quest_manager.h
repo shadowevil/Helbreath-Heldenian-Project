@@ -35,6 +35,14 @@ private:
 
 	CGame* m_game = nullptr;
 
+	/// <summary>True when the giver may offer the quest to the player now: giver type, side, level range, contribution, skill, crusade state and contribution limit. The search for an offer and the accept both ask it.</summary>
+	/// <tags>quest, offer</tags>
+	bool is_offerable(int client_h, int quest_index, int who) const;
+
+	/// <summary>Why the player cannot be offered a quest now: -2 when the player's town is not the town of this map, -3 for a player with kills (the talk's own answers), 0 when neither stops it.</summary>
+	/// <tags>quest, offer</tags>
+	int offer_block(int client_h) const;
+
 	int talk_to_npc_result_cityhall(int client_h, int* quest_type, int* mode, int* reward_type, int* reward_amount, int* contribution, char* target_name, int* target_type, int* target_count, int* pX, int* pY, int* range);
 	int talk_to_npc_result_guard(int client_h, int* quest_type, int* mode, int* reward_type, int* reward_amount, int* contribution, char* target_name, int* target_type, int* target_count, int* pX, int* pY, int* range);
 	int search_for_quest(int client_h, int who, int* quest_type, int* mode, int* reward_type, int* reward_amount, int* contribution, char* target_name, int* target_type, int* target_count, int* pX, int* pY, int* range);

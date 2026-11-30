@@ -702,3 +702,7 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Build: TEST and PROD refuse while TESTER_ONLY is active (HH-0476).
 - Server: the config, init data and skill senders no longer use a client after deleting it (HH-0444).
 - Server: second login attempt layer, not called yet (HH-0372).
+- Server: a quest offer can be accepted once, on the map it was made on (HH-0448).
+- Server: construction kits, flags and seeds only within the screen and with a pace (HH-0449).
+- Server: a dye that is not used on an item is kept (HH-0510), and items are kept in more uses that do nothing (HH-0511, d-106).
+- Server: item and bank leftovers (HH-0495).

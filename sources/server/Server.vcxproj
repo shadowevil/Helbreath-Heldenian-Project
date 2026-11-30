@@ -193,6 +193,7 @@
     <ClInclude Include="dynamic_object.h" />
     <ClInclude Include="entity_manager.h" />
     <ClInclude Include="entity_stream.h" />
+    <ClInclude Include="client_draw_extent.h" />
     <ClInclude Include="fishing_manager.h" />
     <ClInclude Include="mining_manager.h" />
     <ClInclude Include="crafting_manager.h" />

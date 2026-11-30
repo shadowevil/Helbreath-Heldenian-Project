@@ -27,6 +27,7 @@
 #include "time_utils.h"
 #include "action/health.h"
 #include "refusal_log.h"
+#include "client_draw_extent.h"
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -539,6 +540,8 @@ bool WarManager::set_construction_kit(int map_index, int dX, int dY, int type, i
 	short owner_h;
 
 	if ((m_game->m_is_crusade_mode == false) || (m_game->m_client_list[client_h]->m_crusade_duty != 2)) return false;
+	// The client places a kit on any tile it draws; a tile further away is a forged request (HH-0449)
+	if (!hb::server::in_client_draw_extent(dX - m_game->m_client_list[client_h]->m_x, dY - m_game->m_client_list[client_h]->m_y)) return false;
 	if (m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->m_total_crusade_structures >= hb::shared::limits::MaxCrusadeStructures) {
 		m_game->send_notify_msg(0, client_h, Notify::NoMoreCrusadeStructure, 0, 0, 0, 0);
 		return false;
@@ -2011,6 +2014,10 @@ bool WarManager::set_occupy_flag(char map_index, int dX, int dY, int side, int e
 	time = GameClock::GetTimeMS();
 
 	if (m_game->m_map_list[map_index] == 0) return false;
+	// A flag stands on a Heldenian map (3.82 names them one by one), on a tile the player's client draws (HH-0449)
+	if (!m_game->m_map_list[map_index]->m_is_heldenian_map) return false;
+	if ((client_h > 0) && (m_game->m_client_list[client_h] != 0)
+		&& !hb::server::in_client_draw_extent(dX - m_game->m_client_list[client_h]->m_x, dY - m_game->m_client_list[client_h]->m_y)) return false;
 	if (((m_game->m_is_heldenian_mode == false) || (static_cast<char>(m_game->m_is_heldenian_mode) != m_game->m_heldenian_type)) &&
 		(m_game->m_heldenian_initiated == 1)) return false;
 	if ((m_game->m_heldenian_type == 1) && (m_game->m_bt_field_map_index == -1)) return false;

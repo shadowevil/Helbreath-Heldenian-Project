@@ -114,6 +114,9 @@
     <ClInclude Include="entity_stream.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="client_draw_extent.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="fishing_manager.h">
       <Filter>World</Filter>
     </ClInclude>
