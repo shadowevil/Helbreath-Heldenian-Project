@@ -1,7 +1,7 @@
 {
   "id": "HH-0310",
   "summary": "Upgraded non-custom armour loses its durability bonus on relog",
-  "status": "in_review",
+  "status": "verified",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-29T22:55:41Z",
-  "updated": "2026-11-30T01:00:21Z",
+  "updated": "2026-11-30T01:00:27Z",
   "links": {
     "commits": [
       "4221f9b6"

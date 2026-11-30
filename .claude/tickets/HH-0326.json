@@ -1,0 +1,26 @@
+{
+  "id": "HH-0326",
+  "summary": "Ruling: prices for the 195 items that exist only in 3.82",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:49:41Z",
+  "updated": "2026-11-30T00:59:04Z",
+  "links": {
+    "commits": [
+      "7ec59054"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0315"
+    ]
+  },
+  "body": "195 items exist only in our data (3.82 additions; not in the original item config) and kept their current sell_price under d-083. 157 of them are 0, so they cannot be sold back; the old price and is_for_sale for all 195 are in .claude/scratch/editor/hh0315/oursonly.txt. Examples: Hero armour 403-426 (old price 12000-40000), 616 Demon Slayer 25000, 656/657 stones 10000, 276 Underwear Potion 4000, 646-648 necklaces.\n\nQuestion for the user: give these their old 3.82 price column (the values in oursonly.txt), leave them at 0, or rule per group?\n\n**Done when:** the user has ruled and the prices are applied and verified.\n\nSource: HH-0315 editor report, 2026-11-29.\n\n**Done, 2026-11-29 (pm):** 7ec59054. Applied (d-087): 157 of 195 ids changed to their 3.82 price; restore_item_prices_382.py --verify PASS; 0001 regenerated.\n"
+}

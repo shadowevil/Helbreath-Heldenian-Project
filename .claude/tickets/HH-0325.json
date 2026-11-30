@@ -1,0 +1,24 @@
+{
+  "id": "HH-0325",
+  "summary": "Shop stocks Santa Costume and Crafting Vessel but their price is 0, so they cannot be bought",
+  "status": "in_progress",
+  "severity": "low",
+  "owner_area": "shared",
+  "target_patch": "next",
+  "tags": [
+    1,
+    10
+  ],
+  "author": "pm",
+  "created": "2026-11-30T00:49:41Z",
+  "updated": "2026-11-30T00:57:56Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0315"
+    ]
+  },
+  "body": "Items 770 and 771 (Santa Costume) and 1107 (Crafting Vessel) are stocked by a shop in shop_items.data.sql but have sell_price 0, so buying them is refused with \"item not for sale\" (item_manager.cpp ~962, as of 2026-11-29). Found by the HH-0315 review. None of them is in the original 2.03/2.20 item config.\n\n**Done when:** each is either given a price or taken out of the shop stock, per the user ruling on 3.82-only prices.\n\nSource: HH-0315 review, 2026-11-29.\n\n**Blocked, 2026-11-29:** waits on the HH-0326 ruling.\n"
+}
