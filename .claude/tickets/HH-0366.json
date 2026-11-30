@@ -1,7 +1,7 @@
 {
   "id": "HH-0366",
   "summary": "Server: scheduled apocalypse end never fires (m_is_apocalypse_starter is never set)",
-  "status": "open",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T03:03:24Z",
-  "updated": "2026-11-30T03:03:24Z",
+  "updated": "2026-11-30T05:55:37Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0361"
     ]
   },
-  "body": "war_manager.cpp:1673 (as of 2026-11-29) reads m_is_apocalypse_starter in apocalypse_ender; nothing sets it true, so the function always returns there. Compare with 2.20/3.82 before deciding to set it or remove it.\n\n**Done when:** the flag follows the original behaviour or is removed with the code it disables; built, reviewed.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n"
+  "body": "war_manager.cpp:1673 (as of 2026-11-29) reads m_is_apocalypse_starter in apocalypse_ender; nothing sets it true, so the function always returns there. Compare with 2.20/3.82 before deciding to set it or remove it.\n\n**Done when:** the flag follows the original behaviour or is removed with the code it disables; built, reviewed.\n\nSource: HH-0359/0361/0362 editor report, 2026-11-29 (read from code, not reproduced).\n\n**Research, 2026-11-29 (researcher, from the 2.20 GitHub sources and the local 3.82 bundle):** 2.20 has no apocalypse at all; in 3.82 its start functions and calls are commented out, so it never started by itself there. In ours local_start_apocalypse (war_manager.cpp:1709) has no callers, so the ender returns at its first line whatever the flag says. Under d-055 a whole new 3.82 feature is the user's decision.\n\n**For the user:** delete the dead start flag and ender (PM recommendation), or restore the apocalypse mode?\n"
 }

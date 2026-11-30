@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T04:04:45Z",
-  "updated": "2026-11-30T04:04:45Z",
+  "updated": "2026-11-30T05:55:38Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0328"
     ]
   },
-  "body": "Both sexes: by the manifest and slot offsets the worn frame is at x -56..-5, left of the dialog. HH-0328's clip hides it completely; before, it drew off the dialog. Compare the frame and the slot offset with 3.82 first (measure, HH match rule).\n\n**Done when:** the helm draws on the doll as in 3.82, seen live.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n"
+  "body": "Both sexes: by the manifest and slot offsets the worn frame is at x -56..-5, left of the dialog. HH-0328's clip hides it completely; before, it drew off the dialog. Compare the frame and the slot offset with 3.82 first (measure, HH match rule).\n\n**Done when:** the helm draws on the doll as in 3.82, seen live.\n\nSource: HH-0328 editor report, 2026-11-29 (read from code, not reproduced).\n\n**Research, 2026-11-29 (researcher, from the 2.20 GitHub sources and the local 3.82 bundle):** data fault. Items 707 and 725 have display_id 21, which our metadata maps to the hauberk; 3.82 (Item3.cfg:71,92) gives them the Full-Helm's own sprite, ours display_id 0. Set display_id 0 on both, colour 6 kept. Also item 706 is named Dark Knight Full-Helm (M) but is the hauberk (equip_pos 3; 3.82 DarkKnightHauberk; its W twin 724 is named right). Look at the other rows with display_id 21 before editing.\n"
 }
