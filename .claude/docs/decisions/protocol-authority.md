@@ -13,7 +13,7 @@
 - d-093 A new password may use any ASCII character. Before changing password or name rules.
 - d-094 A new password has at least 8 characters, at account creation too. Before changing password rules.
 - d-096 Server change (moving a character to another game server) is deleted. Before multi-server or teleport work.
-- d-097 Bank slots are uint16 on the wire, soft cap 2000. Before changing the bank or its packets.
+- d-097 Bank slots are uint16 on the wire, soft cap up to 2000, default 2.20's 120. Before changing the bank or its packets.
 - d-098 Login limits per address. Before changing login, account creation or their limits.
 
 ## d-073 The tester menu stays, behind one compile-time flag
@@ -101,7 +101,8 @@
 
 - Date: 2026-11-30.
 - Quote: "move the window to a uint16 value then soft cap it at 2k" (answering whether slots up to 255 are fixed now or the slot is widened past 255 with a protocol bump).
-- Decided: the bank slot is a uint16 on the wire, with the protocol bump that needs, and the soft cap is 2000.
+- Quote, 2026-11-30: "Use 2.20 default" (answering whether `gameplay.max_bank_items` defaults to 2000 or stays at 200 with 2000 only as the maximum).
+- Decided: the bank slot is a uint16 on the wire, with the protocol bump that needs; the soft cap goes up to 2000, and its default is 2.20's (`DEF_MAXBANKITEMS` 120).
 - Recorded in: HH-0390.
 
 ## d-098 Login limits per address
