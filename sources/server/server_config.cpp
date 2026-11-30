@@ -46,6 +46,14 @@ namespace hb::server::config
 
 	constexpr std::array<std::string_view, 4> database_keys = {"gamedata", "player", "world", "logistics"};
 
+	/// <summary>Most a creation stat can hold: the client and login_server read it as a signed byte.</summary>
+	constexpr int creation_stat_cap = 127;
+
+	/// <summary>Largest level-up pool: the pool travels as a uint16_t (init_data.cpp, notify_sender.cpp).</summary>
+	constexpr long long level_up_pool_cap = 65535;
+
+	static_assert(CharPointLimit == 1000, "character.max_stat_value's range and description name CharPointLimit's 1000");
+
 	key_spec integer_key(std::string path, int fallback, double low, double high, std::string unit, reload_class reload,
 		std::string description)
 	{
@@ -128,12 +136,12 @@ namespace hb::server::config
 			integer_key("combat.min_hit_ratio", 15, 0, 100, "percent", live, "Lowest hit chance; at most max_hit_ratio."),
 			integer_key("combat.max_hit_ratio", 99, 0, 100, "percent", live, "Highest hit chance."),
 
-			integer_key("character.base_stat_value", 10, 1, 1000, {}, live, "Every stat's starting value; at most max_stat_value."),
-			integer_key("character.max_creation_stat_value", 4, 0, 1000, {}, live, "Most points one stat takes at creation."),
-			integer_key("character.creation_stat_points", 10, 0, 1000, {}, live, "Points to spend at character creation."),
-			integer_key("character.levelup_stat_gain", 3, 0, 100, {}, live, "Stat points gained per level."),
+			integer_key("character.base_stat_value", 10, 1, creation_stat_cap, {}, live, "Every stat's starting value; at most max_stat_value, and with max_creation_stat_value at most 127."),
+			integer_key("character.max_creation_stat_value", 4, 0, creation_stat_cap, {}, live, "Most points one stat takes at creation; base_stat_value plus this is at most 127."),
+			integer_key("character.creation_stat_points", 10, 0, 1000, {}, live, "Points to spend at character creation; at most six times max_creation_stat_value."),
+			integer_key("character.levelup_stat_gain", 3, 1, 100, {}, live, "Stat points gained per level (a majestic reduction divides by it)."),
 			integer_key("character.max_level", 180, 1, max_level_cap, {}, live, "Highest level (the experience table's limit)."),
-			integer_key("character.max_stat_value", 200, 1, 32767, {}, live, "Highest value of one stat."),
+			integer_key("character.max_stat_value", 200, 1, CharPointLimit, {}, live, "Highest value of one stat; a stored stat above 1000 disconnects the player."),
 			integer_key("character.starting_luck", 10, 0, 1000, {}, live, "Luck of a new character (applies to characters created after a reload)."),
 
 			integer_key("gameplay.nighttime_duration", 30, 0, 60, "minutes past the hour", live, "Night falls at this minute of each hour."),
@@ -253,6 +261,13 @@ namespace hb::server::config
 			faults.push_back(std::format("{}: 'combat.min_hit_ratio' is above 'combat.max_hit_ratio'", source));
 		if (at("character.base_stat_value") > at("character.max_stat_value"))
 			faults.push_back(std::format("{}: 'character.base_stat_value' is above 'character.max_stat_value'", source));
+		if (at("character.base_stat_value") + at("character.max_creation_stat_value") > creation_stat_cap)
+			faults.push_back(std::format("{}: 'character.base_stat_value' plus 'character.max_creation_stat_value' is above {}, the most a creation stat can hold", source, creation_stat_cap));
+		const long long pool = static_cast<long long>(at("character.max_level") - 1) * at("character.levelup_stat_gain") + at("character.creation_stat_points");
+		if (pool > level_up_pool_cap)
+			faults.push_back(std::format("{}: ('character.max_level' - 1) x 'character.levelup_stat_gain' + 'character.creation_stat_points' is {}, above {}, the most the stat pool can send", source, pool, level_up_pool_cap));
+		if (at("character.creation_stat_points") > 6 * at("character.max_creation_stat_value"))
+			faults.push_back(std::format("{}: 'character.creation_stat_points' is above six times 'character.max_creation_stat_value', so no creation could spend them", source));
 
 		// The four database files are distinct, and none is a legacy store: the generated gamedata.db / mapinfo.db,
 		// or the per-account files player.db replaced (HH-0146), kept untouched until the user retires them.

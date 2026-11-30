@@ -25,6 +25,14 @@ can prove it, so without the assertion the build stops. It is the one required c
    under `sources/` that is not a build product, stops the build. Stricter than DEV's relevance filter,
    and not skipped by `--clean-verified`.
 5. With `--clean-verified <sha>`: the sha must equal the full `HEAD` at compile time.
+6. `TESTER_ONLY` (d-073, the tester menu has no permission test) is defined nowhere: not by an active
+   `#define` in `sources/dependencies/shared/build_flags.h` (any value, comments removed), nor by the word in
+   the project, props and CMake files `gen_build_id.py` lists (`TESTER_XML_FILES`, `TESTER_CMAKE_FILES`). A
+   missing, unreadable or NUL-holding file refuses. It runs before the `--clean-verified` shortcut. The
+   generated header of a TEST or PROD build also includes `build_flags.h` and has `#error` under
+   `#ifdef TESTER_ONLY`. That `#error` sees what reaches `version.cpp` (a `/D` or `-D`, CMake flags, the
+   `CL` environment variable, `build_flags.h`), not a define another file makes; the scan covers those
+   files. DEV is untouched. To ship TEST or PROD, comment out the `#define` first.
 
 `build.ps1` runs the whole-tree check once with `--check-only` before MSBuild writes anything (MSBuild
 modifies tracked files), then passes `--clean-verified <sha>` to each project so the check is not repeated

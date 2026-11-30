@@ -698,3 +698,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: NPC query dialog functions split (HH-0410), bow walk-in follow-up (HH-0463), a bank list mismatch is logged (HH-0495), and the login refusal reasons 9 to 11 exist (HH-0372).
 - Server: a teleport to a map that is not loaded is refused and answered with nothing changed, and revival ends Pretend Corpse (HH-0502, HH-0507).
 - Server: a takeover saves the old session first and refuses the new login when that save fails (HH-0503).
+- Server: character settings that overflow or crash are refused at boot, level-ups stop at max_stat_value and every refusal corrects the client (HH-0454).
+- Build: TEST and PROD refuse while TESTER_ONLY is active (HH-0476).

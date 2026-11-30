@@ -46,17 +46,17 @@
 		"max_hit_ratio": 99
 	},
 	"character": {
-		// Every stat's starting value; at most max_stat_value. Range: 1 to 1000. [live]
+		// Every stat's starting value; at most max_stat_value, and with max_creation_stat_value at most 127. Range: 1 to 127. [live]
 		"base_stat_value": 10,
-		// Most points one stat takes at creation. Range: 0 to 1000. [live]
+		// Most points one stat takes at creation; base_stat_value plus this is at most 127. Range: 0 to 127. [live]
 		"max_creation_stat_value": 4,
-		// Points to spend at character creation. Range: 0 to 1000. [live]
+		// Points to spend at character creation; at most six times max_creation_stat_value. Range: 0 to 1000. [live]
 		"creation_stat_points": 10,
-		// Stat points gained per level. Range: 0 to 100. [live]
+		// Stat points gained per level (a majestic reduction divides by it). Range: 1 to 100. [live]
 		"levelup_stat_gain": 3,
 		// Highest level (the experience table's limit). Range: 1 to 998. [live]
 		"max_level": 180,
-		// Highest value of one stat. Range: 1 to 32767. [live]
+		// Highest value of one stat; a stored stat above 1000 disconnects the player. Range: 1 to 1000. [live]
 		"max_stat_value": 200,
 		// Luck of a new character (applies to characters created after a reload). Range: 0 to 1000. [live]
 		"starting_luck": 10

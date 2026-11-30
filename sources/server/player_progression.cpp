@@ -120,9 +120,9 @@ void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size
 		return;
 	}
 
-	// Total must be a positive multiple of 3 (TotalLevelUpPoint per majestic point)
+	// Total must be a positive multiple of the level-up gain (one majestic point gives back that many stat points)
 	int total_reduction = str + vit + dex + cInt + mag + cChar;
-	if (total_reduction <= 0 || (total_reduction % TotalLevelUpPoint) != 0)
+	if (total_reduction <= 0 || (total_reduction % game.m_levelup_stat_gain) != 0)
 	{
 		game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0);
 		return;
@@ -146,15 +146,18 @@ void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size
 	int expected_stats = (game.m_max_level - 1) * game.m_levelup_stat_gain
 		+ game.m_base_stat_total;
 	if (old_str + old_vit + old_dex + old_int + old_mag + old_char != expected_stats)
+	{
+		game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0);
 		return;
+	}
 
-	// Each stat must stay >= base_stat_value and <= CharPointLimit after reduction
-	if ((old_str - str < game.m_base_stat_value) || (old_str - str > CharPointLimit)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
-	if ((old_vit - vit < game.m_base_stat_value) || (old_vit - vit > CharPointLimit)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
-	if ((old_dex - dex < game.m_base_stat_value) || (old_dex - dex > CharPointLimit)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
-	if ((old_int - cInt < game.m_base_stat_value) || (old_int - cInt > CharPointLimit)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
-	if ((old_mag - mag < game.m_base_stat_value) || (old_mag - mag > CharPointLimit)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
-	if ((old_char - cChar < game.m_base_stat_value) || (old_char - cChar > CharPointLimit)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
+	// Each stat must stay >= base_stat_value and <= max_stat_value after reduction
+	if ((old_str - str < game.m_base_stat_value) || (old_str - str > game.m_max_stat_value)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
+	if ((old_vit - vit < game.m_base_stat_value) || (old_vit - vit > game.m_max_stat_value)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
+	if ((old_dex - dex < game.m_base_stat_value) || (old_dex - dex > game.m_max_stat_value)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
+	if ((old_int - cInt < game.m_base_stat_value) || (old_int - cInt > game.m_max_stat_value)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
+	if ((old_mag - mag < game.m_base_stat_value) || (old_mag - mag > game.m_max_stat_value)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
+	if ((old_char - cChar < game.m_base_stat_value) || (old_char - cChar > game.m_max_stat_value)) { game.send_notify_msg(0, client_h, Notify::StateChangeFailed, 0, 0, 0, 0); return; }
 
 	hb::logger::log("Majestic stat upgrade: player={} cost={} STR={} VIT={} DEX={} INT={} MAG={} CHR={}", game.m_client_list[client_h]->m_char_name, majestic_cost, str, vit, dex, cInt, mag, cChar);
 
@@ -178,6 +181,19 @@ void state_change_handler(CGame& game, int client_h, char* data, size_t msg_size
 	game.send_notify_msg(0, client_h, Notify::ForceMasteryRefresh, 0, 0, 0, 0);
 }
 
+/// <summary>Answers a refused level-up setting: the pool again, so the client's display gets its points back, then the failure.</summary>
+static void refuse_level_up_settings(CGame& game, int client_h)
+{
+	game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
+	game.send_notify_msg(0, client_h, Notify::SettingFailed, 0, 0, 0, 0);
+}
+
+/// <summary>True when adding the points is refused: a negative amount, or a positive one that passes the cap. Adding 0 is never refused, even to a stat already above the cap.</summary>
+static bool adds_past_cap(int stat, int added, int cap)
+{
+	return added < 0 || (added > 0 && stat + added > cap);
+}
+
 void level_up_settings_handler(CGame& game, int client_h, char* data, size_t msg_size)
 {
 	int total_setting = 0;
@@ -188,7 +204,7 @@ void level_up_settings_handler(CGame& game, int client_h, char* data, size_t msg
 	if (game.m_client_list[client_h]->m_is_init_complete == false) return;
 	if (game.m_client_list[client_h]->m_levelup_pool <= 0)
 	{
-		game.send_notify_msg(0, client_h, Notify::SettingFailed, 0, 0, 0, 0);
+		refuse_level_up_settings(game, client_h);
 		return;
 	}
 
@@ -204,27 +220,45 @@ void level_up_settings_handler(CGame& game, int client_h, char* data, size_t msg
 
 	if ((str + vit + dex + cInt + mag + cChar) > game.m_client_list[client_h]->m_levelup_pool)
 	{
-		game.send_notify_msg(0, client_h, Notify::SettingFailed, 0, 0, 0, 0);
+		refuse_level_up_settings(game, client_h);
 		return;
 	}
 
-	if ((game.m_client_list[client_h]->m_str + str > CharPointLimit) || (str < 0))
+	if (adds_past_cap(game.m_client_list[client_h]->m_str, str, game.m_max_stat_value))
+	{
+		refuse_level_up_settings(game, client_h);
 		return;
+	}
 
-	if ((game.m_client_list[client_h]->m_dex + dex > CharPointLimit) || (dex < 0))
+	if (adds_past_cap(game.m_client_list[client_h]->m_dex, dex, game.m_max_stat_value))
+	{
+		refuse_level_up_settings(game, client_h);
 		return;
+	}
 
-	if ((game.m_client_list[client_h]->m_int + cInt > CharPointLimit) || (cInt < 0))
+	if (adds_past_cap(game.m_client_list[client_h]->m_int, cInt, game.m_max_stat_value))
+	{
+		refuse_level_up_settings(game, client_h);
 		return;
+	}
 
-	if ((game.m_client_list[client_h]->m_vit + vit > CharPointLimit) || (vit < 0))
+	if (adds_past_cap(game.m_client_list[client_h]->m_vit, vit, game.m_max_stat_value))
+	{
+		refuse_level_up_settings(game, client_h);
 		return;
+	}
 
-	if ((game.m_client_list[client_h]->m_mag + mag > CharPointLimit) || (mag < 0))
+	if (adds_past_cap(game.m_client_list[client_h]->m_mag, mag, game.m_max_stat_value))
+	{
+		refuse_level_up_settings(game, client_h);
 		return;
+	}
 
-	if ((game.m_client_list[client_h]->m_charisma + cChar > CharPointLimit) || (cChar < 0))
+	if (adds_past_cap(game.m_client_list[client_h]->m_charisma, cChar, game.m_max_stat_value))
+	{
+		refuse_level_up_settings(game, client_h);
 		return;
+	}
 
 	total_setting = game.m_client_list[client_h]->m_str + game.m_client_list[client_h]->m_dex + game.m_client_list[client_h]->m_vit +
 		game.m_client_list[client_h]->m_int + game.m_client_list[client_h]->m_mag + game.m_client_list[client_h]->m_charisma;
@@ -235,14 +269,13 @@ void level_up_settings_handler(CGame& game, int client_h, char* data, size_t msg
 
 		if (game.m_client_list[client_h]->m_levelup_pool < 0)
 			game.m_client_list[client_h]->m_levelup_pool = 0;
-		game.send_notify_msg(0, client_h, Notify::LevelUpPoints, 0, 0, 0, 0);
-		game.send_notify_msg(0, client_h, Notify::SettingFailed, 0, 0, 0, 0);
+		refuse_level_up_settings(game, client_h);
 		return;
 	}
 
 	if (total_setting + (str + vit + dex + cInt + mag + cChar) > ((game.m_client_list[client_h]->m_level - 1) * game.m_levelup_stat_gain + game.m_base_stat_total))
 	{
-		game.send_notify_msg(0, client_h, Notify::SettingFailed, 0, 0, 0, 0);
+		refuse_level_up_settings(game, client_h);
 		return;
 	}
 

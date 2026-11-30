@@ -23,7 +23,9 @@ normalisation), so a Windows and a Linux checkout of the same state produce the 
 
 Environment rules (they must never leak into one another):
   DEV  - may build from a dirty working tree; any configuration.
-  TEST - Release configuration; source freshly obtained from Git (--fresh-source); whole tree clean.
+  TEST - Release configuration; source freshly obtained from Git (--fresh-source); whole tree clean;
+         TESTER_ONLY defined nowhere (build_flags.h, the project, props and CMake files below; d-073), and the
+         generated header makes the compiler refuse it too.
   PROD - same as TEST.
 
 The whole-tree check: build.ps1 runs it ONCE with --check-only before anything writes (MSBuild
@@ -73,6 +75,19 @@ KNOWN_TRACKED_ARTIFACTS: frozenset[str] = frozenset()
 CHANNEL_IDS = {"DEV": 0, "TEST": 1, "PROD": 2}
 RELEASE_CONFIGURATION = "Release"
 
+# TESTER_ONLY (d-073) keeps the tester menu, its item creator and the Tester* messages in the build, and the
+# menu has no permission test, so a TEST or PROD build must not carry it. It is switched on by the #define in
+# the shared header; the project, props and CMake files are checked too, so a /D cannot bring it back, and
+# the generated header of a TEST or PROD build makes the compiler refuse it as well (the compiler decides).
+TESTER_FLAG = "TESTER_ONLY"
+TESTER_HEADER = "sources/dependencies/shared/build_flags.h"
+TESTER_XML_FILES = ("sources/client/Client.vcxproj", "sources/server/Server.vcxproj",
+	"sources/build_tools/layout.props", "sources/dependencies/external/schemata/schemata.props")
+TESTER_CMAKE_FILES = ("sources/client/CMakeLists.txt", "sources/server/CMakeLists.txt",
+	"sources/ccontrols/CMakeLists.txt", "sources/build_tools/versioning.cmake", "sources/build_tools/layout.cmake")
+TESTER_DEFINE = re.compile(r"(?m)^[ \t\f\v]*(?:#|%:)[ \t\f\v]*define[ \t\f\v]+" + TESTER_FLAG + r"(?![A-Za-z0-9_])")
+TESTER_WORD = re.compile(r"(?:(?<![A-Za-z0-9_])|(?<=[-/]D))" + TESTER_FLAG + r"(?![A-Za-z0-9_])")
+
 # git status -z field layout: two status letters, a space, then the path
 STATUS_FIELD_MIN_LENGTH = 4
 STATUS_LENGTH = 2
@@ -88,7 +103,7 @@ HEADER_TEMPLATE = """// GENERATED FILE - do not edit and do not commit.
 
 #pragma once
 
-namespace hb::shared::version::generated
+{tester_guard}namespace hb::shared::version::generated
 {{
 
 // 0 = DEV, 1 = TEST, 2 = PROD.
@@ -106,6 +121,19 @@ inline constexpr bool source_clean = {clean};
 inline constexpr char commit_sha[] = "{head_sha}";
 
 }} // namespace hb::shared::version::generated
+"""
+
+
+# Only a TEST or PROD header carries it; the DEV header stays as it always was, byte for byte.
+TESTER_GUARD = """// TEST and PROD builds must not carry the tester menu (d-073). The #error below sees what reaches
+// version.cpp: a define on the compiler command line (/D, -D, CMake flags, the CL environment variable) and
+// build_flags.h, which is on both projects' include path. It does not see a define that only another file
+// makes; gen_build_id.py scans those files.
+#include "build_flags.h"
+#ifdef TESTER_ONLY
+#error "TESTER_ONLY is defined: a TEST or PROD build must not carry the tester menu (d-073)"
+#endif
+
 """
 
 
@@ -203,6 +231,55 @@ def split_build_id(hex_prefix: str) -> tuple:
 	return value // HALF_RANGE, value % HALF_RANGE
 
 
+def read_text_file(path: Path) -> str:
+	return path.read_text(encoding="utf-8-sig", errors="replace")
+
+
+def tester_flag_places(root: Path = REPO_ROOT) -> list:
+	"""The files under root that define TESTER_ONLY: the header by an active #define (any value, comments and
+	line splices removed), the project files and CMake lists by the word anywhere outside a comment (a /D, a
+	-D, a PreprocessorDefinitions entry). An unreadable or missing file counts as a place too: a gate that
+	cannot see a file cannot vouch for it."""
+	places = []
+
+	def scan(relative: str, strip, found) -> None:
+		try:
+			text = read_text_file(root / relative)
+		except OSError as error:
+			places.append(f"{relative} (cannot be read: {error.__class__.__name__})")
+			return
+		if "\0" in text:
+			places.append(f"{relative} (holds a NUL byte, so it cannot be scanned)")
+		elif found(strip(text)):
+			places.append(relative)
+
+	def strip_c(text: str) -> str:
+		text = re.sub(r"\\\r?\n", "", text)
+		return re.sub(r"/\*.*?\*/|//[^\n]*", " ", text, flags=re.DOTALL)
+
+	def strip_xml(text: str) -> str:
+		return re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
+
+	def strip_cmake(text: str) -> str:
+		text = re.sub(r"#\[(=*)\[.*?\]\1\]", " ", text, flags=re.DOTALL)
+		return re.sub(r"#[^\n]*", " ", text)
+
+	scan(TESTER_HEADER, strip_c, lambda text: TESTER_DEFINE.search(text) is not None)
+	for relative in TESTER_XML_FILES:
+		scan(relative, strip_xml, lambda text: TESTER_WORD.search(text) is not None)
+	for relative in TESTER_CMAKE_FILES:
+		scan(relative, strip_cmake, lambda text: TESTER_WORD.search(text) is not None)
+	return places
+
+
+def check_tester_flag(environment: str, root: Path = REPO_ROOT) -> None:
+	places = tester_flag_places(root)
+	if places:
+		raise BuildIdError(f"{environment} builds must not define {TESTER_FLAG} (the tester menu has no permission "
+			f"test, d-073); found in: {', '.join(places)}. Remove the definition, or restore the file, and build "
+			f"again. Build stopped.")
+
+
 def check_gates(environment: str, configuration: str, fresh_source: bool, clean_verified: str, head_sha: str,
 		entries: list) -> None:
 	"""clean_verified: the HEAD sha the pre-build whole-tree check passed at, or '' when it did not run."""
@@ -215,6 +292,7 @@ def check_gates(environment: str, configuration: str, fresh_source: bool, clean_
 	if configuration != RELEASE_CONFIGURATION:
 		raise BuildIdError(f"{environment} builds must use the {RELEASE_CONFIGURATION} configuration, not "
 			f"'{configuration}'. Build stopped.")
+	check_tester_flag(environment)
 	if clean_verified:
 		if clean_verified.lower() != head_sha:
 			raise BuildIdError(f"--clean-verified {clean_verified} is not the full HEAD sha {head_sha}; the tree "
@@ -296,8 +374,10 @@ def main() -> int:
 			# machine-readable: build.ps1 / build_release.ps1 pass this sha on as --clean-verified
 			print(f"verified head: {head_sha}")
 			return 0
-		write_if_changed(Path(args.output), HEADER_TEMPLATE.format(channel_id=CHANNEL_IDS[args.environment],
-			environment=args.environment, high=high, low=low, clean="true" if clean else "false", head_sha=head_sha))
+		tester_guard = "" if args.environment == "DEV" else TESTER_GUARD
+		write_if_changed(Path(args.output), HEADER_TEMPLATE.format(tester_guard=tester_guard,
+			channel_id=CHANNEL_IDS[args.environment], environment=args.environment, high=high, low=low,
+			clean="true" if clean else "false", head_sha=head_sha))
 	except (BuildIdError, OSError) as error:
 		print(f"gen_build_id: {error}", file=sys.stderr)
 		return 1
