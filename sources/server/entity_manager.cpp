@@ -1013,11 +1013,12 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
         if (type == 87 || type == 89) {
             if (entity->m_side == 1) {
                 m_game->m_heldenian_aresden_left_tower--;
+                hb::logger::log("Aresden tower destroyed, remaining: {}", m_game->m_heldenian_aresden_left_tower);
             }
             else if (entity->m_side == 2) {
                 m_game->m_heldenian_elvine_left_tower--;
+                hb::logger::log("Elvine tower destroyed, remaining: {}", m_game->m_heldenian_elvine_left_tower);
             }
-            hb::logger::log("Elvine tower destroyed, remaining: {}", m_game->m_heldenian_elvine_left_tower);
             m_game->m_war_manager->update_heldenian_status();
         }
 

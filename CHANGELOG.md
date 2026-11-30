@@ -598,3 +598,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - The server's shared G_cTxt text buffer is gone; the resurrection-hack warning logs its own message (HH-0338).
 - The server's database layer takes and returns modern strings instead of raw char buffers (HH-0340).
 - The client's shared m_msg buffer is gone; login and account results use a typed value (HH-0336).
+- The server's unknown-message warning names the sender and no longer logs raw client bytes; each war tower kill logs its own side (HH-0362).
+- Server: leftover dead code removed (always-false block check, two unread walk and run timers, trailing commented calls) (HH-0361).

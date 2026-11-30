@@ -133,8 +133,6 @@ CClient::CClient(asio::io_context& ctx)
 	m_time_left_force_recall  = 0;
 	m_time_left_firm_stamina = 0;
 	
-	m_recent_walk_time  = 0;
-	m_recent_run_time   = 0;
 	m_v1			   = 0;
 
 	m_is_on_server_change  = false;

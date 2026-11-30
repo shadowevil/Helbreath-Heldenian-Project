@@ -1294,7 +1294,7 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 	uint32_t time;
 	short dX, dY, d_otype, top_item;
 	int   ret, size, damage;
-	bool  ret_ok, is_blocked = false;
+	bool  ret_ok;
 	hb::net::PacketWriter writer;
 
 	if (m_client_list[client_h] == 0) return 0;
@@ -1331,7 +1331,7 @@ int CGame::client_motion_move_handler(int client_h, uint16_t seq, short sX, shor
 	if (m_client_list[client_h]->m_magic_effect_status[hb::shared::magic::HoldObject] != 0)
 		ret_ok = false;
 
-	if ((ret_ok) && (is_blocked == false)) {
+	if (ret_ok) {
 		if (m_client_list[client_h]->m_quest != 0) m_quest_manager->check_is_quest_completed(client_h);
 
 		m_map_list[m_client_list[client_h]->m_map_index]->clear_owner(1, client_h, hb::shared::owner_class::Player, m_client_list[client_h]->m_x, m_client_list[client_h]->m_y);
@@ -1572,7 +1572,7 @@ void CGame::request_init_player_handler(int client_h, char* data, char key, std:
 		}
 	}
 
-	init_player_data(client_h, 0, 0); //send_msg_to_ls(ServerMsgId::RequestPlayerData, client_h);
+	init_player_data(client_h, 0, 0);
 }
 
 namespace
@@ -3539,7 +3539,7 @@ void CGame::check_client_response_time()
 
 				if ((m_map_list[m_client_list[i]->m_map_index]->m_is_fight_zone == false) &&
 					((time - m_client_list[i]->m_auto_save_time) > (uint32_t)m_autosave_interval)) {
-					g_login->local_save_player_data(i); //send_msg_to_ls(ServerMsgId::RequestSavePlayerData, i);
+					g_login->local_save_player_data(i);
 					m_client_list[i]->m_auto_save_time += m_autosave_interval;
 					if (time - m_client_list[i]->m_auto_save_time > (uint32_t)m_autosave_interval) m_client_list[i]->m_auto_save_time = time;
 				}
@@ -4213,7 +4213,7 @@ void CGame::init_player_data(int client_h, char* data, uint32_t size)
 		if (m_client_list[client_h]->m_is_player_civil)
 			force_change_play_mode(client_h, false);
 
-	m_client_list[client_h]->m_next_level_exp = m_level_exp_table[m_client_list[client_h]->m_level + 1]; //get_level_exp(m_client_list[client_h]->m_level + 1);
+	m_client_list[client_h]->m_next_level_exp = m_level_exp_table[m_client_list[client_h]->m_level + 1];
 
 	m_item_manager->calc_total_item_effect(client_h, -1, true); //false
 	calc_total_weight(client_h);
@@ -5151,7 +5151,7 @@ void CGame::msg_process()
 				if (m_client_list[client_h]->m_is_client_connected) {
 					hb::logger::error("Client '{}' connection closed, sniffer suspected", m_client_list[client_h]->m_char_name);
 					m_delay_event_manager->remove_from_delay_event_list(client_h, hb::shared::owner_class::Player, 0);
-					g_login->local_save_player_data(client_h); //send_msg_to_ls(ServerMsgId::RequestSavePlayerDataLogout, client_h, false);
+					g_login->local_save_player_data(client_h);
 					if ((time - m_game_time_2) > 3000) { // 3 segs
 						m_client_list[client_h]->m_is_client_connected = false;
 						delete_client(client_h, true, true, true, true);
@@ -5229,8 +5229,10 @@ void CGame::msg_process()
 			break;
 
 			default:
-				hb::logger::warn<log_channel::security>("Unknown message: 0x{:X} (no player)", header->msg_id);
-				hb::logger::warn<log_channel::security>("{}", m_msg_buffer);
+				// The body is the client's raw bytes: never logged
+				hb::logger::warn<log_channel::security>("Unknown message: 0x{:X} IP={} player={}", header->msg_id,
+					m_client_list[client_h]->m_ip_address,
+					hb::server::escape_log_text(m_client_list[client_h]->m_char_name));
 				break;
 			}
 			break;

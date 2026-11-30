@@ -19,7 +19,6 @@ namespace dynamic_object = hb::shared::dynamic_object;
 namespace health = hb::server::action::health;
 namespace hp_cause = hb::server::action::hp_cause;
 
-
 void DynamicObjectManager::init_arrays()
 {
 	for (int i = 0; i < MaxDynamicObjects; i++)

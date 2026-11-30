@@ -42,7 +42,6 @@ using namespace hb::server::npc;
 namespace health = hb::server::action::health;
 namespace hp_cause = hb::server::action::hp_cause;
 
-
 static char _tmp_cTmpDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
 static char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
 

@@ -39,8 +39,6 @@ public:
 	int m_angelic_str, m_angelic_int, m_angelic_dex, m_angelic_mag;
 		
 	char m_var;
-	int m_recent_walk_time;
-	int m_recent_run_time;
 	short m_v1;
 	char m_hero_armour_bonus;
 

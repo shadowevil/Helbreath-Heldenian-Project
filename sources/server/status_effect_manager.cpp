@@ -11,7 +11,6 @@ using namespace hb::server::net;
 using namespace hb::server::config;
 namespace sock = hb::shared::net::socket;
 
-
 void StatusEffectManager::set_hero_flag(short owner_h, char owner_type, bool status)
 {
 	switch (owner_type) {

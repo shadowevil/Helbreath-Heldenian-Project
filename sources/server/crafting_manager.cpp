@@ -10,7 +10,6 @@
 #include "time_utils.h"
 #include <cstdlib>
 
-
 using hb::log_channel;
 
 using namespace hb::shared::net;

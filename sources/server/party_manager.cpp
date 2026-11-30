@@ -4,7 +4,6 @@
 #include "log.h"
 #include "string_compat.h"
 
-
 PartyManager::PartyManager(class CGame* game)
 {
 	
