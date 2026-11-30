@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:30:13Z",
-  "updated": "2026-11-30T10:02:05Z",
+  "updated": "2026-11-30T10:53:40Z",
   "links": {
     "commits": [
       "34069aca"
@@ -22,7 +22,7 @@
       "HH-0393"
     ]
   },
-  "body": "server/map_data_compose.cpp:203 (as of 2026-11-30) uses m_tile + (sX+ix) + (sY+iy) * size_x with ix 0..24, iy 0..18, sX = x-12, sY = y-9 and no bounds test (HH-0392 review, by reading): before the array for y < 9 (or y = 9 with x < 12), past it for y > size_y-10 (or y = size_y-10 with x > size_x-13), and the wrong row for other x near the edge. Not only reads: lines 213-240 write m_owner and m_dead_owner through the pointer and dereference m_item[0]. Callers (init_data.cpp:288, server_command.cpp:240, teleport_handler.cpp:403) run get_empty_position first, so positions are 20..size-21 and safe, except its fallback at map.cpp:804 (an untested initial point). compose_move_map_data:355 has the same expression, kept in range by get_moveable.\n\n**Done when:** both compose loops skip cells outside the map, the initial points of every map are checked against the range, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 34069aca. Opus review PASS by reading: both loops skip cells outside the map and in-range output is unchanged. 99 initial points rederived from the seed and .amd headers, none outside. Other unchecked tile accesses are HH-0397. Windows and Linux server Debug built by the editor, Windows client Debug before the last server-only fix; a clean Linux build and live checks pending.\n",
+  "body": "server/map_data_compose.cpp:203 (as of 2026-11-30) uses m_tile + (sX+ix) + (sY+iy) * size_x with ix 0..24, iy 0..18, sX = x-12, sY = y-9 and no bounds test (HH-0392 review, by reading): before the array for y < 9 (or y = 9 with x < 12), past it for y > size_y-10 (or y = size_y-10 with x > size_x-13), and the wrong row for other x near the edge. Not only reads: lines 213-240 write m_owner and m_dead_owner through the pointer and dereference m_item[0]. Callers (init_data.cpp:288, server_command.cpp:240, teleport_handler.cpp:403) run get_empty_position first, so positions are 20..size-21 and safe, except its fallback at map.cpp:804 (an untested initial point). compose_move_map_data:355 has the same expression, kept in range by get_moveable.\n\n**Done when:** both compose loops skip cells outside the map, the initial points of every map are checked against the range, built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 34069aca. Opus review PASS by reading: both loops skip cells outside the map and in-range output is unchanged. 99 initial points rederived from the seed and .amd headers, none outside. Other unchecked tile accesses are HH-0397. Windows and Linux server Debug built by the editor, Windows client Debug before the last server-only fix; a clean Linux build and live checks pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD d075f4f7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
   "comments": [
     {
       "author": "server",

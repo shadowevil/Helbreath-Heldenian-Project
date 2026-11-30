@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T08:30:13Z",
-  "updated": "2026-11-30T10:02:06Z",
+  "updated": "2026-11-30T10:53:41Z",
   "links": {
     "commits": [
       "34069aca"
@@ -23,7 +23,7 @@
       "HH-0393"
     ]
   },
-  "body": "client config_sync.cpp:70 and server config_distribution.cpp:38,117 (as of 2026-11-30) each carry 7000; a shared constant keeps them in step. Split off HH-0393.\n\n**Done when:** one shared constant is used by both; built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 34069aca. First review FAIL (four senders not listed in the ticket still hard-coded the size), fixed, re-review PASS. Windows and Linux server Debug built by the editor, Windows client Debug before the last server-only fix; a clean Linux build and live checks pending.\n",
+  "body": "client config_sync.cpp:70 and server config_distribution.cpp:38,117 (as of 2026-11-30) each carry 7000; a shared constant keeps them in step. Split off HH-0393.\n\n**Done when:** one shared constant is used by both; built on both platforms, reviewed.\n\n**Committed, 2026-11-30 (pm):** 34069aca. First review FAIL (four senders not listed in the ticket still hard-coded the size), fixed, re-review PASS. Windows and Linux server Debug built by the editor, Windows client Debug before the last server-only fix; a clean Linux build and live checks pending.\n\n**Clean build, 2026-11-30 (pm):** HEAD d075f4f7 exported and built on Linux Debug, server and client: 0 errors, 0 warnings (both logs searched).\n",
   "comments": [
     {
       "author": "server",
