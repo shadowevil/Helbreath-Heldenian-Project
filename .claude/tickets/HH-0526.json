@@ -1,0 +1,24 @@
+{
+  "id": "HH-0526",
+  "summary": "Every attack ends the attacker's invisibility",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:45:59Z",
+  "updated": "2026-11-30T20:48:35Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0466"
+    ]
+  },
+  "body": "**User ruling, 2026-11-30 (d-112):** \"Attacking should uninvis the invisible player revealing their location\".\n\nToday the reveal is in the damage calculation (`combat_manager.cpp`, player about 2230 and npc about 2467) and in the spell cast (`magic_manager.cpp`, `player_magic_reveal_caster`), so an attack that never gets that far (an empty tile, some refusals, arrows) does not reveal. Which cases exist is not measured yet.\n\n**Done when:** every accepted attack (swing, shot, dash, spell cast; hit or miss) ends the attacker's invisibility before the attack is broadcast, players and NPCs; the HH-0466 plan drops what that makes unneeded (hidden dash, its swing class); both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**User, 2026-11-30:** \"Swings cannot be done at an empty tile\". The empty-tile example in this ticket is withdrawn; what is left (a target that moved or died before the swing lands) is being read.\n\n**User ruling, 2026-11-30 (replaces every accepted attack):** \"Any swing/attack that lands damage should reveal\", \"Or towards a hit-able object. Only exception would be in peace mode\". Non-hostile spells stay as they are.\n"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0528",
+  "summary": "A failed save of an online session writes no block: a crash rolls that player back",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:52:09Z",
+  "updated": "2026-11-30T20:52:09Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0505"
+    ]
+  },
+  "body": "A's autosave fails for a while on its own data (B's works). A stays online and trades to B, B saves, the process dies. A has no block and loads old rows with the items (HH-0505 layer A review, by reading, 2026-11-30). A crash between two autosaves does the same today with no failed save, so this is accepted for HH-0505; a block on the first failed save of a live session would close it, at the price that a crash during a short database lock blocks every online account until an operator acts.\n\n**Done when:** decided with the crash case as a whole (both players of a trade saved together, or the block), then done and reviewed.\n\nSource: HH-0505 layer A review, 2026-11-30.\n"
+}

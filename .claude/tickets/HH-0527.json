@@ -1,0 +1,24 @@
+{
+  "id": "HH-0527",
+  "summary": "Item lookup by name compares 20 characters: a trade or split can create another item",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:51:51Z",
+  "updated": "2026-11-30T20:51:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0512"
+    ]
+  },
+  "body": "Item lookup by name compares only the first 20 characters with spaces removed. Nine name groups in the seed collide (among them 865/866, 707/725, 868-871). Exchange and stack splits look up by name, so a trade or a split can pick the wrong item (HH-0512 agent, by reading, 2026-11-30). Not reproduced; which of the nine groups are obtainable is not known.\n\n**Done when:** items are created by id, or the whole name is compared, on every path (exchange, split, shop, drop, craft, admin); a list of the nine groups and what each path did; both platforms, reviewed, seen live.\n\nSource: HH-0512 report, 2026-11-30.\n"
+}

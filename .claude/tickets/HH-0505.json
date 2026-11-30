@@ -1,7 +1,7 @@
 {
   "id": "HH-0505",
   "summary": "A failed save at disconnect or timeout loses the session and allows duplication",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-11-30T20:43:31Z",
+  "updated": "2026-11-30T20:52:08Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0503"
     ]
   },
-  "body": "From the HH-0503 work (by reading, 2026-11-30): HH-0503 covers a takeover only. On an ordinary disconnect or timeout whose save fails, delete_client still discards the session and the next login loads the older rows; anything traded away since the last save comes back.\n\n**Design needed:** keep the character's data and retry, or block its login until a save succeeds (bounded, and stated what happens at shutdown).\n\n**Done when:** the design is recorded, a failed save at disconnect cannot load older rows silently, built on both platforms, reviewed, tried with a forced save failure.\n\n**From the HH-0503 review, 2026-11-30 (by reading):** delete_client saves again after relocating; if only that save fails, a dead player stays stored with 30 HP at the place of death (escapes jail or lock), or inside a fight zone. save_all_players counts a failed save as saved. msg_dispatch.cpp:61 ignores the result. A failed block-list save still returns true.\n\n**Design, 2026-11-30:** .claude/design/plans/hh-0505-failed-save.md (park the session, block the account, retry). PM decisions: (1) unsaved data is not kept across a stop, the block holds and the operator accepts the older rows; (2) busy timeout 1 s for the player connection; (3) entries are refused while the database is down. The user may overrule. The design itself is reviewed before any code.\n\n**Design review, 2026-11-30: not ready for code.** Right shape, ten changes (online delete and upsert first as HH-0501/HH-0453, the down state gates every save, errors classified by type, rotation, no cap on own-data failures, block list, entry window, stop deadline, restart file, config clamps). Plan is being revised.\n"
+  "body": "From the HH-0503 work (by reading, 2026-11-30): HH-0503 covers a takeover only. On an ordinary disconnect or timeout whose save fails, delete_client still discards the session and the next login loads the older rows; anything traded away since the last save comes back.\n\n**Design needed:** keep the character's data and retry, or block its login until a save succeeds (bounded, and stated what happens at shutdown).\n\n**Done when:** the design is recorded, a failed save at disconnect cannot load older rows silently, built on both platforms, reviewed, tried with a forced save failure.\n\n**From the HH-0503 review, 2026-11-30 (by reading):** delete_client saves again after relocating; if only that save fails, a dead player stays stored with 30 HP at the place of death (escapes jail or lock), or inside a fight zone. save_all_players counts a failed save as saved. msg_dispatch.cpp:61 ignores the result. A failed block-list save still returns true.\n\n**Design, 2026-11-30:** .claude/design/plans/hh-0505-failed-save.md (park the session, block the account, retry). PM decisions: (1) unsaved data is not kept across a stop, the block holds and the operator accepts the older rows; (2) busy timeout 1 s for the player connection; (3) entries are refused while the database is down. The user may overrule. The design itself is reviewed before any code.\n\n**Design review, 2026-11-30: not ready for code.** Right shape, ten changes (online delete and upsert first as HH-0501/HH-0453, the down state gates every save, errors classified by type, rotation, no cap on own-data failures, block list, entry window, stop deadline, restart file, config clamps). Plan is being revised.\n\n**Review of layer A, 2026-11-30: FAIL, narrowly.** Before applying: (1) startup can erase a live block when an account holds two slots and two differing copies; (2) a damaged file or a refused start is still written; (3) discard-bad on a file that was only unreadable destroys valid blocks; a GCC build. Low findings 5-11 go in too. Finding 4 (a failed save of an online session writes no block, so a crash rolls that player back) is accepted as a known limit (pm): a crash between two autosaves has the same effect today; it is its own ticket. Unverified: PRAGMA synchronous of the player connection and the Schemata version linked.\n"
 }

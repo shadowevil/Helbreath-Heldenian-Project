@@ -1,0 +1,24 @@
+{
+  "id": "HH-0525",
+  "summary": "Admin commands by name find an admin-invisible player of higher level",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-11-30T20:44:41Z",
+  "updated": "2026-11-30T20:44:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0523"
+    ]
+  },
+  "body": "`/goto <name>` (game_cmd_goto.cpp:22) teleports an admin to an admin-invisible player of an equal or higher level, which names the tile. `/come`, `/regen` and the give-item command find that player by name too (`find_client_by_name`). `entity_stream::hidden_from` hides from admins of the same or a lower level and `/traffic` already honours it (by reading, HH-0523 review, 2026-11-30). Not verified: how the other name lookups behave. Party invites and whispers only show that the admin is online; a blind swing can still find the tile: not part of this.\n\n**Done when:** these commands answer as for an offline name when the target is hidden from the caller; reviewed; seen live.\n\nSource: HH-0523 review, 2026-11-30.\n"
+}
