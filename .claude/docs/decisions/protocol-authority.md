@@ -10,6 +10,7 @@
 - d-076 Item use at most once per 100 ms, silently. Before changing item-use pacing.
 - d-077/d-078 Teleport list: 2.20 and 3.82 entries; sql_release moves. Before HH-0280 work.
 - d-079 W3: one chat id, force-login kept, login reasons, attacker, quest line shown. Before HH-0288.
+- d-093 A new password may use any ASCII character. Before changing password or name rules.
 
 ## d-073 The tester menu stays, behind one compile-time flag
 
@@ -70,3 +71,10 @@
   - Login failures carry a reason byte, with player-facing text for each reason.
   - The client shows the Killed attacker (3.82 text) and the QuestReward line.
 - Recorded in: HH-0288.
+
+## d-093 A new password may use any ASCII character
+
+- Date: 2026-11-29.
+- Quote: "HH-0365 - Any ASCII character" (answering whether new passwords are letters and digits only or any printable character).
+- Decided: a new password may contain any ASCII character.
+- Recorded in: HH-0365.
