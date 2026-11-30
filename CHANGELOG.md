@@ -603,3 +603,5 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: six functions moved out of CGame to the journal, camera, teleport, network message and inventory files (HH-0348).
 - Client: the unreachable Overlay_Msg and its game mode are deleted (HH-0363).
 - Server: the 13 party handlers moved from CGame to PartyManager, item_instance_of to ItemManager; a dead duplicate NormalizeItemName removed (HH-0352).
+- The login server never reads past a name or password field; a field with no terminator is refused instead of being cut to 10 characters (HH-0364).
+- Character creation refuses an empty or invalid name before touching the database, and says so (HH-0359).

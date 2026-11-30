@@ -12,6 +12,7 @@ using namespace std;
 
 #include "shared_calculations.h"
 #include "db/player_store.h"
+#include "db/text_copy.h"
 #include "password_hash.h"
 #include "../../dependencies/shared/packet/shared_packets.h"
 #include "log.h"
@@ -20,6 +21,7 @@ using namespace std;
 #include "character_class.h"
 #include "version.h"
 #include "refusal_log.h"
+#include "wire_text.h"
 #include "game.h"
 #include <algorithm>
 #include <chrono>
@@ -33,10 +35,25 @@ namespace sock = hb::shared::net::socket;
 extern char	G_cData50000[50000];
 extern class CGame* G_pGame;
 
-static void LowercaseInPlace(char* buf, size_t len)
+/// <summary>An account name from a wire field, lowercased as accounts are stored.</summary>
+/// <tags>login, account name, wire field</tags>
+template <std::size_t N>
+static std::string account_name_text(const char (&field)[N])
 {
-    for (size_t i = 0; i < len && buf[i] != '\0'; i++)
-        buf[i] = static_cast<char>(::tolower(static_cast<unsigned char>(buf[i])));
+	std::string name(hb::server::wire_text(field));
+	for (char& letter : name)
+	{
+		letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
+	}
+	return name;
+}
+
+/// <summary>Whether text leaves room for the terminator in a field of this size.</summary>
+/// <tags>login, wire field, length</tags>
+/// <remarks>False for a wire field sent with no NUL. Such text is refused, never cut to fit: cut, it could match another account, character or password.</remarks>
+static bool fits_field(std::string_view text, std::size_t field_size)
+{
+	return text.size() < field_size;
 }
 
 namespace
@@ -142,10 +159,9 @@ LoginServer::~LoginServer()
 
 }
 
-bool IsValidName(char* str)
+bool IsValidName(std::string_view str)
 {
-	size_t len = strlen(str);
-	for(size_t i = 0; i < len; i++)
+	for(size_t i = 0; i < str.size(); i++)
 	{
 		if ((str[i] == ',') || (str[i] == '=') || (str[i] == ' ') || (str[i] == '\n') ||
 			(str[i] == '\t') || (str[i] == '.') || (str[i] == '\\') || (str[i] == '/') ||
@@ -158,7 +174,7 @@ bool IsValidName(char* str)
 	return true;
 }
 /// <summary>The player database when the account is in it; nullptr otherwise.</summary>
-hb::server::db::player_db* OpenAccountDatabaseIfExists(const char* account_name)
+hb::server::db::player_db* OpenAccountDatabaseIfExists(std::string_view account_name)
 {
 	if (!account_name_exists(account_name)) {
 		return nullptr;
@@ -190,10 +206,6 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 	if (G_pGame->_lclients[h] == 0)
 		return;
 
-	char name[hb::shared::limits::AccountNameLen] = {};
-	char password[hb::shared::limits::AccountPassLen] = {};
-	char world_name[32] = {};
-
 	version_refusal refusal;
 	const auto* req = admit_versioned_request<hb::net::LoginRequest>(data, msg_size, refusal);
 	if (!req)
@@ -202,12 +214,11 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	std::memcpy(name, req->account_name, sizeof(req->account_name));
-	LowercaseInPlace(name, sizeof(name));
-	std::memcpy(password, req->password, sizeof(req->password));
-	std::memcpy(world_name, req->world_name, 30);
+	const std::string name = account_name_text(req->account_name);
+	const std::string password(hb::server::wire_text(req->password));
+	const std::string world_name(hb::server::wire_text(req->world_name));
 
-	if (string(world_name) != WORLDNAMELS)
+	if (world_name != WORLDNAMELS)
 		return;
 
 	if (!IsValidName(name) || !IsValidName(password) || !IsValidName(world_name))
@@ -271,7 +282,14 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 	if (pass.size() == 0)
 		return LogIn::NoPass;
 
-	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc.c_str());
+	// No stored account name or password is this long, so neither can match
+	if (!fits_field(acc, hb::shared::limits::AccountNameLen))
+		return LogIn::NoAcc;
+
+	if (!fits_field(pass, hb::shared::limits::AccountPassLen))
+		return LogIn::NoPass;
+
+	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
 	if (db == nullptr) {
 		return LogIn::NoAcc;
 	}
@@ -360,11 +378,6 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 
 void LoginServer::response_character(int h, char* data, size_t msg_size)
 {
-	char name[hb::shared::limits::AccountNameLen] = {};
-	char acc[hb::shared::limits::AccountNameLen] = {};
-	char password[hb::shared::limits::AccountPassLen] = {};
-	char world_name[32] = {};
-
 	char gender, skin, hairstyle, haircolor, under, str, vit, dex, intl, mag, chr;
 
 	const auto* req = hb::net::PacketCast<hb::net::CreateCharacterRequest>(data, msg_size);
@@ -374,11 +387,10 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	std::memcpy(name, req->character_name, sizeof(req->character_name));
-	std::memcpy(acc, req->account_name, sizeof(req->account_name));
-	LowercaseInPlace(acc, sizeof(acc));
-	std::memcpy(password, req->password, sizeof(req->password));
-	std::memcpy(world_name, req->world_name, 30);
+	const std::string name(hb::server::wire_text(req->character_name));
+	const std::string acc = account_name_text(req->account_name);
+	const std::string password(hb::server::wire_text(req->password));
+	const std::string_view world_name = hb::server::wire_text(req->world_name);
 	gender = static_cast<char>(req->gender);
 	skin = static_cast<char>(req->skin);
 	hairstyle = static_cast<char>(req->hairstyle);
@@ -391,7 +403,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	mag = static_cast<char>(req->mag);
 	chr = static_cast<char>(req->chr);
 
-	if (string(world_name) != WORLDNAMELS)
+	if (world_name != WORLDNAMELS)
 		return;
 
 	{
@@ -418,6 +430,13 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 
 	hb::logger::log("Request create new Character: {}", name);
 
+	// Before any database call. IsValidName accepts an empty name, which its other callers rely on
+	if (name.empty() || !fits_field(name, hb::shared::limits::CharNameLen) || !IsValidName(name))
+	{
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_name, h);
+		return;
+	}
+
 	std::vector<character_summary> chars;
 	auto status = AccountLogIn(acc, password, chars);
 	if (status != LogIn::Ok)
@@ -426,7 +445,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	if (chars.size() >= hb::shared::limits::MaxCharactersPerAccount)
 		return;
 
-	if (!IsValidName(acc) || !IsValidName(password) || !IsValidName(name))
+	if (!IsValidName(acc) || !IsValidName(password))
 		return;
 
 	if (character_name_exists_globally(name)) {
@@ -436,7 +455,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	}
 
 	for (const auto& entry : chars) {
-		if (hb_strnicmp(entry.character_name, name, hb::shared::limits::CharNameLen - 1) == 0) {
+		if (hb_strnicmp(entry.character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0) {
 			send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::name_taken, h);
 			return;
 		}
@@ -468,7 +487,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 
 	character_state state = {};
 	std::snprintf(state.account_name, sizeof(state.account_name), "%s", storedAccount.name);
-	std::snprintf(state.character_name, sizeof(state.character_name), "%s", name);
+	hb::server::db::copy_text(state.character_name, name);
 	std::snprintf(state.profile, sizeof(state.profile), "__________");
 	std::snprintf(state.location, sizeof(state.location), "NONE");
 	std::snprintf(state.map_name, sizeof(state.map_name), "default");
@@ -665,7 +684,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	}
 
 	character_summary summary = {};
-	std::snprintf(summary.character_name, sizeof(summary.character_name), "%s", name);
+	hb::server::db::copy_text(summary.character_name, name);
 	summary.appearance = state.appearance;
 	summary.sex = static_cast<uint16_t>(state.sex);
 	summary.skin = static_cast<uint16_t>(state.skin);
@@ -676,7 +695,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 
 	char resp_data[512] = {};
 	char* cp2 = resp_data;
-	push(cp2, name, hb::shared::limits::CharNameLen);
+	push(cp2, state.character_name, hb::shared::limits::CharNameLen);
 	push(cp2, (int)chars.size());
 	get_char_list(acc, cp2, chars);
 	send_login_msg(MsgId::ResponseLog, LogResMsg::NewCharacterCreated, resp_data, cp2 - resp_data, h);
@@ -684,11 +703,6 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 
 void LoginServer::delete_character(int h, char* data, size_t msg_size)
 {
-	char name[hb::shared::limits::AccountNameLen] = {};
-	char acc[hb::shared::limits::AccountNameLen] = {};
-	char password[hb::shared::limits::AccountPassLen] = {};
-	char world_name[32] = {};
-
 	const auto* req = hb::net::PacketCast<hb::net::DeleteCharacterRequest>(data, msg_size);
 	if (!req)
 	{
@@ -696,11 +710,9 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	std::memcpy(name, req->character_name, sizeof(req->character_name));
-	std::memcpy(acc, req->account_name, sizeof(req->account_name));
-	LowercaseInPlace(acc, sizeof(acc));
-	std::memcpy(password, req->password, sizeof(req->password));
-	std::memcpy(world_name, req->world_name, 30);
+	const std::string name(hb::server::wire_text(req->character_name));
+	const std::string acc = account_name_text(req->account_name);
+	const std::string password(hb::server::wire_text(req->password));
 
 	hb::logger::log("Request delete Character: {}", name);
 
@@ -710,13 +722,15 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		return;
 
 	// Only a character of this account: player.db holds every account's characters in one table.
-	const bool owned = std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry)
-		{ return hb_strnicmp(entry.character_name, name, hb::shared::limits::CharNameLen - 1) == 0; });
+	// The comparison reads CharNameLen - 1 characters, so a longer name must not reach it.
+	const bool owned = fits_field(name, hb::shared::limits::CharNameLen)
+		&& std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry)
+		{ return hb_strnicmp(entry.character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0; });
 	if (!owned) {
 		hb::logger::warn<hb::log_channel::security>(
 			"Character delete refused: account '{}' does not own character '{}'",
-			hb::server::escape_log_text(std::string_view(acc, strnlen(acc, sizeof(acc)))),
-			hb::server::escape_log_text(std::string_view(name, strnlen(name, sizeof(name)))));
+			hb::server::escape_log_text(acc),
+			hb::server::escape_log_text(name));
 		return;
 	}
 
@@ -730,7 +744,7 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	}
 
 	for (auto it = chars.begin(); it != chars.end();) {
-		if (hb_strnicmp(it->character_name, name, hb::shared::limits::CharNameLen - 1) == 0) {
+		if (hb_strnicmp(it->character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0) {
 			it = chars.erase(it);
 			continue;
 		}
@@ -746,11 +760,6 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 
 void LoginServer::change_password(int h, char* data, size_t msg_size)
 {
-	char acc[hb::shared::limits::AccountNameLen] = {};
-	char password[hb::shared::limits::AccountPassLen] = {};
-	char new_pw[hb::shared::limits::AccountPassLen] = {};
-	char new_pw_conf[hb::shared::limits::AccountPassLen] = {};
-
 	const auto* req = hb::net::PacketCast<hb::net::ChangePasswordRequest>(data, msg_size);
 	if (!req)
 	{
@@ -758,11 +767,10 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	std::memcpy(acc, req->account_name, sizeof(req->account_name));
-	LowercaseInPlace(acc, sizeof(acc));
-	std::memcpy(password, req->password, sizeof(req->password));
-	std::memcpy(new_pw, req->new_password, sizeof(req->new_password));
-	std::memcpy(new_pw_conf, req->new_password_confirm, sizeof(req->new_password_confirm));
+	const std::string acc = account_name_text(req->account_name);
+	const std::string password(hb::server::wire_text(req->password));
+	const std::string new_pw(hb::server::wire_text(req->new_password));
+	const std::string new_pw_conf(hb::server::wire_text(req->new_password_confirm));
 
 	hb::logger::log("Request change password: {}", acc);
 
@@ -773,8 +781,15 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	if (string(new_pw) != new_pw_conf) {
+	if (new_pw != new_pw_conf) {
 		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::passwords_differ, h);
+		return;
+	}
+
+	// Full width with no NUL: no client sends it and no login would accept it
+	if (!fits_field(new_pw, hb::shared::limits::AccountPassLen))
+	{
+		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::none, h);
 		return;
 	}
 
@@ -787,7 +802,7 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	char newSalt[PasswordHash::SaltHexLen] = {};
 	char newHash[PasswordHash::HashHexLen] = {};
 	if (!PasswordHash::GenerateSalt(newSalt, sizeof(newSalt)) ||
-		!PasswordHash::HashPassword(new_pw, newSalt, newHash, sizeof(newHash))) {
+		!PasswordHash::HashPassword(new_pw.c_str(), newSalt, newHash, sizeof(newHash))) {
 		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::server_error, h);
 		return;
 	}
@@ -802,10 +817,6 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 
 void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 {
-	char name[hb::shared::limits::AccountNameLen] = {};
-	char password[hb::shared::limits::AccountPassLen] = {};
-	char email_addr[hb::shared::limits::AccountEmailLen] = {};
-
 	if (G_pGame->_lclients[h] == 0)
 		return;
 
@@ -816,13 +827,16 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	std::strncpy(name, req->account_name, sizeof(req->account_name) - 1);
-	LowercaseInPlace(name, sizeof(name));
-	std::strncpy(password, req->password, sizeof(req->password) - 1);
-	std::strncpy(email_addr, req->email, sizeof(req->email) - 1);
+	const std::string name = account_name_text(req->account_name);
+	const std::string password(hb::server::wire_text(req->password));
+	const std::string_view email_addr = hb::server::wire_text(req->email);
 
-	if ((strlen(name) == 0) || (strlen(password) == 0) ||
-		(strlen(email_addr) == 0))
+	if (name.empty() || password.empty() || email_addr.empty())
+		return;
+
+	if (!fits_field(name, hb::shared::limits::AccountNameLen)
+		|| !fits_field(password, hb::shared::limits::AccountPassLen)
+		|| !fits_field(email_addr, hb::shared::limits::AccountEmailLen))
 		return;
 
 	hb::logger::log("Request create new Account: {}", name);
@@ -843,18 +857,18 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	}
 
 	account_record acct_data = {};
-	std::snprintf(acct_data.name, sizeof(acct_data.name), "%s", name);
+	hb::server::db::copy_text(acct_data.name, name);
 
 	char salt[PasswordHash::SaltHexLen] = {};
 	char hash[PasswordHash::HashHexLen] = {};
 	if (!PasswordHash::GenerateSalt(salt, sizeof(salt)) ||
-		!PasswordHash::HashPassword(password, salt, hash, sizeof(hash))) {
+		!PasswordHash::HashPassword(password.c_str(), salt, hash, sizeof(hash))) {
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
 	std::snprintf(acct_data.password_hash, sizeof(acct_data.password_hash), "%s", hash);
 	std::snprintf(acct_data.password_salt, sizeof(acct_data.password_salt), "%s", salt);
-	std::snprintf(acct_data.email, sizeof(acct_data.email), "%s", email_addr);
+	hb::server::db::copy_text(acct_data.email, email_addr);
 
 	hb::time::local_time sysTime{};
 	sysTime = hb::time::local_time::now();
@@ -997,12 +1011,6 @@ void LoginServer::send_color_palette(int h)
 
 void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 {
-
-	char name[hb::shared::limits::CharNameLen] = {};
-	char acc[hb::shared::limits::AccountNameLen] = {};
-	char pass[hb::shared::limits::AccountPassLen] = {};
-	char ws_name[31] = {};
-
 	version_refusal refusal;
 	const auto* req = admit_versioned_request<hb::net::PacketRequestEnterGame>(data, msg_size, refusal);
 	if (!req)
@@ -1012,15 +1020,14 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	}
 
 	// The map and level come from the character's saved state when the game connection loads it, not from here.
-	std::memcpy(name, req->character_name, sizeof(req->character_name));
-	std::memcpy(acc, req->account_name, sizeof(req->account_name));
-	LowercaseInPlace(acc, sizeof(acc));
-	std::memcpy(pass, req->password, sizeof(req->password));
-	std::memcpy(ws_name, req->world_name, sizeof(req->world_name));
+	const std::string name(hb::server::wire_text(req->character_name));
+	const std::string acc = account_name_text(req->account_name);
+	const std::string pass(hb::server::wire_text(req->password));
+	const std::string_view ws_name = hb::server::wire_text(req->world_name);
 	const bool force_login = (req->force_login != 0);
 
 	char resp_data[112] = {};
-	if (string(ws_name) != WORLDNAMELS)
+	if (ws_name != WORLDNAMELS)
 	{
 		return;
 	}
@@ -1032,22 +1039,18 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	if (status != LogIn::Ok)
 		return;
 
-	// The lengths match what request_init_player_handler reads back (one byte short of each field).
-	const std::string_view account_view(acc, strnlen(acc, sizeof(acc) - 1));
-	const std::string_view character_view(name, strnlen(name, sizeof(name) - 1));
-	const std::string_view password_view(pass, strnlen(pass, sizeof(pass) - 1));
-
 	// Only a character of this account may be entered; `chars` is the account's own list, loaded after the
 	// password verified. Refused like the other enter-game failures above: no reply, the connection closes.
-	const bool owns_character = std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry) {
-		const std::string_view owned(entry.character_name, strnlen(entry.character_name, sizeof(entry.character_name)));
-		return owned.size() == character_view.size()
-			&& hb_strnicmp(owned.data(), character_view.data(), owned.size()) == 0;
+	// The size check also refuses a full-width name with no NUL, which request_init_player_handler would read one short.
+	const bool owns_character = fits_field(name, hb::shared::limits::CharNameLen) && std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry) {
+		const std::string_view owned = hb::server::wire_text(entry.character_name);
+		return owned.size() == name.size()
+			&& hb_strnicmp(owned.data(), name.data(), owned.size()) == 0;
 	});
 	if (!owns_character)
 	{
 		hb::logger::warn<hb::log_channel::security>("Enter-game refused: account '{}' has no character '{}'",
-			hb::server::escape_log_text(account_view), hb::server::escape_log_text(character_view));
+			hb::server::escape_log_text(acc), hb::server::escape_log_text(name));
 		return;
 	}
 
@@ -1085,7 +1088,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	// The record admits this account, character, source IP and password once, within CGame::game_entry_ttl_ms.
 	if (G_pGame->_lclients[h] && !source_ip.empty())
 	{
-		G_pGame->admit_game_entry(account_view, character_view, source_ip, password_view);
+		G_pGame->admit_game_entry(acc, name, source_ip, pass);
 	}
 }
 
