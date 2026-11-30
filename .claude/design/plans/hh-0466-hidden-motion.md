@@ -62,7 +62,7 @@ Timing: the entry is sent when the held one would be. Difference left: a held bo
 
 ## Reveal in mid-action
 
-- **Dash.** HH-0526 (protocol 6) lands an invisible dasher's swing **before** the broadcast, so a dash that reveals sends the appear and then the dash. A dash whose swing reveals nothing (peace mode, nothing on the tile, out of reach) stays a hidden dash: kind and swing class are needed.
+- **Dash.** HH-0526 (protocol 6) lands an invisible dasher's swing **before** the broadcast, so a dash that reveals sends the appear and then the dash. A dash whose swing reveals nothing (peace mode, nothing live on the tile, a map or target the rules forbid) stays a hidden dash: kind and swing class are needed.
 - **Attack** reveals before its broadcast already, when it reveals (HH-0526).
 - **Spell:** every accepted precast reveals before its broadcast (`client_motion_magic_handler`), so its pose, shout and sound are seen and heard.
 - **Detect, expiry, hit by cancellation mid-step:** he appears standing on the arrival tile for the rest of the step (up to 312 ms run, 560 ms walk); the next step is normal. An appear that carries the step would replay it from the start, late. Accepted.

@@ -10,6 +10,7 @@
 - d-108 Regular Tahoma everywhere except the gauges (replaced by d-109 the same day).
 - d-109 Text weights in use: regular, semi-bold labels, bold category titles. Before changing a text weight.
 - d-110 Two button sizes, large and regular. Before adding or resizing a button.
+- d-115 Dialog titles and yellow headers: one recipe, header text regular. Before changing title, header or category text.
 
 ## d-050 Bold UI Tahoma, smooth scaling for UI and screen
 
@@ -57,3 +58,10 @@
 - Quote: "We want to try and live with the 2 button sizes we have. Large and regular".
 - Decided: buttons use the two existing sizes; a label that does not fit follows d-109's fallback, the button is not resized. Exception: the Select Character buttons keep the size they have on their painted screen (373x50 at 1920x1080), labels in real bold serif: "The size today is perfect using Bold". On the 133x36 (74x20 at 1.8x) Create and Cancel of the same mockup, bold: "This is the regular". On the 373x50 Select Character buttons, real bold serif: "This is the large" (207x28 UI units; not the kit's unused 176x24). Scaling: "So if we scale it down to 800x600 - whatever that size is the same - then scaling up to whatever resolution ratio wise - it should be proportionate". "800x600 is the base 1x. But we use higher resolution assets, so when we have higher resolutions, we don't compromise on the fidelity". Fonts: "we don't want to "scale" our fonts - we want to change the rendered font size to match properly". "Scaling the rendered font makes the quality go down".
 - Recorded in: HH-0522.
+
+## d-115 Dialog titles and yellow headers share one recipe
+
+- Date: 2026-11-30.
+- Quotes: "I would say they are exactly the same post processing"; "The only difference is the main font coloring"; "If B is simplier and easier to draw then use that"; "If we use the settings I have now It looks right"; "Once we fix the yellow headers we should move that same style and coloring into the system menu for the category headers"; "Tahoma is fine - and using regular is also perfect."
+- Decided: the glyph run with a shadow #211818 at 75% moved exactly 1 screen px right and down, and a white additive rim at 30% moved 1 screen px left and up, at every scale; coverage raised to 1/2.2 (Photoshop's "Strong"). Titles: Liberation Serif 16 px, tracking 0.05 em, their red. Yellow headers and the System Menu's categories: Tahoma regular, #EFD6A5 (replaces d-109's bold for these). The construction is the user's `working/sprite_work/GameDialog/dialog recreation.psd`.
+- Recorded in: HH-0521.
