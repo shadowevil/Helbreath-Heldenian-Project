@@ -1,7 +1,7 @@
 {
   "id": "HH-0496",
   "summary": "NPC action menu: item slot emptied while open crashes the client",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-11-30T15:48:21Z",
-  "updated": "2026-11-30T19:21:24Z",
+  "updated": "2026-11-30T20:12:42Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "b0e08b61"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0410"
     ]
   },
-  "body": "From the HH-0410 part 5 review (by reading, 2026-11-30): dialog_box_npc_action_query.cpp uses player().m_item_list[m_item_index]->m_id_num with no range or null test in click_give_to_player, click_sell_to_shop and click_deposit_to_warehouse and in draw mode 2; draw modes 1 to 3 also index the list unguarded. A slot emptied while the menu is open would crash the client (derived, not reproduced). It was there before the split.\n\n**Done when:** every use is tested once, an emptied slot closes the menu, built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30: PASS** (7452cb40). Linux client build pending.\n",
+  "body": "From the HH-0410 part 5 review (by reading, 2026-11-30): dialog_box_npc_action_query.cpp uses player().m_item_list[m_item_index]->m_id_num with no range or null test in click_give_to_player, click_sell_to_shop and click_deposit_to_warehouse and in draw mode 2; draw modes 1 to 3 also index the list unguarded. A slot emptied while the menu is open would crash the client (derived, not reproduced). It was there before the split.\n\n**Done when:** every use is tested once, an emptied slot closes the menu, built on both platforms, reviewed, seen live.\n\n**Review, 2026-11-30: PASS** (7452cb40). Linux client build pending.\n\n**Committed, 2026-11-30 (pm):** b0e08b61. Review PASS. Windows Debug and Release exit 0, incremental joint Linux client exit 0 (files equal). Live check pending.\n",
   "comments": [
     {
       "author": "client",
