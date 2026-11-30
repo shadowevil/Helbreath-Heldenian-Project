@@ -1,7 +1,7 @@
 {
   "id": "HH-0323",
   "summary": "Dialog content spills outside its content area; clip with scissor rects",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:35:04Z",
-  "updated": "2026-11-30T01:03:28Z",
+  "updated": "2026-11-30T03:29:33Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0328"
     ]
   },
-  "body": "Dialog content can draw outside its content area: in the crusade job dialog (sources/client/dialog_box_crusade_job.cpp, as of 2026-11-29) text is centred between x+24 and x+246, and the first line ('Decides your assignments while portal war') is wider than that box, so it spills over the inset edge (user screenshot, 2026-11-29). The renderer already has a scissor (renderer::set_clip_area, sfml_renderer applies it as a view scissor).\n\nRule (user, 2026-11-29, d-082): dialog content is clipped to its content area with scissor rects, or kept inside it by hard constraints.\n\n**Done when:** every dialog's content is drawn under a scissor for its content area (set in one place, the dialog framework, not per dialog), text that does not fit is wrapped or clipped rather than spilling, the crusade job dialog's text sits inside its inset, and a sweep of the other dialogs shows no spill, checked live with screenshots.\n\nSource: user screenshot and instruction, 2026-11-29.\n"
+  "body": "Dialog content can draw outside its content area: in the crusade job dialog (sources/client/dialog_box_crusade_job.cpp, as of 2026-11-29) text is centred between x+24 and x+246, and the first line ('Decides your assignments while portal war') is wider than that box, so it spills over the inset edge (user screenshot, 2026-11-29). The renderer already has a scissor (renderer::set_clip_area, sfml_renderer applies it as a view scissor).\n\nRule (user, 2026-11-29, d-082): dialog content is clipped to its content area with scissor rects, or kept inside it by hard constraints.\n\n**Done when:** every dialog's content is drawn under a scissor for its content area (set in one place, the dialog framework, not per dialog), text that does not fit is wrapped or clipped rather than spilling, the crusade job dialog's text sits inside its inset, and a sweep of the other dialogs shows no spill, checked live with screenshots.\n\nSource: user screenshot and instruction, 2026-11-29.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T03:29:33Z",
+      "body": "Phase 1, cut-line pass (PM ruling). Checkpoint `75c9672b`: command hall, party and quest dialogs. Widths are Pillow measurements of the dialog font, about +/-1 px against the client; nothing was seen in a client.\n\n- Wrapped: the two Tutelary Angel sentences (rows 80/95, 105/120), the party withdraw question (95/110), the two quest lines (now rows 40/55; they were one row at 50).\n- Reworded, for the user's eye: \"Tutelary Angel (STR/DEX/INT/MAG) will be handed out.\" -> \"will be given out.\"; \"Maximum summon points : 12000 points.\" -> \"Maximum summon points : 12000.\"\n- No other row and no hit area moved. No fixed text in the 171 `put_aligned_string` calls of the clipped dialogs measures wider than the visible area.\n- A legal 10-character party name is never cut.\n- Runtime text that can still be cut at its longest: prefixed or enchanted item names, sell list effect text, bank details, teleport rows with a long map name, quest positions with 5-digit numbers.\n\nBuilds: Windows client passes (0 errors). Linux client linked (rc=0, 21:12-21:15), but another agent's Linux client build overlapped that run from about 21:14. The only run that was not overlapped (21:23) failed in `chat_manager.cpp`, which another editor was changing. An isolated Linux client build is still owed once that work settles."
+    }
+  ]
 }
