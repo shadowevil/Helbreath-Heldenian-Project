@@ -1,0 +1,24 @@
+{
+  "id": "HH-0396",
+  "summary": "Aligned text can lose up to 1 px at the left edge at scaled UIs",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-11-30T08:58:10Z",
+  "updated": "2026-11-30T08:58:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0384"
+    ]
+  },
+  "body": "draw_text_aligned_offset places aligned text by the 1:1 first-glyph bearing, which can be 0 at the drawn size, so up to 1 px of a line's left edge falls outside its box at scales over 1 (HH-0384, offline check by the editor; the same before). The fix belongs in the engine function, used by the world as well.\n\n**Done when:** the first glyph is placed by the bearing at the drawn size, 1x unchanged; built on both platforms, reviewed.\n"
+}
