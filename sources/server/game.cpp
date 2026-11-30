@@ -501,29 +501,6 @@ void CGame::quit()
 
 }
 
-
-
-
-bool CGame::on_close()
-{
-	if (m_is_server_shutdown == false)
-	{
-#ifdef _WIN32
-		if (MessageBox(0, "Player data not saved! shutdown server now?", m_realm_name, MB_ICONEXCLAMATION | MB_YESNO) == IDYES) return true;
-		return false;
-#else
-		return false;
-#endif
-	}
-	else return true;
-
-	return false;
-}
-
-
-
-
-
 LoginClient::~LoginClient()
 {
 	if (sock)

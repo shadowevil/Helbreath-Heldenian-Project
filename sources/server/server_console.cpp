@@ -66,7 +66,8 @@ bool ServerConsole::init()
 
 	if (!GetConsoleMode(m_in, &m_orig_mode))
 		return false;
-	if (!SetConsoleMode(m_in, ENABLE_WINDOW_INPUT))
+	// ENABLE_PROCESSED_INPUT: Ctrl-C reaches the console control handler (HH-0443) instead of arriving as a key event
+	if (!SetConsoleMode(m_in, ENABLE_WINDOW_INPUT | ENABLE_PROCESSED_INPUT))
 		return false;
 
 	DWORD outMode = 0;

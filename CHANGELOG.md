@@ -681,3 +681,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Server: notification texts stop at their terminator, so memory after a name is no longer sent (HH-0439, first part).
 - Server: the config caches are sent only to a client that has logged in (HH-0440).
 - Client: item and hair colours the palette does not hold are drawn untinted instead of reading past it (HH-0458, first part).
+- Server: Ctrl-C, closing the window and SIGTERM/SIGHUP save and shut down cleanly (HH-0443); console, reload and set-admin leftovers of the long-function split (HH-0424).

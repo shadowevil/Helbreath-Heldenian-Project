@@ -163,7 +163,7 @@ int find_client_by_name(const CGame& game, const char* name)
 	return 0;
 }
 
-/// <summary>Returns the index of the map whose name starts with dest_map, or -1.</summary>
+/// <summary>Returns the index of the map whose first 10 name bytes equal those of dest_map, or -1.</summary>
 static int find_destination_map(CGame& game, const char* dest_map)
 {
 	int dest_map_index = -1;

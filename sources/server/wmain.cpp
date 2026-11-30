@@ -5,6 +5,7 @@
 #include <chrono>
 #include <ctime>
 #include <csignal>
+#include <atomic>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -53,17 +54,54 @@ hb::shared::net::ConcurrentQueue<hb::shared::net::SocketErrorEvent> G_errorQueue
 bool G_bRunning = true;
 
 
+/// <summary>Set by the signal and console handlers, which run on other threads; the main loop and the startup steps stop on it (HH-0443).</summary>
+/// <tags>shutdown, signals</tags>
+static std::atomic<bool> s_stop_requested{false};
+
+/// <summary>Set by main once the players are saved and the databases closed; the Windows close handler waits for it.</summary>
+/// <tags>shutdown, signals</tags>
+static std::atomic<bool> s_shutdown_finished{false};
+
+static_assert(std::atomic<bool>::is_always_lock_free, "the stop flags are written from signal handlers");
+
+/// <summary>Sets s_shutdown_finished when main ends by any route, exceptions included; declared first in main so it is destroyed last.</summary>
+struct shutdown_finished_guard
+{
+	~shutdown_finished_guard() { s_shutdown_finished = true; }
+};
+
+/// <summary>Asks the server to stop; a second request (a second Ctrl-C) changes nothing.</summary>
+/// <tags>shutdown, signals</tags>
+static void request_stop()
+{
+	s_stop_requested = true;
+}
+
 static void signal_handler(int sig)
 {
-	G_bRunning = false;
+	request_stop();
 }
 
 #ifdef _WIN32
+/// <summary>Longest the close, logoff and shutdown events wait for the main thread: Windows ends the process about 5 s after them.</summary>
+static constexpr int close_wait_ms = 4500;
+
+/// <summary>Ctrl-C and Ctrl-Break ask for a stop. Closing the window, logging off and shutting down ask for it too, and hold the handler until main has saved the players and closed the databases, because Windows ends the process when the handler returns.</summary>
+/// <tags>shutdown, console</tags>
 static BOOL WINAPI console_ctrl_handler(DWORD ctrl_type)
 {
-	if (ctrl_type == CTRL_C_EVENT || ctrl_type == CTRL_CLOSE_EVENT || ctrl_type == CTRL_BREAK_EVENT)
+	switch (ctrl_type)
 	{
-		G_bRunning = false;
+	case CTRL_C_EVENT:
+	case CTRL_BREAK_EVENT:
+		request_stop();
+		return TRUE;
+	case CTRL_CLOSE_EVENT:
+	case CTRL_LOGOFF_EVENT:
+	case CTRL_SHUTDOWN_EVENT:
+		request_stop();
+		for (int waited = 0; waited < close_wait_ms && !s_shutdown_finished.load(); waited += 20)
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
 		return TRUE;
 	}
 	return FALSE;
@@ -130,7 +168,7 @@ void PollAllSockets()
 }
 
 
-/// <summary>Handles --write-config-template <path>: writes the template and returns the exit code, or nullopt when the flag is absent.</summary>
+/// <summary>Handles --write-config-template &lt;path&gt;: writes the template and returns the exit code, or nullopt when the flag is absent.</summary>
 static std::optional<int> handle_write_config_template(int argc, char** argv)
 {
 	// `--write-config-template <path>`: write the commented server.json template and exit before the banner,
@@ -155,11 +193,17 @@ static std::optional<int> handle_write_config_template(int argc, char** argv)
 	return std::nullopt;
 }
 
-/// <summary>Installs the SIGINT and SIGTERM handlers and, on Windows, the console control handler.</summary>
+/// <summary>Installs the SIGINT and SIGTERM handlers (SIGHUP too off Windows) and, on Windows, the console control handler.</summary>
 static void install_signal_handlers()
 {
 	std::signal(SIGINT, signal_handler);
 	std::signal(SIGTERM, signal_handler);
+#ifndef _WIN32
+	// nohup leaves SIGHUP ignored: keep that; a dying stdout reader must not kill the save with SIGPIPE
+	if (std::signal(SIGHUP, signal_handler) == SIG_IGN)
+		std::signal(SIGHUP, SIG_IGN);
+	std::signal(SIGPIPE, SIG_IGN);
+#endif
 #ifdef _WIN32
 	SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
 #endif
@@ -232,12 +276,12 @@ static void start_logging()
 }
 
 /// <summary>Opens the four databases and hands their connections to the content, war state, logistics and player stores; false (logged, logger shut down) when they do not open.</summary>
-static bool open_databases(hb::server::db::database_set& schemata_databases, std::optional<hb::server::config::loaded_server_config>& boot_config)
+static bool open_databases(hb::server::db::database_set& schemata_databases, const hb::server::config::loaded_server_config& boot_config)
 {
 	// The four Schemata SQLite databases (HH-0143); world is created and seeded from its model and migrations
 	// (HH-0144) and holds all game content, so a failed open refuses the start.
 	hb::server::db::database_paths database_files;
-	database_files.files = boot_config->values.paths.databases;
+	database_files.files = boot_config.values.paths.databases;
 	if (!schemata_databases.open(database_files, hb::server::db::schema_hook()))
 	{
 		hb::logger::error("Cannot start server: the databases did not open (see the error above)");
@@ -258,20 +302,26 @@ static bool open_databases(hb::server::db::database_set& schemata_databases, std
 	return true;
 }
 
+/// <summary>Takes the world, gamedata, player and logistics connections back and closes the databases.</summary>
+static void close_databases(hb::server::db::database_set& schemata_databases)
+{
+	hb::server::db::set_world_content(nullptr, {});
+	hb::server::db::set_gamedata_connection(nullptr, {});
+	hb::server::db::set_player_connection(nullptr, {});
+	hb::server::db::close_logistics();
+	schemata_databases.close();
+}
+
 /// <summary>Creates the IO pool and the game, adopts the config and initializes it; false (everything released) when init fails.</summary>
-static bool create_game(hb::server::db::database_set& schemata_databases, std::optional<hb::server::config::loaded_server_config>& boot_config)
+static bool create_game(hb::server::db::database_set& schemata_databases, hb::server::config::loaded_server_config& boot_config)
 {
 	G_pIOPool = new hb::shared::net::IOServicePool(4);
 
 	G_pGame = new CGame();
-	hb::server::config::adopt_server_config(*G_pGame, std::move(*boot_config));
+	hb::server::config::adopt_server_config(*G_pGame, std::move(boot_config));
 	if (!G_pGame->init()) {
 		hb::logger::error("Server initialization failed");
-		hb::server::db::set_world_content(nullptr, {});
-		hb::server::db::set_gamedata_connection(nullptr, {});
-		hb::server::db::set_player_connection(nullptr, {});
-		hb::server::db::close_logistics();
-		schemata_databases.close();
+		close_databases(schemata_databases);
 		hb::logger::shutdown();
 		delete G_pGame;
 		delete G_pIOPool;
@@ -308,7 +358,7 @@ static void run_game_loop()
 	constexpr uint32_t tick_interval = 300 / GameTickMultiplier;
 	uint32_t last_tick = GameClock::GetTimeMS();
 
-	while (G_bRunning) {
+	while (G_bRunning && !s_stop_requested.load()) {
 		uint32_t now_ms = GameClock::GetTimeMS();
 
 		if (now_ms - last_tick >= tick_interval) {
@@ -363,17 +413,15 @@ static void shut_down_game(hb::server::db::database_set& schemata_databases)
 	delete G_pIOPool;
 	G_pIOPool = nullptr;
 
-	hb::server::db::set_world_content(nullptr, {});
-	hb::server::db::set_gamedata_connection(nullptr, {});
-	hb::server::db::set_player_connection(nullptr, {});
-	hb::server::db::close_logistics();
-	schemata_databases.close();
+	close_databases(schemata_databases);
 }
 
 int main(int argc, char** argv)
 {
 	if (const std::optional<int> exit_code = handle_write_config_template(argc, argv))
 		return *exit_code;
+
+	const shutdown_finished_guard finished_guard;
 
 	install_signal_handlers();
 
@@ -390,15 +438,27 @@ int main(int argc, char** argv)
 	}
 
 	hb::server::db::database_set schemata_databases;
-	if (!open_databases(schemata_databases, boot_config))
+	if (!open_databases(schemata_databases, *boot_config))
 		return 1;
 
-	if (!create_game(schemata_databases, boot_config))
+	// A stop that arrived while the databases were opening: nothing to save yet, close and leave
+	if (s_stop_requested.load())
+	{
+		hb::logger::log("Stop requested during startup; closing the databases");
+		close_databases(schemata_databases);
+		hb::logger::shutdown();
+		return 0;
+	}
+
+	if (!create_game(schemata_databases, *boot_config))
 		return 1;
 
-	start_listening();
-
-	run_game_loop();
+	// A stop during init skips the listeners and the loop; shut_down_game still saves and closes
+	if (!s_stop_requested.load())
+	{
+		start_listening();
+		run_game_loop();
+	}
 
 	shut_down_game(schemata_databases);
 

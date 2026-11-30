@@ -9,7 +9,6 @@ using namespace hb::shared::direction;
 
 
 
-/// <summary>Creates the socket and clears the profile, names and location.</summary>
 void CClient::init_socket_and_names(asio::io_context& ctx)
 {
 	m_socket = std::make_shared<hb::shared::net::ASIOSocket>(ctx, hb::server::config::ClientSocketBlockLimit);
@@ -26,7 +25,6 @@ void CClient::init_socket_and_names(asio::io_context& ctx)
 	strcpy(m_location, "NONE");
 }
 
-/// <summary>Resets the connection, message and activity state and the angelic and level-up stats.</summary>
 void CClient::init_connection_state()
 {
 	m_is_init_complete = false;
@@ -54,7 +52,6 @@ void CClient::init_connection_state()
 	m_is_safe_attack_mode  = false;
 }
 
-/// <summary>Resets the repair table, the equipment status and the item and bank item lists.</summary>
 void CClient::init_items()
 {
 	total_item_repair = 0;
@@ -79,7 +76,6 @@ void CClient::init_items()
 	}
 }
 
-/// <summary>Resets the magic and skill mastery and skill use state.</summary>
 void CClient::init_masteries()
 {
 	for(int i = 0; i < hb::shared::limits::MaxMagicType; i++)
@@ -94,7 +90,6 @@ void CClient::init_masteries()
 	}
 }
 
-/// <summary>Resets the position, direction, type, appearance and status.</summary>
 void CClient::init_position_and_appearance()
 {
 	m_map_index = -1;
@@ -113,7 +108,6 @@ void CClient::init_position_and_appearance()
 	m_underwear  = 0;
 }
 
-/// <summary>Resets the attack and defence values, the killed flag, magic effects, whisper and hunger.</summary>
 void CClient::init_combat_and_whisper()
 {
 	m_attack_dice_throw_sm = 0;	// @@@@@@@@@@@@@
@@ -143,7 +137,6 @@ void CClient::init_combat_and_whisper()
 	m_hunger_status  = 100;  // Maximum value is 100
 }
 
-/// <summary>Resets the war, poison, rating, server change, stock, fish, ability and combo state.</summary>
 void CClient::init_war_poison_and_fish()
 {
 	m_is_war_location = false;
@@ -193,7 +186,6 @@ void CClient::init_war_poison_and_fish()
 	m_magic_damage_save_item_index = -1;
 }
 
-/// <summary>Resets the character ids, party, exchange and quest state.</summary>
 void CClient::init_party_exchange_and_quest()
 {
 	m_char_id_num1 = m_char_id_num2 = m_char_id_num3 = 0;
@@ -233,7 +225,6 @@ void CClient::init_party_exchange_and_quest()
 	m_is_quest_completed   = false;
 }
 
-/// <summary>Resets the contribution, bonuses, special ability, experience and locked map state.</summary>
 void CClient::init_special_abilities_and_lock()
 {
 	m_hero_armour_bonus = 0;
@@ -272,7 +263,6 @@ void CClient::init_special_abilities_and_lock()
 	m_locked_map_time = 0;
 }
 
-/// <summary>Resets the crusade, map status, location flags, resurrection and spell state.</summary>
 void CClient::init_crusade_and_flags()
 {
 	m_crusade_duty  = 0;
@@ -310,28 +300,16 @@ void CClient::init_crusade_and_flags()
 
 CClient::CClient(asio::io_context& ctx)
 {
- 
-
 	init_socket_and_names(ctx);
-
 	init_connection_state();
-
 	init_items();
-
 	init_masteries();
-
 	init_position_and_appearance();
-
 	init_combat_and_whisper();
-	
 	init_war_poison_and_fish();
-
 	init_party_exchange_and_quest();
-
 	init_special_abilities_and_lock();
-
 	init_crusade_and_flags();
-
 }
 
 CClient::~CClient()

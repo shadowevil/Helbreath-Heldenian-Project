@@ -388,14 +388,24 @@ public:
 	bool m_block_list_dirty = false;
 
 private:
+	/// <summary>Creates the socket and clears the profile, names and location.</summary>
 	void init_socket_and_names(asio::io_context& ctx);
+	/// <summary>Resets the connection, message and activity state and the angelic and level-up stats.</summary>
 	void init_connection_state();
+	/// <summary>Resets the repair table, the equipment status and the item and bank item lists.</summary>
 	void init_items();
+	/// <summary>Resets the magic and skill mastery and skill use state.</summary>
 	void init_masteries();
+	/// <summary>Resets the position, direction, type, appearance and status.</summary>
 	void init_position_and_appearance();
+	/// <summary>Resets the attack and defence values, the killed flag, magic effects, whisper and hunger.</summary>
 	void init_combat_and_whisper();
+	/// <summary>Resets the war, poison, rating, server change, stock, fish, ability and combo state.</summary>
 	void init_war_poison_and_fish();
+	/// <summary>Resets the character ids, party, exchange and quest state.</summary>
 	void init_party_exchange_and_quest();
+	/// <summary>Resets the contribution, bonuses, special ability, experience and locked map state.</summary>
 	void init_special_abilities_and_lock();
+	/// <summary>Resets the crusade, map status, location flags, resurrection and spell state.</summary>
 	void init_crusade_and_flags();
 };

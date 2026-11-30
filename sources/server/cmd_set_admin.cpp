@@ -46,19 +46,19 @@ static bool parse_set_admin_args(const char* args, char (&char_name)[hb::shared:
 /// <summary>Resets the approved IP of a character's admin entry.</summary>
 static void reset_admin_ip(CGame* game, const char* char_name)
 {
-		int idx = hb::server::admin::find_admin_by_char_name(*game, char_name);
-		if (idx == -1)
-		{
-			hb::console::error("Admin entry not found for character: {}", char_name);
-			return;
-		}
+	int idx = hb::server::admin::find_admin_by_char_name(*game, char_name);
+	if (idx == -1)
+	{
+		hb::console::error("Admin entry not found for character: {}", char_name);
+		return;
+	}
 
-		strcpy(game->m_admin_list[idx].approved_ip, "0.0.0.0");
+	strcpy(game->m_admin_list[idx].approved_ip, "0.0.0.0");
 
-		save_admin_config(hb::server::db::open_player_database(), game);
+	save_admin_config(hb::server::db::open_player_database(), game);
 
-		hb::console::success("Admin IP reset for character: {}", char_name);
-		hb::logger::log<hb::log_channel::commands>("setadmin: IP reset for {}", char_name);
+	hb::console::success("Admin IP reset for character: {}", char_name);
+	hb::logger::log<hb::log_channel::commands>("setadmin: IP reset for {}", char_name);
 }
 
 /// <summary>Reads the admin level from the rest of a setadmin line; false (printed) when it is below 1.</summary>
@@ -112,22 +112,22 @@ static bool resolve_admin_account(CGame* game, const char* char_name, char (&acc
 /// <summary>Sets the level of an existing admin entry, applies it to the online player and saves.</summary>
 static void update_existing_admin(CGame* game, int existingAdminIdx, int admin_level, const char* char_name, const char* account_name)
 {
-		game->m_admin_list[existingAdminIdx].m_admin_level = admin_level;
+	game->m_admin_list[existingAdminIdx].m_admin_level = admin_level;
 
-		for (int i = 1; i < MaxClients; i++)
+	for (int i = 1; i < MaxClients; i++)
+	{
+		if (game->m_client_list[i] != nullptr &&
+			hb_stricmp(game->m_client_list[i]->m_account_name, account_name) == 0)
 		{
-			if (game->m_client_list[i] != nullptr &&
-				hb_stricmp(game->m_client_list[i]->m_account_name, account_name) == 0)
-			{
-				apply_online_admin_level(game, i, admin_level);
-				break;
-			}
+			apply_online_admin_level(game, i, admin_level);
+			break;
 		}
+	}
 
-		save_admin_config(hb::server::db::open_player_database(), game);
+	save_admin_config(hb::server::db::open_player_database(), game);
 
-		hb::console::success("Admin level updated: {} (account: {}) -> level {}", char_name, account_name, admin_level);
-		hb::logger::log<hb::log_channel::commands>("setadmin: {} (account: {}) updated to level {}", char_name, account_name, admin_level);
+	hb::console::success("Admin level updated: {} (account: {}) -> level {}", char_name, account_name, admin_level);
+	hb::logger::log<hb::log_channel::commands>("setadmin: {} (account: {}) updated to level {}", char_name, account_name, admin_level);
 }
 
 /// <summary>Adds an admin entry (refused when the list is full), applies it to the online player and saves.</summary>
@@ -171,7 +171,6 @@ void CmdSetAdmin::execute(CGame* game, const char* args)
 	const char* p = args;
 	if (!parse_set_admin_args(args, char_name, p))
 		return;
-
 
 	if (hb_stricmp(p, "resetip") == 0)
 	{
