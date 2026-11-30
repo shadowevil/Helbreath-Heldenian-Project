@@ -34,7 +34,8 @@ class address_allowance
 public:
 	using time_point = std::chrono::steady_clock::time_point;
 
-	explicit address_allowance(limit values, std::size_t capacity = max_addresses);
+	/// <param name="name">What it limits, for the log line of a full map.</param>
+	address_allowance(std::string_view name, limit values, std::size_t capacity = max_addresses);
 
 	/// <summary>True when the address has a unit left. An empty address (the peer is already gone) never has one.</summary>
 	[[nodiscard]] bool permits(std::string_view address, time_point now) const;
@@ -47,6 +48,7 @@ public:
 private:
 	void make_room(time_point now);
 
+	std::string m_name;
 	limit m_limit;
 	std::size_t m_capacity;
 

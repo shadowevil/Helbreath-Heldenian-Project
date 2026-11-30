@@ -52,10 +52,12 @@ namespace hb::server::db::player_store_detail
 		return found;
 	}
 
+	static hb::server::refusal_log_limiter failed_lookup_log;
+	static hb::server::refusal_log_limiter broken_account_log;
+
 	/// <summary>Logs a failed lookup, capped: anyone who may try a login can force one while the database is broken.</summary>
-	static void log_lookup_failure(std::string_view lookup, std::string_view reason)
+	static void log_lookup_failure(hb::server::refusal_log_limiter& limiter, std::string_view lookup, std::string_view reason)
 	{
-		static hb::server::refusal_log_limiter limiter;
 		const hb::server::refusal_log_limiter::verdict logged = limiter.note(std::chrono::steady_clock::now());
 		if (logged.suppressed > 0)
 		{
@@ -68,7 +70,7 @@ namespace hb::server::db::player_store_detail
 	}
 
 	/// <summary>Whether the query with one text parameter has a row; the database's error is logged when it fails.</summary>
-	static row_lookup find_row(std::string_view sql, std::string_view value)
+	static row_lookup find_row(std::string_view lookup, std::string_view sql, std::string_view value)
 	{
 		player_db* db = open_player_database();
 		if (db == nullptr)
@@ -87,7 +89,7 @@ namespace hb::server::db::player_store_detail
 		case player_row: return row_lookup::found;
 		case player_done: return row_lookup::missing;
 		default:
-			log_lookup_failure("name lookup", db->last_error());
+			log_lookup_failure(failed_lookup_log, lookup, db->last_error());
 			return row_lookup::failed;
 		}
 	}
@@ -109,7 +111,7 @@ row_lookup find_account(hb::server::db::player_db* db, std::string_view account_
 	auto stmt = db->prepare(sql);
 	if (!stmt || !bind_text_ok(*stmt, 1, account_name))
 	{
-		log_lookup_failure("account lookup", db->last_error());
+		log_lookup_failure(failed_lookup_log, "account lookup", db->last_error());
 		return row_lookup::failed;
 	}
 
@@ -119,7 +121,7 @@ row_lookup find_account(hb::server::db::player_db* db, std::string_view account_
 		// No password can match such a row, so it is not a wrong password
 		if (stmt->column_string(1).empty() || stmt->column_string(2).empty())
 		{
-			log_lookup_failure("account lookup", std::format("account '{}' has no password hash or salt", hb::server::escape_log_text(stmt->column_string(0))));
+			log_lookup_failure(broken_account_log, "account lookup", std::format("account '{}' has no password hash or salt", hb::server::escape_log_text(stmt->column_string(0))));
 			return row_lookup::failed;
 		}
 
@@ -138,13 +140,8 @@ row_lookup find_account(hb::server::db::player_db* db, std::string_view account_
 	{
 		return row_lookup::missing;
 	}
-	log_lookup_failure("account lookup", db->last_error());
+	log_lookup_failure(failed_lookup_log, "account lookup", db->last_error());
 	return row_lookup::failed;
-}
-
-bool load_account_record(hb::server::db::player_db* db, std::string_view account_name, account_record& outData)
-{
-	return find_account(db, account_name, outData) == row_lookup::found;
 }
 
 bool update_account_password(hb::server::db::player_db* db, std::string_view account_name, std::string_view passwordHash, std::string_view passwordSalt)
@@ -1637,22 +1634,12 @@ bool save_character_snapshot(hb::server::db::player_db* db, const CClient* clien
 
 row_lookup find_character_name(std::string_view character_name)
 {
-	return find_row("SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name);
-}
-
-bool character_name_exists_globally(std::string_view character_name)
-{
-	return find_character_name(character_name) == row_lookup::found;
+	return find_row("character name lookup", "SELECT 1 FROM characters WHERE character_name = ? COLLATE NOCASE LIMIT 1", character_name);
 }
 
 row_lookup find_account_name(std::string_view account_name)
 {
-	return find_row("SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name);
-}
-
-bool account_name_exists(std::string_view account_name)
-{
-	return find_account_name(account_name) == row_lookup::found;
+	return find_row("account name lookup", "SELECT 1 FROM accounts WHERE account_name = ? COLLATE NOCASE LIMIT 1", account_name);
 }
 
 bool load_block_list(hb::server::db::player_db* db, std::string_view account_name, std::vector<std::pair<std::string, std::string>>& outBlocks)

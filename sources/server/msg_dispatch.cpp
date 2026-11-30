@@ -51,6 +51,9 @@ using hb::log_channel;
 /// <summary>Caps the pre-init-data refusal warnings a peer can force on the game port.</summary>
 static hb::server::refusal_log_limiter pre_init_data_refusal_log;
 
+/// <summary>Caps the unknown login message lines a peer can force.</summary>
+static hb::server::refusal_log_limiter unknown_login_message_log;
+
 /// <summary>Handles RequestInitData: a second one on a connected client closes it (sniffer suspected); the first starts the init data.</summary>
 static void handle_request_init_data(CGame& game, int client_h, char* data, size_t msg_size, char key, uint32_t time)
 {
@@ -281,8 +284,15 @@ static void process_login_message(CGame& game, int client_h, char* data, size_t 
 		g_login->request_enter_game(client_h, data, msg_size);
 		break;
 	default:
-		hb::logger::log("Unknown login message: 0x{:X}, disconnecting client", header->msg_id);
+	{
+		const hb::server::refusal_log_limiter::verdict logged = unknown_login_message_log.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+			hb::logger::warn<log_channel::security>("{} further unknown login message(s) not logged", logged.suppressed);
+		if (logged.log)
+			hb::logger::warn<log_channel::security>("Unknown login message: 0x{:X} from {}, disconnecting client", header->msg_id,
+				(game._lclients[client_h] != nullptr) ? game._lclients[client_h]->ip : "?");
 		break;
+	}
 	}
 	hb::server::login::delete_login_client(game, client_h);
 }

@@ -710,3 +710,4 @@ Fishing dialog shows the fish's name and icon again instead of Unknown Item (HH-
 - Client: the NPC action dialog no longer reads an emptied slot (HH-0496).
 - Client: an item's maximum durability is worked out as the server does (HH-0460).
 - Client: an item the client does not know is listed as "Item <id>" with a blank picture instead of another item's picture (HH-0461).
+- Login: limits on failed logins and account creation per address, a taken account name has its own allowance (10, then one per 30 s), repeated failures no longer ban an address for good, and log lines of failed logins are capped. Refused deletes and enter-game requests tell the player why (HH-0372, HH-0399, HH-0474).

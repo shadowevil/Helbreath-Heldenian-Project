@@ -12,8 +12,3 @@ bool save_admin_config(hb::server::db::player_db* db, const CGame* game);
 bool load_admin_config(hb::server::db::player_db* db, CGame* game);
 bool save_command_permissions(hb::server::db::player_db* db, const CGame* game);
 bool load_command_permissions(hb::server::db::player_db* db, CGame* game);
-
-/// <summary>Adds one IP to banned_list as an automatic ban; returns true when it is there afterwards, also when it already was.</summary>
-/// <tags>ban, ip</tags>
-/// <remarks>Before HH-0146 bans were kept in gameconfigs/bannedlist.cfg.</remarks>
-bool add_banned_ip(hb::server::db::player_db* db, const char* ip_address);

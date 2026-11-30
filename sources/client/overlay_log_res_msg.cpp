@@ -127,6 +127,9 @@ static std::string_view reason_text(uint8_t reason)
 	case login_fail_reason::passwords_differ: return UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER;
 	case login_fail_reason::server_error: return UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR;
 	case login_fail_reason::invalid_password: return new_password_rule_text;
+	case login_fail_reason::too_many_attempts: return log_reason_too_many_attempts;
+	case login_fail_reason::no_such_character: return log_reason_no_such_character;
+	case login_fail_reason::wrong_world: return log_reason_wrong_world;
 	default: return {};
 	}
 }

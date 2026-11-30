@@ -323,8 +323,14 @@ bool Screen_Login::on_net_response(uint16_t response_type, char* data, uint32_t 
         return true;
 
     case LogResMsg::PasswordMismatch:
-        show_log_result(m_game, hb::client::login_return::main_menu, hb::client::login_message::wrong_password);
+    {
+        // A reason means the password was not judged: the title must not call it wrong
+        const auto* result = hb::net::PacketCast<hb::net::PacketLogResult>(data, msg_size);
+        const bool refused = result && result->reason != login_fail_reason::none;
+        show_log_result(m_game, hb::client::login_return::main_menu,
+            refused ? hb::client::login_message::request_refused : hb::client::login_message::wrong_password, data, msg_size);
         return true;
+    }
 
     }
     return false;

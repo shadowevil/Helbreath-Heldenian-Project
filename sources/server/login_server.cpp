@@ -36,6 +36,7 @@ using namespace std;
 #include "credential_rules.h"
 #include "version.h"
 #include "refusal_log.h"
+#include "login_attempts.h"
 #include "wire_text.h"
 #include "game.h"
 #include <algorithm>
@@ -110,6 +111,65 @@ namespace hb::server::login
 	// Caps the short-message warnings an unauthenticated peer can force (LoginServer::refuse_short_request).
 	hb::server::refusal_log_limiter short_request_log;
 
+	/// <summary>One kind of line an unauthenticated peer can force, with its cap.</summary>
+	struct capped_line
+	{
+		std::string_view name;
+		hb::server::refusal_log_limiter limiter;
+	};
+
+	static capped_line login_request_lines{"login request"};
+	static capped_line login_refused_lines{"login refusal"};
+	static capped_line create_character_lines{"create character request"};
+	static capped_line creation_stats_lines{"invalid creation stats"};
+	static capped_line delete_character_lines{"delete character request"};
+	static capped_line delete_unowned_lines{"unowned character delete"};
+	static capped_line delete_failed_lines{"failed character delete"};
+	static capped_line change_password_lines{"change password request"};
+	static capped_line create_account_lines{"create account request"};
+	static capped_line account_taken_lines{"account name taken"};
+	static capped_line enter_game_lines{"enter game request"};
+	static capped_line enter_unowned_lines{"unowned character enter-game"};
+	static capped_line enter_unsaved_lines{"enter-game over an unsaved session"};
+	static capped_line init_unsaved_lines{"init-player over an unsaved session"};
+	static capped_line too_many_logins_lines{"address out of logins"};
+	static capped_line too_many_accounts_lines{"address out of account creations"};
+	static capped_line too_many_connections_lines{"address with too many game connections"};
+
+	/// <summary>Counts one line of the kind, reports the dropped ones once, and returns whether to write this one.</summary>
+	[[nodiscard]] static bool note_line(capped_line& kind)
+	{
+		const hb::server::refusal_log_limiter::verdict logged = kind.limiter.note(std::chrono::steady_clock::now());
+		if (logged.suppressed > 0)
+		{
+			hb::logger::warn<hb::log_channel::security>("{} further line(s) not logged: {}", logged.suppressed, kind.name);
+		}
+		return logged.log;
+	}
+
+	// Per address, on the game thread; a restart clears them (d-098)
+	static hb::server::login_attempts::address_allowance failed_logins{"failed logins", hb::server::login_attempts::failed_login_limit};
+	// A taken name spends no creation; its own allowance still stops an address probing which names exist
+	static hb::server::login_attempts::address_allowance taken_names{"taken account names", hb::server::login_attempts::failed_login_limit};
+	static hb::server::login_attempts::address_allowance account_creations{"account creations", hb::server::login_attempts::account_creation_limit};
+
+	/// <summary>The login connection's address, copied: a failed send deletes the connection. Empty when it is already gone.</summary>
+	static std::string login_address(int h)
+	{
+		return (G_pGame->_lclients[h] != nullptr) ? std::string(G_pGame->_lclients[h]->ip) : std::string();
+	}
+
+	/// <summary>The reason byte of a refused login; none for an unknown account or a wrong password.</summary>
+	static std::uint8_t login_refusal_reason(LogIn status)
+	{
+		switch (status)
+		{
+		case LogIn::DbError: return login_fail_reason::server_error;
+		case LogIn::TooManyAttempts: return login_fail_reason::too_many_attempts;
+		default: return login_fail_reason::none;
+		}
+	}
+
 	static_assert(sizeof(hb::net::PacketLogClockSkew) == sizeof(hb::net::PacketHeader) + sizeof(std::uint32_t),
 		"PacketLogClockSkew is the header plus the server window");
 
@@ -154,15 +214,6 @@ LoginServer::~LoginServer()
 
 }
 
-/// <summary>The player database when the account is in it; nullptr otherwise.</summary>
-hb::server::db::player_db* OpenAccountDatabaseIfExists(std::string_view account_name)
-{
-	if (!account_name_exists(account_name)) {
-		return nullptr;
-	}
-	return hb::server::db::open_player_database();
-}
-
 void LoginServer::refuse_short_request(int h, std::string_view what, std::size_t msg_size, std::size_t expected)
 {
 	const hb::server::refusal_log_limiter::verdict logged = hb::server::login::short_request_log.note(std::chrono::steady_clock::now());
@@ -203,10 +254,12 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 		return;
 
 	// No alphabet check: AccountLogIn refuses empty and full-width text, and any other password change_password stored must log in
-	hb::logger::log("Account Request Login: {}", hb::server::escape_log_text(name));
+	if (hb::server::login::note_line(hb::server::login::login_request_lines))
+		hb::logger::log("Account Request Login: {}", hb::server::escape_log_text(name));
 
+	const std::string address = hb::server::login::login_address(h); // before the reply: a failed send deletes the connection
 	std::vector<character_summary> chars;
-	auto status = AccountLogIn(name, password, chars);
+	auto status = AccountLogIn(h, name, password, chars);
 	switch (status)
 	{
 	case LogIn::Ok:
@@ -226,12 +279,19 @@ void LoginServer::request_login(int h, char* data, size_t msg_size)
 
 	case LogIn::NoAcc:
 		send_login_result(LogResMsg::NotExistingAccount, login_fail_reason::none, h);
-		hb::logger::log("Account not found");
+		if (hb::server::login::note_line(hb::server::login::login_refused_lines))
+			hb::logger::log("Account not found: '{}' from {}", hb::server::escape_log_text(name), address);
 		break;
 
 	case LogIn::NoPass:
 		send_login_result(LogResMsg::PasswordMismatch, login_fail_reason::none, h);
-		hb::logger::log("Password mismatch");
+		if (hb::server::login::note_line(hb::server::login::login_refused_lines))
+			hb::logger::log("Password mismatch: account '{}' from {}", hb::server::escape_log_text(name), address);
+		break;
+
+	case LogIn::DbError:
+	case LogIn::TooManyAttempts:
+		send_login_result(LogResMsg::PasswordMismatch, hb::server::login::login_refusal_reason(status), h);
 		break;
 	}
 }
@@ -253,7 +313,26 @@ void LoginServer::get_char_list(string acc, char*& cp2, const std::vector<charac
 	}
 }
 
-LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_summary>& chars)
+LogIn LoginServer::AccountLogIn(int h, const std::string& account, const std::string& password, std::vector<character_summary>& chars)
+{
+	const std::string address = hb::server::login::login_address(h);
+	const auto now = std::chrono::steady_clock::now();
+	if (!hb::server::login::failed_logins.permits(address, now))
+	{
+		if (hb::server::login::note_line(hb::server::login::too_many_logins_lines))
+			hb::logger::warn<hb::log_channel::security>("Login refused: too many failed logins from {}", address);
+		return LogIn::TooManyAttempts;
+	}
+
+	const LogIn status = check_account(account, password, chars);
+	if (status == LogIn::NoAcc || status == LogIn::NoPass)
+	{
+		hb::server::login::failed_logins.spend(address, now);
+	}
+	return status;
+}
+
+LogIn LoginServer::check_account(const std::string& acc, const std::string& pass, std::vector<character_summary>& chars)
 {
 	if (acc.size() == 0)
 		return LogIn::NoAcc;
@@ -268,14 +347,13 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 	if (!hb::server::fits_field(pass, hb::shared::limits::AccountPassLen))
 		return LogIn::NoPass;
 
-	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
-	if (db == nullptr) {
-		return LogIn::NoAcc;
-	}
-
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	account_record account = {};
-	if (!load_account_record(db, acc.c_str(), account)) {
-		return LogIn::NoAcc;
+	switch (find_account(db, acc, account))
+	{
+	case row_lookup::found: break;
+	case row_lookup::missing: return LogIn::NoAcc;
+	case row_lookup::failed: return LogIn::DbError;
 	}
 
 	if (!PasswordHash::VerifyPassword(pass.c_str(), account.password_salt, account.password_hash)) {
@@ -283,8 +361,8 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 	}
 
 	chars.clear();
-	if (!list_character_summaries(db, acc.c_str(), chars)) {
-		return LogIn::NoAcc;
+	if (!list_character_summaries(db, acc, chars)) {
+		return LogIn::DbError;
 	}
 
 	for (auto& entry : chars) {
@@ -351,7 +429,7 @@ LogIn LoginServer::AccountLogIn(string acc, string pass, std::vector<character_s
 		}
 	}
 
-	hb::logger::log("Account login");
+	hb::logger::log("Account login: '{}'", hb::server::escape_log_text(acc));
 	return LogIn::Ok;
 }
 
@@ -399,9 +477,10 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 			|| mag < min_stat || mag > max_stat
 			|| chr < min_stat || chr > max_stat)
 		{
-			hb::logger::warn<hb::log_channel::security>(
-				"Invalid creation stats from account '{}': total={} expected={} stats=({},{},{},{},{},{})",
-				hb::server::escape_log_text(acc), total, expected_total, (int)str, (int)vit, (int)dex, (int)intl, (int)mag, (int)chr);
+			if (hb::server::login::note_line(hb::server::login::creation_stats_lines))
+				hb::logger::warn<hb::log_channel::security>(
+					"Invalid creation stats from account '{}': total={} expected={} stats=({},{},{},{},{},{})",
+					hb::server::escape_log_text(acc), total, expected_total, (int)str, (int)vit, (int)dex, (int)intl, (int)mag, (int)chr);
 			send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::invalid_stats, h);
 			return;
 		}
@@ -414,20 +493,27 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	hb::logger::log("Request create new Character: {}", hb::server::escape_log_text(name));
+	if (hb::server::login::note_line(hb::server::login::create_character_lines))
+		hb::logger::log("Request create new Character: {}", hb::server::escape_log_text(name));
 
 	// One reply for every login failure, so it does not tell an unknown account from a wrong password
 	std::vector<character_summary> chars;
-	auto status = AccountLogIn(acc, password, chars);
+	auto status = AccountLogIn(h, acc, password, chars);
 	if (status != LogIn::Ok || chars.size() >= hb::shared::limits::MaxCharactersPerAccount)
 	{
-		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::none, h);
+		send_login_result(LogResMsg::NewCharacterFailed, hb::server::login::login_refusal_reason(status), h);
 		return;
 	}
 
-	if (character_name_exists_globally(name)) {
+	switch (find_character_name(name))
+	{
+	case row_lookup::missing: break;
+	case row_lookup::found:
 		hb::logger::log("Character name '{}' already exists globally", hb::server::escape_log_text(name));
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::name_taken, h);
+		return;
+	case row_lookup::failed:
+		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -457,7 +543,7 @@ void LoginServer::response_character(int h, char* data, size_t msg_size)
 	// Read the actual stored account_name so the FK constraint matches exactly.
 	// acc was lowercased earlier but the accounts table may store original case.
 	account_record storedAccount = {};
-	if (!load_account_record(db, acc, storedAccount)) {
+	if (find_account(db, acc, storedAccount) != row_lookup::found) {
 		send_login_result(LogResMsg::NewCharacterFailed, login_fail_reason::server_error, h);
 		return;
 	}
@@ -691,13 +777,14 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 	const std::string acc = hb::server::account_name_text(req->account_name);
 	const std::string password(hb::server::wire_text(req->password));
 
-	hb::logger::log("Request delete Character: {}", hb::server::escape_log_text(name));
+	if (hb::server::login::note_line(hb::server::login::delete_character_lines))
+		hb::logger::log("Request delete Character: {}", hb::server::escape_log_text(name));
 
 	std::vector<character_summary> chars;
-	auto status = AccountLogIn(acc, password, chars);
+	auto status = AccountLogIn(h, acc, password, chars);
 	if (status != LogIn::Ok)
 	{
-		refuse_character_request(h);
+		refuse_character_request(h, hb::server::login::login_refusal_reason(status));
 		return;
 	}
 
@@ -707,20 +794,22 @@ void LoginServer::delete_character(int h, char* data, size_t msg_size)
 		&& std::any_of(chars.begin(), chars.end(), [&](const character_summary& entry)
 		{ return hb_strnicmp(entry.character_name, name.c_str(), hb::shared::limits::CharNameLen - 1) == 0; });
 	if (!owned) {
-		hb::logger::warn<hb::log_channel::security>(
-			"Character delete refused: account '{}' does not own character '{}'",
-			hb::server::escape_log_text(acc),
-			hb::server::escape_log_text(name));
-		refuse_character_request(h);
+		if (hb::server::login::note_line(hb::server::login::delete_unowned_lines))
+			hb::logger::warn<hb::log_channel::security>(
+				"Character delete refused: account '{}' does not own character '{}'",
+				hb::server::escape_log_text(acc),
+				hb::server::escape_log_text(name));
+		refuse_character_request(h, login_fail_reason::no_such_character);
 		return;
 	}
 
-	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
-	if (db == nullptr) {
-		return;
-	}
-
-	if (!delete_character_data(db, acc, name)) {
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
+	if (db == nullptr || !delete_character_data(db, acc, name)) {
+		// A delete that matched no row sets no error of its own, so this is the connection's last one
+		if (db != nullptr && hb::server::login::note_line(hb::server::login::delete_failed_lines))
+			hb::logger::error("Character delete failed: account '{}' character '{}', last database error: {}",
+				hb::server::escape_log_text(acc), hb::server::escape_log_text(name), db->last_error());
+		refuse_character_request(h, login_fail_reason::server_error);
 		return;
 	}
 
@@ -753,12 +842,14 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 	const std::string new_pw(hb::server::wire_text(req->new_password));
 	const std::string new_pw_conf(hb::server::wire_text(req->new_password_confirm));
 
-	hb::logger::log("Request change password: {}", hb::server::escape_log_text(acc));
+	if (hb::server::login::note_line(hb::server::login::change_password_lines))
+		hb::logger::log("Request change password: {}", hb::server::escape_log_text(acc));
 
 	std::vector<character_summary> chars;
-	auto status = AccountLogIn(acc, password, chars);
+	auto status = AccountLogIn(h, acc, password, chars);
 	if (status != LogIn::Ok) {
-		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::wrong_password, h);
+		const std::uint8_t reason = hb::server::login::login_refusal_reason(status);
+		send_login_result(LogResMsg::PasswordChangeFail, (reason != login_fail_reason::none) ? reason : login_fail_reason::wrong_password, h);
 		return;
 	}
 
@@ -773,7 +864,7 @@ void LoginServer::change_password(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	hb::server::db::player_db* db = OpenAccountDatabaseIfExists(acc);
+	hb::server::db::player_db* db = hb::server::db::open_player_database();
 	if (db == nullptr) {
 		send_login_result(LogResMsg::PasswordChangeFail, login_fail_reason::server_error, h);
 		return;
@@ -830,11 +921,30 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 		return;
 	}
 
-	hb::logger::log("Request create new Account: {}", hb::server::escape_log_text(name));
+	const std::string address = hb::server::login::login_address(h);
+	const auto now = std::chrono::steady_clock::now();
+	if (!hb::server::login::account_creations.permits(address, now) || !hb::server::login::taken_names.permits(address, now))
+	{
+		if (hb::server::login::note_line(hb::server::login::too_many_accounts_lines))
+			hb::logger::warn<hb::log_channel::security>("Account creation refused: too many from {}", address);
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::too_many_attempts, h);
+		return;
+	}
 
-	if (account_name_exists(name)) {
-		hb::logger::log("Account creation failed: '{}' already exists", hb::server::escape_log_text(name));
+	if (hb::server::login::note_line(hb::server::login::create_account_lines))
+		hb::logger::log("Request create new Account: {}", hb::server::escape_log_text(name));
+
+	switch (find_account_name(name))
+	{
+	case row_lookup::missing: break;
+	case row_lookup::found:
+		hb::server::login::taken_names.spend(address, now);
+		if (hb::server::login::note_line(hb::server::login::account_taken_lines))
+			hb::logger::log("Account creation failed: '{}' already exists", hb::server::escape_log_text(name));
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::name_taken, h);
+		return;
+	case row_lookup::failed:
+		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
@@ -862,13 +972,14 @@ void LoginServer::create_new_account(int h, char* data, size_t msg_size)
 	sysTime = hb::time::local_time::now();
 	hb::time::format_timestamp(sysTime, acct_data.created_at, sizeof(acct_data.created_at));
 	hb::time::format_timestamp(sysTime, acct_data.password_changed_at, sizeof(acct_data.password_changed_at));
-	std::snprintf(acct_data.last_ip, sizeof(acct_data.last_ip), "%s", G_pGame->_lclients[h]->ip);
+	hb::server::db::copy_text(acct_data.last_ip, address);
 
 	if (!insert_account_record(db, acct_data)) {
 		send_login_result(LogResMsg::NewAccountFailed, login_fail_reason::server_error, h);
 		return;
 	}
 
+	hb::server::login::account_creations.spend(address, now);
 	send_login_result(LogResMsg::NewAccountCreated, login_fail_reason::none, h);
 }
 
@@ -919,9 +1030,9 @@ void LoginServer::send_login_result(uint16_t code, uint8_t reason, int h)
 		sizeof(pkt) - sizeof(pkt.header), h);
 }
 
-void LoginServer::refuse_character_request(int h)
+void LoginServer::refuse_character_request(int h, std::uint8_t reason)
 {
-	send_login_result(LogResMsg::PasswordMismatch, login_fail_reason::none, h);
+	send_login_result(LogResMsg::PasswordMismatch, reason, h);
 }
 
 void LoginServer::send_balance_config(int h)
@@ -1020,19 +1131,21 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	const bool force_login = (req->force_login != 0);
 
 	char resp_data[112] = {};
-	if (ws_name != WORLDNAMELS)
+
+	if (hb::server::login::note_line(hb::server::login::enter_game_lines))
+		hb::logger::log("Request enter Game: {}", hb::server::escape_log_text(name));
+
+	std::vector<character_summary> chars;
+	auto status = AccountLogIn(h, acc, pass, chars);
+	if (status != LogIn::Ok)
 	{
-		refuse_character_request(h);
+		refuse_character_request(h, hb::server::login::login_refusal_reason(status));
 		return;
 	}
 
-	hb::logger::log("Request enter Game: {}", hb::server::escape_log_text(name));
-
-	std::vector<character_summary> chars;
-	auto status = AccountLogIn(acc, pass, chars);
-	if (status != LogIn::Ok)
+	if (ws_name != WORLDNAMELS)
 	{
-		refuse_character_request(h);
+		refuse_character_request(h, login_fail_reason::wrong_world);
 		return;
 	}
 
@@ -1046,9 +1159,10 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	});
 	if (!owns_character)
 	{
-		hb::logger::warn<hb::log_channel::security>("Enter-game refused: account '{}' has no character '{}'",
-			hb::server::escape_log_text(acc), hb::server::escape_log_text(name));
-		refuse_character_request(h);
+		if (hb::server::login::note_line(hb::server::login::enter_unowned_lines))
+			hb::logger::warn<hb::log_channel::security>("Enter-game refused: account '{}' has no character '{}'",
+				hb::server::escape_log_text(acc), hb::server::escape_log_text(name));
+		refuse_character_request(h, login_fail_reason::no_such_character);
 		return;
 	}
 
@@ -1070,11 +1184,15 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 			// rows (HH-0503). The player is asked again, and may retry until the save works or the session ends.
 			if (!local_save_player_data(i))
 			{
-				hb::logger::error<hb::log_channel::security>("Enter-game refused: the session of account '{}' could not be saved and stays in the game",
-					hb::server::escape_log_text(acc));
+				if (hb::server::login::note_line(hb::server::login::enter_unsaved_lines))
+					hb::logger::error<hb::log_channel::security>("Enter-game refused: the session of account '{}' from {} could not be saved and stays in the game; the new login is from {}",
+						hb::server::escape_log_text(acc), G_pGame->m_client_list[i]->m_ip_address, hb::server::login::login_address(h));
 				send_login_result(EnterGameRes::AccountInUse, login_fail_reason::none, h);
 				return;
 			}
+			hb::logger::warn<hb::log_channel::security>("Enter-game: the session of account '{}' (char '{}') from {} closed with data save, taken over from {}",
+				hb::server::escape_log_text(acc), hb::server::escape_log_text(G_pGame->m_client_list[i]->m_char_name),
+				G_pGame->m_client_list[i]->m_ip_address, hb::server::login::login_address(h));
 			G_pGame->delete_client(i, true, true);
 			break;
 		}
@@ -1086,7 +1204,7 @@ void LoginServer::request_enter_game(int h, char* data, size_t msg_size)
 	std::snprintf(enterResp.server_name, sizeof(enterResp.server_name), "%s", WORLDNAMELS2);
 
 	// copied now: a failed send deletes the login client
-	const std::string source_ip(G_pGame->_lclients[h] ? G_pGame->_lclients[h]->ip : "");
+	const std::string source_ip = hb::server::login::login_address(h);
 
 	std::memcpy(resp_data, &enterResp, sizeof(enterResp));
 	send_login_msg(MsgId::ResponseLog, EnterGameRes::Confirm, resp_data, sizeof(enterResp), h);
@@ -1156,7 +1274,6 @@ bool accept_login_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 {
 	int totalip = 0, a;
-	char i_pto_ban[21];
 	bool close_conn = false;
 
 	if (game.m_is_game_started == false) return false;
@@ -1195,20 +1312,8 @@ bool accept_from_async(CGame& game, asio::ip::tcp::socket&& peer)
 					}
 				}
 				if (totalip > 9) {
-					std::memset(i_pto_ban, 0, sizeof(i_pto_ban));
-					strcpy(i_pto_ban, game.m_client_list[i]->m_ip_address);
-					hb::logger::log("Client {}: IP banned ({})", i, i_pto_ban);
-					// kept in player.db banned_list (HH-0146; bannedlist.cfg before)
-					add_banned_ip(hb::server::db::open_player_database(), i_pto_ban);
-
-					// the first free slot of the live list
-					for(int x = 0; x < MaxBanned; x++)
-						if (strlen(game.m_banned_list[x].banned_ip_address) == 0)
-						{
-							strcpy(game.m_banned_list[x].banned_ip_address, i_pto_ban);
-							break;
-						}
-
+					if (note_line(too_many_connections_lines))
+						hb::logger::warn<log_channel::security>("Game connection refused: too many from {}", game.m_client_list[i]->m_ip_address);
 					close_conn = true;
 				}
 			}
@@ -1351,10 +1456,7 @@ void request_init_player_handler(CGame& game, int client_h, char* data, char key
 		if ((game.m_client_list[i] != 0) && (client_h != i) && (hb_strnicmp(game.m_client_list[i]->m_account_name, account_name, hb::shared::limits::AccountNameLen - 1) == 0)) {
 			// As in request_enter_game: the session is closed only once its data is stored (HH-0503).
 			if (!g_login->local_save_player_data(i)) {
-				const hb::server::refusal_log_limiter::verdict logged = init_player_refusal_log.note(std::chrono::steady_clock::now());
-				if (logged.suppressed > 0)
-					hb::logger::warn<log_channel::security>("{} further init-player refusal(s) not logged", logged.suppressed);
-				if (logged.log)
+				if (note_line(init_unsaved_lines))
 					hb::logger::error<log_channel::security>("Init player refused: char '{}' of account '{}' from {}, the session of char '{}' from {} could not be saved and stays in the game",
 						hb::server::escape_log_text(char_name), hb::server::escape_log_text(account_name), game.m_client_list[client_h]->m_ip_address,
 						hb::server::escape_log_text(game.m_client_list[i]->m_char_name), game.m_client_list[i]->m_ip_address);

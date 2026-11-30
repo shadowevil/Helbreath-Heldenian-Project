@@ -7,8 +7,8 @@
 namespace hb::server::login_attempts
 {
 
-address_allowance::address_allowance(limit values, std::size_t capacity)
-	: m_limit(values), m_capacity(std::max<std::size_t>(capacity, 1))
+address_allowance::address_allowance(std::string_view name, limit values, std::size_t capacity)
+	: m_name(name), m_limit(values), m_capacity(std::max<std::size_t>(capacity, 1))
 {
 	m_limit.burst = std::max(m_limit.burst, 1);
 }
@@ -48,11 +48,11 @@ void address_allowance::make_room(time_point now)
 	const hb::server::refusal_log_limiter::verdict logged = m_full_log.note(now);
 	if (logged.suppressed > 0)
 	{
-		hb::logger::warn<hb::log_channel::security>("Login limiter full: {} further address(es) forgotten, not logged", logged.suppressed);
+		hb::logger::warn<hb::log_channel::security>("Login limiter full ({}): {} further address(es) forgotten, not logged", m_name, logged.suppressed);
 	}
 	if (logged.log)
 	{
-		hb::logger::warn<hb::log_channel::security>("Login limiter full ({} addresses): the one nearest to its full allowance is forgotten", m_capacity);
+		hb::logger::warn<hb::log_channel::security>("Login limiter full ({}, {} addresses): the one nearest to its full allowance is forgotten", m_name, m_capacity);
 	}
 
 	m_full_at.erase(std::min_element(m_full_at.begin(), m_full_at.end(),

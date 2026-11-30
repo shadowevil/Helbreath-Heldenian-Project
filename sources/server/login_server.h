@@ -16,6 +16,8 @@ enum class LogIn
 	Ok,
 	NoAcc,
 	NoPass,
+	DbError,         // the database failed: neither the account nor the password was judged
+	TooManyAttempts, // the address has no failed login left: nothing was checked
 };
 
 class LoginServer
@@ -26,7 +28,10 @@ public:
 
 	void request_login(int h, char* data, size_t msg_size);
 	void get_char_list(string acc, char*& cp2, const std::vector<character_summary>& chars);
-	LogIn AccountLogIn(string name, string pass, std::vector<character_summary>& chars);
+	/// <summary>Checks the account and password a login connection sends and loads the account's characters. Every request that carries a password goes through it.</summary>
+	/// <tags>login, password, security, rate limit</tags>
+	/// <remarks>An unknown account or a wrong password spends one failed login of the connection's address (d-098); a database failure spends nothing.</remarks>
+	LogIn AccountLogIn(int h, const std::string& account, const std::string& password, std::vector<character_summary>& chars);
 	void response_character(int h, char* data, size_t msg_size);
 	void delete_character(int h, char* data, size_t msg_size);
 	void change_password(int h, char* data, size_t msg_size);
@@ -37,10 +42,10 @@ public:
 	/// <tags>login, protocol</tags>
 	/// <remarks>VersionMismatch and ClockSkew keep their old framing (send_login_msg) so an older client still reads them.</remarks>
 	void send_login_result(uint16_t code, uint8_t reason, int h);
-	/// <summary>Refuses a delete or enter-game request with PasswordMismatch, whether the login, the character or the world name is wrong.</summary>
+	/// <summary>Refuses a delete or enter-game request with PasswordMismatch and the reason.</summary>
 	/// <tags>login, delete character, enter game, security</tags>
-	/// <remarks>One reply, so it tells an unauthenticated peer nothing new; 2.20 also answers an unowned character and a wrong password alike. The select screen shows "Password is not correct!" and returns to the main menu.</remarks>
-	void refuse_character_request(int h);
+	/// <remarks>An unknown account and a wrong password carry no reason, as in 2.20; a reason about the character or the world is sent only once the password is verified (HH-0399).</remarks>
+	void refuse_character_request(int h, std::uint8_t reason);
 	/// <summary>Logs a login message shorter than the struct its handler reads, rate-capped on the security channel.</summary>
 	/// <tags>security, malformed packet</tags>
 	/// <remarks>Nothing is answered; the dispatcher closes the connection after every login message (HH-0210, HH-0211).</remarks>
@@ -53,6 +58,10 @@ public:
 	/// <remarks>False when the character is not in the database; a takeover then keeps the session (HH-0503). A connection with no character has nothing to save: true.</remarks>
 	bool local_save_player_data(int h);
 	void activated();
+
+private:
+	/// <summary>AccountLogIn without the address's allowance.</summary>
+	LogIn check_account(const std::string& account, const std::string& password, std::vector<character_summary>& chars);
 };
 
 extern LoginServer* g_login;

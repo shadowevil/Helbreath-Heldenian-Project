@@ -844,7 +844,7 @@ void dispatch(CGame& game, int client_h, char* data, std::size_t msg_size)
 #endif // TESTER_ONLY
 
 	default:
-		hb::logger::log("Unknown message: 0x{:X}", command);
+		hb::server::packet_guard::log_unknown_message(game, client_h, command);
 		break;
 	}
 }

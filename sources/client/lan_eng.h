@@ -417,6 +417,9 @@ inline constexpr std::string_view new_password_rule_text = "Use 8 to 10 letters,
 #define	UPDATE_SCREEN_ON_LOG_REASON_WRONG_PASSWORD	"The current password is not correct."
 #define	UPDATE_SCREEN_ON_LOG_REASON_PASSWORDS_DIFFER	"The new password and its confirmation differ."
 #define	UPDATE_SCREEN_ON_LOG_REASON_SERVER_ERROR	"The server could not finish this. Try again later."
+inline constexpr std::string_view log_reason_too_many_attempts = "Too many attempts. Please wait and try again.";
+inline constexpr std::string_view log_reason_no_such_character = "That character is not on this account.";
+inline constexpr std::string_view log_reason_wrong_world = "That world is not available here.";
 
 
 

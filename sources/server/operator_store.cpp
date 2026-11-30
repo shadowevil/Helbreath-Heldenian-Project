@@ -220,24 +220,3 @@ bool load_command_permissions(hb::server::db::player_db* db, CGame* game)
 	stmt.reset();
 	return true;
 }
-
-bool add_banned_ip(hb::server::db::player_db* db, const char* ip_address)
-{
-	if (db == nullptr || ip_address == nullptr || ip_address[0] == 0)
-	{
-		return false;
-	}
-	auto stmt = db->prepare("INSERT OR IGNORE INTO banned_list(ip_address) VALUES(?);");
-	if (!stmt)
-	{
-		hb::logger::error("SQLite: banned IP insert prepare failed: {}", db->last_error());
-		return false;
-	}
-	const bool ok = hb::server::operator_store::bind_text(*stmt, 1, ip_address) && stmt->step() == player_done;
-	if (!ok)
-	{
-		hb::logger::error("SQLite: banned IP insert failed: {}", db->last_error());
-	}
-	stmt.reset();
-	return ok;
-}
