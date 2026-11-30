@@ -7,6 +7,7 @@
 - d-106 A use that does nothing does not use up the item. Before changing item consumption.
 - d-111 Hero capes: two tiers for Enemy Kill points, no upgrade. Before changing hero items or cape upgrades.
 - d-113 Blonde Ore is mined, Blonde Bar is manufactured. Before changing ores, bars or mining.
+- d-114 A Merien stone raises a manufactured bar or coal to 100% purity (3.82). Before changing upgrades of materials.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -28,3 +29,9 @@
 - Quote: "Blonde bar should not be minable - but manufactured. Blonde Ore is minable".
 - Decided: item 507 (mined, stacks) is named "Blonde Ore" and drawn with its own ore icon (display 157); 505 stays "Blonde Bar" and comes only from manufacture.
 - Recorded in: HH-0527.
+
+## d-114 A Merien stone raises a manufactured bar or coal to 100% purity
+
+- Date: 2026-11-30.
+- Quote: asked whether to add 3.82's Merien stone upgrade of bars and coals to 100% purity (d-055): "Yes, add it".
+- Recorded in: HH-0532.

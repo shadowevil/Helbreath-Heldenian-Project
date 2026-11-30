@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T20:56:46Z",
-  "updated": "2026-11-30T20:56:46Z",
+  "updated": "2026-11-30T20:58:40Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0527"
     ]
   },
-  "body": "**User ruling, 2026-11-30 (d-113):** \"Blonde bar should not be minable - but manufactured. Blonde Ore is minable\". Today 507 is mined but carries the bar's name and icon (display 155, the same as 505); icon 256 (display 157, the ore) is used by no item. 505's only source, the manufacture recipe, cannot make it today (HH-0527).\n\n**Done when:** 507 is \"Blonde Ore\" with display 157 (inventory and ground), still stackable at price 50 and weight 1800; mining gives 507 only and nothing mines or drops 505; the Blonde Bar recipe takes Blonde Ore and makes 505; 0001 regenerated; both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n"
+  "body": "**User ruling, 2026-11-30 (d-113):** \"Blonde bar should not be minable - but manufactured. Blonde Ore is minable\". Today 507 is mined but carries the bar's name and icon (display 155, the same as 505); icon 256 (display 157, the ore) is used by no item. 505's only source, the manufacture recipe, cannot make it today (HH-0527).\n\n**Done when:** 507 is \"Blonde Ore\" with display 157 (inventory and ground), still stackable at price 50 and weight 1800; mining gives 507 only and nothing mines or drops 505; the Blonde Bar recipe takes Blonde Ore and makes 505; 0001 regenerated; both platforms, reviewed, seen live.\n\nSource: user, 2026-11-30.\n\n**User, 2026-11-30:** \"If I am not mistaken the 505 was used for purity after manufacture\". Confirmed by reading: the five bars and both coals get a purity when manufactured (skill/2 plus a roll up to skill/2), shown as Purity N% and used as material value; as in 2.20. The fix must keep it on every path. 3.82 also has a Merien stone raise a bar to 100% (route 31); ours has not: the user's call (d-055).\n"
 }
