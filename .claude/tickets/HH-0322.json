@@ -11,14 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-11-30T00:20:01Z",
-  "updated": "2026-11-30T00:20:01Z",
+  "updated": "2026-11-30T00:28:49Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f55b0b9b"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0317"
     ]
   },
-  "body": "When an obtained item merges into an existing stack, several callers never delete the merged CItem: both crafting handlers, pickup, ItemManager::add_item, and several in server game.cpp (found during HH-0317, 2026-11-29). No item is duplicated or lost; memory leaks per merge.\n\n**Done when:** every add_client_item_list caller frees the item when it merged (or the function takes ownership via unique_ptr), checked by code review.\n\nSource: HH-0317 editor report, 2026-11-29.\n"
+  "body": "When an obtained item merges into an existing stack, several callers never delete the merged CItem: both crafting handlers, pickup, ItemManager::add_item, and several in server game.cpp (found during HH-0317, 2026-11-29). No item is duplicated or lost; memory leaks per merge.\n\n**Done when:** every add_client_item_list caller frees the item when it merged (or the function takes ownership via unique_ptr), checked by code review.\n\nSource: HH-0317 editor report, 2026-11-29.\n\n**Committed, 2026-11-28 (pm):** f55b0b9b. **Committed, 2026-11-29:** every add_client_item_list caller frees a merged item (del_req 1) once, after its last use; contract documented. Review PASS (Opus); follow-ups applied: build-item notify reads values before add_item, magic_manager nulls the pointer, quest_manager erase_req initialised. Builds: Windows verified after the follow-ups; Linux verified before them.\n"
 }
