@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T17:43:02Z",
-  "updated": "2026-12-01T09:45:41Z",
+  "updated": "2026-12-01T09:52:00Z",
   "links": {
     "commits": [
       "0d79d97f",
@@ -33,6 +33,11 @@
       "author": "pm",
       "at": "2026-12-01T09:44:38Z",
       "body": "C1 rebased on HEAD (layer_c1_head2.diff, sha256 51e2124b), 898/601/66 checks 0 failed, 23 of 23 mutants killed by the author's report; delta review dispatched. The mutant logs do not end in their own exit code and c1_mutants_1.log has no summary line (PM read); the reviewer was asked to judge it."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-01T09:52:00Z",
+      "body": "C1 applied under guard 21655ce3, live equals the stage, Windows Debug server exit 0. Linux build running; the commit waits for the final mutant run."
     }
   ],
   "goals": [
@@ -51,8 +56,8 @@
         {
           "id": "S2",
           "title": "Build on Windows and Linux",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-01T09:52:00Z",
           "done": null
         },
         {
