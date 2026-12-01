@@ -12,6 +12,7 @@
 - d-032 Minimap three-tier pyramid, JPG q92, no 2k level, hidden without art (superseded by d-033). Before changing the minimap.
 - d-033 Two-tier minimap; top tier becomes the parchment map view (supersedes d-032's three tiers). Before changing the minimap or parchment view.
 - d-067 Server tracks what each client knows (SDL known sets); no client full-object requests. Before changing server streaming.
+- d-125 Front-end art scales to the window's height and is centred across. Before changing a menu screen's fit.
 
 ## d-024 World and screen space are drawn separately
 
@@ -72,3 +73,9 @@
   - The client-side full-object request and its retries go (d-049: no parallel path).
   - "If possible": a kind that cannot follow SDL is reported with the reason before it is changed.
 - Recorded in: HH-0248.
+
+## d-125 Front-end art fits the height
+
+- Date: 2026-11-30.
+- Quote: on the cropped Select Character screen at 2560x1080: "Yes but we should only scale to fit the height while centering to the width".
+- Recorded in: HH-0553.
