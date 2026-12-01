@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T18:15:51Z",
-  "updated": "2026-11-30T18:15:51Z",
+  "updated": "2026-11-30T23:50:00Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,12 @@
       "HH-0454"
     ]
   },
-  "body": "From HH-0454 1a (by reading, 2026-11-30): the server now requires a majestic stat reduction to be a multiple of levelup_stat_gain; the client dialog offers multiples of the constant 3 (POINTS_PER_MAJESTIC). At the default gain of 3 nothing differs; with another gain the client offers amounts the server refuses.\n\n**Done when:** the client takes the number from the server (or refuses the same way), without a wire change outside the approved protocol step, built on both platforms, reviewed.\n"
+  "body": "From HH-0454 1a (by reading, 2026-11-30): the server now requires a majestic stat reduction to be a multiple of levelup_stat_gain; the client dialog offers multiples of the constant 3 (POINTS_PER_MAJESTIC). At the default gain of 3 nothing differs; with another gain the client offers amounts the server refuses.\n\n**Done when:** the client takes the number from the server (or refuses the same way), without a wire change outside the approved protocol step, built on both platforms, reviewed.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T23:50:00Z",
+      "body": "Plan only; the file (sources/client/dialog_box_change_stats_majestic.cpp) is HH-0521's, nothing edited.\n\n- The constant is read at lines 28, 82-107, 154, 162 and 164. The server checks with m_levelup_stat_gain (player_progression.cpp 125-131). The client receives base_stat_value, but no level-up gain.\n- The client cannot refuse the same way without knowing the number. Needed: one field for levelup_stat_gain beside base_stat_value in the stats packet, in an approved protocol step; a member beside m_base_stat_value; POINTS_PER_MAJESTIC replaced by it in the dialog. Guard a gain of 0 before line 28 divides.\n- At the default gain of 3 nothing differs. By reading; not tried in play."
+    }
+  ]
 }

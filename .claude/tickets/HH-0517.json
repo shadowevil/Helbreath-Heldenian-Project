@@ -11,14 +11,24 @@
   ],
   "author": "pm",
   "created": "2026-11-30T19:36:52Z",
-  "updated": "2026-11-30T21:09:56Z",
+  "updated": "2026-11-30T23:54:35Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0461"
+    ],
+    "blocks": [
+      "HH-0535"
     ]
   },
-  "body": "From the HH-0461 re-review (by reading, 2026-11-30): in screen_on_game.cpp's amount dialog, disable_dialog_box(ItemDropExternal) follows the lock after the switch and its on_disable unlocks m_item_index while the mode is input. Every lock taken there (sell list entry, NPC menu, drop) is undone at once, so a listed or sent stack can be used or moved again.\n\nAlso: the lock after a direct drop is released only by the server's reply, and drop_item_handler returns silently on some refusals (server change, not initialised, offered in an exchange), so the slot can stay locked.\n\n**Done when:** a locked stack stays locked until its reply, its dialog's end or a refusal, and every refusal releases it; built on both platforms, reviewed, tried in play.\n"
+  "body": "From the HH-0461 re-review (by reading, 2026-11-30): in screen_on_game.cpp's amount dialog, disable_dialog_box(ItemDropExternal) follows the lock after the switch and its on_disable unlocks m_item_index while the mode is input. Every lock taken there (sell list entry, NPC menu, drop) is undone at once, so a listed or sent stack can be used or moved again.\n\nAlso: the lock after a direct drop is released only by the server's reply, and drop_item_handler returns silently on some refusals (server change, not initialised, offered in an exchange), so the slot can stay locked.\n\n**Done when:** a locked stack stays locked until its reply, its dialog's end or a refusal, and every refusal releases it; built on both platforms, reviewed, tried in play.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-11-30T23:54:35Z",
+      "body": "Accepted limits (review of 2026-11-30, Coordinator ruling):\n\n- `HandleSetItemCount` cannot tell a reply from another count of the same slot. A gold payment or gain, a bank withdrawal merged into the stack and the stack changes of a sale all send `set_item_count` with `notify` set, so a request still unanswered for that slot is released early. The server recounts every request, so nothing is doubled; a fix needs a wire change.\n- A count reply still unlocks a slot held by the drop question, the sell or repair confirm, upgrade, manufacture, slates or repair all, as before. The drop question, NPC menu, sell list and confirm are HH-0535."
+    }
+  ]
 }

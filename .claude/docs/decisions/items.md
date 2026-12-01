@@ -8,6 +8,8 @@
 - d-111 Hero capes: two tiers for Enemy Kill points, no upgrade. Before changing hero items or cape upgrades.
 - d-113 Blonde Ore is mined, Blonde Bar is manufactured. Before changing ores, bars or mining.
 - d-114 A Merien stone raises a manufactured bar or coal to 100% purity (3.82). Before changing upgrades of materials.
+- d-117 Items carry no baked +N: the value is data on the item instance. Before adding or naming an item with +N.
+- d-118 Berserk wands 861 and 862: +25% spell damage on every spell. Before changing a wand's damage.
 
 ## d-106 A use that does nothing does not use up the item
 
@@ -36,3 +38,17 @@
 - Quote: asked whether to add 3.82's Merien stone upgrade of bars and coals to 100% purity (d-055): "Yes, add it".
 - Added 2026-11-30: "However the purity should live on the items created game data not as a secondary item. So duplicates could theoretically be removed".
 - Recorded in: HH-0532.
+
+## d-117 Items have no baked +N values
+
+- Date: 2026-11-30.
+- Quote: "Items should not be baked with +N values - they should be derived by data and a data value on the instanced item data".
+- Decided: no item row carries a +N of its own (Dagger +1, Long Sword +2); the +N comes from data and a value on the item instance. The rows that have one today are moved.
+- Recorded in: the ticket that relates to HH-0534.
+
+## d-118 Berserk wands give +25% spell damage
+
+- Date: 2026-11-30.
+- Quote: "Yes Berserk wands should give +25% spell damage for all spells."
+- Decided: 861 and 862 give +25% on all spells (3.82's halved bonus for some spells is not taken).
+- Recorded in: HH-0540.

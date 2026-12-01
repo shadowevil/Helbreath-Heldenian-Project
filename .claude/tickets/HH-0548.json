@@ -1,0 +1,31 @@
+{
+  "id": "HH-0548",
+  "summary": "The player's Heldenian GUID is not saved, so a relog grants the start points again",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    11
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:25Z",
+  "updated": "2026-12-01T00:04:58Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/init_data.cpp",
+      "sources/server/db/player_schema.cpp"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0490"
+    ],
+    "relates_to": [
+      "HH-0509"
+    ]
+  },
+  "body": "`m_heldenian_guid` starts at 0 for every login and has no column, though `crusade_guid` and the construction points do. In a war, a player who spends the points and logs in again has GUID 0 and gets them all again. 3.82 saves and loads it (`heldenian-GUID`, g382.cpp:8550, 7954).\n\n**Plan (not edited):**\n1. Column `heldenian_guid` integer default 0 beside `crusade_guid` in player_schema.cpp; player_store.cpp select, insert and save lists, player_store.h's state, login_server.cpp's new character (0). Files held by HH-0505 layer A.\n2. player_persistence.cpp loads it beside crusade_guid (line 180), which runs before init_data.\n3. The schema change needs the `sql_release` step: **the user decides**.\n4. init_data.cpp and teleport_handler.cpp: 3.82 zeroes the war contribution in both branches, GUID 0 and GUID different; ours only in the second. Zero it in the first too, or an earlier war's contribution carries over.\n5. The GUID must differ between wars across restarts. Ours is GameClock::GetTimeMS(), milliseconds since this process first asked, so two wars started at a similar time after two restarts can share a value (and the value can be 0). 3.82 uses timeGetTime, with the same weakness. Take the stored GUID from war_state plus one instead (never 0), so no clock is involved.\n\n**Done when:** a relog, a map change and a restart in a war grant nothing more; the next war grants once, also after a restart; built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**User, 2026-11-30 (d-121):** save the war id with the character, in the sql_release step of d-100 (pm).\n"
+}

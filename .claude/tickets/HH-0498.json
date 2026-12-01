@@ -1,7 +1,7 @@
 {
   "id": "HH-0498",
   "summary": "windows.h without NOMINMAX in three server headers",
-  "status": "open",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T16:30:48Z",
-  "updated": "2026-11-30T16:30:48Z",
+  "updated": "2026-11-30T23:56:04Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0439"
     ]
   },
-  "body": "From HH-0439 (2026-11-30, by build): server_console.h:4, password_hash.h and winmain.h include windows.h without NOMINMAX; any file that includes one of them before shared_calculations.h (a bare std::min at :154) fails with C2589. Nothing fails today.\n\n**Done when:** NOMINMAX is set where windows.h is included (or for the project), built on both platforms, reviewed.\n"
+  "body": "From HH-0439 (2026-11-30, by build): server_console.h:4, password_hash.h and winmain.h include windows.h without NOMINMAX; any file that includes one of them before shared_calculations.h (a bare std::min at :154) fails with C2589. Nothing fails today.\n\n**Done when:** NOMINMAX is set where windows.h is included (or for the project), built on both platforms, reviewed.\n\n**Edited 2026-11-30 (guard 33a05afc).** server_console.h, password_hash.h and winmain.h include `platform_headers.h`, which sets NOMINMAX and WIN32_LEAN_AND_MEAN and is inert elsewhere; no new platform code. Left: wmain.cpp:10 includes windows.h itself, before the others (held by HH-0505 layer A): replace it with `platform_headers.h`. Seen: nothing includes winmain.h. Windows Debug only; Linux unverified.\n"
 }

@@ -1,0 +1,26 @@
+{
+  "id": "HH-0545",
+  "summary": "m_heldenian_type is never set, and the Heldenian result check has no war-over test",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:23Z",
+  "updated": "2026-11-30T23:52:23Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/war_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0509"
+    ]
+  },
+  "body": "`m_heldenian_type` is set false at boot and nowhere else; the live value is `m_heldenian_mode_type`. Four functions read it: request_heldenian_teleport, check_heldenian_map, check_heldenian_result_calculation and set_occupy_flag. The result check therefore never pays. If the type were set, it would pay and zero the player's Heldenian GUID on the first exp tick of the war, because it does not test that the war is over; the zeroed GUID would then grant the start points again (HH-0490). Change both together.\n\n**Done when:** the four functions read the live type, the result is paid only once and only after the war, compared with 3.82 (g382.cpp:64664), built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "HH-0544",
+  "summary": "Heldenian end clears NPCs only with a player on the map, and the start leaves the occupy flags",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:23Z",
+  "updated": "2026-11-30T23:58:51Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/war_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0441",
+      "HH-0509"
+    ]
+  },
+  "body": "`local_end_heldenian_mode` removes the summoned NPCs, on every map, only while some loaded player stands on a Heldenian map; our towers and gates are created without the summoned mark, so it never removes them. 3.82's LocalStartHeldenianMode also calls RemoveOccupyFlags for each Heldenian map before clearing it; ours does not.\n\n**Done when:** the end clears the Heldenian maps whoever is on them and no other map, compared with 3.82's LocalEndHeldenianMode (g382.cpp:64606), the start removes the flags, built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n"
+}

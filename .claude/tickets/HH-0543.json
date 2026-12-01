@@ -1,0 +1,26 @@
+{
+  "id": "HH-0543",
+  "summary": "local_end_heldenian_mode passes a client index to remove_occupy_flags, which takes a map index",
+  "status": "in_progress",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:22Z",
+  "updated": "2026-11-30T23:58:49Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/war_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0509"
+    ]
+  },
+  "body": "`remove_occupy_flags(x)` in `local_end_heldenian_mode` is given the client loop's index. MaxMaps is 100 and MaxClients is 2000, so an index of 100 or more reads past the map list; a lower one clears the wrong map's flags or none. Inside, the function also returns at the first missing dynamic object, with the flag total already lowered.\n\n**Done when:** the end clears the flags of each Heldenian map by its map index, as 3.82's RemoveOccupyFlags(map), built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n"
+}

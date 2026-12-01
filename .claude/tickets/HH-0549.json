@@ -1,0 +1,29 @@
+{
+  "id": "HH-0549",
+  "summary": "Nothing can start a Heldenian war",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:26Z",
+  "updated": "2026-12-01T00:04:57Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/war_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0509",
+      "HH-0536",
+      "HH-0441",
+      "HH-0490"
+    ]
+  },
+  "body": "`global_start_heldenian_mode` has no caller and is the only way in: no command, no schedule, no timer. `manual_end_heldenian_mode` exists.\n\n**3.82, by reading:** a GM with the special-events level gives `/beginheldenian 1` or `/beginheldenian 2` (g382.cpp:10320, ManualStartHeldenianMode at 64120): refused while a Heldenian, Apocalypse, Crusade or Avatar event runs; the type is 1 unless 2 is given, and is forced to 1 when the last winner is 0. The gate server can relay a start. A schedule is read (53377), but HeldenianWarStarter's comparison is written with != and && and I found no call to it. After the order come 15 minutes of preparation (HH-0536), then the fighting, ending 105 minutes after the order; both times are settings.\n\n**Plan (not edited), if the user wants Heldenian back (d-055, a 3.82 feature):** a GM command taking the type, with 3.82's refusals, that sets `m_heldenian_mode_type` before the start (it is -1, so a start today would make no towers or gates) and `m_heldenian_running`; the end timer; the preparation phase by HH-0536. game.h and server_command.cpp are held.\n\n**Done when:** the user has ruled whether and how it starts, then as ruled.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n\n**For the user, 2026-11-30:** 3.82 starts a war by a GM command (/beginheldenian 1 or 2); ours has none and the mode type stays -1, so no towers. Recommended: the GM command first (pm).\n\n**User, 2026-11-30 (d-121):** GM start command first, with the war type set, a schedule later (pm).\n"
+}

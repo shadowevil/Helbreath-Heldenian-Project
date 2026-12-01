@@ -1,7 +1,7 @@
 {
   "id": "HH-0536",
   "summary": "Attacks work on Heldenian maps before the war has begun, 3.82 refuses them",
-  "status": "open",
+  "status": "wont_do",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-11-30T21:24:02Z",
-  "updated": "2026-11-30T21:24:02Z",
+  "updated": "2026-12-01T00:04:56Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0526"
     ]
   },
-  "body": "3.82 (`g382.cpp`, about 60945): in Heldenian mode, before the war has begun (`m_bHeldenianWarInitiated == FALSE`), no attack works on a Heldenian map. Our line in `combat_manager.cpp` tested for a null map pointer and then read through it, so it could never act (by reading, HH-0526 review, 2026-11-30; HH-0526 removes it). 2.20 not checked.\n\n**Done when:** attacks before the war are refused as in 3.82, players and spells alike where 3.82 does; both platforms, reviewed, seen live.\n\nSource: HH-0526 review, 2026-11-30.\n"
+  "body": "3.82 (`g382.cpp`, about 60945): in Heldenian mode, before the war has begun (`m_bHeldenianWarInitiated == FALSE`), no attack works on a Heldenian map. Our line in `combat_manager.cpp` tested for a null map pointer and then read through it, so it could never act (by reading, HH-0526 review, 2026-11-30; HH-0526 removes it). 2.20 not checked.\n\n**Done when:** attacks before the war are refused as in 3.82, players and spells alike where 3.82 does; both platforms, reviewed, seen live.\n\nSource: HH-0526 review, 2026-11-30.\n\n**Plan (server editor, 2026-11-30, by reading; nothing edited).** 2.20 has no Heldenian.\n\n1. We have no \"before the war\" state: `local_start_heldenian_mode` sets `m_heldenian_initiated = true` at once and the end sets it true again. 3.82 starts it FALSE and `HeldenianStartWarNow` (g382.cpp:64388, on a timer, 15 minutes later) sets it and sends HeldenianStart. Copying the checks alone would do nothing. The preparation phase is a whole 3.82 feature: the user's call (d-055).\n2. `effect_damage_spot` (combat_manager.cpp:351, held) tests the flag the wrong way round: it returns when `m_heldenian_initiated` is true, where 3.82 (31485) returns when it is FALSE in Heldenian mode. So from the first Heldenian start until a restart, a player's single-target damage spell does nothing on a Heldenian map. This is wrong whatever is decided on 1.\n3. If the phase is taken: one predicate in war_manager (\"no fighting here yet\": mode on, not initiated, map is Heldenian), used where 3.82 tests it: calculate_attack_effect (60950), mana-down spot (31405), damage spot (31485), damage-move (31984), explosion (32559), SP-down (32901), all for player attackers; and the spell cases hold (18759), create-dynamic (18927), confuse (19104), poison (19210), which exempt admins. Invisibility (18826) also exempts admins and has a condition of its own: read it there. Files: combat_manager.cpp and magic_manager.cpp, both held.\n4. The same phase carries: NPCs made neutral until the start (9375), 1 in 10 map monsters left alive and neutral at the event's start, AGC towers acting as detectors (30568).\n\nNo part sits in a free file that is worth doing alone.\n\n**For the user, 2026-11-30:** 3.82 has a 15-minute preparation phase before a Heldenian (attacks refused); we and 2.20 have none. Build that phase? Without it there is nothing to refuse (pm).\n\n**User, 2026-11-30 (d-121):** no preparation phase for now (pm).\n"
 }

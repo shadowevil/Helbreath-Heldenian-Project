@@ -1,0 +1,27 @@
+{
+  "id": "HH-0542",
+  "summary": "Player spell damage on Heldenian maps is refused during the war: the flag test is reversed",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:21Z",
+  "updated": "2026-11-30T23:52:21Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/server/combat_manager.cpp"
+    ],
+    "tickets": [],
+    "relates_to": [
+      "HH-0536",
+      "HH-0509"
+    ]
+  },
+  "body": "`effect_damage_spot` (combat_manager.cpp:351) returns for a player on a Heldenian map when `m_heldenian_initiated` is true. 3.82 (g382.cpp:31485) returns in Heldenian mode while the flag is FALSE, before the war has begun. Once a war has started, and after it (the end sets the flag true again), single-target damage spells do nothing on those maps until a restart.\n\n**Done when:** spell damage works in a war and after it; before the war it follows what HH-0536 decides; built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n"
+}

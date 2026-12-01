@@ -1,7 +1,7 @@
 {
   "id": "HH-0441",
   "summary": "Heldenian start never clears the NPCs already on its maps: the loop stops at slot 0",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "server",
   "created": "2026-11-30T13:52:59Z",
-  "updated": "2026-11-30T23:34:46Z",
+  "updated": "2026-11-30T23:50:50Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0426"
     ]
   },
-  "body": "Found by reading during HH-0426 (2026-11-30). local_start_heldenian_mode (sources/server/war_manager.cpp, before the towers are made) walks m_npc_list from i = 0 and breaks at the first empty slot, the first killed NPC or the first NPC of another map. create_entity fills slots from 1, so slot 0 is always empty and the loop ends at once: remove_heldenian_npc never runs there. The client loop just above it, and the one at the top of the function, break in the same way instead of continuing (client slot 0 is empty too). 2.20 has no Heldenian; compare 3.82's LocalStartHeldenianMode before changing it.\n\n**Done when:** the NPCs on a Heldenian map are cleared at its start as in 3.82, the client loops are checked, built on both platforms, reviewed, seen live."
+  "body": "Found by reading during HH-0426 (2026-11-30). local_start_heldenian_mode (sources/server/war_manager.cpp, before the towers are made) walks m_npc_list from i = 0 and breaks at the first empty slot, the first killed NPC or the first NPC of another map. create_entity fills slots from 1, so slot 0 is always empty and the loop ends at once: remove_heldenian_npc never runs there. The client loop just above it, and the one at the top of the function, break in the same way instead of continuing (client slot 0 is empty too). 2.20 has no Heldenian; compare 3.82's LocalStartHeldenianMode before changing it.\n\n**Done when:** the NPCs on a Heldenian map are cleared at its start as in 3.82, the client loops are checked, built on both platforms, reviewed, seen live.\n\n**Edited 2026-11-30 (guard 06e1e393).** In `local_start_heldenian_mode` the NPC loop and the recall loop on a Heldenian map skip an empty, killed, loading or elsewhere slot instead of stopping; the loop at the top skips a client still loading (3.82 stops there, which looks like a slip). Every NPC on the map is cleared. 3.82 clears every summon but leaves 1 in 10 of the others, neutral until its preparation phase ends; we have no such phase (HH-0536), and our towers and gates are not marked summoned, so that rule would leave old towers standing.\n\nNot touched, 3.82 also: `RemoveOccupyFlags` on the map at the start. Seen while reading: `local_end_heldenian_mode` passes a client index to `remove_occupy_flags`, which takes a map index, and clears NPCs only when a player is on a Heldenian map.\n\nLinux unverified; not seen live.\n"
 }

@@ -1,0 +1,26 @@
+{
+  "id": "HH-0547",
+  "summary": "Command Hall says Maximum summon points : 12000, the cap is 30000",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "server",
+  "created": "2026-11-30T23:52:25Z",
+  "updated": "2026-11-30T23:52:25Z",
+  "links": {
+    "commits": [],
+    "files": [
+      "sources/client/dialog_box_command_hall_menu.cpp"
+    ],
+    "tickets": [],
+    "blocks": [
+      "HH-0490"
+    ]
+  },
+  "body": "dialog_box_command_hall_menu.cpp:92 prints the old cap. The cap is the server setting gameplay.max_summon_points (30000, d-102), which the client does not know: drop the line, or print 30000 and accept that a server with another setting differs.\n\n**Done when:** no client text repeats 12000, built on both platforms, reviewed.\n\nSource: server editor, HH-0441 / HH-0490 and their review, 2026-11-30, by reading. HH-0509 (user review) holds the comparison with 3.82 and lists this fault too; Heldenian cannot be started today, so nothing here can be seen live yet. 2.20 has no Heldenian.\n"
+}
